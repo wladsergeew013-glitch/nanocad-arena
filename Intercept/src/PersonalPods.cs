@@ -2,6 +2,7 @@ namespace CadDustLab;
 public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guarded)
 {
     public const double Duration=3;
+    public bool Staff {get;init;}
     // The pilot view and the exterior mesh use the same braking curve.
     public double Remaining(double time)=>Math.Clamp((Arrival-time)/Duration,0,1);
     public double Height(double time)
@@ -71,7 +72,7 @@ public sealed partial class Combat
         int id=0;
         if(planning||!Dead||Side!=1||!local)
         {
-            var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&Ready(b.Id)<=Time);
+            var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&Ready(b.Id)<=Time&&(!planning||!NeedsCrewAtHome(b)));
             if(ally==null){Note("Нет ожидающих бойцов","Nobody waiting");return;}
             id=ally.Id;
         }
@@ -84,18 +85,9 @@ public sealed partial class Combat
         {Note("Нет пути с площадки","No path from landing site");return;}
         if(guard&&(TeamCredits<GuardFee+Fare||home.Power<GuardPower))
         {Note("Для поддержки нужно 600 влияния и 15 энергии","Support requires 600 influence and 15 power");return;}
-        if(local)
-        {
-            if(TeamCredits<Fare){Note("Нужно 450 влияния","Need 450 influence");return;}
-            TeamCredits-=Fare;
-        }
-        if(!local)
-        {
-            if(enemyCredits<Fare)return;
-            enemyCredits-=Fare;
-        }
-        if(guard){TeamCredits-=GuardFee;home.Power-=GuardPower;}
-        pods.Add(new(id,spot,Time+DropPod.Duration,guard));podReady[id]=Time+20;
+        if(!Pay(local?home:rival,Purchase.Transit,Fare+(guard?GuardFee:0),guard?GuardPower:0,item:guard?1:0))
+        {Note("Нужно 450 влияния","Need 450 influence");return;}
+        pods.Add(new(id,spot,Time+DropPod.Duration,guard){Staff=planning||!local});podReady[id]=Time+20;
         if(id==0){landingPlayer=true;Cue(Sound.Drop);score=false;}
         if(local&&!planning){CloseMenu();if(id!=0)Cue(Sound.Order);Note("Капсула в пути","Capsule inbound");}
     }
@@ -114,14 +106,13 @@ public sealed partial class Combat
                 if(arrived)ReturnPlayer(player,exit!.Value,false);
                 else
                 {
-                    TeamCredits=Math.Min(5000,TeamCredits+Fare);podReady.Remove(0);landingPlayer=false;
-                    if(pod.Guarded){TeamCredits=Math.Min(5000,TeamCredits+GuardFee);home.Power=Math.Min(100,home.Power+GuardPower);}
+                    RefundPod(pod);landingPlayer=false;
                     OpenCommand();Show("Посадка отменена. Ресурсы возвращены","Landing canceled. Refunded");
                     continue;
                 }
             }
             else if(arrived&&b!=null&&!b.Alive&&!b.Pilot&&!b.Taken)ReturnBot(b,exit!.Value,false);
-            else {if(Side>0)TeamCredits=Math.Min(5000,TeamCredits+Fare);else enemyCredits=Math.Min(5000,enemyCredits+Fare);podReady.Remove(pod.Id);continue;}
+            else {RefundPod(pod);continue;}
             posts.Add(new(pod.Position,pod.Guarded?265:0,Time+.55,pod.Guarded?0:Time+6));
             Cue(pod.Guarded?Sound.Order:Sound.Pulse);
         }

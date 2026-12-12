@@ -76,25 +76,28 @@ internal static partial class CommandScreen
             }
         }
         T(-742,215,head,16,chosen.Length==1&&lead.Pilot?Banner.Color(h.East):cold);
-        T(95,245,L("БОЕЦ","UNIT"),17,soft);
+        T(95,245,"№",16,soft);T(132,245,L("БОЕЦ","UNIT"),16,soft);T(240,245,"ID",16,soft);
         T(350,245,L("ДЕЙСТВИЕ","TASK"),17,soft);T(570,245,L("ЦЕЛЬ","GOAL"),17,soft);
         T(682,245,L("ЕЩЁ","NEXT"),17,soft);
         void Row(int index,int id,string name,string command,string goal,bool personal,int more,int hp)
         {
-            int y=179-index*40;
+            int y=RowTop(index)-30;
             bool pick=field.Chosen(id);
-            bool hover=pointer.X>=82&&pointer.X<=749&&pointer.Y>=y&&pointer.Y<y+36;
-            Box(82,y,667,35,pick?0x215263:hover?0x274358:raised);
-            if(pick)Box(82,y,5,35,cold);
+            bool hover=RowAt(pointer)==index;
+            Box(82,y,667,30,pick?0x215263:hover?0x274358:raised);
+            if(pick)Box(82,y,5,30,cold);
             T(99,y+10,index.ToString(),17,pick?cold:soft);
-            T(143,y+10,name,17,hp==0?soft:ink);
+            T(132,y+9,name,16,hp==0?soft:ink);
             if(id!=0)
             {
-                Box(293,y+16,31,5,bg);
-                if(hp>0)Box(293,y+16,Math.Min(100,hp)*.31,5,hp<30?hot:cold);
+                T(240,y+9,"#"+id,15,soft);
+                for(int slot=0;slot<3;slot++)
+                    if((field.Groups[slot]&(1<<id))!=0)Box(83+slot*5,y+3,4,23,slot==0?blue:slot==1?gold:hot);
+                Box(293,y+14,31,5,bg);
+                if(hp>0)Box(293,y+14,Math.Min(100,hp)*.31,5,hp<30?hot:cold);
             }
-            T(350,y+10,command,17,personal?gold:soft);T(570,y+10,goal,17,cold);
-            if(more>0){Box(681,y+4,44,27,0x102234);T(691,y+10,"+"+more,16,gold);}
+            T(350,y+9,command,16,personal?gold:soft);T(570,y+9,goal,16,cold);
+            if(more>0){Box(681,y+2,44,26,0x102234);T(691,y+10,"+"+more,16,gold);}
         }
         Row(0,0,L("Свободные","Unassigned"),field.Rally==null?L("По ролям","By role"):Mode(field.Hold),field.Rally is {} r?Place(r):"—",false,0,100);
         int n=0;
@@ -126,11 +129,13 @@ internal static partial class CommandScreen
             for(int i=0;i<lead.Route.Length;i++)
             {
                 var step=lead.Route[i];var target=MapPoint(step.Point);
-                int tone=step.Hold?blue:gold;
+                bool moving=i+1==field.Moving,over=TaskAt(pointer)==i;
+                int tone=moving?cold:step.Hold?blue:gold;
                 if(i!=0)Dash(shapes,previous,target,tone);
                 previous=target;
                 double x=-630+i*122;
-                Box(x,-290,114,37,raised); Box(x,-290,4,37,tone);
+                Box(x,-290,114,37,moving?0x215263:over?0x315977:raised);
+                if(over)Box(x,-290,114,3,cold); Box(x,-290,4,37,tone);
                 T(x+11,-278,(i+1).ToString(),16,tone);T(x+36,-278,Goal(step),16);
                 Bracket(shapes,target,13,tone);
                 double l=Math.Clamp(target.X+11,-730,-25),b=Math.Clamp(target.Y+11,-243,181);
@@ -138,8 +143,46 @@ internal static partial class CommandScreen
             }
         }
         else T(-742,-277,L("Укажите флаг, окно или узел E. ПКМ отдаёт приказ.","Choose a flag, bay or E node. RMB assigns the task."),17,gold);
-        T(-742,-308,L("ЛКМ   Рамка     Ctrl   Группа     ПКМ   Приказ     Shift   В очередь","LMB   Box     Ctrl   Group     RMB   Order     Shift   Queue"),17,cold);
-        T(-742,-334,L("До 5 задач     /     Оборона в очереди длится 4 с","Up to 5 tasks     /     Queued defense lasts 4 s"),16,soft);
+        if(field.Moving>0)
+        {
+            if(OnMap(pointer))Bracket(shapes,pointer,18,cold);
+            T(-742,-308,L("Перетащите на другую задачу или укажите новую цель на карте",
+                "Drop on another task to reorder or on the map to retarget"),16,cold);
+            T(-742,-334,L("ПКМ   Отменить перенос","RMB   Cancel drag"),16,soft);
+        }
+        else
+        {
+            T(-742,-308,L("ЛКМ  Рамка    Ctrl  Добавить    ПКМ  Приказ    Shift  В очередь",
+                "LMB  Box    Ctrl  Add    RMB  Order    Shift  Queue"),16,cold);
+            T(-742,-334,lead.Route is {Length:>0}?
+                L("Задачу можно перетащить в очереди или на карту. ПКМ удаляет её.",
+                  "Drag a task to reorder or retarget on the map. RMB removes it."):
+                L("До 5 задач    /    Оборона в очереди длится 4 с","Up to 5 tasks    /    Queued defense lasts 4 s"),16,soft);
+        }
+        for(int i=0;i<3;i++)
+        {
+            int x=82+i*224,mask=field.Groups[i],tone=i==0?blue:i==1?gold:hot;
+            bool over=GroupAt(pointer)==i,active=field.Selected==mask&&mask!=0;
+            int count=field.Squad.Count(s=>(mask&(1<<s.Id))!=0);
+            Box(x,-195,217,51,over?0x315977:active?0x215263:raised);
+            Box(x,-195,4,51,tone);
+            if(active)Box(x,-195,217,2,tone);
+            Box(x+171,-195,46,51,over&&StoreAt(pointer,i)?tone:0x102234);
+            int plus=over&&StoreAt(pointer,i)?bg:tone;
+            Box(x+185,-171,18,3,plus);Box(x+192.5,-178,3,17,plus);
+            T(x+14,-176,L("Группа ","Group ")+(i+1),17,mask==0?soft:ink);
+            if(mask!=0)
+            {
+                MapIcons.Infantry(shapes,new V(x+123,-169,0),7,tone);
+                T(x+140,-176,count.ToString(),17,tone);
+            }
+        }
+        int groupHover=GroupAt(pointer);
+        T(90,-334,groupHover>=0?
+            L("ЛКМ  Выбрать     +  Записать состав     ПКМ  Очистить",
+              "LMB  Select     +  Save selection     RMB  Clear"):
+            L("+  Сохранить    Shift + 1–3  Выбрать группу",
+              "+  Save     Shift + 1–3  Recall group"),16,soft);
         for(int i=0;i<3;i++)
         {
             int x=82+i*224;

@@ -11,6 +11,8 @@ public sealed partial class Combat
         Directory.CreateDirectory(folder);
         using var report=new StreamWriter(Path.Combine(folder,"strategy.tsv"),false);
         report.AutoFlush=true;
+        using var traffic=new StreamWriter(Path.Combine(folder,"fleets.tsv"),false){AutoFlush=true};
+        traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s");
         report.WriteLine("map\tstart\tfaction\ttime_s\tfinal\tflags\tkills\tdeaths\trepeats\tmove_pct\tsite_pct\thouse_pct\twatch_pct\twest_hp\teast_hp\twall_ms");
         foreach(var map in new[]{ArenaDefinition.Glacier,ArenaDefinition.Port})
         {
@@ -65,6 +67,8 @@ public sealed partial class Combat
                     }
                 }
                 if(equal&&!sim.Dead)throw new InvalidOperationException("Observer entered the match");
+                foreach(bool east in new[]{false,true})
+                    traffic.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{(east?"E":"W")}\t"+sim.BaseFor(east).Log.Row());
                 int kills=sim.Bots.Sum(b=>b.Kills);
                 if(captures==0||kills==0||samples==0)throw new InvalidOperationException("Immobile teams");
                 double P(int v)=>100d*v/samples;

@@ -64,7 +64,7 @@ public sealed partial class Combat
         if((local?TeamCredits:enemyCredits)<600){Note("Нужно 600 ВЛ","Need 600 influence");return;}
         if(cell.Tier==0&&(!Dead&&(lastEye-cell.Point).Length<65||Bots.Any(b=>b.Alive&&(b.Eye-cell.Point).Length<65)))
         {Note("Освободите площадку","Clear the pad");return;}
-        if(local)TeamCredits-=600;else enemyCredits-=600;
+        if(!Pay(team,Purchase.Grid,600,item:n))return;
         if(cell.Tier==0)team.Generator++;
         int level=cell.Tier+1,slot=n+8;
         grid[n]=cell with{Owner=side,Tier=level};
@@ -85,7 +85,7 @@ public sealed partial class Combat
         if((improved&(1<<id))!=0){Show("Бункер улучшен","Upgraded");return;}
         if(!scene.Shelters.Any(w=>w.Slot==id&&w.Side==Side)){Show("Бункер противника","Enemy bunker");return;}
         if(TeamCredits<550||home.Power<10){Show("Нужно 550 ВЛ и 10 Э","Need 550 INF and 10 E");return;}
-        TeamCredits-=550;home.Power-=10;
+        if(!Pay(home,Purchase.Upgrade,550,10,item:id))return;
         endurance[id]+=170;improved|=1<<id;Cue(Sound.Order);
         V p=Pad(id);
         var pieces=scene.Shelters.ToList();
@@ -103,20 +103,30 @@ public sealed partial class Combat
         for(int i=0;i<4;i++)
         {
             if((improved&(1<<i))==0||Time<postAction[i])continue;
-            var p=Pad(i)+new V(0,0,Side>0?122:152);
+            // The structure retains its builder's faction after a commander switch.
+            int owner=0;
+            foreach(var wall in scene.Shelters)if(wall.Slot==i){owner=wall.Side;break;}
+            if(owner==0)continue;
+            var p=Pad(i)+new V(0,0,owner>0?122:152);
             postAction[i]=Time+.5;
-            if(Side>0)
+            if(owner>0)
             {
-                var target=Bots.Where(b=>b.Alive&&b.Enemy&&(b.Eye-p).Length<460&&scene.Trace(p,b.Eye)>.999)
+                var target=Bots.Where(b=>b.Alive&&b.IsCt&&(b.Eye-p).Length<460&&scene.Trace(p,b.Eye)>.999)
                     .OrderBy(b=>(b.Eye-p).Length).FirstOrDefault();
-                if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION");}
+                if(Side<0&&!Dead&&!Driving&&(player.Eye-p).Length<(target==null?460:(target.Eye-p).Length)&&scene.Trace(p,player.Eye)>.999)
+                {
+                    TraceLight(p,player.Eye,0xFFBB55,true);HurtPlayer(12,player,p);
+                    if(Dead)Record(-1,0,false,"BASTION");
+                }
+                else if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION");}
             }
             else
             {
-                foreach(var b in Bots)if(!b.Enemy&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*home.Gear)
-                {b.Health=Math.Min(100+10*home.Gear,b.Health+4);TraceLight(p,b.Eye,0x69F8D4);}
-                if(!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))Armor=Math.Min(SuitArmor(suit),Armor+5);
-                if(home.Unit!=0&&(home.Position-p).Length<330)home.Hull=Math.Min(home.Unit==2?245:135,home.Hull+3);
+                var machines=BaseFor(true);
+                foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear)
+                {b.Health=Math.Min(100+10*machines.Gear,b.Health+4);TraceLight(p,b.Eye,0x69F8D4);}
+                if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))Armor=Math.Min(SuitArmor(suit),Armor+5);
+                if(machines.Unit!=0&&(machines.Position-p).Length<330)machines.Hull=Math.Min(machines.Unit==2?245:135,machines.Hull+3);
             }
         }
     }

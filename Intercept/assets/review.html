@@ -20,6 +20,13 @@ button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);
 .summary button{font-size:14px;padding:9px 14px}.summary [aria-pressed=true]{background:#62efd4;color:#071420}
 #detail{flex:1;min-width:330px;font-size:14px;color:#c5dbea}#detail b{font-size:15px;color:#e5f5ff}
 @media(max-width:500px){#detail{min-width:100%}}
+#fleetBar{gap:9px;margin-top:-3px}#fleetBar[hidden],#fleet[hidden]{display:none}
+#fleetTotal{flex-basis:100%;font-size:14px;color:#c7e2ee;font-variant-numeric:tabular-nums}
+#fleetBar button:disabled{opacity:.52;cursor:default}
+body.vehicle #map{max-height:max(304px,calc(100vh - 546px))}
+body.vehicle #subject:disabled{opacity:.88;cursor:default}
+body.vehicle #fleetBar{gap:7px}
+body.vehicle #fleetTotal{line-height:1.55}
 </style><body><main>
 <div class="tag">ПЕРЕХВАТ　 /　 РАЗБОР МАТЧА</div><header><h1 id="arena">Запись матча</h1>
 <div class="v"><small id="metric">FPS</small><b id="rate">—</b></div><div class="v"><small>Пик кадра</small><b id="peak">—</b></div>
@@ -29,7 +36,12 @@ button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);
 <canvas id="map" width="1350" height="850"></canvas><div class="bar small"><span>● Пехота　▥ Техника　✈ Авиация　◇ Энергия　＋ Место гибели</span><span id="state"></span></div>
 </article><aside><h2>НАБЛЮДЕНИЕ</h2><select id="subject"></select><div id="person"></div><h2 id="logtitle">СОБЫТИЯ</h2><div id="feed"></div></aside></div>
 <section class="summary" aria-label="Разбор действий"><button id="trail" aria-pressed="true">Маршрут</button>
-<button id="loss" aria-pressed="false">Карта потерь</button><div id="detail"></div></section>
+<button id="loss" aria-pressed="false">Карта потерь</button>
+<button id="fleet" aria-pressed="false" hidden>Техника</button><div id="detail"></div></section>
+<section class="summary" id="fleetBar" hidden aria-label="Работа экипажей">
+<div id="fleetTotal"></div><button id="fleetSide" aria-label="Сменить фракцию"></button>
+<small>Самый долгий эпизод</small><button id="crewJump"></button><button id="waitJump"></button><button id="gateJump"></button>
+</section>
 <section class="controls"><canvas id="seek" width="1440" height="52"></canvas><div class="bar">
 <button id="play">▶ Смотреть</button><button id="prev" title="Предыдущий кадр">‹</button><button id="next" title="Следующий кадр">›</button>
 <output id="clock"></output><input type="range" min="0" step="1" value="0" id="scrub" aria-label="Время матча"><select id="speed"><option value=".5">0,5×</option><option selected>1×</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
@@ -47,6 +59,62 @@ function event(i,text){log.push({i,text})}
 let losses=false,bins=[],totals=new Map(),dead=[0,0];
 const bounds=(v,r)=>v[2]>r.X+18&&v[2]<r.Right-18&&v[3]>r.Y+18&&v[3]<r.Top-18&&v[4]<134;
 // Time-weighted samples. Ignore preparation, vehicles, respawns and jumps across missing samples.
+let fleet=false,faction=0,stops=[[],[]];
+// Counters are cumulative centiseconds. Identify a contiguous episode from
+// adjacent samples only, never glue together gaps or separate vehicle lives.
+function fleetAnalysis(){
+ q('fleet').hidden=!world.port;
+ if(!world.port||!frames.length)return;
+ for(let k=0;k<2;k++){
+  for(const field of [15,16,19]){
+   let run=0,start=0,best=0,at=0;
+   for(let i=1;i<frames.length;i++){
+    const f=frames[i],b=frames[i-1],u=f.units[k],v=b.units[k];
+    const part=u[field]-v[field],dt=f.t-b.t;
+    if(!u[0]||u[0]!==v[0]||f.round!==b.round||dt<=0||dt>.7||part<=0||part>dt*100+2){run=0;continue}
+    if(!run)start=i;
+    run+=part;
+    if(run>best){at=start;best=run}
+    if(part<dt*100-2)run=0;
+   }
+   stops[k].push({i:at,seconds:best/100});
+  }
+ }
+ q('fleetSide').onclick=()=>{faction=1-faction;draw()};
+ ['crewJump','waitJump','gateJump'].forEach((id,n)=>q(id).onclick=()=>jump(stops[faction][n].i));
+}
+function fleetDetails(){
+ const u=frames[pos].units[faction],last=frames.at(-1).units[faction];
+ const amount=n=>(last[n]/100).toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
+ const label=u[5]<0?'Игрок':u[5]?'Пилот #'+u[5]:u[14]?'Идёт #'+u[14]:'Нет пилота';
+ const state=['','В пути','Уступает','Объезд','Нет пути','На завод','На месте'][u[13]];
+ q('detail').textContent=teams[faction]+'    /    '+(!u[0]?'Техники нет':models[faction][u[0]]+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
+ q('fleetSide').textContent=teams[faction]+'  ⇄';q('fleetSide').style.color=faction?cold:warm;
+ q('fleetTotal').textContent='За матч     /     С пилотом '+duration(last[21]/100)+'   ·   Без пилота '+duration(last[15]/100)+
+    '   ·   В зоне точек '+duration(last[20]/100)+'   ·   Объездов '+last[18]+'   ·   Задержки '+amount(16)+'   ·   Из них встречных '+amount(17)+'   ·   У щита '+amount(19);
+ ['crewJump','waitJump','gateJump'].forEach((id,n)=>{
+   const s=stops[faction][n],btn=q(id);
+   btn.disabled=!s.seconds;btn.textContent=['Без пилота','Задержка','У щита'][n]+(s.seconds?'    ▶ '+s.seconds.toFixed(1)+' с':'    —');
+ });
+}
+function fleetTrace(){
+ const u=frames[pos].units[faction];if(!u[0])return;
+ const color=faction?cold:warm;
+ c.save();c.lineWidth=5;c.strokeStyle=color;c.beginPath();c.moveTo(X(u[1]),Y(u[2]));
+ for(let i=pos-1;i>=0&&frames[pos].t-frames[i].t<=30;i--){
+   let prev=frames[i].units[faction],next=frames[i+1].units[faction];
+   if(prev[0]!=u[0]||Math.hypot(prev[1]-next[1],prev[2]-next[2])>220||frames[i+1].t-frames[i].t>.7)break;
+   c.lineTo(X(prev[1]),Y(prev[2]));
+ }
+ c.stroke();c.lineWidth=3;
+ if(u[5]>0){
+   const x=X(u[22]),y=Y(u[23]);
+   c.beginPath();c.setLineDash([10,8]);c.moveTo(X(u[1]),Y(u[2]));c.lineTo(x,y);c.stroke();
+   c.setLineDash([]);c.strokeRect(x-9,y-9,18,18);
+ }
+ c.beginPath();c.arc(X(u[1]),Y(u[2]),26,0,Math.PI*2);c.stroke();
+ c.restore();
+}
 function analyse(){
  const cells=new Map();
  for(let i=1;i<frames.length;i++){
@@ -72,12 +140,17 @@ function analyse(){
   }
  }
  bins=Array.from(cells.values()).sort((a,b)=>a.hits.length-b.hits.length);
- function change(value){
-  losses=value;q('trail').setAttribute('aria-pressed',String(!value));q('loss').setAttribute('aria-pressed',String(value));draw();
+ fleetAnalysis();
+ function change(mode){
+  losses=mode==='loss';fleet=mode==='fleet';q('subject').disabled=fleet;q('fleetBar').hidden=!fleet;document.body.classList.toggle('vehicle',fleet);
+  if(!fleet&&selected<0){selected=0;q('subject').value=0}
+  for(const id of ['trail','loss','fleet'])q(id).setAttribute('aria-pressed',String(id===mode));
+  draw();
  }
- q('trail').onclick=()=>change(false);q('loss').onclick=()=>change(true);
+ for(const id of ['trail','loss','fleet'])q(id).onclick=()=>change(id);
 }
 function details(){
+ if(fleet){fleetDetails();return}
  const t=totals.get(selected),percent=v=>Math.round(100*v/t.time)+'%';
  if(losses){
   q('detail').textContent=teams[0]+' '+dead[0]+'  /  '+teams[1]+' '+dead[1]+'   •   Выберите круг, чтобы перейти к эпизоду потери.';
@@ -119,8 +192,8 @@ function load(){
    let u=f.units[k],v=b.units[k];
    if(u[0]!=v[0])event(i,teams[k]+' · '+(u[0]?models[k][u[0]]+' готов':'Потеря техники'));
    if(u[5]&&u[5]!=v[5])event(i,models[k][u[0]]+' · '+(u[5]==-1?'Игрок':'Пилот #'+u[5]));
-   if(u[8]!=v[8])event(i,teams[k]+' · Исследование');
-   if(u[9]!=v[9])event(i,teams[k]+' · Генераторы ×'+u[9]);
+   if(u[8]!=v[8]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Наука ·')))event(i,teams[k]+' · Исследование');
+   if(u[9]!=v[9]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Генератор E')))event(i,teams[k]+' · Генераторы ×'+u[9]);
   }
   if(b)f.sites.forEach((s,j)=>{if(s[2]!=b.sites[j][2])event(i,'ABCD'[j]+' · '+(s[2]?teams[s[2]<0?1:0]:'Нейтральна'))});
   if(b&&f.objective!=b.objective&&f.objective>=0)event(i,'Закладка · '+'AB'[f.objective]);
@@ -137,6 +210,12 @@ function load(){
  q('seek').onclick=e=>jump(Math.round(e.offsetX/e.target.clientWidth*(frames.length-1)));
  q('pick').onclick=()=>jump(frames.reduce((k,f,i)=>f.slow>frames[k].slow?i:k,0));
  cv.onclick=e=>{
+  if(fleet){
+   const f=frames[pos],x=1350*e.offsetX/cv.clientWidth,y=850*e.offsetY/cv.clientHeight;
+   const hit=f.units.findIndex(u=>u[0]&&Math.hypot(X(u[1])-x,Y(u[2])-y)<36);
+   if(hit>=0){faction=hit;draw()}
+   return;
+  }
   if(losses){
    let x=1350*e.offsetX/cv.clientWidth,y=850*e.offsetY/cv.clientHeight;
    const cell=bins.findLast(b=>Math.hypot(x-b.x,y-b.y)<b.r+5);
@@ -180,14 +259,21 @@ function draw(){
  for(const w of world.walls){c.beginPath();for(const p of w)c.lineTo(X(p[0]),Y(p[1]));c.closePath();c.fillStyle='#2e4355';c.fill();c.strokeStyle='#526e80';c.stroke()}
  f.nodes.forEach(s=>text(X(s[0]),Y(s[1])+7,s[3]?'◆':'◇',s[2]?tone(s[2]):gold,25));
  f.sites.forEach((s,k)=>{let x=X(s[0]),y=Y(s[1]);circle(x,y,36,s[4]?'#e4b54e':'#254154');circle(x,y,31,'#09131e');text(x,y+8,'ABCD'[k],tone(s[2]),26);if(s[3])text(x,y+57,s[3]+' HP',ink)});
+ if(fleet)fleetTrace();
  f.units.forEach((u,k)=>{
   let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);el.innerHTML='<b>'+teams[k]+'　'+squad.filter(a=>a[5]>0||a[9]==6).length+'/'+squad.length+'</b>';
   el.append(document.createTextNode(world.port?u[6]+' HP　'+f.funds[k]+' ВЛ　'+u[10]+' Э':squad.reduce((n,a)=>n+a[6],0)+' устранений'));
   if(!u[0])return;let x=X(u[1]),y=Y(u[2]);vehicle(x,y,u[0],tone(side),u[5]);
   text(x,y-26,models[k][u[0]]+(u[5]>0?' #'+u[5]:u[5]<0?' · Я':' · пусто'),tone(side));
  });
- let a=each.find(a=>a[0]==selected);q('person').textContent='Ещё не в отряде';
+ if(fleet){
+  const u=f.units[faction];
+  selected=u[5]?Math.max(0,u[5]):u[14]||-1;
+  q('subject').value=selected;
+ }
+ let a=each.find(a=>a[0]==selected);q('person').textContent=fleet?(f.units[faction][0]?'Пилот пока не назначен':'Техники на поле нет'):'Ещё не в отряде';
  if(a){
+  if(!fleet){
   c.beginPath();let previous=null;
   for(let i=Math.max(0,pos-80);i<=pos;i++){
    let b=all(frames[i]).find(b=>b[0]==selected);if(!b)continue;
@@ -195,8 +281,9 @@ function draw(){
   }
   c.strokeStyle=gold;c.lineWidth=3;c.stroke();c.lineWidth=1;
   if((a[10]||a[11])&&a[5]){c.setLineDash([6,7]);c.beginPath();c.moveTo(X(a[2]),Y(a[3]));c.lineTo(X(a[10]),Y(a[11]));c.stroke();c.setLineDash([])}
+  }
   const tasks=f.tasks.find(t=>t.i===selected)?.route||[];
-  if(tasks.length&&!losses){
+  if(tasks.length&&!losses&&!fleet){
    c.setLineDash([6,6]);let x=X(a[2]),y=Y(a[3]);
    for(const [j,t] of tasks.entries()){
     let hue=t[2]?'#82d5ff':gold;c.strokeStyle=hue;c.lineWidth=3;c.beginPath();c.moveTo(x,y);x=X(t[0]);y=Y(t[1]);c.lineTo(x,y);c.stroke();
@@ -209,7 +296,7 @@ function draw(){
   q('person').innerHTML='<b>'+action+(a[14]>=0?' · '+'ABCD'[a[14]]:'')+'</b><br>'+a[5]+' HP　'+a[8]+(world.port?' XP':' КР')+'<br>Устранения '+a[6]+'　Гибели '+a[7]+'<br>Высота '+a[4]+'　Цель '+(a[12]===-1?'Игрок':a[12]?'#'+a[12]:'—');
  }
  for(const a of each){
-  const x=X(a[2]),y=Y(a[3]);if(a[0]==selected&&a[9]!=6){circle(x,y,17,gold);circle(x,y,14,'#071522')}
+  const x=X(a[2]),y=Y(a[3]);if(!fleet&&a[0]==selected&&a[9]!=6){circle(x,y,17,gold);circle(x,y,14,'#071522')}
   if(a[9]==6)continue;if(!a[5]){text(x,y+6,'+',dim);continue}
   circle(x,y,12,'#08101a');circle(x,y,9,tone(a[1]));circle(x,y-3,3,'#08101a');c.fillStyle='#08101a';c.fillRect(x-5,y+2,10,3);if(a[0]===0)circle(x,y,4,'white');else text(x,y-13,a[0],ink,14)
  }

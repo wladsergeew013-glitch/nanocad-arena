@@ -63,7 +63,7 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
-        MapOpen=true;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
+        MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
     }
     private void MovePointer(GameInput input,double dt)
@@ -71,10 +71,11 @@ public sealed partial class Combat
         double scale=input.PointerScale>0?input.PointerScale:1;
         pointer=new(Math.Clamp(pointer.X+input.Dx*scale+input.Strafe*dt*450,-775,775),
             Math.Clamp(pointer.Y-input.Dy*scale+input.Forward*dt*450,-420,420),0);
-        if(!treeOpen&&!garageOpen&&CommandScreen.OnMap(pointer))cursor=CommandScreen.WorldPoint(pointer);
+        if(!fundOpen&&!treeOpen&&!garageOpen&&CommandScreen.OnMap(pointer))cursor=CommandScreen.WorldPoint(pointer);
     }
     private void MapClick()
     {
+        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251){Command('Y');return;}
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
         if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
         if(!direct&&!treeOpen&&!garageOpen&&buildMode==0&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
@@ -124,6 +125,7 @@ public sealed partial class Combat
             int choice=(int)Math.Floor((213-pointer.Y)/37);
             if(choice>=0&&choice<=5&&(Side>0||choice is 0 or 5))deployIndex=choice;
         }
+        else if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314)Command('N');
         else if(pointer.X>=80&&pointer.X<=750)
         {
             int row=(int)Math.Floor((225-pointer.Y)/64);
@@ -199,7 +201,8 @@ public sealed partial class Combat
         var p=scene.DropGround(lastEye,lastYaw);
         if((p-lastEye).Length>140)return;
         if(crates.Count==6)crates.RemoveAt(0);
-        crates.Add(new(p,health,4));supplyAt=Time+((skills&4)==0?15:10.5);TeamCredits-=150;home.Power-=5;Cue(Sound.Order);
+        if(!Pay(home,Purchase.Supply,150,5))return;
+        crates.Add(new(p,health,4));supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
         Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
     }
     private int NearbyBox()

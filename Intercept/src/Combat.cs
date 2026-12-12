@@ -145,7 +145,7 @@ public sealed partial class Combat
         }
         BotCount=PendingBotCount=Math.Min(preferences?.BotCount??9,MaxBots);BalanceBots();
     }
-    public void CloseMenu(){ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount)
@@ -550,6 +550,7 @@ public sealed partial class Combat
                 bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:rally!=null&&holdRally);
                 bool ordered=!bot.Enemy&&bot.Tasks.Count>0;
                 if(ordered&&bot.Tasks[0].Node>=0&&AttackFacility(bot,8+bot.Tasks[0].Node))continue;
+                if(!defend&&Across(bot.Goal,Strongholds.Approach(!bot.IsCt))<180&&AttackBase(bot))continue;
                 if((!defend||(bot.Goal-bot.Eye).Length<180)&&(ContestTower(bot)||AttackFacility(bot)||AttackPost(bot)||AttackFactory(bot)||AttackBase(bot)))continue;
                 if(bot.ReserveAmmo==0&&bot.Magazine==0)
                 {
@@ -720,7 +721,7 @@ public sealed partial class Combat
         Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        Fund=Ledger(),Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,

@@ -5,6 +5,8 @@ public static class Strongholds
     public static int Gate(bool east)=>east?3:0;
     public static bool Open(Sector[] sectors,bool east)=>sectors.Length==4&&sectors[Gate(east)].Owner==(east?1:-1);
     public const int Integrity=3200;
+    // Long matches still require a captured gate and a real hit on the base.
+    public static int Pressure(double elapsed)=>elapsed>=1200?3:elapsed>=720?2:1;
     public static V Position(bool east)=>new(east?3188:-1460,672,0);
     public static V Bay(bool east)=>new(east?3182:-1454,east?879:465,64.03);
     internal static double Scale(int unit)=>unit==1?1.68:unit==2?1.96:1.9;
@@ -48,8 +50,10 @@ public sealed partial class Combat
         }
         var b=BaseFor(east);
         if(b.Integrity<=0)return;
-        int amount=Math.Max(1,(int)Math.Round(damage));
-        var absorbed=Math.Min(b.Tower,amount);
+        int amount=Math.Max(1,(int)Math.Round(damage*Strongholds.Pressure(Remaining)));
+        // The gate is down. The local tower can share a hit with the base
+        // but cannot become a second full shield on each rebuild.
+        var absorbed=Math.Min(b.Tower,amount/2);
         b.Tower-=absorbed;
         if(absorbed>0&&b.Tower==0){b.TowerTier=0;b.Rebuild=Time+16;Cue(Sound.Pulse);}
         b.Integrity=Math.Max(0,b.Integrity-(amount-absorbed));
@@ -82,8 +86,7 @@ public sealed partial class Combat
             if(local)Show("Проверьте фонд, защиту и таймер башни","Check funds, defense and tower timer");
             return;
         }
-        if(local)TeamCredits-=cost;else enemyCredits-=cost;
-        b.Power-=10;
+        if(!Pay(b,Purchase.Tower,cost,10))return;
         b.Tower+=b.TowerTier==0?Orders.MaxHealth:170;
         b.TowerTier++;b.NextZap=Time+.5;
         if(local){Cue(Sound.Order);Show("Башня прикрывает базу","Base tower online");}

@@ -2,6 +2,16 @@ namespace CadDustLab;
 
 internal static class Tech
 {
+    internal static string Topic(int index,bool east,UiLanguage lang)
+    {
+        string L(string ru,string en)=>lang.Pick(ru,en);
+        return index switch
+        {
+            0=>L("Пластины","Plating"),1=>L("Бастионы","Bastions"),2=>L("Цитадель","Citadel"),
+            3=>L("Логистика","Logistics"),4=>"KITE 24",5=>"ORION 6",6=>L("Батарея","Battery"),
+            7=>east?L("Сота","Hive"):L("Танк","Tank"),_=>east?L("Свод","Vault"):L("Летун","Flyer")
+        };
+    }
     internal static int Price(int index)=>index%3==0?12:index%3==1?24:38;
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
@@ -17,7 +27,7 @@ public sealed partial class Combat
         if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
         int cost=Tech.Price(index);
         if(b.Science<cost){Note("Не хватает очков исследований","Need more research points");return;}
-        b.Science-=cost;
+        if(!Pay(b,Purchase.Study,0,research:cost,item:index))return;
         b.Mask|=1<<index;
         if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}
         if(index is 3 or 4 or 5)Recruit(local);

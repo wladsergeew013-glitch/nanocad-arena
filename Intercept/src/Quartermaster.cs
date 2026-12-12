@@ -10,7 +10,8 @@ public sealed partial record CombatSnapshot
 }
 public sealed partial class Combat
 {
-    private bool autoEconomy=true,planning,autoPlant;
+    private bool autoEconomy {get=>home.Funds.Automatic;set=>home.Funds.Automatic=value;}
+    private bool planning,autoPlant;
     private double planAt;
     private bool AtGarage=>(lastEye-Strongholds.Bay(Side<0)).Length<142;
     private bool AtBase=>Demolition?(Side>0?lastEye.X<=scene.Arena.West.BuyEdge:lastEye.X>=scene.Arena.East.BuyEdge):
@@ -27,7 +28,7 @@ public sealed partial class Combat
     }
     private void Recall()
     {
-        if(home.Order==0||home.Unit==0||Driving||home.AirUntil>Time)return;
+        if(home.Order==0||home.Unit==0||Driving||home.AirUntil>Time||RestrictedOrder(home.Order))return;
         if(Parked&&home.Pickup!=null)CancelPickup(home);
         if(home.Driver is not {} pilot)return;
         var bay=ParkingSpot;
@@ -44,6 +45,7 @@ public sealed partial class Combat
     private void ToggleEconomy()
     {
         autoEconomy=!autoEconomy;
+        JournalEvent(autoEconomy?"Штаб · Авторежим":"Штаб · Ручной режим");
         if(!autoEconomy)
         {
             ClearOrder();
@@ -67,18 +69,30 @@ public sealed partial class Combat
             if(home.Unit==wanted)home.Order=0;
             return;
         }
+        if(RestrictedOrder(wanted))
+        {
+            Show("Автозаказ ограничен. Y открывает бюджет","Queue restricted. Open the budget with Y");
+            return;
+        }
         home.Order=wanted;planAt=Time;waitUntil=0;Recall();
         Show("Заказ принят. Штаб подготовит производство","Queued. HQ will prepare production");
+    }
+    private bool RestrictedOrder(int goal)
+    {
+        if(goal==0)return false;
+        var f=home.Funds;
+        return !f.Permits(Purchase.Vehicle)||f.Cash+Prices[goal+6]>5000||f.Energy+Energy[goal+6]>100||
+            home.Generator==0&&(!f.Permits(Purchase.Grid)||f.Cash+600>5000)||
+            home.Research<goal&&!f.Permits(Purchase.Study);
     }
     private void PlanEconomy(bool local)
     {
         Base b=local?home:rival;
         int goal=local?b.Order:0;
         int before=local?TeamCredits:enemyCredits;
-        double science=b.Science;
         bool east=local?Side<0:Side>0;
         int topic=-1;
-        string order="";
+        bool Allowed(Purchase kind)=>!local||b.Funds.Permits(kind);
         planning=true;
         try
         {
@@ -87,10 +101,10 @@ public sealed partial class Combat
                 for(int i=6;i<6+goal;i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             }
             else foreach(int i in Development)if(!Tech.Has(b.Mask,i)){topic=i;break;}
-            if(topic>=0)Study(b,topic,local);
-            if(b.Generator==0)
+            if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
+            if(b.Generator==0&&Allowed(Purchase.Grid))
             {
-                Invest(4,local);order=Language.Pick("Генератор","Generator");
+                Invest(4,local);
             }
             else if(goal!=0)
             {
@@ -98,42 +112,35 @@ public sealed partial class Combat
                 else if(b.Unit==0||CanExchange)
                 {
                     Invest(goal+6,true);
-                    if(b.Unit==goal){b.Order=0;order=ChassisName(b.Unit,east,Language);}
+                    if(b.Unit==goal)b.Order=0;
                 }
             }
-            else if(b.Unit==0&&(!local||!garageOpen))
+            else if(b.Unit==0&&b.Generator>0&&Allowed(Purchase.Vehicle)&&(!local||!garageOpen))
             {
                 // Do not queue expensive aircraft onto a pad already occupied by the enemy.
                 var threat=local?rival:home;
                 bool contested=threat.Unit!=0&&(threat.Position-Strongholds.FlightPad(east)).Length<510;
                 Invest(6+(contested?Math.Min(2,b.Research):b.Research),local);
-                if(b.Unit!=0)order=ChassisName(b.Unit,east,Language);
             }
-            else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350)
+            else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350&&Allowed(Purchase.Tower))
             {
-                BuildDefense(local);order=Language.Pick("Охрана базы","Base defense");
+                BuildDefense(local);
             }
-            else if(b.Gear<Math.Max(1,Tech.Level(b.Mask,1)))
+            else if(b.Gear<Math.Max(1,Tech.Level(b.Mask,1))&&Allowed(Purchase.Gear))
             {
-                Invest(6,local);order=Language.Pick("Отряд","Squad");
+                Invest(6,local);
             }
-            else if(b.Generator<3&&before>=1800)
+            else if(b.Generator<3&&before>=1800&&Allowed(Purchase.Grid))
             {
-                Invest(4,local);order=Language.Pick("Генератор","Generator");
+                Invest(4,local);
             }
-            if(goal==0&&before>=1600&&east&&factory==null&&buildSite==null&&Time>factoryReady)
+            if(goal==0&&Allowed(Purchase.Transit)&&before>=1600&&east&&factory==null&&buildSite==null&&Time>factoryReady)
                 Deploy(true,new V(1800,523,64.03),local);
-            if(goal==0&&!east&&Bots.Any(x=>!x.IsCt&&!x.Alive&&!x.Pilot&&x.DeadAt>=0&&Time-x.DeadAt<6))
+            if(goal==0&&Allowed(Purchase.Transit)&&!east&&Bots.Any(x=>!x.IsCt&&!x.Alive&&!x.Pilot&&x.DeadAt>=0&&Time-x.DeadAt<6))
             {
-                int count=pods.Count;
                 Deploy(false,new V(921,330,64.03),local);
-                if(pods.Count>count)order+=(order==""?"":" + ")+Language.Pick("Капсула","Pod");
             }
         }
         finally{planning=false;}
-        int spent=before-(local?TeamCredits:enemyCredits);
-        if(reviewHost!=null&&spent>0)JournalEvent((east?"Машины":"Люди")+" · "+order+" −"+spent);
-        if(spent>0)b.Expense=order+"   −"+spent+Language.Pick(" ВЛ"," INF");
-        else if(b.Science<science)b.Expense=Language.Pick("Наука ","Tech ")+(topic+1)+"   −"+Tech.Price(topic)+Language.Pick(" ОИ"," RP");
     }
 }

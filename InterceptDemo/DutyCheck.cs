@@ -1,0 +1,108 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    internal void CheckDuty(Player player,Action save)
+    {
+        static void Check(bool state,string part)
+        {
+            if(!state)throw new InvalidOperationException("Pilot duty / "+part);
+        }
+        foreach(var side in new[]{Team.T,Team.CT})
+        {
+            if(PlayerTeam!=side)ChangeTeam(side,player);
+            RestartRound(player,true);
+            var team=Squad().ToArray();var pilot=team[0];var next=team[1];
+            bool east=Side<0;
+            Time=freezeEnds+1;
+            var bay=Strongholds.Bay(east);
+            pilot.Eye=Strongholds.Approach(!east);
+            next.Eye=bay+new V(36,0,0);
+            // Test real return at the home entrance and walk-in with no active
+            // pilot nearby. Existing priority and occupied seats must be respected.
+            foreach(var unit in team)unit.Eye=Strongholds.Approach(!east);
+            next.Health=0;next.DeadAt=Time-10;
+            next.Priority=Sector.Location(1);
+            Check(!NeedsCrewAtHome(next),"reserved soldier keeps order");
+            next.Priority=null;
+            Check(NeedsCrewAtHome(next),"empty garage can receive relief");
+            ReturnToDuty(next);
+            Check(next.Alive&&home.Driver==null&&home.Pickup==next&&Across(next.Eye,next.Home)<66,"normal home deployment");
+            var parked=home.Position;
+            for(int i=0;i<300&&home.Driver==null;i++)
+            {
+                CrewTick(home,.025);Time+=.025;
+                Check(home.Position==parked,"unoccupied movement");
+            }
+            Check(home.Driver==next&&next.Pilot,"replacement entered the vehicle");
+            LeaveVehicle(home,false);
+            Check(home.Driver==null,"driver released");
+            waitUntil=0;
+            next.Eye=bay+new V(36,0,0);
+            Check(SendDriver(home,pilot,true),"volunteer sent");
+            home.CrewCheck=Time;
+            CrewTick(home,.03);
+            Check(home.Pickup!=pilot&&home.Pickup!=null&&pilot.Path.Count==0,"nearer volunteer");
+            CancelPickup(home);
+            ToggleDriver(pilot);
+            Check(home.Pickup==pilot&&!home.AutomaticCrew,"manual selection");
+            Time+=2;CrewTick(home,.03);
+            Check(home.Pickup==pilot,"explicit appointment protected");
+            pilot.Eye=bay;
+            CrewTick(home,.03);
+            Check(home.Driver==pilot&&pilot.Pilot,"seat");
+            int own=Strongholds.Gate(east),gate=Strongholds.Gate(!east);
+            sectors[own]=new(own,Side,Side,false);
+            pilot.Priority=Sector.Location(1);
+            DriveOrder(pilot,pilot.Priority);
+            AssignVehicle(home,Side,pilot);
+            Check(home.Destination==Sector.Location(1),"personal order wins");
+            pilot.Priority=null;
+            home.SetTrip(Strongholds.Approach(!east));
+            AssignVehicle(home,Side,pilot);
+            Check(home.Assignment==gate,"go to sector first");
+            home.Position=Sector.Location(gate);
+            foreach(var bot in Bots)if(bot!=pilot)bot.Eye=Strongholds.Approach(bot.IsCt);
+            home.Unit=3;SectorTick(6,player);
+            Check(sectors[gate].Owner==0,"aircraft cannot capture");
+            home.Unit=1;SectorTick(6,player);
+            Check(sectors[gate].Owner==Side,"ground pilot holds sector");
+            Time+=2;AssignVehicle(home,Side,pilot);
+            Check(home.Assignment==4&&home.Destination==Strongholds.Approach(!east),"open gate");
+            Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==2&&
+                Strongholds.Pressure(1199.99)==2&&Strongholds.Pressure(1200)==3,"late phases");
+            next.Role=0;next.Claim=1;Decide(next);
+            Check(Across(next.Goal,Strongholds.Approach(!east))<180,"squad responds to open gate");
+            next.Priority=Sector.Location(1);Decide(next);
+            Check(next.Goal==Sector.Location(1),"personal infantry objective retained");
+            next.Priority=null;
+            int integrity=rival.Integrity;
+            rival.Tower=40;
+            StrikeBase(!east,24,false);
+            Check(rival.Tower==28&&rival.Integrity==integrity-12,"tower shares damage");
+            StrikeBase(!east,80,false);
+            Check(rival.Tower==0&&rival.Integrity==integrity-64,"tower absorption capped");
+            Time=freezeEnds+720;
+            StrikeBase(!east,10,false);
+            Check(rival.Integrity==integrity-84,"second phase");
+            Time=freezeEnds+1200;
+            StrikeBase(!east,10,false);
+            Check(rival.Integrity==integrity-114,"third phase");
+            if(!east)save();
+            sectors[gate]=new(gate,-Side,-Side,false);
+            Time+=2;AssignVehicle(home,Side,pilot);
+            Check(home.Assignment==gate,"shield restored");
+            StrikeBase(!east,80,false);
+            Check(rival.Integrity==integrity-114,"closed gate prevents damage");
+            sectors[own]=new(own,-Side,-Side,false);
+            Time+=2;AssignVehicle(home,Side,pilot);
+            Check(home.Assignment==own,"defend");
+            home.Returning=true;home.SetTrip(bay);
+            Time+=3;AssignVehicle(home,Side,pilot);
+            Check(home.Destination==bay,"return for exchange");
+            home.Driver=null;pilot.Pilot=false;
+            SectorTick(7,player);
+            Check(sectors[gate].Owner==-Side,"empty vehicle cannot capture");
+        }
+        RestartRound(player,true);
+    }
+}

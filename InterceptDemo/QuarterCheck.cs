@@ -117,6 +117,15 @@ internal sealed partial class GameWindow
         var flight=new Combat(scene,true);
         flight.CheckTransfer(body,name=>{frame=scene.Render(flight.Time,flight.RenderCamera(body),flight.Snapshot());save(name);});
         result.Add("drop pin, fog, guarded flight, refund, restart and faction checks OK");
+        var duty=new Combat(scene,true);
+        duty.CheckDuty(body,()=>{frame=scene.Render(duty.Time,body.Camera,duty.Snapshot());save("late-match");});
+        result.Add("both pilot factions, crew relief, priorities, shield and ground capture OK");
+        var finance=new Combat(scene,true);
+        finance.CheckFunds(body,name=>{frame=scene.Render(finance.Time,body.Camera,finance.Snapshot());save(name);});
+        result.Add("HQ permissions, reserves, debit log, delayed plant, queue and faction budgets OK");
+        var command=new Combat(scene,true);
+        command.CheckSavedTeams(body,name=>{frame=scene.Render(command.Time,body.Camera,command.Snapshot());save(name);});
+        result.Add("groups, live reorder, retarget, completion and faction isolation OK");
         var squad=new Combat(scene,true);
         squad.CheckOrders(body,folder,name=>{frame=scene.Render(squad.Time,body.Camera,squad.Snapshot());save(name);});
         result.Add("group, queue, capture, march, cover, alarm, node, detour and pod tests OK");

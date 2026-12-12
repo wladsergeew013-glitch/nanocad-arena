@@ -99,8 +99,11 @@ public sealed partial class Combat
         if(!force&&Time<nextReview)return;
         nextReview=Time+.25;
         static int Q(double n)=>(int)Math.Round(n);
-        static int[] Unit(Base b,bool local,bool driving)=>new[]{b.Unit,Q(b.Position.X),Q(b.Position.Y),Q(b.Position.Z),b.Hull,
-            local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module};
+        int[] Unit(Base b,bool local,bool driving)=>new[]{b.Unit,Q(b.Position.X),Q(b.Position.Y),Q(b.Position.Z),b.Hull,
+            local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module,
+            (int)TravelStatus(b),b.Pickup?.Id??0,Q(b.Log.Empty*100),Q(b.Log.Delayed*100),
+            Q(b.Log.Traffic*100),b.Log.Bypasses,Q(b.Log.Shield*100),Q(b.Log.OnSite*100),Q(b.Log.Crewed*100),
+            Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0};
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
             b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template};

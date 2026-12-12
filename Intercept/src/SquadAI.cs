@@ -32,6 +32,10 @@ public sealed partial class Combat
         }
         else if(!b.Enemy&&rally is {} mark)
             target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
+        // Resolve an open objective before taking a job at a distant factory.
+        // Leave the guard on duty and keep engineers working on assigned sites.
+        else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))
+            target=opposite+new V(-sign*64,(b.Id%3-1)*92,0);
         else if(GuardHouse(b) is {} watch)
             target=watch;
         else if(b.Role==1&&Strongholds.Open(sectors,b.IsCt))

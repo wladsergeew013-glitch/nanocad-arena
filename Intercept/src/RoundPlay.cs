@@ -63,6 +63,7 @@ public sealed partial class Combat
                 !b.Taken&&!pods.Any(d=>d.Id==b.Id));
             if(spare!=null)
             {
+                for(int i=0;i<home.Groups.Length;i++)home.Groups[i]&=~Bit(spare);
                 spare.IsCt=!east;ClearTasks(spare);
                 spare.Home=scene.GroundNear((east?scene.TerroristSpawns:scene.CounterSpawns)[4]);
                 spare.Eye=spare.Home;spare.Heading=-Side*Math.PI/2;

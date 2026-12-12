@@ -7,7 +7,11 @@ public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Ali
     public int Health {get;init;}
 }
 
-public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-1,int Window=-1);
+public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-1,int Window=-1)
+{
+    // One id across all slots in a formation, even if they use different windows.
+    internal int Batch {get;init;}
+}
 
 public sealed partial class Combat
 {
@@ -28,11 +32,12 @@ public sealed partial class Combat
     private bool Picked(Bot b)=>(selectedMask&Bit(b))!=0;
     private void SelectGroup(int mask)
     {
+        dragTask=null;
         selectedMask=mask;
         selection=mask==0?0:Squad().FirstOrDefault(Picked)?.Id??0;
         if(selection==0)selectedMask=0;
     }
-    private void ClearGroup(){dragOrigin=null;selection=selectedMask=0;}
+    private void ClearGroup(){dragTask=null;dragOrigin=null;selection=selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
     private V Badge(Bot b)=>b.Pilot?CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors):CommandScreen.MapPoint(b.Eye);
     private void MapButtons(GameInput input)
@@ -40,6 +45,16 @@ public sealed partial class Combat
         bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
         if(!canSelect)dragOrigin=null;
         if(!MapOpen)return;
+        if(fundOpen)
+        {
+            if(input.Fire&&!mouseHeld)
+            {
+                int key=FundScreen.Action(pointer);
+                if(key!=0)FundKey(Math.Abs(key),key<0);
+            }
+            return;
+        }
+        if(direct&&EditButtons(input))return;
         if(input.Fire&&!mouseHeld)
         {
             if(canSelect&&CommandScreen.OnMap(pointer))
@@ -77,6 +92,7 @@ public sealed partial class Combat
         if(key=='C'){CloseMenu();return;}
         if(key>='0'&&key<='9')
         {
+            if(key is >= '1' and <= '3'&&extendOrder){UseGroup(key-'1',modifyGroup);return;}
             if(key=='0')ClearGroup();
             else if(Squad().ElementAtOrDefault(key-'1') is {} member)Pick(member);
             return;
@@ -100,8 +116,7 @@ public sealed partial class Combat
             if(unit!=null&&(Badge(unit)-pointer).Length<=(unit.Pilot?18:12))Pick(unit);
             else DispatchKey('E');
         }
-        else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=215&&pointer.Y> -185)
-            DispatchKey('0'+(int)((215-pointer.Y)/40));
+        else if(CommandScreen.RowAt(pointer) is >=0 and var row)DispatchKey('0'+row);
         else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=-202&&pointer.Y>=-275)
             DispatchKey(pointer.X<306?'E':pointer.X<530?'B':'X');
     }
@@ -149,6 +164,8 @@ public sealed partial class Combat
         {Show("Нет свободных бойцов","No available units");return;}
         if(append&&group.Any(b=>b.Tasks.Count>=MaxOrders))
         {Show("В очереди уже 5 задач","Five tasks already queued");return;}
+        dragTask=null;
+        int prior=++nextBatch,batch=++nextBatch;
         if(selectedMask==0&&(append||hold&&WindowNear(cursor,0)!=null))
         {
             // A queued order is individual from here on. Keep any existing rally as step one.
@@ -156,7 +173,7 @@ public sealed partial class Combat
             foreach(var b in group)
             {
                 mask|=Bit(b);
-                if(append&&rally is {} mark)b.Tasks.Add(Destination(mark,holdRally,0,1,b.Pilot));
+                if(append&&rally is {} mark)b.Tasks.Add(Destination(mark,holdRally,0,1,b.Pilot) with{Batch=prior});
             }
             SelectGroup(mask);
         }
@@ -170,7 +187,7 @@ public sealed partial class Combat
         {
             bool busy=append&&b.Priority.HasValue;
             if(!append)ClearTasks(b);
-            if(!clear&&selectedMask!=0)b.Tasks.Add(Destination(cursor,hold,n++,group.Length,b.Pilot));
+            if(!clear&&selectedMask!=0)b.Tasks.Add(Destination(cursor,hold,n++,group.Length,b.Pilot) with{Batch=batch});
             if(!busy)BeginTask(b);
         }
         if(!clear){pingPoint=cursor;pingUntil=Time+4;}

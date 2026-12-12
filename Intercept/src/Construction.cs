@@ -8,6 +8,7 @@ public sealed partial class Combat
     private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
     private bool StartFactory(V spot,bool local)
     {
+        if(planning&&!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20))return false;
         if(buildSite!=null||Time<factoryReady||!ValidFactory(spot)||BaseFor(true).Power<20)
         {
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
@@ -30,7 +31,7 @@ public sealed partial class Combat
         var team=BaseFor(true);
         bool local=Side<0;
         bool lost=builder==0?Dead||Driving||classId!=2:bot==null||!bot.Alive||bot==seat||bot.Pilot;
-        if(lost||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
+        if(lost||autoPlant&&!WithinLimits(team,Purchase.Transit,FactoryCost,20)||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
             if(local)Show("Сборка прервана. Ресурсы сохранены","Build interrupted. No charge");
@@ -40,8 +41,8 @@ public sealed partial class Combat
         if((pos-spot).Length>84||scene.Trace(pos,spot)<.999){building=0;return;}
         building+=dt;
         if(building<5)return;
-        if(local)TeamCredits-=FactoryCost;else enemyCredits-=FactoryCost;
-        team.Power-=20;factory=spot;factoryHull=260;
+        if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant))return;
+        factory=spot;factoryHull=260;
         buildSite=null;building=0;builder=-1;Cue(Sound.Order);
         if(local)Show("Мини-завод запущен","Assembly plant online");
     }
@@ -125,7 +126,8 @@ public sealed partial class Combat
             hold=input.UseHeld&&!input.Fire&&can?Math.Min(1,hold+dt/(classId==2?1.5:3)):0;
             if(hold>=.9999)
             {
-                TeamCredits-=800;home.Power-=15;hold=0;
+                if(!Pay(home,Purchase.Flag,800,15,item:sector))return;
+                hold=0;
                 sectors[sector]=s with{Hull=320};Cue(Sound.Order);hint="";
             }
             return;

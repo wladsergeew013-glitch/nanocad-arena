@@ -41,15 +41,15 @@ public sealed partial class Combat
     private bool InReach(V point)=>home.Unit!=0&&home.AirUntil<=Time&&
         (point-home.Position).Length<=104&&scene.Trace(point,home.Position)>.999;
     private bool EnRoute(Bot b)=>b==home.Pickup||b==rival.Pickup;
-    private TravelState TravelStatus()
+    private TravelState TravelStatus()=>TravelStatus(home);
+    private TravelState TravelStatus(Base b)
     {
-        if(home.Driver==null||home.Unit==0)return TravelState.Off;
-        if(home.Stalled)return TravelState.Blocked;
-        if(home.YieldSince>=0)return TravelState.Wait;
-        if(home.Returning)return TravelState.Returning;
-        if(home.Route.Count>0&&home.Waypoint==home.Route.Count-1&&Across(home.Position,home.Route[^1])<2)
-            return TravelState.Parked;
-        return home.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
+        if(b.Driver==null||b.Unit==0)return TravelState.Off;
+        if(b.Stalled)return TravelState.Blocked;
+        if(b.YieldSince>=0)return TravelState.Wait;
+        if(b.Returning)return TravelState.Returning;
+        if(AtStop(b))return TravelState.Parked;
+        return b.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
     }
     private V[] CoursePreview()
     {

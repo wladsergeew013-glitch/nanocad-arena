@@ -135,8 +135,8 @@ public sealed partial class Combat
             if(piece.Overlaps(lastEye,false)||Bots.Any(b=>b.Alive&&piece.Overlaps(b.Eye,false)))
             {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
         }
+        if(!Pay(home,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id))return;
         endurance[slot]=type==0?520:215;
-        TeamCredits-=cost;home.Power-=power;
         scene.Shelters=walls.ToArray();shelterMask|=1<<slot;
         Show("Построено    /    "+s.Name,"Built    /    "+s.Name);
         Cue(Sound.Order);

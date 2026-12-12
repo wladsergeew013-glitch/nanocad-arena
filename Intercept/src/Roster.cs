@@ -64,7 +64,7 @@ public sealed partial class Combat
             bot.DecideAt=0;bot.Path.Clear();bot.Waypoint=0;
             b.Pickup=null;
         }
-        b.PickupLimit=0;b.ReassignAt=Time+6;
+        b.PickupLimit=0;b.ReassignAt=Time+(b.AutomaticCrew?1:6);b.AutomaticCrew=false;
     }
     private void CrewRequest()
     {
@@ -93,25 +93,59 @@ public sealed partial class Combat
         return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&
             (!automatic||x.Priority==null)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
     }
-    private bool SendDriver(Base b,Bot bot)
+    private bool SendDriver(Base b,Bot bot,bool automatic=false)
     {
         bot.Goal=b.Position;bot.Avoid.Clear();Plan(bot);
         if(bot.Path.Count==0&&(bot.Eye-b.Position).Length>76){bot.DecideAt=0;return false;}
-        b.Pickup=bot;
+        b.Pickup=bot;b.AutomaticCrew=automatic;b.CrewCheck=Time+1;
         b.PickupLimit=Math.Max(freezeEnds,Time)+42;
         bot.TargetId=0;bot.StuckTime=0;
         return true;
     }
+    // A replacement may enter at their existing home spawn on the next normal
+    // wave. They still have to walk to the vehicle and find a clear door.
+    private bool NeedsCrewAtHome(Bot b)
+    {
+        if(b==seat||b.Priority!=null||b.Taken)return false;
+        var vehicle=BaseFor(b.IsCt);
+        if(vehicle.Unit==0||vehicle.Driver!=null||vehicle.AirUntil>Time||
+            vehicle==home&&(Driving||!autoEconomy||waitUntil>Time||garageOpen||vehicle.Order!=0))return false;
+        if(vehicle.Pickup is {} held&&(!vehicle.AutomaticCrew||Across(held.Eye,vehicle.Position)<600))return false;
+        V bay=vehicle.Unit==3?Strongholds.FlightPad(b.IsCt):Strongholds.Bay(b.IsCt);
+        if(Across(vehicle.Position,bay)>85||Threat(b.Home,b.IsCt,225))return false;
+        bool others=false;
+        foreach(var member in Bots)
+        {
+            if(member==b||member.IsCt!=b.IsCt||!member.Alive||member==seat)continue;
+            others=true;
+            if(member.Priority==null&&Across(member.Eye,vehicle.Position)<460&&member.Id!=builder)return false;
+        }
+        return others;
+    }
+    private void ReturnToDuty(Bot b)
+    {
+        if(!NeedsCrewAtHome(b)||FreeExit(b.Home) is not {} spot)
+        {ReturnBot(b,ExitFor(b.IsCt,b.Home),false);return;}
+        ReturnBot(b,spot,false);
+        var vehicle=BaseFor(b.IsCt);
+        var previous=vehicle.Pickup;
+        if(!SendDriver(vehicle,b,true))return;
+        if(previous!=null)
+        {
+            previous.DecideAt=0;previous.Path.Clear();previous.Waypoint=0;previous.StuckTime=0;
+        }
+    }
+
     private void CrewTick(Base vehicle,double dt)
     {
         if(vehicle.Unit==0||vehicle.AirUntil>Time||vehicle.Driver!=null||vehicle==home&&Driving)return;
         if(vehicle.Pickup==null)
         {
             if(Time<vehicle.ReassignAt||vehicle==home&&(!autoEconomy||waitUntil>Time||(home.Order>0?CanExchange:garageOpen)))return;
-            vehicle.ReassignAt=Time+5;
+            vehicle.ReassignAt=Time+1;
             // Keep at least one foot soldier for flags in a small training match.
             if(Bots.Count(x=>x.Enemy==(vehicle==rival)&&x.Alive&&x!=seat)<2)return;
-            if(AvailableCrew(vehicle,true) is {} crew)SendDriver(vehicle,crew);
+            if(AvailableCrew(vehicle,true) is {} crew)SendDriver(vehicle,crew,true);
             return;
         }
         var bot=vehicle.Pickup;
@@ -121,6 +155,7 @@ public sealed partial class Combat
         {
             CancelPickup(vehicle);
             bot.Pilot=true;bot.Eye=vehicle.Position;bot.Speed=0;vehicle.Driver=bot;
+            vehicle.Assignment=-1;vehicle.Consider=0;
             bot.Goal=vehicle.Destination;
             if(vehicle==home)
             {
@@ -128,6 +163,20 @@ public sealed partial class Combat
                 Cue(Sound.Shift);
             }
             return;
+        }
+        // A newly deployed ally near the factory can relieve a distant volunteer.
+        // Never replace an assigned driver or override an individual order.
+        if(vehicle.AutomaticCrew&&Time>=vehicle.CrewCheck&&(vehicle==rival||autoEconomy))
+        {
+            vehicle.CrewCheck=Time+1;
+            double remaining=Across(bot.Eye,vehicle.Position);
+            if(bot.Priority!=null){CancelPickup(vehicle);return;}
+            if(remaining>565&&AvailableCrew(vehicle,true) is {} next&&
+                Across(next.Eye,vehicle.Position)<Math.Min(420,remaining*.38)&&SendDriver(vehicle,next,true))
+            {
+                bot.DecideAt=0;bot.Path.Clear();bot.Waypoint=0;bot.StuckTime=0;
+                return;
+            }
         }
         // Follow the same portals as infantry. An unreachable driver remains on foot.
         if(bot.StuckTime>.45)

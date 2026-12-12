@@ -45,7 +45,7 @@ public sealed partial class Combat
         var other=b==home?rival:home;
         point=other.Position;radius=Clearance(b.Unit)+Clearance(other.Unit);
         if(other.Unit>0&&other.AirUntil<=Time&&Math.Abs(UnitCenter(b).Z-UnitCenter(other).Z)<92&&
-            Closing(b.Position,next,point,radius))return true;
+            Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
         if(b.Unit==3)return false;
         radius=Clearance(b.Unit);
         if(!Dead&&!Driving&&Math.Abs(lastEye.Z-next.Z)<75&&Closing(b.Position,next,lastEye,radius))
@@ -98,11 +98,12 @@ public sealed partial class Combat
         b.Stalled=b.Route.Count==0;
         b.Retry=b.Stalled?Time+1.6:0;
         b.YieldSince=-1;
-        if(!b.Stalled&&obstacle.HasValue)b.Adjusted=Time+4;
+        if(!b.Stalled&&obstacle.HasValue){b.Adjusted=Time+4;b.Log.Bypasses++;}
     }
 
     private void FollowRoute(Base b,double dt)
     {
+        b.Encounter=false;
         if(b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
         {
             if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;

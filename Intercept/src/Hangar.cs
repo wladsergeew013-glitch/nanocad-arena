@@ -90,7 +90,7 @@ internal static class Hangar
             b.PilotId<0?L("Вернитесь на завод и выйдите из кабины   /   F","Return to the factory and exit   /   F"):b.PilotId>0?
             L("Пилот возвращает технику для замены","Pilot returning to the factory"):L("Ожидаем пилота для возврата    /    R   Назначить","Waiting for a pilot to return the vehicle    /    R   Assign"):b.Unit==3?L("2   Пулемёт против пехоты     3   Тяжёлый импульс     4   Ракеты против авиации","2   Anti-infantry guns     3   Heavy pulse     4   Guided air missiles"):g.Automatic?L("Штаб откроет технологии по заказу. Бот вернёт старую машину на завод для замены.","HQ researches queued vehicles. The pilot returns the old vehicle for exchange."):
             L("Ручной режим. Постройте генератор и изучите выделенные технологии.","Manual mode. Build a generator and research the requested technologies."),17,gold);
-        T(-740,-418,L("M   Карта      C   Назад      1–4   Модули      На месте у борта нажмите F, чтобы сесть","M   Map      C   Back      1–4   Modules      Press F beside your vehicle to board"),18,soft);
+        T(-740,-418,L("M  Карта     Y  Бюджет     1–4  Модули     F  Сесть рядом с техникой","M  Map     Y  Budget     1–4  Modules     F  Board beside a vehicle"),18,soft);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=text,Strokes=new()};
     }

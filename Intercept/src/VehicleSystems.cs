@@ -15,7 +15,8 @@ public sealed partial class Combat
         if((home.Blueprints&(1<<type))==0)
         {
             if(TeamCredits<VehicleFees[type]){Show("Недостаточно влияния","Need more influence");return;}
-            TeamCredits-=VehicleFees[type];home.Blueprints|=1<<type;
+            if(!Pay(home,Purchase.Module,VehicleFees[type],item:type))return;
+            home.Blueprints|=1<<type;
         }
         home.CustomModule=true;home.Module=type;home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
@@ -26,16 +27,22 @@ public sealed partial class Combat
     private void ChooseModule(Base b,Base other)
     {
         b.EvaluateModuleAt=Time+2;
-        int choice=InFlight(other)?3:other.Unit==2||b.Unit==2?2:b.Unit==3?1:0;
+        bool detected=other.Unit!=0&&Intel(other.Position,b==BaseFor(true));
+        bool committed=b.Assignment==4;
+        int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
+            3:(detected&&other.Unit==2||b.Unit==2)?2:b.Unit==3?1:0;
         if(choice==b.Module)return;
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
         if(fee!=0)
         {
-            if(b.Order>0||(b==home?TeamCredits:enemyCredits)<fee+600)return;
-            if(b==home)TeamCredits-=fee;else enemyCredits-=fee;
-            b.Blueprints|=1<<choice;
-            b.Expense=Loadout(choice,b.Unit,Language)+"   −"+fee+Language.Pick(" ВЛ"," INF");
-            if(reviewHost!=null)JournalEvent(((b==home)==(Side>0)?"Люди":"Машины")+" · "+b.Expense);
+            if(b.Order>0||(b==home?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
+            {
+                // A failed purchase must not leave the pilot with an air-only
+                // profile when no aircraft is present. The basic profile is free.
+                if(b.Module!=3||choice==3)return;
+                choice=0;
+            }
+            else b.Blueprints|=1<<choice;
         }
         b.Module=choice;b.Lock=0;b.Seeker=null;
     }

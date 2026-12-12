@@ -29,7 +29,14 @@ public sealed partial class Combat
         {
             var s=sectors[i];int teams=0;
             if(!Dead&&(!Driving||home.Unit!=3)&&s.Contains(player.Eye))teams|=Side>0?1:2;
-            foreach(var b in Bots)if(b.Alive&&s.Contains(b.Eye))teams|=b.IsCt?2:1;
+            foreach(var b in Bots)
+            {
+                if(b.Alive&&s.Contains(b.Eye))teams|=b.IsCt?2:1;
+                // The same ground chassis can capture with a player or a bot.
+                // An aircraft, a parked empty hull and a pilot walking to it cannot.
+                if(b.Pilot&&b.Health>0&&BaseFor(b.IsCt) is {Unit:1 or 2} vehicle&&
+                    vehicle.Driver==b&&vehicle.AirUntil<=Time&&s.Contains(vehicle.Position))teams|=b.IsCt?2:1;
+            }
             int side=teams==1?1:teams==2?-1:0;
             int control=s.Owner;double lift=s.Lift;
             if(side!=0&&side!=control&&s.Hull<=0)

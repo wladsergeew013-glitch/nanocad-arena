@@ -135,6 +135,13 @@ internal static class PortHud
                     !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),18,warning?Coral:Ink);
                 Text(87,304,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
             }
+            int factor=Strongholds.Pressure(game.Remaining);
+            if(factor>1&&game.RoundResult.Length==0)
+            {
+                Rect(-158,247,316,32,Panel);
+                Rect(-158,247,4,32,Yellow);
+                Text(-141,256,L("УРОН ПО ОТКРЫТОЙ БАЗЕ ×","EXPOSED BASE DAMAGE ×")+factor,16,Yellow);
+            }
         }
         if (!game.Dead)
         {

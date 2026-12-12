@@ -20,6 +20,7 @@ internal static partial class CommandScreen
     }
     internal static Frame Render(PlanDrawing plan,CombatSnapshot g)
     {
+        if(g.Fund is {} fund)return FundScreen.Draw(g,fund);
         if(g.Field.Garage)return Hangar.Draw(g);
         var shapes=new List<ScreenPolygon>();var labels=new List<ScreenLabel>();var lines=new List<ScreenStroke>();
         var field=g.Field;var h=g.Economy.Home;var front=g.Front;
@@ -36,9 +37,6 @@ internal static partial class CommandScreen
         T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,L("+1 / С","+1 / S"),16,blue);
         if(field.Tree)
         {
-            string[] names={L("Пластины","Plating"),L("Бастионы","Bastions"),L("Цитадель","Citadel"),
-                L("Логистика","Logistics"),"KITE 24","ORION 6",
-                L("Батарея","Battery"),h.East?L("Сота","Hive"):L("Танк","Tank"),h.East?L("Свод","Vault"):L("Летун","Flyer")};
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
                 L("+4 XP за 5 с, +1 боец","+4 XP / 5s, +1 unit"),L("Слот II, +1 боец","Slot II, +1 unit"),L("Слот III, +1 боец","Slot III, +1 unit"),
                 L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III")};
@@ -51,7 +49,7 @@ internal static partial class CommandScreen
                 Box(p.X,p.Y,5,142,tone);
                 T(p.X+22,p.Y+103,(i+1)+"   /   "+(i<3?L("ЗАЩИТА","DEFENSE"):i<6?L("СНАБЖЕНИЕ","SUPPLY"):L("ТЕХНИКА","VEHICLES")),16,tone);
                 T(p.X+286,p.Y+103,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):L("НУЖЕН ","NEED ")+i,16,tone);
-                T(p.X+22,p.Y+61,names[i],25,open?ink:soft);T(p.X+22,p.Y+22,desc[i],18,soft);
+                T(p.X+22,p.Y+61,Tech.Topic(i,h.East,g.Language),25,open?ink:soft);T(p.X+22,p.Y+22,desc[i],18,soft);
             }
             T(-720,-324,L("1-9  Изучить     /     Каждый ряд открывается слева направо","1-9  Research     /     Unlock each row from left to right"),19);
         }
@@ -188,9 +186,12 @@ internal static partial class CommandScreen
                 T(-740,217,L("Туман войны","No vision"),15,soft);
             if(!field.Direct)
             {
-                Box(-746,-290,485,39,g.Automatic?0x224448:raised);
+                Box(-746,-290,154,39,g.Automatic?0x224448:raised);
                 T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
-                T(-555,-276,g.Expense.Length>0?g.Expense:L("Фонд и исследования","Funds and research"),15,soft);
+                bool hovered=front.Pointer.X>=-588&&front.Pointer.X<=-261&&front.Pointer.Y>=-290&&front.Pointer.Y<=-251;
+                Box(-588,-290,327,39,hovered?0x315977:raised);
+                T(-573,-276,L("Y  БЮДЖЕТ","Y  BUDGET"),16,cold);
+                T(-465,-276,L("Резерв и расходы","Limits and log"),15,soft);
                 if(field.Build==0)
                 {
                     Box(-244,-290,240,39,gold);
@@ -282,7 +283,7 @@ internal static partial class CommandScreen
                     T(99,y+5,n.ToString(),21,cold);T(146,y+5,label,19);
                     T(396,y+6,state,16,soft);T(657,y+4,cost==0?">":cost.ToString(),20,cost<=field.Budget?gold:hot);
                 }
-                Row(3,L("Башня базы","Base tower"),h.Rebuild>0?$"{h.Rebuild:0.0} s":$"{h.Tower} HP   10 E",h.Tower>0?800:1200);
+                Row(3,L("Башня базы","Base tower"),h.Rebuild>0?$"{h.Rebuild:0.0} s":$"{h.Tower} HP   10 E   50%",h.Tower>0?800:1200);
                 Row(4,L("Энергоузел","Power node"),$"{h.Generator}/3   +{g.Grid.Where(m=>m.Owner==(h.East?-1:1)).Sum(m=>m.Tier)*2.5:0.#}/s",600);
                 Row(5,L("Технологии","Tech tree"),h.Science+L(" ОИ   /   Открыть"," RP   /   Open"),0);
                 Row(6,L("Оснащение ботов","Squad equipment"),$"LV {h.Gear} / 3   5 E",650);

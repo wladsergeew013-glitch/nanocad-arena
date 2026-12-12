@@ -1,0 +1,128 @@
+namespace CadDustLab;
+
+// Restrictions apply to the currently delegated HQ. Direct player actions can
+// draw on the reserve. A faction controlled entirely by the AI has no player veto.
+internal enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund }
+internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
+{
+    internal string Title(UiLanguage lang,bool east)
+    {
+        string L(string a,string b)=>lang.Pick(a,b);
+        return Kind switch
+        {
+            Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),
+            Purchase.Study=>L("Наука · ","Tech · ")+Tech.Topic(Item,east,lang),
+            Purchase.Vehicle=>Combat.ChassisName(Item,east,lang),
+            Purchase.Module=>L("Модуль · ","Module · ")+Combat.Attachment(Item,lang),
+            Purchase.Tower=>L("Башня базы","Base tower"),
+            Purchase.Gear=>L("Снаряжение ","Squad gear ")+Item,
+            Purchase.Transit=>east?L("Мини-завод","Assembly plant"):Item==1?L("Капсула + пост","Guarded pod"):L("Капсула","Drop pod"),
+            Purchase.Bunker=>L("Бункер ","Bunker ")+(char)('A'+Item),
+            Purchase.Cover=>L("Укрытие ","Cover ")+(char)('A'+Item),
+            Purchase.Upgrade=>L("Усиление ","Upgrade ")+(char)('A'+Item),
+            Purchase.Flag=>L("Башня ","Sentry ")+(char)('A'+Item),
+            Purchase.Supply=>L("Снабжение","Crate"),
+            _=>L("Возврат","Refund")
+        };
+    }
+}
+internal sealed record FundView(int Blocked,int Cash,int Energy,int Research,Payment[] Entries,int Page,int Pages,int Total);
+public sealed partial record CombatSnapshot { internal FundView? Fund {get;init;} }
+
+public sealed partial class Combat
+{
+    private sealed class Treasury
+    {
+        public int Blocked,Cash,Energy,Research;
+        public bool Automatic=true;
+        public readonly List<Payment> Entries=new(80);
+        public bool Permits(Purchase kind)=>(Blocked&(1<<(int)kind))==0;
+    }
+    private bool fundOpen;
+    private int fundPage;
+    private FundView? Ledger()
+    {
+        if(!fundOpen||!MapOpen)return null;
+        var f=home.Funds;
+        int pages=Math.Max(1,(f.Entries.Count+7)/8),page=Math.Min(fundPage,pages-1);
+        return new(f.Blocked,f.Cash,f.Energy,f.Research,f.Entries.Skip(page*8).Take(8).ToArray(),page,pages,f.Entries.Count);
+    }
+    private bool WithinLimits(Base team,Purchase kind,int cash=0,int energy=0,int research=0)
+    {
+        if(team!=home)return true;
+        var f=team.Funds;
+        return f.Permits(kind)&&(cash==0||TeamCredits-cash>=f.Cash)&&
+            (energy==0||team.Power-energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
+    }
+    private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item)
+    {
+        var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff);
+        var rows=team.Funds.Entries;
+        if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
+        rows.Insert(0,line);
+        bool east=team==BaseFor(true);
+        string title=line.Title(Language,east);
+        team.Expense=title+"  "+(kind==Purchase.Refund?"+":"−")+
+            (research>0?research+Language.Pick(" ОИ"," RP"):Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
+        if(reviewHost!=null)
+        {
+            string note=(east?"Машины":"Люди")+" · "+(staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
+            if(cash!=0)note+=" "+(-cash)+" ВЛ";
+            if(energy!=0)note+=" "+(-energy).ToString("0.#")+" Э";
+            if(research!=0)note+=" "+(-research)+" ОИ";
+            JournalEvent(note);
+        }
+    }
+    private bool Pay(Base team,Purchase kind,int cash,int energy=0,int research=0,int item=0,bool? automatic=null)
+    {
+        bool staff=automatic??(planning||team!=home);
+        if(cash<0||energy<0||research<0||(team==home?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
+        if(staff&&!WithinLimits(team,kind,cash,energy,research))return false;
+        if(team==home)TeamCredits-=cash;else enemyCredits-=cash;
+        team.Power-=energy;team.Science-=research;
+        EnterPayment(team,kind,cash,energy,research,staff,item);
+        return true;
+    }
+    private void RefundPod(DropPod pod)
+    {
+        Base team=BaseFor(false);
+        int credit=Math.Min(Fare+(pod.Guarded?GuardFee:0),5000-(team==home?TeamCredits:enemyCredits));
+        double restored=pod.Guarded?Math.Min(GuardPower,100-team.Power):0;
+        if(team==home)TeamCredits+=credit;else enemyCredits+=credit;
+        if(pod.Guarded)team.Power=Math.Min(100,team.Power+GuardPower);
+        EnterPayment(team,Purchase.Refund,-credit,-restored,0,pod.Staff,0);
+        podReady.Remove(pod.Id);
+    }
+
+    private void FundKey(int key,bool decrease=false)
+    {
+        var f=home.Funds;
+        if(key is 'Y' or 'M' or 27){fundOpen=false;noticeUntil=0;return;}
+        if(key=='C'){CloseMenu();return;}
+        if(key=='T'){ToggleEconomy();return;}
+        if(key==0xBC||key==0xBE)
+        {
+            fundPage=Math.Clamp(fundPage+(key==0xBC?-1:1),0,Math.Max(0,(f.Entries.Count-1)/8));
+            return;
+        }
+        int delta=decrease?-1:1;
+        switch(key)
+        {
+            case >= '1' and <= '7':f.Blocked^=1<<(key-'1');break;
+            case '8':f.Cash=Math.Clamp(f.Cash+250*delta,0,5000);break;
+            case '9':f.Energy=Math.Clamp(f.Energy+5*delta,0,100);break;
+            case '0':f.Research=Math.Clamp(f.Research+5*delta,0,100);break;
+            case 'R':f.Cash=f.Energy=f.Research=f.Blocked=0;break;
+            default:return;
+        }
+        if(autoPlant&&Side<0&&buildSite.HasValue&&!WithinLimits(home,Purchase.Transit,FactoryCost,20))
+        {builder=-1;buildSite=null;building=0;autoPlant=false;}
+        if(RestrictedOrder(home.Order))
+        {
+            ClearOrder();
+            Show("Заказ снят по ограничениям штаба","Queue cleared by HQ limits");
+        }
+        Cue(Sound.Order);
+        JournalEvent($"Лимиты штаба   /   Резерв {f.Cash} ВЛ   {f.Energy} Э   {f.Research} ОИ   /   Отключено {f.Blocked}");
+    }
+}

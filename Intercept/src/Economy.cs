@@ -32,6 +32,14 @@ public sealed partial class Combat
 {
     private sealed class Base
     {
+        public readonly Treasury Funds=new();
+        public readonly FleetLog Log=new();
+        public bool Encounter,AutomaticCrew;
+        public double CrewCheck,LastAdvance;
+        public V LastPlace;
+        public int Assignment=-1;
+        public double Consider,CommitUntil;
+        public readonly int[] Groups=new int[3];
         public Bot? Driver,Pickup;
         public double PickupLimit,ReassignAt,RerouteAt;
         public V Wreck;
@@ -59,6 +67,7 @@ public sealed partial class Combat
         public bool Stalled;
         public void SetTrip(V point)
         {
+            Assignment=-1;Consider=CommitUntil=LastAdvance=0;
             Destination=point;Waypoint=0;Walls=null;Route.Clear();
             YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
@@ -111,6 +120,7 @@ public sealed partial class Combat
             if(air&&!LandingPoint(cursor,true,out spawn))
             {Note("Сброс закрыт. Нужна видимая свободная площадка","Pick visible, open ground");return;}
             if(!air&&key==9)spawn=Strongholds.FlightPad(east);
+            if(!Pay(b,Purchase.Vehicle,Prices[key],Energy[key],item:key-6))return;
             b.SetTrip(Strongholds.Approach(!east));
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
             if(local)
@@ -121,21 +131,23 @@ public sealed partial class Combat
             }
             b.ReassignAt=Time+1;
             b.Returning=false;b.EvaluateModuleAt=0;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=east?Math.PI:0;b.Travel=0;b.Position=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=key==8?245:135;
-            b.Power-=Energy[key];b.NextAttack=Time+.5;
+            b.NextAttack=Time+.5;
         }
         else
         {
             if(b.Gear>=3){Note("Максимальный уровень","Maximum level");return;}
             if(b.Gear>0&&b.Gear>=Tech.Level(b.Mask,1)){Note("Откройте следующий уровень в дереве","Unlock the next tech tier");return;}
-            b.Gear++;b.Power-=5;
+            if(!Pay(b,Purchase.Gear,Prices[key],5,item:b.Gear+1))return;
+            b.Gear++;
         }
-        if(local)TeamCredits-=Prices[key];else enemyCredits-=Prices[key];
         if(local){Cue(Sound.Buy);Note("Заказ выполнен","Order complete");}
     }
     private void EconomyTick(double dt,Player player)
     {
         double active=Math.Min(dt,Math.Max(0,Time-freezeEnds));
         home.Science+=active;rival.Science+=active;
+        if(reviewHost!=null&&Strongholds.Pressure(Remaining)!=Strongholds.Pressure(Remaining-active))
+            JournalEvent("Урон по открытой базе ×"+Strongholds.Pressure(Remaining));
         if(Time>=incomeAt)
         {
             TeamCredits=Math.Min(5000,TeamCredits+Income(Side));
@@ -149,7 +161,7 @@ public sealed partial class Combat
         {
             if(b.Alive||b.Pilot||b.DeadAt<0||Time-b.DeadAt<10||pods.Any(p=>p.Id==b.Id))continue;
             b.Taken=false;
-            ReturnBot(b,ExitFor(b.IsCt,b.Home),false);
+            ReturnToDuty(b);
         }
         if(Time>=aiAt){aiAt=Time+6;PlanEconomy(false);}
         if(autoEconomy&&Time>=planAt){planAt=Time+(home.Order>0?1:6);PlanEconomy(true);}
@@ -158,6 +170,8 @@ public sealed partial class Combat
         if(autoEconomy)Recall();
         CrewTick(home,dt);CrewTick(rival,dt);
         UnitTick(home,Side,dt,player);UnitTick(rival,-Side,dt,player);
+        home.Log.Step(home,active,Driving,Side<0,sectors);
+        rival.Log.Step(rival,active,false,Side>0,sectors);
     }
     private void UnitTick(Base b,int side,double dt,Player player)
     {
@@ -188,6 +202,7 @@ public sealed partial class Combat
         }
         var opponent=b==home?rival:home;
         if(!b.CustomModule&&(b==rival||autoEconomy)&&Time>=b.EvaluateModuleAt)ChooseModule(b,opponent);
+        AssignVehicle(b,side,pilot);
         FollowRoute(b,dt);
         pilot.Eye=b.Position;
         if(b.Module==3){SkyTick(b,opponent,dt);return;}
@@ -201,6 +216,17 @@ public sealed partial class Combat
         b.NextAttack=Time+.25;
         bool local=side==Side;
         bool Visible(V eye)=>(eye-origin).Length<430&&scene.Trace(origin,eye)>.999;
+        // Preserve the very short opportunity earned by the squad at the gate.
+        // A manual order elsewhere still wins, even if the core is visible.
+        var objective=Strongholds.Beacon(side>0);
+        bool exposed=Strongholds.Open(sectors,side>0)&&Visible(objective);
+        if(exposed&&(b.Assignment==4||Across(b.Destination,objective)<410))
+        {
+            b.NextAttack=Time+.85;
+            VehicleTrail(b,origin,objective,Banner.Owner(side));
+            StrikeBase(side>0,18+10*b.Unit,false);
+            return;
+        }
         var target=Bots.FirstOrDefault(e=>e.Alive&&e.Enemy==local&&Visible(e.Eye));
         bool you=!local&&!Driving&&!Dead&&Visible(player.Eye)&&(target==null||(player.Eye-origin).Length<(target.Eye-origin).Length);
         bool tank=b.Module==2;
@@ -217,11 +243,13 @@ public sealed partial class Combat
         }
         if(target==null&&!you)
         {
-            var objective=Strongholds.Beacon(side>0);
-            if(Strongholds.Open(sectors,side>0)&&Visible(objective)){
-                b.NextAttack=Time+.85;
-                VehicleTrail(b,origin,objective,Banner.Owner(side));
-                StrikeBase(side>0,18+10*b.Unit,false);
+            foreach(var flag in sectors)
+            {
+                if(flag.Owner!=-side||flag.Hull==0||!Visible(flag.Center))continue;
+                b.NextAttack=Time+.92;
+                VehicleTrail(b,origin,flag.Center,Banner.Owner(side));
+                BreakTower(flag.Id,15+9*b.Unit);
+                return;
             }
             return;
         }

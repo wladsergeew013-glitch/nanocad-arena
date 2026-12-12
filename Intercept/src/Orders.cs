@@ -4,6 +4,8 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
 {
     public V? Ping {get;init;}=default;
     public int Build {get;init;}=default;
+    public int[] Groups {get;init;}=Array.Empty<int>();
+    public int Moving {get;init;}=default;
     public bool Direct {get;init;}=default;
     public int Selection {get;init;}=default;
     public bool Hold {get;init;}=default;
@@ -29,13 +31,13 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
-        buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
+        fundOpen=false;buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
         foreach(var b in Bots)ClearTasks(b);
         ResetSectors();ResetSupport();
         StartIndustry(manual||RoundNumber==0);
@@ -45,6 +47,11 @@ public sealed partial class Combat
     }
     private void Command(int key)
     {
+        if(fundOpen){FundKey(key,extendOrder);return;}
+        if(key=='Y')
+        {
+            fundOpen=true;fundPage=0;noticeUntil=0;dragOrigin=null;dragTask=null;return;
+        }
         if(key=='T'){ToggleEconomy();return;}
         if(key=='M')
         {
