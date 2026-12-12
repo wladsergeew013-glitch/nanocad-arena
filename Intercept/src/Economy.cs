@@ -204,7 +204,7 @@ public sealed partial class Combat
         if(!b.CustomModule&&(b==rival||autoEconomy)&&Time>=b.EvaluateModuleAt)ChooseModule(b,opponent);
         AssignVehicle(b,side,pilot);
         FollowRoute(b,dt);
-        pilot.Eye=b.Position;
+        pilot.Eye=CrewPosition(b.Unit,b.Position);
         if(b.Module==3){SkyTick(b,opponent,dt);return;}
         AutoEngage(b,opponent,side,player);
     }

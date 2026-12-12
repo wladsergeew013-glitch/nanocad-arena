@@ -176,7 +176,7 @@ public sealed partial class Combat
         double factor=Demolition?(Armor>0?.5:1):Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
         int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
-        playerEnd=ending;
+        playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
         dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);

@@ -6,9 +6,9 @@ public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
     double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
 {
-    public double Entry {get;init;}
+    public double Entry {get;init;}=default;
     public V[] CourseLine {get;init;}=Array.Empty<V>();
-    public TravelState Progress {get;init;}
+    public TravelState Progress {get;init;}=default;
     internal string Status(UiLanguage lang)=>Progress switch
     {
         TravelState.Wait=>lang.Pick("Пропускает","Yielding"),

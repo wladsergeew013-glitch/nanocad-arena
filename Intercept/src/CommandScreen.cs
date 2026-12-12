@@ -270,6 +270,13 @@ internal static partial class CommandScreen
                 if(!h.East&&OverSupport(front.Pointer))Box(85,-67,3,34,gold);
                 Box(85,-303,660,79,ready?cold:raised);
                 if(g.Support.Respawn>0)Box(85,-303,660*Math.Clamp(1-g.Support.Respawn/10,0,1),5,cold);
+                if(g.Support.Patient!=0&&g.Support.Respawn>0)
+                {
+                    Box(398,-292,338,59,0x224448);
+                    T(413,-256,h.East?L("E   ПОЗВАТЬ МЕХАНИКА","E   CALL A MECHANIC"):L("E   ПОЗВАТЬ СОЮЗНИКА","E   CALL AN ALLY"),17,cold);
+                    T(413,-279,L("Удерживайте 2 секунды","Hold for 2 seconds"),15,ink);
+                    if(g.Support.Progress>0)Box(398,-292,338*g.Support.Progress,5,gold);
+                }
                 T(111,-274,g.Support.Respawn>0?L("ВЫХОД ЧЕРЕЗ ","DEPLOY IN ")+Math.Ceiling(g.Support.Respawn)+L(" С"," S"):
                     ready?pod?L("ENTER   /   ВЫЗВАТЬ КАПСУЛУ","ENTER   /   LAUNCH POD"):L("ENTER   /   ВОЗРОДИТЬСЯ","ENTER   /   DEPLOY"):L("ВЫБЕРИТЕ ДОСТУПНУЮ ТОЧКУ","PICK AN AVAILABLE SPAWN"),24,ready?bg:soft);
             }

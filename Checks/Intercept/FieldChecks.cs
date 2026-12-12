@@ -30,7 +30,8 @@ internal static class FieldChecks
         var unit=g.Snapshot().Field.Squad.First();
         Assert(unit.Manual&&unit.Hold,"Personal guard");
         Keys('0','E');
-        Assert(g.Snapshot().Field.Squad.First()==unit&&g.Snapshot().Field.Rally.HasValue,"Team attack preserves personal assignment");
+        var assigned=g.Snapshot().Field.Squad.First();
+        Assert(assigned.Route.SequenceEqual(unit.Route)&&(assigned with{Route=unit.Route})==unit&&g.Snapshot().Field.Rally.HasValue,"Team attack preserves personal assignment");
         Keys('X','1','X','G','V','P');
         var crew=g.Snapshot().Field.Squad.First();
         Assert(!crew.Pilot&&crew.Template==1&&crew.Gear=="SPAN L10"&&g.Snapshot().Field.Ping.HasValue&&
@@ -86,6 +87,9 @@ internal static class FieldChecks
         for(int i=0;i<30;i++)g.Advance(p,new GameInput(Jump:true){SpaceHeld=true},.025);
         Assert(g.Dead&&g.FreezeRemaining==0&&g.RoundNumber==1&&g.Money==purse&&
             g.Bots.All(b=>!b.Taken),"No automatic takeover on Space in conquest");
+        Wait(40);
+        Keys('R','0','B');
+        Assert(g.Dead&&g.Snapshot().Field.Direct&&g.Snapshot().Field.Hold&&g.Snapshot().Field.Rally.HasValue,"Orders while waiting to deploy");
         Assert(tones.Contains(Sound.Buy)&&tones.Contains(Sound.Hurt)&&tones.Contains(Sound.Order),"Audio dispatch");
 
         g=new Combat(scene,true);g.RestartRound(p);g.SetBotCount(1,p);Keys('M','T','M');
@@ -117,7 +121,7 @@ internal static class FieldChecks
         rival.Health=10000;
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
-        Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&g.Snapshot().Field.Hold,"Orders while waiting to deploy");
+        Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&!g.Snapshot().Field.Rally.HasValue,"No rally for an empty squad");
         Keys('X','R','1',13);Assert(g.Dead,"Cannot confirm a contested point");
         Park(far,3);Keys('1',13);
         Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<100,"Safe sector deployment and teleport");
@@ -228,6 +232,8 @@ internal static class FieldChecks
         g.RestartRound(p,true);
         Assert(g.Snapshot().Walls.Length==0&&scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))>.999,"Reset clears cover");
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
+        // Reserve research for the two specific upgrades under test.
+        if(g.Snapshot().Automatic)Keys('M','T','M');
         var grid=g.Snapshot().Grid;
         foreach(var cell in grid)
             Assert(scene.CanOccupy(cell.Point)&&(cell.Point-scene.GroundNear(cell.Point)).Length<1,
@@ -254,7 +260,7 @@ internal static class FieldChecks
         Keys('N','5','7','0','C');
         p.Place(scene,Strongholds.Approach(false),0);Park(rival.Home,1010);
         Keys('C','5','8','0','N','3');Node(0);
-        Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==3,"Upgrade without adding a station");
+        Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==3,$"Upgrade without adding a station. {g.Snapshot().Notice}");
         Keys('N','C');
         g.RestartRound(p,true);
         Console.WriteLine("Command priorities, gates, loadouts, generator cap, upgrade and destructible cover passed.");
@@ -275,6 +281,14 @@ internal static class FieldChecks
             g.HurtPlayer(500,p);
             Wait(82);
             Assert(g.Dead&&g.MapOpen,"A nearby ally does not override manual deployment");
+            mate.Eye=p.Eye+new V(0,40,0);
+            Help(32);
+            Assert(g.Dead&&g.MapOpen&&g.Snapshot().Support.Progress>.38,"Request aid on the deployment screen");
+            Keys();
+            Assert(g.Dead&&g.Snapshot().Support.Progress==0,"Releasing E cancels aid");
+            mate.Eye=p.Eye+new V(0,40,0);
+            Help(82);
+            Assert(!g.Dead&&!g.MapOpen&&g.Health==50&&g.Armor==0,"Requested field revival for "+side);
         }
         Console.WriteLine("Support checks passed: capsule, factory, destruction, fallback, revive and repair.");
         Console.WriteLine("Field checks passed: sound, modules, economy, rally, sprint, handover, flag, tower, ammo, lanes.");

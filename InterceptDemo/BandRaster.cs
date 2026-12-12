@@ -1,0 +1,141 @@
+namespace CadDustLab;
+
+// A single immutable vertex stream and ordered index lists per horizontal band.
+// Each worker owns disjoint rows. The caller joins every band before presenting.
+internal sealed class BandRaster
+{
+    private const int Rows=48;
+    private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,7)};
+    private PointF[] vertices=new PointF[16384];
+    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink);
+    private sealed class Band
+    {
+        internal readonly List<Job> Jobs=new(384);
+        internal void Draw(int[] pixels,int width,int y0,int y1,PointF[] data,bool fine)
+        {
+            if(fine&&coverage.Length<width+2)coverage=new int[width+2];
+            pixels.AsSpan(y0*width,(y1-y0)*width).Fill(unchecked((int)0xFF0C161D));
+            foreach(var job in Jobs)
+            {
+                var pts=data.AsSpan(job.Offset,job.Size);
+                if(intersections.Length<pts.Length)Array.Resize(ref intersections,pts.Length);
+                int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
+                if(fine)
+                {
+                    for(int y=first;y<end;y++)Smooth(pts,y,width,job.Ink,pixels);
+                    continue;
+                }
+                for(int y=first;y<end;y++)
+                {
+                    int count=Crossings(pts,y+.5f);
+                    for(int i=1;i<count;i+=2)
+                    {
+                        int x0=Math.Max(0,(int)MathF.Ceiling(intersections[i-1]-.5f));
+                        int x1=Math.Min(width,(int)MathF.Ceiling(intersections[i]-.5f));
+                        if(x1>x0)pixels.AsSpan(y*width+x0,x1-x0).Fill(job.Ink);
+                    }
+                }
+            }
+        }
+
+        private int Crossings(ReadOnlySpan<PointF> pts,float sy)
+        {
+            int n=pts.Length;
+            int count=0;
+            var a=pts[n-1];
+            for(int i=0;i<n;i++)
+            {
+                var b=pts[i];
+                if((a.Y>sy)!=(b.Y>sy))
+                {
+                    // Sort by insertion. Most spans have just two crossings.
+                    var u=a.Y<b.Y?a:b;var v=a.Y<b.Y?b:a;
+                    float x=u.X+(sy-u.Y)*(v.X-u.X)/(v.Y-u.Y);
+                    int k=count++;
+                    while(k>0&&intersections[k-1]>x){intersections[k]=intersections[k-1];k--;}
+                    intersections[k]=x;
+                }
+                a=b;
+            }
+            return count;
+        }
+
+        // Four sub-rows with fractional end pixels. Store only coverage changes.
+        // The usual case is a solid middle span (vector fill) and two thin edges.
+        // All crossings, even on a concave outline, share one blend per pixel.
+        private int[] coverage=Array.Empty<int>();
+        private float[] intersections=new float[24];
+        private void Smooth(ReadOnlySpan<PointF> points,int y,int width,int rgb,int[] pixels)
+        {
+            const int steps=4,unit=256/steps;
+            int first=width,last=0,leftEnd=0,rightStart=width;
+            int[] delta=coverage;
+            for(int sample=0;sample<steps;sample++)
+            {
+                int count=Crossings(points,y+(sample+.5f)/steps);
+                if(count!=2)rightStart=0;
+                for(int j=1;j<count;j+=2)
+                {
+                    int x0=Math.Clamp((int)(intersections[j-1]*unit+.5f),0,width*unit);
+                    int x1=Math.Clamp((int)(intersections[j]*unit+.5f),0,width*unit);
+                    if(x1<=x0){rightStart=0;continue;}
+                    int l=x0/unit,r=x1/unit;
+                    int a=x0%unit,b=x1%unit;
+                    delta[l]+=unit-a;delta[l+1]+=a;
+                    delta[r]-=unit-b;delta[r+1]-=b;
+                    first=Math.Min(first,l);last=Math.Max(last,r+1);
+                    leftEnd=Math.Max(leftEnd,l+1);rightStart=Math.Min(rightStart,r);
+                }
+            }
+            if(first>=last)return;
+            int at=y*width,weight=0;
+            for(int x=first;x<=last;x++)
+            {
+                if(x==leftEnd+1&&rightStart>x)
+                {
+                    pixels.AsSpan(at+x,rightStart-x).Fill(rgb);
+                    x=rightStart;
+                }
+                weight+=delta[x];delta[x]=0;
+                if(weight==0||x>=width)continue;
+                if(weight==256){pixels[at+x]=rgb;continue;}
+                int d=pixels[at+x],inv=256-weight;
+                int rb=((d&0xFF00FF)*inv+(rgb&0xFF00FF)*weight+0x800080)>>8;
+                int g=((d&0x00FF00)*inv+(rgb&0x00FF00)*weight+0x8000)>>8;
+                pixels[at+x]=unchecked((int)0xFF000000)|(rb&0xFF00FF)|(g&0x00FF00);
+            }
+        }
+
+    }
+
+    private readonly List<Band> bands=new();
+    public void Draw(Frame frame,int[] pixels,int width,int height,float left,float top,float scale,bool fine,bool serial=false)
+    {
+        int count=(height+Rows-1)/Rows;
+        while(bands.Count<count)bands.Add(new());
+        for(int i=0;i<count;i++)bands[i].Jobs.Clear();
+        int at=0;
+        foreach(var poly in frame.Polygons)
+        {
+            int n=poly.Points.Length;
+            if(n<3)continue;
+            if(at+n>vertices.Length)Array.Resize(ref vertices,Math.Max(at+n,2*vertices.Length));
+            float min=float.MaxValue,max=float.MinValue;
+            foreach(var v in poly.Points)
+            {
+                float y=top+(float)(450-v.Y)*scale;
+                vertices[at++]=new(left+(float)(800+v.X)*scale,y);
+                min=Math.Min(min,y);max=Math.Max(max,y);
+            }
+            int first=Math.Max(0,(int)(fine?MathF.Floor(min):MathF.Ceiling(min-.5f)));
+            int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
+            if(end<=first)continue;
+            var job=new Job(at-n,n,first,end,unchecked((int)0xFF000000)|poly.Color);
+            for(int i=first/Rows;i<=(end-1)/Rows;i++)bands[i].Jobs.Add(job);
+        }
+        void Paint(int i)=>bands[i].Draw(pixels,width,i*Rows,Math.Min(height,(i+1)*Rows),vertices,fine);
+        if(serial||parallel.MaxDegreeOfParallelism==1||frame.Polygons.Count<100||height<360)
+            for(int i=0;i<count;i++)Paint(i);
+        else Parallel.For(0,count,parallel,Paint);
+    }
+}

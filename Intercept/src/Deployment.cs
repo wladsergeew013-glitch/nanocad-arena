@@ -3,10 +3,10 @@ public readonly record struct CacheBox(V Ground,bool Health,int Uses);
 public readonly record struct FieldView(V Pointer,int Selected,int ClassId,int Available,CacheBox[] Crates,
     double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint)
 {
-    public V? Target {get;init;}
-    public bool Pinned {get;init;}
+    public V? Target {get;init;}=default;
+    public bool Pinned {get;init;}=default;
     public string Issue {get;init;}="";
-    public DropPod? Flight {get;init;}
+    public DropPod? Flight {get;init;}=default;
 }
 
 public sealed partial record CombatSnapshot { public FieldView Front {get;init;} }

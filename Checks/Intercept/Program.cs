@@ -7,6 +7,7 @@ using System.Drawing.Imaging;
 
 const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
+if(args.Length==1&&args[0]=="--field"){FieldChecks.Run(scene);VehicleChecks.Run(scene);return;}
 if(args.Length==1&&args[0]=="--drivers"){VehicleChecks.Run(scene);return;}
 if(args.Length==2&&args[0]=="--art")
 {
@@ -22,7 +23,7 @@ if(args.Length==2&&args[0]=="--art")
 }
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F','T','N','P','M'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -30,11 +31,12 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html" }),
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html" }),
     "Self-contained maps and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 CheckDemolition();
+CheckFolds();
 OperationChecks.Run(scene);
 var ridge=new V(384,-192,64.03);
 var crest=scene.GroundNear(ridge with{Z=199});
@@ -167,7 +169,8 @@ if(args.Length==2&&args[0]=="--review")game.RecordMatches("Симуляция",a
 double movement = 0;
 var visited = new HashSet<int>();
 var samples = new List<(CameraPose Camera, CombatSnapshot State)>();
-for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
+// Leave enough time for reinforcements, gate control and the final siege.
+for(int tick=0;tick<30*60/dt && !game.MatchComplete;tick++)
 {
     game.Step(dt,player,default);
 
@@ -184,6 +187,7 @@ for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
             var camera=new CameraPose(leader.Eye,leader.Heading,.04);
             var state=game.Snapshot();
             foreach(var sector in state.Sectors)if(sector.Owner!=0)visited.Add(sector.Id);
+            if(samples.Count>=580)continue;
             samples.Add((camera,state with { Dead=false,Field=state.Field with{Open=false},Actors=state.Actors.Where(a=>a.Id!=leader.Id).ToArray(),
                 PlayerEye=leader.Eye,PlayerYaw=leader.Heading,PlayerTeam=leader.IsCt?Team.CT:Team.T }));
         }
@@ -290,6 +294,55 @@ var digest = Replay.Digest();
 if (args.Length == 1) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
 Console.WriteLine($"DLL replay: {digest}");
 Console.WriteLine("INTERCEPT CHECKS PASSED");
+
+// Three distinct clipped canal outlines previously broke both detail levels.
+// Compare coverage against ray crossing, independent of the triangulator.
+static void CheckFolds()
+{
+    V[][] cases={
+        new V[]{new(-686.2727076497606,-165.52021021958848,0),new(-800,-166.4029547596151,0),new(-800,-166.39119746571902,0),new(-681.1509121944904,-165.34949268395988,0),new(-599.1681955947017,-157.98270014490654,0)},
+        new V[]{new(-758.5979654782228,-166.6645763549546,0),new(-800.0000000000001,-167.21865314341534,0),new(-800,-167.1257279987736,0),new(-752.9440733277789,-166.45155079918743,0),new(-663.005875737617,-158.2310693489858,0)},
+        new V[]{new(-744.5753983050874,88.15727244274888,0),new(-800.0000000000001,87.42578005179644,0),new(-800,87.50169544627644,0),new(-739.0994752635015,88.36251569636075,0),new(-653.3209342464243,96.31397106551618,0)}
+    };
+    static double Side(V a,V b,V p)=>(b.X-a.X)*(p.Y-a.Y)-(b.Y-a.Y)*(p.X-a.X);
+    foreach(var path in cases)
+    {
+        var lead=new ScreenPolygon(new V[]{new(0,0,0),new(1,0,0),new(0,1,0)},1);
+        var batch=VectorBatch.Build(new(new(){lead,new(path,2),lead},default,0,0));
+        CheckBatch(batch);
+        var chunk=batch.Chunks.Single();
+        Require(chunk.Colors[0]==1&&chunk.Colors[^1]==1&&chunk.Colors.Count(x=>x==1)==2,"Preserve adjacent polygons");
+        double x0=path.Min(p=>p.X),y0=path.Min(p=>p.Y),w=path.Max(p=>p.X)-x0,h=path.Max(p=>p.Y)-y0;
+        var triangles=new List<(V a,V b,V c)>();
+        for(int i=1;i<chunk.Colors.Length-1;i++)
+        {
+            V Vertex(int j)=>chunk.Vertices[chunk.Faces[i*4+j]];
+            var a=Vertex(1);var b=Vertex(2);var c=Vertex(3);
+            Require(chunk.Colors[i]==2&&a.Z==.001&&b.Z==.001&&c.Z==.001&&Side(a,b,c)>0,"Fold orientation and layer");
+            triangles.Add((a,b,c));
+        }
+        int inside=0;
+        for(int y=0;y<91;y++)
+        for(int x=0;x<183;x++)
+        {
+            var p=new V(x0+w*(x+.47)/183,y0+h*(y+.23)/91,0);
+            bool filled=false;
+            var a=path[^1];
+            foreach(var b in path)
+            {
+                if((a.Y>p.Y)!=(b.Y>p.Y)&&p.X<a.X+(p.Y-a.Y)*(b.X-a.X)/(b.Y-a.Y))filled=!filled;
+                a=b;
+            }
+            int count=0;
+            foreach(var t in triangles)
+                if(Side(t.a,t.b,p)>=0&&Side(t.b,t.c,p)>=0&&Side(t.c,t.a,p)>=0)count++;
+            Require(count==(filled?1:0),"No gaps or double coverage in folded face");
+            inside+=count;
+        }
+        Require(inside>0,"Clipped ice must remain visible");
+    }
+    Console.WriteLine("Three folded ice outlines passed coverage and paint order checks.");
+}
 
 static void CheckBatch(VectorBatch batch)
 {

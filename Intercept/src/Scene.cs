@@ -16,7 +16,7 @@ public readonly record struct V(double X,double Y,double Z)
     public override string ToString()=>$"({X:F1},{Y:F1},{Z:F1})";
 }
 public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
-{public V Center {get;}=CenterOf(Points);public DraftMark[]? Marks {get;init;}
+{public V Center {get;}=CenterOf(Points);internal double SortKey;public DraftMark[]? Marks {get;init;}
  private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}}
 public sealed record ScreenPolygon(V[] Points,int Color,int FaceId=-1);
 public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
@@ -24,7 +24,7 @@ public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x17191
 public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
 {public List<ScreenLabel> Labels {get;init;}=new();public List<ScreenStroke> Strokes {get;init;}=new();}
 
-public sealed class Scene
+public sealed partial class Scene
 {
     private sealed record Face(int Id,V[] Points,V Normal,int Texture,double[] S,double[] T)
     {internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);}
@@ -127,6 +127,12 @@ public sealed class Scene
                 linework[site][id]=full.Where(mark=>mark.Spacing==0).ToArray();
             }
         }
+        occupiedNodes=new bool[nodes.Length];
+        nodeBounds=new Bounds[nodes.Length];
+        indexedFaces=new Face?[faceCapacity];
+        foreach(var f in faces.Values)
+            if(Arena.Demolition||materials[f.Texture] is not ("night" or "quay"))indexedFaces[f.Id]=f;
+        BoundNode(root);
         ActorSlides.WarmUp();
         ViewModels.WarmUp();
     }
@@ -135,16 +141,26 @@ public sealed class Scene
     {0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
     private static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720)
     {
-        int capacity=vertices.Length+12;
-        Span<V> a=capacity<=96?stackalloc V[96]:new V[capacity];
-        Span<V> b=capacity<=96?stackalloc V[96]:new V[capacity];
-        int count=vertices.Length;
-        for(int i=0;i<count;i++){var v=vertices[i]-eye;a[i]=new(v.Dot(right),v.Dot(up),v.Dot(forward));}
-        for(int plane=0;plane<6;plane++)
+        // Classify once in camera space. Fully visible facets do not need a
+        // clipping pass. At a boundary keep the original plane order and math.
+        int count=vertices.Length,capacity=count+12;
+        if(count<3)return Array.Empty<V>();
+        Span<V> a=capacity<=96?stackalloc V[capacity]:new V[capacity];
+        Span<V> b=capacity<=96?stackalloc V[capacity]:new V[capacity];
+        int any=0,all=63;
+        double side=800/focal,top=450/focal;
+        for(int i=0;i<count;i++)
         {
-            int inside=0;for(int i=0;i<count;i++)if(FrustumDistance(a[i],plane,focal)>=0)inside++;
-            if(inside==0)return Array.Empty<V>();
-            if(inside==count)continue;
+            var v=vertices[i]-eye;
+            double x=v.Dot(right),y=v.Dot(up),z=v.Dot(forward),w=side*z,h=top*z;
+            a[i]=new(x,y,z);
+            int mask=(z<4?1:0)|(z>8192?2:0)|(x< -w?4:0)|(x>w?8:0)|(y< -h?16:0)|(y>h?32:0);
+            any|=mask;all&=mask;
+        }
+        if(all!=0)return Array.Empty<V>();
+        for(int plane=0;any!=0&&plane<6;plane++)
+        {
+            if((any&(1<<plane))==0)continue;
             int n=0;var prev=a[count-1];double dp=FrustumDistance(prev,plane,focal);
             for(int i=0;i<count;i++)
             {
@@ -156,8 +172,12 @@ public sealed class Scene
             var swap=a;a=b;b=swap;count=n;if(count<3)return Array.Empty<V>();
         }
         double area=0;
-        for(int i=0;i<count;i++)a[i]=new(focal*a[i].X/a[i].Z,focal*a[i].Y/a[i].Z,0);
-        for(int i=0;i<count;i++){var p=a[i];var q=a[(i+1)%count];area+=p.X*q.Y-p.Y*q.X;}
+        for(int i=0;i<count;i++)
+        {
+            var q=a[i]=new(focal*a[i].X/a[i].Z,focal*a[i].Y/a[i].Z,0);
+            if(i>0)area+=a[i-1].X*q.Y-a[i-1].Y*q.X;
+        }
+        area+=a[count-1].X*a[0].Y-a[count-1].Y*a[0].X;
         if(Math.Abs(area)<.4)return Array.Empty<V>();
         var result=a.Slice(0,count).ToArray();if(area<0)Array.Reverse(result);return result;
     }
@@ -319,6 +339,7 @@ public sealed class Scene
             if(leaves[-n-1]==-2)return;
             if(!target.TryGetValue(n,out var list))target[n]=list=new();list.Add(patch);return;
         }
+        if(scratch!=null)occupiedNodes[n]=true;
         var node=nodes[n];bool front=true,back=true;
         foreach(var p in patch.Points){double d=PlaneDistance(p,node[0]);if(d<-.01)front=false;if(d>.01)back=false;}
         if(front){Insert(node[1],patch,target,depth+1);return;}
@@ -328,7 +349,7 @@ public sealed class Scene
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
     {
-        Span<V> result=input.Length+2<=96?stackalloc V[96]:new V[input.Length+2];
+        Span<V> result=input.Length+2<=96?stackalloc V[input.Length+2]:new V[input.Length+2];
         int count=0;var a=input[input.Length-1];double da=PlaneDistance(a,plane)*sign;
         foreach(var b in input)
         {
@@ -401,6 +422,9 @@ public sealed class Scene
         return route[route.Length-1];
     }
     public Frame Render(double seconds,CameraPose? camera=null,CombatSnapshot? combat=null)
+        =>OpaqueTiles.Cull(ProjectScene(seconds,camera,combat));
+
+    internal Frame ProjectScene(double seconds,CameraPose? camera,CombatSnapshot? combat)
     {
         renderScratch.Reset();scratch=renderScratch;
         bool detailed=DetailedLinework;
@@ -423,10 +447,12 @@ public sealed class Scene
         var right=new V(forward.Y,-forward.X,0); // Y-forward convention, screen right.
         right=right.Unit;var up=right.Cross(forward).Unit;
         if(camera is null)eye+=new V(0,0,Math.Sin(seconds*5)*.65);
-        var polygons=new List<ScreenPolygon>(detailed?1024:384);int visibleFaces=0,visiblePatches=0;
+        var polygons=new List<ScreenPolygon>(Arena.Snow?4864:2560);int visibleFaces=0,visiblePatches=0;
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
+        var lens=new RenderCone(eye,right,up,forward,focal);
+        Array.Clear(occupiedNodes);
         void Screen(int color,params V[] p)=>polygons.Add(new(p,color));
         Screen(DraftGeometry.Black,new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0));
         if(!Arena.Demolition)
@@ -538,20 +564,20 @@ public sealed class Scene
                 staticLeaves.TryGetValue(n,out var st);actors.TryGetValue(n,out var ac);
                 if(st?.Count>0||ac?.Count>0)
                 {
-                    var items=(st??Enumerable.Empty<Patch>()).Concat(ac??Enumerable.Empty<Patch>()).Where(p=>p.Normal is null||p.Normal.Value.Dot(eye-p.Points[0])>=.01);
-                    {
-                        // Preserve mask-before-ink order within each sprite/surface fragment.
-                        foreach(var group in items.GroupBy(p=>p.FaceId).OrderByDescending(g=>g.Average(p=>(p.Center-eye).Dot(forward))))
-                            foreach(var p in group)Project(p);
-                    }
+                    layers.Reset();
+                    if(st!=null)layers.Add(st,eye,forward);
+                    if(ac!=null)layers.Add(ac,eye,forward);
+                    layers.Sort();
+                    for(int i=0;i<layers.Count;i++)
+                        foreach(var p in layers[i])Project(p);
                 }
                 return;
             }
+            if(!occupiedNodes[n]&&lens.Outside(nodeBounds[n]))return;
             var node=nodes[n];bool front=PlaneDistance(eye,node[0])>=0;
             DrawNode(node[front?2:1]);
-            for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&faces.TryGetValue(id,out var face))
+            for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&indexedFaces[id] is {} face)
             {
-                if(!Arena.Demolition&&materials[face.Texture] is "night" or "quay")continue;
                 if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
                 var outline=ProjectPoints(face.Points,eye,right,up,forward,focal);if(outline.Length<3)continue;
                 visibleFaces++;

@@ -154,7 +154,7 @@ public sealed partial class Combat
         if((vehicle.Position-bot.Eye).Length<=76&&scene.Trace(bot.Eye,vehicle.Position)>.999)
         {
             CancelPickup(vehicle);
-            bot.Pilot=true;bot.Eye=vehicle.Position;bot.Speed=0;vehicle.Driver=bot;
+            bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
             vehicle.Assignment=-1;vehicle.Consider=0;
             bot.Goal=vehicle.Destination;
             if(vehicle==home)

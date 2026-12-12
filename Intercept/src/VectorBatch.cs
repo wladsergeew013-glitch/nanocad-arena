@@ -6,36 +6,70 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
 {
     public ScreenLabel[] Labels {get;init;}=Array.Empty<ScreenLabel>();
     public ScreenStroke[] Strokes {get;init;}=Array.Empty<ScreenStroke>();
+    // Only the staging lists are thread-local. Chunks retained by nanoCAD or a
+    // pending frame must never reference the staging buffers.
+    private const int MaxVertices=2880;
+    private sealed class Workspace
+    {
+        public readonly List<V> Vertices=new(MaxVertices);
+        public readonly List<int> Faces=new(4*MaxVertices),Colors=new(MaxVertices);
+    }
+    [ThreadStatic] private static Workspace? workspace;
     public static VectorBatch Build(Frame frame)
     {
         // Keep every per-frame array below the 85 KB large-object heap threshold.
-        const int maxVertices=2880;
-        var vertices=new List<V>(maxVertices);var faces=new List<int>(4*maxVertices);var colors=new List<int>(maxVertices);
+        var work=workspace??=new();
+        var vertices=work.Vertices;var faces=work.Faces;var colors=work.Colors;
+        vertices.Clear();faces.Clear();colors.Clear();
         var chunks=new List<VectorChunk>(4);
         void Flush(){if(vertices.Count==0)return;chunks.Add(new(vertices.ToArray(),faces.ToArray(),colors.ToArray()));vertices.Clear();faces.Clear();colors.Clear();}
         int order=0;
         foreach(var polygon in frame.Polygons)
         {
-            if(vertices.Count+polygon.Points.Length>maxVertices)Flush();
-            AddPolygon(polygon,order++*.001,vertices,faces,colors);
+            if(vertices.Count+polygon.Points.Length>MaxVertices)Flush();
+            double z=order++*.001;
+            int first=vertices.Count,triangles=colors.Count;
+            if(TryPolygon(polygon,z,vertices,faces,colors))continue;
+            // Undo all ears, including any triangles emitted before detection.
+            vertices.RemoveRange(first,vertices.Count-first);
+            colors.RemoveRange(triangles,colors.Count-triangles);
+            faces.RemoveRange(4*triangles,faces.Count-4*triangles);
+            foreach(var (a,b,c) in EvenOdd(polygon.Points))
+            {
+                if(vertices.Count+3>MaxVertices)Flush();
+                int start=vertices.Count;
+                vertices.Add(a with{Z=z});vertices.Add(b with{Z=z});vertices.Add(c with{Z=z});
+                Triangle(start,start+1,start+2,polygon.Color,faces,colors);
+            }
         }
         Flush();return new(chunks.ToArray()){Labels=frame.Labels.ToArray(),Strokes=frame.Strokes.ToArray()};
     }
-    private static void AddPolygon(ScreenPolygon polygon,double z,List<V> vertices,List<int> faces,List<int> colors)
+    private static bool TryPolygon(ScreenPolygon polygon,double z,List<V> vertices,List<int> faces,List<int> colors)
     {
         var p=polygon.Points;int first=vertices.Count;
         foreach(var v in p)vertices.Add(new(v.X,v.Y,z));
-        Span<int> indices=p.Length<=96?stackalloc int[96]:new int[p.Length];int count=p.Length;
-        double area=0;for(int i=0;i<p.Length;i++)area+=Cross(p[i],p[(i+1)%p.Length]);
+        int count=p.Length;
+        double area=0;
+        if(count<3)return true;
+        for(int i=0;i<count-1;i++)area+=Cross(p[i],p[i+1]);
+        area+=Cross(p[^1],p[0]);
+        if(count==3)
+        {
+            if(area<0)Triangle(first+2,first+1,first,polygon.Color,faces,colors);
+            else Triangle(first,first+1,first+2,polygon.Color,faces,colors);
+            return true;
+        }
         // Most equipment panels are convex. A fan handles both quads and beveled
         // octagons without the quadratic point-in-triangle loop.
-        if(count>=4)
         {
             double sign=area<0?-1:1;bool convex=true;
-            for(int i=0;i<count;i++)
+            var prev=p[^1]-p[^2];
+            var middle=p[^1];
+            foreach(var point in p)
             {
-                var middle=p[(i+1)%count];
-                if(sign*Cross(middle-p[i],p[(i+2)%count]-middle)<=1e-9){convex=false;break;}
+                var next=point-middle;
+                if(sign*Cross(prev,next)<=1e-9){convex=false;break;}
+                prev=next;middle=point;
             }
             if(convex)
             {
@@ -44,9 +78,10 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
                     if(area<0)Triangle(first,first+i+1,first+i,polygon.Color,faces,colors);
                     else Triangle(first,first+i,first+i+1,polygon.Color,faces,colors);
                 }
-                return;
+                return true;
             }
         }
+        Span<int> indices=count<=96?stackalloc int[count]:new int[count];
         for(int i=0;i<count;i++)indices[i]=area<0?count-1-i:i;
         while(count>3)
         {
@@ -63,9 +98,60 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
                 Triangle(first+a,first+b,first+c,polygon.Color,faces,colors);
                 indices.Slice(i+1,count-i-1).CopyTo(indices.Slice(i));count--;found=true;break;
             }
-            if(!found)throw new InvalidOperationException("Cannot triangulate projected polygon");
+            if(!found)return false;
         }
-        if(count==3)Triangle(first+indices[0],first+indices[1],first+indices[2],polygon.Color,faces,colors);
+        if(Cross(p[indices[1]]-p[indices[0]],p[indices[2]]-p[indices[0]])< -1e-9)return false;
+        Triangle(first+indices[0],first+indices[1],first+indices[2],polygon.Color,faces,colors);
+        return true;
+    }
+
+    // Clipping a concave mark at the screen boundary can produce a folded
+    // outline. Split at every vertex and edge crossing. Inside a horizontal
+    // band the edge order is fixed, so alternate spans match the EXE fill.
+    private static IEnumerable<(V,V,V)> EvenOdd(V[] points)
+    {
+        var levels=new SortedSet<double>();
+        var edges=new List<(V a,V b)>();
+        V prev=points[^1];
+        foreach(var p in points)
+        {
+            levels.Add(p.Y);
+            if(p.Y!=prev.Y)edges.Add(p.Y<prev.Y?(p,prev):(prev,p));
+            prev=p;
+        }
+        for(int i=0;i<edges.Count;i++)
+        for(int j=0;j<i;j++)
+        {
+            var (a,b)=edges[i];var (c,d)=edges[j];
+            double den=Cross(b-a,d-c);
+            if(den==0)continue;
+            var y=a.Y+(b.Y-a.Y)*Cross(c-a,d-c)/den;
+            if(y>Math.Max(a.Y,c.Y)&&y<Math.Min(b.Y,d.Y))levels.Add(y);
+        }
+        var active=new List<(double lo,double hi)>();
+        double bottom=levels.Min;
+        foreach(double top in levels)
+        {
+            if(top-bottom>1e-9)
+            {
+                active.Clear();
+                foreach(var (a,b) in edges)
+                {
+                    if(a.Y>bottom||b.Y<top)continue;
+                    double X(double y)=>a.X+(b.X-a.X)*((y-a.Y)/(b.Y-a.Y));
+                    active.Add((X(bottom),X(top)));
+                }
+                active.Sort((x,y)=>(x.lo+x.hi).CompareTo(y.lo+y.hi));
+                for(int k=1;k<active.Count;k+=2)
+                {
+                    var l=active[k-1];var r=active[k];
+                    var a=new V(l.lo,bottom,0);var c=new V(r.hi,top,0);
+                    if((r.lo-l.lo)*(top-bottom)>1e-9)yield return(a,new(r.lo,bottom,0),c);
+                    if((r.hi-l.hi)*(top-bottom)>1e-9)yield return(a,c,new(l.hi,top,0));
+                }
+            }
+            bottom=top;
+        }
     }
     private static void Triangle(int a,int b,int c,int color,List<int> faces,List<int> colors){faces.Add(3);faces.Add(a);faces.Add(b);faces.Add(c);colors.Add(color);}
     private static double Cross(V a,V b)=>a.X*b.Y-a.Y*b.X;

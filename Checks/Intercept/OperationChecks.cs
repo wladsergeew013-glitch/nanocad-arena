@@ -21,6 +21,8 @@ internal static class OperationChecks
         V marker=new V(-370+(Strongholds.Bay(false).X-864)*.14+31,-18+(Strongholds.Bay(false).Y-672)*.14,0);
         V delta=marker-State().Front.Pointer;
         g.Advance(p,new GameInput(Dx:delta.X,Dy:-delta.Y,Fire:true){PointerScale=1},.025);
+        Check(!State().Field.Garage,"mouse down may still begin a selection rectangle");
+        Keys(); // A click ends on release.
         Check(State().Field.Garage,"open from parked icon");
         Keys('M');
         Check(State().Field.Open&&!State().Field.Garage,"back to map");
@@ -69,6 +71,7 @@ internal static class OperationChecks
                 var pos=State().Economy.Home.Position;
                 var cursor=new V(-370+(pos.X-864)*.14,-18+(pos.Y-672)*.14,0)-State().Front.Pointer;
                 g.Advance(p,new GameInput(Dx:cursor.X,Dy:-cursor.Y,Fire:true){PointerScale=1},.025);
+                Keys();
                 Check(State().Field.Selection==outpost.PilotId,"select the driver on the map");
                 save?.Invoke("pilot-order",Current());
                 Keys('M','M');
@@ -96,11 +99,19 @@ internal static class OperationChecks
         {
             g=new Combat(scene,true);g.RestartRound(p);
             if(east)Keys('H','8','2');
+            // The test measures changes in flight altitude. Keep the opposing
+            // infantry at their spawn during this drill: in a full match they
+            // can destroy a newly delivered aircraft before anyone boards.
+            void FlightTick()
+            {
+                foreach(var b in g.Bots)if(b.Enemy&&b.Alive)b.Eye=b.Home;
+                Keys();
+            }
             Keys('M','V','9','C');
             for(int i=0;i<4200;i++)
             {
                 if(i%8==0&&State().Economy.Home.Unit==3)break;
-                Keys();
+                FlightTick();
             }
             Check(State().Economy.Home.Unit==3,"air production "+State().Economy.Home);
             Keys('M','V','2');
@@ -109,7 +120,7 @@ internal static class OperationChecks
             double low=0,high=0;
             for(int i=0;i<1700;i++)
             {
-                Keys();
+                FlightTick();
                 if(i%5!=0)continue;
                 var b=State().Economy.Home;
                 if(b.Unit!=3)break;

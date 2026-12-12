@@ -2,7 +2,7 @@ namespace CadDustLab;
 public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guarded)
 {
     public const double Duration=3;
-    public bool Staff {get;init;}
+    public bool Staff {get;init;}=default;
     // The pilot view and the exterior mesh use the same braking curve.
     public double Remaining(double time)=>Math.Clamp((Arrival-time)/Duration,0,1);
     public double Height(double time)

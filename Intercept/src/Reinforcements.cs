@@ -142,27 +142,40 @@ public sealed partial class Combat
         {awaitDeployment=false;OpenCommand();}
         if(Dead&&deployRequested)DeployPlayer(player);
         if(Driving){patient=rescuer=0;aid=0;return;}
+        // Deployment opens before a two-second revive can finish. Accept the
+        // held key here, but never borrow E from orders, a shop or a garage.
+        bool request=Dead&&MapOpen&&!fundOpen&&!treeOpen&&!garageOpen&&!direct&&!landingPlayer&&
+            DeathScene.HasBody&&playerEnd==EndEffect.None&&Time-deadAt<=7;
+        held&=Dead?request:!MenuOpen;
+        V origin=request?DeathScene.Body.Eye:player.Eye;
         Bot? nearby=null;
-        if(!Dead||Time-deadAt<=7&&!MapOpen)
+        if(!Dead||request)
         {
             double dist=85;
             foreach(var b in Bots)
             {
                 if(b.Enemy||b.Taken||b.Pilot||b==seat||b.Alive!=Dead)continue;
                 if(!Dead&&(b.DeadAt<0||Time-b.DeadAt>7))continue;
-                double length=(b.Eye-player.Eye).Length;
-                if(length>=dist||scene.Trace(player.Eye,b.Eye)<.999)continue;
+                if(Dead&&(b.Id==builder||EnRoute(b)||b.HitUntil>Time||postsInPlay.Any(post=>post.Driver==b.Id)))continue;
+                double length=(b.Eye-origin).Length;
+                bool assisting=held&&b.Id==rescuer;
+                if(length>=(assisting?85:dist)||scene.Trace(origin,b.Eye)<.999)continue;
                 nearby=b;dist=length;
+                if(assisting)break;
             }
         }
         int id=nearby?.Id??0;
-        if(patient!=id||(!held&&!Dead))aid=0;
-        patient=id;rescuer=Dead?id:0;
-        if(nearby==null||(!Dead&&!held))return;
+        if(patient!=id||!held)aid=0;
+        if(Dead&&Time-deadAt+2-aid>7.00001){id=0;nearby=null;aid=0;}
+        patient=id;rescuer=Dead&&held?id:0;
+        if(nearby==null||!held)return;
         aid=Math.Min(2,aid+dt*(!Dead&&classId==1?2:1));
-        if(aid<2)return;
-        if(Dead&&MapOpen)return;
-        if(Dead){if(!held)return;ReturnPlayer(player,player.Eye+new V(0,0,player.Crouched?34:0),help:true);}
+        if(aid<2-1e-8)return;
+        if(Dead)
+        {
+            if(scene.TryWalk(origin,default,out var spot,24))ReturnPlayer(player,spot,help:true);
+            else Show("Нет места для подъёма","Not enough room to revive");
+        }
         else
         {
             ReturnBot(nearby,nearby.Eye,true);Cue(Sound.Order);

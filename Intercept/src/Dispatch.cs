@@ -3,14 +3,14 @@ namespace CadDustLab;
 public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Alive,bool Manual,bool Hold,bool Pilot,int Template,int Rank,int Budget,string Gear)
 {
     public OrderStop[] Route {get;init;}=Array.Empty<OrderStop>();
-    public bool OnWatch {get;init;}
-    public int Health {get;init;}
+    public bool OnWatch {get;init;}=default;
+    public int Health {get;init;}=default;
 }
 
 public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-1,int Window=-1)
 {
     // One id across all slots in a formation, even if they use different windows.
-    internal int Batch {get;init;}
+    internal int Batch {get;init;}=default;
 }
 
 public sealed partial class Combat

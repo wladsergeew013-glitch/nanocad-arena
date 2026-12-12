@@ -20,10 +20,14 @@ public sealed partial class Combat
         return center with{Z=z};
     }
 
+    // The animation pivot sits below the cabin, especially in flight.
+    // Use the same height for collision samples and the actual pilot.
+    private static V CrewPosition(int type,V center)=>center+new V(0,0,type==3?90:18);
+
     private bool VehicleSpace(int type,V center,double course)
     {
         var axis=Heading(course);V side=new(-axis.Y,axis.X,0);
-        V origin=center+new V(0,0,type==3?90:18);
+        V origin=CrewPosition(type,center);
         axis*=type==3?61:type==2?78:48;
         side*=type==3?70:type==2?49:38;
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)

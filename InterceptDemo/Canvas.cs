@@ -18,7 +18,6 @@ internal sealed class Canvas : IDisposable
     private Size surface;
     private Bitmap? layer;
     private int[] pixels=Array.Empty<int>();
-    private float[] intersections=new float[32];
 
     public void Resize(Size size)
     {
@@ -65,69 +64,39 @@ internal sealed class Canvas : IDisposable
         g.DrawString(text, font, brush, p.X, p.Y - pixels, format);
     }
 
-    // A single upload replaces thousands of GDI+ calls in the non-antialiased
-    // path. Work on pixel centres with half-open edges so shared boundaries
-    // neither leak the sky nor erase one-pixel seams. Preserve painter order.
-    private void PaintSolid(Graphics g,Frame frame)
+    private readonly BandRaster raster=new();
+    internal long RasterEnd,CopyEnd;
+    private void PaintSolid(Graphics g,Frame frame,bool fine)
     {
         int width=surface.Width,height=surface.Height;
         if(layer==null)
         {
-            layer=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
-            pixels=new int[width*height];
+            // The pinned array owns the DIB for the lifetime of the bitmap.
+            // No per-frame LockBits or second full-size upload to a staging buffer.
+            pixels=GC.AllocateArray<int>(width*height,pinned:true);
+            layer=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,
+                Marshal.UnsafeAddrOfPinnedArrayElement(pixels,0));
         }
-        Array.Fill(pixels,unchecked((int)0xFF0C161D));
-        foreach(var poly in frame.Polygons)
-        {
-            int n=poly.Points.Length;
-            if(n<3)continue;
-            var pts=Project(poly.Points);
-            if(intersections.Length<n)Array.Resize(ref intersections,n);
-            float min=pts[0].Y,max=min;
-            for(int i=1;i<n;i++){min=Math.Min(min,pts[i].Y);max=Math.Max(max,pts[i].Y);}
-            int first=Math.Max(0,(int)MathF.Ceiling(min-.5f));
-            int end=Math.Min(height,(int)MathF.Ceiling(max-.5f));
-            int rgb=unchecked((int)0xFF000000)|poly.Color;
-            for(int y=first;y<end;y++)
-            {
-                float sy=y+.5f;
-                int count=0;
-                var a=pts[n-1];
-                for(int i=0;i<n;i++)
-                {
-                    var b=pts[i];
-                    if((a.Y>sy)!=(b.Y>sy))
-                    {
-                        // Sort by insertion. Most spans have just two crossings.
-                        var u=a.Y<b.Y?a:b;var v=a.Y<b.Y?b:a;
-                        float x=u.X+(sy-u.Y)*(v.X-u.X)/(v.Y-u.Y);
-                        int k=count++;
-                        while(k>0&&intersections[k-1]>x){intersections[k]=intersections[k-1];k--;}
-                        intersections[k]=x;
-                    }
-                    a=b;
-                }
-                for(int i=1;i<count;i+=2)
-                {
-                    int x0=Math.Max(0,(int)MathF.Ceiling(intersections[i-1]-.5f));
-                    int x1=Math.Min(width,(int)MathF.Ceiling(intersections[i]-.5f));
-                    if(x1>x0)pixels.AsSpan(y*width+x0,x1-x0).Fill(rgb);
-                }
-            }
-        }
-        var rect=new Rectangle(0,0,width,height);
-        var data=layer.LockBits(rect,ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);
-        try{Marshal.Copy(pixels,0,data.Scan0,pixels.Length);}
-        finally{layer.UnlockBits(data);}
+        raster.Draw(frame,pixels,width,height,left,top,scale,fine);
+        RasterEnd=System.Diagnostics.Stopwatch.GetTimestamp();
+        var saved=g.CompositingMode;
+        g.CompositingMode=CompositingMode.SourceCopy;
+        g.SmoothingMode=SmoothingMode.None;
+        g.InterpolationMode=InterpolationMode.NearestNeighbor;
         g.DrawImageUnscaled(layer,0,0);
+        g.CompositingMode=saved;
+        GC.KeepAlive(pixels);
+        CopyEnd=System.Diagnostics.Stopwatch.GetTimestamp();
     }
 
     public void Paint(Graphics g, Frame frame, bool detail, string? fps)
     {
-        g.Clear(Ink(0x0C161D));
-        g.SetClip(new RectangleF(left, top, 1600 * scale, 900 * scale));
-        if(!detail&&surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000)
-            PaintSolid(g,frame);
+        bool fast=surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000;
+        bool bars=left!=0||top!=0;
+        if(!fast||bars)g.Clear(Ink(0x0C161D));
+        if(bars)g.SetClip(new RectangleF(left, top, 1600 * scale, 900 * scale));
+        if(fast)
+            PaintSolid(g,frame,detail);
         else
         {
             g.SmoothingMode = detail ? SmoothingMode.AntiAlias : SmoothingMode.None;

@@ -369,7 +369,7 @@ public sealed partial class Combat
         if(CanFight&&dt>0)
         {
             UpdateOrb();
-            if(Rounds&&!Demolition){SupportTick(player,dt,input.UseHeld&&!input.Fire&&!MenuOpen);EconomyTick(dt,player);FieldTick(dt,player);}
+            if(Rounds&&!Demolition){SupportTick(player,dt,input.UseHeld&&!input.Fire&&!choosingLanguage);EconomyTick(dt,player);FieldTick(dt,player);}
             UpdateBots(player,dt,think);
         }
         if(Rounds)UpdateRound(player,dt,input.UseHeld&&!input.Fire&&!MenuOpen);

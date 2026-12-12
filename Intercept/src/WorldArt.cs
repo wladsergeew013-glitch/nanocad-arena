@@ -32,7 +32,8 @@ internal static partial class WorldArt
         }
         public IEnumerable<Patch> Sorted()
         {
-            surfaces.Sort((a,b)=>(b.Center-eye).Dot(b.Center-eye).CompareTo((a.Center-eye).Dot(a.Center-eye)));
+            foreach(var p in surfaces){var d=p.Center-eye;p.SortKey=d.Dot(d);}
+            surfaces.Sort(static (a,b)=>b.SortKey.CompareTo(a.SortKey));
             return surfaces;
         }
         // Elliptical sections for cloth and anatomy. Reject the hidden half before
