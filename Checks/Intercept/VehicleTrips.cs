@@ -44,9 +44,11 @@ internal static class VehicleTrips
                 for(int i=0;i<60&&!g.Snapshot().Drive.Nearby;i++)Step(new GameInput(Forward:1));
             }
             Keys('F');
-            Check(g.Driving,"entry");
+            Check(g.Driving&&g.Snapshot().Drive.Entry>.99,"entry");
+            var first=g.RenderCamera(p);
             for(int i=0;i<80;i++)Step(new GameInput(Forward:1));
             Check((g.Snapshot().Economy.Home.Position-bay).Length>185,"cleared factory");
+            Check(g.Snapshot().Drive.Entry==0&&first!=g.RenderCamera(p),"link ready");
             Step(new GameInput(Dx:280,Dy:34));
             if(tier==3)
             {

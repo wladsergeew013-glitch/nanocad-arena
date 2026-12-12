@@ -1,5 +1,22 @@
 namespace CadDustLab;
-public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guarded);
+public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guarded)
+{
+    public const double Duration=3;
+    // The pilot view and the exterior mesh use the same braking curve.
+    public double Remaining(double time)=>Math.Clamp((Arrival-time)/Duration,0,1);
+    public double Height(double time)
+    {
+        double u=Remaining(time);
+        return (354-Position.Z)*u*u*(3-2*u);
+    }
+    public CameraPose Inside(double time)
+    {
+        double u=Remaining(time);
+        double tilt=Math.Clamp((1-u-.52)/.48,0,1);
+        tilt=tilt*tilt*(3-2*tilt);
+        return new(Position+new V(0,0,Height(time)),Math.PI/2,-1.57+1.50*tilt);
+    }
+}
 public readonly record struct Outpost(V Position,int Hull,double Next,double Expire);
 public sealed partial record CombatSnapshot
 {
@@ -13,6 +30,41 @@ public sealed partial class Combat
     private readonly Dictionary<int,double> podReady=new();
     private const int Fare=450,GuardFee=600,GuardPower=15;
     private double Ready(int id)=>podReady.GetValueOrDefault(id);
+    private DropPod? Inbound
+    {
+        get
+        {
+            if(landingPlayer)
+                foreach(var pod in pods)if(pod.Id==0)return pod;
+            return null;
+        }
+    }
+
+    private enum PadStatus { Open,Unknown,Covered,Busy,Contested,NoExit }
+    private PadStatus CheckPad(V mark,out V spot)
+    {
+        spot=default;
+        if(!Intel(mark))return PadStatus.Unknown;
+        if(BlockedLanding(mark))return PadStatus.Contested;
+        if(!LandingPoint(mark,false,out spot))return PadStatus.Covered;
+        foreach(var p in pods)if((p.Position-spot).Length<100)return PadStatus.Busy;
+        foreach(var p in posts)if(p.Hull>0&&(p.Position-spot).Length<85)return PadStatus.Busy;
+        return PodExit(spot).HasValue?PadStatus.Open:PadStatus.NoExit;
+    }
+    private V? PodExit(V spot)
+    {
+        if(BlockedLanding(spot)||scene.Trace(spot,spot with{Z=378})<.999)return null;
+        return FreeExit(spot,true);
+    }
+    private string PadMessage(PadStatus result)=>result switch
+    {
+        PadStatus.Unknown=>Language.Pick("Туман войны. Выберите открытую зону","Fog of war. Pick a visible area"),
+        PadStatus.Busy=>Language.Pick("Площадка занята другой капсулой","Another pod is using this site"),
+        PadStatus.Contested=>Language.Pick("Точка под атакой. Смените место","Point under attack. Choose another site"),
+        PadStatus.NoExit=>Language.Pick("Нет места для выхода. Выберите другую метку","No room to exit. Choose another site"),
+        PadStatus.Covered=>Language.Pick("Нужна открытая площадка вдали от ядра","Pick open ground away from the core"),
+        _=>""
+    };
     private void RequestPod(V mark,bool local)
     {
         void Note(string ru,string en){if(local)Show(ru,en);}
@@ -25,10 +77,11 @@ public sealed partial class Combat
         }
         bool guard=local&&id==0&&armored;
         if(Ready(id)>Time){Note("Капсула заряжается","Pod recharging");return;}
-        if(!Intel(mark)){Note("Туман войны. Выберите открытую зону","Fog of war. Pick a visible area");return;}
-        if(!LandingPoint(mark,false,out var spot)||scene.Navigation.Path(spot,Strongholds.Approach(false)).Count==0||
-            pods.Any(t=>(t.Position-spot).Length<100)||posts.Any(t=>t.Hull>0&&(t.Position-spot).Length<85))
-        {Note("Площадка занята, спорная или под крышей","Area contested, covered or occupied");return;}
+        var pad=CheckPad(mark,out var spot);
+        if(pad!=PadStatus.Open){if(local){string message=PadMessage(pad);Show(message,message);}return;}
+        // Route search is deliberately on confirmation, never in the map render loop.
+        if(scene.Navigation.Path(spot,Strongholds.Approach(false)).Count==0)
+        {Note("Нет пути с площадки","No path from landing site");return;}
         if(guard&&(TeamCredits<GuardFee+Fare||home.Power<GuardPower))
         {Note("Для поддержки нужно 600 влияния и 15 энергии","Support requires 600 influence and 15 power");return;}
         if(local)
@@ -42,9 +95,9 @@ public sealed partial class Combat
             enemyCredits-=Fare;
         }
         if(guard){TeamCredits-=GuardFee;home.Power-=GuardPower;}
-        pods.Add(new(id,spot,Time+3,guard));podReady[id]=Time+20;
-        if(id==0)landingPlayer=true;
-        if(local&&!planning){CloseMenu();Cue(Sound.Order);Note("Капсула в пути","Capsule inbound");}
+        pods.Add(new(id,spot,Time+DropPod.Duration,guard));podReady[id]=Time+20;
+        if(id==0){landingPlayer=true;Cue(Sound.Drop);score=false;}
+        if(local&&!planning){CloseMenu();if(id!=0)Cue(Sound.Order);Note("Капсула в пути","Capsule inbound");}
     }
     private void PodTick(Player player)
     {
@@ -52,9 +105,9 @@ public sealed partial class Combat
         {
             var pod=pods[i];if(pod.Arrival>Time)continue;
             pods.RemoveAt(i);
-            var exit=FreeExit(pod.Position);
+            var exit=PodExit(pod.Position);
             var b=pod.Id==0?null:Bots.FirstOrDefault(t=>t.Id==pod.Id);
-            bool arrived=exit is {} pos&&!BlockedLanding(pod.Position)&&!BlockedLanding(pos);
+            bool arrived=exit.HasValue;
             if(pod.Id==0)
             {
                 if(!Dead||!landingPlayer)continue;

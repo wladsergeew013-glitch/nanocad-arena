@@ -9,7 +9,7 @@ internal static class Program
     {
         bool strategy=args.Length==2&&(args[0] is "--strategy-test" or "--strategy-flat-test" or "--duel-test");
         bool room = args.Length==3 && args[0]=="--room-test";
-        bool timing = args.Length==2&&(args[0] is "--window-test" or "--drive-test" or "--fall-test" or "--snow-test");
+        bool timing = args.Length==2&&(args[0] is "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
         bool verify = strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
@@ -18,7 +18,7 @@ internal static class Program
         {
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test");return 0;}
             using var window = new GameWindow(verify);
-            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test");
+            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test",args[0]=="--drop-test");
             else if(room)window.RoomTest(args[1],args[2]);
             else if (verify) window.Verify(args[1]);
             else Application.Run(window);

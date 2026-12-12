@@ -31,7 +31,7 @@ public sealed partial record CombatSnapshot(double Time,ActorView[] Actors,Impac
  public int MouseSensitivity {get;init;}=Combat.DefaultSensitivity;public string SensitivityEntry {get;init;}="";public bool SensitivityError {get;init;}public bool LanguageFromSettings {get;init;}
  public int Money {get;init;}public int Reserve {get;init;}public bool Score {get;init;}public ScoreRow[] Scores {get;init;}=Array.Empty<ScoreRow>();public string[] Owned {get;init;}=Array.Empty<string>();public double WalkPhase {get;init;}public double MoveSpeed {get;init;}
  public DropView[] Drops {get;init;}=Array.Empty<DropView>();public int Difficulty {get;init;}public int ZoomLevel {get;init;}public double Fov {get;init;}=90;
- public bool Rounds {get;init;}public bool Paused {get;init;}public int Round {get;init;}public double Remaining {get;init;}public double Freeze {get;init;}public string RoundResult {get;init;}="";public int TWins {get;init;}public int CtWins {get;init;}public bool MatchComplete {get;init;}
+ public bool Rounds {get;init;}public bool Paused {get;init;}public bool AutoPaused {get;init;}public int Round {get;init;}public double Remaining {get;init;}public double Freeze {get;init;}public string RoundResult {get;init;}="";public int TWins {get;init;}public int CtWins {get;init;}public bool MatchComplete {get;init;}
  public int SpectatorMode {get;init;}public string SpectatorName {get;init;}="";public double RestartProgress {get;init;}
  public bool DeathCamera {get;init;}public double DeathRemaining {get;init;}public Team PlayerTeam {get;init;}public double Spread {get;init;}}
 
@@ -197,6 +197,7 @@ public sealed partial class Combat
     }
     public void Handle(int key)
     {
+        if(landingPlayer)return;
         if(MapOpen&&key=='H')CloseMenu();
         if(MapOpen){Command(key);return;}
         if(!Demolition&&Rounds&&RoundResult.Length==0)
@@ -315,7 +316,7 @@ public sealed partial class Combat
     }
     public void Step(double dt,Player player,GameInput input)
     {
-        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;
+        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score&&!landingPlayer;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);

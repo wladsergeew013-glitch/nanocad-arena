@@ -110,6 +110,9 @@ internal sealed partial class GameWindow
         showRadio=false;adviser.Clear();
         var unit=new Combat(scene,true);
         var body=new Player(scene);
+        var flight=new Combat(scene,true);
+        flight.CheckTransfer(body,name=>{frame=scene.Render(flight.Time,flight.RenderCamera(body),flight.Snapshot());save(name);});
+        result.Add("drop pin, fog, guarded flight, refund, restart and faction checks OK");
         var squad=new Combat(scene,true);
         squad.CheckOrders(body,folder,name=>{frame=scene.Render(squad.Time,body.Camera,squad.Snapshot());save(name);});
         result.Add("group, queue, capture, march, cover, alarm, node, detour and pod tests OK");

@@ -500,8 +500,19 @@ internal static partial class WorldArt
             var drop=pod.Position;
             var ship=new Mesh(eye,-5021);
             V ground=drop-Z*63;
-            double t=Math.Clamp((pod.Arrival-g.Time)/3,0,1);
-            V body=ground+Z*((291-ground.Z)*t*t);
+            double t=pod.Remaining(g.Time);
+            V body=ground+Z*pod.Height(g.Time);
+            if(pod.Id==0&&g.Front.Flight.HasValue)
+            {
+                for(int i=0;i<16;i++)
+                {
+                    double a=i*Math.PI/8;
+                    V d=new(Math.Cos(a),Math.Sin(a),0),u=Z.Cross(d),p=ground+d*46;
+                    ship.Part(p-u*7,p+u*7,Z,1,3,i%4==0?0xFFF9E5:0xFFA452);
+                }
+                foreach(var p in ship.Sorted())yield return p;
+                continue;
+            }
             ship.Round(body,body+Z*14,x,18,18,0x242E40,1.35,true);
             ship.Round(body+Z*14,body+Z*52,x,24,24,pod.Guarded?0xD89E43:0xC65237,.65,true);
             ship.Round(body+Z*52,body+Z*58,x,16,16,0xFFD98C,.8,true);

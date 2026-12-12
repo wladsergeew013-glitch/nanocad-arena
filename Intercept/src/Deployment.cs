@@ -1,7 +1,13 @@
 namespace CadDustLab;
 public readonly record struct CacheBox(V Ground,bool Health,int Uses);
 public readonly record struct FieldView(V Pointer,int Selected,int ClassId,int Available,CacheBox[] Crates,
-    double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint);
+    double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint)
+{
+    public V? Target {get;init;}
+    public bool Pinned {get;init;}
+    public string Issue {get;init;}="";
+    public DropPod? Flight {get;init;}
+}
 
 public sealed partial record CombatSnapshot { public FieldView Front {get;init;} }
 
@@ -9,6 +15,11 @@ public sealed partial class Combat
 {
     private bool awaitDeployment,deployRequested,landingPlayer,mouseHeld;
     private V pointer;
+    // A squad order, a trip to the garage or crossing the map on the way to
+    // the confirmation button must not silently move a player's drop.
+    private V? dropPin;
+    private V DropMark=>dropPin??cursor;
+    private V BaseSpawn=>(Side>0?scene.TerroristSpawns:scene.CounterSpawns)[4];
     private int deployIndex,classId;
     private readonly List<CacheBox> crates=new();
     private readonly double[] toolReady=new double[4];
@@ -21,17 +32,34 @@ public sealed partial class Combat
     private FieldView FrontView()
     {
         int available=1;
-        if(Dead&&!Demolition)
+        V? target=null;
+        string issue="";
+        if(Dead&&!Demolition&&MapOpen&&!direct&&!treeOpen&&!garageOpen)
         {
             if(Side>0)
             {
-                for(int i=0;i<4;i++)if(SafeSector(i,false))available|=1<<(i+1);
-                if(Ready(0)<=Time&&TeamCredits>=Fare&&Intel(cursor)&&!BlockedLanding(cursor)&&(!armored||home.Power>=GuardPower&&TeamCredits>=GuardFee+Fare))available|=32;
+                for(int i=0;i<4;i++)if(SafeSector(i,false)&&FreeExit(sectors[i].Center)!=null)available|=1<<(i+1);
+                int cost=Fare+(armored?GuardFee:0);
+                var site=CheckPad(DropMark,out _);
+                if(site==PadStatus.Open&&Ready(0)<=Time&&TeamCredits>=cost&&(!armored||home.Power>=GuardPower))available|=32;
+                if(deployIndex==5)
+                {
+                    if(Ready(0)>Time)issue=Language.Pick("Перезарядка   ","Recharge   ")+Math.Ceiling(Ready(0)-Time)+Language.Pick(" с"," s");
+                    else if(site!=PadStatus.Open)issue=PadMessage(site);
+                    else if(TeamCredits<cost)issue=Language.Pick("Не хватает влияния   ","Need more influence   ")+(cost-TeamCredits);
+                    else if(armored&&home.Power<GuardPower)issue=Language.Pick("Не хватает энергии   ","Need more energy   ")+(GuardPower-home.Power);
+                }
             }
-            else if(factory is {} p&&!Threat(p,true,190))available|=32;
+            else if(factory is {} p&&!Threat(p,true,190)&&FreeExit(p)!=null)available|=32;
+            target=deployIndex switch{0=>BaseSpawn,5=>Side>0?DropMark:factory,_=>sectors[deployIndex-1].Center};
+            if(deployIndex==5&&Side<0&&(available&32)==0)issue=factory==null?
+                Language.Pick("Постройте мини-завод","Build an assembly plant"):Language.Pick("Завод под атакой или выход занят","Plant under attack or exit occupied");
+            if(deployIndex is >=1 and <=4&&(available&(1<<deployIndex))==0)
+                issue=sectors[deployIndex-1].Owner!=Side?Language.Pick("Нужна своя точка","Capture this point first"):
+                    Language.Pick("Точка под атакой или выход занят","Point under attack or exit occupied");
         }
         return new(pointer,deployIndex,classId,available,crates.ToArray(),Math.Max(0,supplyAt-Time),
-            buildSite,building/5,Math.Max(0,factoryReady-Time),hint,hold,paint);
+            buildSite,building/5,Math.Max(0,factoryReady-Time),hint,hold,paint){Target=target,Pinned=dropPin!=null,Issue=issue,Flight=Inbound};
     }
     private void OpenCommand()
     {
@@ -84,12 +112,14 @@ public sealed partial class Combat
             deployIndex=5;
             if((Strongholds.Position(Side<0)-cursor).Length<162)deployIndex=0;
             if(Side>0)for(int i=0;i<4;i++)if(sectors[i].Contains(cursor))deployIndex=i+1;
+            if(deployIndex==5&&Side>0)dropPin=cursor;
             return;
         }
         if(Dead)
         {
             if(pointer.X<70||pointer.X>755)return;
             if(pointer.Y>=-305&&pointer.Y<=-219){DeployKey(13);return;}
+            if(Side>0&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}
             if(pointer.Y>=-174&&pointer.Y<=-70){SelectClass(Math.Clamp((int)((pointer.X-86)/166),0,3));return;}
             int choice=(int)Math.Floor((213-pointer.Y)/37);
             if(choice>=0&&choice<=5&&(Side>0||choice is 0 or 5))deployIndex=choice;
@@ -123,7 +153,7 @@ public sealed partial class Combat
     {
         if(key==27||key=='C'){OpenCommand();return;}
         if(key>='6'&&key<='9'){SelectClass(key-'6');return;}
-        if(key>='1'&&key<='5'){deployIndex=key-'0';return;}
+        if(key>='1'&&key<='5'){if(Side>0||key=='5')deployIndex=key-'0';return;}
         if(key=='0'){deployIndex=0;return;}
         if(key=='X'&&Side>0){armored=!armored;deployIndex=5;return;}
         if(key==13)deployRequested=true;
@@ -135,11 +165,11 @@ public sealed partial class Combat
         if(Time-deadAt<10){Show("Дождитесь готовности","Deployment not ready");return;}
         if(deployIndex==5&&Side>0)
         {
-            Deploy(false,cursor,true);
+            Deploy(false,DropMark,true);
             return;
         }
         V? spot=deployIndex switch {
-            0=>(Side>0?scene.TerroristSpawns:scene.CounterSpawns)[4],
+            0=>BaseSpawn,
             5=>factory is {} p&&!Threat(p,true,190)?FreeExit(p):null,
             _=>Side>0&&SafeSector(deployIndex-1,false)?FreeExit(sectors[deployIndex-1].Center):null
         };

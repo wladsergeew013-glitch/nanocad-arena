@@ -6,6 +6,7 @@ internal static partial class CommandScreen
     internal static V MapPoint(V v)=>new(-370+(v.X-864)*Scale,-18+(v.Y-672)*Scale,0);
     internal static V VehiclePoint(BaseView b,Sector[] flags)=>MapPoint(b.Position)+MapIcons.Offset(b,flags);
     internal static V WorldPoint(V p)=>new(Math.Clamp(864+(p.X+370)/Scale,-1690,3418),Math.Clamp(672+(p.Y+18)/Scale,-922,2266),64.03);
+    internal static bool OverSupport(V p)=>p.X>=85&&p.X<=745&&p.Y>=-67&&p.Y<=-33;
     internal static bool OnMap(V p)=>Math.Abs(p.X+370)<=363&&Math.Abs(p.Y+18)<=229;
     private static V Node(int i)=>new(-720+501*(i%3),99-183*(i/3),0);
     internal static int NodeAt(V p)
@@ -144,8 +145,26 @@ internal static partial class CommandScreen
             if(front.Site is {} site&&(h.East||g.Seen(site)))Mark(site,gold,6);
             foreach(var pod in g.Pods)if(!h.East||g.Seen(pod.Position))Mark(pod.Position,gold,7);
             foreach(var post in g.Posts)if(post.Hull>0&&(!h.East||g.Seen(post.Position)))Mark(post.Position,hot,8);
-            // Keep the map marker only while the pointer is over the controls.
-            if(!OnMap(front.Pointer))
+            bool deployment=g.Dead&&!field.Direct&&field.Build==0;
+            if(deployment&&front.Target is {} destination)
+            {
+                var point=MapPoint(destination);
+                int paint=(front.Available&(1<<front.Selected))==0?hot:gold;
+                double r=17+1.6*Math.Cos(g.Time*4);
+                for(int i=0;i<4;i++)
+                {
+                    int dx=i%2==0?1:-1,dy=i<2?1:-1;
+                    double x=point.X+r*dx,y=point.Y+r*dy;
+                    Box(x-(dx>0?10:2),y-1,12,3,paint);
+                    Box(x-1,y-(dy>0?10:2),3,12,paint);
+                }
+                if(front.Selected==5&&!h.East)
+                {
+                    Box(point.X-6,point.Y-6,12,12,bg);
+                    Box(point.X-4,point.Y-4,8,8,paint);
+                }
+            }
+            if(!deployment&&!OnMap(front.Pointer))
             {
                 var p=MapPoint(field.Cursor);
                 Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
@@ -164,7 +183,7 @@ internal static partial class CommandScreen
                 Box(-127,253,13,4,gold);
                 T(-106,248,L("Без пилота","Empty"),16,soft);
             }
-            if(!field.Direct&&field.Build==0&&!g.Seen(field.Cursor)&&OnMap(front.Pointer)&&vehicleInfo==null)
+            if(!deployment&&!field.Direct&&field.Build==0&&!g.Seen(field.Cursor)&&OnMap(front.Pointer)&&vehicleInfo==null)
                 T(-740,217,L("Туман войны","No vision"),15,soft);
             if(!field.Direct)
             {
@@ -175,7 +194,8 @@ internal static partial class CommandScreen
                 {
                     Box(-244,-290,240,39,gold);
                     T(-228,-277,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),16,bg);
-                    T(-742,-308,g.Dead?L("ЛКМ   Выбрать место","LMB   Choose spawn"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),17,cold);
+                    T(-742,-308,g.Dead?!h.East&&front.Selected==5?
+                        L("ЛКМ   Закрепить    ПКМ   Снять метку","LMB   Pin    RMB   Unpin"):L("ЛКМ   Выбрать место","LMB   Choose spawn"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),17,cold);
                     T(-742,-335,L("R   Отряд   /   Выделите рамкой ЛКМ","R   Squad   /   Drag with LMB"),16,gold);
                     if(!g.Dead)T(-352,-335,L("N   Строительство","N   Construction"),16,gold);
                 }
@@ -236,10 +256,20 @@ internal static partial class CommandScreen
                     T(x+11,-115,(i+6).ToString(),19,i==front.ClassId?bg:soft);
                     T(x+11,-143,Combat.ClassName(g.Language,i,h.East),17,i==front.ClassId?bg:ink);
                 }
-                bool ready=g.Support.Respawn<=0&&(front.Available&(1<<front.Selected))!=0;
+                bool pod=front.Selected==5&&!h.East;
+                bool selected=(front.Available&(1<<front.Selected))!=0;
+                bool ready=g.Support.Respawn<=0&&selected;
+                string detail=front.Issue.Length>0?front.Issue:pod?
+                    (front.Pinned?L("Метка закреплена","Site pinned"):L("По курсору","At pointer"))+
+                    (field.Armored?L("   /   1 050 ВЛ   15 Э","   /   1 050 INF   15 E"):L("   /   450 ВЛ","   /   450 INF"))+L("   /   3 с","   /   3 s"):
+                    front.Selected==0?L("База   /   Без затрат","HQ   /   Free"):front.Selected==5?
+                    L("Сборка у завода","Plant assembly"):L("Телепорт на точку ","Teleport to ")+(char)('A'+front.Selected-1);
+                T(91,-199,detail,18,selected?pod?gold:soft:hot);
+                if(!h.East&&OverSupport(front.Pointer))Box(85,-67,3,34,gold);
                 Box(85,-303,660,79,ready?cold:raised);
+                if(g.Support.Respawn>0)Box(85,-303,660*Math.Clamp(1-g.Support.Respawn/10,0,1),5,cold);
                 T(111,-274,g.Support.Respawn>0?L("ВЫХОД ЧЕРЕЗ ","DEPLOY IN ")+Math.Ceiling(g.Support.Respawn)+L(" С"," S"):
-                    ready?L("ENTER   /   ВОЗРОДИТЬСЯ","ENTER   /   DEPLOY"):L("ВЫБЕРИТЕ ДОСТУПНУЮ ТОЧКУ","PICK AN AVAILABLE SPAWN"),24,ready?bg:soft);
+                    ready?pod?L("ENTER   /   ВЫЗВАТЬ КАПСУЛУ","ENTER   /   LAUNCH POD"):L("ENTER   /   ВОЗРОДИТЬСЯ","ENTER   /   DEPLOY"):L("ВЫБЕРИТЕ ДОСТУПНУЮ ТОЧКУ","PICK AN AVAILABLE SPAWN"),24,ready?bg:soft);
             }
             else
             {

@@ -3,14 +3,19 @@ namespace CadDustLab;
 // Position in Base is the eye-height navigation anchor. Only the flight model
 // can lift this anchor off the ground. The camera and artwork share UnitCenter.
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
-    double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit);
+    double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
+{
+    public double Entry {get;init;}
+}
 public sealed partial record CombatSnapshot { public DriverView Drive {get;init;} }
 
 public sealed partial class Combat
 {
     private Player? cabin;
     private Bot? approaching {get=>home.Pickup;set=>home.Pickup=value;}
-    private double motorAt;
+    private double motorAt,entryEnds,entrySide;
+    private const double EntryDuration=.46;
+    private double EntryLeft=>Driving?Math.Clamp((entryEnds-Time)/EntryDuration,0,1):0;
     private double waitUntil,driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
     private bool braking,cockpit,preferCabin;
     private V lastLanding;
@@ -26,11 +31,11 @@ public sealed partial class Combat
     private DriverView DriverState()=>Demolition||home.Unit==0?default:
         new(Driving,!Driving&&!Dead&&home.Driver==null&&approaching==null&&InReach(lastEye),
             Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
-            Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit);
+            Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit){Entry=EntryLeft};
     private void ResetDrive()
     {
         cabin=null;approaching=null;driveSpeed=waitUntil=stuckUntil=orbit=0;
-        braking=cockpit=preferCabin=false;driveCharge=1;motorAt=0;
+        braking=cockpit=preferCabin=false;driveCharge=1;motorAt=entryEnds=0;
     }
     private void HoldVehicle()
     {
@@ -67,6 +72,9 @@ public sealed partial class Combat
         }
         if(!InReach(player.Eye)||home.Driver!=null||approaching!=null){HoldVehicle();return;}
         if(!player.Grounded){Show("Сначала приземлитесь","Land first");return;}
+        V axis=Heading(home.Course);
+        entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
+        entryEnds=Time+EntryDuration;
         cabin=player;preferCabin=false;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
         lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
         patient=rescuer=0;aid=0;hold=0;
@@ -200,7 +208,18 @@ public sealed partial class Combat
         // Hysteresis prevents repeated switches at a doorway. Never push the
         // camera through the factory ceiling just to keep the chase distance.
         cockpit=preferCabin||distance<(cockpit?.76:.64);
-        chase=cockpit?new(anchor,yaw,drivePitch+.12):new(anchor+arm*distance,yaw,drivePitch);
+        // Ease the eye into the seat without freezing driving input. Bound the
+        // short approach with a fresh trace, including when a door faces a wall.
+        double left=EntryLeft;
+        if(left>0&&cockpit)
+        {
+            double blend=left*left*(3-2*left);
+            var offset=(side*(entrySide*39)-new V(0,0,27))*blend;
+            double room=scene.Trace(anchor,anchor+offset);
+            chase=new(anchor+offset*(room<1?Math.Max(0,room-.08):1),yaw+entrySide*.20*blend,drivePitch+.12-.14*blend);
+        }
+        else if(cockpit)chase=new(anchor,yaw,drivePitch+.12);
+        else chase=new(anchor+arm*(distance*(1-.18*left*left)),yaw,drivePitch-.06*left*left);
         lastEye=home.Unit==3?center:home.Position;lastYaw=yaw;
         player.Mounted(lastEye,yaw);
     }

@@ -1,7 +1,7 @@
 namespace CadDustLab;
 
 [Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
-public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake }
+public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
     public double Size {get;init;}=1;

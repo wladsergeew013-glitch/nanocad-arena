@@ -33,7 +33,7 @@ public sealed partial class Combat
     }
     private void ResetSupport()
     {
-        stockedAt=0;arrivals.Clear();nextWarpSound=0;crates.Clear();deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
+        stockedAt=0;arrivals.Clear();nextWarpSound=0;crates.Clear();dropPin=null;deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
         awaitDeployment=landingPlayer=deployRequested=false;factoryReady=building=0;Array.Clear(toolReady,0,toolReady.Length);builder=-1;buildSite=null;
         pods.Clear();podReady.Clear();posts.Clear();factory=null;factoryHull=patient=rescuer=0;aid=0;
     }
@@ -73,7 +73,7 @@ public sealed partial class Combat
         }
         return true;
     }
-    private V? FreeExit(V origin)
+    private V? FreeExit(V origin,bool forPod=false)
     {
         for(int i=0;i<8;i++)
         {
@@ -82,7 +82,7 @@ public sealed partial class Combat
                (!Dead&&(lastEye-p).Length<38))continue;
             bool free=true;
             foreach(var b in Bots)if(b.Alive&&(b.Eye-p).Length<38){free=false;break;}
-            if(free)return p;
+            if(free&&(!forPod||!BlockedLanding(p)))return p;
         }
         return null;
     }
@@ -118,7 +118,7 @@ public sealed partial class Combat
     private void ReturnPlayer(Player player,V spot,bool help)
     {
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
-        landingPlayer=awaitDeployment=deployRequested=false;
+        dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
         if(!help&&primary.Length==0&&Side>0)primary="galil";
         if(secondary.Length==0)secondary=Side>0?"glock":"usp";

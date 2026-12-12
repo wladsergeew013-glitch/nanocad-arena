@@ -51,7 +51,7 @@ public sealed partial class Combat
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
         patient=rescuer=0;ClearGroup();
-        rally=null;holdRally=airdrop=armored=false;deployIndex=0;
+        rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);
         workSector=-1;hint="";damageSource=null;damageUntil=0;
         // Transfer one spare slot, keeping every other bot and its orders in place.
@@ -177,7 +177,7 @@ public sealed partial class Combat
         if(!Dead)return;
         playerEnd=ending;
         NoteLoss(Side<0,player.Eye);
-        deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
+        dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);
         if(Demolition||PlayerTeam==Team.T)
         {
@@ -261,7 +261,7 @@ public sealed partial class Combat
         }
         return false;
     }
-    public CameraPose RenderCamera(Player player)=>Driving?chase:Dead?(DeathScene.Active?DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):handling.Aim(player.Camera);
+    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(DeathScene.Active?DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):handling.Aim(player.Camera);
 }
 
 public enum SpectatorMode {Chase,Free,Plan}

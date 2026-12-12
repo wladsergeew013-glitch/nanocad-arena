@@ -49,6 +49,8 @@ public sealed partial class Combat
             else MapClick();
         }
         if(!canSelect)return;
+        if(!direct&&Dead&&Side>0&&input.Aim&&CommandScreen.OnMap(pointer))
+        {dragOrigin=null;dropPin=null;deployIndex=5;return;}
         if(direct&&input.Aim&&CommandScreen.OnMap(pointer)){dragOrigin=null;DispatchKey('E');return;}
         if(input.Fire||dragOrigin is not {} start)return;
         dragOrigin=null;

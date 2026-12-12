@@ -12,7 +12,7 @@ public sealed partial class Combat
     {
         if(IsGuest){SendControls(keys);return false;}
         dt = Compat.Clamp(dt, 0, .08);
-        bool entered=Driving,hadMap=MapOpen;var previousSide=PlayerTeam;
+        bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
         bool language = LanguageMenuInput(keys);
         bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
@@ -30,6 +30,6 @@ public sealed partial class Combat
 #endif
         Step(dt, player, keys);
         PublishPeer(player);
-        return entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
+        return inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
     }
 }

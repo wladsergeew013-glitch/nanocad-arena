@@ -55,6 +55,12 @@ internal static class PortHud
         Box(shapes,-701,-146,579,75,Mint);
         Text(-675,-119,game.Time < .01 ? L("F6    НАЧАТЬ МАТЧ","F6    START MATCH") :
             L("F6    ПРОДОЛЖИТЬ","F6    RESUME"),29,Panel);
+        if(game.AutoPaused)
+        {
+            Box(shapes,-304,-131,164,45,Panel);
+            Box(shapes,-292,-117,4,18,Mint);Box(shapes,-284,-117,4,18,Mint);
+            Text(-264,-115,L("АВТОПАУЗА","AUTO PAUSE"),17,Mint);
+        }
         Text(-701,-194,L("H   Настройки    H / 8   Команда    B   Магазин","H   Settings    H / 8   Team    B   Shop"),19,Muted);
 #if STANDALONE
         Text(-701,-242,L("F1  Помощь   F2  Детали   F3  FPS   F11  Во весь экран","F1  Help   F2  Details   F3  FPS   F11  Full screen"),17,Muted);

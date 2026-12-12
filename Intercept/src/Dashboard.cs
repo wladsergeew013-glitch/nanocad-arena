@@ -25,7 +25,7 @@ internal static class Dashboard
         int color=b.East?Mint:Amber;
         if(!d.Active)
         {
-            if(!game.AtBase||game.Scoped||b.AirTime>0||b.PilotId!=0||(!d.Nearby&&d.Wait<=0&&game.Freeze<=0&&d.Boarding==0))return;
+            if(game.Scoped||b.AirTime>0||b.PilotId!=0||(!d.Nearby&&d.Wait<=0&&(!game.AtBase||game.Freeze<=0&&d.Boarding==0)))return;
             var gap=b.Position-game.PlayerEye;
             var yaw=Math.Atan2(gap.X,gap.Y)-game.PlayerYaw;
             var pos=new V(-731,165,0);
@@ -34,6 +34,7 @@ internal static class Dashboard
             R(-755,128,293,72,Panel);R(-755,128,4,72,color);
             shapes.Add(new(new[]{pos+dir*14,pos-dir*12+side*10,pos-dir*6,pos-dir*12-side*10},color));
             T(-704,172,model,18,color);
+            if(!d.Nearby&&d.Wait>0)T(-513,173,Math.Ceiling(gap.Length/36).ToString("0")+L(" М"," M"),15,Amber);
             T(-571,173,d.Boarding!=0?"#"+d.Boarding:d.Wait>0?$"{d.Wait:0} "+L("С","S"):"",16,Text);
             T(-704,144,d.Boarding!=0?L("Пилот в пути","Pilot en route"):
               d.Nearby?L("F   Сесть","F   Board"):d.Wait>0?L("F   Снять ожидание","F   Release hold"):L("F   Резерв","F   Reserve"),17);
@@ -51,6 +52,24 @@ internal static class Dashboard
                 shapes.Add(new(new[]{P(680,-231),P(538,-249),P(529,-255),P(669,-238)},color));
                 shapes.Add(new(new[]{P(800,418),P(800,450),P(405,450),P(585,432)},0x0B1522));
             }
+        }
+        if(d.Entry>0)
+        {
+            // Angled guides travel outwards as the helmet display links up.
+            double spread=(1-d.Entry)*(1-d.Entry);
+            for(int i=0;i<2;i++)
+            {
+                double sign=i==0?-1:1;
+                double x=239+590*spread;
+                if(x>=780)continue;
+                V P(double dx,double y)=>new(sign*Math.Min(800,x+dx),y,0);
+                shapes.Add(new(new[]{P(0,-65),P(0,65),P(52,123),P(74,123),P(20,59),P(20,-59),P(74,-123),P(52,-123)},Panel));
+                shapes.Add(new(new[]{P(4,-62),P(4,62),P(44,106),P(47,106),P(8,60),P(8,-60),P(47,-106),P(44,-106)},color));
+                for(int j=0;j<5;j++)R(sign*(x+15)-2,43-j*23,4,12,j<(1-d.Entry)*6?Mint:Track);
+            }
+            R(-186,-181,372,47,Panel);R(-186,-181,372*(1-d.Entry),4,color);
+            T(-167,-165,model,19,color);T(-34,-165,L("УПРАВЛЕНИЕ","CONTROL"),16,Ink);
+            T(101,-166,"WASD",18,Mint);
         }
         int max=b.Unit==2?245:135;
         int health=b.Hull*100/max;

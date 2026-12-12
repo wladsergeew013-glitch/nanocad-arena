@@ -19,7 +19,7 @@ internal sealed partial class GameWindow : Form
     private double last, fpsStart, escapeAt;
     private int frames;
     private string fps = "— FPS";
-    private bool playing, fire, fireTap, aimTap, jumpTap, showFps=true, full, fineTimer;
+    private bool autoPaused, playing, fire, fireTap, aimTap, jumpTap, showFps=true, full, fineTimer;
     private Rectangle windowBounds, oldClip;
     private FormWindowState windowState;
     private Point center, oldCursor;
@@ -49,7 +49,7 @@ internal sealed partial class GameWindow : Form
 
     private void Render()
     {
-        frame = scene.Render(game.Time, game.ViewPose(player), game.ViewState() with { Paused = !playing });
+        frame = scene.Render(game.Time, game.ViewPose(player), game.ViewState() with { Paused = !playing,AutoPaused=autoPaused });
         Invalidate();
     }
 
@@ -67,7 +67,7 @@ internal sealed partial class GameWindow : Form
         base.OnResize(e);
         canvas?.Resize(ClientSize);
         if (!playing) return;
-        if (WindowState == FormWindowState.Minimized) SetPlaying(false);
+        if (WindowState == FormWindowState.Minimized) SetPlaying(false,automatic:true);
         else Recenter();
     }
 
@@ -100,10 +100,11 @@ internal sealed partial class GameWindow : Form
         Cursor.Position = center;
     }
 
-    private void SetPlaying(bool active)
+    private void SetPlaying(bool active,bool automatic=false)
     {
         if (playing == active) return;
         playing = active;
+        autoPaused = !active&&automatic;
         if(active)briefing=false;
         else radio.Silence();
         actions.Clear();
@@ -139,7 +140,7 @@ internal sealed partial class GameWindow : Form
 
     protected override void OnDeactivate(EventArgs e)
     {
-        SetPlaying(false);
+        SetPlaying(false,automatic:true);
         down.Clear();
         base.OnDeactivate(e);
     }
@@ -241,6 +242,16 @@ internal sealed partial class GameWindow : Form
         var pose = camera.Follow(game.ViewPose(player), dt);
         var state=game.ViewState();
         Listen(state);
+        if(dropTiming)
+        {
+            // Cycle just the view, independently of supply and respawn timers.
+            // Full start-to-finish flight logic runs in TransferCheck.
+            double age=(framesMs.Count%120)*FrameTrial.Step;
+            var pod=new DropPod(0,new V(-1144,973,64.03),game.Time+DropPod.Duration-age,true);
+            pose=pod.Inside(game.Time);
+            state=state with{Dead=true,Menu=-1,Score=false,Field=default,
+                Front=state.Front with{Flight=pod},Pods=new[]{pod}};
+        }
         if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
         frame = scene.Render(game.Time, pose, state);
     }

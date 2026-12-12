@@ -42,6 +42,11 @@ public static class GameDrawing
             PortHud.Pause(shapes,labels,game);
             return;
         }
+        if(game.Front.Flight is {} capsule&&game.RoundResult.Length==0)
+        {
+            DropDisplay.Draw(shapes,labels,game,capsule);
+            return;
+        }
         if(!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)ViewModels.Draw(shapes,game);
         if(game.Scoped&&!game.Dead&&game.Weapon.Shape=="sniper")
         {

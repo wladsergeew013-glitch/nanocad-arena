@@ -118,9 +118,10 @@ internal sealed partial class GameWindow
         OnDeactivate(EventArgs.Empty);
         var frozen = game.Time;
         Step();
-        Check(!playing && game.Time == frozen, "Focus loss pauses time");
+        Check(!playing && game.Time == frozen && autoPaused && frame!.Labels.Any(l=>l.Text=="АВТОПАУЗА"), "Focus loss pauses time");
+        Save("autopause");
         Tap(Keys.F6); Tap(Keys.F5); Step();
-        Check(playing && game.FreezeRemaining > 7 && game.Money == 0, "Resume and restart");
+        Check(playing && !autoPaused && game.FreezeRemaining > 7 && game.Money == 0, "Resume and restart");
         // Exercise the real key queue from the normal spawn without moving the test player by hand.
         foreach(bool machine in new[]{false,true})
         {
@@ -140,6 +141,11 @@ internal sealed partial class GameWindow
             OnKeyUp(new(Keys.S));OnKeyUp(new(Keys.D));
             Tap(Keys.F);Step();
             Check(game.Driving&&game.Snapshot().Drive.Cockpit,"Vehicle input and cabin");
+            var seat=game.RenderCamera(player);
+            Check(game.Snapshot().Drive.Entry>.99,"Boarding animation starts");
+            Save(machine?"glint-entry":"buggy-entry");
+            for(int j=0;j<20;j++)Step();
+            Check(game.Snapshot().Drive.Entry==0&&(seat.Eye-game.RenderCamera(player).Eye).Length>1,"Boarding animation completes");
             Save(machine?"glint-cabin":"buggy-cabin");
             OnKeyDown(new(Keys.W));OnKeyDown(new(Keys.ShiftKey));
             for(int i=0;i<48;i++)Step();

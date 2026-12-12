@@ -18,6 +18,7 @@ public sealed class GameAudio : IDisposable
             Sound.Win=>(520,.7,.01,550),Sound.End=>(300,.66,.01,-145),
             Sound.Warp=>(150,.76,.10,1170),Sound.Shift=>(875,.44,.17,-638),Sound.Arc=>(940,.34,.16,-892),
             Sound.Throw=>(600,.24,.46,-344),Sound.Pulse=>(108,.58,.68,-77),
+            Sound.Drop=>(622,.68,.39,-498),
             Sound.Motor=>(74,.46,.17,35),Sound.Hover=>(122,.49,.032,20),
             Sound.Turbine=>(181,.50,.23,34),Sound.Brake=>(218,.24,.31,-150),
             _=>(825,.16,.03,140)
@@ -33,6 +34,11 @@ public sealed class GameAudio : IDisposable
             double env=Math.Min(1,t*1200)*Math.Exp(-5*u)*(1-u);
             if(sound==Sound.Reload&&u>.58)env=.72*Math.Exp(-18*(u-.58))*(1-u)*2;
             double tone=Math.Sin(phase)*.72+.25*Math.Sin(phase*2.03);
+            if(sound==Sound.Drop)
+            {
+                env=Math.Sin(Math.PI*u)*(.58+.26*Math.Cos(4*Math.PI*u));
+                tone=.32*Math.Sin(phase)+.63*Math.Sin(phase*.17);
+            }
             if(sound==Sound.Warp)
             {
                 env=Math.Sin(Math.PI*u)*(.4+.56*Math.Exp(-90*(u-.64)*(u-.64)));
