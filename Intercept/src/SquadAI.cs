@@ -9,7 +9,7 @@ public sealed partial class Combat
         foreach(var b in Bots)if(b.IsCt==bot.IsCt){count++;if(b.Id<bot.Id)index++;}
         bot.Role=count>=4&&index==count-1?1:index%4==1?2:bot.IsCt&&index==2?3:0;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
-        bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
+        bot.Watch=-1;bot.StableSince=-1;bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
         Decide(bot);
     }
@@ -21,13 +21,19 @@ public sealed partial class Combat
         V anchor=Strongholds.Approach(b.IsCt),opposite=Strongholds.Approach(!b.IsCt);
         double along=(b.Eye.X-864)*sign;
         V target;
+        b.Watch=-1;
         if(b.Claim>=0&&sectors[b.Claim].Owner==sign)b.Claim=-1;
         if(b.Id==builder&&buildSite is {} construction)
             target=construction;
         else if(!b.Enemy&&b.Priority is {} personal)
+        {
             target=personal;
+            if(b.Tasks.Count>0)b.Watch=b.Tasks[0].Window;
+        }
         else if(!b.Enemy&&rally is {} mark)
             target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
+        else if(GuardHouse(b) is {} watch)
+            target=watch;
         else if(b.Role==1&&Strongholds.Open(sectors,b.IsCt))
             target=sectors[Strongholds.Gate(b.IsCt)].Center;
         else if(b.Role==0&&along>=-90&&!Strongholds.Open(sectors,!b.IsCt))
@@ -100,5 +106,5 @@ public sealed partial class Combat
         return false;
     }
     private bool AtGoal(Bot b)=>Demolition?(BombGoal(b)-b.Eye).Length<42:
-        (b.Goal-b.Eye).Length<(builder==b.Id?58:64);
+        (b.Goal-b.Eye).Length<(b.Watch>=0?21:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

@@ -35,7 +35,8 @@ public sealed class Navigation
         }
     }
     public Area Nearest(V eye)=>Compat.MinBy(Areas.Values,a=>(a.Closest(eye)-eye).Length)!;
-    public List<V> Path(V from,V to,HashSet<int>? avoid=null)
+    public List<V> Path(V from,V to,HashSet<int>? avoid=null)=>Path(from,to,avoid,null);
+    internal List<V> Path(V from,V to,HashSet<int>? avoid,Dictionary<int,double>? extra)
     {
         int start=Nearest(from).Id,end=Nearest(to).Id;
         var queue=new MinQueue<int>();var costs=new Dictionary<int,double>{{start,0}};var previous=new Dictionary<int,int>();queue.Enqueue(start,0);
@@ -45,7 +46,9 @@ public sealed class Navigation
             foreach(var link in area.Links)
             {
                 var next=Areas[link[0]];if((next.Flags&3)!=0||avoid?.Contains(next.Id)==true)continue;
-                double cost=costs[id]+(next.Center-area.Center).Length;
+                double length=(next.Center-area.Center).Length;
+                if(extra!=null&&extra.TryGetValue(next.Id,out var rate))length*=1+rate;
+                double cost=costs[id]+length;
                 if(cost>=costs.GetValueOrDefault(next.Id,double.PositiveInfinity))continue;
                 costs[next.Id]=cost;previous[next.Id]=id;queue.Enqueue(next.Id,cost+(next.Center-to).Length);
             }

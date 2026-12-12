@@ -70,13 +70,13 @@ public sealed partial class Combat
             break;
         }
     }
-    private bool AttackFacility(Bot unit)
+    private bool AttackFacility(Bot unit,int slot=-1)
     {
         if(shelterMask==0||unit.Id==builder)return false;
         int side=unit.IsCt?-1:1;
         foreach(var w in scene.Shelters)
         {
-            if(w.Side==side)continue;
+            if(w.Side==side||slot>=0&&w.Slot!=slot)continue;
             var center=(w.High+w.Low)*.5;
             if((unit.Eye-center).Length>390)continue;
             var hit=w.Fraction(unit.Eye,center,out _);

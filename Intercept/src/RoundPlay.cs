@@ -50,7 +50,7 @@ public sealed partial class Combat
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
-        patient=rescuer=selection=0;
+        patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;deployIndex=0;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);
         workSector=-1;hint="";damageSource=null;damageUntil=0;
@@ -63,7 +63,7 @@ public sealed partial class Combat
                 !b.Taken&&!pods.Any(d=>d.Id==b.Id));
             if(spare!=null)
             {
-                spare.IsCt=!east;spare.Priority=null;spare.Defend=false;
+                spare.IsCt=!east;ClearTasks(spare);
                 spare.Home=scene.GroundNear((east?scene.TerroristSpawns:scene.CounterSpawns)[4]);
                 spare.Eye=spare.Home;spare.Heading=-Side*Math.PI/2;
                 spare.Path.Clear();spare.Avoid.Clear();spare.Waypoint=0;spare.DecideAt=0;
@@ -176,6 +176,7 @@ public sealed partial class Combat
         int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
         playerEnd=ending;
+        NoteLoss(Side<0,player.Eye);
         deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);
         if(Demolition||PlayerTeam==Team.T)

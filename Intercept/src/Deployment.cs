@@ -35,7 +35,7 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
-        MapOpen=true;buildMode=0;direct=garageOpen=treeOpen=false;selection=0;Scoped=false;
+        MapOpen=true;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
     }
     private void MovePointer(GameInput input,double dt)
@@ -47,8 +47,10 @@ public sealed partial class Combat
     }
     private void MapClick()
     {
-        if(!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
+        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
         if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
+        if(!direct&&!treeOpen&&!garageOpen&&buildMode==0&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
+        {Command('R');return;}
         if(buildMode>0)
         {
             if(CommandScreen.OnMap(pointer))BuildAtMark();

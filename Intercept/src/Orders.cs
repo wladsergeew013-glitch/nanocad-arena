@@ -7,6 +7,9 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public bool Direct {get;init;}=default;
     public int Selection {get;init;}=default;
     public bool Hold {get;init;}=default;
+    public int Selected {get;init;}=default;
+    public V? BoxStart {get;init;}=default;
+    public bool Chosen(int id)=>id==0?Selected==0:(Selected&(1<<id))!=0;
     public SquadMember[] Squad {get;init;}=Array.Empty<SquadMember>();
     public bool Garage {get;init;}=default;
     public bool Airdrop {get;init;}=default;
@@ -26,14 +29,14 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
-        ResetGrid();
-        buildMode=0;pingUntil=0;direct=holdRally=false;selection=0;
-        foreach(var b in Bots)b.Priority=null;
+        westRoutes.Clear();eastRoutes.Clear();ResetGrid();
+        buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
+        foreach(var b in Bots)ClearTasks(b);
         ResetSectors();ResetSupport();
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
@@ -57,7 +60,7 @@ public sealed partial class Combat
             return;
         }
         if(!direct&&!Dead&&!treeOpen&&!garageOpen&&key=='N'){buildMode=1;return;}
-        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;selection=0;return;}
+        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;ClearGroup();return;}
         if(direct){DispatchKey(key);return;}
         if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
         if(garageOpen)

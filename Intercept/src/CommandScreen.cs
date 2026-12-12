@@ -1,5 +1,5 @@
 namespace CadDustLab;
-internal static class CommandScreen
+internal static partial class CommandScreen
 {
     private const double Scale=.14;
     private const int bg=0x091521,card=0x132637,raised=0x1C3347,hot=0xFF8859,cold=0x5FF3D4,gold=0xFFDA76,ink=0xEFF7FF,soft=0xA7BECF,blue=0x58B7FF;
@@ -104,7 +104,7 @@ internal static class CommandScreen
             }
             foreach(var a in g.Actors)
                 if(a.Fall==0&&(a.IsCt==h.East||g.Seen(a.Eye)))
-                    MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Selection==a.Id);
+                    MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
             foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
             {
                 if(post.East!=h.East&&!g.Seen(post.Eye))continue;
@@ -121,7 +121,7 @@ internal static class CommandScreen
                 if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
                 bool hovered=(front.Pointer-p).Length<=18;
                 MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.PilotId==0,
-                    hovered||ours&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Selection==b.PilotId));
+                    hovered||ours&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
                 {
                     string pilot=b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
@@ -166,18 +166,21 @@ internal static class CommandScreen
             }
             if(!field.Direct&&field.Build==0&&!g.Seen(field.Cursor)&&OnMap(front.Pointer)&&vehicleInfo==null)
                 T(-740,217,L("Туман войны","No vision"),15,soft);
-            Box(-746,-290,485,39,g.Automatic?0x224448:raised);
-            T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
-            T(-555,-276,g.Expense.Length>0?g.Expense:L("Фонд и исследования","Funds and research"),15,soft);
-            if(!field.Direct&&field.Build==0)
+            if(!field.Direct)
             {
-                Box(-244,-290,240,39,gold);
-                T(-228,-277,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),16,bg);
+                Box(-746,-290,485,39,g.Automatic?0x224448:raised);
+                T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
+                T(-555,-276,g.Expense.Length>0?g.Expense:L("Фонд и исследования","Funds and research"),15,soft);
+                if(field.Build==0)
+                {
+                    Box(-244,-290,240,39,gold);
+                    T(-228,-277,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),16,bg);
+                    T(-742,-308,g.Dead?L("ЛКМ   Выбрать место","LMB   Choose spawn"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),17,cold);
+                    T(-742,-335,L("R   Отряд   /   Выделите рамкой ЛКМ","R   Squad   /   Drag with LMB"),16,gold);
+                    if(!g.Dead)T(-352,-335,L("N   Строительство","N   Construction"),16,gold);
+                }
+                else T(-742,-308,L("ЛКМ / Enter   Построить    M   Назад","LMB / Enter   Build    M   Back"),18,cold);
             }
-            if(!field.Direct&&!g.Dead&&field.Build==0)T(-742,-336,L("N   Строительство    /    R   Управление отрядом","N   Construction    /    R   Squad orders"),17,gold);
-            if(field.Build>0)T(-742,-308,L("ЛКМ / Enter   Построить    M   Назад","LMB / Enter   Build    M   Back"),18,cold);
-            else if(field.Direct)T(-742,-308,L("ЛКМ  Боец или приказ    /    R  Назад","LMB  Select or send     /    R  Back"),18,cold);
-            else T(-742,-308,g.Dead?L("ЛКМ   Выбрать место   /   R   Приказы","Click to deploy here    /    R   Orders"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),20,cold);
             Box(58,-337,716,625,card);
             if(field.Build>0)
             {
@@ -208,50 +211,7 @@ internal static class CommandScreen
                 T(94,-243,ok?L("Цель выбрана","Selected"):field.Build==3?L("Выберите видимый узел E","Select a visible node E"):L("Выберите свой безопасный флаг","Select a secure friendly flag"),19,ok?cold:gold);
                 T(94,-300,L("Генераторы   ","Generators   ")+h.Generator+" / 3      "+L("На уровень   +2,5 Э/с","Per level   +2.5 E/s"),17,soft);
             }
-            else if(field.Direct)
-            {
-                T(90,245,L("БОЕЦ","UNIT"),18,soft);T(355,245,L("ПРИКАЗ","ORDER"),18,soft);
-                T(613,245,L("ЦЕЛЬ","GOAL"),18,soft);
-                void Row(int index,int id,string name,string command,string goal,bool personal)
-                {
-                    int y=179-index*40;
-                    bool chosen=field.Selection==id;
-                    Box(82,y,667,35,chosen?0x285365:raised);
-                    if(chosen)Box(82,y,5,35,cold);
-                    T(99,y+10,index.ToString(),17,chosen?cold:soft);
-                    T(150,y+10,name,17);T(355,y+10,command,17,personal?gold:soft);T(612,y+10,goal,17,cold);
-                }
-                string Place(V p)
-                {
-                    foreach(var s in g.Sectors)if((p-s.Center).Length<220)return s.Name;
-                    if((p-Strongholds.Position(true)).Length<450)return L("Ядро","Core");
-                    if((p-Strongholds.Position(false)).Length<450)return L("Штаб","HQ");
-                    return L("Метка","Mark");
-                }
-                string Mode(bool hold)=>hold?L("Оборона","Defend"):L("Атака","Attack");
-                Row(0,0,L("Весь отряд","Squad"),field.Rally==null?L("По ролям","By role"):Mode(field.Hold),field.Rally is {} r?Place(r):"—",false);
-                int number=0;
-                foreach(var unit in field.Squad)
-                {
-                    string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
-                    if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
-                    string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот","Pilot"):!unit.Alive?L("Ожидание","Waiting"):Mode(unit.Hold);
-                    Row(++number,unit.Id,name,action+(unit.Manual?"  *":""),Place(unit.Target),unit.Manual);
-                    if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+" XP",17,gold);
-                    if(unit.Alive||unit.Pilot)
-                    {
-                        if(field.Selection==unit.Id&&(unit.Target-unit.Eye).Length>140)
-                        {Mark(unit.Target,gold,8);Mark(unit.Target,bg,4);}
-                        V badge=unit.Pilot?VehiclePoint(h,g.Sectors):MapPoint(unit.Eye);
-                        T(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),number.ToString(),14);
-                    }
-                }
-                for(int n=0;n<3;n++)Box(82+n*224,-270,217,60,n==0?0x37536B:raised);
-                T(100,-249,L("E   Атака","E   Attack"),19,ink);T(325,-249,L("B   Оборона","B   Defend"),19,ink);
-                T(550,-249,L("X   Отмена","X   Clear"),19,ink);
-                T(90,-309,L("G  Шаблон     V  Пилот     P  Сигнал","G  Kit policy     V  Pilot     P  Ping"),18,gold);
-                T(-742,-335,L("*   Личный приказ важнее общего","*   Personal orders override squad orders"),16,gold);
-            }
+            else if(field.Direct)DrawSquad(g,shapes,labels);
             else if(g.Dead)
             {
                 T(90,244,L("МЕСТО ВЫХОДА","SELECT SPAWN"),21);
@@ -310,6 +270,7 @@ internal static class CommandScreen
         T(-742,-396,g.Notice,17,gold);T(483,-396,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?L("M   Высадка","M   Deploy"):L("M / Esc   Назад","M / Esc   Back"),19);
         if(g.Fps>0)T(645,427,g.Fps+" FPS",16,g.Fps<30?hot:cold);
         V tip=front.Pointer;
+        if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=lines};
     }

@@ -110,6 +110,9 @@ internal sealed partial class GameWindow
         showRadio=false;adviser.Clear();
         var unit=new Combat(scene,true);
         var body=new Player(scene);
+        var squad=new Combat(scene,true);
+        squad.CheckOrders(body,folder,name=>{frame=scene.Render(squad.Time,body.Camera,squad.Snapshot());save(name);});
+        result.Add("group, queue, capture, march, cover, alarm, node, detour and pod tests OK");
         unit.RestartRound(body);
         unit.TestSupport(body,name=>{frame=scene.Render(unit.Time,body.Camera,unit.Snapshot());save(name);});
         result.Add("streak, suits, scavenging and tower checks OK");

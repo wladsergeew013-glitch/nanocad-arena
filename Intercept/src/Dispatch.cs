@@ -1,73 +1,201 @@
 namespace CadDustLab;
 
-public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Alive,bool Manual,bool Hold,bool Pilot,int Template,int Rank,int Budget,string Gear);
+public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Alive,bool Manual,bool Hold,bool Pilot,int Template,int Rank,int Budget,string Gear)
+{
+    public OrderStop[] Route {get;init;}=Array.Empty<OrderStop>();
+    public bool OnWatch {get;init;}
+    public int Health {get;init;}
+}
+
+public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-1,int Window=-1);
 
 public sealed partial class Combat
 {
-    private bool direct,holdRally;
-    private int selection;
+    private bool direct,holdRally,extendOrder,modifyGroup,dragAdd;
+    private int selection,selectedMask;
+    private V? dragOrigin;
+    private const int MaxOrders=5;
     private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat).Take(9);
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
-           b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Kits[b.WeaponId].Name)).ToArray();
+           b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Kits[b.WeaponId].Name)
+           {Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
 
     private double pingUntil;
     private V pingPoint;
     private void Ping(){pingUntil=Time+7;pingPoint=cursor;Cue(Sound.Order);}
+    private static int Bit(Bot b)=>1<<b.Id;
+    private bool Picked(Bot b)=>(selectedMask&Bit(b))!=0;
+    private void SelectGroup(int mask)
+    {
+        selectedMask=mask;
+        selection=mask==0?0:Squad().FirstOrDefault(Picked)?.Id??0;
+        if(selection==0)selectedMask=0;
+    }
+    private void ClearGroup(){dragOrigin=null;selection=selectedMask=0;}
+    private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
+    private V Badge(Bot b)=>b.Pilot?CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors):CommandScreen.MapPoint(b.Eye);
+    private void MapButtons(GameInput input)
+    {
+        bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
+        if(!canSelect)dragOrigin=null;
+        if(!MapOpen)return;
+        if(input.Fire&&!mouseHeld)
+        {
+            if(canSelect&&CommandScreen.OnMap(pointer))
+            {
+                dragOrigin=pointer;dragAdd=modifyGroup;
+            }
+            else MapClick();
+        }
+        if(!canSelect)return;
+        if(direct&&input.Aim&&CommandScreen.OnMap(pointer)){dragOrigin=null;DispatchKey('E');return;}
+        if(input.Fire||dragOrigin is not {} start)return;
+        dragOrigin=null;
+        if((start-pointer).Length<7)
+        {
+            if(CommandScreen.OnMap(pointer))MapClick();
+            return;
+        }
+        int mask=dragAdd?selectedMask:0;
+        foreach(var b in Squad())
+        {
+            if(!b.Alive&&!b.Pilot)continue;
+            var point=Badge(b);
+            if(point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
+                point.Y>=Math.Min(start.Y,pointer.Y)&&point.Y<=Math.Max(start.Y,pointer.Y))mask|=Bit(b);
+        }
+        // An empty box should never turn the next order into a squad-wide order.
+        if(mask==0){Show("В рамке нет союзников","No allies in selection");return;}
+        direct=true;SelectGroup(mask);Cue(Sound.Order);
+    }
     private void DispatchKey(int key)
     {
-        if(key==27){direct=false;return;}
+        if(key==27){direct=false;ClearGroup();return;}
         if(key=='C'){CloseMenu();return;}
         if(key>='0'&&key<='9')
         {
-            if(key=='0')selection=0;
-            else if(Squad().ElementAtOrDefault(key-'1') is {} member)selection=member.Id;
+            if(key=='0')ClearGroup();
+            else if(Squad().ElementAtOrDefault(key-'1') is {} member)Pick(member);
             return;
         }
         if(key=='P'){Ping();return;}
         if(key is 'V' or 'G')
         {
-            var member=Squad().FirstOrDefault(b=>b.Id==selection);
-            if(member==null){Show("Сначала выберите бойца","Select a unit first");return;}
-            if(key=='G')Template(member);else ToggleDriver(member);
-            return;
+            var members=Squad().Where(Picked).ToArray();
+            if(members.Length==0){Show("Сначала выберите бойца","Select a unit first");return;}
+            if(key=='G'){foreach(var b in members)Template(b);return;}
+            if(members.Length>1){Show("Выберите одного пилота","Choose a single pilot");return;}
+            ToggleDriver(members[0]);return;
         }
-        if(key!='B'&&key!='E'&&key!='X')return;
-        V? goal=key=='X'?null:scene.Navigation.Nearest(cursor).Closest(cursor);
-        if(goal.HasValue)
-        {
-            foreach(var s in sectors)if(s.Contains(cursor)){goal=s.Center;break;}
-        }
-        var pick=Squad().FirstOrDefault(b=>b.Id==selection);
-        if(selection!=0&&pick==null){selection=0;return;}
-        if(pick!=null){pick.Priority=goal;pick.Defend=key=='B';}
-        else {rally=goal;holdRally=key=='B';}
-        foreach(var b in Squad())
-        {
-            if(pick!=null&&b!=pick||pick==null&&b.Priority.HasValue)continue;
-            if(b==approaching)continue;
-            if(b.Pilot){DriveOrder(b,goal);continue;}
-            b.Claim=-1;b.DecideAt=0;Decide(b);
-        }
-        if(goal.HasValue)Ping();
-        Cue(Sound.Order);
-        Show(key=='X'?"Приказ снят":key=='B'?"Держать позицию":"Атаковать метку",
-             key=='X'?"Order cleared":key=='B'?"Hold position":"Attack marker");
+        if(key is 'B' or 'E' or 'X')GiveOrder(key);
     }
     private void DispatchClick()
     {
         if(CommandScreen.OnMap(pointer))
         {
-            if(home.Unit!=0&&home.Driver is {} pilot&&
-                (pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
-            {selection=pilot.Id;return;}
-            var unit=Squad().Where(b=>b.Alive).OrderBy(b=>(b.Eye-cursor).Length).FirstOrDefault();
-            if(unit!=null&&(unit.Eye-cursor).Length<76)selection=unit.Id;
+            var unit=Squad().Where(b=>b.Alive||b.Pilot).OrderBy(b=>(Badge(b)-pointer).Length).FirstOrDefault();
+            if(unit!=null&&(Badge(unit)-pointer).Length<=(unit.Pilot?18:12))Pick(unit);
             else DispatchKey('E');
         }
-        else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=215&&pointer.Y>=-185)
+        else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=215&&pointer.Y> -185)
             DispatchKey('0'+(int)((215-pointer.Y)/40));
         else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=-202&&pointer.Y>=-275)
             DispatchKey(pointer.X<306?'E':pointer.X<530?'B':'X');
+    }
+
+    private OrderStop Destination(V point,bool hold,int index,int count,bool pilot)
+    {
+        // Anchor a task to its objective. Spacing is part of the task and survives respawns.
+        var offset=count<2?default:new V(Math.Sin(index*Math.Tau/count),Math.Cos(index*Math.Tau/count),0)*57;
+        foreach(var s in sectors)if(s.Contains(point))return new(s.Center+offset,hold,s.Id);
+        for(int i=0;i<grid.Length;i++)
+            if((point-grid[i].Point).Length<106)
+            {
+                double angle=(index+.5)*Math.Tau/count;
+                V perimeter=grid[i].Point+new V(Math.Sin(angle),Math.Cos(angle),0)*102;
+                return new(scene.Navigation.Nearest(perimeter).Closest(perimeter),hold,Node:i);
+            }
+        if(hold&&!pilot&&WindowNear(point,index) is {} watch)
+            return new(watch.Eye,true,Window:watch.Id);
+        V target=point+offset;
+        return new(scene.Navigation.Nearest(target).Closest(target),hold);
+    }
+    private static void ClearTasks(Bot b)
+    {
+        b.Tasks.Clear();b.Priority=null;b.Defend=false;b.StableSince=-1;b.Watch=-1;
+    }
+    private void BeginTask(Bot b)
+    {
+        b.StableSince=-1;b.Watch=-1;b.Claim=-1;
+        b.Priority=b.Tasks.Count>0?b.Tasks[0].Point:null;
+        b.Defend=b.Tasks.Count>0&&b.Tasks[0].Hold;
+        if(b==approaching||b==seat)return;
+        if(b.Id==builder&&autoPlant&&b.Priority.HasValue)
+        {
+            buildSite=null;builder=-1;building=0;factoryReady=Time+6;
+        }
+        if(b.Pilot){DriveOrder(b,b.Priority??rally);return;}
+        b.DecideAt=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=0;b.Waypoint=0;
+        if(b.Alive)Decide(b);
+    }
+    private void GiveOrder(int key)
+    {
+        bool clear=key=='X',hold=key=='B',append=!clear&&extendOrder;
+        var group=Squad().Where(b=>selectedMask==0?b.Priority==null:Picked(b)).ToArray();
+        if(group.Length==0&&(!clear||selectedMask!=0))
+        {Show("Нет свободных бойцов","No available units");return;}
+        if(append&&group.Any(b=>b.Tasks.Count>=MaxOrders))
+        {Show("В очереди уже 5 задач","Five tasks already queued");return;}
+        if(selectedMask==0&&(append||hold&&WindowNear(cursor,0)!=null))
+        {
+            // A queued order is individual from here on. Keep any existing rally as step one.
+            int mask=0;
+            foreach(var b in group)
+            {
+                mask|=Bit(b);
+                if(append&&rally is {} mark)b.Tasks.Add(Destination(mark,holdRally,0,1,b.Pilot));
+            }
+            SelectGroup(mask);
+        }
+        if(selectedMask==0)
+        {
+            holdRally=hold;
+            rally=clear?null:Destination(cursor,hold,0,1,true).Point;
+        }
+        int n=0;
+        foreach(var b in group)
+        {
+            bool busy=append&&b.Priority.HasValue;
+            if(!append)ClearTasks(b);
+            if(!clear&&selectedMask!=0)b.Tasks.Add(Destination(cursor,hold,n++,group.Length,b.Pilot));
+            if(!busy)BeginTask(b);
+        }
+        if(!clear){pingPoint=cursor;pingUntil=Time+4;}
+        JournalEvent($"Приказ   /   {(clear?"Снять":hold?"Оборона":"Атака")}   {string.Join(" ",group.Select(b=>"#"+b.Id))}"+(append?"   /   в очередь":""));
+        Cue(Sound.Order);
+        if(append)Show("Задача добавлена    /    "+group.Max(b=>b.Tasks.Count)+" из 5","Added task    /    "+group.Max(b=>b.Tasks.Count)+" of 5");
+        else Show(clear?"Приказ снят":hold?"Держать позицию":"Атаковать метку",
+             clear?"Order cleared":hold?"Hold position":"Attack marker");
+    }
+    private void StepTasks(Bot b)
+    {
+        if(b.Tasks.Count<2||b.Enemy||b==seat||b==approaching||b.Id==builder||!b.Alive&&!b.Pilot)return;
+        var task=b.Tasks[0];
+        V diff=(b.Pilot?home.Position:b.Eye)-task.Point;
+        bool arrived=diff.X*diff.X+diff.Y*diff.Y<=(b.Pilot?10000:6400);
+        if(!b.Pilot&&task.Node>=0)arrived=diff.Length<36;
+        if(!b.Pilot&&task.Window>=0)arrived=Posted(b);
+        if(!b.Pilot&&task.Flag>=0)
+        {
+            var s=sectors[task.Flag];
+            arrived=s.Contains(b.Eye)&&s.Owner==Side&&!s.Contested;
+        }
+        if(!b.Pilot&&task.Node>=0&&grid[task.Node].Owner==-Side)arrived=false;
+        if(!arrived){b.StableSince=-1;return;}
+        if(b.StableSince<0)b.StableSince=Time;
+        if(task.Hold&&Time-b.StableSince<4)return;
+        b.Tasks.RemoveAt(0);BeginTask(b);
+        JournalEvent($"#{b.Id}   /   Следующая задача   /   Осталось {b.Tasks.Count}");
     }
 }

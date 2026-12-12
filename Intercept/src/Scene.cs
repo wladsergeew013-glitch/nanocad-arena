@@ -41,6 +41,7 @@ public sealed class Scene
     private readonly byte[][] visibility;
     private readonly int[][] leafFaces;
     private readonly int faceCapacity;
+    internal Winter.Room[] Rooms {get;}
     private readonly V minimum,maximum;
     public readonly V[] TerroristSpawns,CounterSpawns;
     public readonly Navigation Navigation;
@@ -104,7 +105,7 @@ public sealed class Scene
             foreach(var list in staticLeaves.Values)for(int i=0;i<list.Count;i++)
             {var p=list[i];list[i]=p with{Marks=DraftGeometry.ClipMarks(drawing[p.FaceId],p.Points,p.Normal!.Value)};}
         }
-        var rooms=Winter.ReadRooms(r);
+        Rooms=Winter.ReadRooms(r);
         faceCapacity=faces.Keys.Max()+1;
         surfaceColors=new int[faceCapacity];
         surfaceArt=new Freight.Layer[faceCapacity][];
@@ -116,7 +117,7 @@ public sealed class Scene
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
             if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
-            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,rooms):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {

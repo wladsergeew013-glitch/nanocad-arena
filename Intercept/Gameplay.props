@@ -1,7 +1,7 @@
 <Project>
   <!-- Both hosts compile this same set of game sources and embed the same Port 17. -->
   <PropertyGroup>
-    <Version>0.10.0</Version>
+    <Version>0.11.0</Version>
     <DefineConstants>$(DefineConstants);INTERCEPT</DefineConstants>
     <GameRoot>$(MSBuildThisFileDirectory)</GameRoot>
     <EngineRoot>$(GameRoot)../Contour26/src/</EngineRoot>

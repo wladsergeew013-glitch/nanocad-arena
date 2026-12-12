@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-010.room";
+    private const string Marker="Intercept-011.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -31,8 +31,8 @@ public sealed class FolderMatch : IDisposable
     public FolderMatch(string path,bool snow=false)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,snow?"Intercept-010-glacier.room":Marker);
-        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-010-glacier.room")))
+        string marker=Path.Combine(root,snow?"Intercept-011-glacier.room":Marker);
+        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-011-glacier.room")))
             throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
         Host=!File.Exists(marker);
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())
@@ -252,7 +252,7 @@ public sealed partial class Combat
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Time-peerShot<.075,Recoil=Math.Max(0,1-(Time-peerShot)/.13),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=false,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
-            Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=Field with{Open=false},Dead=!b.Alive,
+            Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=false,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",
             Front=source.Front with{Hint="",Hold=0,Paint=0},ArcMode=false,Shift=1,ArcWait=0,ModulesOpen=false,
             Arrivals=source.Arrivals.Select(w=>w with{Local=false}).ToArray(),

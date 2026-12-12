@@ -159,6 +159,12 @@ public sealed partial class Combat
                 b.Rewards&=~1;if(trails.Count>=24)trails.RemoveAt(0);trails.Add(new(b.Eye,target,Time,0xFFC455){Size=8});HitUnit(enemy,270,false);b.NextShot=Time+.7;return true;
             }
         }
+        if(!b.Enemy&&b.Priority.HasValue)
+        {
+            int occupied=postsInPlay.FindIndex(x=>x.Driver==b.Id);
+            if(occupied>=0)postsInPlay[occupied]=postsInPlay[occupied] with{Driver=-1};
+            return false;
+        }
         if((b.Rewards&2)!=0&&sectors.Any(s=>s.Contains(b.Eye))&&PlaceStation(b.Eye,b.Heading,b))
         {b.Rewards&=~2;JournalEvent($"#{b.Id}   /   Станция");}
         int n=postsInPlay.FindIndex(x=>x.Driver==b.Id);

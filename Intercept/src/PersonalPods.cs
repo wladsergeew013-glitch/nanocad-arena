@@ -17,7 +17,7 @@ public sealed partial class Combat
     {
         void Note(string ru,string en){if(local)Show(ru,en);}
         int id=0;
-        if(!Dead||Side!=1||!local)
+        if(planning||!Dead||Side!=1||!local)
         {
             var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&Ready(b.Id)<=Time);
             if(ally==null){Note("Нет ожидающих бойцов","Nobody waiting");return;}
@@ -44,7 +44,7 @@ public sealed partial class Combat
         if(guard){TeamCredits-=GuardFee;home.Power-=GuardPower;}
         pods.Add(new(id,spot,Time+3,guard));podReady[id]=Time+20;
         if(id==0)landingPlayer=true;
-        if(local){CloseMenu();Cue(Sound.Order);Note("Капсула в пути","Capsule inbound");}
+        if(local&&!planning){CloseMenu();Cue(Sound.Order);Note("Капсула в пути","Capsule inbound");}
     }
     private void PodTick(Player player)
     {

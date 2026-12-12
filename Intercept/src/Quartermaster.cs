@@ -128,8 +128,12 @@ public sealed partial class Combat
             }
             if(goal==0&&before>=1600&&east&&factory==null&&buildSite==null&&Time>factoryReady)
                 Deploy(true,new V(1800,523,64.03),local);
-            if(!local&&!east&&Bots.Any(x=>x.Enemy&&!x.Alive&&Time-x.DeadAt<6))
-                Deploy(false,new V(921,330,64.03),false);
+            if(goal==0&&!east&&Bots.Any(x=>!x.IsCt&&!x.Alive&&!x.Pilot&&x.DeadAt>=0&&Time-x.DeadAt<6))
+            {
+                int count=pods.Count;
+                Deploy(false,new V(921,330,64.03),local);
+                if(pods.Count>count)order+=(order==""?"":" + ")+Language.Pick("Капсула","Pod");
+            }
         }
         finally{planning=false;}
         int spent=before-(local?TeamCredits:enemyCredits);

@@ -32,7 +32,7 @@ internal sealed class MatchJournal : IDisposable
             using var map=assembly.GetManifestResourceStream(arena.PlanResource)!;
             using var plan=JsonDocument.Parse(map);
             var root=plan.RootElement;
-            var world=new{host,arena=arena.Name(UiLanguage.Russian),port=!arena.Demolition,bounds=root.GetProperty("bounds"),
+            var world=new{host,rooms=Winter.ReadRooms(root),arena=arena.Name(UiLanguage.Russian),port=!arena.Demolition,bounds=root.GetProperty("bounds"),
                 walls=root.GetProperty("walls").EnumerateArray().Where(a=>a.GetProperty("depth").GetInt32()==0).Select(a=>a.GetProperty("points")).ToArray()};
             output.WriteLine(template.ReadToEnd().Replace("/*WORLD*/",JsonSerializer.Serialize(world)));
             int count=0;
@@ -102,13 +102,15 @@ public sealed partial class Combat
         static int[] Unit(Base b,bool local,bool driving)=>new[]{b.Unit,Q(b.Position.X),Q(b.Position.Y),Q(b.Position.Z),b.Hull,
             local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module};
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
-            b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
+            b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template};
         var row=new{
             t=Math.Round(Time-startReview,3),round=RoundNumber,team=Side,auto=autoEconomy,
             fps=frames>0?Q(frames/frameTotal):0,slow=Q(slowest*1000),late=lateFrames,frames,
             player=new[]{0,Side,Q(lastEye.X),Q(lastEye.Y),Q(lastEye.Z),Health,Kills,Deaths,Demolition?Money:xp,Driving?6:8,0,0,0,0,-1,0,0},
-            bots=Bots.Select(Actor).ToArray(),
+            bots=Bots.Select(Actor).ToArray(),active=CanFight,
+            tasks=Bots.Where(b=>b.Tasks.Count>0&&!b.Enemy).Select(b=>new{i=b.Id,
+                route=b.Tasks.Select(t=>new[]{Q(t.Point.X),Q(t.Point.Y),t.Hold?1:0}).ToArray()}).ToArray(),
             units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},
             funds=Side>0?new[]{TeamCredits,enemyCredits}:new[]{enemyCredits,TeamCredits},
             sites=Demolition?Array.Empty<int[]>():sectors.Select(s=>new[]{Q(s.Center.X),Q(s.Center.Y),s.Owner,s.Hull,s.Contested?1:0}).ToArray(),

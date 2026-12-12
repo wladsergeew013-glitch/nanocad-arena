@@ -84,6 +84,9 @@ public sealed partial class Combat
         public bool Pilot;
         public EndEffect End;
         public V? Priority;
+        internal readonly List<OrderStop> Tasks=new(5);
+        internal int Watch=-1;
+        internal double StableSince=-1;
         public bool Defend;
         internal int Stage,Claim=-1;
         internal V Goal;
@@ -142,7 +145,7 @@ public sealed partial class Combat
         }
         BotCount=PendingBotCount=Math.Min(preferences?.BotCount??9,MaxBots);BalanceBots();
     }
-    public void CloseMenu(){callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount)
@@ -318,6 +321,7 @@ public sealed partial class Combat
         bool choosingLanguage=LanguageMenuInput(input);
         if(Progression)StationTick();
         bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen;
+        extendOrder=input.Walk;modifyGroup=input.Duck;
         if(MapOpen)MovePointer(input,dt);
         if(input.Actions is not null)foreach(int key in input.Actions)
         {
@@ -327,7 +331,8 @@ public sealed partial class Combat
             else Handle(key);
             if(MenuOpen)inMenu=true;
         }
-        if(MapOpen&&input.Fire&&!mouseHeld&&hadMapInput)MapClick();
+        if(hadMapInput)MapButtons(input);
+        extendOrder=modifyGroup=false;
         mouseHeld=input.Fire;
         if(requestedBotCount is { } count){requestedBotCount=null;SetBotCount(count,player);return;}
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
@@ -483,7 +488,7 @@ public sealed partial class Combat
         bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true){Spark=bot.IsCt&&!Demolition});
         if(player)Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
-        bot.DeadAt=Time;bot.Deaths++;
+        bot.DeadAt=Time;bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
         bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
         bot.Fragment=bot.End==EndEffect.Burst||bot.End==EndEffect.None&&damage>65;
@@ -509,15 +514,17 @@ public sealed partial class Combat
     {
         if(bot.Avoid.Count>12)bot.Avoid.Clear();
         var target=Demolition?BombGoal(bot):bot.Goal;
-        bot.Path=scene.Navigation.Path(bot.Eye,target,bot.Avoid);
+        var costs=Progression?MemoryFor(bot.IsCt).At(Time):null;
+        bot.Path=scene.Navigation.Path(bot.Eye,target,bot.Avoid,costs);
         if(bot.Path.Count==0&&bot.Avoid.Count>0)
-        {bot.Avoid.Clear();bot.Path=scene.Navigation.Path(bot.Eye,target);}
+        {bot.Avoid.Clear();bot.Path=scene.Navigation.Path(bot.Eye,target,null,costs);}
         bot.Waypoint=0;bot.RepathAt=Time+3+random.NextDouble()*2;
     }
     private void UpdateBots(Player player,double dt,bool think)
     {
         foreach(var bot in Bots)
         {
+            if(!Demolition&&bot.Tasks.Count>1)StepTasks(bot);
             if(bot==seat||EnRoute(bot))continue;
             bot.Speed=0;
             if(!bot.Alive)
@@ -539,6 +546,8 @@ public sealed partial class Combat
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
                 bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:rally!=null&&holdRally);
+                bool ordered=!bot.Enemy&&bot.Tasks.Count>0;
+                if(ordered&&bot.Tasks[0].Node>=0&&AttackFacility(bot,8+bot.Tasks[0].Node))continue;
                 if((!defend||(bot.Goal-bot.Eye).Length<180)&&(ContestTower(bot)||AttackFacility(bot)||AttackPost(bot)||AttackFactory(bot)||AttackBase(bot)))continue;
                 if(bot.ReserveAmmo==0&&bot.Magazine==0)
                 {
@@ -603,6 +612,7 @@ public sealed partial class Combat
                         }
                     }
                 }
+                if(!Demolition&&Posted(bot))continue;
                 if(nearest<480&&!SecureFlag(bot)&&(Demolition||bot.Role==1||nearest<245||Time-bot.ReactAt<1.35))
                 {
                     // Imperfect intermittent strafing, not a stationary turret.
@@ -620,7 +630,7 @@ public sealed partial class Combat
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.
-                    double heading=(bot.IsCt?-1:1)*Math.PI/2 + Math.Sin(Time*1.6+bot.Id)*.75;
+                    double heading=(bot.Watch>=0?Window(bot.Watch).Yaw:(bot.IsCt?-1:1)*Math.PI/2)+Math.Sin(Time*1.6+bot.Id)*.75;
                     bot.Heading+=Compat.Clamp(Math.IEEERemainder(heading-bot.Heading,2*Math.PI),-3*dt,3*dt);
                     continue;
                 }
