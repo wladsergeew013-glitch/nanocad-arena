@@ -86,6 +86,10 @@ public sealed class PlanDrawing
         else
         {
             Recon.Shade(output,game.Sight,Map,25);
+            if(game.Field.Ping is {} ping)Square(output,Map(ping),9,0xFF774C);
+            foreach(var cell in game.Grid)
+                Square(output,Map(cell.Point),5,cell.Owner==(game.PlayerTeam==Team.CT?-1:1)?0x41ADFF:
+                    cell.Owner!=0&&game.Seen(cell.Point)?0xFF784E:0xFFDA76);
             foreach(var sector in game.Sectors)
             {
                 var p=Map(sector.Center);

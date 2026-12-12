@@ -107,6 +107,13 @@ public static class ViewModels
             Art(0x354956,(136,-302),(186,-329),(246,-292),(226,-243),(174,-241));
             Art(0x516673,(153,-287),(186,-306),(217,-286),(202,-260),(173,-257));
             Art(Dark,(155,-268),(184,-281),(206,-264),(196,-252),(165,-250));
+            // Paint the far glove before the housing so that it occludes the fingertips.
+            for(int j=0;j<4;j++)
+            {
+                double x=(shortBody?220:194)+j*16,y=(heavy?-253:-230)-j*8;
+                Art(Ink,(x-12,y-34),(x+6,y-36),(x+15,y-13),(x+15,y+25),(x-2,y+26),(x-7,y-14));
+                Art(0x50687B,(x-8,y-30),(x+4,y-32),(x+11,y-14),(x+12,y+15),(x+1,y+14),(x-3,y-17));
+            }
         }
         int body=panels.Count;
         double front=pistol?1.77:shortBody?2.54:scope?2.89:3.1;
@@ -130,6 +137,18 @@ public static class ViewModels
             Shell(4.15,3.98,0,0,104,104,Dark,.55);
             Shell(3.43,3.32,0,0,105,105,accent,.58);
             Shell(3.31,2.87,0,0,107,107,Mid,.58);
+        }
+        if(weapon.Shape is "flare" or "acid" or "vapor")
+        {
+            int rails=weapon.Shape=="vapor"?3:2;
+            for(int j=0;j<rails;j++)
+            {
+                double x=(j-(rails-1)*.5)*104;
+                Shell(4,2.41,x,12,43,66,Edge,.5);
+                for(int i=0;i<4;i++)Shell(3.91-i*.32,3.81-i*.32,x,12,46,71,accent,.54);
+            }
+            if(weapon.Shape=="acid")Shell(2.94,1.77,-94,-44,50,75,0x83C445,.65);
+            if(weapon.Shape=="flare")Shell(4.05,3.7,0,15,114,88,0xE15631,.53);
         }
         if(weapon.Shape=="pulse")
         {
@@ -293,21 +312,19 @@ public static class ViewModels
         {
             double x=shortBody?196:166;
             double y=heavy?-209:-190;
-            // Each knuckle comes around the underside and overlaps the housing.
-            Art(Ink,(x-15,y-115),(x+18,y-39),(x+84,y-29),(x+101,y-78),(x+37,y-127));
-            Art(0x415766,(x-9,y-104),(x+14,y-55),(x+71,y-52),(x+76,y-77),(x+36,y-111));
-            for(int i=3;i>=0;i--)
-            {
-                double a=x+23+i*19,b=y-36-i*7+(i==3?-8:0);
-                Art(Ink,(a-12,b-33),(a-9,b-2),(a,b+7),(a+11,b+4),(a+15,b-7),(a+9,b-33),(a-2,b-48));
-                Art(0x557184,(a-9,b-29),(a-6,b-4),(a,b+3),(a+9,b),(a+11,b-9),(a+6,b-27),(a-1,b-38));
-                Art(0x90A9B6,(a-6,b-9),(a-5,b-3),(a+1,b+1),(a+8,b-2),(a+9,b-8),(a+1,b-5));
-                Art(0x25394A,(a-8,b-20),(a-7,b-15),(a+9,b-14),(a+8,b-19));
-            }
-            Art(Ink,(x-36,y-84),(x-28,y-46),(x+8,y-18),(x+54,y-12),(x+60,y-23),(x+48,y-37),(x+20,y-43),(x-7,y-94));
-            Art(0x536F81,(x-32,y-76),(x-22,y-45),(x+8,y-22),(x+48,y-16),(x+55,y-23),(x+44,y-32),(x+16,y-37),(x-12,y-79));
-            Art(0x95AEAF,(x-22,y-51),(x+8,y-22),(x+39,y-18),(x+29,y-24),(x+9,y-29));
-            Art(0x243849,(x+9,y-24),(x+15,y-23),(x+22,y-36),(x+16,y-37));
+            // The four fingers are behind the prop. Only the heel of the hand
+            // and the thumb overlap its visible surface.
+            Art(Ink,(x-43,y-108),(x-28,y-65),(x+3,y-38),(x+19,y-40),(x+39,y-69),(x+55,y-93),(x+43,y-117),(x-4,y-133));
+            Art(0x415766,(x-37,y-102),(x-24,y-66),(x+4,y-42),(x+17,y-47),(x+29,y-72),(x+45,y-90),(x+33,y-109),(x-3,y-120));
+            Art(0x1C3040,(x-33,y-86),(x-8,y-62),(x+20,y-72),(x+33,y-102),(x+8,y-106),(x-20,y-97));
+            Art(0x536D81,(x-27,y-83),(x-11,y-67),(x+16,y-76),(x+20,y-92),(x+4,y-93));
+            Art(0x7695A3,(x-25,y-80),(x-11,y-67),(x+10,y-73),(x-9,y-73));
+            Art(Ink,(x-27,y-74),(x-22,y-45),(x-6,y-30),(x+15,y-19),(x+32,y-17),(x+42,y-23),(x+40,y-35),(x+27,y-42),(x+15,y-45),(x+3,y-74));
+            Art(0x536F81,(x-22,y-71),(x-17,y-45),(x-3,y-33),(x+12,y-26),(x+19,y-43),(x+10,y-45),(x+1,y-66));
+            Art(0x7A94A3,(x-17,y-46),(x-3,y-33),(x+12,y-26),(x+10,y-32),(x-2,y-39));
+            Art(0x485F70,(x+14,y-24),(x+30,y-20),(x+38,y-25),(x+36,y-33),(x+23,y-40));
+            Art(0x90A9B6,(x+17,y-25),(x+29,y-21),(x+37,y-25),(x+28,y-26),(x+20,y-30));
+            Art(accent,(x-20,y-95),(x+2,y-102),(x+2,y-106),(x-22,y-99));
             if(weapon.Id=="kite")
             {
                 Shell(2.5,1.82,-74,26,10,35,accent,.58);

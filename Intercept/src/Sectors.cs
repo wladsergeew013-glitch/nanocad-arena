@@ -8,7 +8,7 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public string Name=>((char)('A'+Id)).ToString();
     public bool Contains(V p)=>Math.Abs(p.X-Center.X)<=Radius&&Math.Abs(p.Y-Center.Y)<=Radius;
     public static V Location(int id)=>id switch{
-        0=>new(0,672,64.03),1=>new(864,336,64.03),2=>new(864,1008,64.03),_=>new(1728,672,64.03)};
+        0=>new(-504,672,64.03),1=>new(904,-544,64.03),2=>new(824,1888,64.03),_=>new(2232,672,64.03)};
 }
 public sealed partial record CombatSnapshot
 {
@@ -37,12 +37,19 @@ public sealed partial class Combat
                 if(lift*side>=.9999)
                 {
                     control=side;lift=side;Cue(Sound.Zone);
-                    if(side==Side&&s.Contains(player.Eye))Award(400);
+                    foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
+                    if(side==Side&&!Dead&&s.Contains(player.Eye)){Award(400);Train(50);}
                 }
             }
             else if(side!=0&&side==control)lift=Math.Clamp(lift+dt*side/5,-1,1);
             sectors[i]=s with{Owner=control,Lift=lift,Contested=teams==3||control!=0&&((teams&(control>0?2:1))!=0||Threat(s.Center,control<0,300))};
         }
     }
-    private int Income(int side)=>240+sectors.Count(s=>s.Owner==side)*120;
+    internal static int Revenue(Sector[] flags,int side)
+    {
+        int amount=240;
+        foreach(var s in flags)if(s.Owner==side)amount+=120+(s.Hull>0?40:0);
+        return amount;
+    }
+    private int Income(int side)=>Revenue(sectors,side);
 }

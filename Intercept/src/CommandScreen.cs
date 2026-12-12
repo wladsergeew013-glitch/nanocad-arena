@@ -26,10 +26,10 @@ internal static class CommandScreen
         void T(double x,double y,string text,double size=19,int c=ink)=>labels.Add(new(new(x,y,90),text,size,c));
         Box(-800,-450,1600,900,bg);
         Box(-771,312,1542,111,card);Box(-771,312,6,111,h.East?cold:hot);
-        T(-738,365,g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
+        T(-738,365,field.Build>0?L("ПОСТРОЙКИ","BUILD"):field.Direct?L("ОТРЯД","SQUAD"):g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
         T(-738,331,L("ПОРТ 17    /    ","PORT 17    /    ")+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
-        T(-63,336,"+"+(240+120*g.Sectors.Count(s=>s.Owner==(h.East?-1:1)))+L(" / 5 С"," / 5 S"),16,gold);
+        T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
         T(163,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(163,331,$"{h.Power} / 100",29,cold);
         T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,L("+1 / С","+1 / S"),16,blue);
         if(field.Tree)
@@ -38,7 +38,7 @@ internal static class CommandScreen
                 L("Логистика","Logistics"),"KITE 24","ORION 6",
                 L("Батарея","Battery"),h.East?L("Сота","Cell"):L("Танк","Tank"),h.East?L("Свод","Vault"):L("Летун","Flyer")};
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
-                L("+120 КР каждые 5 с","+120 CR every 5 s"),L("В магазин, оснащение II","Unlock, gear II"),L("В магазин, оснащение III","Unlock, gear III"),
+                L("+120 КР за 5 с, +1 боец","+120 CR / 5s, +1 unit"),L("Слот II, +1 боец","Slot II, +1 unit"),L("Слот III, +1 боец","Slot III, +1 unit"),
                 L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III")};
             for(int i=0;i<9;i++)
             {
@@ -78,9 +78,25 @@ internal static class CommandScreen
                 V p=MapPoint(s.Center);
                 Mark(s.Center,PlanDrawing.SectorColor(s,h.East),15);
                 T(p.X-6,p.Y-7,s.Name,18,bg);
+                if((g.Shelters&(1<<s.Id))!=0)
+                {
+                    var pad=MapPoint(Combat.Pad(s.Id));
+                    Box(pad.X-9,pad.Y-5,18,10,ink);
+                    if((g.Improved&(1<<s.Id))!=0)Box(pad.X-3,pad.Y-3,6,6,gold);
+                }
+                if((g.Shelters&(1<<(s.Id+4)))!=0)Mark(Combat.Facility(s.Id,1),ink,4);
                 if(s.Hull>0&&g.Seen(s.Center))Box(p.X-12,p.Y+19,24,4,gold);
             }
+            foreach(var station in g.Grid)
+            {
+                var p=MapPoint(station.Point);
+                bool known=station.Owner==(h.East?-1:1)||g.Seen(station.Point);
+                int tone=!known||station.Owner==0?gold:station.Owner==(h.East?-1:1)?blue:hot;
+                Mark(station.Point,tone,10);Mark(station.Point,bg,7);
+                T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"E",15,tone);
+            }
             if(!g.Dead)Mark(g.PlayerEye,ink,7);
+            if(field.Ping is {} ping){Mark(ping,gold,14);Mark(ping,hot,8);}
             if(field.Rally is {} mark)Mark(mark,gold,9);
             if(g.Support.Factory is {} plant&&(h.East||g.Seen(plant)))Mark(plant,h.East?cold:hot,8);
             if(front.Site is {} site&&(h.East||g.Seen(site)))Mark(site,gold,6);
@@ -90,9 +106,83 @@ internal static class CommandScreen
             var cursor=MapPoint(field.Cursor);
             Box(cursor.X-16,cursor.Y-1,32,2,gold);Box(cursor.X-1,cursor.Y-16,2,32,gold);
             T(-742,253,L("МЫШЬ / WASD     МЕТКА     •     A-D  +120 ВЛ / 5 С","MOUSE / WASD     MARK     •     A-D  +120 INF / 5 S"),17,soft);
-            T(-742,-308,g.Dead?L("ЛКМ  Выбрать место    /    C  Наблюдать","Click to select    /    C  Spectate"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),20,cold);
+            if(!field.Direct&&!g.Dead&&field.Build==0)T(-742,-336,L("M   Строительство    /    R   Управление отрядом","M   Construction    /    R   Squad orders"),17,gold);
+            if(field.Build>0)T(-742,-308,L("ЛКМ / Enter   Построить    M   Назад","LMB / Enter   Build    M   Back"),18,cold);
+            else if(field.Direct)T(-742,-308,L("ЛКМ  Боец или приказ    /    R  Назад","LMB  Select or send     /    R  Back"),18,cold);
+            else T(-742,-308,g.Dead?L("ЛКМ  Выбрать место    /    C  Наблюдать","Click to select    /    C  Spectate"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),20,cold);
             Box(58,-337,716,625,card);
-            if(g.Dead)
+            if(field.Build>0)
+            {
+                string[] titles={L("Бункер","Bunker"),L("Укрытие","Cover"),L("Генератор","Generator"),h.East?L("Ремонтный узел","Repair relay"):L("Автобашня","Sentry")};
+                string[] detail={L("У своего флага. Вход с тыла","Friendly flag. Rear entrance"),
+                    L("Низкая стена у своего флага","Low wall near friendly flag"),
+                    L("На узле E. Повторно для улучшения","On E. Repeat to upgrade"),
+                    h.East?L("Бункер чинит ближайших союзников","Bunker repairs nearby allies"):L("Башня на крыше своего бункера","Upgrade an existing bunker")};
+                T(94,247,L("ПРОЕКТ","BLUEPRINT"),20);T(557,247,L("ВЛ    /    Э","INF    /    E"),17,gold);
+                for(int n=0;n<4;n++)
+                {
+                    int y=123-n*100;
+                    int c=n+1==field.Build?cold:soft;
+                    Box(82,y,667,90,n+1==field.Build?0x284E61:raised);Box(82,y,6,90,c);
+                    T(103,y+53,(n+1).ToString(),19,c);T(154,y+53,titles[n],21,ink);
+                    T(545,y+53,n==0?"700 / 10":n==1?"250 / 5":n==2?"600 / 0":"550 / 10",18,gold);
+                    T(154,y+18,detail[n],17,soft);
+                }
+                var flag=g.Sectors.OrderBy(s=>(s.Center-field.Cursor).Length).First();
+                var node=g.Grid.OrderBy(s=>(s.Point-field.Cursor).Length).First();
+                bool ok=field.Build==3?(node.Point-field.Cursor).Length<=235&&g.Seen(node.Point)&&
+                    node.Owner!=(h.East?1:-1)&&(node.Tier>0||h.Generator<3)&&h.Research>node.Tier:
+                    flag.Owner==(h.East?-1:1)&&!flag.Contested&&(flag.Center-field.Cursor).Length<=235;
+                if(field.Build==4)ok=ok&&(g.Shelters&(1<<flag.Id))!=0&&(g.Improved&(1<<flag.Id))==0;
+                if(field.Build<=2)ok=ok&&(g.Shelters&(1<<(flag.Id+4*(field.Build-1))))==0;
+                var focus=field.Build==3?node.Point:Combat.Facility(flag.Id,field.Build==2?1:0);
+                if(ok){var p=MapPoint(focus);Box(p.X-17,p.Y-17,34,3,cold);Box(p.X-17,p.Y+14,34,3,cold);}
+                T(94,-243,ok?L("Цель выбрана","Selected"):field.Build==3?L("Выберите видимый узел E","Select a visible node E"):L("Выберите свой безопасный флаг","Select a secure friendly flag"),19,ok?cold:gold);
+                T(94,-300,L("Генераторы   ","Generators   ")+h.Generator+" / 3      "+L("На уровень   +2,5 Э/с","Per level   +2.5 E/s"),17,soft);
+            }
+            else if(field.Direct)
+            {
+                T(90,245,L("БОЕЦ","UNIT"),18,soft);T(355,245,L("ПРИКАЗ","ORDER"),18,soft);
+                T(613,245,L("ЦЕЛЬ","GOAL"),18,soft);
+                void Row(int index,int id,string name,string command,string goal,bool personal)
+                {
+                    int y=179-index*40;
+                    bool chosen=field.Selection==id;
+                    Box(82,y,667,35,chosen?0x285365:raised);
+                    if(chosen)Box(82,y,5,35,cold);
+                    T(99,y+10,index.ToString(),17,chosen?cold:soft);
+                    T(150,y+10,name,17);T(355,y+10,command,17,personal?gold:soft);T(612,y+10,goal,17,cold);
+                }
+                string Place(V p)
+                {
+                    foreach(var s in g.Sectors)if((p-s.Center).Length<220)return s.Name;
+                    if((p-Strongholds.Position(true)).Length<450)return L("Ядро","Core");
+                    if((p-Strongholds.Position(false)).Length<450)return L("Штаб","HQ");
+                    return L("Метка","Mark");
+                }
+                string Mode(bool hold)=>hold?L("Оборона","Defend"):L("Атака","Attack");
+                Row(0,0,L("Весь отряд","Squad"),field.Rally==null?L("По ролям","By role"):Mode(field.Hold),field.Rally is {} r?Place(r):"—",false);
+                int number=0;
+                foreach(var unit in field.Squad)
+                {
+                    string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
+                    if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
+                    string action=unit.Pilot?L("Пилот","Pilot"):!unit.Alive?L("Ожидание","Waiting"):Mode(unit.Hold);
+                    Row(++number,unit.Id,name,action+(unit.Manual?"  *":""),Place(unit.Target),unit.Manual);
+                    if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+L(" КР"," CR"),17,gold);
+                    if(unit.Alive||unit.Pilot)
+                    {
+                        if(field.Selection==unit.Id){Mark(unit.Eye,gold,9);Mark(unit.Target,gold,8);Mark(unit.Target,bg,4);}
+                        T(MapPoint(unit.Eye).X+5,MapPoint(unit.Eye).Y+6,number.ToString(),14);
+                    }
+                }
+                for(int n=0;n<3;n++)Box(82+n*224,-270,217,60,n==0?0x37536B:raised);
+                T(100,-249,L("E   Атака","E   Attack"),19,ink);T(325,-249,L("B   Оборона","B   Defend"),19,ink);
+                T(550,-249,L("X   Отмена","X   Clear"),19,ink);
+                T(90,-309,L("G  Шаблон     V  Пилот     M  Сигнал","G  Kit policy     V  Pilot     M  Ping"),18,gold);
+                T(-742,-335,L("*   Личный приказ важнее общего","*   Personal orders override squad orders"),16,gold);
+            }
+            else if(g.Dead)
             {
                 T(90,244,L("МЕСТО ВЫХОДА","SELECT SPAWN"),21);
                 T(539,245,g.Money+L(" КР"," CR"),20,gold);
@@ -132,7 +222,7 @@ internal static class CommandScreen
                     T(396,y+6,state,16,soft);T(657,y+4,cost==0?">":cost.ToString(),20,cost<=field.Budget?gold:hot);
                 }
                 Row(3,L("Башня базы","Base tower"),h.Rebuild>0?$"{h.Rebuild:0.0} s":$"{h.Tower} HP   10 E",h.Tower>0?800:1200);
-                Row(4,L("Генератор","Generator"),$"LV {h.Generator}   +{h.Generator*2.5:0.#}/s",600);
+                Row(4,L("Энергоузел","Power node"),$"{h.Generator}/3   +{g.Grid.Where(m=>m.Owner==(h.East?-1:1)).Sum(m=>m.Tier)*2.5:0.#}/s",600);
                 Row(5,L("Технологии","Tech tree"),h.Science+L(" ОИ   /   Открыть"," RP   /   Open"),0);
                 Row(6,L("Оснащение ботов","Squad equipment"),$"LV {h.Gear} / 3   5 E",650);
                 Row(7,h.East?L("Блик","Glint"):L("Багги","Buggy"),"LV 1   20 E",850);
@@ -145,6 +235,7 @@ internal static class CommandScreen
                 if(!h.East)T(401,-308,field.Airdrop?L("X   Сброс по метке","X   Airlift at marker"):L("X   Выезд с завода","X   Factory exit"),17,gold);
             }
         }
+        if(!field.Tree&&!field.Direct&&field.Build==0)T(205,-395,L("R   Отряд","R   Squad"),19,cold);
         T(-742,-396,g.Notice,17,gold);T(483,-396,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):L("C / Esc   Назад","C / Esc   Back"),19);
         if(g.Fps>0)T(645,427,g.Fps+" FPS",16,g.Fps<30?hot:cold);
         V tip=front.Pointer;

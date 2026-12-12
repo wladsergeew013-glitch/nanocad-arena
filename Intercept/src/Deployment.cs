@@ -11,12 +11,13 @@ public sealed partial class Combat
     private V pointer;
     private int deployIndex,classId;
     private readonly List<CacheBox> crates=new();
-    private double supplyAt;
+    private readonly double[] toolReady=new double[4];
+    private double supplyAt {get=>toolReady[classId];set=>toolReady[classId]=value;}
     private string hint="";
     private double hold;
     internal static string ClassName(UiLanguage lang,int id,bool machine)=>id switch{
-        0=>lang.Pick("Снабженец","Supply"),1=>lang.Pick(machine?"Ремонтник":"Медик",machine?"Repair":"Medic"),
-        2=>lang.Pick(machine?"Механик":"Инженер",machine?"Mechanic":"Engineer"),_=>lang.Pick("Тяжёлый","Heavy")};
+        0=>lang.Pick("Припасы","Supply"),1=>lang.Pick(machine?"Ремонт":"Аптечка",machine?"Repair":"Medkit"),
+        2=>lang.Pick(machine?"Сборка":"Монтаж",machine?"Assembly":"Builder"),_=>lang.Pick("Резерв","Reserve")};
     private FieldView FrontView()
     {
         int available=1;
@@ -34,7 +35,7 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
-        MapOpen=true;garageOpen=treeOpen=false;Scoped=false;
+        MapOpen=true;buildMode=0;direct=garageOpen=treeOpen=false;selection=0;Scoped=false;
         pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
     }
     private void MovePointer(GameInput input,double dt)
@@ -45,8 +46,18 @@ public sealed partial class Combat
     }
     private void MapClick()
     {
+        if(buildMode>0)
+        {
+            if(CommandScreen.OnMap(pointer))BuildAtMark();
+            else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=215&&pointer.Y>=-185)
+                buildMode=1+(int)((215-pointer.Y)/100);
+            return;
+        }
+        if(direct){DispatchClick();return;}
         if(garageOpen)
         {
+            if(Math.Abs(pointer.X)<750&&pointer.Y<=-278&&pointer.Y>=-357)
+            {FitVehicle(Math.Clamp((int)((pointer.X+750)/375),0,3));return;}
             if(Math.Abs(pointer.X)<750&&Math.Abs(pointer.Y)<270)
                 Command('7'+Math.Clamp((int)((pointer.X+750)/500),0,2));
             return;
@@ -126,10 +137,8 @@ public sealed partial class Combat
     }
     private void SelectClass(int id)
     {
-        if(!Dead&&CanFight&&(lastEye-Strongholds.Position(Side<0)).Length>510)
-        {Show("Смена класса на базе или при высадке","Switch at base or before spawning");return;}
         classId=id;
-        Show("Класс   /   "+ClassName(UiLanguage.Russian,id,Side<0),"Class   /   "+ClassName(UiLanguage.English,id,Side<0));
+        Show("Набор   /   "+ClassName(UiLanguage.Russian,id,Side<0),"Tool   /   "+ClassName(UiLanguage.English,id,Side<0));
     }
     private void FieldAbility()
     {
@@ -141,7 +150,7 @@ public sealed partial class Combat
         }
         if(classId==3)
         {
-            if(!HasOrb){HasOrb=true;supplyAt=Time+30;Cue(Sound.Order);}
+            if(!HasOrb){HasOrb=true;supplyAt=Time+((skills&4)==0?30:21);Cue(Sound.Order);}
             return;
         }
         bool health=classId==1;
@@ -149,7 +158,7 @@ public sealed partial class Combat
         var p=scene.DropGround(lastEye,lastYaw);
         if((p-lastEye).Length>140)return;
         if(crates.Count==6)crates.RemoveAt(0);
-        crates.Add(new(p,health,4));supplyAt=Time+15;TeamCredits-=150;home.Power-=5;Cue(Sound.Order);
+        crates.Add(new(p,health,4));supplyAt=Time+((skills&4)==0?15:10.5);TeamCredits-=150;home.Power-=5;Cue(Sound.Order);
         Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
     }
     private int NearbyBox()
@@ -174,7 +183,7 @@ public sealed partial class Combat
         else
         {
             bool any=false;
-            foreach(string id in new[]{primary,secondary})
+            foreach(string id in stored.Concat(new[]{primary,secondary}))
             {
                 if(id.Length==0)continue;
                 var gear=Kits[id];var pool=gear.Rule.Ammo;

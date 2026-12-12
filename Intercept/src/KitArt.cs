@@ -44,6 +44,14 @@ internal static class KitArt
             R(28,-10,11,33,steel);R(73,-10,10,35,c);
             R(-50,25,51,6,light);R(-48,15,7,12,light);
         }
+        else if(w.Shape is "flare" or "acid" or "vapor")
+        {
+            R(-43,-3,94,23,steel);
+            if(w.Shape=="flare"){R(47,-5,29,30,c);R(-55,-25,27,42,c);R(-51,-20,17,31,shadow);}
+            else if(w.Shape=="acid"){R(-14,-21,20,25,c);R(11,-21,20,25,c);R(38,1,35,17,c);}
+            else for(int i=-1;i<=1;i++)R(24,i*12+6,63,6,c);
+            for(int slot=0;slot<4;slot++)R(-36+slot*12,2,5,14,c);
+        }
         else if(w.Shape=="pulse")
         {
             R(-57,-6,122,29,c);R(-69,-10,17,36,light);R(56,-10,18,36,steel);

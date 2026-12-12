@@ -1,7 +1,7 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
@@ -129,29 +129,51 @@ internal static partial class WorldArt
             }
             m.Part(P(24,0,-7),P(-24,0,-9),y,5,3,0x37DAC5,.47);
         }
+        else if(type==1)
+        {
+            // Glint. A floating shield hull with two outriggers and a suspended drive.
+            const int jade=0x197984,light=0x49BDB6,pearl=0xC5E5D9;
+            v+=Z*(1.9*Math.Sin(time*2.7));
+            m.Round(P(-44,0,0),P(-9,0,0),y,13,6,carbon,2.1,near);
+            m.Round(P(-9,0,0),P(24,0,-1),y,27,13,jade,.38,near);
+            m.Round(P(-27,0,6),P(-6,0,10),y,15,7,light,1.08,near);
+            m.Round(P(-6,0,10),P(19,0,3),y,16,8,carbon,.34,near);
+            m.Round(P(-3,0,10),P(13,0,8),y,10,7,0x337F98,.33,near);
+            m.Part(P(20,0,0),P(24,0,0),y,7,2,glow,.61);
+            m.Round(P(-10,0,-10),P(-10,0,-15),x,20,17,carbon,.8);
+            m.Round(P(-10,0,-15),P(-10,0,-17),x,15,13,glow,.85);
+            foreach(int k in new[]{-1,1})
+            {
+                V stern=P(-46,k*24,3),root=P(-12,k*25,1),elbow=P(23,k*23,2),nose=P(62,k*12,-4);
+                m.Round(stern,root,y,6,4,0x246072,2.3,near);
+                m.Round(root,elbow,y,14,9,jade,.83,near);
+                m.Round(elbow,nose,y,11.8,7.6,light,.12,near);
+                m.Part(root+Z*8,elbow+Z*7,y,9,2,light,.84);
+                m.Part(elbow+Z*7,nose+Z,y,7,2,pearl,.08);
+                m.Part(P(0,37*k,1),P(26,34*k,1),Z,2,1.3,glow,.8);
+                m.Part(P(26,34*k,1),nose,Z,1.8,1.2,glow,.08);
+                m.Part(P(-12,k*20,9),P(-45,k*28,20),y,7,4,pearl,.11);
+                m.Part(P(-20,k*25,10),P(-43,k*32,16),y,3,2,jade,.08);
+                m.Round(P(-39,k*23,1),P(-48,k*23,1),y,7,5,carbon,.86);
+                m.Round(P(-48,k*23,1),P(-50,k*23,1),y,5,3,glow,.92);
+                foreach(int j in new[]{-1,1})
+                {
+                    var n=P(18*j,k*25,-6);
+                    m.Round(n,n-Z*5,x,12,8,dark,.8);
+                    m.Round(n-Z*5,n-Z*(7+.6*Math.Sin(time*5+j)),x,9,5,glow,.66);
+                }
+                if(near)for(int j=0;j<4;j++)m.Part(P(-6+j*6,k*22,10),P(-3+j*6,k*31,9),x,1.4,.65,carbon);
+            }
+            m.Round(P(-11,0,13),P(-11,0,23),x,17,14,0x314D5E,.65);
+            m.Part(P(-9,0,20),P(13,0,16),y,10,4,light,.64);
+        }
         else
         {
-            if(type==1)v+=Z*(2*Math.Sin(time*4));
-            Hull(-13,6,type==2?32:22,type==2?28:20,dark,1.12);
-            Hull(6,10,type==2?36:24,type==2?31:22,glow,.93);
-            Hull(10,type==3?26:21,type==2?34:23,type==2?29:21,sea,.37);
+            Hull(-13,6,32,28,dark,1.12);
+            Hull(6,10,36,31,glow,.93);
+            Hull(10,21,34,29,sea,.37);
             m.Round(P(15,0,2),P(26,0,2),y,12,10,carbon,.73);
             m.Round(P(26,0,2),P(27,0,2),y,7,6,glow);
-            if(type==1)
-            {
-                // Glint. Three revolving crescent vanes hovering above the ground.
-                for(int i=0;i<3;i++)
-                {
-                    double a=time*.74+i*Math.Tau/3;
-                    V d=x*Math.Cos(a)+y*Math.Sin(a),u=Z.Cross(d),joint=v+d*29;
-                    m.Part(v+d*12,joint, Z,3,6,steel);
-                    m.Part(joint-u*17-d*5-Z*9,joint+Z*6,d,5,7,sea,1.5);
-                    m.Part(joint+Z*6,joint+u*24-d*6+Z*14,d,8,10,bone,.12);
-                    m.Part(joint+d*7+Z*4,joint+u*16+d*3+Z*9,d,1,2,glow,.47);
-                    m.Round(joint-Z*7,joint-Z*16,d,7,7,glow,.19);
-                }
-            }
-            else if(type==2)
             {
                 // Hive. Six articulated legs with alternating support tripods.
                 for(int i=0;i<6;i++)
@@ -170,6 +192,7 @@ internal static partial class WorldArt
                 Hull(21,27,13,12,bone,.7);
             }
         }
+        if(module!=0||type!=3)FitVisual(m,module,type,machine,machine&&type==1?v-x*10:v,x,y);
         return m.Sorted();
     }
 }

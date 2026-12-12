@@ -1,0 +1,82 @@
+namespace CadDustLab;
+public enum DamageType { Standard, Rapid, Plasma, Siege, Air }
+public enum Plating { Light, Medium, Heavy, Scout, Tank, Flyer }
+public readonly record struct Pilot(int Suit,int Licenses,int Points,int Skills,int XP,int Capacity,string[] Stored,bool Open);
+public sealed partial record CombatSnapshot { public Pilot Pilot {get;init;} }
+public static class Balance
+{
+    // Dimensionless multipliers for fictional classes. Rows follow DamageType.
+    private static readonly double[,] impact={
+        {1,.50,.32,.54,.19,.56},
+        {1.24,.53,.24,.46,.12,.43},
+        {.79,.85,.96,1.18,1.30,1},
+        {.62,.69,.79,1.33,1.54,.56},
+        {0,0,0,0,0,1.72}
+    };
+    public static double Factor(DamageType type,Plating armor)=>impact[(int)type,(int)armor];
+    internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
+        "rotor" or "machinegun" or "smg"=>DamageType.Rapid,
+        "flare"=>DamageType.Rapid,"pulse" or "acid" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
+    internal static Plating Chassis(int unit)=>unit==2?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
+}
+public sealed partial class Combat
+{
+    private bool suitOpen;
+    private int suit,licenses=1,points,skills,xp;
+    private readonly List<string> stored=new(2);
+    private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
+    private Pilot PilotView()=>new(suit,licenses,points,skills,xp,Capacity,stored.ToArray(),suitOpen);
+    private static int SuitArmor(int level)=>level==2?160:level==1?100:0;
+    private double Mobility=>Demolition?1:(suit==2?.72:suit==1?.9:1)*((skills&1)!=0?1.09:1);
+    private void Train(int amount)
+    {
+        if(Demolition||skills==7||points+System.Numerics.BitOperations.PopCount((uint)skills)>=3)return;
+        xp+=amount;
+        if(xp<100)return;
+        xp-=100;points++;Cue(Sound.Order);
+        Show("Новый навык   /   B   8","New skill   /   B   8");
+    }
+    private void SuitAction(int key)
+    {
+        if(key is '0' or 27){suitOpen=false;return;}
+        int n=key-'1';
+        if(n<0||n>5)return;
+        if(n>=3)
+        {
+            int bit=1<<(n-3);
+            if((skills&bit)!=0||points==0){Show("Нужен свободный навык","Need a skill point");return;}
+            points--;skills|=bit;Cue(Sound.Buy);return;
+        }
+        int cost=(licenses&(1<<n))!=0?0:n==1?650:1800;
+        if(cost>0&&!Spend(cost))return;
+        licenses|=1<<n;
+        if(cost>0)Armor=SuitArmor(n);
+        else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
+        suit=n;
+        Show("Костюм выбран. Заряд при выходе в бой","Suit selected. Recharges on deployment");
+    }
+    private void SwitchPrimary()
+    {
+        if(stored.Count>0&&Weapon.Id==primary)
+        {
+            string next=stored[0];stored.RemoveAt(0);
+            stored.Add(primary);primary=next;
+        }
+    }
+    private void ResetPilot()
+    {
+        suit=points=skills=xp=0;licenses=1;stored.Clear();
+    }
+    private void StowOrDrop(WeaponSpec next)
+    {
+        string previous=next.Category==1?secondary:primary;
+        if(previous.Length==0)return;
+        if(next.Category>1&&stored.Count+1<Capacity){stored.Add(previous);primary="";}
+        else DropOwned(previous,lastEye,lastYaw,0);
+    }
+    private Plating BotArmor(Bot b)
+    {
+        var gear=Math.Max(BaseFor(b.IsCt).Gear,b.Rank);
+        return gear>=3&&b.Role==0?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;
+    }
+}

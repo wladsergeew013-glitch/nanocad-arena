@@ -122,6 +122,11 @@ public sealed partial class Combat
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
         Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=0;
         var item=Catalog.First(w=>w.Id==ally.WeaponId);
+        if(!Demolition)
+        {
+            if(stored.Remove(item.Id)){stored.Add(primary);primary=item.Id;}
+            else if(!Owns(item.Id))StowOrDrop(item);
+        }
         Acquire(item);Equip(item,false);
         magazines[item.Id]=ally.Magazine;reserves[item.Rule.Ammo.Id]=ally.ReserveAmmo;
         if(Ammo==0)Reload();
@@ -176,6 +181,17 @@ public sealed partial class Combat
         if(!Demolition&&Side<0)
             for(int j=0;j<posts.Count;j++)
                 if(posts[j].Hull>0&&(posts[j].Position-p).Length<155&&scene.Trace(p,posts[j].Position)>.999)HitPost(j,200);
+        if(!Demolition&&shelterMask!=0)
+        {
+            int visited=0;
+            foreach(var wall in scene.Shelters)
+            {
+                if((visited&(1<<wall.Slot))!=0||wall.Slot<8&&wall.Side==Side)continue;
+                var center=(wall.Low+wall.High)*.5;
+                if((p-center).Length>155||scene.Trace(p,center)+.001<wall.Fraction(p,center,out _))continue;
+                visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250);
+            }
+        }
         var baseCenter=Strongholds.Beacon(Side>0);
         if(!Demolition&&(baseCenter-p).Length<175&&scene.Trace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
         if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&scene.Trace(p,plant)>.999)HitFactory(175);

@@ -215,8 +215,21 @@ internal sealed class InputCapture:IDisposable
         if(!GetClientRect(viewport,out var client))return false;
         var start=new Point{X=client.Left,Y=client.Top};var end=new Point{X=client.Right,Y=client.Bottom};
         if(!ClientToScreen(viewport,ref start)||!ClientToScreen(viewport,ref end)||end.X-start.X<200||end.Y-start.Y<150)return false;
+#if INTERCEPT
+        // nanoCAD can wrap the model in a document frame including a tab strip.
+        // Take the centre of its drawing child, never a small overlaid toolbar.
+        var middle=new Point{X=start.X+(end.X-start.X)/2,Y=start.Y+(end.Y-start.Y)/2};
+        nint child=WindowFromPoint(middle);
+        if(child!=0&&child!=viewport&&IsChild(viewport,child)&&GetClientRect(child,out var area))
+        {
+            var a=new Point{X=area.Left,Y=area.Top};var b=new Point{X=area.Right,Y=area.Bottom};
+            if(ClientToScreen(child,ref a)&&ClientToScreen(child,ref b)&&a.X>=start.X&&a.Y>=start.Y&&
+                b.X<=end.X&&b.Y<=end.Y&&(b.X-a.X)*5>=(end.X-start.X)*4&&(b.Y-a.Y)*5>=(end.Y-start.Y)*4)
+            {start=a;end=b;}
+        }
+#endif
         bounds=new Rect{Left=start.X+3,Top=start.Y+3,Right=end.X-3,Bottom=end.Y-3};
-        center=new Point{X=(bounds.Left+bounds.Right)/2,Y=(bounds.Top+bounds.Bottom)/2};return true;
+        center=new Point{X=bounds.Left+(bounds.Right-bounds.Left)/2,Y=bounds.Top+(bounds.Bottom-bounds.Top)/2};return true;
     }
     internal bool Capture()
     {
@@ -273,7 +286,7 @@ internal sealed class InputCapture:IDisposable
         double dx=0,dy=0;
         if(GetCursorPos(out var p))
         {
-            if(oldCenter.X!=center.X||oldCenter.Y!=center.Y){SetCursorPos(center.X,center.Y);GetCursorPos(out baseline);p=baseline;}
+            if(oldCenter.X!=center.X||oldCenter.Y!=center.Y){cursorRefresh=true;SetCursorPos(center.X,center.Y);GetCursorPos(out baseline);p=baseline;}
             dx=p.X-baseline.X;dy=p.Y-baseline.Y;
             if(dx!=0||dy!=0){MouseSamples++;MouseDistance+=Math.Sqrt(dx*dx+dy*dy);SetCursorPos(center.X,center.Y);GetCursorPos(out baseline);}
         }
@@ -295,9 +308,14 @@ internal sealed class InputCapture:IDisposable
     }
     internal void RefreshNativeCursor()
     {
-        cursorRefresh=true;
-        if(Captured){SetCursorPos(center.X+1,center.Y);GetCursorPos(out baseline);}
+        cursorRefresh=Captured;
+        if(Captured){SetCursorPos(NativeCursorX,center.Y);GetCursorPos(out baseline);}
     }
+#if INTERCEPT
+    private int NativeCursorX=>center.X;
+#else
+    private int NativeCursorX=>center.X+1;
+#endif
     private bool DuringCapture(uint time)=>hasCaptureRange&&unchecked(time-captureBegin)<=unchecked((Captured?GetTickCount():releaseAt)-captureBegin);
     private void ObserveMessage(uint time)
     {
@@ -339,7 +357,7 @@ internal sealed class InputCapture:IDisposable
             if(message.Message==0x1c&&message.WParam==0){physical.LoseFocus();Release("focus lost",interrupted:true);return false;}
             if(!Foreground||Suspended){if(!Foreground)physical.LoseFocus();if(Captured)Release("focus lost",interrupted:true);return false;}
             // Exactly one synthetic move lets CAD erase its green hardware cursor.
-            if(message.Message==0x200&&cursorRefresh&&message.Position.X==center.X+1&&message.Position.Y==center.Y)
+            if(message.Message==0x200&&cursorRefresh&&message.Position.X==NativeCursorX&&message.Position.Y==center.Y)
             {cursorRefresh=false;return false;}
             bool keyboard=message.Message is >=0x100 and <=0x107;
             bool mouse=message.Message is >=0x200 and <=0x20e;

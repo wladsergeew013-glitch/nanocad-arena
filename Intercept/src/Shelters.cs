@@ -1,0 +1,158 @@
+namespace CadDustLab;
+public readonly record struct ShelterWall(V Low,V High,int Tint)
+{
+    public int Slot {get;init;}=default;
+    public int Side {get;init;}=default;
+    internal bool Overlaps(V eye,bool duck)=>eye.X+16>Low.X&&eye.X-16<High.X&&eye.Y+16>Low.Y&&eye.Y-16<High.Y&&
+        eye.Z+8>Low.Z&&eye.Z-(duck?30:64)<High.Z;
+    internal double Fraction(V start,V end,out V normal)
+    {
+        double enter=0,exit=1;V n=default;
+        bool Axis(double a,double b,double low,double high,V dir)
+        {
+            double d=b-a;
+            if(Math.Abs(d)<1e-8)return a>=low&&a<=high;
+            double first=(low-a)/d,last=(high-a)/d;
+            if(first>last)(first,last)=(last,first);
+            if(first>enter){enter=first;n=dir*(-Math.Sign(d));}
+            exit=Math.Min(exit,last);
+            return enter<=exit;
+        }
+        bool hit=Axis(start.X,end.X,Low.X,High.X,new(1,0,0))&&Axis(start.Y,end.Y,Low.Y,High.Y,new(0,1,0))&&Axis(start.Z,end.Z,Low.Z,High.Z,new(0,0,1));
+        normal=n;return hit?enter:1;
+    }
+}
+public sealed partial record CombatSnapshot
+{
+    public ShelterWall[] Walls {get;init;}=Array.Empty<ShelterWall>();
+    public int Shelters {get;init;}
+}
+public sealed partial class Combat
+{
+    private int shelterMask;
+    private readonly int[] endurance=new int[14];
+    private readonly double[] damagedUntil=new double[14];
+    public static V Pad(int sector)=>Sector.Location(sector)+new V(0,sector switch{0=>-210,1=>210,2=>-210,_=>210},-64.03);
+    public static V Facility(int number,int type)=>type==0?Pad(number):Sector.Location(number)+new V(number<2?117:-117,0,-64.03);
+
+    private bool DamageFacility(int slot,int side,double value)
+    {
+        if(endurance[slot]==0)return false;
+        int idx=slot%4;
+        if(slot>=8&&grid[slot-8].Owner==side)return false;
+        endurance[slot]=Math.Max(0,endurance[slot]-(int)Math.Ceiling(value));
+        damagedUntil[slot]=Time+5;
+        if(endurance[slot]==0)
+        {
+            scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
+            shelterMask&=~(1<<slot);
+            if(slot>=8)
+            {
+                var cell=grid[slot-8];
+                BaseFor(cell.Owner<0).Generator--;
+                grid[slot-8]=cell with{Owner=0,Tier=0};
+            }
+            else if(slot<4)improved&=~(1<<slot);
+            Cue(Sound.Pulse);
+        }
+        return true;
+    }
+    private void HitCover(V contact,double value)
+    {
+        foreach(var wall in scene.Shelters)
+        {
+            if(contact.X<wall.Low.X-.05||contact.X>wall.High.X+.05||
+               contact.Y<wall.Low.Y-.05||contact.Y>wall.High.Y+.05||
+               contact.Z<wall.Low.Z-.05||contact.Z>wall.High.Z+.05)continue;
+            if((wall.Slot>=8||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
+                Confirm(value,false);
+            break;
+        }
+    }
+    private bool AttackFacility(Bot unit)
+    {
+        if(shelterMask==0||unit.Id==builder)return false;
+        int side=unit.IsCt?-1:1;
+        foreach(var w in scene.Shelters)
+        {
+            if(w.Side==side)continue;
+            var center=(w.High+w.Low)*.5;
+            if((unit.Eye-center).Length>390)continue;
+            var hit=w.Fraction(unit.Eye,center,out _);
+            if(hit>scene.Trace(unit.Eye,center)+.001)continue;
+            unit.Heading=Math.Atan2(center.X-unit.Eye.X,center.Y-unit.Eye.Y);
+            if(Time>=unit.NextShot)
+            {
+                unit.NextShot=Time+.5;
+                TraceLight(unit.Eye,unit.Eye+(center-unit.Eye)*hit,0xF5C771,true);
+                DamageFacility(w.Slot,side,22);
+            }
+            return true;
+        }
+        return false;
+    }
+    private void BuildShelter(int type=0)
+    {
+        if(Demolition||Dead||!CanFight)return;
+        var s=sectors.OrderBy(t=>(t.Center-cursor).Length).First();
+        if((s.Center-cursor).Length>235||s.Owner!=Side||s.Contested)
+        {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
+        int slot=type*4+s.Id;
+        if(type==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id);return;}
+        if(endurance[slot]>0){Show("Уже построено","Already built");return;}
+        if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
+        int cost=type==0?700:250, power=type==0?10:5;
+        if(TeamCredits<cost||home.Power<power){Show($"Нужно {cost} ВЛ и {power} Э",$"Need {cost} INF and {power} E");return;}
+        var p=Facility(s.Id,type);
+        int c=Side==1?0xFF895A:0x5DE5CF;
+        var walls=new List<ShelterWall>(scene.Shelters);
+        void Wall(int x,int y,int z,int w,int d,int height,int color)
+        {
+            V center=p+new V(x*Side,y,z);
+            walls.Add(new(center-new V(w,d,0),center+new V(w,d,height),color){Slot=slot,Side=Side});
+        }
+        if(type==0)
+        {
+            Wall(0,0,82,61,57,12,0x354A59);
+            Wall(48,0,0,6,50,45,0x506671);
+            Wall(48,0,73,6,50,9,c);
+            foreach(int k in new[]{-1,1})
+            {
+                Wall(0,48*k,0,54,5,82,0x405766);
+                Wall(-48,37*k,0,6,11,82,0x586E7C);
+                Wall(-55,37*k,10,1,3,62,c);
+            }
+        }
+        else
+        {
+            Wall(0,0,0,9,65,41,0x425969);
+            Wall(0,0,41,10,65,4,c);
+            foreach(int k in new[]{-1,1})Wall(0,54*k,0,14,7,50,0x74818B);
+        }
+        foreach(var piece in walls.Where(w=>w.Slot==slot))
+        {
+            if(piece.Overlaps(lastEye,false)||Bots.Any(b=>b.Alive&&piece.Overlaps(b.Eye,false)))
+            {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
+        }
+        endurance[slot]=type==0?520:215;
+        TeamCredits-=cost;home.Power-=power;
+        scene.Shelters=walls.ToArray();shelterMask|=1<<slot;
+        Show("Построено    /    "+s.Name,"Built    /    "+s.Name);
+        Cue(Sound.Order);
+    }
+}
+internal static partial class WorldArt
+{
+    private static IEnumerable<Patch> Cover(CombatSnapshot g,V eye)
+    {
+        for(int i=0;i<g.Walls.Length;i++)
+        {
+            var wall=g.Walls[i];var span=wall.High-wall.Low;
+            var center=(wall.High+wall.Low)*.5;
+            if((eye-center).Length>1850)continue;
+            var mesh=new Mesh(eye,-5800-i);
+            mesh.Part(center-Z*(span.Z*.5),center+Z*(span.Z*.5),new V(1,0,0),span.X*.5,span.Y*.5,wall.Tint);
+            foreach(var p in mesh.Sorted())yield return p;
+        }
+    }
+}

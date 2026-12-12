@@ -24,8 +24,14 @@ public sealed partial class Combat
         if(b.Claim>=0&&sectors[b.Claim].Owner==sign)b.Claim=-1;
         if(b.Id==builder&&buildSite is {} construction)
             target=construction;
+        else if(!b.Enemy&&b.Priority is {} personal)
+            target=personal;
         else if(!b.Enemy&&rally is {} mark)
-            target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*42;
+            target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
+        else if(b.Role==1&&Strongholds.Open(sectors,b.IsCt))
+            target=sectors[Strongholds.Gate(b.IsCt)].Center;
+        else if(b.Role==0&&along>=-90&&!Strongholds.Open(sectors,!b.IsCt))
+            target=sectors[Strongholds.Gate(!b.IsCt)].Center+new V(0,(b.Id%3-1)*65,0);
         else if(b.Claim>=0)
             target=sectors[b.Claim].Center+new V(0,(b.Id%3-1)*47,0);
         else if(b.Role==0&&RaidGoal(b) is {} structure)
@@ -87,7 +93,7 @@ public sealed partial class Combat
     }
     private bool SecureFlag(Bot b)
     {
-        if(Demolition||b.Role==1||builder==b.Id)return false;
+        if(Demolition||builder==b.Id)return false;
         foreach(var s in sectors)
             if(s.Contains(b.Goal)&&!s.Contains(b.Eye)&&(s.Center-b.Eye).Length<440&&
                 (s.Owner!=(b.IsCt?-1:1)||s.Contested))return true;

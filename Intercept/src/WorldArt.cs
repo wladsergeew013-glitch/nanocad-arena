@@ -116,6 +116,13 @@ internal static partial class WorldArt
         // Jaw, temple and crown use different tapers. The visor wraps around
         // the eye line and leaves the lower mask and brow visible in profile.
         int mask=machine?0x152637:0x263344;
+        // Detached plates follow a rotating parabolic arc while the torso falls.
+        var collar=neck;
+        if(t>0&&actor.End is EndEffect.Helmet or EndEffect.Burst)
+        {
+            var displacement=side*(sign*t*39)+down*(12*t)+Z*(Math.Sin(t*Math.PI)*29);
+            neck+=displacement;head+=displacement;
+        }
         V brow=neck+up*7;
         mesh.Round(neck+face*.7,brow,ax,3.15,3.95,mask,1.43,detail);
         mesh.Round(brow,head,ax,4.7,5.3,mask,.72,detail);
@@ -144,7 +151,7 @@ internal static partial class WorldArt
             mesh.Round(chest-face*9-up*15,chest-face*9+up*6,ax,8.4,4.1,0x273546,.85);
             mesh.Round(chest+face*4.5-up*8,chest+face*4.5+up,ax,8,4,shell,1.25);
             mesh.Part(chest+face*9-up*4,chest+face*9-up*2,ax,4,.65,0xFFF2C6);
-            mesh.Round(neck-up*2,neck+up*3,ax,9.3,8.4,0x7991A0,.92,detail);
+            mesh.Round(collar-up*2,collar+up*3,ax,9.3,8.4,0x7991A0,.92,detail);
             mesh.Round(neck+up*2,brow+up*.9,ax,6.8,7.9,0x162336,1.04,detail);
             mesh.Round(brow+up*.9,head+up*3,ax,7.3,8.3,0xB6CDCE,.62,detail);
             mesh.Round(brow-up*3+face*4,brow+face*4,ax,6.45,5.1,0xDB6230,.91,detail);
@@ -208,9 +215,20 @@ internal static partial class WorldArt
                 mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
                 mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
             }
-            if(actor.Fragment&&s==1&&t>.24)
+            if(actor.Suit>0&&!demolition)
             {
-                V separated=side*(15*t)+Z*(14*Math.Sin(t*Math.PI));
+                double w=actor.Suit==1?7.4:9;
+                mesh.Round(shoulder-arm*.2,shoulder+arm*.31,ax,w,w,actor.Suit==1?0x566C80:0x273748,.9);
+                mesh.Round(shoulder+arm*.03,shoulder+arm*.12,ax,w+.4,w+.3,glow,.96);
+                if(actor.Suit==2)
+                {
+                    mesh.Part(chest+face*8-up*11+ax*(s*5),chest+face*8+up*2+ax*(s*6),ax,6.1,3.8,0x8294A3,.86);
+                    mesh.Part(ankle+face*3,knee+face*4,ax,5.2,4.7,0x35485B,1.23);
+                }
+            }
+            if(actor.Fragment&&(s==1||actor.End==EndEffect.Burst)&&t>.24)
+            {
+                V separated=side*(s*(actor.End==EndEffect.Burst?33:15)*t)+Z*(14*Math.Sin(t*Math.PI));
                 elbow+=separated;wrist+=separated;
                 mesh.Part(elbow,elbow+(wrist-elbow)*.18,ax,3.6,3.8,machine?glow:0xAE2336);
             }
@@ -274,8 +292,16 @@ internal static partial class WorldArt
                     break;
             }
         }
-        else if(t>.45&&!machine)
+        else if(t>.45&&!machine&&actor.End is not (EndEffect.Mist or EndEffect.Acid))
             mesh.Part(foot+down*10+Z*.15,foot+down*10+Z*.32,side,13*t,22*t,0x762638);
+        if(t>0&&actor.End is EndEffect.Mist or EndEffect.Acid)
+        {
+            if(t>=1)return Array.Empty<Patch>();
+            var tint=actor.End==EndEffect.Mist?0x8EEFFF:0x9FE246;
+            Emit(mesh,foot+Z*(t*20+5),t,tint,10);
+            return mesh.Sorted().Where(p=>p.Center.Z>=foot.Z+55*t*t||p.Color==tint);
+        }
+        if(t>0&&t<1&&actor.End==EndEffect.Heat)Emit(mesh,hip,t,0xFF6D24,8);
         return mesh.Sorted();
     }
 
@@ -295,6 +321,7 @@ internal static partial class WorldArt
             yield break;
         }
         V x=new(1,0,0),y=new(0,1,0);
+        foreach(var part in Cover(g,eye))yield return part;
         foreach(var s in g.Sectors)
         {
             V root=s.Center-Z*64;
@@ -547,6 +574,12 @@ internal static partial class WorldArt
                 }
                 foreach(var part in hangar.Sorted())yield return part;
             }
+            if(b.Wreck is {} debris&&(eye-debris).Length<1700)
+            {
+                var wreck=new Mesh(eye,-5375);
+                Emit(wreck,debris,b.Age/1.2,0xFF9B42,15);
+                foreach(var part in wreck.Sorted())yield return part;
+            }
             if(b.Unit==0)continue;
             var v=b.Position+Z*(b.Unit==3?62:-38);
             if(b.AirTime>0)
@@ -562,8 +595,38 @@ internal static partial class WorldArt
                 }
                 foreach(var p in cradle.Sorted())yield return p;
             }
+            if(b.Seeker is {} orbPos)
+            {
+                var bolt=new Mesh(eye,-5378);
+                bolt.Round(orbPos-Z*5,orbPos+Z*5,x,6,6,0xACFFFB);
+                foreach(var part in bolt.Sorted())yield return part;
+            }
+            int maximum=b.Unit==2?245:135;
+            if(b.Hull<maximum&&(v-eye).Length<1350)
+            {
+                var harm=new Mesh(eye,-5376);
+                V front=new(Math.Cos(b.Course),Math.Sin(b.Course),0),side=Z.Cross(front);
+                for(int j=0;j<4*(maximum-b.Hull)/maximum+1;j++)
+                {
+                    var q=v+front*(j*9-18)+side*((j%2*2-1)*15)+Z*(b.Unit==2?19:13);
+                    harm.Part(q-front*4,q+front*6+side*2,side,3,2,0x222836,.56);
+                    harm.Part(q+Z*2,q+Z*2+front*4,side,1,.8,b.Scar==0?0xFFAF4F:b.Scar,.42);
+                }
+                if(b.Hull*3<=maximum)
+                {
+                    var fire=v-front*12+Z*15;
+                    for(int j=0;j<6;j++)
+                    {
+                        double u=(g.Time*(j%2==0?1.8:1.13)+j*.371)%1;
+                        V q=fire+side*((j%3-1)*6)+Z*(u*46)-front*(u*u*14);
+                        if(j%2==0)harm.Round(q,q+Z*(10+u*12),front,5+u*4,6+u*6,0x49505A,.72);
+                        else harm.Round(q,q+Z*22,front,6,8,u<.55?0xFF642E:0xFFBC42,.08);
+                    }
+                }
+                foreach(var part in harm.Sorted())yield return part;
+            }
             if((v-eye).Length<3300)
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time))yield return p;
+                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,b.Module))yield return p;
         }
         foreach(var trace in g.Trails)
         {

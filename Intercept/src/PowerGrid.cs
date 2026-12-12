@@ -1,0 +1,123 @@
+namespace CadDustLab;
+
+public readonly record struct EnergyNode(V Point,int Owner,int Tier);
+public sealed partial record CombatSnapshot
+{
+    public EnergyNode[] Grid {get;init;}=Array.Empty<EnergyNode>();
+    public int Improved {get;init;}
+}
+public sealed partial class Combat
+{
+    private readonly EnergyNode[] grid=new EnergyNode[6];
+    private readonly double[] postAction=new double[4];
+    private int improved;
+    private void ResetGrid()
+    {
+        improved=0;Array.Clear(postAction,0,4);
+        for(int i=0;i<3;i++)
+        {
+            V pos=i switch{0=>new(-1510,130,64.03),1=>new(-1450,1940,64.03),_=>new(-128,-770,64.03)};
+            grid[i]=new(pos,0,0);grid[5-i]=new(new V(1728-pos.X,1344-pos.Y,64.03),0,0);
+        }
+    }
+    private double Generation(int side)
+    {
+        double rate=0;
+        foreach(var cell in grid)if(cell.Owner==side)rate+=cell.Tier*2.5;
+        return rate;
+    }
+    private void BuildAtMark()
+    {
+        if(Dead||!CanFight){Show("Дождитесь начала боя","Wait for deployment");return;}
+        if(buildMode==3){BuildGrid(true,true);return;}
+        if(buildMode==4)
+        {
+            var f=sectors.OrderBy(s=>(s.Center-cursor).Length).First();
+            if((f.Center-cursor).Length>235||f.Owner!=Side||f.Contested||endurance[f.Id]==0)
+            {Show("Выберите наш бункер у безопасного флага","Select our bunker near a secure flag");return;}
+            UpgradeOutpost(f.Id);return;
+        }
+        BuildShelter(buildMode-1);
+    }
+    private void BuildGrid(bool local,bool marked)
+    {
+        if(Demolition||local&&Dead)return;
+        int side=local?Side:-Side;
+        var team=local?home:rival;
+        var mark=marked?cursor:Strongholds.Position(side<0);
+        int n=-1;double best=marked?235:double.MaxValue;
+        for(int i=0;i<grid.Length;i++)
+        {
+            var c=grid[i];
+            if(!marked&&(c.Owner!=0||!Intel(c.Point,side<0)))continue;
+            double distance=(c.Point-mark).Length;
+            if(distance<best){best=distance;n=i;}
+        }
+        void Note(string ru,string en){if(local)Show(ru,en);}
+        if(n<0){Note("Наведитесь на узел E в зоне обзора","Point at an E node in sight");return;}
+        var cell=grid[n];
+        if(!Intel(cell.Point,side<0)||cell.Owner==-side||Time<damagedUntil[8+n])
+        {Note("Узел занят или вне обзора","Occupied or outside sight");return;}
+        if(cell.Tier==0&&team.Generator>=3){Note("Лимит 3 генератора","Three generators maximum");return;}
+        if(cell.Tier>=3||cell.Tier>0&&team.Research<=cell.Tier)
+        {Note("Нужен следующий уровень техники","Research next vehicle tier");return;}
+        if((local?TeamCredits:enemyCredits)<600){Note("Нужно 600 ВЛ","Need 600 influence");return;}
+        if(cell.Tier==0&&(!Dead&&(lastEye-cell.Point).Length<65||Bots.Any(b=>b.Alive&&(b.Eye-cell.Point).Length<65)))
+        {Note("Освободите площадку","Clear the pad");return;}
+        if(local)TeamCredits-=600;else enemyCredits-=600;
+        if(cell.Tier==0)team.Generator++;
+        int level=cell.Tier+1,slot=n+8;
+        grid[n]=cell with{Owner=side,Tier=level};
+        endurance[slot]=160+80*level;
+        shelterMask|=1<<slot;
+        var pieces=scene.Shelters.Where(w=>w.Slot!=slot).ToList();
+        V p=cell.Point-new V(0,0,64.03);
+        void Slab(int z,int width,int h,int color)=>pieces.Add(new(p+new V(-width,-width,z),p+new V(width,width,z+h),color){Slot=slot,Side=side});
+        Slab(0,26,12,0x354A59);
+        int c1=side==1?0xFFA359:0x55FFD6;
+        for(int j=0;j<level;j++){Slab(12+j*23,15,16,c1);Slab(28+j*23,21,7,0x527080);}
+        Slab(12+23*level,11,7,0xD4FFEA);
+        scene.Shelters=pieces.ToArray();
+        Note($"Генератор {level}   +{level*2.5:0.#} Э/с",$"Generator {level}   +{level*2.5:0.#} E/s");Cue(Sound.Order);
+    }
+    private void UpgradeOutpost(int id)
+    {
+        if((improved&(1<<id))!=0){Show("Бункер улучшен","Upgraded");return;}
+        if(!scene.Shelters.Any(w=>w.Slot==id&&w.Side==Side)){Show("Бункер противника","Enemy bunker");return;}
+        if(TeamCredits<550||home.Power<10){Show("Нужно 550 ВЛ и 10 Э","Need 550 INF and 10 E");return;}
+        TeamCredits-=550;home.Power-=10;
+        endurance[id]+=170;improved|=1<<id;Cue(Sound.Order);
+        V p=Pad(id);
+        var pieces=scene.Shelters.ToList();
+        void Cap(int z,int radius,int height,int color)=>pieces.Add(new(p+new V(-radius,-radius,z),p+new V(radius,radius,z+height),color){Slot=id,Side=Side});
+        Cap(94,24,8,0x2F4251);
+        Cap(102,Side<0?8:18,Side<0?33:15,Side<0?0x51F6DB:0xF89057);
+        if(Side<0){Cap(127,16,5,0xB4FFF0);Cap(138,6,9,0x96FFFF);}
+        else pieces.Add(new(p+new V(12,-4,109),p+new V(48,4,115),0x637A91){Slot=id,Side=Side});
+        scene.Shelters=pieces.ToArray();
+        Show(Side>0?"Башня бункера активна":"Ремонтный узел активен",Side>0?"Sentry online":"Repair relay online");
+    }
+    private void OutpostTick(Player player)
+    {
+        if(improved==0)return;
+        for(int i=0;i<4;i++)
+        {
+            if((improved&(1<<i))==0||Time<postAction[i])continue;
+            var p=Pad(i)+new V(0,0,Side>0?122:152);
+            postAction[i]=Time+.5;
+            if(Side>0)
+            {
+                var target=Bots.Where(b=>b.Alive&&b.Enemy&&(b.Eye-p).Length<460&&scene.Trace(p,b.Eye)>.999)
+                    .OrderBy(b=>(b.Eye-p).Length).FirstOrDefault();
+                if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION");}
+            }
+            else
+            {
+                foreach(var b in Bots)if(!b.Enemy&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*home.Gear)
+                {b.Health=Math.Min(100+10*home.Gear,b.Health+4);TraceLight(p,b.Eye,0x69F8D4);}
+                if(!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))Armor=Math.Min(SuitArmor(suit),Armor+5);
+                if(home.Unit!=0&&(home.Position-p).Length<330)home.Hull=Math.Min(home.Unit==2?245:135,home.Hull+3);
+            }
+        }
+    }
+}

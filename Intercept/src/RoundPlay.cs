@@ -69,12 +69,14 @@ public sealed partial class Combat
         bool survived=!Dead&&RoundNumber>0&&!manual;
         if(!survived)
         {
+            ResetPilot();
             primary="";secondary=PlayerTeam==Team.CT?"usp":"glock";Weapon=Catalog.First(w=>w.Id==secondary);Armor=0;
             foreach(var key in magazines.Keys.ToArray())magazines[key]=0;
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
             magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
         if(manual||RoundNumber==0)Money=StartMoney;
+        if(Bots.Count>BotCount)BalanceBots();
         ResetEquipment(manual);
         Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
@@ -90,6 +92,7 @@ public sealed partial class Combat
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
         foreach(var bot in Bots)
         {
+            bot.Wallet=bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.Taken=false;bot.Fragment=false;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;bot.WeaponId=Demolition?SquadKits[(bot.Id-1)%SquadKits.Length]:KitFor(bot,0);
@@ -98,9 +101,9 @@ public sealed partial class Combat
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
         }
         if(Demolition)Show("A / B   Удерживайте E в зоне", "A / B   Hold E inside a site");
-        else Show("C   Штаб    /    C + 5   Технологии    /    6-9   Класс","C   Command   /   C + 5   Research   /   6-9   Class");
+        else Show("C   Штаб    /    C + 5   Технологии    /    6-9   Набор","C   Command   /   C + 5   Research   /   6-9   Tools");
     }
-    public void HurtPlayer(int damage,Player player,V? from=null)
+    public void HurtPlayer(int damage,Player player,V? from=null,DamageType kind=DamageType.Standard)
     {
         if(Dead)return;
         if(damage<=0)return;
@@ -108,10 +111,11 @@ public sealed partial class Combat
         damageSource=from;
         int previous=Health;
         Cue(Sound.Hurt);
-        int taken=Armor>0?(int)Math.Ceiling(damage*.5):damage;Armor=Math.Max(0,Armor-damage/2);Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
+        double factor=Demolition?(Armor>0?.5:1):Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
+        int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
         deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
-        foreach(string id in new[]{primary,secondary})if(id.Length>0)DropOwned(id,player.Eye,player.Yaw,0);
+        if(Demolition||!Rounds)foreach(string id in new[]{primary,secondary})if(id.Length>0)DropOwned(id,player.Eye,player.Yaw,0);
         Weapon=Catalog.First(w=>w.Id=="knife");DeathScene.Begin(scene,player,PlayerTeam);Observer.Begin(player.Camera,Bots);
     }
     private void AddDrop(string id,V eye,double yaw,int magazine,int reserve,double delay)
@@ -125,7 +129,7 @@ public sealed partial class Combat
     {
         if(id=="knife"||!Owns(id))return;
         var spec=Catalog.First(w=>w.Id==id);string other=id==primary?secondary:primary;
-        bool shared=other.Length>0&&Catalog.First(w=>w.Id==other).Rule.Ammo.Id==spec.Rule.Ammo.Id;
+        bool shared=(other.Length>0&&Kits[other].Rule.Ammo.Id==spec.Rule.Ammo.Id)||stored.Any(stash=>Kits[stash].Rule.Ammo.Id==spec.Rule.Ammo.Id);
         int spare=shared?0:ReserveFor(spec);
         AddDrop(id,eye,yaw,magazines[id],spare,delay);
         if(!shared)reserves[spec.Rule.Ammo.Id]=0;magazines[id]=0;
@@ -136,6 +140,7 @@ public sealed partial class Combat
         if(Dead||WeaponHidden||Weapon.Shape=="knife"||MenuOpen)return false;
         DropOwned(Weapon.Id,lastEye,lastYaw,1.2);
         ownDropsUnderfoot.Add(nextDrop);
+        if(primary.Length==0&&stored.Count>0){primary=stored[0];stored.RemoveAt(0);}
         string id=primary.Length>0?primary:secondary.Length>0?secondary:"knife";
         Equip(Catalog.First(w=>w.Id==id),false);return true;
     }
@@ -149,8 +154,8 @@ public sealed partial class Combat
             if(Time<drop.PickupAt||(!replace&&ownDropsUnderfoot.Contains(drop.Id))||scene.Trace(lastEye,drop.Position+new V(0,0,10))<.999)continue;
             var spec=Catalog.First(w=>w.Id==drop.Weapon);string occupied=spec.Category==1?secondary:primary;
             if(occupied.Length>0&&!replace)continue;
-            if(occupied==drop.Weapon){Show("Эта модель уже у вас","Already equipped");continue;}
-            if(occupied.Length>0)DropOwned(occupied,lastEye,lastYaw,1.2);
+            if(Owns(drop.Weapon)){Show("Эта модель уже у вас","Already equipped");continue;}
+            if(occupied.Length>0)StowOrDrop(spec);
             magazines[spec.Id]=drop.Magazine;reserves[spec.Rule.Ammo.Id]=Math.Min(spec.Rule.Ammo.Limit,ReserveFor(spec)+drop.Reserve);
             Acquire(spec);if(autoEquip)Equip(spec,false);drops.Remove(drop);ownDropsUnderfoot.Remove(drop.Id);Show("Подобрано: "+spec.Name,"Picked up "+spec.Name);return true;
         }

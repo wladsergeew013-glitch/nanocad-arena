@@ -34,7 +34,7 @@ public sealed partial class Combat
     private void ResetSupport()
     {
         arrivals.Clear();nextWarpSound=0;crates.Clear();deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
-        awaitDeployment=landingPlayer=deployRequested=false;factoryReady=building=supplyAt=0;builder=-1;buildSite=null;
+        awaitDeployment=landingPlayer=deployRequested=false;factoryReady=building=0;Array.Clear(toolReady,0,toolReady.Length);builder=-1;buildSite=null;
         pods.Clear();podReady.Clear();posts.Clear();factory=null;factoryHull=patient=rescuer=0;aid=0;
     }
     private void Deploy(bool machine,V mark,bool local)
@@ -118,9 +118,16 @@ public sealed partial class Combat
     {
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         landingPlayer=awaitDeployment=deployRequested=false;
-        Health=help?50:100;Armor=help?0:classId==3?40:0;HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
-        var basic=Kits[Side>0?"glock":"usp"];Acquire(basic);Equip(basic,false);
-        magazines[basic.Id]=basic.Magazine;reserves[basic.Rule.Ammo.Id]=basic.Magazine*2;
+        Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
+        if(secondary.Length==0)secondary=Side>0?"glock":"usp";
+        foreach(string id in stored.Concat(new[]{primary,secondary}))
+        {
+            if(id.Length==0)continue;
+            var kit=Kits[id];magazines[id]=kit.Magazine;
+            var ammo=kit.Rule.Ammo;
+            reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
+        }
+        Equip(Kits[primary.Length>0?primary:secondary],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help)Materialize(player.Eye,Side<0,true);else Cue(Sound.Order);
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");
@@ -138,7 +145,7 @@ public sealed partial class Combat
             double dist=85;
             foreach(var b in Bots)
             {
-                if(b.Enemy||b.Taken||b==seat||b.Alive!=Dead)continue;
+                if(b.Enemy||b.Taken||b.Pilot||b==seat||b.Alive!=Dead)continue;
                 if(!Dead&&(b.DeadAt<0||Time-b.DeadAt>7))continue;
                 double length=(b.Eye-player.Eye).Length;
                 if(length>=dist||scene.Trace(player.Eye,b.Eye)<.999)continue;

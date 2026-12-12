@@ -41,7 +41,7 @@ internal static class PortHud
         Text(-599,216,L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
-        Text(-702,14,L("C  Штаб    C / 5  Технологии    6–9  Класс","C  HQ    C / 5  Research    6–9  Class"),21,Muted);
+        Text(-702,14,L("C  Штаб    C / 5  Технологии    6–9  Набор","C  HQ    C / 5  Research    6–9  Tools"),21,Muted);
         Text(-702,-27,L("E  Строй у флага или помоги союзнику","Hold E at a flag or near a downed ally"),21,Muted);
         }
         if(game.Bomb.Enabled)
@@ -78,6 +78,8 @@ internal static class PortHud
         Rect(-288,341,195,5,Raised);
         Rect(93,341,195,5,Raised);
         var home=game.Economy.Home;var other=game.Economy.Rival;
+        bool exposed=Strongholds.Open(game.Sectors,!home.East);
+        bool warning=home.Alert||Strongholds.Open(game.Sectors,home.East);
         var west=home.East?other:home;var east=home.East?home:other;
         double Ratio(BaseView b)=>b.Integrity/(double)Math.Max(1,b.MaxIntegrity);
         bool duel=game.Bomb.Enabled;
@@ -122,8 +124,10 @@ internal static class PortHud
             }
             else
             {
-                Text(-215,304,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),18,home.Alert?Coral:Ink);
-                Text(87,304,$"{(home.Alert?home:other).Integrity} HP",17,Yellow);
+                Text(-215,304,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
+                    warning?L("ВЕРНИТЕ ","RETAKE ")+(home.East?"D":"A"):
+                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),18,warning?Coral:Ink);
+                Text(87,304,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
             }
         }
         if (!game.Dead)
@@ -151,7 +155,8 @@ internal static class PortHud
             }
             if(!game.Scoped && game.RoundResult.Length==0)
             {
-                V delta=(duel?site.Center:Strongholds.Beacon(!home.East))-game.PlayerEye;
+                V delta=(duel?site.Center:warning?Sector.Location(Strongholds.Gate(home.East)):
+                    exposed?Strongholds.Beacon(!home.East):Sector.Location(Strongholds.Gate(!home.East)))-game.PlayerEye;
                 double angle=Math.Atan2(delta.X,delta.Y)-game.PlayerYaw;
                 double dx=Math.Sin(angle),dy=Math.Cos(angle);
                 if(!duel||!site.Contains(game.PlayerEye))
@@ -202,6 +207,16 @@ internal static class PortHud
             Text(-744,-149,"6-9   "+Combat.ClassName(game.Language,f.ClassId,home.East).ToUpperInvariant(),17);
             string skill=f.ClassId switch{1=>L("Медпакет","Medkit"),2 when home.East=>L("Мини-завод","Assembly"),3=>L("Граната","Grenade"),_=>L("Снабжение","Ammo crate")};
             Text(-744,-174,"5   "+skill+(f.Ability>0?$"    {f.Ability:0.0} s":""),16,Muted);
+        }
+        if(!duel&&home.Module==3&&home.Unit>0)
+        {
+            Rect(-766,-115,304,42,Panel);
+            Text(-744,-101,L("ПВО    ","AA    ")+(home.Seeker!=null?L("ПРЕСЛЕДОВАНИЕ","TRACKING"):home.Lock.ToString("0%")),17,Mint);
+        }
+        if(!duel&&game.Pilot.Capacity>1&&!game.Dead)
+        {
+            Rect(488,-254,278,36,Panel);
+            Text(502,-242,L("1  СМЕНА   /   ","1  SWAP   /   ")+(game.Pilot.Stored.Length+1)+" / "+game.Pilot.Capacity,16,Mint);
         }
         if((game.Modules&Module.Arc)!=0)
         {

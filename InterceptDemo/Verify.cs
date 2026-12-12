@@ -50,8 +50,12 @@ internal sealed partial class GameWindow
         Tap(Keys.F5);Step();Tap(Keys.B);Tap(Keys.E);Step();
         Tap(Keys.D1);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
         Tap(Keys.B);Step();Tap(Keys.F5);Step();
+        Tap(Keys.B);Tap(Keys.D8);Step();Check(game.Snapshot().Pilot.Open,"Suits");Save("suits");Tap(Keys.B);Step();
         Tap(Keys.C);Step();Save("command");
-        Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.V);Step();
+        Tap(Keys.M);Tap(Keys.D3);Step();Check(game.Snapshot().Field.Build==3,"Construction");Save("build");Tap(Keys.M);Step();
+        Tap(Keys.R);Tap(Keys.D1);Tap(Keys.G);Tap(Keys.B);Step();Check(game.Snapshot().Field.Direct,"Orders");Save("orders");
+        Tap(Keys.X);Tap(Keys.R);Step();
+        Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.D4);Step();Save("air");Tap(Keys.D1);Step();Tap(Keys.V);Step();
         Tap(Keys.D5);Step();Save("tech");Tap(Keys.D1);Step();Check(game.Snapshot().Economy.Home.Mask==1,"Research");Tap(Keys.D0);Step();
         Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==1,"Generator");
         Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
@@ -136,6 +140,10 @@ internal sealed partial class GameWindow
             Pods=new[]{new DropPod(0,new V(766,-221,64.03),trial.Time+.98,false)},Support=new(new V(931,-221,64.03),260,new V(766,-221,64.03),.98,18,0,0,0)};
         frame=scene.Render(0,line with{Pitch=.04},support);
         Save("support");
+        var damaged=support.Economy.Home with{Unit=2,Position=scene.GroundNear(new V(860,-175,64)),Hull=54,Scar=0x9FE246,Course=-1.24,Module=2};
+        var showcase=support with{Support=default,Pods=Array.Empty<DropPod>(),Economy=support.Economy with{Home=damaged},Time=13.22};
+        frame=scene.Render(0,line with{Pitch=.01},showcase);
+        Save("overheat");
         foreach(bool east in new[]{true,false})
         {
             var eye=Strongholds.Approach(east);

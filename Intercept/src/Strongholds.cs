@@ -2,6 +2,8 @@ namespace CadDustLab;
 
 public static class Strongholds
 {
+    public static int Gate(bool east)=>east?3:0;
+    public static bool Open(Sector[] sectors,bool east)=>sectors.Length==4&&sectors[Gate(east)].Owner==(east?1:-1);
     public const int Integrity=3200;
     public static V Position(bool east)=>new(east?3188:-1460,672,0);
     public static V Bay(bool east)=>new(east?3208:-1480,east?879:465,64.03);
@@ -34,6 +36,12 @@ public sealed partial class Combat
     private void StrikeBase(bool east,double damage,bool personal)
     {
         if(Demolition||!CanFight||!Rounds)return;
+        if(!Strongholds.Open(sectors,east))
+        {
+            if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит штаба    /    Захватите A",
+                             east?"Core shield    /    Capture D":"HQ shield    /    Capture A");
+            return;
+        }
         var b=BaseFor(east);
         if(b.Integrity<=0)return;
         int amount=Math.Max(1,(int)Math.Round(damage));
@@ -48,6 +56,7 @@ public sealed partial class Combat
     private bool AttackBase(Bot bot)
     {
         bool east=!bot.IsCt;
+        if(!Strongholds.Open(sectors,east))return false;
         var target=Strongholds.Beacon(east);
         var delta=target-bot.Eye;
         if(delta.Length>490||scene.Trace(bot.Eye,target)<.999)return false;

@@ -170,6 +170,7 @@ public sealed class Scene
         for(int i=1;i<leafFaces.Length&&i<=pvs.Length*8;i++)if((pvs[(i-1)>>3]&(1<<((i-1)&7)))!=0)Mark(i);
         return allowed;
     }
+    internal ShelterWall[] Shelters {get;set;}=Array.Empty<ShelterWall>();
     // Exact point-segment BSP trace; solid brush models participate as well as the world.
     public double Trace(V from,V to)=>Trace(from,to,out _);
     public double Trace(V from,V to,out V normal)
@@ -191,6 +192,11 @@ public sealed class Scene
         {
             double hit=Visit(hull,from,to,0,1,0,new());
             if(hit<best){best=hit;closestNormal=foundNormal;}
+        }
+        foreach(var wall in Shelters)
+        {
+            double t=wall.Fraction(from,to,out var axis);
+            if(t<best){best=t;closestNormal=axis;}
         }
         normal=closestNormal;
         return best;
@@ -217,6 +223,7 @@ public sealed class Scene
     public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)
     {
         if(limitArea&&(eye.X<minimum.X||eye.X>maximum.X||eye.Y<minimum.Y||eye.Y>maximum.Y))return false;
+        foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return false;
         // Original GoldSrc standing-player hull: 32x32x72, eye 28 above origin.
         var center=eye-new V(0,0,duck?12:28);
         foreach(int hull in duck?duckClipRoots:playerClipRoots)

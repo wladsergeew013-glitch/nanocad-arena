@@ -9,7 +9,7 @@ const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'C','V','X','E','B'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'C','V','X','E','B','R','G'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -178,6 +178,8 @@ var final=game.Snapshot();
 Console.WriteLine($"AI match {game.Time:F1}s, movement {movement:F0}, {visited.Count} sectors, {game.Bots.Sum(b=>b.Kills)} eliminations, base HP {final.Economy.Home.Integrity} / {final.Economy.Rival.Integrity}.");
 Require(game.MatchComplete && Math.Min(final.Economy.Home.Integrity,final.Economy.Rival.Integrity)==0 && movement>2200 && visited.Count>=2 && game.Bots.Sum(b=>b.Kills)>0,
     "AI reaches objectives and destroys the base");
+Require(Strongholds.Open(final.Sectors,final.Economy.Home.Integrity==0?final.Economy.Home.East:final.Economy.Rival.East),
+    "Destroyed base requires the opposing side to hold its gate");
 game.RestartRound(player,true);
 Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Snapshot().Sectors.Length==4,"New series");
 var cameraPreview = new CameraPose(new V(630,427,64.03),2.06,.115);
@@ -196,7 +198,9 @@ var snapshot = lobby with
 };
 var play = scene.Render(0,cameraPreview,snapshot);
 var start = scene.Render(0,origin,lobby with{Paused=true});
-Require(play.Labels.Any(l=>l.Text=="СПОРНАЯ") && start.Labels.Any(l=>l.Text=="ПЕРЕХВАТ"),"Overlay labels");
+var nearSector=new CameraPose(Sector.Location(1)+new V(12,104,0),Math.PI,0);
+var nearHud=scene.Render(0,nearSector,snapshot with{PlayerEye=nearSector.Eye});
+Require(nearHud.Labels.Any(l=>l.Text=="СПОРНАЯ") && start.Labels.Any(l=>l.Text=="ПЕРЕХВАТ"),"Overlay labels");
 CheckBatch(VectorBatch.Build(play));
 CheckBatch(VectorBatch.Build(start));
 foreach(var language in new[]{UiLanguage.Russian, UiLanguage.English})
@@ -208,7 +212,7 @@ if(args.Length>0)
 {
     Directory.CreateDirectory(args[0]);
     SaveFrame(play,Path.Combine(args[0],"Intercept-play.png"));
-    var flagCam=new CameraPose(new V(1000,495,72),-2.37,.03);
+    var flagCam=new CameraPose(Sector.Location(1)+new V(136,159,8),-2.37,.03);
     var defended=snapshot with{
         Time=8.24,Terminal=new(0,7.6,3.8,Occupancy.Contested),
         PlayerEye=flagCam.Eye,PlayerYaw=flagCam.Yaw,

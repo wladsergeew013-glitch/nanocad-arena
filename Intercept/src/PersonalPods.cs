@@ -19,7 +19,7 @@ public sealed partial class Combat
         int id=0;
         if(!Dead||Side!=1||!local)
         {
-            var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&b!=seat&&!b.Taken&&b.DeadAt>=0&&Ready(b.Id)<=Time);
+            var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&Ready(b.Id)<=Time);
             if(ally==null){Note("Нет ожидающих бойцов","Nobody waiting");return;}
             id=ally.Id;
         }
@@ -63,7 +63,7 @@ public sealed partial class Combat
                     continue;
                 }
             }
-            else if(arrived&&b!=null&&!b.Alive&&!b.Taken)ReturnBot(b,exit!.Value,false);
+            else if(arrived&&b!=null&&!b.Alive&&!b.Pilot&&!b.Taken)ReturnBot(b,exit!.Value,false);
             else {if(Side>0)Award(Fare);else enemyCredits=Math.Min(5000,enemyCredits+Fare);podReady.Remove(pod.Id);continue;}
             posts.Add(new(pod.Position,pod.Guarded?265:0,Time+.55,pod.Guarded?0:Time+6));
             Cue(pod.Guarded?Sound.Order:Sound.Pulse);

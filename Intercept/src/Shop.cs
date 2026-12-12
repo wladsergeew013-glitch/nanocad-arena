@@ -3,11 +3,12 @@ internal static class Shop
 {
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {
+        if(game.Pilot.Open){Suits.Draw(shapes,labels,game);return;}
         const int bg=0x091522,card=0x152B3D,shade=0x1B3549,soft=0xA6BFD1,mint=0x61EADB,orange=0xFF8559,gold=0xFFDA79,ink=0xEAF5FF;
         string L(string ru,string en)=>game.Language.Pick(ru,en);
         void Box(int x,int y,int w,int h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
         void T(int x,int y,string text,int height=20,int c=ink)=>labels.Add(new(new(x,y,90),text,height,c));
-        string[] groups={"",L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("Пистолеты-пулемёты","Submachine guns"),L("Винтовки","Rifles"),L("Тяжёлое","Heavy"),L("Основной запас","Primary ammo"),L("Второй запас","Sidearm ammo"),L("Броня","Armor"),L("Полевой набор","Field kit")};
+        string[] groups={"",L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("Пистолеты-пулемёты","Submachine guns"),L("Винтовки","Rifles"),L("Тяжёлое","Heavy"),L("Основной запас","Primary ammo"),L("Второй запас","Sidearm ammo"),game.Bomb.Enabled?L("Броня","Armor"):L("Костюм и навыки","Suit and skills"),L("Полевой набор","Field kit")};
         var w=game.Weapon;bool mods=game.ModulesOpen;int menu=game.Menu;
         Box(-800,-450,1600,900,bg);
         Box(-748,376,47,8,mint);Box(-692,376,16,8,orange);
@@ -20,6 +21,7 @@ internal static class Shop
         T(335,129,w.Name,32);
         KitArt.Model(shapes,w,530,42,1.93,game.Front.Paint);
         T(337,-54,L("МАГАЗИН","CAPACITY")+"   "+w.Magazine,18,soft);
+        if(!game.Bomb.Enabled)T(518,-54,L("СЛОТЫ ","SLOTS ")+game.Pilot.Capacity,17,mint);
         T(337,-94,L("ЗАПАС","RESERVE")+"   "+game.Reserve,18,soft);
         T(337,-143,L("УСТАНОВЛЕНО","FITTED")+"   "+System.Numerics.BitOperations.PopCount((uint)game.Modules),18);
         for(int i=0;i<6;i++)if(((int)game.Modules&(1<<i))!=0)KitArt.Symbol(shapes,i,360+62*i,-190,mint);
@@ -58,7 +60,7 @@ internal static class Shop
             bool owned=!root&&game.Owned.Contains(model!.Id);
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
-            int price=root?i==8?650:i==9?Combat.KitPrice:0:model!.Price;
+            int price=root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
             int color=locked?soft:owned||price==0?mint:price>game.Money?orange:gold;
             Box(x,y,335,167,owned?shade:card);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
@@ -67,6 +69,8 @@ internal static class Shop
             T(x+15,y+17,root?groups[i]:model!.Name,19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):price>0?price+L(" КР"," CR"):i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
             T(x+204,y+139,tag,16,color);
+            if(model?.Shape is "flare" or "acid" or "vapor")
+                T(x+185,y+18,model.Shape=="flare"?L("ОГОНЬ","HEAT"):model.Shape=="acid"?L("КИСЛОТА","ACID"):L("РАСПАД","VAPOR"),15,model.Color);
             if(model?.Id=="cyclone")T(x+199,y+18,L("МИНИГАН","ROTARY"),15,orange);
         }
         T(-746,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);

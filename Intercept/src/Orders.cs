@@ -2,6 +2,12 @@ namespace CadDustLab;
 
 public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool Tree)
 {
+    public V? Ping {get;init;}=default;
+    public int Build {get;init;}=default;
+    public bool Direct {get;init;}=default;
+    public int Selection {get;init;}=default;
+    public bool Hold {get;init;}=default;
+    public SquadMember[] Squad {get;init;}=Array.Empty<SquadMember>();
     public bool Garage {get;init;}=default;
     public bool Airdrop {get;init;}=default;
     public bool Armored {get;init;}=default;
@@ -14,14 +20,20 @@ public sealed partial class Combat
     public int TeamCredits {get;private set;}
     private int enemyCredits;
     private double incomeAt;
+    private int buildMode;
     private V cursor;
     private V? rally;
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
+        scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
+        Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
+        ResetGrid();
+        buildMode=0;pingUntil=0;direct=holdRally=false;selection=0;
+        foreach(var b in Bots)b.Priority=null;
         ResetSectors();ResetSupport();
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
@@ -30,11 +42,23 @@ public sealed partial class Combat
     }
     private void Command(int key)
     {
+        if(buildMode>0)
+        {
+            if(key=='C'){CloseMenu();return;}
+            if(key=='M'||key==27||key=='0'){buildMode=0;return;}
+            if(key is >= '1' and <= '4'){buildMode=key-'0';return;}
+            if(key==13)BuildAtMark();
+            return;
+        }
+        if(!direct&&!Dead&&!treeOpen&&!garageOpen&&key=='M'){buildMode=1;return;}
+        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;selection=0;return;}
+        if(direct){DispatchKey(key);return;}
         if(Dead&&!treeOpen){DeployKey(key);return;}
         if(garageOpen)
         {
             if(key=='C'){CloseMenu();return;}
             if(key is 'V' or '0' or 27){garageOpen=false;return;}
+            if(key is >= '1' and <= '4'){FitVehicle(key-'1');return;}
             if(key is >= '7' and <= '9')Invest(key-'0',true);
             if(key=='X'&&Side>0)airdrop=!airdrop;
             return;
@@ -47,6 +71,9 @@ public sealed partial class Combat
             return;
         }
         if(key==27||key=='C'){MapOpen=false;return;}
+        if(key=='B'){BuildShelter();return;}
+        if(key=='E'){BuildShelter(1);return;}
+        if(key=='G'){BuildGrid(true,true);return;}
         if(key=='V'){garageOpen=true;return;}
         if(key=='X'&&Side>0){airdrop=!airdrop;return;}
         if(key=='5'){treeOpen=true;return;}
@@ -54,6 +81,7 @@ public sealed partial class Combat
         if(key>='4'&&key<='9'){Invest(key-'0',true);return;}
         if(key=='3'){BuildDefense(true);return;}
         if(key!='1'&&key!='2')return;
+        holdRally=false;
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {

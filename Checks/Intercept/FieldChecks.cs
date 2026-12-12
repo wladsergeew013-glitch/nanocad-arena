@@ -20,6 +20,39 @@ internal static class FieldChecks
             var pcm=GameAudio.Clip(type);
             Assert(pcm.Length>1000&&pcm.Any(x=>x>800)&&pcm.Any(x=>x< -800),"PCM "+type);
         }
+        Assert(!Strongholds.Open(g.Snapshot().Sectors,true)&&!Strongholds.Open(g.Snapshot().Sectors,false),"Initial shields");
+        var flags=g.Snapshot().Sectors;
+        flags[3]=flags[3] with{Owner=1};
+        Assert(Strongholds.Open(flags,true)&&!Strongholds.Open(flags,false),"D opens core only");
+        flags[0]=flags[0] with{Owner=-1};flags[3]=flags[3] with{Owner=0};
+        Assert(!Strongholds.Open(flags,true)&&Strongholds.Open(flags,false),"A opens HQ and neutral D restores core");
+        Keys('C','R','1','B');
+        var unit=g.Snapshot().Field.Squad.First();
+        Assert(unit.Manual&&unit.Hold,"Personal guard");
+        Keys('0','E');
+        Assert(g.Snapshot().Field.Squad.First()==unit&&g.Snapshot().Field.Rally.HasValue,"Team attack preserves personal assignment");
+        Keys('X','1','X','G','V','M');
+        var crew=g.Snapshot().Field.Squad.First();
+        Assert(crew.Pilot&&crew.Template==1&&crew.Gear=="SPAN L10"&&g.Snapshot().Field.Ping.HasValue&&
+            g.Snapshot().Economy.Home.PilotId==unit.Id&&g.Snapshot().Actors.All(a=>a.Id!=unit.Id),"Pilot, policy and ping");
+        Keys('V');Assert(!g.Snapshot().Field.Squad.First().Pilot&&g.TeamCredits==2400,"Driver exits for free");
+        Keys('R','V','4');
+        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Buy airborne profile");
+        Keys('1','4','C');
+        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Profile only charged once");
+        Keys('B','8','3');
+        Assert(g.Snapshot().Pilot.Open&&g.Snapshot().Pilot.Suit==2&&g.Armor==160,"Heavy suit");
+        Keys('1','3');
+        Assert(g.Armor==0,"No shield refill by repeated swaps");
+        Assert(Balance.Factor(DamageType.Rapid,Plating.Light)>Balance.Factor(DamageType.Rapid,Plating.Heavy)&&
+               Balance.Factor(DamageType.Plasma,Plating.Heavy)>Balance.Factor(DamageType.Rapid,Plating.Heavy)&&
+               Balance.Factor(DamageType.Air,Plating.Tank)==0,"Fictional damage profiles");
+        g.RestartRound(p,true);
+        int originalCount=g.Bots.Count;
+        Keys('C','5','4');
+        Assert(g.Bots.Count==originalCount+1&&g.TeamCredits==2400,"Research expands roster without taking funds");
+        g.RestartRound(p,true);
+        Assert(g.Bots.Count==originalCount,"Restart returns to configured population");
         Keys('B','E','2');
         Assert(g.ReloadTime<g.Weapon.Reload&&g.Installed.HasFlag(CadDustLab.Module.Tempo),"Module installed");
         int budget=g.Money;
@@ -60,6 +93,8 @@ internal static class FieldChecks
         p.Place(scene,center-new V(85,0,0),Math.PI/2);
         Park(far,540);
         Assert(g.Snapshot().Sectors[0].Owner==1&&g.Snapshot().Front.Hint.Contains("800"),"Flag raised and build hint");
+        Keys('7');Assert(g.Snapshot().Front.ClassId==1,"Field tool switch");
+        Keys('6');
         int cash=g.Money,team=g.TeamCredits;
         void Build(int n)
         {
@@ -78,7 +113,8 @@ internal static class FieldChecks
         rival.Health=10000;
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
-        Keys('1',13);Assert(g.Dead,"Cannot confirm a contested point");
+        Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&g.Snapshot().Field.Hold,"Orders while waiting to deploy");
+        Keys('X','R','1',13);Assert(g.Dead,"Cannot confirm a contested point");
         Park(far,3);Keys('1',13);
         Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<100,"Safe sector deployment and teleport");
         Keys('C','4','C');
@@ -116,13 +152,13 @@ internal static class FieldChecks
         Park(far,208);Build(64);
         Assert(g.Snapshot().Sectors[0].Hull>0,"Machine defense established");
         p.Place(scene,Strongholds.Approach(true));rival.NextShot=0;
-        for(int i=0;i<1300&&g.Snapshot().Sectors[0].Owner!=1;i++)Keys();
+        for(int i=0;i<2000&&g.Snapshot().Sectors[0].Owner!=1;i++)Keys();
         var captured=g.Snapshot().Sectors[0];
         Assert(captured.Hull==0&&captured.Owner==1,$"Human attacks tower then captures without assistance. Hull {captured.Hull}, owner {captured.Owner}, bot {rival.Eye}");
         Console.WriteLine($"Human reclaimed sector A at {g.Time:F1}s.");
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         far=rival.Home;Keys('8');Park(far,323);
-        p.Place(scene,new V(-565,672,64.03),Math.PI/2);
+        p.Place(scene,new V(-120,672,64.03),Math.PI/2);
         Keys('5');Park(far,120);
         Assert(g.Snapshot().Support.Factory==null&&g.Snapshot().Front.Assembly>.5,"Assembly requires a mechanic on site");
         Park(far,88);
@@ -163,6 +199,59 @@ internal static class FieldChecks
         Park(rival.Home,122);
         Assert(g.Snapshot().Economy.Home.AirTime==0&&g.Snapshot().Economy.Home.Unit==1,"Air delivery completed");
         Console.WriteLine("Factory exits, fog, personal pod, support post and air delivery passed.");
+        g=new Combat(scene,true);g.RestartRound(p);g.SetBotCount(1,p);
+        rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
+        p.Place(scene,center,0);Park(rival.Home,540);
+        Keys('C');
+        Point((center.X-g.Snapshot().Field.Cursor.X)*.14/1.65);
+        int start=g.TeamCredits;
+        Keys('M','1',13,'2',13,'M','4');
+        Assert(g.Snapshot().Grid.Count(m=>m.Tier==1)==1&&g.Snapshot().Walls.Length==17&&g.TeamCredits==start-1550,
+            $"Flag structures {g.Snapshot().Walls.Length} {g.Snapshot().Notice}");
+        Keys('G');
+        Assert(g.TeamCredits==start-1550,"Cannot place generator on flag");
+        Keys('M','4',13,'M','C');
+        Assert(g.Snapshot().Improved==1&&g.TeamCredits==start-2100,"Bunker upgrade");
+        var cover=Combat.Facility(0,1);
+        Assert(scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))<.5,"Cover blocks traces");
+        var currentPower=g.Snapshot().Economy.Home.Power;
+        Park(rival.Home,60);Assert(g.Snapshot().Economy.Home.Power>currentPower,"Local generator produces power");
+        rival.NextShot=0;rival.Health=100000;
+        Park(cover+new V(105,0,64),1150);
+        Assert(g.Snapshot().Walls.Length<20,"Enemies destroy facilities");
+        g.RestartRound(p,true);
+        Assert(g.Snapshot().Walls.Length==0&&scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))>.999,"Reset clears cover");
+        g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
+        var grid=g.Snapshot().Grid;
+        foreach(var cell in grid)
+            Assert(scene.CanOccupy(cell.Point)&&(cell.Point-scene.GroundNear(cell.Point)).Length<1,
+                $"Power pad {cell.Point} vs {scene.GroundNear(cell.Point)}");
+        Assert(grid.Length==6&&grid.All(cell=>scene.CanOccupy(cell.Point)&&
+            (cell.Point-scene.GroundNear(cell.Point)).Length<1),"Six stable energy pads");
+        var gateA=Sector.Location(0);var gateD=Sector.Location(3);
+        Assert((gateA-Strongholds.Position(false)).Length<1000&&(gateD-Strongholds.Position(true)).Length<1000&&
+               (Sector.Location(1)-Sector.Location(2)).Length>2300,"Dispersed sectors");
+        Park(rival.Home,340);Keys('C','M','3');
+        void Node(int i)
+        {
+            var v=grid[i].Point;
+            p.Place(scene,v+new V(106,0,0),0);
+            var offset=v-g.Snapshot().Field.Cursor;
+            g.Advance(p,new GameInput(Dx:offset.X*.14/1.65,Dy:-offset.Y*.14/1.65),.025);
+            Keys(13);
+        }
+        Node(0);Node(1);Node(2);
+        Assert(g.Snapshot().Economy.Home.Generator==3,"Independent generators");
+        int remainder=g.TeamCredits;
+        Node(3);
+        Assert(g.TeamCredits==remainder&&g.Snapshot().Grid[3].Owner==0,"Fourth generator refused before payment");
+        Keys('M','5','7','0','C');
+        p.Place(scene,Strongholds.Approach(false),0);Park(rival.Home,1010);
+        Keys('C','5','8','0','M','3');Node(0);
+        Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==3,"Upgrade without adding a station");
+        Keys('M','C');
+        g.RestartRound(p,true);
+        Console.WriteLine("Command priorities, gates, loadouts, generator cap, upgrade and destructible cover passed.");
         foreach(var side in new[]{Team.T,Team.CT})
         {
             g=new Combat(scene,true);g.RestartRound(p);g.ChangeTeam(side,p);
