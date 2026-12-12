@@ -755,7 +755,9 @@ public sealed partial class Combat
                     if(TryMove(new V(0,delta.Y,0),out next,32))bot.Eye=next;
                 }
             }
-            double moved=(bot.Eye-before).Length;bot.Travel+=moved;bot.WalkPhase+=moved/100;bot.Speed=moved/dt;
+            double moved=(bot.Eye-before).Length;
+            StepSound(before,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
+            bot.Travel+=moved;bot.WalkPhase+=moved/100;bot.Speed=moved/dt;
             if(moved<speed*dt*.15)bot.StuckTime+=dt;else bot.StuckTime=Math.Max(0,bot.StuckTime-dt);
             if(bot.StuckTime>.7)
             {

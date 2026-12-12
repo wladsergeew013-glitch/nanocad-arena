@@ -44,9 +44,9 @@ internal sealed partial class GameWindow
             match.SelectRoom();down.Clear();
             if(match.ViewState().Network.Length==0)return;
         }
-        game.EndRecording();game.Disconnect();game.Played-=audio.Play;
+        game.EndRecording();game.Disconnect();game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
-        if(!verifying){game.Played+=audio.Play;game.RecordMatches("EXE");}
+        if(!verifying){game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
         showFps=stagedFps;radioMode=stagedRadio;
         Text="Перехват   /   "+scene.Arena.Name(game.Language)+"     •     "+Application.ProductVersion.Split('+')[0];
         adviser.Clear();showRadio=false;radio.Silence();camera.Reset();briefing=false;hot=-1;

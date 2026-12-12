@@ -19,10 +19,15 @@ public sealed partial class Combat
         if (!language && !Dead && !Driving && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
         Sprinting = (!Progression||suit!=2) && !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
             !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
+        V startEye=player.Eye;
+        double distanceBefore=player.DistanceMoved;
+        bool airborne=!player.Grounded;
         if (!language && CanMove)
             player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck);
         else player.StopMotion();
 
+        if(player.Grounded&&CanMove)
+            StepSound(startEye,player.Eye,0,PlayerTeam==Team.CT,distanceBefore,dt,player.Crouched,airborne);
         int round = RoundNumber;
         bool dead = Dead, deathCamera = DeathScene.Active;
 #if NANOCAD26

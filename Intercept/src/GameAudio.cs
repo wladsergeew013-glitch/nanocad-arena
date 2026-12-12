@@ -2,11 +2,12 @@ using System.Runtime.InteropServices;
 namespace CadDustLab;
 
 // Short synthesized mono clips. No mixer work or disk reads on the render thread.
-public sealed class GameAudio : IDisposable
+public sealed partial class GameAudio : IDisposable
 {
     const int Rate=22050;
     public static short[] Clip(Sound sound)
     {
+        if(sound>=Sound.BootA)return FootClip(sound);
         var random=new Random(51+(int)sound);
         var (hz,duration,noise,slide)=sound switch
         {
@@ -80,53 +81,50 @@ public sealed class GameAudio : IDisposable
     [DllImport("winmm.dll")]static extern int waveOutUnprepareHeader(IntPtr h,IntPtr p,int size);
     [DllImport("winmm.dll")]static extern int waveOutReset(IntPtr h);
     [DllImport("winmm.dll")]static extern int waveOutClose(IntPtr h);
-    private readonly System.Collections.Concurrent.BlockingCollection<Sound> queue=new(24);
+    private readonly System.Collections.Concurrent.BlockingCollection<Voice> queue=new(24);
     private Thread? worker;
-    public void Play(Sound sound)
+    public void Play(Sound sound)=>Enqueue(new(sound));
+    internal void Enqueue(Voice sound)
     {
         if(worker==null){worker=new Thread(Mix){IsBackground=true,Name="Port 17 audio"};worker.Start();}
         if(!queue.IsAddingCompleted)queue.TryAdd(sound);
     }
     private void Mix()
     {
-        var format=new Format{Tag=1,Channels=1,Rate=Rate,Bytes=Rate*2,Align=2,Bits=16};
-        if(waveOutOpen(out var h,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0)!=0)return;
-        const int length=330;
+        var format=new Format{Tag=1,Channels=2,Rate=Rate,Bytes=Rate*4,Align=4,Bits=16};
+        bool stereo=waveOutOpen(out var h,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0)==0;
+        if(!stereo)
+        {
+            format=new Format{Tag=1,Channels=1,Rate=Rate,Bytes=Rate*2,Align=2,Bits=16};
+            if(waveOutOpen(out h,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0)!=0)return;
+        }
+        int length=330*format.Channels;
         int size=Marshal.SizeOf<Header>();
         var ring=new List<IntPtr>();
         try
         {
             var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
-            var voices=new List<(short[] Clip,int Index)>();
+            var voices=new List<Channel>(16);
             var pcm=new short[length];
             for(int i=0;i<3;i++)
             {
                 IntPtr p=Marshal.AllocHGlobal(size+length*2);
-                Marshal.StructureToPtr(new Header{Data=p+size,Length=length*2},p,false);
+                Marshal.StructureToPtr(new Header{Data=p+size,Length=(uint)length*2},p,false);
                 if(waveOutPrepareHeader(h,p,size)!=0){Marshal.FreeHGlobal(p);return;}
                 ring.Add(p);
             }
             int next=0;
             while(!queue.IsCompleted)
             {
-                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;voices.Add((clips[(int)first],0));}
+                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;voices.Add(new(first,clips[(int)first.Kind]));}
                 var p=ring[next];next=(next+1)%ring.Count;
                 while((Marshal.PtrToStructure<Header>(p).Flags&16)!=0)Thread.Sleep(2);
                 while(queue.TryTake(out var sound))
                 {
-                    if(voices.Count==12)voices.RemoveAt(0);
-                    voices.Add((clips[(int)sound],0));
+                    if(voices.Count==16)voices.RemoveAt(0);
+                    voices.Add(new(sound,clips[(int)sound.Kind]));
                 }
-                for(int j=0;j<length;j++)
-                {
-                    int value=0;
-                    for(int i=voices.Count-1;i>=0;i--)
-                    {
-                        var v=voices[i];value+=v.Clip[v.Index++];
-                        if(v.Index==v.Clip.Length)voices.RemoveAt(i);else voices[i]=v;
-                    }
-                    pcm[j]=(short)Math.Clamp(value,-30000,30000);
-                }
+                RenderBlock(voices,pcm,stereo);
                 Marshal.Copy(pcm,0,p+size,length);
                 if(waveOutWrite(h,p,size)!=0)return;
             }

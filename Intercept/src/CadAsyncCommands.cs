@@ -273,7 +273,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark){combat.Played+=audio.Play;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark){combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -333,9 +333,9 @@ internal sealed class Walk:IDisposable
     private void ApplySetup(MatchPlan draft)
     {
         var next=draft.Create();
-        if(combat!=null){combat.Played-=audio.Play;combat.EndRecording();combat.Disconnect();}
+        if(combat!=null){combat.Played-=audio.Play;combat.Stepped-=audio.Enqueue;combat.EndRecording();combat.Disconnect();}
         scene=next.Scene;player=next.Player;combat=next.Game;showFps=draft.Fps;
-        combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.RecordMatches("nanoCAD 26");
+        combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");
         gameTime=fps=0;fpsAt=activeWallSeconds;fpsStart=activeFrames;lastSubmission=0;
         last=clock.Elapsed.TotalSeconds;
     }

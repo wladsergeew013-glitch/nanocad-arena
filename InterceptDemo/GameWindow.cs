@@ -29,7 +29,7 @@ internal sealed partial class GameWindow : Form
         verifying = verify;
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
-        if(!verify){game.Played+=audio.Play;game.RecordMatches("EXE");}
+        if(!verify){game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);

@@ -10,6 +10,7 @@ internal sealed partial class GameWindow
     internal void Verify(string folder)
     {
         Directory.CreateDirectory(folder);
+        Combat.FootCheck(folder);
         static void Check(bool ok, string step)
         {
             if (!ok) throw new InvalidOperationException(step);
