@@ -25,7 +25,7 @@ public sealed partial class Combat
         if(local){Cue(Sound.Buy);Note("Исследование завершено","Research complete");}
     }
     private static readonly int[] Development={3,6,0,7,4,1,8,5,2};
-    private static string KitFor(Bot b,int mask)
+    private string KitFor(Bot b,int mask)
     {
         string id=b.Template switch{
             1=>b.Rank>=2?"orion":"scout",
@@ -33,6 +33,8 @@ public sealed partial class Combat
             3=>b.Rank>=2?"comet":"aug",
             _=>b.Rank==0?SquadKits[(b.Id-1)%SquadKits.Length]:
                 b.Role==1?"m249":b.Role==2?"vesper":b.Id%3==0?"kite":b.Rank>=2?"comet":"aug"};
+        if(Progression&&Kits[id].Category==5&&Math.Max(BaseFor(b.IsCt).Gear,b.Rank)<2)
+            return id=="m249"?"ump45":id=="cyclone"?"mp5":"aug";
         int gate=Tech.Unlock(id);
         return gate<0||Tech.Has(mask,gate)?id:id=="kite"?"galil":"scout";
     }

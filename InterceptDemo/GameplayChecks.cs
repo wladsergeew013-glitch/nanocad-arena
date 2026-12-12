@@ -1,0 +1,55 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    internal void TestSupport(Player body,Action<string> save)
+    {
+        static void Check(bool ok,string step){if(!ok)throw new InvalidOperationException(step);}
+        void Key(int key)=>Advance(body,new GameInput(Actions:new[]{key}),.02);
+        Time=8.5;
+        body.Place(scene,new V(852,328,64.03),0);
+        lastEye=body.Eye;lastYaw=0;
+        var foe=Bots.First(x=>x.Enemy);
+        var friend=Bots.First(x=>!x.Enemy);
+        Damage(foe,999,true,foe.Eye);
+        Check(Drops.Count==0&&run==1,"Machine death created an item");
+        Damage(friend,999,false,friend.Eye,foe);
+        Check(Drops.Count==1,"Human loot");
+        foreach(var b in Bots.Where(b=>b.Enemy&&b.Alive).ToArray())Damage(b,999,true,b.Eye);
+        Check(run==5&&tickets==3,"Streak thresholds");
+        Check(!Buy(Kits["m249"]),"Suit required");
+        Key('Q');Check(callsOpen,"Q key");save("calls");
+        Key('1');Check(!singleReady&&tickets==3,"Suit gate on ticket");
+        Key('B');Key('8');Key('3');Key('B');
+        Check(suit==2&&Mobility==.45&&Buy(Kits["m249"]),"Suit and weapon");
+        SuitAction('1');Check(suit==2,"Cannot carry a heavy item in light armor");
+        Advance(body,new GameInput(Forward:1,Walk:true),.02);
+        Check(!Sprinting,"No sprint");
+        DropCurrent();SuitAction('1');
+        Time+=1.3;
+        Check(!PickupNearby(true,true,Drops.Last())&&suit==0,"Ground suit check");
+        SuitAction('3');Key('Q');Key('1');
+        Check(singleReady&&tickets==2,"Single use");save("icebreaker");
+        rival.Position=body.Eye+new V(0,243,0);rival.Unit=2;rival.Hull=245;rival.AirUntil=0;
+        nextShot=Time;int before=Ammo;
+        Check(Fire(body.Camera)&&rival.Unit==0&&Ammo==before&&!singleReady,"One shot with no inventory cost");
+        Key('Q');Key('2');Check(postsInPlay.Count==1&&tickets==0,"Station delivery");
+        Time+=2;Key('E');Check(chair!=null&&!CanMove,"Station seat");
+        Check(Fire(body.Camera)&&chair?.Charge==89,"Station discharge");save("station");
+        Key('E');Check(chair==null&&CanMove,"Station exit");
+        var collector=Bots.First(x=>x.Alive&&!x.Enemy);
+        collector.Eye=body.Eye;collector.WeaponId="galil";
+        AddDrop("scout",body.Eye,0,5,11,0);int count=drops.Count;
+        Scavenge(collector);
+        Check(drops.Count==count-1&&collector.WeaponId=="scout"&&collector.Magazine==5,"Scavenge nearest compatible gear");
+        collector.Streak=2;Earn(collector);
+        Check(collector.Rewards==1&&tickets==0,"Independent bot rewards");
+        Equip(Kits["aug"],true);count=drops.Count;
+        HurtPlayer(10000,body);
+        Check(Dead&&run==0&&tickets==0&&drops.Count>count&&!Owns("aug"),"Lost kit on death");
+        ReturnPlayer(body,new V(824,405,64.03),false);
+        Check(Owns("galil")&&!Owns("aug"),"New basic kit");
+        ChangeTeam(Team.CT,body);count=drops.Count;
+        HurtPlayer(10000,body);
+        Check(Dead&&drops.Count==count&&Owns("galil"),"Machine keeps equipment");
+    }
+}

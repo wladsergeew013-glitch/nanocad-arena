@@ -13,6 +13,32 @@ internal static class MapIcons
         for(int i=0;i<rim.Length;i++)rim[i]=p+Circle[i]*r;
         list.Add(new(rim,color));
     }
+    internal static void Signal(List<ScreenPolygon> list,V p,double r,int c,double time)
+    {
+        double f=time*1.1%1;
+        double d=r+1+r*.60*f,w=r*.59,t=r<12?1.6:2.6;
+        for(int i=-1;i<=1;i+=2)
+        for(int j=-1;j<=1;j+=2)
+        {
+            double x=p.X+i*d,y=p.Y+j*d;
+            PortHud.Box(list,x-(i>0?w:0),y-t/2,w,t,c);
+            PortHud.Box(list,x-t/2,y-(j>0?w:0),t,w,c);
+        }
+    }
+    internal static void Capture(List<ScreenPolygon> list,V p,Sector site,CombatSnapshot g,int radius)
+    {
+        int side=g.PlayerTeam==Team.CT?-1:1;
+        bool danger=site.Contested||site.Capturing==-side&&(site.Owner==side||g.Seen(site.Center));
+        if(!danger&&site.Capturing!=side)return;
+        int color=danger?0xFF7044:0xFFE380;
+        Signal(list,p,radius,color,g.Time);
+        if(site.Capturing==0)return;
+        double w=radius*2.35;
+        double progress=site.Owner==0?Math.Abs(site.Lift):1-Math.Abs(site.Lift);
+        PortHud.Box(list,p.X-w*.5,p.Y-radius-8,w,4,0x061625);
+        PortHud.Box(list,p.X-w*.5,p.Y-radius-8,w*progress,4,color);
+    }
+
     internal static void Infantry(List<ScreenPolygon> list,V p,double r,int color,bool selected=false)
     {
         if(selected)Disc(list,p,r+4,Gold);

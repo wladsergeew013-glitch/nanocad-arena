@@ -28,10 +28,12 @@ public sealed class FolderMatch : IDisposable
     internal void Submit(World frame){pending=frame;Interlocked.Exchange(ref submitted,Environment.TickCount64);}
     internal void Send(Input keys){outgoing=keys;Interlocked.Exchange(ref submitted,Environment.TickCount64);}
     public string Name=>Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
-    public FolderMatch(string path)
+    public FolderMatch(string path,bool snow=false)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,Marker);
+        string marker=Path.Combine(root,snow?"Intercept-010-glacier.room":Marker);
+        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-010-glacier.room")))
+            throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
         Host=!File.Exists(marker);
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())
             throw new IOException("Для нового матча выберите отдельную пустую папку.");
@@ -122,7 +124,7 @@ public sealed class FolderMatch : IDisposable
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
                            f.Actors is {Length:<=17}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
-                           f.Sectors is {Length:4}&&f.Front.Crates is {Length:<=6}&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
+                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:4}&&f.Front.Crates is {Length:<=6}&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=17}&&f.Scores.All(a=>a!=null)&&
                            f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=24})
                             world=view;
@@ -155,7 +157,7 @@ public sealed partial class Combat
     public void Connect(string directory)
     {
         Disconnect();
-        localTime=Time;link=new FolderMatch(directory);
+        localTime=Time;link=new FolderMatch(directory,scene.Arena.Snow);
         if(link.Host&&BotCount<3){Disconnect();throw new InvalidOperationException("Для игры вдвоём нужны минимум 3 бота.");}
     }
     public void Disconnect()
@@ -215,7 +217,7 @@ public sealed partial class Combat
         body.Look(Math.Clamp(input.X-old.X,-800,800)*scale,Math.Clamp(input.Y-old.Y,-800,800)*scale);
         if(!b.Alive||!CanFight)return;
         body.Move(scene,Math.Clamp(input.Forward,-1,1),Math.Clamp(input.Strafe,-1,1),false,dt,
-            input.Run&&!peerAim?345:230,input.Jump!=old.Jump,input.Duck);
+            BotPace(b)<1?230*BotPace(b):input.Run&&!peerAim?345:230,input.Jump!=old.Jump,input.Duck);
         b.Eye=body.Eye;b.Heading=body.Yaw;b.Speed=body.Speed;b.WalkPhase=body.WalkPhase;
         if(b.ReloadUntil>0&&Time>=b.ReloadUntil)
         {
@@ -246,7 +248,7 @@ public sealed partial class Combat
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
         if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
-        var state=source with{Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var state=source with{Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Time-peerShot<.075,Recoil=Math.Max(0,1-(Time-peerShot)/.13),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=false,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),

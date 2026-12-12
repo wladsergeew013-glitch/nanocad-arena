@@ -28,7 +28,7 @@ internal static class CommandScreen
         Box(-800,-450,1600,900,bg);
         Box(-771,312,1542,111,card);Box(-771,312,6,111,h.East?cold:hot);
         T(-738,365,field.Build>0?L("ПОСТРОЙКИ","BUILD"):field.Direct?L("ОТРЯД","SQUAD"):g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
-        T(-738,331,L("ПОРТ 17    /    ","PORT 17    /    ")+g.Language.Side(h.East),18,h.East?cold:hot);
+        T(-738,331,(g.Snow?L("КВАРТАЛ    /    ","QUARTER    /    "):L("ПОРТ 17    /    ","PORT 17    /    "))+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
         T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
         T(163,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(163,331,$"{h.Power} / 100",29,cold);
@@ -69,6 +69,7 @@ internal static class CommandScreen
             {
                 V v=Strongholds.Position(b.East),p=MapPoint(v);
                 Mark(v,Banner.Color(b.East),13);
+                if(b.East==h.East&&b.Alert)MapIcons.Signal(shapes,p,14,0xFF694C,g.Time);
                 if(b.East==h.East)
                 {
                     var port=MapPoint(Strongholds.Bay(b.East));
@@ -82,6 +83,7 @@ internal static class CommandScreen
             {
                 V p=MapPoint(s.Center);
                 Mark(s.Center,PlanDrawing.SectorColor(s,h.East),15);
+                MapIcons.Capture(shapes,p,s,g,15);
                 T(p.X-6,p.Y-7,s.Name,18,bg);
                 if((g.Shelters&(1<<s.Id))!=0)
                 {
@@ -103,6 +105,13 @@ internal static class CommandScreen
             foreach(var a in g.Actors)
                 if(a.Fall==0&&(a.IsCt==h.East||g.Seen(a.Eye)))
                     MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Selection==a.Id);
+            foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
+            {
+                if(post.East!=h.East&&!g.Seen(post.Eye))continue;
+                var p=MapPoint(post.Eye)+new V(12,11,0);
+                Box(p.X-8,p.Y-8,16,16,gold);
+                T(p.X-4,p.Y-6,"T",14,bg);
+            }
             string? vehicleInfo=null;
             void Fleet(BaseView b,bool ours)
             {

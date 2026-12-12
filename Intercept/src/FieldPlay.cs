@@ -62,6 +62,7 @@ public sealed partial class Combat
     public bool Sprinting {get;private set;}
     public bool WeaponHidden {get;private set;}
     public bool SoundOn {get;private set;}=true;
+    internal void EnableSound(bool on)=>SoundOn=on;
     public bool HasOrb {get;private set;}=true;
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife";

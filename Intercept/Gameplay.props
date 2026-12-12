@@ -10,6 +10,8 @@
     <Compile Include="$(GameRoot)src/*.cs"
              Exclude="$(GameRoot)src/CadAsyncCommands.cs;$(GameRoot)src/HostCompatibility.cs" />
     <Compile Include="$(EngineRoot)CameraSmoother.cs;$(EngineRoot)Compat.cs;$(EngineRoot)DroppedWeapons.cs;$(EngineRoot)GameSettings.cs;$(EngineRoot)GeometryScratch.cs;$(EngineRoot)ImpactDrawing.cs;$(EngineRoot)KeyActions.cs;$(EngineRoot)Navigation.cs;$(EngineRoot)Player.cs;$(EngineRoot)PlayerDeathScene.cs;$(EngineRoot)TeamColors.cs;$(EngineRoot)WallLettering.cs;$(EngineRoot)WeaponHandling.cs;$(EngineRoot)WeaponRules.cs" />
+    <EmbeddedResource Include="$(GameRoot)assets/glacier-scene.json" LogicalName="Intercept.glacier.json" />
+    <EmbeddedResource Include="$(GameRoot)assets/glacier-plan-vectors.json" LogicalName="Intercept.glacier-plan.json" />
     <EmbeddedResource Include="$(GameRoot)assets/review.html" LogicalName="Intercept.review.html" />
     <EmbeddedResource Include="$(GameRoot)assets/foundry-scene.json" LogicalName="Intercept.foundry.json" />
     <EmbeddedResource Include="$(GameRoot)assets/foundry-plan-vectors.json" LogicalName="Intercept.foundry-plan.json" />

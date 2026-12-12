@@ -43,6 +43,7 @@ internal sealed partial class GameWindow : Form
         ResizeRedraw = true;
         canvas.Resize(ClientSize);
         Render();
+        draft=game.Preferences;
         if (!verify) Application.Idle += OnIdle;
     }
 
@@ -55,7 +56,10 @@ internal sealed partial class GameWindow : Form
     protected override void OnPaint(PaintEventArgs e)
     {
         if(timing)painted++;
+        if(briefing&&!playing){DrawBriefing(e.Graphics);return;}
         if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
+        if(playing&&showRadio&&adviser.Current is {} note)
+            DrawTransmission(e.Graphics,note,adviser.East,radioTime,radio.Level,mapRadio);
     }
 
     protected override void OnResize(EventArgs e)
@@ -100,6 +104,8 @@ internal sealed partial class GameWindow : Form
     {
         if (playing == active) return;
         playing = active;
+        if(active)briefing=false;
+        else radio.Silence();
         actions.Clear();
         down.Clear();
         fire = fireTap = aimTap = jumpTap = false;
@@ -145,38 +151,33 @@ internal sealed partial class GameWindow : Form
     }
 
     protected override bool IsInputKey(Keys keyData) =>
-        (keyData & Keys.KeyCode) == Keys.Tab || base.IsInputKey(keyData);
+        (keyData & Keys.KeyCode) is Keys.Tab or Keys.Left or Keys.Right or Keys.Up or Keys.Down or Keys.Enter || base.IsInputKey(keyData);
 
+    private void HelpWindow()
+    {
+        SetPlaying(false);
+        using (var help = new Form { Text = Text, StartPosition = FormStartPosition.CenterParent,
+            ClientSize = new Size(780, 560), ShowInTaskbar = false })
+        {
+            help.Controls.Add(new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false,
+                BackColor = Color.FromArgb(16, 28, 43), ForeColor = Color.WhiteSmoke,
+                BorderStyle = BorderStyle.None, Text = Program.Guide() });
+            help.ShowDialog(this);
+        }
+        down.Clear();
+    }
     protected override void OnKeyDown(KeyEventArgs e)
     {
         if (e.Alt) { base.OnKeyDown(e); return; }
         e.SuppressKeyPress = true;
         if (!down.Add(e.KeyCode)) return;
+        if(briefing&&e.KeyCode is not (Keys.F1 or Keys.F11))
+        {LobbyKey(e.KeyCode,e.Shift);if(playing)down.Add(e.KeyCode);return;}
         switch (e.KeyCode)
         {
-            case Keys.F1:
-                SetPlaying(false);
-                using (var help = new Form { Text = Text, StartPosition = FormStartPosition.CenterParent,
-                    ClientSize = new Size(780, 560), ShowInTaskbar = false })
-                {
-                    help.Controls.Add(new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false,
-                        BackColor = Color.FromArgb(16, 28, 43), ForeColor = Color.WhiteSmoke,
-                        BorderStyle = BorderStyle.None, Text = Program.Guide() });
-                    help.ShowDialog(this);
-                }
-                down.Clear();
-                return;
+            case Keys.F1: HelpWindow();return;
             case Keys.F4:
-                if(playing)return;
-                game.EndRecording();game.Disconnect();
-                game.Played-=audio.Play;
-                scene=Scene.Load(scene.Arena.Demolition?ArenaDefinition.Port:ArenaDefinition.Foundry);
-                player=new Player(scene);
-                game=new Combat(scene,rounds:true);
-                if(!verifying){game.Played+=audio.Play;game.RecordMatches("EXE");}
-                game.RestartRound(player);
-                camera.Reset();
-                Render();
+                if(!playing)PickMatch(!scene.Arena.Demolition);
                 return;
             case Keys.F8:
                 if(scene.Arena.Demolition)return;
@@ -196,13 +197,26 @@ internal sealed partial class GameWindow : Form
     }
 
     protected override void OnKeyUp(KeyEventArgs e) => down.Remove(e.KeyCode);
-    protected override void OnMouseWheel(MouseEventArgs e) { if (playing) actions.Wheel(e.Delta); }
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        if(!briefing||playing)return;
+        int button=LobbyButton(e.Location,out _);
+        if(hot!=button){hot=button;Invalidate();}
+    }
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        if(playing)actions.Wheel(e.Delta);
+        else if(briefing&&LobbyButton(e.Location,out _) is >=4 and <=10 and int id)Adjust(id,Math.Sign(e.Delta));
+    }
 
     protected override void OnMouseDown(MouseEventArgs e)
     {
         if (!playing)
         {
-            if (e.Button == MouseButtons.Left && canvas.OverStart(e.Location)) SetPlaying(true);
+            if(e.Button!=MouseButtons.Left)return;
+            if(briefing)Adjust(LobbyButton(e.Location,out int dir),dir);
+            else if(canvas.OverStart(e.Location))SetPlaying(true);
+            else if(canvas.Local(e.Location) is {X:>=90 and <=725,Y:>=696 and <=734})PickMatch(scene.Arena.Demolition);
             return;
         }
         if (e.Button == MouseButtons.Left) fire = fireTap = true;
@@ -226,6 +240,7 @@ internal sealed partial class GameWindow : Form
         if(timing&&game.Driving)drivenSteps++;
         var pose = camera.Follow(game.ViewPose(player), dt);
         var state=game.ViewState();
+        Listen(state);
         if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
         frame = scene.Render(game.Time, pose, state);
     }
@@ -271,7 +286,7 @@ internal sealed partial class GameWindow : Form
             Application.Idle -= OnIdle;
             SetPlaying(false);
             game.EndRecording();game.Disconnect();
-            audio.Dispose();
+            radio.Dispose();portraits.Dispose();maps.Dispose();harbor.Dispose();audio.Dispose();
             canvas.Dispose();
         }
         base.Dispose(disposing);

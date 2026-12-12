@@ -13,7 +13,7 @@ internal static class Suits
         T(450,347,game.Pilot.XP+" XP",32,gold);
         T(-737,294,L("Костюм и навыки сохраняются до конца матча","Suit and skills last for the match"),19,soft);
         string[] names={L("ЛЁГКИЙ","LIGHT"),L("СРЕДНИЙ","MEDIUM"),L("ТЯЖЁЛЫЙ","HEAVY")};
-        string[] notes={L("Скорость 100%","Speed 100%"),L("Скорость 90%","Speed 90%"),L("Скорость 72%","Speed 72%")};
+        string[] notes={L("Скорость 100%","Speed 100%"),L("Скорость 90%","Speed 90%"),L("45% • без рывка","45% • no sprint")};
         string[] skills={L("Приводы","Boost"),L("Регенерация","Recovery"),L("Батарея","Battery")};
         string[] effects={L("+9% к скорости","+9% speed"),L("+10 HP за устранение","+10 HP per elimination"),L("Способность на 30% чаще","Ability cooldown -30%")};
         for(int i=0;i<3;i++)
@@ -23,7 +23,7 @@ internal static class Suits
             int color=selected?mint:paid?soft:gold;
             R(x,0,476,258,card);R(x,252,476,6,color);
             T(x+22,205,(i+1)+"   "+names[i],23);
-            T(x+290,207,selected?L("ВЫБРАН","WORN"):paid?L("КУПЛЕН","OWNED"):i==1||p.XP>=100?L("ОТКРЫТ","READY"):"100 XP",19,color);
+            T(x+290,207,selected?L("ВЫБРАН","WORN"):paid?L("ОТКРЫТ","OWNED"):i==1||p.XP>=100?L("ОТКРЫТ","READY"):"100 XP",19,color);
             var torso=new ActorView(31,new V(0,0,64),game.PlayerTeam==Team.CT,0,0,false){Heading=-2.87,Kit="usp",Suit=i};
             double scale=2.15+i*.16;
             foreach(var part in WorldArt.Soldier(torso,new V(50,-180,58),null))
@@ -40,7 +40,7 @@ internal static class Suits
         T(-738,-59,L("НАВЫКИ    ","SKILLS    ")+p.Points,22,mint);
         T(-426,-58,p.XP>=300?"MAX":p.XP%100+" / 100 XP",19);
         R(-247,-55,183,7,card);R(-247,-55,(p.XP>=300?100:p.XP%100)*1.83,7,mint);
-        T(13,-57,L("Плазма обходит часть защиты","Plasma bypasses armor"),18,gold);
+        T(13,-57,L("Тяжёлое снаряжение требует костюм 3","Heavy gear requires suit 3"),18,gold);
         T(-740,-275,L("Слоты   ","Slots   ")+p.Capacity+" / 3     "+L("Открыть в штабе   C / 5 / 5 и 6      Выбор   1","Unlock in HQ   C / 5 / 5 and 6      Switch   1"),18);
         T(-740,-331,game.Notice,17,gold);
         T(-740,-394,L("0  Назад      B  В бой","0  Back      B  Close"),19,soft);

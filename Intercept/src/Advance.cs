@@ -17,7 +17,7 @@ public sealed partial class Combat
         bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
         if (!language && !Dead && !Driving && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
-        Sprinting = !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
+        Sprinting = (!Progression||suit!=2) && !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
             !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
         if (!language && CanMove)
             player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck);

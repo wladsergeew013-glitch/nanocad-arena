@@ -34,11 +34,11 @@ internal static class PortHud
         {
         if(game.Network.Length>0)Text(336,356,game.Network,20,Mint);
 #if STANDALONE
-        Text(-704,-270,L("F4  Закладка     F8  Сетевой матч","F4  Demolition    F8  Co-op"),16,Mint);
+        Text(-704,-270,L("F4  Новый матч и настройки      F8  Сеть","F4  New match and options    F8  Co-op"),16,Mint);
 #else
         Text(-704,-270,L("ICBOMB  Закладка    ICLAN  Сетевой матч","ICBOMB  Demolition    ICLAN  Co-op"),16,Mint);
 #endif
-        Text(-599,216,L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
+        Text(-599,216,game.Snow?L("БЕЛЫЙ КВАРТАЛ   /   ЗАВОЕВАНИЕ","WHITE QUARTER   /   CONQUEST"):L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
         Text(-702,14,L("M  Карта    V на карте  Техника    6–9  Набор","M  Map    V on map  Factory    6–9  Tools"),21,Muted);
@@ -47,7 +47,7 @@ internal static class PortHud
         if(game.Bomb.Enabled)
         {
 #if STANDALONE
-            Text(-704,-270,L("F4  Завоевание","F4  Conquest"),16,Mint);
+            Text(-704,-270,L("F4  Новый матч и настройки","F4  New match and options"),16,Mint);
 #else
             Text(-704,-270,L("ICPLAY  Завоевание","ICPLAY  Conquest"),16,Mint);
 #endif
@@ -183,13 +183,16 @@ internal static class PortHud
             Text(-545,-362,game.Armor.ToString(),25);
             Rect(-750,-381,271,6,Raised);
             Rect(-750,-381,271*Math.Min(100,game.Health)/100.0,6,game.Health<30?Coral:Mint);
+            if(!game.Calls.Seated&&!game.Calls.Single)
+            {
             Rect(488,-391,278,76,Panel);
             Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):game.Weapon.Name,17,Muted);
             Text(502,-374,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
             Text(626,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
             Text(695,-359,$"/ {game.Reserve}",16,Muted);
             if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
-            if(game.Notice.Length>0&&game.RoundResult.Length==0)
+            }
+            if(game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
                 Rect(-385,-381,770,44,Panel);
                 Text(-365,-367,game.Notice,17);
@@ -204,17 +207,17 @@ internal static class PortHud
             Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
             Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
         }
-        if(!duel&&game.Pilot.Capacity>1&&!game.Dead)
+        if(!duel&&game.Pilot.Capacity>1&&!game.Dead&&!game.Calls.Seated&&!game.Calls.Single)
         {
             Rect(488,-254,278,36,Panel);
             Text(502,-242,L("1  СМЕНА   /   ","1  SWAP   /   ")+(game.Pilot.Stored.Length+1)+" / "+game.Pilot.Capacity,16,Mint);
         }
-        if((game.Modules&Module.Arc)!=0)
+        if(!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
         {
             Rect(488,-305,278,41,game.ArcMode?Mint:Panel);
             Text(502,-291,game.ArcMode?"X   "+L("ГРАНАТОМЁТ","LAUNCHER")+(game.ArcWait>0?$"  {game.ArcWait:0.0}":""):L("X   ВКЛ. ДУГУ","X   ENABLE ARC"),17,game.ArcMode?Panel:Mint);
         }
-        if(!string.IsNullOrEmpty(game.Front.Hint))
+        if(!game.Calls.Seated&&!game.Calls.Single&&!string.IsNullOrEmpty(game.Front.Hint))
         {
             Rect(-330,-245,660,54,Panel);Text(-307,-224,game.Front.Hint,18,Yellow);
             Rect(-330,-245,660*game.Front.Hold,5,Mint);

@@ -42,7 +42,7 @@ public static class GameDrawing
             PortHud.Pause(shapes,labels,game);
             return;
         }
-        if(!game.Drive.Active)ViewModels.Draw(shapes,game);
+        if(!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)ViewModels.Draw(shapes,game);
         if(game.Scoped&&!game.Dead&&game.Weapon.Shape=="sniper")
         {
             // Opaque outside a circular optic; native white CAD reticle inside.
@@ -60,7 +60,7 @@ public static class GameDrawing
             Line(-310,0,310,0);Line(0,-310,0,310);
             foreach(int x in new[]{-120,-60,60,120}){Line(x,-5,x,5);Line(-5,x,5,x);}
         }
-        if(game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
+        if(!game.Calls.Open&&game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
         {
             int hit=game.Elimination?0xFF704B:0xFFEFAC;
             if(game.Menu<0&&!game.Score)Text(26,21,(game.Elimination?Pick("ВЫБЫЛ ","OUT "):"")+game.Dealt,20,hit);

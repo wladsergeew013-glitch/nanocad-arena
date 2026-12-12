@@ -114,7 +114,8 @@ public sealed class Scene
         {
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
-            surfaceArt[id]=Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
+            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {
@@ -421,10 +422,10 @@ public sealed class Scene
                 double y=Math.Max(-450,low),top=Math.Min(450,high);
                 if(top>y)Screen(color,new(-800,y,0),new(800,y,0),new(800,top,0),new(-800,top,0));
             }
-            Band(-450,450,0x709CB4);
-            Band(-450,horizon+focal*.49,0x84ADBE);
-            Band(-450,horizon+focal*.36,0xA3C4CC);
-            Band(-450,horizon+focal*.25,0xD5D5CA);
+            Band(-450,450,Arena.Snow?0x375681:0x709CB4);
+            Band(-450,horizon+focal*.49,Arena.Snow?0x5987B0:0x84ADBE);
+            Band(-450,horizon+focal*.36,Arena.Snow?0x86B2D2:0xA3C4CC);
+            Band(-450,horizon+focal*.25,Arena.Snow?0xDDE6EE:0xD5D5CA);
             Band(-450,horizon+focal*.15,0xF5D6AF);
             double sunAngle=Math.IEEERemainder(.84-yaw,Math.Tau);
             if(Math.Abs(sunAngle)<1)
@@ -443,7 +444,7 @@ public sealed class Scene
                 double Peak(double x)
                 {
                     double a=yaw+Math.Atan(x/focal)+layer*2.7;
-                    double z=.115-.09*layer+.043*Math.Sin(8*a)+.027*Math.Cos(17*a)+.021*Math.Sin(31*a);
+                    double z=(Arena.Snow?.225:.115)-.09*layer+.043*Math.Sin(8*a)+.027*Math.Cos(17*a)+.021*Math.Sin(31*a);
                     return Compat.Clamp(horizon+Math.Sqrt(x*x+focal*focal)*z,-450,450);
                 }
                 double prev=Peak(-800);
@@ -452,6 +453,11 @@ public sealed class Scene
                     double y=Peak(x+40);
                     if(y>-450||prev>-450)
                         Screen(layer==0?(prev<y?0x93A5AB:0x889AA6):(prev<y?0x5D7882:0x526F7B),new(x,-450,0),new(x+40,-450,0),new(x+40,y,0),new(x,prev,0));
+                    if(Arena.Snow&&y>-450&&prev>-450)
+                    {
+                        double depth=layer==0?62:36;
+                        Screen(y>prev?0xBFDAF0:0xF5FAFF,new(x,prev,0),new(x+40,y,0),new(x+40,y-depth,0),new(x,prev-depth*(.7+.3*Math.Sin(x)),0));
+                    }
                     prev=y;
                 }
             }
@@ -551,6 +557,17 @@ public sealed class Scene
             DrawNode(node[front?1:2]);
         }
         DrawNode(root);
+        if(Arena.Snow&&combat is {Paused:false})
+        {
+            double elapsed=combat.Time;
+            for(int i=0;i<100;i++)
+            {
+                double x=(i*671.37+elapsed*41+Math.Sin(elapsed*.95+i)*16-combat.PlayerYaw*(1600/Math.Tau))%1600;
+                double y=(i*327.48-elapsed*(43+8*(i%7))-forward.Z*417)%900;
+                x=(x+1600)%1600-800;y=(y+900)%900-450;
+                PortHud.Box(polygons,x,y,1+i%3,1+i%4,i%4==0?0xC6E0F5:0xFCFEFF);
+            }
+        }
         if(camera is not null)
         {
             if(combat is not null)
@@ -558,9 +575,11 @@ public sealed class Scene
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
                 GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
-                InspectHud.Draw(this,combat,eye,forward,polygons,labels);
+                if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
+                if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
+                    CallHud.Draw(polygons,labels,combat);
             }
-            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden))
+            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

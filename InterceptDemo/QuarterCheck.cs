@@ -1,0 +1,87 @@
+using System.Drawing.Imaging;
+namespace CadDustLab;
+internal sealed partial class GameWindow
+{
+    private void VerifyQuarter(string folder,Action<string> save)
+    {
+        static void Check(bool ok,string step){if(!ok)throw new InvalidOperationException(step);}
+        var g=game.Snapshot();
+        var camera=player.Camera;
+        int routes=0;
+        foreach(var at in scene.TerroristSpawns.Concat(scene.CounterSpawns).Concat(g.Sectors.Select(s=>s.Center)).Concat(g.Grid.Select(n=>n.Point)))
+        {
+            Check(scene.CanOccupy(at)&&scene.TryWalk(at,default,out var grounded)&&Math.Abs(at.Z-grounded.Z)<1,"Standing space "+at);
+            Check(scene.Navigation.Path(at,Strongholds.Approach(false)).Count>0,"No path "+at);
+            routes++;
+        }
+        foreach(var view in new[]{("canal",new V(871,-50,64.03),0d),("town",new V(78,366,64.03),1.10),("street",new V(-489,594,64.03),-.4)})
+        {
+            var eye=scene.GroundNear(view.Item2);
+            var shot=new CameraPose(eye,view.Item3,.014);
+            frame=scene.Render(2,shot,g with{PlayerEye=eye,PlayerYaw=shot.Yaw,Time=12,Freeze=0,Notice=""});save(view.Item1);
+        }
+        var flags=g.Sectors.ToArray();
+        flags[0]=flags[0] with{Owner=1,Lift=.72,Contested=true,Capturing=-1};
+        var a=g with{Time=11,Freeze=0,Notice="",Sectors=flags};
+        var b=a with{Time=12,Economy=a.Economy with{Home=a.Economy.Home with{Alert=true}}};
+        var ad=new Adviser();
+        Check(ad.Read(g)==null&&ad.Read(a)!=null&&ad.Read(b)==null&&ad.Read(b with{Time=13})?.Priority==4,"Alert priority");
+        Check(ad.Read(b with{Time=19})==null,"Repeat alert");
+        var done=b with{Time=20,Economy=b.Economy with{Home=b.Economy.Home with{Mask=1<<7}}};
+        Check(ad.Read(done)?.Key=="tech7","Research call");
+        var map=a with{Field=a.Field with{Open=true}};
+        frame=scene.Render(11,camera,map);save("glacier-map");
+        Directory.CreateDirectory(Path.Combine(folder,"radio"));
+        var result=new List<string>();
+        foreach(bool machine in new[]{false,true})
+        {
+            string code=machine?"kontur":"mira";
+            var industry=machine?new Industry(g.Economy.Rival,g.Economy.Home,0):g.Economy;
+            var state=g with{Economy=industry,PlayerTeam=machine?Team.CT:Team.T,Time=10,Freeze=0,Notice=""};
+            adviser.Clear();adviser.Read(state);
+            var next=state with{Time=11,Economy=industry with{Home=industry.Home with{Alert=true}}};
+            var note=adviser.Read(next)!;
+            RadioVoice.Clip voice;
+            try{voice=RadioVoice.Synthesize(note.Line,machine,UiLanguage.Russian);}
+            catch(Exception e) when(e is NotSupportedException or System.Runtime.InteropServices.COMException)
+            {result.Add(code+" text only, missing speech");continue;}
+            Check(voice.Levels.Max()>.6&&voice.Levels.Length>20,"Local speech");
+            File.WriteAllBytes(Path.Combine(folder,"radio",code+".wav"),voice.Wave);
+            result.Add(code+" "+voice.Levels.Length+" samples");
+            frame=scene.Render(11,camera,next);
+            using var back=new Bitmap(1280,720);
+            using(var gg=Graphics.FromImage(back))canvas.Paint(gg,frame,false,null);
+            using var screen=new Bitmap(1280,720);
+            using var paint=Graphics.FromImage(screen);
+            for(int i=0;i<75;i++)
+            {
+                double t=i/25d;
+                paint.DrawImageUnscaled(back,0,0);
+                DrawTransmission(paint,note,machine,t+.18,voice.Level(t),false);
+                if(i==17)screen.Save(Path.Combine(folder,code+".png"));
+                using var crop=screen.Clone(new Rectangle(26,278,352,118),PixelFormat.Format24bppRgb);
+                crop.Save(Path.Combine(folder,"radio",code+i.ToString("000")+".jpg"),ImageFormat.Jpeg);
+            }
+        }
+        showRadio=false;adviser.Clear();
+        var unit=new Combat(scene,true);
+        var body=new Player(scene);
+        unit.RestartRound(body);
+        unit.TestSupport(body,name=>{frame=scene.Render(unit.Time,body.Camera,unit.Snapshot());save(name);});
+        result.Add("streak, suits, scavenging and tower checks OK");
+        var sim=new Combat(scene,true);
+        sim.RestartRound(body);
+        sim.RecordMatches("EXE",Path.Combine(folder,"winter"));
+        HashSet<int> visited=new();
+        for(int i=0;i<22500&&!sim.MatchComplete;i++)
+        {
+            sim.Advance(body,default,.08);
+            if(i%20==0)foreach(var sector in sim.Snapshot().Sectors)if(sector.Owner!=0)visited.Add(sector.Id);
+        }
+        sim.EndRecording();
+        int kills=sim.Bots.Sum(bot=>bot.Kills);
+        Check(visited.Count>=2&&kills>0,"Snow match did not progress");
+        result.Add($"Snow simulation {sim.Time:F1}s / flags {visited.Count} / kills {kills} / {sim.RoundResult}");
+        File.WriteAllText(Path.Combine(folder,"quarter.txt"),$"{routes} locations checked. "+string.Join(" / ",result));
+    }
+}

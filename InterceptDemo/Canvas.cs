@@ -35,6 +35,12 @@ internal sealed class Canvas : IDisposable
         ClearFonts();
     }
 
+    public PointF Local(Point p)=>new((p.X-left)/scale,(p.Y-top)/scale);
+    public void Logical(Graphics g)
+    {
+        g.TranslateTransform(left,top);g.ScaleTransform(scale,scale);
+        g.SetClip(new RectangleF(0,0,1600,900));
+    }
     public bool OverStart(Point p) =>
         (p.X - left) / scale is >= 99 and <= 678 && (p.Y - top) / scale is >= 521 and <= 596;
 

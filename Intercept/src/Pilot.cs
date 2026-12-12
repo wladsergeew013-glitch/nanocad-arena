@@ -44,7 +44,7 @@ public sealed partial class Combat
     private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
     private Pilot PilotView()=>new(suit,licenses,points,skills,xp,Capacity,stored.ToArray(),suitOpen);
     private static int SuitArmor(int level)=>level==2?160:level==1?100:0;
-    private double Mobility=>Demolition?1:(suit==2?.72:suit==1?.9:1)*((skills&1)!=0?1.09:1);
+    private double Mobility=>Demolition?1:(suit==2?.45:suit==1?.9:1)*((skills&1)!=0?1.09:1);
     private void Train(int amount)
     {
         if(!Progression)return;
@@ -64,6 +64,8 @@ public sealed partial class Combat
             if((skills&bit)!=0||points==0){Show("Нужен свободный навык","Need a skill point");return;}
             points--;skills|=bit;Cue(Sound.Buy);return;
         }
+        if(Progression&&n!=2&&HeavyEquipped)
+        {Show("Сначала снимите тяжёлое снаряжение   /   G","Remove heavy gear first   /   G");return;}
         int cost=(licenses&(1<<n))!=0?0:n==1?650:1800;
         if(cost>0&&!Attained(n==2?100:0))return;
         licenses|=1<<n;
@@ -91,8 +93,17 @@ public sealed partial class Combat
         if(next.Category>1&&stored.Count+1<Capacity){stored.Add(previous);primary="";}
         else DropOwned(previous,lastEye,lastYaw,0);
     }
+    private bool HeavyEquipped=>(primary!=""&&Kits[primary].Category==5)||stored.Any(id=>id!=""&&Kits[id].Category==5)||singleReady;
+    private bool Fits(WeaponSpec model,bool warn)
+    {
+        if(!Progression||model.Category!=5||suit==2)return true;
+        if(warn)Show("Нужен тяжёлый костюм    B / 8 / 3","Heavy suit required    B / 8 / 3");
+        return false;
+    }
+    private double BotPace(Bot bot)=>Progression&&BotArmor(bot)==Plating.Heavy?.45:1;
     private Plating BotArmor(Bot b)
     {
+        if(Progression&&Kits.TryGetValue(b.WeaponId,out var w)&&w.Category==5)return Plating.Heavy;
         var gear=Math.Max(BaseFor(b.IsCt).Gear,b.Rank);
         return gear>=3&&b.Role==0?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;
     }

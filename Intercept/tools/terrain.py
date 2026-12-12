@@ -12,12 +12,12 @@ HILLS = [(-688, -124, 471, 423, 144), (-516, 1491, 481, 453, 126),
          (535, 245, 248, 198, 70), (1195, 624, 191, 188, 63)]
 
 
-def height(x, y):
+def height(x, y, hills=HILLS):
     def peak(cx, cy, rx, ry, h):
         r = hypot((x-cx)/rx, (y-cy)/ry)
         return h*(1-r*r)**2 if r < 1 else 0
     return round(max(peak(x0, y0, rx, ry, h)
-                     for cx, cy, rx, ry, h in HILLS
+                     for cx, cy, rx, ry, h in hills
                      for x0, y0 in [(cx, cy), (1728-cx, 1344-cy)]))
 
 
@@ -35,8 +35,8 @@ def cut(vertices, signed):
     return out
 
 
-def bake(directory):
-    path = directory / 'port-scene.json'
+def bake(directory, prefix="port", hills=HILLS):
+    path = directory / f'{prefix}-scene.json'
     data = json.loads(path.read_text(encoding='utf-8'))
     nodes, planes = data['nodes'], data['planes']
     clip, faces = data['clipnodes'], data['faces']
@@ -52,7 +52,7 @@ def bake(directory):
         return indices[key]
 
     def cell(x, y):
-        return [(x+dx,y+dy,height(x+dx,y+dy))
+        return [(x+dx,y+dy,height(x+dx,y+dy,hills))
                 for dx,dy in [(0,0),(STEP,0),(STEP,STEP),(0,STEP)]]
 
     def z_at(x, y):
@@ -164,9 +164,9 @@ def bake(directory):
     data['worldFaceCount']=len(faces)
     data['leafFaces'][1]=list(range(len(faces)))
     write_json(path,data)
-    plan_path=directory/'port-plan-vectors.json'
+    plan_path=directory/f'{prefix}-plan-vectors.json'
     plan=json.loads(plan_path.read_text(encoding="utf-8"))
     plan["hills"]=[[x,y,rx,ry,h] for cx,cy,rx,ry,h in HILLS
                    for x,y in [(cx,cy),(1728-cx,1344-cy)]]
     write_json(plan_path,plan)
-    print(f'Port terrain: {len(cells)} graded cells, {len(faces)} final surfaces')
+    print(f'{prefix} terrain: {len(cells)} graded cells, {len(faces)} final surfaces')

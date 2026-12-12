@@ -6,12 +6,14 @@ internal readonly record struct WallSign(V Origin, V Normal, V Right, string Tex
 public sealed class ArenaDefinition
 {
     public static ArenaDefinition Foundry { get; } = new(true);
+    public static ArenaDefinition Glacier { get; } = new(glacier:true);
+    public bool Snow {get;}
     public bool Demolition { get; }
     public static ArenaDefinition Port { get; } = new();
-    public string Name(UiLanguage language) => Demolition?language.Pick("Литейная","Foundry"):language.Pick("Порт 17", "Port 17");
-    internal string Title(UiLanguage language) => Demolition?language.Pick("ЛИТЕЙНАЯ","FOUNDRY"):language.Pick("ПОРТ 17", "PORT 17");
-    internal string SceneResource => Demolition?"Intercept.foundry.json":"Intercept.port.json";
-    internal string PlanResource => Demolition?"Intercept.foundry-plan.json":"Intercept.plan.json";
+    public string Name(UiLanguage language) => Snow?language.Pick("Белый квартал","White Quarter"):Demolition?language.Pick("Литейная","Foundry"):language.Pick("Порт 17", "Port 17");
+    internal string Title(UiLanguage language) => Snow?language.Pick("БЕЛЫЙ КВАРТАЛ","WHITE QUARTER"):Demolition?language.Pick("ЛИТЕЙНАЯ","FOUNDRY"):language.Pick("ПОРТ 17", "PORT 17");
+    internal string SceneResource => Snow?"Intercept.glacier.json":Demolition?"Intercept.foundry.json":"Intercept.port.json";
+    internal string PlanResource => Snow?"Intercept.glacier-plan.json":Demolition?"Intercept.foundry-plan.json":"Intercept.plan.json";
     internal ArenaSide West => new(320, Demolition?2.45:Math.PI*.5);
     internal ArenaSide East => new(1408, Demolition?-.69:-Math.PI*.5);
     internal WallSign[] Signs { get; } =
@@ -22,9 +24,10 @@ public sealed class ArenaDefinition
         new(new(953, 639, 128), new(1, 0, 0), new(0, 1, 0), "17", 0xFFE9B1)
     };
 
-    private ArenaDefinition(bool demolition=false)
+    private ArenaDefinition(bool demolition=false,bool glacier=false)
     {
         Demolition=demolition;
-        if(demolition) Signs=Array.Empty<WallSign>();
+        Snow=glacier;
+        if(demolition||glacier) Signs=Array.Empty<WallSign>();
     }
 }

@@ -44,6 +44,7 @@ public sealed partial class Combat
         damagedUntil[slot]=Time+5;
         if(endurance[slot]==0)
         {
+            Rubble(slot>=8?grid[slot-8].Point-new V(0,0,64):Facility(idx,slot/4),slot);
             scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
             shelterMask&=~(1<<slot);
             if(slot>=8)

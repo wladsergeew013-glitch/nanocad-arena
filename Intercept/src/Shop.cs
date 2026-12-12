@@ -61,13 +61,15 @@ internal static class Shop
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
             int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
-            int color=locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
+            bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
+            int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             Box(x,y,335,167,owned?shade:card);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
             if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.21,owned?game.Front.Paint:0);
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:model!.Name,19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
+            if(needsSuit)tag=L("КОСТЮМ 3","SUIT 3");
             T(x+204,y+139,tag,16,color);
             if(model?.Shape is "flare" or "acid" or "vapor")
                 T(x+185,y+18,model.Shape=="flare"?L("ОГОНЬ","HEAT"):model.Shape=="acid"?L("КИСЛОТА","ACID"):L("РАСПАД","VAPOR"),15,model.Color);

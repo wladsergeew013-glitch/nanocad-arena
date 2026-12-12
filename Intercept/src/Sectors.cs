@@ -1,6 +1,7 @@
 namespace CadDustLab;
 public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested)
 {
+    public int Capturing {get;init;}=default;
     public int Hull {get;init;}=default;
     public double Rebuild {get;init;}=default;
     public const double Radius=148;
@@ -12,6 +13,7 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
 }
 public sealed partial record CombatSnapshot
 {
+    public bool Snow {get;init;}
     public Sector[] Sectors {get;init;}=Array.Empty<Sector>();
 }
 public sealed partial class Combat
@@ -42,7 +44,7 @@ public sealed partial class Combat
                 }
             }
             else if(side!=0&&side==control)lift=Math.Clamp(lift+dt*side/5,-1,1);
-            sectors[i]=s with{Owner=control,Lift=lift,Contested=teams==3||control!=0&&((teams&(control>0?2:1))!=0||Threat(s.Center,control<0,300))};
+            sectors[i]=s with{Owner=control,Lift=lift,Capturing=control!=side&&s.Hull==0?side:0,Contested=teams==3||control!=0&&((teams&(control>0?2:1))!=0||Threat(s.Center,control<0,300))};
         }
     }
     internal static int Revenue(Sector[] flags,int side)

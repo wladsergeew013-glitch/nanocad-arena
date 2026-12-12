@@ -49,7 +49,7 @@ public sealed partial class Combat
         vehicle.Returning=false;vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
-            pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
+            pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;
@@ -144,7 +144,7 @@ public sealed partial class Combat
         V d=(lane?vehicle.Position:bot.Path[bot.Waypoint])-bot.Eye;
         var flat=new V(d.X,d.Y,0);
         bot.Heading=Math.Atan2(d.X,d.Y);
-        var step=flat.Unit*Math.Min(flat.Length,dt*215);
+        var step=flat.Unit*Math.Min(flat.Length,dt*215*BotPace(bot));
         int pieces=Math.Max(1,(int)Math.Ceiling(step.Length/4));
         V start=bot.Eye;
         for(int i=0;i<pieces;i++)

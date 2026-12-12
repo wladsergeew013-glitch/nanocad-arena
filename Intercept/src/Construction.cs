@@ -83,6 +83,7 @@ public sealed partial class Combat
         sectors[i]=s with{Hull=hp,Rebuild=hp==0?Time+20:0};
         if(hp==0)
         {
+            Rubble(s.Center-new V(0,0,64),14+i);
             foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
             Cue(Sound.Pulse);
         }
@@ -107,6 +108,7 @@ public sealed partial class Combat
     {
         hint="";
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
+        if(Progression&&AccessStation(input.Actions?.Contains((int)'E')==true))return;
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;
@@ -141,6 +143,7 @@ public sealed partial class Combat
         }
         var drop=FocusedDrop();
         if(drop==null)return;
+        if(!Demolition&&Side<0){hint=Kits[drop.Weapon].Name+Language.Pick("   /   ЧУЖАЯ ПЛАТФОРМА","   /   INCOMPATIBLE");return;}
         hint="E   /   "+Kits[drop.Weapon].Name+"     "+drop.Magazine+" / "+drop.Reserve;
         if(tap)PickupNearby(true,true,drop);
     }

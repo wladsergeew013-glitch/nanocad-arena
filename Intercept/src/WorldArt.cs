@@ -308,6 +308,31 @@ internal static partial class WorldArt
             yield break;
         }
         V x=new(1,0,0),y=new(0,1,0);
+        foreach(var p in g.Calls.Pads??Array.Empty<Emplacement>())
+        {
+            if(p.Driver==0||Outside(p.Eye,194))continue;
+            var stand=new Mesh(eye,-5840);
+            var basePos=p.Eye-Z*64;
+            int accent=Banner.Color(p.East);
+            double remain=Math.Max(0,p.Ready-g.Time);
+            var origin=basePos+Z*(remain*remain*110);
+            var dir=new V(Math.Sin(p.Heading),Math.Cos(p.Heading),0);
+            var side=Z.Cross(dir);
+            stand.Round(basePos,basePos+Z*2,x,33,33,accent);
+            stand.Round(origin,origin+Z*17,x,29,25,0x334457,.68);
+            stand.Round(origin+Z*17,origin+Z*48,x,10,10,0x485667,.9);
+            stand.Round(origin+Z*42,origin+Z*54,x,16,16,accent);
+            for(int j=-1;j<=1;j+=2)
+            {
+                V pad=origin+Z*63+side*(j*17);
+                stand.Part(pad-dir*16,pad+dir*27,Z,16,8,0x25364D);
+                stand.Part(pad+dir*27,pad+dir*65,Z,5,5,0x8097A1);
+                stand.Part(pad+dir*55,pad+dir*59,Z,6,6,accent);
+            }
+            foreach(var m in stand.Sorted())yield return m;
+        }
+        foreach(var p in g.Debris)if((p.Base-eye).Length<900&&!Outside(p.Base,110))
+            foreach(var part in Remains(eye,p))yield return part;
         foreach(var part in Cover(g,eye))yield return part;
         for(int i=0;i<g.Grid.Length;i++)
         {

@@ -37,6 +37,12 @@ public sealed class PlanDrawing
             shapes.Add(new ScreenPolygon(points, obstacle ? 0x344D56 : 0x172A32));
             radar.Add(new ScreenPolygon(points.Select(ToRadar).ToArray(), obstacle ? 0x455A71 : 0x101C2B));
             strokes.Add(new ScreenStroke(points, true, obstacle ? 0x7297A1 : 0x65C8CC, 18));
+            if(!obstacle&&arena.Snow)
+            {
+                var channel=new[]{Project(new V(721,-920,0)),Project(new V(1007,-920,0)),
+                    Project(new V(1007,2280,0)),Project(new V(721,2280,0))};
+                shapes.Add(new(channel,0x296480));radar.Add(new(channel.Select(ToRadar).ToArray(),0x23506E));
+            }
             if(!obstacle&&root.TryGetProperty("hills",out var hills))
                 foreach(var hill in hills.EnumerateArray())
                 {
@@ -50,9 +56,9 @@ public sealed class PlanDrawing
                             ring[j]=Project(new V(Math.Clamp(hill[0].GetDouble()+radius*hill[2].GetDouble()*Math.Cos(angle),min.X,max.X),
                                 Math.Clamp(hill[1].GetDouble()+radius*hill[3].GetDouble()*Math.Sin(angle),min.Y,max.Y),0));
                         }
-                        int tint=i==0?0x223D3D:i==1?0x31534B:0x537361;
+                        int tint=arena.Snow?(i==0?0x23354D:i==1?0x345573:0x688CA8):i==0?0x223D3D:i==1?0x31534B:0x537361;
                         shapes.Add(new(ring,tint));
-                        strokes.Add(new(ring,true,0x709780,12));
+                        strokes.Add(new(ring,true,arena.Snow?0x86AFC9:0x709780,12));
                         if(i!=1)radar.Add(new(ring.Select(ToRadar).ToArray(),tint));
                     }
                 }
@@ -98,6 +104,7 @@ public sealed class PlanDrawing
             foreach(var sector in game.Sectors)
             {
                 var p=Map(sector.Center);
+                MapIcons.Capture(output,p,sector,game,10);
                 Square(output,p,10,SectorColor(sector,game.PlayerTeam==Team.CT));
                 labels.Add(new(p+new V(-5,-6,90),sector.Name,15,0x081423));
                 if(sector.Hull>0&&game.Seen(sector.Center))Square(output,p+new V(0,9,0),3,0xFFE080);
@@ -105,7 +112,9 @@ public sealed class PlanDrawing
             foreach(var b in new[]{game.Economy.Home,game.Economy.Rival})
             {
                 int c=Banner.Color(b.East);
-                Square(output,Map(Strongholds.Position(b.East)),7,c);
+                var pos=Map(Strongholds.Position(b.East));
+                Square(output,pos,7,c);
+                if(b.East==game.Economy.Home.East&&b.Alert)MapIcons.Signal(output,pos,9,0xFF7044,game.Time);
             }
         }
         foreach (var actor in game.Actors)

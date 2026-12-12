@@ -57,7 +57,7 @@ public sealed partial class Combat
     {
         if(factory==null)return;
         factoryHull=Math.Max(0,factoryHull-(int)Math.Ceiling(damage));
-        if(factoryHull==0){factory=null;factoryReady=Time+32;Cue(Sound.Pulse);Show("Мини-завод разрушен","Assembly plant lost");}
+        if(factoryHull==0){Rubble(factory.Value-new V(0,0,64),18);factory=null;factoryReady=Time+32;Cue(Sound.Pulse);Show("Мини-завод разрушен","Assembly plant lost");}
     }
     private bool AttackFactory(Bot b)
     {
@@ -101,7 +101,8 @@ public sealed partial class Combat
         {
             // Recover only an unclaimed drop. A picked-up kit stays with its new owner.
             var pack=drops.FirstOrDefault(d=>d.Id==b.DroppedPackage);
-            if(pack!=null)
+            if(b.IsCt){b.ReloadUntil=0;}
+            else if(pack!=null)
             {
                 drops.Remove(pack);b.Magazine=pack.Magazine;b.ReserveAmmo=pack.Reserve;b.ReloadUntil=0;
             }
@@ -119,6 +120,7 @@ public sealed partial class Combat
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         landingPlayer=awaitDeployment=deployRequested=false;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
+        if(!help&&primary.Length==0&&Side>0)primary="galil";
         if(secondary.Length==0)secondary=Side>0?"glock":"usp";
         foreach(string id in stored.Concat(new[]{primary,secondary}))
         {

@@ -1,0 +1,228 @@
+using System.Drawing.Drawing2D;
+using System.Drawing.Text;
+using System.Reflection;
+
+namespace CadDustLab;
+
+// The lobby stages changes. The live world keeps its clock, replay and co-op
+// connection until the player explicitly commits to a new match.
+internal sealed partial class GameWindow
+{
+    private bool briefing=true, stagedBomb, stagedIce, stagedSound=true, stagedDetail, stagedFps=true;
+    private int stagedRadio=2, radioMode=2;
+    private CombatPreferences draft;
+    private int hot=-1, focus;
+    private readonly Bitmap portraits=Artwork("advisors"), maps=Artwork("maps"), harbor=Artwork("port");
+    private static Bitmap Artwork(string title)
+    {
+        using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Art."+title)!;
+        using var original=new Bitmap(stream);
+        return new Bitmap(original);
+    }
+
+    private void PickMatch(bool bomb)
+    {
+        if(!briefing)
+        {
+            draft=game.Preferences;
+            stagedSound=game.SoundOn;stagedDetail=scene.DetailedLinework;stagedFps=showFps;stagedRadio=radioMode;
+        }
+        stagedBomb=bomb;stagedIce=false;briefing=true;hot=-1;focus=bomb?1:0;Invalidate();
+    }
+
+    private void BeginMatch(bool online)
+    {
+        if(online&&(stagedBomb||verifying))return;
+        var level=Scene.Load(stagedBomb?ArenaDefinition.Foundry:stagedIce?ArenaDefinition.Glacier:ArenaDefinition.Port);
+        level.DetailedLinework=stagedDetail;
+        var pilot=new Player(level);
+        var match=new Combat(level,true,draft);
+        match.EnableSound(stagedSound);
+        match.RestartRound(pilot);
+        if(online)
+        {
+            match.SelectRoom();down.Clear();
+            if(match.ViewState().Network.Length==0)return;
+        }
+        game.EndRecording();game.Disconnect();game.Played-=audio.Play;
+        game=match;scene=level;player=pilot;
+        if(!verifying){game.Played+=audio.Play;game.RecordMatches("EXE");}
+        showFps=stagedFps;radioMode=stagedRadio;
+        Text="Перехват   /   "+scene.Arena.Name(game.Language)+"     •     "+Application.ProductVersion.Split('+')[0];
+        adviser.Clear();showRadio=false;radio.Silence();camera.Reset();briefing=false;hot=-1;
+        SetPlaying(true);
+    }
+
+    private static readonly Rectangle[] Buttons={
+        new(68,177,842,140),new(68,475,842,140),
+        new(68,684,413,116),new(497,684,413,116),
+        new(971,177,561,64),new(971,246,561,64),new(971,315,561,64),new(971,384,561,64),
+        new(971,453,561,64),new(971,522,561,64),new(971,591,561,64),
+        new(971,684,561,116),new(1024,44,244,56),new(1293,44,239,56),
+        new(65,821,267,55),new(991,821,541,55),new(68,326,842,140)
+    };
+    private bool Available(int i)=>i>=0 && (i!=12||!stagedBomb)&&(i!=15||game.Time>0);
+    private int LobbyButton(Point p,out int dir)
+    {
+        var q=canvas.Local(p);dir=1;
+        for(int i=0;i<Buttons.Length;i++)
+            if(Available(i)&&Buttons[i].Contains((int)Math.Floor(q.X),(int)Math.Floor(q.Y)))
+            {
+                if(i>=4&&i<=10&&q.X<1285)dir=-1;
+                return i;
+            }
+        return -1;
+    }
+    private void Adjust(int id,int dir)
+    {
+        if(!Available(id))return;
+        focus=id;
+        if(id==8&&!stagedSound&&stagedRadio==2)stagedRadio=1;
+        int Step(int n,int max)=>(n+dir+max)%max;
+        switch(id)
+        {
+            case 0:case 1:case 16: stagedBomb=id==1;stagedIce=id==16;break;
+            case 2:case 3:draft=draft with{Side=id==2?Team.T:Team.CT};break;
+            case 4:draft=draft with{Difficulty=Step(draft.Difficulty,Combat.BotSkills.Length)};break;
+            case 5:draft=draft with{BotCount=Math.Clamp(draft.BotCount+dir,1,game.MaxBots)};break;
+            case 6:draft=draft with{MouseSensitivity=Math.Clamp(draft.MouseSensitivity+dir,1,Combat.MaximumSensitivity)};break;
+            case 7:stagedSound=!stagedSound;break;
+            case 8:stagedRadio=Step(stagedRadio,stagedSound?3:2);break;
+            case 9:stagedDetail=!stagedDetail;break;
+            case 10:stagedFps=!stagedFps;break;
+            case 11:BeginMatch(false);return;
+            case 12:BeginMatch(true);return;
+            case 13:ToggleFull();break;
+            case 14:HelpWindow();break;
+            case 15:briefing=false;Render();return;
+        }
+        Invalidate();
+    }
+    private void LobbyKey(Keys key,bool shift)
+    {
+        switch(key)
+        {
+            case Keys.F6:case Keys.Enter:Adjust(11,1);break;
+            case Keys.D1:case Keys.D2:case Keys.D3:Adjust(key==Keys.D1?0:key==Keys.D2?16:1,1);break;
+            case Keys.F4:Adjust(stagedBomb?0:1,1);break;
+            case Keys.F2:Adjust(9,1);break;
+            case Keys.F3:Adjust(10,1);break;
+            case Keys.F8:Adjust(12,1);break;
+            case Keys.Escape:Adjust(15,1);break;
+            case Keys.Tab:case Keys.Up:case Keys.Down:
+                int d=key==Keys.Up||key==Keys.Tab&&shift?-1:1;
+                int[] order={0,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+                do{focus=order[(Array.IndexOf(order,focus)+d+order.Length)%order.Length];}while(!Available(focus));
+                hot=-1;Invalidate();break;
+            case Keys.Left:case Keys.Right:case Keys.Space:Adjust(focus,key==Keys.Left?-1:1);break;
+        }
+    }
+
+    private void DrawBriefing(Graphics g)
+    {
+        var saved=g.Save();
+        g.Clear(Color.FromArgb(7,15,24));
+        canvas.Logical(g);
+        g.SmoothingMode=SmoothingMode.AntiAlias;g.TextRenderingHint=TextRenderingHint.AntiAliasGridFit;
+        g.InterpolationMode=InterpolationMode.HighQualityBicubic;
+        const int mint=0x6AF3D4,fire=0xFF9163,white=0xF5FAFC,dim=0xA3B8C6,ink=0x0B1924;
+        Color Tone(int rgb)=>Color.FromArgb(unchecked((int)0xFF000000)|rgb);
+        void R(int x,int y,int w,int h,int c)
+        {
+            using var brush=new SolidBrush(Tone(c));g.FillRectangle(brush,x,y,w,h);
+        }
+        void T(float x,float y,string text,float size,int c=white,bool bold=false,bool mono=false,bool center=false)
+        {
+            using var font=new Font(mono?"Consolas":"Segoe UI",size,bold?FontStyle.Bold:FontStyle.Regular,GraphicsUnit.Pixel);
+            using var brush=new SolidBrush(Tone(c));
+            using var fmt=new StringFormat(StringFormat.GenericTypographic){Alignment=center?StringAlignment.Center:StringAlignment.Near,LineAlignment=StringAlignment.Center};
+            g.DrawString(text,font,brush,x,y,fmt);
+        }
+        bool Over(int id)=>hot==id||hot<0&&focus==id;
+        void Border(int id,bool chosen,int color=mint)
+        {
+            var a=Buttons[id];
+            if(chosen||Over(id))
+            {
+                using var pen=new Pen(Tone(chosen?color:dim),chosen?3:2){Alignment=PenAlignment.Inset};
+                g.DrawRectangle(pen,a);
+            }
+            if(chosen)R(a.X,a.Y,6,a.Height,color);
+        }
+        for(int n=0;n<3;n++)
+        {
+            int x=69+n*21;
+            using var b=new SolidBrush(Tone(n==2?fire:mint));
+            g.FillPolygon(b,new Point[]{new(x,93),new(x+15,93),new(x+35,47),new(x+20,47)});
+        }
+        T(163,66,"ПЕРЕХВАТ",49,white,true);
+        T(491,73,"/   НОВЫЙ МАТЧ",21,dim,true,true);
+        R(68,119,1464,1,0x263947);
+        for(int i=12;i<=13;i++)
+        {
+            var a=Buttons[i];int c=Available(i)?(Over(i)?mint:white):0x536776;
+            R(a.X,a.Y,a.Width,a.Height,Over(i)?0x213748:0x12212F);
+            T(a.X+18,71,i==12?"F8":"F11",20,Available(i)?mint:c,true,true);
+            T(a.X+69,70,i==12?"Сетевая игра":full?"В окно":"Во весь экран",21,c,true);
+        }
+        T(68,147,"01   РЕЖИМ И КАРТА",20,dim,true,true);
+        T(971,147,"03   НАСТРОЙКИ",20,dim,true,true);
+        foreach(int i in new[]{0,16,1})
+        {
+            var a=Buttons[i];bool bomb=i==1,ice=i==16,chosen=bomb==stagedBomb&&ice==stagedIce;
+            var art=i==0?harbor:maps;
+            int strip=art.Width/6,center=i==0?art.Height/2:art.Height*(bomb?3:1)/4;
+            g.DrawImage(art,a,0,center-strip/2,art.Width,strip,GraphicsUnit.Pixel);
+            using var fade=new LinearGradientBrush(a,Color.FromArgb(235,6,16,27),Color.FromArgb(0,6,16,27),0f);
+            fade.Blend=new Blend {Positions=new[]{0f,.38f,.76f,1f},Factors=new[]{0f,.10f,1f,1f}};
+            g.FillRectangle(fade,a);
+            if(!chosen&&!Over(i))
+            {
+                using var dimmer=new SolidBrush(Color.FromArgb(63,7,17,28));g.FillRectangle(dimmer,a);
+            }
+            int c=bomb?fire:ice?0x95DEFF:mint,y=a.Y;
+            Border(i,chosen,c);
+            T(99,y+27,bomb?"03   /   ЗАКЛАДКА":ice?"02   /   ЗАВОЕВАНИЕ":"01   /   ЗАВОЕВАНИЕ",20,c,true,true);
+            T(97,y+68,bomb?"Литейная":ice?"Белый квартал":"Порт 17",39,white,true);
+            T(99,y+111,bomb?"Две точки. Четыре победы.":ice?"Руины города и замёрзший канал.":"Холмы и доки. Разрушьте базу врага.",21);
+            if(chosen){R(857,y+20,32,32,c);T(873,y+35,"✓",23,ink,true,false,true);}
+        }
+        T(68,650,"02   СТОРОНА",20,dim,true,true);
+        for(int i=0;i<2;i++)
+        {
+            var a=Buttons[2+i];bool east=i==1,chosen=(draft.Side==Team.CT)==east;
+            int c=east?mint:fire;
+            R(a.X,a.Y,a.Width,a.Height,Over(i+2)||chosen?0x1B3041:0x11202D);
+            DrawPortrait(g,new Rectangle(a.X+4,a.Y+2,112,112),east);
+            T(a.X+141,a.Y+42,stagedBomb?(east?"Защита":"Атака"):(east?"Машины":"Люди"),30,white,true);
+            T(a.X+142,a.Y+82,stagedBomb?(east?"Оборона узлов":"Прорыв к узлу"):(east?"Фабрики  /  Контур":"Капсулы  /  Мира"),20,c);
+            Border(i+2,chosen,c);
+        }
+        string Yes(bool on)=>on?"Вкл":"Выкл";
+        string[] names={"Сложность","Ботов в матче","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
+        string[] values={Combat.BotSkills[draft.Difficulty].Name,draft.BotCount.ToString(),draft.MouseSensitivity.ToString(),
+            Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
+        for(int i=0;i<names.Length;i++)
+        {
+            var a=Buttons[4+i];
+            R(a.X,a.Y,a.Width,a.Height,Over(4+i)?0x20384A:0x122332);
+            T(a.X+20,a.Y+30,names[i],23,0xC6D9E5);
+            T(1251,a.Y+29,"‹",36,mint,true,false,true);
+            T(1378,a.Y+30,values[i],23,white,true,false,true);
+            T(1504,a.Y+29,"›",36,mint,true,false,true);
+        }
+        R(971,684,561,116,Over(11)?0xA5FFE8:mint);
+        T(1004,739,game.Time>0?"Начать заново":"Начать матч",35,ink,true);
+        T(1375,742,"ENTER",21,0x22585A,true,true);
+        T(1460,737,"→",42,ink,true);
+        T(68,846,"F1   Как играть",21,Over(14)?mint:dim,true);
+        if(game.Time>0)T(1081,846,"Esc   Вернуться к текущему матчу",21,Over(15)?mint:dim,true);
+        else T(971,846,"В бою     M   Карта      B   Магазин      H   Настройки",20,dim);
+        g.Restore(saved);
+    }
+    private void DrawPortrait(Graphics g,Rectangle dest,bool east)
+    {
+        int w=portraits.Width/2;
+        g.DrawImage(portraits,dest,east?w:0,0,w,portraits.Height,GraphicsUnit.Pixel);
+    }
+}

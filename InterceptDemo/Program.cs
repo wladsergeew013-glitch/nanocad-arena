@@ -8,7 +8,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         bool room = args.Length==3 && args[0]=="--room-test";
-        bool timing = args.Length==2&&(args[0] is "--window-test" or "--drive-test" or "--fall-test");
+        bool timing = args.Length==2&&(args[0] is "--window-test" or "--drive-test" or "--fall-test" or "--snow-test");
         bool verify = timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
@@ -16,7 +16,7 @@ internal static class Program
         try
         {
             using var window = new GameWindow(verify);
-            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test");
+            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test");
             else if(room)window.RoomTest(args[1],args[2]);
             else if (verify) window.Verify(args[1]);
             else Application.Run(window);
@@ -40,9 +40,9 @@ internal static class Program
         string Read(string name) => Resource("Docs." + name);
         var notices = Assembly.GetExecutingAssembly().GetManifestResourceNames()
             .Where(s => s.StartsWith("Runtime.", StringComparison.Ordinal)).OrderBy(s => s).Select(Resource);
-        return "ПЕРЕХВАТ   /   ПОРТ 17     •     Windows x64\n\n" +
-            "Щелчок по кнопке или F6 — начать матч. Esc — закрыть меню или сделать паузу.\n" +
-            "F2 — детализация, F3 — счётчик FPS, F4 — смена режима на паузе, F11 — полный экран, Alt+F4 — выход.\n" +
+        return "ПЕРЕХВАТ   /   ПОРТ 17 + БЕЛЫЙ КВАРТАЛ + ЛИТЕЙНАЯ     •     Windows x64\n\n" +
+            "Выберите режим, сторону, ботов и адъютанта. Enter или F6 — начать матч. Esc — закрыть меню или сделать паузу.\n" +
+            "F2 — детализация, F3 — счётчик FPS, F4 — подготовить новый матч на паузе, F11 — полный экран, Alt+F4 — выход.\n" +
             "B, затем 9 — быстрый комплект на старте. H — настройки.\n\n" +
             "Общие правила и руководство для версии nanoCAD\n\n" + Read("README.txt") +
             "\n\n" + Read("LICENSE-INTERCEPT.txt") + "\n\n" + Read("LICENSE.txt") + "\n\n" + Read("AUTHORS.md") + "\n\n" + Read("THIRD-PARTY.txt") +

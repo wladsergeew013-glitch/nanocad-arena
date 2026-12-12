@@ -78,7 +78,7 @@ public sealed partial class Combat
     }
     public sealed class Bot
     {
-        public int Id;internal int DroppedPackage;
+        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt;
         public int Lane,Role;
         public int Wallet,Rank,Template;
         public bool Pilot;
@@ -122,7 +122,7 @@ public sealed partial class Combat
     public const int LanguageMenu=8;
     public UiLanguage Language {get;private set;}=UiLanguage.Russian;
     public bool TeamColorOutlines {get;private set;}=true;
-    public bool MenuOpen=>Menu>=0||MapOpen;
+    public bool MenuOpen=>Menu>=0||MapOpen||callsOpen;
     internal bool LanguageMenuInput(GameInput input)=>Menu==LanguageMenu||input.Actions?.Contains(KeyActions.LanguageKey)==true;
     public bool Dead=>Health<=0;
     public bool Scoped {get=>ZoomLevel>0;private set {if(!value)ZoomLevel=0;else if(ZoomLevel==0)ZoomLevel=1;}}
@@ -142,7 +142,7 @@ public sealed partial class Combat
         }
         BotCount=PendingBotCount=Math.Min(preferences?.BotCount??9,MaxBots);BalanceBots();
     }
-    public void CloseMenu(){buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount)
@@ -287,7 +287,7 @@ public sealed partial class Combat
     {if(weapon.Category==1)secondary=weapon.Id;else if(weapon.Category>1)primary=weapon.Id;}
     public bool Buy(WeaponSpec weapon)
     {
-        if(!CheckBuy())return false;
+        if(!CheckBuy()||!Fits(weapon,true))return false;
         int gate=Tech.Unlock(weapon.Id);
         if(!Demolition&&gate>=0&&!Tech.Has(home.Mask,gate))
         {Show($"Сначала исследуйте модель   C / 5 / {gate+1}",$"Research this model first   C / 5 / {gate+1}");return false;}
@@ -316,10 +316,12 @@ public sealed partial class Combat
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
+        if(Progression)StationTick();
         bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen;
         if(MapOpen)MovePointer(input,dt);
         if(input.Actions is not null)foreach(int key in input.Actions)
         {
+            if(CallKey(key)){inMenu=true;continue;}
             if(!MenuOpen&&key=='F')BoardOrExit(player);
             else if(!MenuOpen&&!Driving&&!Dead&&key=='4')ThrowOrb(player);
             else Handle(key);
@@ -330,7 +332,7 @@ public sealed partial class Combat
         if(requestedBotCount is { } count){requestedBotCount=null;SetBotCount(count,player);return;}
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         if(reloadEnds>0&&Time>=reloadEnds){int amount=Math.Min(Weapon.Magazine-Ammo,Reserve);magazines[Weapon.Id]+=amount;reserves[Weapon.Rule.Ammo.Id]-=amount;reloadEnds=0;}
-        if(!inMenu)Interact(input,dt);else {hold=0;hint="";}
+        if(!inMenu&&chair==null&&!singleReady)Interact(input,dt);else {hold=0;hint="";}
         if(Driving)
         {
             if(MenuOpen||inMenu||!wasDriving||choosingLanguage)driveSpeed=0;
@@ -346,7 +348,7 @@ public sealed partial class Combat
         }
         else if(!wasDriving&&!choosingLanguage&&!MenuOpen&&!inMenu)
         {
-            if(input.Aim)ToggleScope();
+            if(input.Aim&&chair==null&&!singleReady)ToggleScope();
             if(input.Fire&&CanFight&&!WeaponHidden)Fire(player.Camera);
         }
         while(drops.Count>0&&drops[0].Expires<=Time)
@@ -370,6 +372,7 @@ public sealed partial class Combat
     public bool Fire(CameraPose camera)
     {
         if(Driving||Dead||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time<nextShot)return false;
+        if(SupportFire(camera))return true;
         if(arcMode&&(Installed&Module.Arc)!=0)
         {
             if(Time<arcReady||Pulse.HasValue)return false;
@@ -484,8 +487,15 @@ public sealed partial class Combat
         var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
         bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
         bot.Fragment=bot.End==EndEffect.Burst||bot.End==EndEffect.None&&damage>65;
-        AddDrop(bot.WeaponId,bot.Eye,bot.Heading,bot.Magazine,bot.ReserveAmmo,0);
-        bot.DroppedPackage=nextDrop;
+        bot.Streak=bot.Rewards=bot.DroppedPackage=0;
+        if(Demolition||!bot.IsCt)
+        {
+            AddDrop(bot.WeaponId,bot.Eye,bot.Heading,bot.Magazine,bot.ReserveAmmo,0);
+            bot.DroppedPackage=nextDrop;
+        }
+        MarkGround(bot.Eye,bot.IsCt);
+        if(attacker!=null&&attacker.IsCt!=bot.IsCt)Earn(attacker);
+        if(player&&bot.Enemy)Earn(null);
         if(player)
         {
             Kills++;Train(Installed.HasFlag(Module.Bounty)?50:35);Award(Installed.HasFlag(Module.Bounty)?900:550);
@@ -521,6 +531,11 @@ public sealed partial class Combat
             if(bot.Id==rescuer)continue;
             if(!Demolition)
             {
+                if(Progression)
+                {
+                    if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
+                    if((postsInPlay.Count!=0||think&&bot.Rewards!=0)&&BotCall(bot,player))continue;
+                }
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
                 bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:rally!=null&&holdRally);
@@ -584,7 +599,7 @@ public sealed partial class Combat
                         else
                         {
                             bool alive=!Dead;HurtPlayer(power,player,bot.Eye,Balance.Impact(Kits[bot.WeaponId]),FinishEffect(Kits[bot.WeaponId].Shape));
-                            if(alive&&Dead){bot.Kills++;PayBot(bot,280);Record(bot.Id,0,bot.IsCt,Kits[bot.WeaponId].Name);}
+                            if(alive&&Dead){Earn(bot);bot.Kills++;PayBot(bot,280);Record(bot.Id,0,bot.IsCt,Kits[bot.WeaponId].Name);}
                         }
                     }
                 }
@@ -632,7 +647,7 @@ public sealed partial class Combat
             var fromPlayer=new V(bot.Eye.X-player.Eye.X,bot.Eye.Y-player.Eye.Y,0);
             if(nearPlayerFloor&&fromPlayer.Length>1&&fromPlayer.Length<72)
                 separation+=fromPlayer.Unit*(3*(72-fromPlayer.Length)/72);
-            motion=(motion+separation*.7).Unit;var offset=motion*(speed*dt);
+            speed*=BotPace(bot);motion=(motion+separation*.7).Unit;var offset=motion*(speed*dt);
             int steps=Math.Max(1,(int)Math.Ceiling(offset.Length/3));var before=bot.Eye;
             for(int i=0;i<steps;i++)
             {
@@ -690,7 +705,7 @@ public sealed partial class Combat
         ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),Support=SupportView(),
+        Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
