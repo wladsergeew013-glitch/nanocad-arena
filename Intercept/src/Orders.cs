@@ -57,6 +57,7 @@ public sealed partial class Combat
         if(garageOpen)
         {
             if(key=='C'){CloseMenu();return;}
+            if(key=='F'){HoldVehicle();return;}
             if(key is 'V' or '0' or 27){garageOpen=false;return;}
             if(key is >= '1' and <= '4'){FitVehicle(key-'1');return;}
             if(key is >= '7' and <= '9')Invest(key-'0',true);
@@ -85,6 +86,8 @@ public sealed partial class Combat
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {
+            if(b==approaching||b.Priority.HasValue||b==seat||b.Id==builder)continue;
+            if(b.Pilot){DriveOrder(b,rally);continue;}
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }
         MapOpen=false;Cue(Sound.Order);

@@ -50,7 +50,7 @@ internal static class Hangar
             b.Module==2?L("Усилен против тяжёлой брони","Strong against armor"):b.Module==1?L("По группе пехоты","Crowd control"):L("Универсальный","Generalist");
         T(-740,-391,role,18,mint);
         T(-250,-391,g.Notice,15,gold);
-        T(-740,-429,L("V   К карте       C   В бой       Техника движется самостоятельно","V   Map       C   Return       Vehicles move automatically"),18,soft);
+        T(-740,-429,L("V   К карте       C   В бой       F  Ожидать пилота / снять ожидание","V   Map       C   Return       F  Hold for player / resume"),18,soft);
         V tip=g.Front.Pointer;
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=text,Strokes=new()};

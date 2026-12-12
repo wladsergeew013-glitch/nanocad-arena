@@ -1,0 +1,60 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    // Use the same world targets and team filters as the match. The chase camera
+    // picks a point on screen, but the emitter cannot send a pulse through cover.
+    private void CabinPulse()
+    {
+        bool heavy=home.Module==2,echo=home.Module==1;
+        var origin=UnitCenter(home)+new V(0,0,home.Unit==3?24:37);
+        var dir=new V(Math.Sin(chase.Yaw)*Math.Cos(chase.Pitch),
+            Math.Cos(chase.Yaw)*Math.Cos(chase.Pitch),Math.Sin(chase.Pitch));
+        V eye=chase.Eye,end=eye+dir*1640;
+        double t=scene.Trace(eye,end);
+        Action<V>? touched=null;
+        void Consider(double at,Action<V> apply)
+        {
+            if(at>=1||at>t+.000001)return;
+            t=at;touched=apply;
+        }
+        double value=(home.Unit==2?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
+        var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
+        if(rival.Unit!=0&&rival.AirUntil<=Time)
+            Consider(HitBox(eye,end,UnitCenter(rival)+new V(0,0,21)),
+                _=>HitUnit(rival,value*Balance.Factor(flavor,Balance.Chassis(rival.Unit)),true));
+        foreach(var b in Bots)
+        {
+            if(!b.Enemy||!b.Alive)continue;
+            double at=HitBox(eye,end,b.Eye);
+            if(at<t)Consider(at,p=>
+            {
+                Hits++;Damage(b,value*Balance.Factor(flavor,BotArmor(b)),true,p,item:"DRIVE");
+                if(!echo)return;
+                foreach(var n in Bots)
+                    if(n!=b&&n.Enemy&&n.Alive&&(n.Eye-p).Length<87&&scene.Trace(p,n.Eye)>.999)
+                        Damage(n,.45*value*Balance.Factor(flavor,BotArmor(n)),true,n.Eye,item:"ECHO");
+            });
+        }
+        Consider(Strongholds.Intersect(eye,end,Side>0),_=>StrikeBase(Side>0,value,true));
+        foreach(var s in sectors)
+            if(s.Hull>0&&s.Owner!=Side)Consider(HitBox(eye,end,s.Center+new V(0,0,29)),_=>{BreakTower(s.Id,value);Confirm(value,false);});
+        if(Side>0&&factory is {} site)Consider(HitBox(eye,end,site),_=>{HitFactory(value);Confirm(value,factory==null);});
+        if(Side<0)for(int i=0;i<posts.Count;i++)
+        {
+            int index=i;
+            if(posts[i].Hull>0)Consider(HitBox(eye,end,posts[i].Position),_=>{HitPost(index,value);Confirm(value,false);});
+        }
+        var point=eye+(end-eye)*t;
+        double stop=scene.Trace(origin,point,out var normal);
+        if(stop<.998){point=origin+(point-origin)*stop;touched=null;}
+        if(touched!=null)touched(point);
+        else if(stop<.998||t<1)
+        {
+            if(shelterMask!=0)HitCover(point,value);
+            AddImpact(new(point,Time,false){Normal=normal});
+        }
+        TraceLight(origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF,true);
+        Cue(heavy?Sound.Pulse:Sound.Arc);
+        home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit==2?.59:.31);
+    }
+}

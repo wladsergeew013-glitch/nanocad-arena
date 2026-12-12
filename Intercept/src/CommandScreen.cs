@@ -167,7 +167,7 @@ internal static class CommandScreen
                 {
                     string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
                     if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
-                    string action=unit.Pilot?L("Пилот","Pilot"):!unit.Alive?L("Ожидание","Waiting"):Mode(unit.Hold);
+                    string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот","Pilot"):!unit.Alive?L("Ожидание","Waiting"):Mode(unit.Hold);
                     Row(++number,unit.Id,name,action+(unit.Manual?"  *":""),Place(unit.Target),unit.Manual);
                     if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+L(" КР"," CR"),17,gold);
                     if(unit.Alive||unit.Pilot)

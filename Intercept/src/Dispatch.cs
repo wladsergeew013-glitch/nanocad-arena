@@ -45,6 +45,7 @@ public sealed partial class Combat
         foreach(var b in Squad())
         {
             if(pick!=null&&b!=pick||pick==null&&b.Priority.HasValue)continue;
+            if(b==approaching)continue;
             if(b.Pilot){DriveOrder(b,goal);continue;}
             b.Claim=-1;b.DecideAt=0;Decide(b);
         }

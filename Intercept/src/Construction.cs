@@ -13,10 +13,10 @@ public sealed partial class Combat
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
             return false;
         }
-        if(local&&classId==2&&!Dead&&(spot-lastEye).Length<83)builder=0;
+        if(local&&classId==2&&!Dead&&!Driving&&(spot-lastEye).Length<83)builder=0;
         else
         {
-            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&b.Role==3).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
+            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&b!=approaching&&!b.Pilot&&b.Role==3).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
             if(bot==null){if(local)Show("Нужен механик на площадке","Mechanic required on site");return false;}
             builder=bot.Id;
         }
@@ -29,7 +29,7 @@ public sealed partial class Combat
         Bot? bot=builder==0?null:Bots.FirstOrDefault(b=>b.Id==builder);
         var team=BaseFor(true);
         bool local=Side<0;
-        bool lost=builder==0?Dead||classId!=2:bot==null||!bot.Alive||bot==seat;
+        bool lost=builder==0?Dead||Driving||classId!=2:bot==null||!bot.Alive||bot==seat||bot.Pilot;
         if(lost||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
@@ -106,7 +106,7 @@ public sealed partial class Combat
     private void Interact(GameInput input,double dt)
     {
         hint="";
-        if(MenuOpen||Dead||!CanFight){hold=0;return;}
+        if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;

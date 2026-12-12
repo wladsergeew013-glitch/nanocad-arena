@@ -172,6 +172,9 @@ internal static class PortHud
                     Text(-83,206,L("ВЫ В ЗОНЕ ","IN ZONE ")+site.Key,18,Yellow);
                 }
             }
+            Dashboard.Draw(shapes,labels,game);
+            if(!game.Drive.Active)
+            {
             Rect(-766,-391,304,76,Panel);
             Rect(-748,-364,10,31,Mint);
             Rect(-758,-354,30,10,Mint);
@@ -191,8 +194,9 @@ internal static class PortHud
                 Rect(-385,-381,770,44,Panel);
                 Text(-365,-367,game.Notice,17);
             }
+            }
         }
-        if(!game.Dead)
+        if(!game.Dead&&!game.Drive.Active)
         {
         Rect(-766,-305,304,58,Panel);Rect(-766,-305,6,58,Yellow);
         Text(-741,-288,game.Network.StartsWith("P2")?L("БОЕЦ 02","PLAYER 02"):$"{game.Money} "+L("КР","CR"),29,Yellow);
@@ -273,7 +277,7 @@ internal static class PortHud
             Rect(-766,-118,304,39,Panel);
             Text(-744,-105,L("КАПСУЛА","POD")+$"   {game.Support.Landing:0.0}",18,Yellow);
         }
-        if(game.Freeze>0)
+        if(game.Freeze>0&&!game.Drive.Active)
         {
             Rect(-298,-221,596,90,Panel);
             if(bomb.Enabled)Text(-274,-165,game.TeamTitle(game.PlayerTeam==Team.CT)+$"   /   A + B   /   {game.Freeze:0.0}",23,Yellow);

@@ -26,7 +26,7 @@ public sealed partial class Combat
         for(int i=0;i<sectors.Length;i++)
         {
             var s=sectors[i];int teams=0;
-            if(!Dead&&s.Contains(player.Eye))teams|=Side>0?1:2;
+            if(!Dead&&(!Driving||home.Unit!=3)&&s.Contains(player.Eye))teams|=Side>0?1:2;
             foreach(var b in Bots)if(b.Alive&&s.Contains(b.Eye))teams|=b.IsCt?2:1;
             int side=teams==1?1:teams==2?-1:0;
             int control=s.Owner;double lift=s.Lift;

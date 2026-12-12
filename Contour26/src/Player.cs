@@ -25,6 +25,12 @@ public sealed class Player
     {Place(scene,scene.Position(0));var d=scene.Position(80)-Eye;Yaw=Math.Atan2(d.X,d.Y);}
     public void Look(double dx,double dy)
     {Yaw=Math.IEEERemainder(Yaw+dx*.0024,Math.PI*2);Pitch=Compat.Clamp(Pitch-dy*.0024,-1.45,1.45);}
+#if INTERCEPT
+    internal void Mounted(V eye,double yaw)
+    {
+        Eye=eye;Yaw=yaw;Pitch=0;Crouched=false;Grounded=true;VerticalSpeed=0;StopMotion();
+    }
+#endif
     public void StopMotion(){velocity=new();Speed=0;wasJump=false;}
     public void Move(Scene scene,double forward,double strafe,bool walk,double dt,double maxSpeed=250,bool jump=false,bool duck=false)
     {

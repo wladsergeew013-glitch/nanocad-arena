@@ -49,6 +49,37 @@ internal static class Replay
             foreach (var bot in match.Bots) { Position(bot.Eye); writer.Write((int)bot.Health); }
         }
         if (match.Snapshot().Economy.Rival.Mask==0||match.Bots.All(b=>(b.Eye-b.Home).Length<100)) throw new InvalidOperationException("Replay did not advance");
+        // A second sequence covers both driver cameras and an exit, independent
+        // of the infantry replay. Include vehicle state and the actual camera.
+        foreach(bool east in new[]{false,true})
+        {
+            match.RestartRound(player,true);
+            if(east)match.ChangeTeam(Team.CT,player);
+            void Tap(int code)=>match.Advance(player,new GameInput(Actions:new[]{code}),.025);
+            Tap('F');
+            for(int i=0;i<330;i++)match.Advance(player,default,.025);
+            var bay=Strongholds.Bay(east);
+            for(int i=0;i<80&&(player.Eye-bay).Length>86;i++)
+                match.Advance(player,new GameInput(Forward:-1,Strafe:1),.025);
+            Tap('F');
+            if(!match.Driving)throw new InvalidOperationException("Replay boarding failed");
+            for(int i=0;i<144;i++)
+            {
+                var command=new GameInput(Forward:i<48?1:0,Walk:i<40,Strafe:i is >52 and <67?-1:0,
+                    Dx:i is >=63 and <91?7:0,Fire:i is >=58 and <77,Actions:i is 85 or 114?new int[]{'V'}:null);
+                match.Advance(player,command,.025);
+                if(i%3!=0)continue;
+                var state=match.Snapshot();
+                var cam=match.RenderCamera(player);
+                writer.Write(state.Drive.Active);writer.Write(state.Drive.Cockpit);
+                writer.Write((int)Math.Round(state.Drive.Speed*100));writer.Write(state.Economy.Home.Hull);
+                Position(state.Economy.Home.Position);Position(cam.Eye);
+                writer.Write((int)Math.Round(cam.Yaw*10000));
+            }
+            Tap('F');
+            if(match.Driving||match.Dead)throw new InvalidOperationException("Replay exit failed");
+            Position(player.Eye);
+        }
         return Convert.ToHexString(SHA256.HashData(buffer.ToArray()));
     }
 }

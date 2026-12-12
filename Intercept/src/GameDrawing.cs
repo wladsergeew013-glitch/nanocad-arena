@@ -42,7 +42,7 @@ public static class GameDrawing
             PortHud.Pause(shapes,labels,game);
             return;
         }
-        ViewModels.Draw(shapes,game);
+        if(!game.Drive.Active)ViewModels.Draw(shapes,game);
         if(game.Scoped&&!game.Dead&&game.Weapon.Shape=="sniper")
         {
             // Opaque outside a circular optic; native white CAD reticle inside.

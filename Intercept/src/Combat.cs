@@ -227,6 +227,12 @@ public sealed partial class Combat
             var choice=Catalog.FirstOrDefault(w=>w.Category==Menu&&w.MenuSlot==digit);
             if(choice is not null){if(Buy(choice))Menu=-1;}else Show("Такого пункта нет. 0 — назад, B — закрыть","Invalid choice. 0 — back, B — close");return;
         }
+        if(Driving)
+        {
+            if(key=='V'){preferCabin=!preferCabin;Cue(Sound.Order);}
+            if(key=='R'){orbit=0;drivePitch=-.225;}
+            return;
+        }
         if(key=='X'){ChangeMode();return;}
         if(key=='V'){WeaponHidden=!WeaponHidden;Scoped=false;reloadEnds=0;return;}
         if(!Demolition&&key is >= '6' and <= '9'){SelectClass(key-'6');return;}
@@ -288,11 +294,12 @@ public sealed partial class Combat
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
-        bool inMenu=MenuOpen;
+        bool inMenu=MenuOpen,wasDriving=Driving;
         if(MapOpen)MovePointer(input,dt);
         if(input.Actions is not null)foreach(int key in input.Actions)
         {
-            if(!MenuOpen&&!Dead&&key=='4')ThrowOrb(player);
+            if(!MenuOpen&&key=='F')BoardOrExit(player);
+            else if(!MenuOpen&&!Driving&&!Dead&&key=='4')ThrowOrb(player);
             else Handle(key);
         }
         if(MapOpen&&input.Fire&&!mouseHeld&&inMenu)MapClick();
@@ -301,7 +308,12 @@ public sealed partial class Combat
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         if(reloadEnds>0&&Time>=reloadEnds){int amount=Math.Min(Weapon.Magazine-Ammo,Reserve);magazines[Weapon.Id]+=amount;reserves[Weapon.Rule.Ammo.Id]-=amount;reloadEnds=0;}
         Interact(input,dt);
-        if(Dead)
+        if(Driving)
+        {
+            if(MenuOpen||inMenu||!wasDriving||choosingLanguage)driveSpeed=0;
+            else UpdateCabin(player,input,dt);
+        }
+        else if(Dead)
         {
             DeathScene.Step(scene,dt);
             if(Rounds){if(!choosingLanguage&&!MenuOpen&&!inMenu&&
@@ -309,7 +321,7 @@ public sealed partial class Combat
                 TakeOver(player);}
             else if(Time-deadAt>3){Health=100;Armor=0;handling.Reset();DeathScene.Reset();player.Reset(scene);primary="";secondary="glock";Weapon=Catalog[0];foreach(var key in reserves.Keys.ToArray())reserves[key]=0;reserves["9mm"]=40;magazines["glock"]=20;reloadEnds=0;nextShot=Time+.5;Show("Вы вернулись. B / И — покупка","You respawned. B — buy");}
         }
-        else if(!choosingLanguage&&!MenuOpen&&!inMenu)
+        else if(!wasDriving&&!choosingLanguage&&!MenuOpen&&!inMenu)
         {
             if(input.Aim)ToggleScope();
             if(input.Fire&&CanFight&&!WeaponHidden)Fire(player.Camera);
@@ -329,7 +341,7 @@ public sealed partial class Combat
     }
     public bool Fire(CameraPose camera)
     {
-        if(Dead||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time<nextShot)return false;
+        if(Driving||Dead||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time<nextShot)return false;
         if(arcMode&&(Installed&Module.Arc)!=0)
         {
             if(Time<arcReady||Pulse.HasValue)return false;
@@ -467,7 +479,7 @@ public sealed partial class Combat
     {
         foreach(var bot in Bots)
         {
-            if(bot==seat)continue;
+            if(bot==seat||bot==approaching)continue;
             bot.Speed=0;
             if(!bot.Alive)
             {
@@ -632,9 +644,9 @@ public sealed partial class Combat
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/ReloadTime:0,Math.Max(0,1-(Time-lastShot)/.13),Time-lastShot<.075,Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped,Time<noticeUntil?notice.In(Language):"",Array.Empty<string>())
     {
-        Bomb=BombView(),Terminal=Terminal,PlayerEye=lastEye,PlayerYaw=lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
+        Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,PlayerEye=lastEye,PlayerYaw=lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
-        ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
+        ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
         ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
@@ -646,6 +658,6 @@ public sealed partial class Combat
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Weapon.Name)}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive,Kits[b.WeaponId].Name))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Weapon.Name)}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(home.Unit,Side<0,Language):Kits[b.WeaponId].Name))).ToArray()
     };
 }

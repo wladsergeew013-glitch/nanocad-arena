@@ -7,6 +7,8 @@ public static class Strongholds
     public const int Integrity=3200;
     public static V Position(bool east)=>new(east?3188:-1460,672,0);
     public static V Bay(bool east)=>new(east?3208:-1480,east?879:465,64.03);
+    // Flight line outside the low roof. Ground vehicles start inside the bay.
+    public static V FlightPad(bool east)=>Bay(east)+new V(east?-158:158,0,0);
     public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
     public static V Beacon(bool east)=>Position(east)+new V(0,0,125);
     public static V Defense(bool east)=>Position(east)+new V(0,0,213);

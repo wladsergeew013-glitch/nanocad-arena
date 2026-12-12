@@ -53,11 +53,12 @@ public sealed partial class Combat
     private Base home=new(),rival=new();
     private double aiAt;
     private Base BaseFor(bool east)=>east==(PlayerTeam==Team.CT)?home:rival;
-    private Industry EconomyView()=>new(home.View(Side<0,Time),rival.View(Side>0,Time),home.TowerTier);
+    private Industry EconomyView()=>new(Driving?home.View(Side<0,Time) with{PilotId=-1}:home.View(Side<0,Time),rival.View(Side>0,Time),home.TowerTier);
     public static readonly int[] Prices={0,0,0,1200,600,900,650,850,1350,1750};
     public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65};
     private void StartIndustry(bool reset)
     {
+        ResetDrive();
         if(reset||!Demolition){home=new();rival=new();}
         aiAt=Time+WarmupDuration+3;
         foreach(var b in new[]{home,rival}){b.Unit=b.Hull=0;b.Route.Clear();}
@@ -99,9 +100,11 @@ public sealed partial class Combat
             bool air=local&&!east&&airdrop;
             if(air&&!LandingPoint(cursor,true,out spawn))
             {Note("Сброс закрыт. Нужна видимая свободная площадка","Pick visible, open ground");return;}
-            b.Route=air?scene.Navigation.Path(spawn,Strongholds.Approach(!east)):DriveOut(east);
+            if(!air&&key==9)spawn=Strongholds.FlightPad(east);
+            b.Route=air||key==9?scene.Navigation.Path(spawn,Strongholds.Approach(!east)):DriveOut(east);
             if(b.Route.Count==0){Note("Нет выезда","No exit");return;}
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
+            if(local)ResetDrive();
             b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=east?Math.PI:0;b.Travel=0;b.Position=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=key==8?245:135;
             b.Power-=Energy[key];b.NextAttack=Time+.5;
         }
@@ -149,6 +152,7 @@ public sealed partial class Combat
         }
         OutpostTick(player);
         DefenseTick(false,player);DefenseTick(true,player);
+        BoardingTick(dt);
         UnitTick(home,Side,dt,player);UnitTick(rival,-Side,dt,player);
     }
     private void UnitTick(Base b,int side,double dt,Player player)
@@ -161,11 +165,27 @@ public sealed partial class Combat
         {
             if(BlockedLanding(b.Position))
             {
-                b.Position=Strongholds.Bay(false);b.Route=DriveOut(false);b.Waypoint=0;
+                b.Position=b.Unit==3?Strongholds.FlightPad(false):Strongholds.Bay(false);
+                b.Route=b.Unit==3?scene.Navigation.Path(b.Position,Strongholds.Approach(true)):DriveOut(false);b.Waypoint=0;
+                if(b.Route.Count==0)b.Route.Add(b.Position);
                 Show("Точка оспаривается. Техника выйдет с завода","Landing contested. Vehicle rerouted");
             }
             b.AirUntil=0;Cue(Sound.Warp);
         }
+        if(b==home&&Driving)
+        {
+            if(b.Module==3)SkyTick(b,rival,dt);
+            return;
+        }
+        if(b!=home||!Parked)FollowRoute(b,dt);
+        if(b.Driver!=null)b.Driver.Eye=b.Position;
+        if(b==rival)b.Module=home.Unit switch{3=>3,2=>2,_=>b.Unit==2?2:0};
+        var opponent=b==home?rival:home;
+        if(b.Module==3){SkyTick(b,opponent,dt);return;}
+        AutoEngage(b,opponent,side,player);
+    }
+    private static void FollowRoute(Base b,double dt)
+    {
         var d=b.Route[b.Waypoint]-b.Position;
         double step=dt*(b.Driver!=null?1.12:1)*(b.Unit==2?88:b.Unit==1?185:155);
         if(Math.Abs(d.X)+Math.Abs(d.Y)>.1)
@@ -173,10 +193,9 @@ public sealed partial class Combat
         b.Travel+=Math.Min(d.Length,step);
         b.Position+=d.Unit*Math.Min(d.Length,step);
         if(d.Length<=step&&b.Waypoint+1<b.Route.Count)b.Waypoint++;
-        if(b.Driver!=null)b.Driver.Eye=b.Position;
-        if(b==rival)b.Module=home.Unit switch{3=>3,2=>2,_=>b.Unit==2?2:0};
-        var opponent=b==home?rival:home;
-        if(b.Module==3){SkyTick(b,opponent,dt);return;}
+    }
+    private void AutoEngage(Base b,Base opponent,int side,Player player)
+    {
         b.Lock=0;b.Seeker=null;
         if(Time<b.NextAttack)return;
         var origin=UnitCenter(b);
@@ -184,7 +203,7 @@ public sealed partial class Combat
         bool local=side==Side;
         bool Visible(V eye)=>(eye-origin).Length<430&&scene.Trace(origin,eye)>.999;
         var target=Bots.FirstOrDefault(e=>e.Alive&&e.Enemy==local&&Visible(e.Eye));
-        bool you=!local&&!Dead&&Visible(player.Eye)&&(target==null||(player.Eye-origin).Length<(target.Eye-origin).Length);
+        bool you=!local&&!Driving&&!Dead&&Visible(player.Eye)&&(target==null||(player.Eye-origin).Length<(target.Eye-origin).Length);
         bool tank=b.Module==2;
         var opposite=UnitCenter(opponent);
         bool duel=opponent.Unit!=0&&opponent.AirUntil<=Time&&(opposite-origin).Length<(tank?640:475)&&scene.Trace(origin,opposite)>.999;
@@ -228,8 +247,20 @@ public sealed partial class Combat
     {
         if(b.Unit==0)return;
         b.Scar=personal?Weapon.Shape switch{"acid"=>0x96E542,"pulse" or "vapor"=>0xD6A0FF,_=>0xFFAF4F}:0xFFAF4F;
+        int before=b.Hull;
         b.Hull=Math.Max(0,b.Hull-(int)Math.Ceiling(damage));
+        if(b==home&&Driving)
+        {
+            damageUntil=Time+.64;damageTaken=before-b.Hull;
+            if(damageTaken>0)Cue(Sound.Hurt);
+        }
         if(personal)Confirm(damage,b.Hull==0);
-        if(b.Hull==0){b.LostAt=Time;b.Wreck=UnitCenter(b);LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;Cue(Sound.Pulse);if(personal)Award(650);}
+        if(b.Hull==0)
+        {
+            b.LostAt=Time;b.Wreck=UnitCenter(b);
+            if(b==home){CancelPickup();waitUntil=0;DriverLost();}
+            LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;Cue(Sound.Pulse);
+            if(personal)Award(650);
+        }
     }
 }

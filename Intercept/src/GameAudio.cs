@@ -18,6 +18,8 @@ public sealed class GameAudio : IDisposable
             Sound.Win=>(520,.7,.01,550),Sound.End=>(300,.66,.01,-145),
             Sound.Warp=>(150,.76,.10,1170),Sound.Shift=>(875,.44,.17,-638),Sound.Arc=>(940,.34,.16,-892),
             Sound.Throw=>(600,.24,.46,-344),Sound.Pulse=>(108,.58,.68,-77),
+            Sound.Motor=>(74,.46,.17,35),Sound.Hover=>(122,.49,.032,20),
+            Sound.Turbine=>(181,.50,.23,34),Sound.Brake=>(218,.24,.31,-150),
             _=>(825,.16,.03,140)
         };
         var samples=new short[(int)(duration*Rate)];
@@ -35,6 +37,12 @@ public sealed class GameAudio : IDisposable
             {
                 env=Math.Sin(Math.PI*u)*(.4+.56*Math.Exp(-90*(u-.64)*(u-.64)));
                 tone=.53*Math.Sin(phase)+.28*Math.Sin(phase*1.5)+.19*Math.Sin(phase*.5);
+            }
+            if(sound is Sound.Motor or Sound.Hover or Sound.Turbine)
+            {
+                env=Math.Sin(Math.PI*u)*.27;
+                tone=.65*Math.Sin(phase)+.23*Math.Sin(phase*1.5)+.12*Math.Sin(phase*3.02);
+                if(sound==Sound.Motor)env*=.81+.19*Math.Cos(17*Math.Tau*u);
             }
             double value=tone*(1-noise)+noise*(raw*.55+filtered*1.6);
             samples[i]=(short)(value*env*(sound==Sound.Remote?3800:12200));

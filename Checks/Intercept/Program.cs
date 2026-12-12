@@ -7,9 +7,10 @@ using System.Drawing.Imaging;
 
 const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
+if(args.Length==1&&args[0]=="--drivers"){VehicleChecks.Run(scene);return;}
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'C','V','X','E','B','R','G'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -269,6 +270,7 @@ foreach(bool detailed in new[]{false,true})
         $"{polygons/480.0:F1} polygons, {chunks/480.0:F1} batches");
 }
 FieldChecks.Run(scene);
+VehicleChecks.Run(scene);
 var digest = Replay.Digest();
 if (args.Length > 0) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
 Console.WriteLine($"DLL replay: {digest}");

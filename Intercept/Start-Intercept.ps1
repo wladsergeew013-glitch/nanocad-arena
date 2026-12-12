@@ -1,6 +1,7 @@
 param(
     [ValidateSet('Conquest','Bomb','Benchmark')][string]$Mode='Conquest',
     [switch]$KeepOpen,
+    [switch]$Drive,
     [string]$InstallDir='C:\Program Files\Nanosoft AS\nanoCAD x64 26.0',
     [string]$Plugin=(Join-Path $PSScriptRoot 'Intercept.dll')
 )
@@ -47,6 +48,8 @@ $start.FileName=$exe
 $start.Arguments='"'+$dwg+'" -g "'+$lsp+'"'
 $start.UseShellExecute=$false
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DWG')
+$start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DRIVE')
+if($Drive -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_DRIVE']='1'}
 $autoClose=$Mode -eq 'Benchmark' -and !$KeepOpen
 if($autoClose){$start.EnvironmentVariables['INTERCEPT_BENCH_DWG']=$dwg}
 $process=[System.Diagnostics.Process]::Start($start)

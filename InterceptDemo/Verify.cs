@@ -114,6 +114,36 @@ internal sealed partial class GameWindow
         Check(!playing && game.Time == frozen, "Focus loss pauses time");
         Tap(Keys.F6); Tap(Keys.F5); Step();
         Check(playing && game.FreezeRemaining > 7 && game.Money == Combat.StartMoney, "Resume and restart");
+        // Exercise the real key queue from the normal spawn without moving the test player by hand.
+        foreach(bool machine in new[]{false,true})
+        {
+            if(machine){Tap(Keys.M);Tap(Keys.D2);Step();}
+            Tap(Keys.F);Step();
+            Check(game.Snapshot().Drive.Wait>20,"Hold at factory");
+            Save(machine?"east-reserved":"west-reserved");
+            while(game.FreezeRemaining>0)Step();
+            OnKeyDown(new(Keys.S));OnKeyDown(new(Keys.D));
+            for(int i=0;i<80&&(player.Eye-Strongholds.Bay(machine)).Length>86;i++)Step();
+            OnKeyUp(new(Keys.S));OnKeyUp(new(Keys.D));
+            Tap(Keys.F);Step();
+            Check(game.Driving&&game.Snapshot().Drive.Cockpit,"Vehicle input and cabin");
+            Save(machine?"glint-cabin":"buggy-cabin");
+            OnKeyDown(new(Keys.W));OnKeyDown(new(Keys.ShiftKey));
+            for(int i=0;i<48;i++)Step();
+            OnKeyUp(new(Keys.ShiftKey));OnKeyUp(new(Keys.W));
+            Check(game.Driving&&!game.Snapshot().Drive.Cockpit,"Clear view after leaving the bay");
+            Save(machine?"glint-drive":"buggy-drive");
+            TickGame(.025,295,26);
+            Save(machine?"glint-turn":"buggy-turn");
+            Tap(Keys.V);Step();
+            Check(game.Snapshot().Drive.Cockpit,"Manual camera");
+            Tap(Keys.V);Tap(Keys.R);Step();
+            Tap(Keys.F);Step();
+            for(int i=0;i<20;i++)Step();
+            Tap(Keys.F);Step();Check(!game.Driving&&!game.Dead,"Dismount");
+        }
+        Tap(Keys.M);Tap(Keys.D1);Step();
+        Check(game.PlayerTeam==Team.T,"Return to human team");
         Tap(Keys.Escape); Check(!playing, "Pause");
         var ms=new List<double>();
         game.SetBotCount(15,player);
@@ -168,6 +198,7 @@ internal sealed partial class GameWindow
         }
         ms.Sort();
         File.WriteAllText(Path.Combine(folder,"performance.txt"),$"1280x720, 15 actors, simulation + projection + GDI to bitmap, 240 frames: median {ms[120]:F2} ms, p95 {ms[228]:F2} ms, max {ms[239]:F2} ms, over 33.3ms {ms.Count(x=>x>33.333)}");
+        VehicleTrips.Run(Scene.Load(ArenaDefinition.Port),(name,shot)=>{frame=shot;Save(name);});
         var hash = Replay.Digest();
         File.WriteAllText(Path.Combine(folder, "replay.txt"), hash);
         File.WriteAllText(Path.Combine(folder, "result.txt"),

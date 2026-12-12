@@ -1,0 +1,198 @@
+namespace CadDustLab;
+
+// Position in Base is the eye-height navigation anchor. Only the flight model
+// can lift this anchor off the ground. The camera and artwork share UnitCenter.
+public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
+    double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit);
+public sealed partial record CombatSnapshot { public DriverView Drive {get;init;} }
+
+public sealed partial class Combat
+{
+    private Player? cabin;
+    private Bot? approaching;
+    private double motorAt;
+    private double waitUntil,boardingLimit,driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
+    private bool braking,cockpit,preferCabin;
+    private V lastLanding;
+    private CameraPose chase;
+    public bool Driving=>cabin!=null;
+    private static double MaxVelocity(int unit)=>unit==1?305:unit==2?159:287;
+    private static double ApproachSpeed(double current,double target,double amount)
+        =>current+Math.Clamp(target-current,-amount,amount);
+    private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
+    private bool InReach(V point)=>home.Unit!=0&&home.AirUntil<=Time&&
+        (point-home.Position).Length<=104&&scene.Trace(point,home.Position)>.999;
+    private bool Parked=>approaching!=null||waitUntil>Time;
+    private DriverView DriverState()=>Demolition||home.Unit==0?default:
+        new(Driving,!Driving&&!Dead&&home.Driver==null&&approaching==null&&InReach(lastEye),
+            Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
+            Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit);
+    private void ResetDrive()
+    {
+        cabin=null;approaching=null;driveSpeed=waitUntil=boardingLimit=stuckUntil=orbit=0;
+        braking=cockpit=preferCabin=false;driveCharge=1;motorAt=0;
+    }
+    private void HoldVehicle()
+    {
+        if(Driving||Dead||Demolition||!Rounds)return;
+        if(home.Unit==0||home.AirUntil>Time)
+        {Show("Нет свободной техники на поле","No deployed vehicle");return;}
+        if(home.Driver!=null||approaching!=null)
+        {Show("Сначала освободите пилота    C / R / V","Release the pilot first    C / R / V");return;}
+        waitUntil=waitUntil>Time?0:Math.Max(Time,freezeEnds)+25;
+        Cue(Sound.Order);
+        if(waitUntil>0)Show("Машина ждёт. Подойдите и нажмите F","Vehicle waiting. Approach and press F");
+        else Show("Автопилот продолжает маршрут","Autopilot resumed");
+    }
+    private void BoardOrExit(Player player)
+    {
+        if(Demolition||!Rounds||Dead||RoundResult.Length>0)return;
+        if(Driving)
+        {
+            if(Math.Abs(driveSpeed)>38)
+            {braking=true;Cue(Sound.Brake);Show("Останавливаемся. F для выхода","Braking. Press F again to exit");return;}
+            if(!CanLand(out var deck))
+            {Show("Снизьтесь над ровной площадкой    Ctrl","Descend over clear ground    Ctrl");return;}
+            if(ExitPoint(deck,home.Course) is not {} spot)
+            {Show("Выход закрыт. Смените место","Exit blocked. Move to open ground");return;}
+            cabin=null;cockpit=false;home.Position=deck;
+            player.Place(scene,spot,Math.PI/2-home.Course);
+            lastEye=player.Eye;lastYaw=player.Yaw;
+            driveSpeed=0;braking=false;waitUntil=Time+2;
+            home.Route=scene.Navigation.Path(deck,Strongholds.Approach(Side>0));
+            if(home.Route.Count==0)home.Route.Add(deck);
+            home.Waypoint=0;nextShot=Time+.2;Cue(Sound.Order);
+            Show("Пешком   /   Автопилот включён","On foot   /   Autopilot on");
+            return;
+        }
+        if(!InReach(player.Eye)||home.Driver!=null||approaching!=null){HoldVehicle();return;}
+        if(!player.Grounded){Show("Сначала приземлитесь","Land first");return;}
+        cabin=player;preferCabin=false;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
+        lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
+        patient=rescuer=0;aid=0;hold=0;
+        player.StopMotion();hint="";noticeUntil=0;Cue(Sound.Shift);
+        SyncCamera();
+    }
+    private bool CanLand(out V deck)
+    {
+        deck=home.Position;
+        if(home.Unit!=3)return true;
+        if(!scene.TryWalk(home.Position,default,out var ground,26)||
+           Math.Abs(ground.Z-home.Position.Z)>22||(scene.Navigation.Nearest(ground).Closest(ground)-ground).Length>40)
+            return false;
+        deck=ground;return true;
+    }
+    private V? ExitPoint(V origin,double course)
+    {
+        // Test both doors, then the open arcs around the vehicle. No remote fallback.
+        for(int i=0;i<12;i++)
+        {
+            int k=i%2==0?1:-1;
+            var d=Heading(course+k*(Math.PI/2+(i/2%2==0?1:-1)*((i/2+1)/2)*Math.PI/6));
+            if(!scene.TryWalk(origin,d*76,out var p,35)||scene.Trace(origin,p)<.999||
+               Bots.Any(b=>b.Alive&&(b.Eye-p).Length<38)||(!Dead&&!Driving&&(lastEye-p).Length<38)||
+               (rival.Unit!=0&&(rival.Position-p).Length<65))continue;
+            return p;
+        }
+        return null;
+    }
+    private void DriverLost()
+    {
+        if(cabin is not {} player)return;
+        // A wreck never leaves the camera in the air or an infantry actor inside the hull.
+        var spot=scene.TryWalk(home.Position,default,out var ground,224)?ground:lastLanding;
+        cabin=null;driveSpeed=0;braking=cockpit=false;
+        player.Place(scene,spot,Math.PI/2-home.Course);
+        lastEye=player.Eye;lastYaw=player.Yaw;
+        HurtPlayer(1000,player,home.Wreck);
+    }
+    private void UpdateCabin(Player player,GameInput input,double dt)
+    {
+        if(!Driving)return;
+        orbit=Math.IEEERemainder(orbit+input.Dx*MouseScale*.0024,Math.Tau);
+        drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024,-.79,.22);
+        if(!CanFight){SyncCamera();return;}
+        bool air=home.Unit==3;
+        bool brake=braking||!air&&(input.SpaceHeld||input.Jump);
+        double throttle=brake?0:Math.Clamp(input.Forward,-1,1);
+        bool boosting=throttle>0&&input.Walk&&driveCharge>.005;
+        driveCharge=Math.Clamp(driveCharge+dt*(boosting?-.32:input.Walk?0:.145),0,1);
+        double top=MaxVelocity(home.Unit);
+        double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
+        driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
+        if(braking&&driveSpeed==0)braking=false;
+        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit==2?1.57:2.16);
+        double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
+        if(turn!=0&&ClearHull(home.Position,course))home.Course=course;
+        double lift=air?((input.Jump||input.SpaceHeld?1:0)-(input.Duck?1:0))*112*dt:0;
+        V travel=Heading(home.Course)*(driveSpeed*dt);
+        int steps=Math.Max(1,(int)Math.Ceiling((travel.Length+Math.Abs(lift))/6));
+        for(int i=0;i<steps;i++)
+        {
+            if(lift!=0)
+            {
+                V raised=home.Position with{Z=Math.Clamp(home.Position.Z+lift/steps,64.03,196)};
+                if(ClearHull(raised,home.Course))home.Position=raised;
+                else stuckUntil=Time+.5;
+            }
+            if(travel.Length<.001)continue;
+            V part=travel*(1.0/steps),next=home.Position+part;
+            if((!air&&!scene.TryWalk(home.Position,part,out next,30))||!ClearHull(next,home.Course))
+            {driveSpeed=0;stuckUntil=Time+.5;break;}
+            home.Travel+=(next-home.Position).Length;home.Position=next;
+        }
+        if((Math.Abs(driveSpeed)>10||lift!=0)&&Time>=motorAt)
+        {
+            motorAt=Time+.30;
+            Cue(air?Sound.Turbine:Side<0?Sound.Hover:Sound.Motor);
+        }
+        SyncCamera();
+        if(input.Fire&&home.Module!=3&&Time>=home.NextAttack)CabinPulse();
+    }
+    private bool ClearHull(V center,double course)
+    {
+        bool air=home.Unit==3;
+        V axis=Heading(course),side=new(-axis.Y,axis.X,0);
+        V middle=center+new V(0,0,air?90:18);
+        if(!scene.CanOccupy(middle))return false;
+        double half=air?32:home.Unit==2?28:25;
+        for(int j=0;j<4;j++)
+        {
+            V sample=middle+axis*((j<2?1:-1)*half)+side*((j%2==0?1:-1)*(air?36:14));
+            if(!scene.CanOccupy(sample))return false;
+        }
+        if(rival.Unit!=0&&rival.AirUntil<=Time)
+        {
+            V other=UnitCenter(rival);
+            double separation=(center+new V(0,0,air?62:-38)-other).Length;
+            if(separation<82&&separation<(UnitCenter(home)-other).Length)return false;
+        }
+        return true;
+    }
+    private void SyncCamera()
+    {
+        if(cabin is not {} player)return;
+        var center=UnitCenter(home);
+        double yaw=Math.PI/2-home.Course+orbit;
+        var anchor=center+new V(0,0,home.Unit==3?22:38);
+        // Keep the rear camera inside a clear segment even when reversing into a wall.
+        double elevation=Math.Clamp(210*Math.Tan(.268-drivePitch)-(home.Unit==3?22:38),-12,Math.Min(190,348-anchor.Z));
+        var arm=new V(-Math.Sin(yaw)*210,-Math.Cos(yaw)*210,elevation);
+        double clear=scene.Trace(anchor,anchor+arm);
+        // A ray to the roof alone can leave a low roof in front of the wheels.
+        // Bound both lower corners of the visible volume as well.
+        var side=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
+        for(int k=-1;k<=1;k+=2)
+        {
+            V low=anchor+side*(k*23)-new V(0,0,home.Unit==3?32:44);
+            clear=Math.Min(clear,scene.Trace(low,low+arm));
+        }
+        var distance=Math.Max(0,clear-.034);
+        // Hysteresis prevents repeated switches at a doorway. Never push the
+        // camera through the factory ceiling just to keep the chase distance.
+        cockpit=preferCabin||distance<(cockpit?.76:.64);
+        chase=cockpit?new(anchor,yaw,drivePitch+.15):new(anchor+arm*distance,yaw,drivePitch);
+        lastEye=home.Unit==3?center:home.Position;lastYaw=yaw;
+        player.Mounted(lastEye,yaw);
+    }
+}

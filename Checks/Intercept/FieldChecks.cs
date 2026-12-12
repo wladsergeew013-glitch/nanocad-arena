@@ -33,9 +33,9 @@ internal static class FieldChecks
         Assert(g.Snapshot().Field.Squad.First()==unit&&g.Snapshot().Field.Rally.HasValue,"Team attack preserves personal assignment");
         Keys('X','1','X','G','V','M');
         var crew=g.Snapshot().Field.Squad.First();
-        Assert(crew.Pilot&&crew.Template==1&&crew.Gear=="SPAN L10"&&g.Snapshot().Field.Ping.HasValue&&
-            g.Snapshot().Economy.Home.PilotId==unit.Id&&g.Snapshot().Actors.All(a=>a.Id!=unit.Id),"Pilot, policy and ping");
-        Keys('V');Assert(!g.Snapshot().Field.Squad.First().Pilot&&g.TeamCredits==2400,"Driver exits for free");
+        Assert(!crew.Pilot&&crew.Template==1&&crew.Gear=="SPAN L10"&&g.Snapshot().Field.Ping.HasValue&&
+            g.Snapshot().Drive.Boarding==unit.Id&&g.Snapshot().Actors.Any(a=>a.Id==unit.Id),"Pilot walks to pickup");
+        Keys('V');Assert(g.Snapshot().Drive.Boarding==0&&g.TeamCredits==2400,"Cancel pickup for free");
         Keys('R','V','4');
         Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Buy airborne profile");
         Keys('1','4','C');

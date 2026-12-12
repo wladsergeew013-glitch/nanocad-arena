@@ -139,6 +139,7 @@ public sealed partial class Combat
         if(Dead&&awaitDeployment&&Time-deadAt>1.3&&!MenuOpen)
         {awaitDeployment=false;OpenCommand();}
         if(Dead&&deployRequested)DeployPlayer(player);
+        if(Driving){patient=rescuer=0;aid=0;return;}
         Bot? nearby=null;
         if(!Dead||Time-deadAt<=7&&!MapOpen)
         {

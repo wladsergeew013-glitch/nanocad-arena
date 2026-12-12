@@ -233,12 +233,16 @@ internal sealed class Walk:IDisposable
         if((changes & ~24)!=0)return;
         doc.SendStringToExecute(changes==0?"_.QUIT\n":"_.QSAVE\n_.QUIT\n",true,false,false);
     }
+    private readonly bool driveTrial;
+    private int trialStep,drivenSteps;
     private double lastSubmission;
     private readonly List<double> submissionIntervals=new();
     internal Walk(Document document,Scene scene,CombatPreferences? preferences,bool interactive,bool posted,bool benchmark)
     {
         if(benchmark)
         {
+            driveTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DRIVE")=="1";
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DRIVE",null);
             scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
         }
@@ -248,7 +252,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark)combat.Played+=audio.Play;combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark)combat.Played+=audio.Play;combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -333,7 +337,10 @@ internal sealed class Walk:IDisposable
             CameraPose? pose=null;
             if(benchmark)
             {
-                if(combat!.Advance(player!,default,FrameTrial.Step))camera.Reset();
+                var sample=driveTrial?FrameTrial.Controls(trialStep):default;
+                if(combat!.Advance(player!,sample,FrameTrial.Step))camera.Reset();
+                trialStep++;
+                if(combat.Driving)drivenSteps++;
                 gameTime=combat.Time;
                 pose=camera.Follow(combat.ViewPose(player!),FrameTrial.Step);
             }
@@ -383,7 +390,7 @@ internal sealed class Walk:IDisposable
             if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
             {
                 double rate=1000/Mean(submissionIntervals);
-                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",bots=15,samples=submissionIntervals.Count,
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",profile=driveTrial?"glint":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};

@@ -12,10 +12,11 @@ public sealed partial class Combat
     {
         if(IsGuest){SendControls(keys);return false;}
         dt = Compat.Clamp(dt, 0, .08);
+        bool entered=Driving;
         bool language = LanguageMenuInput(keys);
         bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
-        if (!language && !Dead && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
+        if (!language && !Dead && !Driving && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
         Sprinting = !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
             !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
         if (!language && CanMove)
@@ -29,6 +30,6 @@ public sealed partial class Combat
 #endif
         Step(dt, player, keys);
         PublishPeer(player);
-        return restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
+        return entered!=Driving || restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
     }
 }

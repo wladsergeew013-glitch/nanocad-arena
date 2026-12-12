@@ -220,7 +220,9 @@ internal sealed partial class GameWindow : Form
             dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
             Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space) };
         fireTap = jumpTap = aimTap = false;
+        if(driveTiming)input=FrameTrial.Controls(framesMs.Count-1);
         if (game.Advance(player, input, dt)) camera.Reset();
+        if(timing&&game.Driving)drivenSteps++;
         var pose = camera.Follow(game.ViewPose(player), dt);
         frame = scene.Render(game.Time, pose, game.ViewState());
     }

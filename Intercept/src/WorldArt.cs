@@ -305,7 +305,7 @@ internal static partial class WorldArt
         return mesh.Sorted();
     }
 
-    public static IEnumerable<Patch> Field(CombatSnapshot g,V eye,V right,V up)
+    public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up)
     {
         if(g.Bomb.Enabled)
         {
@@ -580,7 +580,7 @@ internal static partial class WorldArt
                 Emit(wreck,debris,b.Age/1.2,0xFF9B42,15);
                 foreach(var part in wreck.Sorted())yield return part;
             }
-            if(b.Unit==0)continue;
+            if(b.Unit==0||g.Drive.Active&&b.East==g.Economy.Home.East&&g.Drive.Cockpit)continue;
             var v=b.Position+Z*(b.Unit==3?62:-38);
             if(b.AirTime>0)
             {
@@ -601,6 +601,7 @@ internal static partial class WorldArt
                 bolt.Round(orbPos-Z*5,orbPos+Z*5,x,6,6,0xACFFFB);
                 foreach(var part in bolt.Sorted())yield return part;
             }
+            foreach(var p in VehicleLight(scene,b,v,eye,g))yield return p;
             int maximum=b.Unit==2?245:135;
             if(b.Hull<maximum&&(v-eye).Length<1350)
             {

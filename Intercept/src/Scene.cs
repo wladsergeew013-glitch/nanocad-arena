@@ -453,7 +453,7 @@ public sealed class Scene
         var actors=renderScratch.Leaves;
         if(combat is not null)
         {
-            foreach(var p in WorldArt.Field(combat,eye,right,up))Insert(root,p,actors);
+            foreach(var p in WorldArt.Field(this,combat,eye,right,up))Insert(root,p,actors);
             foreach(var drop in combat.Drops)foreach(var p in DroppedWeapons.Draw(drop))Insert(root,p,actors);
             foreach(var actor in combat.Actors)
             {

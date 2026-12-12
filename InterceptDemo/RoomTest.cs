@@ -10,10 +10,17 @@ internal sealed partial class GameWindow
         try
         {
             if(game.IsGuest==host)throw new InvalidOperationException("Unexpected role");
+            if(host)
+            {
+                player.Place(scene,Strongholds.Bay(false)+new V(-28,0,0),Math.PI/2);
+                game.Advance(player,new GameInput(Actions:new int[]{'F'}),.025);
+                if(!game.Driving)throw new InvalidOperationException("Host could not board");
+            }
             var timer=Stopwatch.StartNew();
             var friend=game.Bots.First(b=>!b.Enemy);
             var initial=friend.Eye;
             var observations=new HashSet<double>();
+            int mountedFrames=0;
             bool moved=false,shot=false;
             while(timer.Elapsed.TotalSeconds<14)
             {
@@ -27,14 +34,17 @@ internal sealed partial class GameWindow
                         var frame=scene.Render(state.Time,game.ViewPose(player),state);
                         if(frame.Polygons.Count==0)throw new InvalidDataException("Blank remote view");
                     }
-                    observations.Add(state.Time);
+                    if(state.Economy.Home.PilotId!=-1||state.Drive.Active!=host||
+                       (!host&&state.Actors.Any(a=>a.Id==0)))
+                        throw new InvalidDataException("Incorrect driver or duplicate host in "+role);
+                    if(observations.Add(state.Time))mountedFrames++;
                     moved|=((host?friend.Eye:state.PlayerEye)-initial).Length>12;
                     shot|=(host?friend.Magazine:state.Ammo)<30;
                     if(moved&&shot&&observations.Count>=(host?120:12))break;
                 }
                 Thread.Sleep(12);
             }
-            File.WriteAllText(Path.Combine(folder,role+".txt"),$"moved={moved} shot={shot} states={observations.Count} in {timer.ElapsedMilliseconds}ms");
+            File.WriteAllText(Path.Combine(folder,role+".txt"),$"{role} moved={moved} shot={shot} states={observations.Count} mounted={mountedFrames} in {timer.ElapsedMilliseconds}ms");
             if(!moved||!shot||observations.Count<10)throw new InvalidOperationException("Room test failed: "+role);
         }
         finally{game.Disconnect();}
