@@ -31,7 +31,11 @@ internal static class PortHud
         Text(-675,-119,game.Time < .01 ? L("F6    НАЧАТЬ МАТЧ","F6    START MATCH") :
             L("F6    ПРОДОЛЖИТЬ","F6    RESUME"),29,Panel);
         Text(-701,-194,L("H  Настройки    B  Магазин    M  Сторона","H  Settings    B  Shop    M  Team"),19,Muted);
+#if STANDALONE
+        Text(-701,-242,L("F1  Помощь   F2  Детали   F3  FPS   F11  Во весь экран","F1  Help   F2  Details   F3  FPS   F11  Full screen"),17,Muted);
+#else
         Text(-701,-242,L("ICSTOP  Вернуться в чертёж","ICSTOP  Back to drawing"),17,Muted);
+#endif
     }
 
     public static void Play(List<ScreenPolygon> shapes, List<ScreenLabel> labels, CombatSnapshot game)

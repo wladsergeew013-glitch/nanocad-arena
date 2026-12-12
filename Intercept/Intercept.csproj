@@ -8,15 +8,13 @@
     <Nullable>enable</Nullable>
     <DefineConstants>$(DefineConstants);NANOCAD26</DefineConstants>
     <AssemblyName>Intercept</AssemblyName>
-    <Version>0.2.0</Version>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
     <NanoCadRefs Condition="'$(NanoCadRefs)' == ''">$(NanoCadSdk)\include-x64</NanoCadRefs>
   </PropertyGroup>
+  <Import Project="Gameplay.props" />
   <ItemGroup>
-    <!-- Common managed engine sources are compiled into each plugin. -->
-    <Compile Include="../Contour26/src/*.cs"
-             Exclude="../Contour26/src/ActorSlides.cs;../Contour26/src/ArenaDefinition.cs;../Contour26/src/CadAsyncCommands.cs;../Contour26/src/Combat.cs;../Contour26/src/DraftGeometry.cs;../Contour26/src/GameDrawing.cs;../Contour26/src/HostCompatibility.cs;../Contour26/src/PlanDrawing.cs;../Contour26/src/RoundPlay.cs;../Contour26/src/Scene.cs;../Contour26/src/UiLanguage.cs;../Contour26/src/ViewModels.cs;../Contour26/src/VectorBatch.cs" />
-    <EmbeddedResource Include="assets/port-scene.json" LogicalName="Intercept.port.json" />
-    <EmbeddedResource Include="assets/port-plan-vectors.json" LogicalName="Intercept.plan.json" />
+    <Compile Include="src/CadAsyncCommands.cs;src/HostCompatibility.cs" />
+    <Compile Include="$(EngineRoot)FrameDiagnostics.cs;$(EngineRoot)BestEffort.cs;$(EngineRoot)InputCapture.cs;$(EngineRoot)InputFocus.cs;$(EngineRoot)LatestWorker.cs;$(EngineRoot)PhysicalInput.cs" />
     <Reference Include="hostmgd" HintPath="$(NanoCadRefs)\hostmgd.dll" Private="false" />
     <Reference Include="hostdbmgd" HintPath="$(NanoCadRefs)\hostdbmgd.dll" Private="false" />
   </ItemGroup>

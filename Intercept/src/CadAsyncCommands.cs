@@ -202,7 +202,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences);combat.RestartRound(player);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};combat.RestartRound(player);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -292,19 +292,9 @@ internal sealed class Walk:IDisposable
                 if(active)
                 {
                     using var movement=diagnostics.Measure("collision_camera");
-                    bool choosingLanguage=combat?.LanguageMenuInput(keys)==true;
-                    if(!choosingLanguage&&combat?.Menu!=Combat.SensitivityMenu&&keys.Actions?.Contains(0x74)==true){combat?.RestartRound(player,true);camera.Reset();generation++;}
-                    if(!choosingLanguage&&combat is {Dead:false,MenuOpen:false})player.Look(keys.Dx*combat.MouseScale,keys.Dy*combat.MouseScale);
-                    if(!choosingLanguage&&combat is {CanMove:true})
-                    {
-                        player.Move(scene,keys.Forward,keys.Strafe,keys.Walk,dt,combat.MaxSpeed,keys.Jump,keys.Duck);
-                    }
-                    else player.StopMotion();
-                    int oldRound=combat?.RoundNumber??0;bool wasDead=combat?.Dead??false,wasDeathCamera=combat?.DeathScene.Active??false;
-                    using(diagnostics.Measure("combat_simulation"))combat?.Step(dt,player,keys);
-                    if(combat?.RoundNumber!=oldRound||combat?.Dead!=wasDead||combat?.DeathScene.Active!=wasDeathCamera){camera.Reset();generation++;}
-                    input.MenuOpen=combat?.MenuOpen??false;gameTime+=dt;
-                    pose=camera.Follow(combat?.RenderCamera(player)??player.Camera,dt);
+                    if(combat!.Advance(player,keys,dt)){camera.Reset();generation++;}
+                    input.MenuOpen=combat.MenuOpen;gameTime+=dt;
+                    pose=camera.Follow(combat.RenderCamera(player),dt);
                 }
             }
             if(worker?.TakeError() is { } error)throw new InvalidOperationException("Frame preparation failed",error);

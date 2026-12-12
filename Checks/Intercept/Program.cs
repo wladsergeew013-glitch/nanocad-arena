@@ -211,6 +211,9 @@ foreach(bool detailed in new[]{false,true})
     Console.WriteLine($"{(detailed?"Detail":"Fast")} 480 frames: p50 {timings[240]:F3} ms, p95 {timings[456]:F3} ms, " +
         $"{polygons/480.0:F1} polygons, {chunks/480.0:F1} batches");
 }
+var digest = Replay.Digest();
+if (args.Length > 0) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
+Console.WriteLine($"DLL replay: {digest}");
 Console.WriteLine("INTERCEPT CHECKS PASSED");
 
 static void CheckBatch(VectorBatch batch)

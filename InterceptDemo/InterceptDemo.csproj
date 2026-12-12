@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);STANDALONE</DefineConstants>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>none</DebugType>
+    <Product>Перехват • Порт 17</Product>
+    <Copyright>Based on AutoCAD-CS. Copyright (c) 2026 mihonder. https://github.com/mihonder/AutoCAD-CS</Copyright>
+  </PropertyGroup>
+  <Import Project="../Intercept/Gameplay.props" />
+  <ItemGroup>
+    <Compile Include="../Checks/Intercept/Replay.cs" />
+    <EmbeddedResource Include="../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" LogicalName="Docs.%(Filename)%(Extension)" />
+    <EmbeddedResource Include="$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/**/LICENSE.TXT;$(NuGetPackageRoot)/microsoft.netcore.app.runtime.win-x64/**/THIRD-PARTY-NOTICES.TXT;$(NuGetPackageRoot)/microsoft.windowsdesktop.app.runtime.win-x64/**/LICENSE"
+                      LogicalName="Runtime.%(RecursiveDir)%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>

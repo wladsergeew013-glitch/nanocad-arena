@@ -1,0 +1,248 @@
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+
+namespace CadDustLab;
+
+internal sealed partial class GameWindow : Form
+{
+    private readonly Scene scene = Scene.Load(ArenaDefinition.Port);
+    private readonly Player player;
+    private readonly Combat game;
+    private readonly CameraSmoother camera = new();
+    private readonly Canvas canvas = new();
+    private readonly KeyActions actions = new();
+    private readonly HashSet<Keys> down = new();
+    private readonly Stopwatch clock = Stopwatch.StartNew();
+    private readonly bool verifying;
+    private Frame? frame;
+    private double last, fpsStart, escapeAt;
+    private int frames;
+    private string fps = "— FPS";
+    private bool playing, fire, fireTap, aimTap, jumpTap, showFps, full, fineTimer;
+    private Rectangle windowBounds, oldClip;
+    private FormWindowState windowState;
+    private Point center, oldCursor;
+
+    public GameWindow(bool verify)
+    {
+        verifying = verify;
+        player = new Player(scene);
+        game = new Combat(scene, rounds: true);
+        game.RestartRound(player);
+        Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
+        AutoScaleMode = AutoScaleMode.None;
+        StartPosition = FormStartPosition.CenterScreen;
+        MinimumSize = new Size(640, 400);
+        var area = Screen.FromPoint(Cursor.Position).WorkingArea;
+        int unit = verify ? 80 : Math.Min(90, Math.Min((area.Width - 48) / 16, (area.Height - 96) / 9));
+        ClientSize = new Size(16 * unit, 9 * unit);
+        DoubleBuffered = true;
+        ResizeRedraw = true;
+        canvas.Resize(ClientSize);
+        Render();
+        if (!verify) Application.Idle += OnIdle;
+    }
+
+    private void Render()
+    {
+        frame = scene.Render(game.Time, game.RenderCamera(player), game.Snapshot() with { Paused = !playing });
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        canvas?.Resize(ClientSize);
+        if (!playing) return;
+        if (WindowState == FormWindowState.Minimized) SetPlaying(false);
+        else Recenter();
+    }
+
+    private void ToggleFull()
+    {
+        if (!full)
+        {
+            var screen = Screen.FromControl(this);
+            windowState = WindowState;
+            windowBounds = WindowState == FormWindowState.Normal ? Bounds : RestoreBounds;
+            WindowState = FormWindowState.Normal;
+            FormBorderStyle = FormBorderStyle.None;
+            Bounds = screen.Bounds;
+        }
+        else
+        {
+            FormBorderStyle = FormBorderStyle.Sizable;
+            Bounds = windowBounds;
+            WindowState = windowState;
+        }
+        full = !full;
+        if (playing) Recenter();
+    }
+
+    private void Recenter()
+    {
+        if (verifying) return;
+        Cursor.Clip = RectangleToScreen(ClientRectangle);
+        center = PointToScreen(new Point(ClientSize.Width / 2, ClientSize.Height / 2));
+        Cursor.Position = center;
+    }
+
+    private void SetPlaying(bool active)
+    {
+        if (playing == active) return;
+        playing = active;
+        actions.Clear();
+        down.Clear();
+        fire = fireTap = aimTap = jumpTap = false;
+        player.StopMotion();
+        camera.Reset();
+        if (active)
+        {
+            if (!verifying)
+            {
+                oldCursor = Cursor.Position;
+                oldClip = Cursor.Clip;
+                Cursor.Hide();
+                Recenter();
+                fineTimer = timeBeginPeriod(1) == 0;
+            }
+            fpsStart = last = clock.Elapsed.TotalSeconds;
+            frames = 0;
+            fps = "— FPS";
+        }
+        else if (!verifying)
+        {
+            if (fineTimer) timeEndPeriod(1);
+            fineTimer = false;
+            Cursor.Clip = oldClip == SystemInformation.VirtualScreen ? Rectangle.Empty : oldClip;
+            Cursor.Show();
+            if (ContainsFocus) Cursor.Position = oldCursor;
+        }
+        if (!Disposing && !IsDisposed) Render();
+    }
+
+    protected override void OnDeactivate(EventArgs e)
+    {
+        SetPlaying(false);
+        down.Clear();
+        base.OnDeactivate(e);
+    }
+
+    protected override void OnResizeBegin(EventArgs e)
+    {
+        SetPlaying(false);
+        base.OnResizeBegin(e);
+    }
+
+    protected override bool IsInputKey(Keys keyData) =>
+        (keyData & Keys.KeyCode) == Keys.Tab || base.IsInputKey(keyData);
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        if (e.Alt) { base.OnKeyDown(e); return; }
+        e.SuppressKeyPress = true;
+        if (!down.Add(e.KeyCode)) return;
+        switch (e.KeyCode)
+        {
+            case Keys.F1:
+                SetPlaying(false);
+                using (var help = new Form { Text = Text, StartPosition = FormStartPosition.CenterParent,
+                    ClientSize = new Size(780, 560), ShowInTaskbar = false })
+                {
+                    help.Controls.Add(new RichTextBox { Dock = DockStyle.Fill, ReadOnly = true, DetectUrls = false,
+                        BackColor = Color.FromArgb(16, 28, 43), ForeColor = Color.WhiteSmoke,
+                        BorderStyle = BorderStyle.None, Text = Program.Guide() });
+                    help.ShowDialog(this);
+                }
+                down.Clear();
+                return;
+            case Keys.F2: scene.DetailedLinework = !scene.DetailedLinework; Render(); return;
+            case Keys.F3: showFps = !showFps; Invalidate(); return;
+            case Keys.F11: ToggleFull(); return;
+            case Keys.F6: SetPlaying(!playing); down.Add(Keys.F6); return;
+            case Keys.Escape:
+                if (!game.MenuOpen) { SetPlaying(false); return; }
+                escapeAt = clock.Elapsed.TotalSeconds;
+                break;
+            case Keys.Space: jumpTap = playing; break;
+        }
+        if (playing) actions.Press((int)e.KeyCode, false);
+    }
+
+    protected override void OnKeyUp(KeyEventArgs e) => down.Remove(e.KeyCode);
+    protected override void OnMouseWheel(MouseEventArgs e) { if (playing) actions.Wheel(e.Delta); }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        if (!playing)
+        {
+            if (e.Button == MouseButtons.Left && canvas.OverStart(e.Location)) SetPlaying(true);
+            return;
+        }
+        if (e.Button == MouseButtons.Left) fire = fireTap = true;
+        if (e.Button == MouseButtons.Right) aimTap = true;
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) fire = false; }
+
+    private void TickGame(double dt, int dx, int dy)
+    {
+        if (!playing) return;
+        bool Held(Keys key) => down.Contains(key);
+        int Axis(Keys a, Keys b) => (Held(a) ? 1 : 0) - (Held(b) ? 1 : 0);
+        var input = new GameInput(Axis(Keys.W, Keys.S), Axis(Keys.D, Keys.A), Held(Keys.ShiftKey),
+            dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
+            Held(Keys.ControlKey), Held(Keys.Tab)) { SpaceHeld = Held(Keys.Space) };
+        fireTap = jumpTap = aimTap = false;
+        if (game.Advance(player, input, dt)) camera.Reset();
+        var pose = camera.Follow(game.RenderCamera(player), dt);
+        frame = scene.Render(game.Time, pose, game.Snapshot());
+    }
+
+    // Only draw when the window queue is empty. Yield between frames and stop
+    // waking entirely when paused. MSG includes a private DWORD after its POINT.
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Msg { public nint Window; public uint Id; public nuint WParam; public nint LParam; public uint Time; public Point Point; public uint Extra; }
+    [DllImport("user32.dll", EntryPoint = "PeekMessageW")]
+    private static extern bool PeekMessage(out Msg message, nint hwnd, uint first, uint last, uint remove);
+    [DllImport("winmm.dll")] private static extern uint timeBeginPeriod(uint period);
+    [DllImport("winmm.dll")] private static extern uint timeEndPeriod(uint period);
+
+    private void OnIdle(object? sender, EventArgs e)
+    {
+        while (playing && !PeekMessage(out _, 0, 0, 0, 0))
+        {
+            double now = clock.Elapsed.TotalSeconds;
+            if (now - last < 1d / 120) { Thread.Sleep(1); continue; }
+            if (down.Contains(Keys.Escape) && now - escapeAt >= .65) { SetPlaying(false); return; }
+            var p = Cursor.Position;
+            if (p != center) Cursor.Position = center;
+            TickGame(Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
+            last = now;
+            Refresh();
+            frames++;
+            if (now - fpsStart >= .5)
+            {
+                fps = $"{frames / (now - fpsStart):F0} FPS";
+                frames = 0;
+                fpsStart = now;
+            }
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing && !IsDisposed)
+        {
+            Application.Idle -= OnIdle;
+            SetPlaying(false);
+            canvas.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+}
