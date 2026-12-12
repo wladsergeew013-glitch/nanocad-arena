@@ -104,6 +104,7 @@ public sealed class Scene
             foreach(var list in staticLeaves.Values)for(int i=0;i<list.Count;i++)
             {var p=list[i];list[i]=p with{Marks=DraftGeometry.ClipMarks(drawing[p.FaceId],p.Points,p.Normal!.Value)};}
         }
+        var rooms=Winter.ReadRooms(r);
         faceCapacity=faces.Keys.Max()+1;
         surfaceColors=new int[faceCapacity];
         surfaceArt=new Freight.Layer[faceCapacity][];
@@ -115,7 +116,7 @@ public sealed class Scene
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
             if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
-            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,rooms):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {
@@ -557,7 +558,7 @@ public sealed class Scene
             DrawNode(node[front?1:2]);
         }
         DrawNode(root);
-        if(Arena.Snow&&combat is {Paused:false})
+        if(Arena.Snow&&combat is {Paused:false}&&Trace(eye,eye with{Z=maximum.Z-1})>=.999)
         {
             double elapsed=combat.Time;
             for(int i=0;i<100;i++)

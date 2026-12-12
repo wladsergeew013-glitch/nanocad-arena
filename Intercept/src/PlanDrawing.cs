@@ -43,6 +43,20 @@ public sealed class PlanDrawing
                     Project(new V(1007,2280,0)),Project(new V(721,2280,0))};
                 shapes.Add(new(channel,0x296480));radar.Add(new(channel.Select(ToRadar).ToArray(),0x23506E));
             }
+            if(!obstacle&&arena.Snow)
+                foreach(var room in Winter.ReadRooms(root))
+                {
+                    V P(double x,double y)=>Project(new(x,y,0));
+                    var floor=new[]{P(room.X,room.Y),P(room.Right,room.Y),P(room.Right,room.Top),P(room.X,room.Top)};
+                    shapes.Add(new(floor,0x236260));
+                    radar.Add(new(floor.Select(ToRadar).ToArray(),0x368988));
+                    double y=(room.Y+room.Top)*.5;
+                    foreach(int side in new[]{-1,1})
+                    {
+                        double x=side<0?room.X:room.Right;
+                        strokes.Add(new(new[]{P(x+side*22,y+35),P(x-side*15,y),P(x+side*22,y-35)},false,0x8EFFDA,25));
+                    }
+                }
             if(!obstacle&&root.TryGetProperty("hills",out var hills))
                 foreach(var hill in hills.EnumerateArray())
                 {

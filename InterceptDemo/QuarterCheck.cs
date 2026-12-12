@@ -20,6 +20,50 @@ internal sealed partial class GameWindow
             var shot=new CameraPose(eye,view.Item3,.014);
             frame=scene.Render(2,shot,g with{PlayerEye=eye,PlayerYaw=shot.Yaw,Time=12,Freeze=0,Notice=""});save(view.Item1);
         }
+        using var level=typeof(Scene).Assembly.GetManifestResourceStream(ArenaDefinition.Glacier.SceneResource)!;
+        using var parsed=System.Text.Json.JsonDocument.Parse(level);
+        var rooms=Winter.ReadRooms(parsed.RootElement);
+        Check(rooms.Length==6,"Missing winter interiors");
+        int bays=0;
+        foreach(var room in rooms)
+        {
+            V At(double x,double y)=>new(room.X+x,room.Y+y,64.03);
+            var p=At(-48,160);
+            var path=scene.Navigation.Path(p,At(496,160));
+            Check(path.Any(v=>Math.Abs(v.X-room.X-224)<60&&Math.Abs(v.Y-room.Y-160)<65),"Bot bypass "+p);
+            for(int i=0;i<68;i++)
+            {
+                Check(scene.TryWalk(p,new V(8,0,0),out p)&&Math.Abs(p.Z-64)<.1,"Door blocked "+room);
+            }
+            Check(scene.Trace(At(224,160),At(224,160) with{Z=250})<.99,"Missing roof");
+            foreach(int side in new[]{-1,1})
+            {
+                int clear=0;
+                foreach(int x in new[]{124,324})
+                {
+                    var eye=At(x,160+99*side);
+                    var ray=new V(0,128*side,0);
+                    Check(scene.Trace(eye,eye+ray)>.999&&scene.Trace(eye+ray,eye)>.999,"Window blocked "+eye);
+                    Check(scene.TryStance(eye,true,true,out var low),"Cannot duck "+eye);
+                    bool open=scene.Trace(low,low+ray)>.999;
+                    Check((scene.Trace(low+ray,low)>.999)==open,"Window mismatch");
+                    if(open)clear++;
+                    Check(!scene.CanOccupy(At(x,160+150*side)),"Walk through sill");
+                    bays++;
+                }
+                Check(clear==1,"Broken crouch cover "+room);
+                var post=At(224,160+80*side);
+                Check(scene.Trace(post,post+new V(0,135*side,0))<.999,"Missing pier");
+            }
+        }
+        foreach(var at in new[]{new V(-636,957,30.03),new V(-836,957,30.03),new V(-836,957,64.03),new V(-736,957,64.03)})
+            new Combat(scene,true).TestBay(new Player(scene),at,at.X==-636||at.X==-836&&at.Z>60);
+        foreach(var view in new[]{("inside",new V(-771,1052,64.03),Math.PI+.24),
+            ("entry",new V(-1144,973,64.03),1.2),("cover",new V(-636,947,30.03),Math.PI+.08)})
+        {
+            var shot=new CameraPose(view.Item2,view.Item3,0);
+            frame=scene.Render(10,shot,g with{PlayerEye=shot.Eye,PlayerYaw=shot.Yaw,Time=12,Freeze=0,Notice=""});save(view.Item1);
+        }
         var flags=g.Sectors.ToArray();
         flags[0]=flags[0] with{Owner=1,Lift=.72,Contested=true,Capturing=-1};
         var a=g with{Time=11,Freeze=0,Notice="",Sectors=flags};
@@ -32,7 +76,7 @@ internal sealed partial class GameWindow
         var map=a with{Field=a.Field with{Open=true}};
         frame=scene.Render(11,camera,map);save("glacier-map");
         Directory.CreateDirectory(Path.Combine(folder,"radio"));
-        var result=new List<string>();
+        var result=new List<string>{$"{rooms.Length} halls, {bays} windows, stance, cover, routes, 4 live shots OK"};
         foreach(bool machine in new[]{false,true})
         {
             string code=machine?"kontur":"mira";

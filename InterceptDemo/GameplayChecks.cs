@@ -1,6 +1,15 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
+    internal void TestBay(Player body,V eye,bool expected)
+    {
+        RestartRound(body);
+        Time=8.5;
+        var target=Bots.First(x=>x.Enemy);
+        target.Eye=new V(eye.X,eye.Y-128,64.03);
+        if(!Fire(new CameraPose(eye,Math.PI,0))||(Hits>0)!=expected)
+            throw new InvalidOperationException("Window interaction "+eye);
+    }
     internal void TestSupport(Player body,Action<string> save)
     {
         static void Check(bool ok,string step){if(!ok)throw new InvalidOperationException(step);}

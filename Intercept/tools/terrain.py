@@ -166,7 +166,7 @@ def bake(directory, prefix="port", hills=HILLS):
     write_json(path,data)
     plan_path=directory/f'{prefix}-plan-vectors.json'
     plan=json.loads(plan_path.read_text(encoding="utf-8"))
-    plan["hills"]=[[x,y,rx,ry,h] for cx,cy,rx,ry,h in HILLS
+    plan["hills"]=[[x,y,rx,ry,h] for cx,cy,rx,ry,h in hills
                    for x,y in [(cx,cy),(1728-cx,1344-cy)]]
     write_json(plan_path,plan)
     print(f'{prefix} terrain: {len(cells)} graded cells, {len(faces)} final surfaces')
