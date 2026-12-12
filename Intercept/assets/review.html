@@ -1,0 +1,120 @@
+<!doctype html><html lang="ru"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>Перехват / Запись матча</title>
+<style>
+*{box-sizing:border-box}body{background:#09131e;color:#eef6fa;margin:0;font:15px 'Segoe UI',sans-serif;--amber:#ff9867;--mint:#62efd4;--dim:#a3bacc;--card:#122638}
+main{width:min(1510px,97vw);margin:1vh auto}header,.bar{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+h1{font-size:clamp(23px,2.4vw,36px);margin:0 auto 0 0;letter-spacing:-.03em}h2{font-size:14px;letter-spacing:1.9px;color:var(--dim);margin:0 0 12px}
+small,.small{font-size:13px;color:var(--dim)}.tag{color:var(--mint);letter-spacing:2px;font:bold 13px Consolas;padding-bottom:5px}
+b,output{font:600 16px Consolas}.v{border-left:3px solid var(--mint);padding:4px 16px}.v b{display:block;font-size:23px}
+.layout{display:grid;grid-template-columns:minmax(0,1fr) 315px;gap:12px;margin:17px 0 8px}article,aside,.controls{background:var(--card);border:1px solid #264259;border-radius:9px;padding:14px}
+aside{display:flex;flex-direction:column;min-height:0;min-width:0;contain:size}article{min-width:0}#map{display:block;cursor:crosshair;margin:10px 0;background:#0b1825;border-radius:6px}
+canvas{width:100%;display:block}#map{width:auto;max-width:100%;max-height:max(350px,calc(100vh - 357px));margin:10px auto;aspect-ratio:1350/850}article{display:flex;flex-direction:column;justify-content:space-between;min-height:455px}button,select{background:#243e55;border:1px solid #42627c;border-radius:5px;padding:8px 12px;color:#f5fbff;font:600 14px 'Segoe UI';cursor:pointer}
+button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);color:#071420;min-width:104px}#scrub{flex:1;min-width:130px;accent-color:var(--mint)}#seek{cursor:pointer;margin-bottom:8px}
+#feed{flex:1 1 0;height:0;min-height:158px;overflow:auto;scrollbar-color:#46647c #112434}#feed button{display:block;width:100%;background:#102131;text-align:left;border:0;border-bottom:1px solid #2b4358;font-weight:400;border-radius:0;font-size:13px}
+#feed button:hover{background:#22425b}#feed button.sel{background:#25495d}time{color:var(--mint);font:13px Consolas;margin-right:8px}
+#person{line-height:1.65;min-height:117px;margin:10px 0;border-bottom:1px solid #34516a}#person b{font-size:18px}#subject{width:100%}#state{margin-left:auto;color:#f7d58e}.footer{margin-top:10px}.score{flex:1;min-width:160px;padding:0 6px}
+.score b{display:block;font-size:18px}.score+div.score{text-align:right}#west{color:var(--amber)}#east{color:var(--mint)}#pick{margin-left:auto}
+@media(max-width:980px){.layout{grid-template-columns:1fr}#feed{height:210px}aside{display:grid;contain:none;grid-template-columns:1fr 1fr;gap:10px}#person{grid-column:1}#logtitle,#feed{grid-column:2}#feed{grid-row:2/4}#logtitle{grid-row:1}}
+</style><body><main>
+<div class="tag">ПЕРЕХВАТ　 /　 РАЗБОР МАТЧА</div><header><h1 id="arena">Запись матча</h1>
+<div class="v"><small id="metric">FPS</small><b id="rate">—</b></div><div class="v"><small>Пик кадра</small><b id="peak">—</b></div>
+<div class="v"><small>Кадры &gt; 33 мс</small><b id="late">—</b></div></header>
+<div class="layout"><article>
+<div class="bar"><div id="west" class="score"></div><div id="east" class="score"></div></div>
+<canvas id="map" width="1350" height="850"></canvas><div class="bar small"><span>● Боец　▰ Техника　◇ Энергия　＋ Место гибели</span><span id="state"></span></div>
+</article><aside><h2>НАБЛЮДЕНИЕ</h2><select id="subject"></select><div id="person"></div><h2 id="logtitle">СОБЫТИЯ</h2><div id="feed"></div></aside></div>
+<section class="controls"><canvas id="seek" width="1440" height="52"></canvas><div class="bar">
+<button id="play">▶ Смотреть</button><button id="prev" title="Предыдущий кадр">‹</button><button id="next" title="Следующий кадр">›</button>
+<output id="clock"></output><input type="range" min="0" step="1" value="0" id="scrub" aria-label="Время матча"><select id="speed"><option value=".5">0,5×</option><option selected>1×</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
+<button id="pick">Найти просадку</button></div></section>
+<div class="footer small" id="note">Выбери бойца на карте, чтобы увидеть его маршрут и цель. Пробел для паузы, стрелки для перемотки.</div>
+</main><script>
+const world=/*WORLD*/,frames=[],q=s=>document.getElementById(s),ink='#e8f3ff',dim='#8fa9bd',warm='#ff925e',cold='#52f1cf',gold='#ffd46d';
+let lost=0,pos=0,playing=false,stamp=0,elapsed=0,selected=0,lastEvent=-1,log=[],actorIds=new Set();
+const cv=q('map'),c=cv.getContext('2d'),g=q('seek').getContext('2d'),[lo,hi]=world.bounds,
+ratio=Math.min(1314/(hi[0]-lo[0]),814/(hi[1]-lo[1])),X=x=>675+(x-(lo[0]+hi[0])/2)*ratio,Y=y=>425-(y-(lo[1]+hi[1])/2)*ratio,
+tone=n=>n>0?warm:n<0?cold:'#afbdd0',all=f=>[f.player,...f.bots],
+duration=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0'),
+teams=world.port?['Люди','Машины']:['Атака','Защита'],models=[['','Багги','Танк','Летун'],['','Блик','Сота','Свод']];
+function event(i,text){log.push({i,text})}
+function load(){
+ if(!frames.length){q('state').textContent='Нет данных';return}
+ q('arena').textContent=world.arena+'  /  '+world.host;q('scrub').max=frames.length-1;
+ if(world.host.includes('nanoCAD'))q('metric').textContent='Кадров в CAD / с';
+ let late=0,count=0;
+ for(let i=0;i<frames.length;i++){
+  const f=frames[i],b=frames[i-1];late+=f.late;count+=f.frames;
+  all(f).forEach(a=>actorIds.add(a[0]));
+  if(!b||b.round!=f.round)event(i,'Раунд '+f.round);
+  if(b&&f.team!=b.team)event(i,'Смена команды');
+  if(b&&f.auto!=b.auto)event(i,f.auto?'Управляет штаб':'Ручное управление');
+  for(const s of f.events)event(i,s);
+  if(f.late&&f.slow>=45)event(i,'Кадр '+f.slow+' мс');
+  if(b)for(let k=0;k<2;k++){
+   let u=f.units[k],v=b.units[k];
+   if(u[0]!=v[0])event(i,teams[k]+' · '+(u[0]?models[k][u[0]]+' готов':'Потеря техники'));
+   if(u[5]&&u[5]!=v[5])event(i,models[k][u[0]]+' · '+(u[5]==-1?'Игрок':'Пилот #'+u[5]));
+   if(u[8]!=v[8])event(i,teams[k]+' · Исследование');
+   if(u[9]!=v[9])event(i,teams[k]+' · Генераторы ×'+u[9]);
+  }
+  if(b)f.sites.forEach((s,j)=>{if(s[2]!=b.sites[j][2])event(i,'ABCD'[j]+' · '+(s[2]?teams[s[2]<0?1:0]:'Нейтральна'))});
+  if(b&&f.objective!=b.objective&&f.objective>=0)event(i,'Закладка · '+'AB'[f.objective]);
+  if(f.result&&f.result!==b?.result)event(i,f.result);
+ }
+ if(!count){q('pick').disabled=true;q('pick').textContent='Нет замеров FPS';q('pick').style.opacity='.6'}
+ q('late').textContent=count?late+' / '+count:'—';
+ for(const id of actorIds){let op=new Option(id?'Боец #'+id:'Игрок',id);q('subject').add(op)}
+ for(const e of log){const button=document.createElement('button'),t=document.createElement('time');t.textContent=duration(frames[e.i].t);button.append(t,document.createTextNode(e.text));button.onclick=()=>jump(e.i);q('feed').append(button)}
+ if(lost)q('note').textContent+=' Пропущено срезов при записи — '+lost;
+ q('scrub').oninput=e=>jump(+e.target.value);q('subject').onchange=e=>{selected=+e.target.value;draw()};
+ q('speed').onchange=()=>stamp=performance.now();q('play').onclick=toggle;
+ q('prev').onclick=()=>jump(pos-1);q('next').onclick=()=>jump(pos+1);
+ q('seek').onclick=e=>jump(Math.round(e.offsetX/e.target.clientWidth*(frames.length-1)));
+ q('pick').onclick=()=>jump(frames.reduce((k,f,i)=>f.slow>frames[k].slow?i:k,0));
+ cv.onclick=e=>{let best=32;for(const a of all(frames[pos])){let d=Math.hypot(X(a[2])-1350*e.offsetX/cv.clientWidth,Y(a[3])-850*e.offsetY/cv.clientHeight);if(d<best){best=d;selected=a[0]}}q('subject').value=selected;draw()};
+ document.onkeydown=e=>{if(e.target.tagName=='SELECT')return;if(e.code=='Space'){e.preventDefault();toggle()}if(e.key=='ArrowLeft')jump(pos-4);if(e.key=='ArrowRight')jump(pos+4)};
+ draw();
+}
+function jump(i){playing=false;pos=Math.max(0,Math.min(frames.length-1,i));draw()}
+function toggle(){if(playing){jump(pos);return}if(pos>=frames.length-1)pos=0;playing=true;elapsed=frames[pos].t;stamp=performance.now();draw();requestAnimationFrame(step)}
+function step(now){if(!playing)return;elapsed+=(now-stamp)*Number(q('speed').value);stamp=now;let n=pos;while(n+1<frames.length&&frames[n+1].t<=elapsed)n++;if(n!=pos){pos=n;draw()}if(n==frames.length-1)jump(n);else requestAnimationFrame(step)}
+function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
+function text(x,y,s,color,size=17){c.font='bold '+size+'px Segoe UI';c.fillStyle=color;c.textAlign='center';c.fillText(s,x,y)}
+function draw(){
+ const f=frames[pos],each=all(f);q('scrub').value=pos;q('clock').value=duration(f.t)+' / '+duration(frames.at(-1).t);
+ q('play').textContent=playing?'Ⅱ Пауза':'▶ Смотреть';q('rate').textContent=f.fps||'—';q('peak').textContent=f.slow?f.slow+' мс':'—';
+ q('state').textContent=f.result||(world.port?(f.auto?'Авто':'Вручную')+' · На земле '+f.items:'Раунд '+f.round);
+ c.fillStyle='#0a1826';c.fillRect(0,0,1350,850);c.fillStyle='#182a39';for(let i=0;i<1350;i+=54)c.fillRect(i,0,1,850);for(let i=0;i<850;i+=54)c.fillRect(0,i,1350,1);
+ for(const w of world.walls){c.beginPath();for(const p of w)c.lineTo(X(p[0]),Y(p[1]));c.closePath();c.fillStyle='#2e4355';c.fill();c.strokeStyle='#526e80';c.stroke()}
+ f.nodes.forEach(s=>text(X(s[0]),Y(s[1])+7,s[3]?'◆':'◇',s[2]?tone(s[2]):gold,25));
+ f.sites.forEach((s,k)=>{let x=X(s[0]),y=Y(s[1]);circle(x,y,36,s[4]?'#e4b54e':'#254154');circle(x,y,31,'#09131e');text(x,y+8,'ABCD'[k],tone(s[2]),26);if(s[3])text(x,y+57,s[3]+' HP',ink)});
+ f.units.forEach((u,k)=>{
+  let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);el.innerHTML='<b>'+teams[k]+'　'+squad.filter(a=>a[5]>0||a[9]==6).length+'/'+squad.length+'</b>';
+  el.append(document.createTextNode(world.port?u[6]+' HP　'+f.funds[k]+' ВЛ　'+u[10]+' Э':squad.reduce((n,a)=>n+a[6],0)+' устранений'));
+  if(!u[0])return;let x=X(u[1]),y=Y(u[2]);c.fillStyle=tone(side);c.fillRect(x-19,y-11,38,22);text(x,y+5,u[5]==0?'—':u[5]<0?'Я':u[5],'#09131e');text(x,y-20,models[k][u[0]],tone(side));
+ });
+ let a=each.find(a=>a[0]==selected);q('person').textContent='Ещё не в отряде';
+ if(a){
+  c.beginPath();let previous=null;
+  for(let i=Math.max(0,pos-80);i<=pos;i++){
+   let b=all(frames[i]).find(b=>b[0]==selected);if(!b)continue;
+   if(!previous||Math.hypot(b[2]-previous[2],b[3]-previous[3])>400)c.moveTo(X(b[2]),Y(b[3]));else c.lineTo(X(b[2]),Y(b[3]));previous=b
+  }
+  c.strokeStyle=gold;c.lineWidth=3;c.stroke();c.lineWidth=1;
+  if((a[10]||a[11])&&a[5]){c.setLineDash([6,7]);c.beginPath();c.moveTo(X(a[2]),Y(a[3]));c.lineTo(X(a[10]),Y(a[11]));c.stroke();c.setLineDash([])}
+  let action=a[5]||a[9]==6?['В пути','В бою','Приказ','Охрана','Строит','К технике','Пилот','','Игрок'][a[9]]:'Выбыл';
+  q('person').innerHTML='<b>'+action+(a[14]>=0?' · '+'ABCD'[a[14]]:'')+'</b><br>'+a[5]+' HP　'+a[8]+(world.port?' XP':' КР')+'<br>Устранения '+a[6]+'　Гибели '+a[7]+'<br>Высота '+a[4]+'　Цель '+(a[12]===-1?'Игрок':a[12]?'#'+a[12]:'—');
+ }
+ for(const a of each){
+  const x=X(a[2]),y=Y(a[3]);if(a[0]==selected){circle(x,y,17,gold);circle(x,y,14,'#071522')}
+  if(a[9]==6)continue;if(!a[5]){text(x,y+6,'+',dim);continue}
+  circle(x,y,11,'#08101a');circle(x,y,8,tone(a[1]));if(a[0]===0)circle(x,y,4,'white');else text(x,y-13,a[0],ink,14)
+ }
+ g.fillStyle='#0c1928';g.fillRect(0,0,1440,52);let w=1440/frames.length;
+ frames.forEach((r,i)=>{g.fillStyle=r.late?'#ff7858':r.fps?'#55c8b7':'#394f61';let h=Math.min(50,r.slow||3);g.fillRect(i*w,52-h,Math.max(1,w),h)});
+ g.fillStyle=gold;g.fillRect(1436*pos/Math.max(1,frames.length-1),0,4,52);
+ let e=log.findLastIndex(e=>e.i<=pos);if(e!==lastEvent){let items=q('feed').children;items[lastEvent]?.classList.remove('sel');items[e]?.classList.add('sel');if(items[e])q('feed').scrollTop=items[e].offsetTop-items[0].offsetTop-60;lastEvent=e}
+}
+addEventListener('DOMContentLoaded',load);
+</script>

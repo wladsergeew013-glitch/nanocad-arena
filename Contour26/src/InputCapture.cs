@@ -295,7 +295,7 @@ internal sealed class InputCapture:IDisposable
         return new((keys[0x57]?1:0)-(keys[0x53]?1:0),(keys[0x44]?1:0)-(keys[0x41]?1:0),keys[16],dx,dy,
             keys[1]||sample.FireTap,sample.AimTap,sample.Actions,keys[32]||sample.JumpTap,keys[17],keys[9]){
 #if INTERCEPT
-            UseHeld=keys[0x45],
+            UseHeld=keys[0x45], PointerScale=Math.Max(1620d/Math.Max(1,bounds.Right-bounds.Left),912d/Math.Max(1,bounds.Bottom-bounds.Top)),
 #endif
             SpaceHeld=keys[32]};
     }

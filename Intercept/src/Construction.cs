@@ -13,14 +13,14 @@ public sealed partial class Combat
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
             return false;
         }
-        if(local&&classId==2&&!Dead&&!Driving&&(spot-lastEye).Length<83)builder=0;
+        if(local&&!planning&&classId==2&&!Dead&&!Driving&&(spot-lastEye).Length<83)builder=0;
         else
         {
-            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&b!=approaching&&!b.Pilot&&b.Role==3).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
+            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
             if(bot==null){if(local)Show("Нужен механик на площадке","Mechanic required on site");return false;}
             builder=bot.Id;
         }
-        buildSite=spot;building=0;constructionUntil=Time+35;
+        autoPlant=planning;buildSite=spot;building=0;constructionUntil=Time+35;
         return true;
     }
     private void BuildTick(double dt)
@@ -110,10 +110,11 @@ public sealed partial class Combat
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;
+        if(!Demolition&&ServiceHint(input.Actions?.Contains((int)'E')==true))return;
         if(sector>=0)
         {
             var s=sectors[sector];
-            if(s.Hull>0){hint=Language.Pick("БАШНЯ ","TOWER ")+s.Name+"    "+s.Hull+" HP";return;}
+            if(s.Hull>0)return;
             if(s.Contested||s.Rebuild>Time){hold=0;hint=s.Contested?Language.Pick("ТОЧКА ОСПАРИВАЕТСЯ","CONTESTED"):
                 Language.Pick("ВОССТАНОВЛЕНИЕ ","REBUILD ")+Math.Ceiling(s.Rebuild-Time);return;}
             bool can=TeamCredits>=800&&home.Power>=15;

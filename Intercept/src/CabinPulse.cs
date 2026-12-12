@@ -53,7 +53,7 @@ public sealed partial class Combat
             if(shelterMask!=0)HitCover(point,value);
             AddImpact(new(point,Time,false){Normal=normal});
         }
-        TraceLight(origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF,true);
+        VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
         Cue(heavy?Sound.Pulse:Sound.Arc);
         home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit==2?.59:.31);
     }

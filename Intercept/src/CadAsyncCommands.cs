@@ -254,7 +254,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark)combat.Played+=audio.Play;combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark){combat.Played+=audio.Play;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -290,7 +290,7 @@ internal sealed class Walk:IDisposable
             else if(player is not null)
             {
                 input=new InputCapture(doc.Window.Handle){Diagnostics=diagnostics};requestCapture=false;
-                doc.Editor.WriteMessage($"\nПерехват — {scene.Arena.Name(UiLanguage.Russian)}. F6 или ICGO — играть, Esc или F6 — пауза. H — настройки, B — закупка, M — команда. ICDETAIL — штриховка, ICSTOP — выход.\n");
+                doc.Editor.WriteMessage($"\nПерехват — {scene.Arena.Name(UiLanguage.Russian)}. F6 или ICGO — играть, Esc или F6 — пауза. H — настройки, B — закупка, M — карта, H → 8 — команда. ICDETAIL — штриховка, ICSTOP — выход.\n");
             }
             pulse=new(diagnostics,()=>Tick(null,EventArgs.Empty)){DrivesFrames=posted};
             clock.Start();if(!posted)timer.Start();doc.Editor.UpdateScreen();
@@ -381,6 +381,7 @@ internal sealed class Walk:IDisposable
                     double sent=clock.Elapsed.TotalSeconds;
                     if(lastSubmission>0&&(!benchmark||activeFrames>FrameTrial.Warmup))
                         Sample(submissionIntervals,(sent-lastSubmission)*1000);
+                    if(lastSubmission>0&&!benchmark)combat?.Presented(sent-lastSubmission);
                     lastSubmission=sent;
                     if(activeWallSeconds-fpsAt>=.65){
                         fps=(int)Math.Round((activeFrames-fpsStart)/(activeWallSeconds-fpsAt));
@@ -541,7 +542,7 @@ internal sealed class Walk:IDisposable
         if(disposed)return;disposed=true;
         bool activeDocument=false;
         var failures=BestEffort.Run(
-            ()=>combat?.Disconnect(),()=>audio.Dispose(),()=>pulse?.Dispose(),()=>input?.Dispose(),()=>timer.Stop(),()=>timer.Dispose(),()=>clock.Stop(),()=>worker?.Dispose(),
+            ()=>combat?.EndRecording(),()=>combat?.Disconnect(),()=>audio.Dispose(),()=>pulse?.Dispose(),()=>input?.Dispose(),()=>timer.Stop(),()=>timer.Dispose(),()=>clock.Stop(),()=>worker?.Dispose(),
             ()=>Acad.DocumentManager.DocumentToBeDestroyed-=OnDocumentClosing,()=>Acad.BeginQuit-=OnQuit,
 #if NANOCAD26
             ()=>Acad.DocumentManager.DocumentToBeDeactivated-=OnDocumentClosing,

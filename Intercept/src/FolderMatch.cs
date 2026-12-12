@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-09.room";
+    private const string Marker="Intercept-010.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -199,7 +199,7 @@ public sealed partial class Combat
         }
         if(seat==null||seat.Taken||seat.Pilot||seat.Enemy||!Bots.Contains(seat))
         {
-            seat=Bots.FirstOrDefault(b=>!b.Enemy&&!b.Taken&&!b.Pilot);
+            seat=Bots.FirstOrDefault(b=>!b.Enemy&&!b.Taken&&!b.Pilot&&!EnRoute(b));
             if(seat==null)return;
             peerBody=null;
         }

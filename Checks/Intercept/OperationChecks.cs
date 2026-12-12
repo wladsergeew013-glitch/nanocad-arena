@@ -1,0 +1,147 @@
+using CadDustLab;
+
+internal static class OperationChecks
+{
+    internal static void Run(Scene scene,Action<string,Frame>? save=null)
+    {
+        static void Check(bool success,string label)
+        { if(!success)throw new InvalidOperationException("Operations: "+label); }
+        var p=new Player(scene);
+        var g=new Combat(scene,true);
+        void Keys(params int[] keys)=>g.Advance(p,new GameInput(Actions:keys),.025);
+        void Wait(int ticks){for(int i=0;i<ticks;i++)Keys();}
+        CombatSnapshot State()=>g.Snapshot();
+        Frame Current()=>scene.Render(g.Time,p.Camera,State());
+        g.RestartRound(p);
+        Check(State().Automatic&&State().Money==0&&State().Armor>0,"starting kit");
+        Keys('M');
+        Check(State().Field.Open,"M opens command");
+        save?.Invoke("command",Current());
+        Keys('T','M');
+        Wait(530);
+        var state=State();
+        Check(!state.Automatic&&!state.Field.Open&&state.Economy.Home.Generator==0&&state.Pilot.XP>0,"manual budget, passive XP");
+        Check(state.Economy.Home.PilotId==0&&state.Economy.Home.Travel==0,"no driver, no movement");
+        var node=state.Grid[0].Point;
+        p.Place(scene,node+new V(100,0,0),-Math.PI/2);Keys();
+        save?.Invoke("node",Current());
+        Keys('E');
+        Check(State().Grid[0].Tier==1&&state.Field.Budget-State().Field.Budget==600,"build on foot "+State().Notice);
+        p.Place(scene,Combat.Depot(false)+new V(86,0,64.03),-Math.PI/2);Keys();
+        g.HurtPlayer(42,p);Keys();
+        save?.Invoke("depot",Current());
+        Keys('E');
+        Check(g.Health==100&&g.Armor==state.Armor,"depot replenishes suit");
+        p.Place(scene,Strongholds.Bay(false)+new V(72,0,0),-Math.PI/2);Keys();Keys('E');
+        Check(State().Field.Garage,"open garage from apron");
+        save?.Invoke("garage",Current());
+        Keys('C','B','V');
+        Check(State().Field.Garage,"garage from store");
+        Keys('C');
+        state=State();
+        Keys('H','8','2');
+        var swapped=State();
+        Check(swapped.PlayerTeam==Team.CT&&swapped.Time>=state.Time&&swapped.Round==state.Round&&swapped.Freeze==0&&
+            swapped.Grid[0]==state.Grid[0]&&swapped.Economy.Rival.Mask==state.Economy.Home.Mask&&swapped.Pilot.XP==state.Pilot.XP,
+            "team switch keeps clock, grid, tech, progress");
+        g.HurtPlayer(10000,p);Wait(66);
+        Check(g.Dead&&g.MapOpen,"deployment map");
+        Keys('H','8','1');
+        Check(g.PlayerTeam==Team.T&&g.Dead&&g.MapOpen&&State().Freeze==0,"switch from deployment without free respawn");
+        Console.WriteLine("Map, supply, budget, XP, garage and faction handover passed.");
+        foreach(bool east in new[]{true,false})
+        {
+            g=new Combat(scene,true);g.RestartRound(p);
+            if(east)Keys('H','8','2');
+            if(!east)
+            {
+                for(int i=0;i<840&&State().Economy.Home.Travel<260;i++)Keys();
+                var outpost=State().Economy.Home;
+                Check(outpost.PilotId>0&&outpost.Travel>=260,"HQ assigns allied driver "+outpost);
+            }
+            Keys('M','V','8');
+            var order=State();
+            Check(order.Field.Garage&&order.ProductionGoal==2,"heavy order "+order.Notice);
+            if(east)save?.Invoke("walker-order",Current());
+            Keys('C');
+            bool parked=false;
+            for(int i=0;i<4000;i++)
+            {
+                Keys();
+                if(i%8!=0)continue;
+                var b=State().Economy.Home;
+                if(b.Unit==1&&b.PilotId==0&&(b.Position-Strongholds.Bay(east)).Length<=90)parked=true;
+                if(b.Unit==2)break;
+            }
+            var h=State().Economy.Home;
+            Check(parked&&h.Unit==2&&State().ProductionGoal==0,$"automatic production east={east} parked={parked} {h} {State().Notice}");
+            Console.WriteLine($"Factory east={east}: heavy online at {g.Time:F1}s.");
+        }
+        // Order through the same command screen used by the desktop and CAD clients.
+        foreach(bool east in new[]{false,true})
+        {
+            g=new Combat(scene,true);g.RestartRound(p);
+            if(east)Keys('H','8','2');
+            Keys('M','V','9','C');
+            for(int i=0;i<4200;i++)
+            {
+                if(i%8==0&&State().Economy.Home.Unit==3)break;
+                Keys();
+            }
+            Check(State().Economy.Home.Unit==3,"air production "+State().Economy.Home);
+            Keys('M','V','2');
+            if(!east)save?.Invoke("flight-options",Current());
+            Keys('C');
+            double low=0,high=0;
+            for(int i=0;i<1700;i++)
+            {
+                Keys();
+                if(i%5!=0)continue;
+                var b=State().Economy.Home;
+                if(b.Unit!=3)break;
+                if(b.PilotId<=0)continue;
+                if(low==0&&b.Module==1&&b.Position.Z>=110)
+                {
+                    low=b.Position.Z;
+                    Keys('M','V','4','C');
+                }
+                else if(low>0&&b.Module==3&&b.Position.Z>175)
+                {
+                    high=b.Position.Z;
+                    if(save!=null)
+                    {
+                        var place=b.Position+new V(0,0,62);
+                        var cam=new CameraPose(place+new V(0,-267,39),0,-.14);
+                        save(east?"vault-air":"flyer-air",scene.Render(g.Time,cam,State() with{Field=Orders.Empty,Dead=false,Hidden=true,PlayerEye=cam.Eye,AtBase=false,Notice=""}));
+                    }
+                    break;
+                }
+            }
+            Check(low>0&&high-low>48,$"support to intercept east={east} {low:F1} to {high:F1}, {State().Economy.Home} {State().Notice}");
+            Console.WriteLine($"Pilot east={east}: support Z={low:F1} to interceptor Z={high:F1}.");
+        }
+        if(save==null)return;
+        g=new Combat(scene,true);g.RestartRound(p);Wait(330);
+        var empty=State() with{Hidden=true,AtBase=false,Notice="",Actors=Array.Empty<ActorView>()};
+        var center=new V(827,424,64.03);
+        Frame Capture(CombatSnapshot snapshot,V target,V delta)
+        {
+            var cam=new CameraPose(target+delta,Math.Atan2(-delta.X,-delta.Y),-Math.Asin(delta.Z/delta.Length));
+            return scene.Render(g.Time,cam,snapshot with{PlayerEye=cam.Eye,PlayerYaw=cam.Yaw});
+        }
+        var human=new ActorView(1,center+new V(167,0,0),false,0,0,false){Kit="galil",Heading=3};
+        var fleet=empty.Economy;
+        var tank=fleet.Home with{Unit=2,Position=center,Hull=245,Course=.18,Module=2};
+        var view=empty with{Economy=fleet with{Home=tank},Actors=new[]{human}};
+        save("scale",Capture(view,center+new V(19,0,-12),new V(0,-272,44)));
+        foreach(double age in new[]{.38,4.0})
+        {
+            var wreck=tank with{Unit=0,Hull=0,LostUnit=2,LostCourse=.18,Wreck=center+new V(0,0,-15),Age=age};
+            save(age<1?"blast":"scrap",Capture(empty with{Economy=fleet with{Home=wreck}},center,new V(-110,-239,43)));
+        }
+        var flag=new Sector(0,1,1,false){Hull=284};
+        var frame=Capture(empty with{Sectors=new[]{flag}.Concat(empty.Sectors.Skip(1)).ToArray()},flag.Center,new V(117,-184,40));
+        save("redoubt",frame);
+        Check(frame.Labels.Any(x=>x.Text.Contains("284 / 320")),"post HP on hover");
+    }
+}

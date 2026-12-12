@@ -4,11 +4,12 @@ public sealed partial class Combat
     // Personnel receive their own pay. Neither supplies nor promotions debit a team account.
     private void PayBot(Bot bot,int credits)
     {
-        if(Demolition||bot==seat||bot.Taken)return;
-        bot.Wallet=Math.Min(5000,bot.Wallet+credits);
-        int price=350+275*bot.Rank;
+        if(bot==seat||bot.Taken)return;
+        if(Demolition){bot.Wallet+=credits;return;}
+        bot.Wallet+=credits>=280?35:credits>=200?50:8;
+        int price=100*(1+bot.Rank);
         if(bot.Rank>=3||bot.Wallet<price)return;
-        bot.Wallet-=price;bot.Rank++;
+        bot.Rank++;
         if(bot.Alive){bot.WeaponId=KitFor(bot,BaseFor(bot.IsCt).Mask);Restock(bot);}
     }
     private void Recruit(bool local)
@@ -45,7 +46,7 @@ public sealed partial class Combat
         if(vehicle.Driver is not {} pilot)return;
         var exit=wreck?null:ExitPoint(vehicle.Position,vehicle.Course);
         if(!wreck&&exit==null){Show("Нет свободного выхода","No clear exit");return;}
-        vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
+        vehicle.Returning=false;vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
             pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
@@ -54,44 +55,78 @@ public sealed partial class Combat
         pilot.Eye=exit!.Value;
         pilot.NextShot=Time+.5;pilot.Speed=0;
         if(pilot.Template>0)pilot.WeaponId=KitFor(pilot,home.Mask);
-        waitUntil=Time+2;
+        waitUntil=Time+15;vehicle.Lock=0;vehicle.Seeker=null;
     }
-    private void CancelPickup()
+    private void CancelPickup(Base b)
     {
-        if(approaching!=null)
+        if(b.Pickup is {} bot)
         {
-            approaching.DecideAt=0;approaching.Path.Clear();approaching.Waypoint=0;
-            approaching=null;
+            bot.DecideAt=0;bot.Path.Clear();bot.Waypoint=0;
+            b.Pickup=null;
         }
-        boardingLimit=0;
+        b.PickupLimit=0;b.ReassignAt=Time+6;
+    }
+    private void CrewRequest()
+    {
+        if(home.Driver is {} pilot){ToggleDriver(pilot);return;}
+        if(approaching!=null){ToggleDriver(approaching);return;}
+        if(Driving||home.Unit==0){Show("Нет свободной техники","No free vehicle");return;}
+        var pick=AvailableCrew(home,false);
+        if(pick==null){Show("Нет свободного бойца","No available crew");return;}
+        ToggleDriver(pick);
     }
     private void ToggleDriver(Bot bot)
     {
-        if(approaching==bot){CancelPickup();Cue(Sound.Order);return;}
+        if(approaching==bot){CancelPickup(home);waitUntil=Time+15;Cue(Sound.Order);return;}
         if(home.Driver==bot){LeaveVehicle(home,false);Cue(Sound.Order);return;}
         if(Driving||home.Driver!=null||approaching!=null)
         {Show("Место пилота занято","Driver seat occupied");return;}
-        if(!bot.Alive||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
+        if(!bot.Alive||bot.Enemy||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
         {Show("Нужны свободный боец и техника","Need available unit and vehicle");return;}
-        bot.Goal=home.Position;bot.Avoid.Clear();Plan(bot);
-        if(bot.Path.Count==0){bot.DecideAt=0;Show("Нет пути до машины","No route to vehicle");return;}
-        waitUntil=0;approaching=bot;
-        boardingLimit=Math.Max(freezeEnds,Time)+42;
-        bot.TargetId=0;bot.StuckTime=0;
-        Cue(Sound.Order);Show("Боец идёт к машине    V  Отмена","Approaching vehicle    V  Cancel");
+        if(!SendDriver(home,bot)){Show("Нет пути до машины","No route to vehicle");return;}
+        waitUntil=0;
+        Cue(Sound.Order);Show("Боец идёт к машине    R  Отмена в ангаре","Pilot en route    R  Cancel in garage");
     }
-    private void BoardingTick(double dt)
+    private Bot? AvailableCrew(Base b,bool automatic)
     {
-        if(approaching is not {} bot)return;
-        if(!bot.Alive||bot==seat||bot.Id==builder||Time>=boardingLimit||home.Unit==0)
-        {CancelPickup();Show("Посадка отменена","Boarding cancelled");return;}
-        if((home.Position-bot.Eye).Length<=76&&scene.Trace(bot.Eye,home.Position)>.999)
+        var faction=b==rival;
+        return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&
+            (!automatic||x.Priority==null)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
+    }
+    private bool SendDriver(Base b,Bot bot)
+    {
+        bot.Goal=b.Position;bot.Avoid.Clear();Plan(bot);
+        if(bot.Path.Count==0&&(bot.Eye-b.Position).Length>76){bot.DecideAt=0;return false;}
+        b.Pickup=bot;
+        b.PickupLimit=Math.Max(freezeEnds,Time)+42;
+        bot.TargetId=0;bot.StuckTime=0;
+        return true;
+    }
+    private void CrewTick(Base vehicle,double dt)
+    {
+        if(vehicle.Unit==0||vehicle.AirUntil>Time||vehicle.Driver!=null||vehicle==home&&Driving)return;
+        if(vehicle.Pickup==null)
         {
-            CancelPickup();
-            bot.Pilot=true;bot.Eye=home.Position;bot.Speed=0;home.Driver=bot;
-            bot.Goal=home.Route.LastOrDefault();
-            if((bot.Priority??rally) is {} goal)DriveOrder(bot,goal);
-            Cue(Sound.Shift);Show("Пилот в машине    +12% скорости","Pilot aboard    +12% speed");
+            if(Time<vehicle.ReassignAt||vehicle==home&&(!autoEconomy||waitUntil>Time||(home.Order>0?CanExchange:garageOpen)))return;
+            vehicle.ReassignAt=Time+5;
+            // Keep at least one foot soldier for flags in a small training match.
+            if(Bots.Count(x=>x.Enemy==(vehicle==rival)&&x.Alive&&x!=seat)<2)return;
+            if(AvailableCrew(vehicle,true) is {} crew)SendDriver(vehicle,crew);
+            return;
+        }
+        var bot=vehicle.Pickup;
+        if(!bot.Alive||bot==seat||bot.Id==builder||Time>=vehicle.PickupLimit||bot.Enemy!=(vehicle==rival))
+        {CancelPickup(vehicle);return;}
+        if((vehicle.Position-bot.Eye).Length<=76&&scene.Trace(bot.Eye,vehicle.Position)>.999)
+        {
+            CancelPickup(vehicle);
+            bot.Pilot=true;bot.Eye=vehicle.Position;bot.Speed=0;vehicle.Driver=bot;
+            bot.Goal=vehicle.Route.LastOrDefault();
+            if(vehicle==home)
+            {
+                if((bot.Priority??rally) is {} goal)DriveOrder(bot,goal);
+                Cue(Sound.Shift);
+            }
             return;
         }
         // Follow the same portals as infantry. An unreachable driver remains on foot.
@@ -103,10 +138,10 @@ public sealed partial class Combat
         while(bot.Waypoint<bot.Path.Count&&(bot.Path[bot.Waypoint]-bot.Eye).Length<10)bot.Waypoint++;
         // The pedestrian nav mesh ends at the gate. Continue down the visible
         // access lane under normal hull collision, including the last few metres.
-        bool lane=(home.Position-bot.Eye).Length<220&&scene.Trace(bot.Eye,home.Position)>.999;
+        bool lane=(vehicle.Position-bot.Eye).Length<220&&scene.Trace(bot.Eye,vehicle.Position)>.999;
         if(!lane&&bot.Waypoint>=bot.Path.Count)
-        {CancelPickup();Show("Путь к машине закрыт","Vehicle unreachable");return;}
-        V d=(lane?home.Position:bot.Path[bot.Waypoint])-bot.Eye;
+        {CancelPickup(vehicle);return;}
+        V d=(lane?vehicle.Position:bot.Path[bot.Waypoint])-bot.Eye;
         var flat=new V(d.X,d.Y,0);
         bot.Heading=Math.Atan2(d.X,d.Y);
         var step=flat.Unit*Math.Min(flat.Length,dt*215);
@@ -128,7 +163,7 @@ public sealed partial class Combat
     {
         V target=goal??Strongholds.Approach(Side>0);
         var path=scene.Navigation.Path(home.Position,target);
-        if(path.Count==0)return;
+        if(path.Count==0||home.Returning)return;
         home.Route=path;home.Waypoint=0;driver.Goal=target;
     }
 }

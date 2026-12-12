@@ -6,6 +6,16 @@ internal static class KitArt
         model.MenuSlot switch{1=>0xEC6B3B,2=>0x359D9B,3=>0xB4C4CF,_=>0xCC653E};
     internal static int Signal(WeaponSpec model)=>model.MenuSlot switch
         {1=>0xFFE9A1,2=>0x97FFDE,3=>0xFFB63D,_=>0x50F5FF};
+    // Shared in the shop, world pickups and cached first-person meshes.
+    internal static int Windows(WeaponSpec model)=>model.Shape switch
+    {
+        "shotgun" or "rotor"=>0,"pulse"=>5,"flare" or "vapor" or "acid"=>4,
+        _=>Math.Min(7,model.MenuSlot+2)
+    };
+    internal static int Crown(WeaponSpec model,int paint=0)=>model.Id switch
+    {
+        "vesper"=>0xDCFDF5,"kite"=>Color(model,paint),_=>0xBED1DD
+    };
     // The card and equipped preview use the same local silhouette coordinates.
     internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0)
     {
@@ -76,12 +86,12 @@ internal static class KitArt
             if(w.Shape=="flare"){R(47,-5,29,30,c);R(-55,-25,27,42,c);R(-51,-20,17,31,shadow);}
             else if(w.Shape=="acid"){R(-14,-21,20,25,c);R(11,-21,20,25,c);R(38,1,35,17,c);}
             else for(int i=-1;i<=1;i++)R(24,i*12+6,63,6,c);
-            for(int slot=0;slot<4;slot++)R(-36+slot*12,2,5,14,c);
+            for(int slot=0;slot<Windows(w);slot++)R(-36+slot*12,2,5,14,c);
         }
         else if(w.Shape=="pulse")
         {
             R(-57,-6,122,29,c);R(-69,-10,17,36,light);R(56,-10,18,36,steel);
-            for(int i=0;i<5;i++)R(-38+i*17,-2,8,21,shadow);
+            for(int i=0;i<Windows(w);i++)R(-38+i*17,-2,8,21,shadow);
         }
         else if(w.Category==2)
         {
@@ -92,11 +102,11 @@ internal static class KitArt
             int mag=w.Id=="aug"?-62:compact?-25:shift-10;
             P(steel,(mag,4),(mag+17,4),(mag+22,-21),(mag+6,-21));
             R(mag+5,-22,18,5,c);
-            for(int i=0;i<j+2&&i<7;i++)R(4+7*i,5,4,8,shadow);
+            for(int i=0;i<Windows(w);i++)R(4+7*i,5,4,8,shadow);
             if(w.Shape=="sniper"){R(-48,22,63,8,light);R(4,19,15,14,c);R(-40,16,5,8,steel);}
             if(w.Shape=="machinegun"){R(-21,-20,42,27,c);R(-17,-15,34,17,shadow);R(-22,20,38,5,light);}
-            if(w.Id=="vesper")R(-20,17,53,6,white);
-            if(w.Id=="kite")R(-38,17,58,5,c);
+            if(w.Id=="vesper")R(-20,17,53,6,Crown(w,paint));
+            if(w.Id=="kite")R(-38,17,58,5,Crown(w,paint));
         }
         R(-43,8,14,4,white);
     }

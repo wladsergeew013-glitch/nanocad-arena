@@ -1,0 +1,125 @@
+namespace CadDustLab;
+
+public sealed partial record CombatSnapshot
+{
+    public int[] FacilityHealth {get;init;}=Array.Empty<int>();
+}
+public sealed partial class Combat
+{
+    public static V Depot(bool east)=>Strongholds.Position(east)+new V(east?-97:97,east?-147:147,0);
+    private double stockedAt;
+    private void Supply()
+    {
+        if(Time<stockedAt)return;
+        Health=100;Armor=SuitArmor(suit);reloadEnds=0;
+        foreach(var id in stored.Concat(new[]{primary,secondary}))
+        {
+            if(id.Length==0)continue;
+            var w=Kits[id];magazines[id]=w.Magazine;reserves[w.Rule.Ammo.Id]=w.Rule.Ammo.Limit;
+        }
+        stockedAt=Time+12;Cue(Sound.Buy);Show("Запас, здоровье и щит восстановлены","Resupplied, health and shield restored");
+    }
+    private bool ServiceHint(bool tap)
+    {
+        if(AtGarage&&NearbyBox()<0)
+        {
+            hint=Language.Pick("E   ОТКРЫТЬ ЗАВОД ТЕХНИКИ","E   OPEN VEHICLE FACTORY");return true;
+        }
+        V station=Depot(Side<0)+new V(0,0,44);
+        if((lastEye-station).Length<103&&scene.Trace(lastEye,station)>.999)
+        {
+            hint=Time<stockedAt?Language.Pick("СНАБЖЕНИЕ   /   ","SUPPLY   /   ")+Math.Ceiling(stockedAt-Time)+" s":
+                Language.Pick("E   ЗДОРОВЬЕ   +   ЩИТ   +   БОЕЗАПАС","E   HEALTH   +   SHIELD   +   AMMO");
+            if(tap)Supply();
+            return true;
+        }
+        for(int i=0;i<grid.Length;i++)
+        {
+            var c=grid[i];var distance=(lastEye-c.Point).Length;
+            if(distance>154)continue;
+            if(c.Tier==0&&scene.Trace(lastEye,c.Point)<.999)continue;
+            hint=c.Owner==-Side?Language.Pick("ГЕНЕРАТОР ПРОТИВНИКА","ENEMY GENERATOR"):
+                c.Tier>=3?Language.Pick("ГЕНЕРАТОР III   /   МАКСИМУМ","GENERATOR III   /   MAX"):
+                c.Tier==0&&distance<65?Language.Pick("ОТОЙДИТЕ С ПЛОЩАДКИ ЭНЕРГОУЗЛА","STEP OFF THE ENERGY PAD"):
+                c.Tier==0&&home.Generator>=3?Language.Pick("ЛИМИТ   /   3 ГЕНЕРАТОРА","LIMIT   /   3 GENERATORS"):
+                c.Tier>0&&home.Research<=c.Tier?Language.Pick("НУЖЕН УРОВЕНЬ ТЕХНИКИ ","NEED VEHICLE TIER ")+(c.Tier+1):
+                Time<damagedUntil[8+i]?Language.Pick("УЗЕЛ ВОССТАНАВЛИВАЕТСЯ","NODE REBUILDING"):
+                TeamCredits<600?Language.Pick("ГЕНЕРАТОР   /   НУЖНО 600 ВЛ","GENERATOR   /   NEED 600 INF"):
+                c.Tier>0?Language.Pick("E   УЛУЧШИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   UPGRADE GENERATOR   /   600 INF"):
+                Language.Pick("E   ПОСТРОИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   BUILD GENERATOR   /   600 INF");
+            if(tap&&c.Owner!=-Side)
+            {
+                V old=cursor;cursor=c.Point;BuildGrid(true,true);cursor=old;
+            }
+            return true;
+        }
+        return false;
+    }
+}
+
+internal static partial class WorldArt
+{
+    private static IEnumerable<Patch> DepotArt(V eye,bool east)
+    {
+        var p=Combat.Depot(east);
+        if((eye-p).Length>1360)yield break;
+        var m=new Mesh(eye,-5611);
+        V x=new(east?-1:1,0,0),y=Z.Cross(x);
+        const int carbon=0x172437,steel=0x4C6477,bone=0xDDE4E7,light=0x76FFBD;
+        void Block(V pos,double length,double width,double height,int c)=>m.Part(pos,pos+Z*height,x,length,width,c);
+        Block(p,22,44,7,carbon);Block(p+Z*7,20,39,50,steel);Block(p+Z*57,23,41,5,bone);
+        for(int i=-1;i<=1;i+=2)
+        {
+            var d=p+x*(20*i);
+            Block(d+Z*9,2,34,41,carbon);
+            Block(d+Z*52,2,36,3,light);
+            var cross=d+x*(3*i)+y*16;
+            Block(cross+Z*16,1.3,4,26,light);Block(cross+Z*25,1.4,13,8,light);
+            for(int j=0;j<3;j++)Block(d+x*(3*i)-y*(9+j*9)+Z*18,1.6,3,23,0xFFC26A);
+            Block(p+y*(36*i)+Z*62,2,2,24,steel);
+        }
+        Block(p+Z*84,4,39,5,light);
+        foreach(var part in m.Sorted())yield return part;
+    }
+}
+internal static class InspectHud
+{
+    // Use the rendered eye (including camera smoothing) and the first visible surface.
+    internal static void Draw(Scene scene,CombatSnapshot g,V eye,V ray,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
+    {
+        if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
+        V end=eye+ray*1300;
+        double best=Math.Min(1,scene.Trace(eye,end)+.002);
+        int hp=0,max=1;bool machine=false;string label="";
+        void Pick(double t,int health,int capacity,bool east,string ru,string en)
+        {
+            if(t<0||t>=best||t>=1||health<=0)return;
+            label=g.Language.Pick(ru,en);best=t;hp=health;max=capacity;machine=east;
+        }
+        double Box(V p,double w,double h)=>new ShelterWall(p-new V(w,w,0),p+new V(w,w,h),0).Fraction(eye,end,out _);
+        void Headquarters(BaseView b)
+        {
+            bool e=b.East;
+            Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,e?"СИЛОВОЕ ЯДРО":"ШТАБ",e?"CORE":"HQ");
+            if(b.Tower>0)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
+        }
+        Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
+        foreach(var s in g.Sectors)if(s.Hull>0)
+            Pick(Box(s.Center-new V(0,0,64),43,100),s.Hull,320,s.Owner<0,"РЕДУТ "+s.Name,"POST "+s.Name);
+        foreach(var w in g.Walls)
+        {
+            if(w.Slot>=g.FacilityHealth.Length)continue;
+            int k=w.Slot;
+            int limit=k<4?520+(((g.Improved>>k)&1)*170):k<8?215:160+80*g.Grid[k-8].Tier;
+            Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],limit,w.Side<0,
+                k<4?"БУНКЕР":k<8?"УКРЫТИЕ":"ГЕНЕРАТОР",k<4?"BUNKER":k<8?"COVER":"GENERATOR");
+        }
+        if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
+        foreach(var pod in g.Posts)if(pod.Hull>0)Pick(Box(pod.Position-new V(0,0,64),26,84),pod.Hull,265,false,"КАПСУЛА","POD");
+        if(hp==0)return;
+        int accent=Banner.Color(machine);
+        PortHud.Box(shapes,-192,57,384,52,0x101C2B);PortHud.Box(shapes,-192,57,384d*hp/Math.Max(1,max),5,accent);
+        labels.Add(new(new V(-178,77,90),label,17,accent));
+        labels.Add(new(new V(35,77,90),hp+" / "+max+" HP",16,0xEFF7FF));
+    }
+}

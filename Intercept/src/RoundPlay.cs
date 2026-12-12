@@ -1,6 +1,6 @@
 namespace CadDustLab;
 
-public sealed record DropView(int Id,string Weapon,V Position,double Heading,int Magazine,int Reserve,double PickupAt);
+public sealed record DropView(int Id,string Weapon,V Position,double Heading,int Magazine,int Reserve,double PickupAt){ public double Expires {get;init;}=double.PositiveInfinity; }
 public sealed record BotSkill(string Name,string EnglishName,double Reaction,double Accuracy,double Pause,int Burst,double Sight,double Turn,double Memory,int Damage);
 public enum Team {T,CT}
 
@@ -27,7 +27,7 @@ public sealed partial class Combat
     private double freezeEnds,roundEnds,resultEnds,damageUntil;
     public double FreezeRemaining=>Rounds?Math.Max(0,freezeEnds-Time):0;
     public const double RoundDuration=70,WarmupDuration=8,ResultDuration=4;
-    public const int WinsToFinish=4,StartMoney=4800,MaxMoney=16000;
+    public const int WinsToFinish=4,StartMoney=4800;
     public bool MatchComplete=>Demolition?TWins>=WinsToFinish||CtWins>=WinsToFinish:roundResult!=UiMessage.Empty;
     public double Remaining=>!Demolition?Math.Max(0,(MatchComplete?resultEnds-ResultDuration:Time)-freezeEnds):Rounds?Math.Min(RoundDuration,Math.Max(0,roundEnds-Time)):0;
     public bool CanFight=>!Rounds||(Time>=freezeEnds&&RoundResult.Length==0);
@@ -39,11 +39,53 @@ public sealed partial class Combat
     public void ChangeTeam(Team team,Player player)
     {
         CloseMenu();if(team==PlayerTeam)return;
+        if(Driving||landingPlayer){Show("Сначала завершите высадку или покиньте кабину","Finish deployment or leave the vehicle first");return;}
+        if(MatchComplete){Show("Матч завершён","Match finished");return;}
+        if(RoundNumber==0){PlayerTeam=team;BalanceBots();RestartRound(player);return;}
+        // Faction state outlives its commander. Never reseed the world or refill the
+        // player's inventory when they take over the other side.
+        if(builder==0){builder=-1;buildSite=null;building=0;}
+        ClearOrder();
         PlayerTeam=team;
-        BalanceBots();
-        RestartRound(player,true);
-        var view=Snapshot();
-        Show($"Сторона / {view.TeamTitle(team==Team.CT)}. B — закупка",$"Team / {view.TeamTitle(team==Team.CT)}. B — buy");
+        (home,rival)=(rival,home);
+        (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
+        orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
+        patient=rescuer=selection=0;
+        rally=null;holdRally=airdrop=armored=false;deployIndex=0;
+        cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);
+        workSector=-1;hint="";damageSource=null;damageUntil=0;
+        // Transfer one spare slot, keeping every other bot and its orders in place.
+        // Do not unseat a driver, a builder or a network participant.
+        bool east=Side<0;
+        if(Bots.Count(b=>b.IsCt==east)>Bots.Count(b=>b.IsCt!=east))
+        {
+            var spare=Bots.LastOrDefault(b=>b.IsCt==east&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b!=seat&&
+                !b.Taken&&!pods.Any(d=>d.Id==b.Id));
+            if(spare!=null)
+            {
+                spare.IsCt=!east;spare.Priority=null;spare.Defend=false;
+                spare.Home=scene.GroundNear((east?scene.TerroristSpawns:scene.CounterSpawns)[4]);
+                spare.Eye=spare.Home;spare.Heading=-Side*Math.PI/2;
+                spare.Path.Clear();spare.Avoid.Clear();spare.Waypoint=0;spare.DecideAt=0;
+            }
+        }
+        foreach(var b in Bots)
+        {
+            b.Enemy=b.IsCt!=east;
+            b.TargetId=b.Burst=0;b.LastSeen=0;
+            if(!b.Pilot&&!EnRoute(b)&&b.Id!=builder)b.DecideAt=0;
+        }
+        if(!Dead)
+        {
+            var spawns=east?scene.CounterSpawns:scene.TerroristSpawns;
+            player.Place(scene,spawns[Math.Min(4,spawns.Length-1)],east?scene.Arena.East.SpawnYaw:scene.Arena.West.SpawnYaw);
+            lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
+            Scoped=false;handling.Reset();Sprinting=false;
+            if(FreezeRemaining<=0&&!Demolition)Materialize(lastEye,east,true);
+        }
+        else if(!Demolition){DeathScene.Reset();OpenCommand();}
+        else Observer.Begin(player.Camera,Bots);
+        Show("Команда изменена. Матч продолжается","Team changed. Match in progress");
     }
     private V lastEye;
     private double lastYaw;
@@ -61,6 +103,7 @@ public sealed partial class Combat
     }
     public void RestartRound(Player player,bool manual=false)
     {
+        if(manual&&journal!=null)EndRecording();
         if(manual&&MatchComplete)
         {
             TWins=CtWins=RoundNumber=Kills=Deaths=Shots=Hits=0;
@@ -75,7 +118,12 @@ public sealed partial class Combat
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
             magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
-        if(manual||RoundNumber==0)Money=StartMoney;
+        if(manual||RoundNumber==0)Money=Progression?0:StartMoney;
+        if(Progression&&!survived)
+        {
+            primary="galil";Weapon=Kits[primary];suit=1;licenses=3;Armor=SuitArmor(suit);
+            magazines[primary]=Weapon.Magazine;reserves[Weapon.Rule.Ammo.Id]=70;
+        }
         if(Bots.Count>BotCount)BalanceBots();
         ResetEquipment(manual);
         Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
@@ -92,7 +140,8 @@ public sealed partial class Combat
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
         foreach(var bot in Bots)
         {
-            bot.Wallet=bot.Rank=bot.Template=0;bot.Pilot=false;
+            if(manual||RoundNumber<=1||!Demolition)bot.Wallet=Demolition?StartMoney:0;
+            bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;bot.WeaponId=Demolition?SquadKits[(bot.Id-1)%SquadKits.Length]:KitFor(bot,0);
@@ -101,7 +150,7 @@ public sealed partial class Combat
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
         }
         if(Demolition)Show("A / B   Удерживайте E в зоне", "A / B   Hold E inside a site");
-        else Show("C   Штаб    /    C + 5   Технологии    /    6-9   Набор","C   Command   /   C + 5   Research   /   6-9   Tools");
+        else Show("M   Карта    /    B • V   Техника    /    H   Настройки","M   Map   /   B • V   Vehicles   /   H   Settings");
     }
     private EndEffect playerEnd;
     private static EndEffect FinishEffect(string? shape)=>shape switch
@@ -129,14 +178,14 @@ public sealed partial class Combat
         playerEnd=ending;
         deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         if(Demolition||!Rounds)foreach(string id in new[]{primary,secondary})if(id.Length>0)DropOwned(id,player.Eye,player.Yaw,0);
-        Weapon=Catalog.First(w=>w.Id=="knife");DeathScene.Begin(scene,player,PlayerTeam);Observer.Begin(player.Camera,Bots);
+        Weapon=Catalog.First(w=>w.Id=="knife");DeathScene.Begin(scene,player,PlayerTeam);if(Demolition)Observer.Begin(player.Camera,Bots);
     }
     private void AddDrop(string id,V eye,double yaw,int magazine,int reserve,double delay)
     {
         if(id=="knife")return;
         V ground=scene.DropGround(eye,yaw);
-        if(drops.Count>=80)drops.RemoveAt(0);
-        drops.Add(new(++nextDrop,id,ground,yaw,magazine,reserve,Time+delay));
+        if(drops.Count>=40){ownDropsUnderfoot.Remove(drops[0].Id);drops.RemoveAt(0);}
+        drops.Add(new(++nextDrop,id,ground,yaw,magazine,reserve,Time+delay){Expires=Time+30});
     }
     private void DropOwned(string id,V eye,double yaw,double delay)
     {
@@ -174,7 +223,7 @@ public sealed partial class Combat
         }
         return false;
     }
-    public CameraPose RenderCamera(Player player)=>Driving?chase:Dead?(DeathScene.Active?DeathScene.Camera:Rounds?Observer.Camera:player.Camera):handling.Aim(player.Camera);
+    public CameraPose RenderCamera(Player player)=>Driving?chase:Dead?(DeathScene.Active?DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):handling.Aim(player.Camera);
 }
 
 public enum SpectatorMode {Chase,Free,Plan}

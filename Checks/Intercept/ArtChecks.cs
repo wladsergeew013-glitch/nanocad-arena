@@ -9,7 +9,7 @@ internal static class ArtChecks
         for(int i=0;i<330;i++)g.Advance(p,default,.025);
         var state=g.Snapshot() with {Notice="",Actors=Array.Empty<ActorView>()};
         var profiles=new HashSet<string>();
-        foreach(string name in new[]{"galil","aug","usp","glock","deagle","arc","cyclone","kite","mp5","awp"})
+        foreach(string name in Combat.Catalog.Select(t=>t.Id))
         {
             var w=Combat.Catalog.Single(x=>x.Id==name);
             var eq=state with{Weapon=w,Ammo=w.Magazine,Reserve=0,Hidden=false,Shift=0};

@@ -6,9 +6,11 @@ public static class Strongholds
     public static bool Open(Sector[] sectors,bool east)=>sectors.Length==4&&sectors[Gate(east)].Owner==(east?1:-1);
     public const int Integrity=3200;
     public static V Position(bool east)=>new(east?3188:-1460,672,0);
-    public static V Bay(bool east)=>new(east?3208:-1480,east?879:465,64.03);
+    public static V Bay(bool east)=>new(east?3182:-1454,east?879:465,64.03);
+    internal static double Scale(int unit)=>unit==1?1.68:unit==2?1.96:1.9;
+    internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // Flight line outside the low roof. Ground vehicles start inside the bay.
-    public static V FlightPad(bool east)=>Bay(east)+new V(east?-158:158,0,0);
+    public static V FlightPad(bool east)=>Bay(east)+new V(east?-207:207,0,0);
     public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
     public static V Beacon(bool east)=>Position(east)+new V(0,0,125);
     public static V Defense(bool east)=>Position(east)+new V(0,0,213);

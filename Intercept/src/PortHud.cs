@@ -41,7 +41,7 @@ internal static class PortHud
         Text(-599,216,L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
-        Text(-702,14,L("C  Штаб    C / 5  Технологии    6–9  Набор","C  HQ    C / 5  Research    6–9  Tools"),21,Muted);
+        Text(-702,14,L("M  Карта    V на карте  Техника    6–9  Набор","M  Map    V on map  Factory    6–9  Tools"),21,Muted);
         Text(-702,-27,L("E  Строй у флага или помоги союзнику","Hold E at a flag or near a downed ally"),21,Muted);
         }
         if(game.Bomb.Enabled)
@@ -55,7 +55,7 @@ internal static class PortHud
         Box(shapes,-701,-146,579,75,Mint);
         Text(-675,-119,game.Time < .01 ? L("F6    НАЧАТЬ МАТЧ","F6    START MATCH") :
             L("F6    ПРОДОЛЖИТЬ","F6    RESUME"),29,Panel);
-        Text(-701,-194,L("H  Настройки    B  Магазин    M  Сторона","H  Settings    B  Shop    M  Team"),19,Muted);
+        Text(-701,-194,L("H   Настройки    H / 8   Команда    B   Магазин","H   Settings    H / 8   Team    B   Shop"),19,Muted);
 #if STANDALONE
         Text(-701,-242,L("F1  Помощь   F2  Детали   F3  FPS   F11  Во весь экран","F1  Help   F2  Details   F3  FPS   F11  Full screen"),17,Muted);
 #else
@@ -198,24 +198,11 @@ internal static class PortHud
         }
         if(!game.Dead&&!game.Drive.Active)
         {
-        Rect(-766,-305,304,58,Panel);Rect(-766,-305,6,58,Yellow);
-        Text(-741,-288,game.Network.StartsWith("P2")?L("БОЕЦ 02","PLAYER 02"):$"{game.Money} "+L("КР","CR"),29,Yellow);
-        if(game.Change!=0)Text(-553,-285,game.Change.ToString("+0;-0"),18,game.Change>0?Mint:Coral);
-        Rect(-766,-237,304,42,Panel);
-        if(bomb.Enabled)Text(-744,-224,game.TeamTitle(game.PlayerTeam==Team.CT)+"   /   "+L("ЛИТЕЙНАЯ","FOUNDRY"),17,Mint);
-        else Text(-744,-224,(game.Network.StartsWith("P2")?L("ОТРЯД","SQUAD"):L("C  ШТАБ","C  HQ"))+$"   {game.Field.Budget} "+L("ВЛ","INF")+$"   {home.Power} E",16,Mint);
-        if(!duel&&!game.Network.StartsWith("P2"))
+        if(game.AtBase&&!game.Network.StartsWith("P2"))
         {
-            var f=game.Front;
-            Rect(-766,-188,304,65,Panel);
-            Text(-744,-149,"6-9   "+Combat.ClassName(game.Language,f.ClassId,home.East).ToUpperInvariant(),17);
-            string skill=f.ClassId switch{1=>L("Медпакет","Medkit"),2 when home.East=>L("Мини-завод","Assembly"),3=>L("Граната","Grenade"),_=>L("Снабжение","Ammo crate")};
-            Text(-744,-174,"5   "+skill+(f.Ability>0?$"    {f.Ability:0.0} s":""),16,Muted);
-        }
-        if(!duel&&home.Module==3&&home.Unit>0)
-        {
-            Rect(-766,-115,304,42,Panel);
-            Text(-744,-101,L("ПВО    ","AA    ")+(home.Seeker!=null?L("ПРЕСЛЕДОВАНИЕ","TRACKING"):home.Lock.ToString("0%")),17,Mint);
+            Rect(-766,-305,304,56,Panel);Rect(-766,-305,5,56,Yellow);
+            Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
+            Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
         }
         if(!duel&&game.Pilot.Capacity>1&&!game.Dead)
         {
@@ -272,7 +259,7 @@ internal static class PortHud
             Rect(-160,147,320,49,Panel);Text(-139,165,title,20,Mint);
             if(s.Progress>0)Rect(-160,147,320*s.Progress,6,Mint);
         }
-        if(!bomb.Enabled&&game.Support.Capsule!=null)
+        if(!bomb.Enabled&&game.Dead&&game.Support.Capsule!=null)
         {
             Rect(-766,-118,304,39,Panel);
             Text(-744,-105,L("КАПСУЛА","POD")+$"   {game.Support.Landing:0.0}",18,Yellow);
@@ -282,7 +269,7 @@ internal static class PortHud
             Rect(-298,-221,596,90,Panel);
             if(bomb.Enabled)Text(-274,-165,game.TeamTitle(game.PlayerTeam==Team.CT)+$"   /   A + B   /   {game.Freeze:0.0}",23,Yellow);
             else Text(-274,-165,L($"ЗАВОЕВАНИЕ    /    {game.Freeze:0.0} С",$"CONQUEST    /    {game.Freeze:0.0} S"),24,Yellow);
-            Text(-274,-198,game.Network.StartsWith("P2")?L("P2   Снаряжение отряда","P2   Squad gear"):L("B  Магазин     B + 9  Комплект     H  Настройки","B  Shop     B + 9  Field kit     H  Settings"),18);
+            Text(-274,-198,game.Network.StartsWith("P2")?L("P2   Снаряжение отряда","P2   Squad gear"):L("B   Снаряжение    M   Карта    H   Настройки","B   Gear    M   Map    H   Settings"),18);
             Rect(-298,-221,596*game.Freeze/Combat.WarmupDuration,4,Mint);
         }
         if(game.RoundResult.Length>0)

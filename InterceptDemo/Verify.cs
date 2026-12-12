@@ -36,10 +36,10 @@ internal sealed partial class GameWindow
         Check(!scene.Arena.Demolition,"Return to conquest");
         OnMouseDown(new(MouseButtons.Left, 1, 268, 444, 0));
         Check(playing && !fireTap, "Start button");
-        Step();Save("sidearm");
+        Step();Save("starter");Tap(Keys.D2);Step();Save("sidearm");
         Tap(Keys.B);Step();Save("shop");
         Tap(Keys.D5);Step();Save("heavy");
-        Tap(Keys.D3);Step();Check(game.Weapon.Id=="cyclone","Rotary slot");Save("cyclone");
+        Tap(Keys.D3);Step();Check(game.Weapon.Id!="cyclone"&&game.MenuOpen,"Locked by XP");Save("locked");
         Tap(Keys.F5);Step();Tap(Keys.B);Tap(Keys.D4);Step();Save("rifles");
         Tap(Keys.D4);Step();Check(game.Weapon.Id=="aug"&&game.Installed==0,"Stock ILOS");Save("ilos");
         Tap(Keys.B);Tap(Keys.E);Step();Save("modules");
@@ -51,8 +51,8 @@ internal sealed partial class GameWindow
         Tap(Keys.D1);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
         Tap(Keys.B);Step();Tap(Keys.F5);Step();
         Tap(Keys.B);Tap(Keys.D8);Step();Check(game.Snapshot().Pilot.Open,"Suits");Save("suits");Tap(Keys.B);Step();
-        Tap(Keys.C);Step();Save("command");
-        Tap(Keys.M);Tap(Keys.D3);Step();Check(game.Snapshot().Field.Build==3,"Construction");Save("build");Tap(Keys.M);Step();
+        Tap(Keys.M);Step();Save("command");
+        Tap(Keys.N);Tap(Keys.D3);Step();Check(game.Snapshot().Field.Build==3,"Construction");Save("build");Tap(Keys.M);Step();
         Tap(Keys.R);Tap(Keys.D1);Tap(Keys.G);Tap(Keys.B);Step();Check(game.Snapshot().Field.Direct,"Orders");Save("orders");
         Tap(Keys.X);Tap(Keys.R);Step();
         Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.D4);Step();Save("air");Tap(Keys.D1);Step();Tap(Keys.V);Step();
@@ -61,7 +61,7 @@ internal sealed partial class GameWindow
         Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
         Tap(Keys.C);Step();
         Tap(Keys.B); Tap(Keys.NumPad9); Step();
-        Check(game.Armor == 100 && !game.MenuOpen && game.Money == Combat.StartMoney - Combat.KitPrice, "Quick kit");
+        Check(game.Armor == 100 && !game.MenuOpen && game.Money == 0, "Quick kit");
         Tap(Keys.H); Step();
         Check(game.MenuOpen, "Settings");
         Tap(Keys.Escape); Step();
@@ -69,7 +69,7 @@ internal sealed partial class GameWindow
         Tap(Keys.F2); Check(scene.DetailedLinework, "Linework"); Tap(Keys.F2);
         Tap(Keys.F3); Check(!showFps, "FPS"); Tap(Keys.F3);
         OnKeyDown(new(Keys.Tab)); Step();
-        Check(game.Snapshot().Score, "Scoreboard");
+        Check(game.Snapshot().Score, "Scoreboard");Save("score");
         OnKeyUp(new(Keys.Tab));
         while (game.FreezeRemaining > 0) Step();
         Save("play");
@@ -113,11 +113,17 @@ internal sealed partial class GameWindow
         Step();
         Check(!playing && game.Time == frozen, "Focus loss pauses time");
         Tap(Keys.F6); Tap(Keys.F5); Step();
-        Check(playing && game.FreezeRemaining > 7 && game.Money == Combat.StartMoney, "Resume and restart");
+        Check(playing && game.FreezeRemaining > 7 && game.Money == 0, "Resume and restart");
         // Exercise the real key queue from the normal spawn without moving the test player by hand.
         foreach(bool machine in new[]{false,true})
         {
-            if(machine){Tap(Keys.M);Tap(Keys.D2);Step();}
+            if(machine)
+            {
+                double oldTime=game.Time;
+                Tap(Keys.H);Tap(Keys.D8);Tap(Keys.D2);Step();
+                Check(game.PlayerTeam==Team.CT&&game.Time>=oldTime&&game.FreezeRemaining<=0,"Live faction switch");
+                Tap(Keys.F5);Step();
+            }
             Tap(Keys.F);Step();
             Check(game.Snapshot().Drive.Wait>20,"Hold at factory");
             Save(machine?"east-reserved":"west-reserved");
@@ -140,9 +146,11 @@ internal sealed partial class GameWindow
             Tap(Keys.V);Tap(Keys.R);Step();
             Tap(Keys.F);Step();
             for(int i=0;i<20;i++)Step();
-            Tap(Keys.F);Step();Check(!game.Driving&&!game.Dead,"Dismount");
+            // An obstacle may have already stopped the vehicle before the first F.
+            if(game.Driving){Tap(Keys.F);Step();}
+            Check(!game.Driving&&!game.Dead,$"Dismount {game.Snapshot().Drive} {player.Eye} {game.Snapshot().Notice}");
         }
-        Tap(Keys.M);Tap(Keys.D1);Step();
+        Tap(Keys.H);Tap(Keys.D8);Tap(Keys.D1);Step();
         Check(game.PlayerTeam==Team.T,"Return to human team");
         Tap(Keys.Escape); Check(!playing, "Pause");
         var ms=new List<double>();
@@ -197,7 +205,7 @@ internal sealed partial class GameWindow
             if(i==2)Save("stress");
         }
         ms.Sort();
-        File.WriteAllText(Path.Combine(folder,"performance.txt"),$"1280x720, 15 actors, simulation + projection + GDI to bitmap, 240 frames: median {ms[120]:F2} ms, p95 {ms[228]:F2} ms, max {ms[239]:F2} ms, over 33.3ms {ms.Count(x=>x>33.333)}");
+        File.WriteAllText(Path.Combine(folder,"performance.txt"),$"1280x720, 15 actors, simulation + projection + paint to bitmap, 240 frames: median {ms[120]:F2} ms, p95 {ms[228]:F2} ms, max {ms[239]:F2} ms, over 33.3ms {ms.Count(x=>x>33.333)}");
         VehicleTrips.Run(Scene.Load(ArenaDefinition.Port),(name,shot)=>{frame=shot;Save(name);});
         var hash = Replay.Digest();
         File.WriteAllText(Path.Combine(folder, "replay.txt"), hash);

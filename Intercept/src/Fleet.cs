@@ -1,11 +1,11 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
-        var m=new Mesh(eye,machine?-5010:-5011);
+        var m=new Mesh(eye,machine?-5010:-5011,scale,v);
         V x=new(Math.Cos(course),Math.Sin(course),0),y=Z.Cross(x);
         bool near=(eye-v).Length<640;
         if(type==3)v+=Z*(2.5*Math.Sin(time*2.7));

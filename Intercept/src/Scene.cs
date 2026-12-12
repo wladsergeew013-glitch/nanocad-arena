@@ -393,7 +393,7 @@ public sealed class Scene
             Shop.Draw(tiles,texts,combat);
             return new(tiles,combat.PlayerEye,0,0){Labels=texts,Strokes=new()};
         }
-        if(combat is {Field.Open:true,Paused:false})return CommandScreen.Render(plan.Value,combat);
+        if(combat is {Field.Open:true,Paused:false,Score:false})return CommandScreen.Render(plan.Value,combat);
         if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false})return RenderPlan(combat);
         double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
         var eye=Position(distance);var forward=(Position(Math.Min(RouteLength,distance+110))-Position(Math.Max(0,distance-25))).Unit;
@@ -468,7 +468,12 @@ public sealed class Scene
         if(combat is not null)
         {
             foreach(var p in WorldArt.Field(this,combat,eye,right,up))Insert(root,p,actors);
-            foreach(var drop in combat.Drops)foreach(var p in DroppedWeapons.Draw(drop))Insert(root,p,actors);
+            foreach(var drop in combat.Drops)
+            {
+                var d=drop.Position-eye;
+                if(d.Dot(d)>720*720||d.Dot(forward)<-39||!FallenVisible(drop.Position,eye,right,up,forward,focal))continue;
+                foreach(var p in WorldArt.Loot(drop,eye))Insert(root,p,actors);
+            }
             int downed=0;
             foreach(var a in combat.Actors)if(a.Fall>0&&(a.Eye-eye).Length<440)downed++;
             foreach(var actor in combat.Actors)
@@ -481,7 +486,7 @@ public sealed class Scene
                     continue;
                 }
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
-                int? outline=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):null;
+                int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
                 var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:470);
                 foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled))
                     Insert(root,patch,actors);
@@ -553,6 +558,7 @@ public sealed class Scene
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
                 GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
+                InspectHud.Draw(this,combat,eye,forward,polygons,labels);
             }
             if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden))
             {
@@ -602,7 +608,7 @@ public sealed class Scene
             if(alive)
             {
                 var d=new V(Math.Sin(actor.Heading),Math.Cos(actor.Heading),0);var r=new V(d.Y,-d.X,0);
-                int color=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):DraftGeometry.White;
+                int color=combat.TeamColorOutlines?Banner.Color(actor.IsCt):DraftGeometry.White;
                 shapes.Add(new(new[]{p+d*7,p-d*4+r*4,p-d*4-r*4},color));
                 if(annotated)
                 {

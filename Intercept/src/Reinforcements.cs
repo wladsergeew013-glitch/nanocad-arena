@@ -33,7 +33,7 @@ public sealed partial class Combat
     }
     private void ResetSupport()
     {
-        arrivals.Clear();nextWarpSound=0;crates.Clear();deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
+        stockedAt=0;arrivals.Clear();nextWarpSound=0;crates.Clear();deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
         awaitDeployment=landingPlayer=deployRequested=false;factoryReady=building=0;Array.Clear(toolReady,0,toolReady.Length);builder=-1;buildSite=null;
         pods.Clear();podReady.Clear();posts.Clear();factory=null;factoryHull=patient=rescuer=0;aid=0;
     }
@@ -51,7 +51,7 @@ public sealed partial class Combat
         {Note("Выберите свободную площадку вдали от базы врага","Pick open ground away from the rival base");return;}
         if(!StartFactory(spot,local))return;
         Note(builder==0?"Стойте рядом 5 секунд":"Механик направлен на стройку",builder==0?"Stay for 5 seconds":"Builder dispatched");
-        if(local){CloseMenu();Cue(Sound.Order);}
+        if(local&&!planning){CloseMenu();Cue(Sound.Order);}
     }
     private void HitFactory(double damage)
     {
@@ -136,7 +136,7 @@ public sealed partial class Combat
     {
         arrivals.RemoveAll(w=>Time-w.Start>.84);
         PodTick(player);
-        if(Dead&&awaitDeployment&&Time-deadAt>1.3&&!MenuOpen)
+        if(Dead&&!landingPlayer&&!MatchComplete&&Time-deadAt>1.3&&!MenuOpen)
         {awaitDeployment=false;OpenCommand();}
         if(Dead&&deployRequested)DeployPlayer(player);
         if(Driving){patient=rescuer=0;aid=0;return;}

@@ -1,5 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
+using System.Drawing.Imaging;
+using System.Runtime.InteropServices;
 
 namespace CadDustLab;
 
@@ -13,9 +15,18 @@ internal sealed class Canvas : IDisposable
     private readonly Pen pen = new(Color.Black);
     private readonly StringFormat format = StringFormat.GenericTypographic;
     private float scale, left, top;
+    private Size surface;
+    private Bitmap? layer;
+    private int[] pixels=Array.Empty<int>();
+    private float[] intersections=new float[32];
 
     public void Resize(Size size)
     {
+        if(surface!=size)
+        {
+            layer?.Dispose();layer=null;
+            surface=size;pixels=Array.Empty<int>();
+        }
         float next = Math.Max(.01f, Math.Min(size.Width / 1600f, size.Height / 900f));
         left = (size.Width - 1600 * next) / 2;
         top = (size.Height - 900 * next) / 2;
@@ -48,16 +59,78 @@ internal sealed class Canvas : IDisposable
         g.DrawString(text, font, brush, p.X, p.Y - pixels, format);
     }
 
+    // A single upload replaces thousands of GDI+ calls in the non-antialiased
+    // path. Work on pixel centres with half-open edges so shared boundaries
+    // neither leak the sky nor erase one-pixel seams. Preserve painter order.
+    private void PaintSolid(Graphics g,Frame frame)
+    {
+        int width=surface.Width,height=surface.Height;
+        if(layer==null)
+        {
+            layer=new Bitmap(width,height,PixelFormat.Format32bppPArgb);
+            pixels=new int[width*height];
+        }
+        Array.Fill(pixels,unchecked((int)0xFF0C161D));
+        foreach(var poly in frame.Polygons)
+        {
+            int n=poly.Points.Length;
+            if(n<3)continue;
+            var pts=Project(poly.Points);
+            if(intersections.Length<n)Array.Resize(ref intersections,n);
+            float min=pts[0].Y,max=min;
+            for(int i=1;i<n;i++){min=Math.Min(min,pts[i].Y);max=Math.Max(max,pts[i].Y);}
+            int first=Math.Max(0,(int)MathF.Ceiling(min-.5f));
+            int end=Math.Min(height,(int)MathF.Ceiling(max-.5f));
+            int rgb=unchecked((int)0xFF000000)|poly.Color;
+            for(int y=first;y<end;y++)
+            {
+                float sy=y+.5f;
+                int count=0;
+                var a=pts[n-1];
+                for(int i=0;i<n;i++)
+                {
+                    var b=pts[i];
+                    if((a.Y>sy)!=(b.Y>sy))
+                    {
+                        // Sort by insertion. Most spans have just two crossings.
+                        var u=a.Y<b.Y?a:b;var v=a.Y<b.Y?b:a;
+                        float x=u.X+(sy-u.Y)*(v.X-u.X)/(v.Y-u.Y);
+                        int k=count++;
+                        while(k>0&&intersections[k-1]>x){intersections[k]=intersections[k-1];k--;}
+                        intersections[k]=x;
+                    }
+                    a=b;
+                }
+                for(int i=1;i<count;i+=2)
+                {
+                    int x0=Math.Max(0,(int)MathF.Ceiling(intersections[i-1]-.5f));
+                    int x1=Math.Min(width,(int)MathF.Ceiling(intersections[i]-.5f));
+                    if(x1>x0)pixels.AsSpan(y*width+x0,x1-x0).Fill(rgb);
+                }
+            }
+        }
+        var rect=new Rectangle(0,0,width,height);
+        var data=layer.LockBits(rect,ImageLockMode.WriteOnly,PixelFormat.Format32bppPArgb);
+        try{Marshal.Copy(pixels,0,data.Scan0,pixels.Length);}
+        finally{layer.UnlockBits(data);}
+        g.DrawImageUnscaled(layer,0,0);
+    }
+
     public void Paint(Graphics g, Frame frame, bool detail, string? fps)
     {
         g.Clear(Ink(0x0C161D));
         g.SetClip(new RectangleF(left, top, 1600 * scale, 900 * scale));
-        g.SmoothingMode = detail ? SmoothingMode.AntiAlias : SmoothingMode.None;
-        foreach (var poly in frame.Polygons)
+        if(!detail&&surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000)
+            PaintSolid(g,frame);
+        else
         {
-            if (poly.Points.Length < 3) continue;
-            brush.Color = Ink(poly.Color);
-            g.FillPolygon(brush, Project(poly.Points));
+            g.SmoothingMode = detail ? SmoothingMode.AntiAlias : SmoothingMode.None;
+            foreach (var poly in frame.Polygons)
+            {
+                if (poly.Points.Length < 3) continue;
+                brush.Color = Ink(poly.Color);
+                g.FillPolygon(brush, Project(poly.Points));
+            }
         }
         g.SmoothingMode = SmoothingMode.AntiAlias;
         foreach (var stroke in frame.Strokes)
@@ -90,6 +163,7 @@ internal sealed class Canvas : IDisposable
     public void Dispose()
     {
         ClearFonts();
+        layer?.Dispose();
         pen.Dispose();
         brush.Dispose();
         format.Dispose();

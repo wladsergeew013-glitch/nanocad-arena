@@ -29,7 +29,7 @@ internal sealed partial class GameWindow : Form
         verifying = verify;
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
-        if(!verify)game.Played+=audio.Play;
+        if(!verify){game.Played+=audio.Play;game.RecordMatches("EXE");}
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -168,12 +168,12 @@ internal sealed partial class GameWindow : Form
                 return;
             case Keys.F4:
                 if(playing)return;
-                game.Disconnect();
+                game.EndRecording();game.Disconnect();
                 game.Played-=audio.Play;
                 scene=Scene.Load(scene.Arena.Demolition?ArenaDefinition.Port:ArenaDefinition.Foundry);
                 player=new Player(scene);
                 game=new Combat(scene,rounds:true);
-                if(!verifying)game.Played+=audio.Play;
+                if(!verifying){game.Played+=audio.Play;game.RecordMatches("EXE");}
                 game.RestartRound(player);
                 camera.Reset();
                 Render();
@@ -218,7 +218,8 @@ internal sealed partial class GameWindow : Form
         int Axis(Keys a, Keys b) => (Held(a) ? 1 : 0) - (Held(b) ? 1 : 0);
         var input = new GameInput(Axis(Keys.W, Keys.S), Axis(Keys.D, Keys.A), Held(Keys.ShiftKey),
             dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
-            Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space) };
+            Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space),
+            PointerScale = Math.Max(1600d/Math.Max(1,ClientSize.Width),900d/Math.Max(1,ClientSize.Height)) };
         fireTap = jumpTap = aimTap = false;
         if(driveTiming)input=FrameTrial.Controls(framesMs.Count-1);
         if (game.Advance(player, input, dt)) camera.Reset();
@@ -248,6 +249,7 @@ internal sealed partial class GameWindow : Form
             var p = timing?center:Cursor.Position;
             if (!timing && p != center) Cursor.Position = center;
             if(timing)framesMs.Add((now-last)*1000);
+            game.Presented(now-last);
             TickGame(timing?FrameTrial.Step:Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
             last = now;
             Refresh();
@@ -268,7 +270,7 @@ internal sealed partial class GameWindow : Form
         {
             Application.Idle -= OnIdle;
             SetPlaying(false);
-            game.Disconnect();
+            game.EndRecording();game.Disconnect();
             audio.Dispose();
             canvas.Dispose();
         }

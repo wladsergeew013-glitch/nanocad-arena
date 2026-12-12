@@ -18,6 +18,7 @@ internal sealed partial class GameWindow
         Location=SystemInformation.VirtualScreen.Location;
         ClientSize=new Size(1280,720);
         FrameTrial.Prepare(scene,game,player,drive);
+        if(!drive&&!falls)game.RecordMatches("EXE",Path.Combine(folder,"tapes"));
         Application.Idle+=OnIdle;
         using var watchdog=new System.Windows.Forms.Timer{Interval=30000};
         watchdog.Tick+=(_,_)=>Close();

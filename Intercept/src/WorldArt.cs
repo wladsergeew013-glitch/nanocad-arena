@@ -9,8 +9,16 @@ internal static partial class WorldArt
     {
         private readonly V eye;
         private readonly int id;
-        private readonly List<Patch> surfaces=new(88);
-        public Mesh(V eye,int id){this.eye=eye;this.id=id;}
+        private readonly List<Patch> surfaces=new(64);
+        private readonly double scale;
+        private readonly V pivot;
+        public Mesh(V eye,int id,double scale=1,V pivot=default){this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;}
+        private void Size(ref V a,ref V b,ref double width,ref double depth)
+        {
+            if(scale==1)return;
+            a=pivot+(a-pivot)*scale;b=pivot+(b-pivot)*scale;
+            width*=scale;depth*=scale;
+        }
         public IEnumerable<Patch> Sorted()
         {
             surfaces.Sort((a,b)=>(b.Center-eye).Dot(b.Center-eye).CompareTo((a.Center-eye).Dot(a.Center-eye)));
@@ -23,6 +31,7 @@ internal static partial class WorldArt
 
         public void Round(V a,V b,V across,double width,double depth,int color,double tip=1,bool fine=false)
         {
+            Size(ref a,ref b,ref width,ref depth);
             var axis=(b-a).Unit;
             if(axis.Length<.1)return;
             var y=axis.Cross(across);
@@ -54,6 +63,7 @@ internal static partial class WorldArt
 
         public void Part(V a,V b,V across,double width,double depth,int color,double tip=1)
         {
+            Size(ref a,ref b,ref width,ref depth);
             V axis=(b-a).Unit;
             V y=axis.Cross(across).Unit;
             if(y.Length<.1)y=axis.Cross(Z).Unit;
@@ -278,6 +288,12 @@ internal static partial class WorldArt
 
     public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up)
     {
+        V forward=up.Cross(right);
+        bool Outside(V center,double radius)
+        {
+            var d=center-eye;double z=d.Dot(forward);
+            return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius;
+        }
         if(g.Bomb.Enabled)
         {
             if(g.Bomb.Site>=0)
@@ -295,8 +311,9 @@ internal static partial class WorldArt
         foreach(var part in Cover(g,eye))yield return part;
         foreach(var s in g.Sectors)
         {
+            if(Outside(s.Center,229))continue;
             V root=s.Center-Z*64;
-            int color=s.Lift>0?0xFF8557:s.Lift<0?0x4FF4C5:0x5FAFFF;
+            int color=Banner.Owner(Math.Sign(s.Lift));
             var post=new Mesh(eye,-5100-s.Id);
             if((eye-s.Center).Length<760)
             {
@@ -316,13 +333,7 @@ internal static partial class WorldArt
             post.Part(root,root+Z*145,x,1.8,1.8,0xDCE6ED);
             if(s.Hull>0)
             {
-                post.Round(root+Z*10,root+Z*44,x,21,21,0x354A65,.74);
-                post.Round(root+Z*44,root+Z*51,x,17,17,color);
-                post.Round(root+Z*51,root+Z*71,x,15,15,0x65768B,.77);
-                var head=root+Z*62;
-                V aim=new(Math.Sin(g.Time),Math.Cos(g.Time),0);
-                post.Part(head,head+aim*30,Z,4,4,0x203046);
-                post.Part(head+aim*25,head+aim*31,Z,4.3,4.3,color);
+                Bastion(post,s,root,eye,g.Time);
             }
             foreach(var p in post.Sorted())yield return p;
             V Flag(double u)=>root+y*(u*49)+x*(Math.Sin(g.Time*4-u*6)*u*7)+Z*(71+71*Math.Abs(s.Lift)-3*u);
@@ -464,8 +475,11 @@ internal static partial class WorldArt
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
         {
             if(b.Research==0)continue;
-            int c=b.East?0x49E9C0:0xFF8055;
+            if(!Outside(Combat.Depot(b.East),110))foreach(var part in DepotArt(eye,b.East))yield return part;
+            int c=Banner.Color(b.East);
             V spawn=Strongholds.Position(b.East),plinth=spawn+Z*72;
+            if(!Outside(plinth,275))
+            {
             var m=new Mesh(eye,b.East?-5004:-5003);
             if(b.Integrity<=0)
             {
@@ -526,17 +540,18 @@ internal static partial class WorldArt
                 m.Part(a+Z*46,a+Z*59,x,11,11,0xFFDD78);
             }
             foreach(var p in m.Sorted())yield return p;
+            }
             var bay=Strongholds.Bay(b.East)-Z*64;
-            if((eye-bay).Length<1550)
+            if((eye-bay).Length<1550&&!Outside(bay,208))
             {
                 var hangar=new Mesh(eye,-5210-(b.East?1:0));
                 var f=b.East?x*(-1):x;
-                hangar.Part(bay+Z*93+f*72,bay+Z*101+f*72,x,6,83,c);
+                hangar.Part(bay+Z*139+f*48,bay+Z*147+f*48,x,6,141,c);
                 foreach(int k in new[]{-1,1})
                 {
-                    var p=bay+y*(78*k);
-                    hangar.Part(p+f*69,p+f*69+Z*96,x,9,10,0x213243);
-                    hangar.Part(p+f*79+Z*9,p+f*79+Z*88,x,1.8,3,c);
+                    var p=bay+y*(135*k);
+                    hangar.Part(p+f*47,p+f*47+Z*142,x,9,10,0x213243);
+                    hangar.Part(p+f*57+Z*9,p+f*57+Z*134,x,1.8,3,c);
                     for(int i=0;i<4;i++)
                     {
                         var led=p+f*(93+i*18)-y*(k*23)+Z*.8;
@@ -547,12 +562,11 @@ internal static partial class WorldArt
             }
             if(b.Wreck is {} debris&&(eye-debris).Length<1700)
             {
-                var wreck=new Mesh(eye,-5375);
-                Emit(wreck,debris,b.Age/1.2,0xFF9B42,15);
-                foreach(var part in wreck.Sorted())yield return part;
+                if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris))yield return part;
             }
             if(b.Unit==0||g.Drive.Active&&b.East==g.Economy.Home.East&&g.Drive.Cockpit)continue;
-            var v=b.Position+Z*(b.Unit==3?62:-38);
+            var v=b.Position+Z*Strongholds.HullOffset(b.Unit);
+            if(b.AirTime==0&&Outside(v,195)&&b.Seeker==null)continue;
             if(b.AirTime>0)
             {
                 v+=Z*(205*b.AirTime/3);
@@ -560,7 +574,7 @@ internal static partial class WorldArt
                 for(int i=0;i<4;i++)
                 {
                     var d=(i%2==0?x:y)*(i<2?1:-1);
-                    var p=v+d*55;
+                    var p=v+d*(55*Strongholds.Scale(b.Unit));
                     cradle.Part(p-Z*26,p+Z*24,Z.Cross(d),9,7,0xEB774A);
                     cradle.Round(p-Z*26,p-Z*47,Z.Cross(d),6,6,0x8AE8F0,.16);
                 }
@@ -569,7 +583,12 @@ internal static partial class WorldArt
             if(b.Seeker is {} orbPos)
             {
                 var bolt=new Mesh(eye,-5378);
-                bolt.Round(orbPos-Z*5,orbPos+Z*5,x,6,6,0xACFFFB);
+                var other=b.East==g.Economy.Home.East?g.Economy.Rival:g.Economy.Home;
+                V axis=(other.Position+Z*Strongholds.HullOffset(other.Unit)-orbPos).Unit;
+                V rim=axis.Cross(Math.Abs(axis.Z)>.91?x:Z).Unit;
+                bolt.Round(orbPos-axis*12,orbPos+axis*6,rim,5,5,0xA4C1D4,.76);
+                bolt.Round(orbPos+axis*6,orbPos+axis*13,rim,5,5,0xC4FFF4,.19);
+                bolt.Round(orbPos-axis*12,orbPos-axis*(31+5*Math.Sin(g.Time*40)),rim,4,4,0x54FAFF,.12);
                 foreach(var part in bolt.Sorted())yield return part;
             }
             foreach(var p in VehicleLight(scene,b,v,eye,g))yield return p;
@@ -598,15 +617,28 @@ internal static partial class WorldArt
                 foreach(var part in harm.Sorted())yield return part;
             }
             if((v-eye).Length<3300)
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,b.Module))yield return p;
+                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0?g.Time:0,b.Module,Strongholds.Scale(b.Unit)))yield return p;
         }
         foreach(var trace in g.Trails)
         {
-            double u=Compat.Clamp((g.Time-trace.Time)/.145,0,1);
+            double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
             var line=trace.End-trace.Start;
             V a=trace.Start+line*(.84*u),b=trace.Start+line*Math.Min(1,.38+u);
-            var width=line.Cross(eye-a).Unit*Math.Clamp((a-eye).Length*.002,.14,1.8);
-            yield return new(new[]{a-width,b-width*.4,b+width*.4,a+width},trace.Color,FaceId:-5013);
+            var normal=line.Cross(eye-a).Unit;
+            if(trace.Size>1)
+            {
+                b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);
+                var edge=normal*trace.Size;
+                yield return new(new[]{a-edge*.15,b-edge,b+edge,a+edge*.15},trace.Color,FaceId:-5013);
+                yield return new(new[]{b-right*trace.Size,b+up*trace.Size,b+right*trace.Size,b-up*trace.Size},0xFFF9E0,FaceId:-5013);
+                if(u>.84)
+                {
+                    var r=trace.Size*(1+4*(u-.84)/.16);
+                    yield return new(new[]{b-right*r,b+up*r,b+right*r,b-up*r},trace.Color,FaceId:-5013);
+                }
+            }
+            var width=normal*(trace.Size>1?trace.Size*.37:Math.Clamp((a-eye).Length*.002,.14,1.8));
+            yield return new(new[]{a-width,b-width*.4,b+width*.4,a+width},trace.Size>1?0xFFFAD1:trace.Color,FaceId:-5013);
         }
         if(g.Pulse is {} orb)
         {

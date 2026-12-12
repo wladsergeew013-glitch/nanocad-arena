@@ -22,6 +22,23 @@ public static class Balance
 public sealed partial class Combat
 {
     private bool suitOpen;
+    private bool Progression=>Rounds&&!Demolition;
+    internal static int UnlockXP(string id)=>id switch
+    {
+        "deagle" or "tmp" or "xm1014"=>35,
+        "vesper" or "scout" or "m249" or "arc"=>60,
+        "awp" or "comet" or "aurora"=>100,
+        "kite" or "cyclone" or "moss"=>150,
+        "orion" or "phase"=>210,
+        _=>0
+    };
+    internal static int ModuleXP(int slot)=>slot switch{2=>35,3=>70,4=>70,_=>0};
+    private bool Attained(int amount)
+    {
+        if(xp>=amount)return true;
+        Show($"Для открытия нужно {amount} XP   /   Ещё {amount-xp} XP",$"Unlock at {amount} XP   /   {amount-xp} more XP");
+        return false;
+    }
     private int suit,licenses=1,points,skills,xp;
     private readonly List<string> stored=new(2);
     private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
@@ -30,10 +47,10 @@ public sealed partial class Combat
     private double Mobility=>Demolition?1:(suit==2?.72:suit==1?.9:1)*((skills&1)!=0?1.09:1);
     private void Train(int amount)
     {
-        if(Demolition||skills==7||points+System.Numerics.BitOperations.PopCount((uint)skills)>=3)return;
-        xp+=amount;
-        if(xp<100)return;
-        xp-=100;points++;Cue(Sound.Order);
+        if(!Progression)return;
+        int previous=xp/100;xp+=amount;
+        if(xp/100<=previous||previous>=3)return;
+        points++;Cue(Sound.Order);
         Show("Новый навык   /   B   8","New skill   /   B   8");
     }
     private void SuitAction(int key)
@@ -48,7 +65,7 @@ public sealed partial class Combat
             points--;skills|=bit;Cue(Sound.Buy);return;
         }
         int cost=(licenses&(1<<n))!=0?0:n==1?650:1800;
-        if(cost>0&&!Spend(cost))return;
+        if(cost>0&&!Attained(n==2?100:0))return;
         licenses|=1<<n;
         if(cost>0)Armor=SuitArmor(n);
         else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));

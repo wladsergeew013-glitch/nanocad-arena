@@ -2,7 +2,11 @@ namespace CadDustLab;
 
 [Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake }
-public readonly record struct Trail(V Start,V End,double Time,int Color);
+public readonly record struct Trail(V Start,V End,double Time,int Color)
+{
+    public double Size {get;init;}=1;
+    public double Duration=>Size>4?.285:Size>1?.19:.145;
+}
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
 public readonly record struct Orb(V Position,double Age,bool Burst);
 public sealed partial record CombatSnapshot
@@ -64,7 +68,7 @@ public sealed partial class Combat
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
     public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1);
     public event Action<Sound>? Played;
-    private void Cue(Sound sound){if(SoundOn)Played?.Invoke(sound);}
+    private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
     public static readonly int[] Costs={750,650,450,900,800,1100};
     public static bool Fits(WeaponSpec item,int slot)=>(slot!=6||item.Shape is "rifle" or "smg") && item.Shape!="knife" && (slot!=1 || item.Shape!="sniper");
     private void Upgrade(int slot)
@@ -81,13 +85,15 @@ public sealed partial class Combat
             if(mod==Module.Arc)arcMode=false;
             Cue(Sound.Order);return;
         }
+        if(Progression&&!Attained(ModuleXP(slot-1)))return;
         if(!Spend(Costs[slot-1]))return;
         upgrades[Weapon.Id]=Purchased|mod;
         Show("Модуль установлен","Module installed");
     }
     private void Award(int amount)
     {
-        int added=Math.Min(MaxMoney-Money,amount);
+        if(Progression)return;
+        int added=amount;
         Money+=added;change=added;changeUntil=Time+3.6;
     }
     private void ResetEquipment(bool manual)
@@ -140,8 +146,16 @@ public sealed partial class Combat
     {
         if(events.Count>=4)events.RemoveAt(0);
         events.Add(new(Time,source,victim,east,item));
+        if(reviewHost!=null)JournalEvent($"#{source} → #{victim}  ·  {item}");
         if(east==(PlayerTeam==Team.CT))TeamCredits=Math.Min(5000,TeamCredits+180);
         else enemyCredits=Math.Min(5000,enemyCredits+180);
+    }
+    private void VehicleTrail(Base b,V origin,V end,int color)
+    {
+        bool heavy=b.Unit==2&&b.Module!=1||b.Module==2;
+        if(trails.Count>=24)trails.RemoveAt(0);
+        trails.Add(new(origin,end,Time,color){Size=heavy?6:2.5});
+        if(heavy&&(lastEye-origin).Length<1250)Cue(Sound.Heavy);
     }
     private void TraceLight(V origin,V end,int color,bool remote=false)
     {

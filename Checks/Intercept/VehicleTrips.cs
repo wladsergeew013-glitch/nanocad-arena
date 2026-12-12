@@ -23,16 +23,10 @@ internal static class VehicleTrips
             void Step(GameInput input){bot.Eye=bot.Home;g.Advance(p,input,.025);}
             var bay=Strongholds.Bay(east);
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('C','4','5','7','C');
+            Keys('M','T','4','5','7','C');
             Check(g.Snapshot().Economy.Home.Generator==1,"generator");
-            // Concentrate the opposing bot near the first automatic scout.
-            while(g.Time<35&&g.Snapshot().Economy.Home.Unit!=0)
-            {
-                bot.Eye=g.Snapshot().Economy.Home.Position+new V(52,0,0);
-                g.Advance(p,default,.06);
-            }
-            Check(g.Snapshot().Economy.Home.Unit==0,"vacancy");
-            // Stay out of the enemy autonomous vehicle lane while science accrues.
+            while(g.Time<12)Step(default);
+            Check(g.Snapshot().CanExchange&&g.Snapshot().Economy.Home.Position==bay,"parked for exchange");
             p.Place(scene,bay+new V(0,east?330:-330,0));
             while(g.Time<(tier==2?35:73))
             {
@@ -69,7 +63,12 @@ internal static class VehicleTrips
             {
                 // Return to the clear space over the flight pad before landing.
                 for(int i=0;i<16;i++)Step(new GameInput(Strafe:1));
-                for(int i=0;i<42;i++)Step(new GameInput(Forward:-1));
+                var pad=Strongholds.FlightPad(east);
+                for(int i=0;i<70;i++)
+                {
+                    var dx=(g.Snapshot().Economy.Home.Position.X-pad.X)*(east?-1:1);
+                    Step(new GameInput(Forward:Math.Clamp(-dx/90,-1,1)));
+                }
                 for(int i=0;i<70;i++)Step(new GameInput(Duck:true));
             }
             else for(int i=0;i<30;i++)Step(default);

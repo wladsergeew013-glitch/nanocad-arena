@@ -7,7 +7,7 @@ public sealed record WeaponSpec(string Id,string Name,int Category,int MenuSlot,
     public int Price=>Rule.Price;
 }
 public readonly record struct GameInput(double Forward=0,double Strafe=0,bool Walk=false,double Dx=0,double Dy=0,bool Fire=false,bool Aim=false,int[]? Actions=null,bool Jump=false,bool Duck=false,bool Score=false)
-{public bool UseHeld {get;init;}=false; public bool SpaceHeld {get;init;}=false;}
+{public double PointerScale {get;init;}=1; public bool UseHeld {get;init;}=false; public bool SpaceHeld {get;init;}=false;}
 public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fall,bool Hit)
 {public double Heading {get;init;}public double Speed {get;init;}public bool Fragment {get;init;}
  public string Kit {get;init;}="ak47";
@@ -19,7 +19,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
 }
 public sealed record Impact(V Position,double Time,bool Blood)
 {public V Normal {get;init;}public bool Spark {get;init;}}
-public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="");
+public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="",int Credits=0);
 public sealed partial record CombatSnapshot(double Time,ActorView[] Actors,Impact[] Effects,WeaponSpec Weapon,int Ammo,double Reload,double Recoil,bool Flash,bool HitMarker,int Health,int Armor,int Kills,int Menu,bool Dead,bool Scoped,string Notice,string[] Feed)
 {
  public TerminalState Terminal {get;init;}
@@ -146,7 +146,7 @@ public sealed partial class Combat
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount)
-    {if(Money<amount){Show("Недостаточно денег","Not enough money");return false;}Money-=amount;change=-amount;changeUntil=Time+2;Cue(Sound.Buy);return true;}
+    {if(Progression){Cue(Sound.Buy);return true;}if(Money<amount){Show("Недостаточно денег","Not enough money");return false;}Money-=amount;change=-amount;changeUntil=Time+2;Cue(Sound.Buy);return true;}
     private bool CanBuy=>!Dead&&(!Rounds||RoundResult.Length==0);
     private bool CheckBuy()
     {
@@ -161,12 +161,23 @@ public sealed partial class Combat
         var spec=Catalog.First(w=>w.Id==id).Rule.Ammo;int current=reserves[spec.Id];
         if(current>=spec.Limit){Show("Запас патронов полный","Ammo reserve is full");return false;}
         if(!Spend(spec.Price))return false;
-        int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;Show($"Куплено {amount} патронов за {spec.Price} кр.",$"Bought {amount} rounds for {spec.Price} CR");return true;
+        int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;if(Progression)Show("Запас пополнен","Reserve replenished");else Show($"Куплено {amount} патронов за {spec.Price} кр.",$"Bought {amount} rounds for {spec.Price} CR");return true;
     }
     public const int KitPrice=2700;
     private void BuyKit()
     {
         if(!CheckBuy())return;
+        if(Progression)
+        {
+            if(primary!="galil")
+            {
+                if(stored.Remove("galil")){if(primary!="")stored.Add(primary);}
+                else StowOrDrop(Kits["galil"]);
+                Equip(Kits["galil"],true);
+            }
+            else Equip(Kits["galil"],false);
+            CloseMenu();return;
+        }
         if(primary.Length>0)
         {
             Show("Сначала освободите основной слот","Free your primary slot first");
@@ -183,8 +194,14 @@ public sealed partial class Combat
     }
     public void Handle(int key)
     {
+        if(MapOpen&&key=='H')CloseMenu();
         if(MapOpen){Command(key);return;}
-        if(!Demolition&&key==0x43&&!MenuOpen&&Rounds&&RoundResult.Length==0){OpenCommand();return;}
+        if(!Demolition&&Rounds&&RoundResult.Length==0)
+        {
+            if((key=='M'||key=='C')&&!MenuOpen){OpenCommand();return;}
+            if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
+            if(key=='E'&&!MenuOpen&&!Dead&&!Driving&&AtGarage&&NearbyBox()<0){OpenCommand();garageOpen=true;return;}
+        }
         if(Menu==SettingsMenu&&key=='7'){SoundOn=!SoundOn;Cue(Sound.Buy);return;}
         if(Menu==SensitivityMenu){HandleSettings(key);return;}
         if(key==KeyActions.LanguageKey){modulesOpen=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
@@ -199,10 +216,11 @@ public sealed partial class Combat
             }
             return;
         }
-        if(key==0x4d){modulesOpen=false;Menu=Menu==7?-1:7;Scoped=false;return;}
+        if(Menu==SettingsMenu&&key=='8'){Menu=7;Scoped=false;return;}
         if(Menu==7)
         {
-            if(key==27||key==0x30){CloseMenu();return;}
+            if(key==27||key==0x30){Menu=SettingsMenu;return;}
+            if(key=='H'){CloseMenu();return;}
             if(key is 0x31 or 0x32){requestedTeam=key==0x31?Team.T:Team.CT;CloseMenu();}
             return;
         }
@@ -274,6 +292,7 @@ public sealed partial class Combat
         if(!Demolition&&gate>=0&&!Tech.Has(home.Mask,gate))
         {Show($"Сначала исследуйте модель   C / 5 / {gate+1}",$"Research this model first   C / 5 / {gate+1}");return false;}
         if(Owns(weapon.Id)){Show("Это оружие уже есть","You already own this weapon");return false;}
+        if(Progression&&!Attained(UnlockXP(weapon.Id)))return false;
         if(!Spend(weapon.Price))return false;
         StowOrDrop(weapon);
         Equip(weapon,true);return true;
@@ -281,9 +300,10 @@ public sealed partial class Combat
     private void Equip(WeaponSpec weapon,bool buy)
     {
         arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+.12;
-        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;Show($"Куплено: {weapon.Name} за {weapon.Price} кр.",$"Bought {weapon.Name} for {weapon.Price} CR");}
+        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;if(Progression){var pool=weapon.Rule.Ammo;reserves[pool.Id]=Math.Max(reserves[pool.Id],Math.Min(pool.Limit,weapon.Magazine*2));Show("Выбрано   "+weapon.Name,"Equipped   "+weapon.Name);}
+            else Show($"Куплено: {weapon.Name} за {weapon.Price} кр.",$"Bought {weapon.Name} for {weapon.Price} CR");}
     }
-    private void Show(string russian,string english){notice=new(russian,english);noticeUntil=Time+3;}
+    private void Show(string russian,string english){if(planning)return;notice=new(russian,english);noticeUntil=Time+3;}
     public void Reload()
     {
         if(Dead||reloadEnds>Time||Ammo==Weapon.Magazine||Weapon.Shape=="knife")return;
@@ -296,20 +316,21 @@ public sealed partial class Combat
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
-        bool inMenu=MenuOpen,wasDriving=Driving;
+        bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen;
         if(MapOpen)MovePointer(input,dt);
         if(input.Actions is not null)foreach(int key in input.Actions)
         {
             if(!MenuOpen&&key=='F')BoardOrExit(player);
             else if(!MenuOpen&&!Driving&&!Dead&&key=='4')ThrowOrb(player);
             else Handle(key);
+            if(MenuOpen)inMenu=true;
         }
-        if(MapOpen&&input.Fire&&!mouseHeld&&inMenu)MapClick();
+        if(MapOpen&&input.Fire&&!mouseHeld&&hadMapInput)MapClick();
         mouseHeld=input.Fire;
         if(requestedBotCount is { } count){requestedBotCount=null;SetBotCount(count,player);return;}
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         if(reloadEnds>0&&Time>=reloadEnds){int amount=Math.Min(Weapon.Magazine-Ammo,Reserve);magazines[Weapon.Id]+=amount;reserves[Weapon.Rule.Ammo.Id]-=amount;reloadEnds=0;}
-        Interact(input,dt);
+        if(!inMenu)Interact(input,dt);else {hold=0;hint="";}
         if(Driving)
         {
             if(MenuOpen||inMenu||!wasDriving||choosingLanguage)driveSpeed=0;
@@ -318,7 +339,7 @@ public sealed partial class Combat
         else if(Dead)
         {
             DeathScene.Step(scene,dt);
-            if(Rounds){if(!choosingLanguage&&!MenuOpen&&!inMenu&&
+            if(Rounds){if(Demolition&&!choosingLanguage&&!MenuOpen&&!inMenu&&
                 (Observer.Step(scene,Bots,player,dt,input,!DeathScene.Active)||input.Actions?.Contains((int)'E')==true))
                 TakeOver(player);}
             else if(Time-deadAt>3){Health=100;Armor=0;handling.Reset();DeathScene.Reset();player.Reset(scene);primary="";secondary="glock";Weapon=Catalog[0];foreach(var key in reserves.Keys.ToArray())reserves[key]=0;reserves["9mm"]=40;magazines["glock"]=20;reloadEnds=0;nextShot=Time+.5;Show("Вы вернулись. B / И — покупка","You respawned. B — buy");}
@@ -328,7 +349,11 @@ public sealed partial class Combat
             if(input.Aim)ToggleScope();
             if(input.Fire&&CanFight&&!WeaponHidden)Fire(player.Camera);
         }
-        effects.RemoveAll(e=>Time-e.Time>(e.Blood?.6:2));events.RemoveAll(e=>Time-e.Time>5);trails.RemoveAll(t=>Time-t.Time>.145);
+        while(drops.Count>0&&drops[0].Expires<=Time)
+        {
+            ownDropsUnderfoot.Remove(drops[0].Id);drops.RemoveAt(0);
+        }
+        effects.RemoveAll(e=>Time-e.Time>(e.Blood?.6:2));events.RemoveAll(e=>Time-e.Time>5);trails.RemoveAll(t=>Time-t.Time>t.Duration);
         PeerTick(dt);
         aiAccumulator+=dt;
         bool think=aiAccumulator>=.05;
@@ -340,6 +365,7 @@ public sealed partial class Combat
             UpdateBots(player,dt,think);
         }
         if(Rounds)UpdateRound(player,dt,input.UseHeld&&!input.Fire&&!MenuOpen);
+        if(reviewHost!=null&&(!MatchComplete||journal!=null)){SampleReview();if(MatchComplete)EndRecording();}
     }
     public bool Fire(CameraPose camera)
     {
@@ -462,7 +488,7 @@ public sealed partial class Combat
         bot.DroppedPackage=nextDrop;
         if(player)
         {
-            Kills++;Train(35);Award(Installed.HasFlag(Module.Bounty)?900:550);
+            Kills++;Train(Installed.HasFlag(Module.Bounty)?50:35);Award(Installed.HasFlag(Module.Bounty)?900:550);
             if(Installed.HasFlag(Module.Medic)||(skills&2)!=0)Health=Math.Min(100,Health+(Installed.HasFlag(Module.Medic)?15:0)+((skills&2)!=0?10:0));
             if(Installed.HasFlag(Module.Recycle)&&Weapon.Shape!="knife")
                 reserves[Weapon.Rule.Ammo.Id]=Math.Min(Weapon.Rule.Ammo.Limit,Reserve+Weapon.Magazine);
@@ -482,7 +508,7 @@ public sealed partial class Combat
     {
         foreach(var bot in Bots)
         {
-            if(bot==seat||bot==approaching)continue;
+            if(bot==seat||EnRoute(bot))continue;
             bot.Speed=0;
             if(!bot.Alive)
             {
@@ -662,16 +688,17 @@ public sealed partial class Combat
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
         ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
-        Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
+        FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
         Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
+        Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Weapon.Name)}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(home.Unit,Side<0,Language):Kits[b.WeaponId].Name))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Weapon.Name,Progression?xp:Money)}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(BaseFor(b.IsCt).Unit,b.IsCt,Language):Kits[b.WeaponId].Name,b.Wallet))).ToArray()
     };
 }

@@ -26,7 +26,7 @@ public sealed partial class Combat
             if(Side>0)
             {
                 for(int i=0;i<4;i++)if(SafeSector(i,false))available|=1<<(i+1);
-                if(Ready(0)<=Time&&Money>=Fare&&Intel(cursor)&&!BlockedLanding(cursor)&&(!armored||home.Power>=GuardPower&&TeamCredits>=GuardFee))available|=32;
+                if(Ready(0)<=Time&&TeamCredits>=Fare&&Intel(cursor)&&!BlockedLanding(cursor)&&(!armored||home.Power>=GuardPower&&TeamCredits>=GuardFee+Fare))available|=32;
             }
             else if(factory is {} p&&!Threat(p,true,190))available|=32;
         }
@@ -40,12 +40,15 @@ public sealed partial class Combat
     }
     private void MovePointer(GameInput input,double dt)
     {
-        pointer=new(Math.Clamp(pointer.X+input.Dx*1.65+input.Strafe*dt*450,-775,775),
-            Math.Clamp(pointer.Y-input.Dy*1.65+input.Forward*dt*450,-420,420),0);
+        double scale=input.PointerScale>0?input.PointerScale:1;
+        pointer=new(Math.Clamp(pointer.X+input.Dx*scale+input.Strafe*dt*450,-775,775),
+            Math.Clamp(pointer.Y-input.Dy*scale+input.Forward*dt*450,-420,420),0);
         if(!treeOpen&&!garageOpen&&CommandScreen.OnMap(pointer))cursor=CommandScreen.WorldPoint(pointer);
     }
     private void MapClick()
     {
+        if(!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
+        if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
         if(buildMode>0)
         {
             if(CommandScreen.OnMap(pointer))BuildAtMark();
@@ -56,10 +59,8 @@ public sealed partial class Combat
         if(direct){DispatchClick();return;}
         if(garageOpen)
         {
-            if(Math.Abs(pointer.X)<750&&pointer.Y<=-278&&pointer.Y>=-357)
-            {FitVehicle(Math.Clamp((int)((pointer.X+750)/375),0,3));return;}
-            if(Math.Abs(pointer.X)<750&&Math.Abs(pointer.Y)<270)
-                Command('7'+Math.Clamp((int)((pointer.X+750)/500),0,2));
+            int action=Hangar.Action(pointer);
+            if(action!=0)Command(action);
             return;
         }
         if(treeOpen)
@@ -70,7 +71,12 @@ public sealed partial class Combat
         }
         if(CommandScreen.OnMap(pointer))
         {
-            if(!Dead){Command('2');return;}
+            if(!Dead)
+            {
+                if((cursor-Strongholds.Bay(Side<0)).Length<110){Command('V');return;}
+                foreach(var c in grid)if((cursor-c.Point).Length<90){Command('G');return;}
+                Command('2');return;
+            }
             deployIndex=5;
             if((Strongholds.Position(Side<0)-cursor).Length<162)deployIndex=0;
             if(Side>0)for(int i=0;i<4;i++)if(sectors[i].Contains(cursor))deployIndex=i+1;
@@ -88,6 +94,7 @@ public sealed partial class Combat
         {
             int row=(int)Math.Floor((225-pointer.Y)/64);
             if(row>=0&&row<=6)Command('3'+row);
+            else if(pointer.Y<=-288)Command(pointer.X<395?'V':'X');
             else if(pointer.Y<=-230)Command('0');
         }
     }
@@ -110,7 +117,7 @@ public sealed partial class Combat
     }
     private void DeployKey(int key)
     {
-        if(key==27||key=='C'){CloseMenu();return;}
+        if(key==27||key=='C'){OpenCommand();return;}
         if(key>='6'&&key<='9'){SelectClass(key-'6');return;}
         if(key>='1'&&key<='5'){deployIndex=key-'0';return;}
         if(key=='0'){deployIndex=0;return;}

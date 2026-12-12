@@ -1,0 +1,119 @@
+using System.Collections.Concurrent;
+using System.IO;
+using System.Text;
+using System.Text.Json;
+
+namespace CadDustLab;
+
+// The simulation hands immutable, quantised samples to a bounded queue. No
+// file access or serialisation on the nanoCAD editor / WinForms thread.
+internal sealed class MatchJournal : IDisposable
+{
+    private readonly BlockingCollection<object> rows=new(64);
+    private readonly Task writer;
+    private volatile bool failed;
+    private int skipped;
+    internal bool Failed=>failed;
+    internal MatchJournal(string folder,string host,ArenaDefinition arena)
+    {
+        writer=Task.Run(()=>Write(folder,host,arena));
+    }
+    private void Write(string folder,string host,ArenaDefinition arena)
+    {
+        try
+        {
+            Directory.CreateDirectory(folder);
+            var id=DateTime.Now.ToString("yyyyMMdd-HHmmss-fff")+"-"+Guid.NewGuid().ToString("N")[..6];
+            using var file=new FileStream(Path.Combine(folder,id+".html"),FileMode.CreateNew,FileAccess.Write,FileShare.Read);
+            using var output=new StreamWriter(file,new UTF8Encoding(false));
+            var assembly=typeof(Scene).Assembly;
+            using var template=new StreamReader(assembly.GetManifestResourceStream("Intercept.review.html")!);
+            using var map=assembly.GetManifestResourceStream(arena.PlanResource)!;
+            using var plan=JsonDocument.Parse(map);
+            var root=plan.RootElement;
+            var world=new{host,arena=arena.Name(UiLanguage.Russian),port=!arena.Demolition,bounds=root.GetProperty("bounds"),
+                walls=root.GetProperty("walls").EnumerateArray().Where(a=>a.GetProperty("depth").GetInt32()==0).Select(a=>a.GetProperty("points")).ToArray()};
+            output.WriteLine(template.ReadToEnd().Replace("/*WORLD*/",JsonSerializer.Serialize(world)));
+            int count=0;
+            foreach(var row in rows.GetConsumingEnumerable())
+            {
+                output.WriteLine("<script>frames.push("+JsonSerializer.Serialize(row)+")</script>");
+                if(++count%4==0)output.Flush();
+            }
+            output.WriteLine("<script>lost="+skipped+"</script></body></html>");
+        }
+        catch(Exception){failed=true;} // Optional telemetry cannot bring down the editor.
+    }
+    internal void Push(object row)
+    {
+        if(!failed&&!rows.TryAdd(row))skipped++;
+    }
+    public void Dispose()
+    {
+        rows.CompleteAdding();
+        writer.Wait(600);
+    }
+}
+public sealed partial class Combat
+{
+    private MatchJournal? journal;
+    private string? reviewHost,reviewFolder;
+    private double nextReview,startReview,frameTotal,slowest;
+    private int frames,lateFrames;
+    private readonly List<string> reportEvents=new(12);
+
+    public void RecordMatches(string host,string? folder=null)
+    {
+        reviewHost=host;reviewFolder=folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Intercept","Replays");
+    }
+    public void EndRecording()
+    {
+        if(journal!=null)
+        {
+            SampleReview(force:true);
+            journal.Dispose();journal=null;
+        }
+        reportEvents.Clear();
+        frames=lateFrames=0;slowest=frameTotal=0;
+    }
+    public void Presented(double seconds)
+    {
+        if(reviewHost==null||IsGuest||seconds<=0||!double.IsFinite(seconds))return;
+        frameTotal+=seconds;slowest=Math.Max(slowest,seconds);
+        if(seconds>.033334)lateFrames++;
+        frames++;
+    }
+    private void JournalEvent(string text)
+    {
+        if(reviewHost!=null&&reportEvents.Count<32)reportEvents.Add(text);
+    }
+    private void SampleReview(bool force=false)
+    {
+        if(reviewHost==null||IsGuest||journal?.Failed==true)return;
+        if(journal==null)
+        {
+            startReview=Time;nextReview=Time;
+            journal=new MatchJournal(reviewFolder!,reviewHost,scene.Arena);
+        }
+        if(!force&&Time<nextReview)return;
+        nextReview=Time+.25;
+        static int Q(double n)=>(int)Math.Round(n);
+        static int[] Unit(Base b,bool local,bool driving)=>new[]{b.Unit,Q(b.Position.X),Q(b.Position.Y),Q(b.Position.Z),b.Hull,
+            local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module};
+        int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
+            b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
+            Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template};
+        var row=new{
+            t=Math.Round(Time-startReview,3),round=RoundNumber,team=Side,auto=autoEconomy,
+            fps=frames>0?Q(frames/frameTotal):0,slow=Q(slowest*1000),late=lateFrames,frames,
+            player=new[]{0,Side,Q(lastEye.X),Q(lastEye.Y),Q(lastEye.Z),Health,Kills,Deaths,Demolition?Money:xp,Driving?6:8,0,0,0,0,-1,0,0},
+            bots=Bots.Select(Actor).ToArray(),
+            units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},
+            funds=Side>0?new[]{TeamCredits,enemyCredits}:new[]{enemyCredits,TeamCredits},
+            sites=Demolition?Array.Empty<int[]>():sectors.Select(s=>new[]{Q(s.Center.X),Q(s.Center.Y),s.Owner,s.Hull,s.Contested?1:0}).ToArray(),
+            nodes=Demolition?Array.Empty<int[]>():grid.Select(x=>new[]{Q(x.Point.X),Q(x.Point.Y),x.Owner,x.Tier}).ToArray(),
+            objective=Demolition?BombView().Site:-1,items=drops.Count,events=reportEvents.ToArray(),result=RoundResult
+        };
+        journal.Push(row);reportEvents.Clear();frames=lateFrames=0;frameTotal=slowest=0;
+    }
+}

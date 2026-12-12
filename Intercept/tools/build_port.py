@@ -23,10 +23,10 @@ half = [
     # The two objective plinths also block movement and line of sight.
     obstacle(-1522, 610, -1398, 734, 72, 'stronghold'),
     # Open vehicle works. The static walls belong to the same BSP as the terrain.
-    obstacle(-1556, 379, -1542, 551, 102, 'slate'),
-    obstacle(-1542, 379, -1409, 395, 102, 'hangar'),
-    obstacle(-1542, 535, -1409, 551, 102, 'hangar'),
-    Box((-1558, 378, 102), (-1402, 552, 117), 'canopy'),
+    obstacle(-1632, 322, -1616, 608, 148, 'slate'),
+    obstacle(-1616, 322, -1409, 338, 148, 'hangar'),
+    obstacle(-1616, 592, -1409, 608, 148, 'hangar'),
+    Box((-1633, 321, 148), (-1402, 609, 164), 'canopy'),
     # Split departure lanes, a solar farm and an elevated loading dock.
     obstacle(-1095, 308, -1000, 476, 126, 'frost'),
     obstacle(-1022, 834, -905, 1002, 132, 'hangar'),

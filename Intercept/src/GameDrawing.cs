@@ -80,8 +80,8 @@ public static class GameDrawing
             Table(-520,-60,1040,350);Text(-490,245,Pick("ВЫБОР КОМАНДЫ","CHOOSE TEAM"),28);Line(-520,220,520,220);
             Text(-490,165,"1  "+game.TeamTitle(false)+(game.PlayerTeam==Team.T?selected:""),24,0xFF956F);
             Text(-490,112,"2  "+game.TeamTitle(true)+(game.PlayerTeam==Team.CT?selected:""),24,0x73F4DA);
-            Text(-490,48,Pick("Смена команды начнёт новый раунд. Боты выровняют составы.","Switching teams starts a new round. Bots balance the teams."),18);
-            Text(-490,-20,Pick("M / Esc — закрыть. F6 — отпустить управление","M / Esc — close. F6 — release controls"),18);
+            Text(-490,48,Pick("Матч, ресурсы сторон и ваш прогресс сохранятся.","Keep the match, faction resources and your progress."),18);
+            Text(-490,-20,Pick("Esc   Назад     H   Закрыть","Esc   Back     H   Close"),18);
         }
         if((game.Menu==Combat.SettingsMenu||game.Menu>=Combat.DifficultyMenu)&&!game.Score)
         {
@@ -103,6 +103,7 @@ public static class GameDrawing
                 Text(-490,26,Pick("5  Язык","5  Language")+": "+
                     Pick("Русский","English"),24);
                 Text(-490,-18,Pick("6  Чувствительность мыши","6  Mouse sensitivity")+$": {game.MouseSensitivity}",24);
+                Text(56,-66,Pick("8  Выбор команды","8  Choose team"),23);
                 Text(-490,-66,Pick("7  Звук    ","7  Sound    ")+(game.SoundOn?Pick("ВКЛ.","ON"):Pick("ВЫКЛ.","OFF")),24);
             }
             else if(game.Menu==Combat.DifficultyMenu)
@@ -142,7 +143,7 @@ public static class GameDrawing
             Text(-245,-294,Pick("P2  Ожидание возвращения","P2  Awaiting respawn"),22);
             return;
         }
-        if(game.Dead&&!game.Score&&game.Menu<0)
+        if(game.Dead&&!game.Score&&game.Menu<0&&(game.Bomb.Enabled||!game.Rounds))
         {
             if(game.Rounds)
             {
@@ -166,22 +167,22 @@ public static class GameDrawing
         {
             Table(-620,-310,1240,670);
             if(game.Freeze<=0||!game.Rounds)Text(-590,321,(arena??ArenaDefinition.Port).Title(game.Language)+Pick(" / СЧЁТ"," / SCOREBOARD"),28);
-            Text(-590,275,Pick("Игрок","Player"),22);Text(-210,275,Pick("Модель","Model"),22);Text(60,275,Pick("Убийства","Kills"),22);Text(260,275,Pick("Смерти","Deaths"),22);Text(435,275,Pick("Состояние","Status"),20);Line(-620,261,620,261);
-            double y=226,rowStep=Math.Min(32,400.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.65);
+            Text(-590,275,Pick("Игрок","Player"),22);Text(-281,275,Pick("Модель","Model"),21);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
+            double y=226,rowStep=Math.Min(32,378.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.74);
             foreach(bool isCt in new[]{false,true})
             {
-                int heading=game.TeamColorOutlines?TeamColors.For(isCt,game.PlayerTeam):ink;
+                int heading=game.TeamColorOutlines?Banner.Color(isCt):ink;
                 Text(-590,y,game.TeamTitle(isCt),23,heading);y-=39;
                 foreach(var row in game.Scores.Where(r=>r.IsCt==isCt).OrderByDescending(r=>r.Kills))
                 {
-                    int rowColor=game.TeamColorOutlines?TeamColors.For(row.IsCt,game.PlayerTeam):ink;
-                    Text(-570,y,row.Name,rowFont,rowColor);Text(-210,y,row.Kit,rowFont);Text(90,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):Pick("В игре","Alive"),rowFont);
+                    int rowColor=game.TeamColorOutlines?Banner.Color(row.IsCt):ink;
+                    Text(-570,y,row.Name,rowFont,rowColor);Text(-281,y,row.Kit,rowFont);Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):Pick("В игре","Alive"),rowFont);
                     Line(-620,y-7,620,y-7);y-=rowStep;
                 }
                 y-=24;
             }
             Text(-590,-280,Pick("Tab — удерживать для просмотра","Hold Tab to view the scoreboard"),16);
-            if(game.TeamColorOutlines)Text(-590,-303,Pick("Синий — союзник, красный — враг","Blue — teammate, red — enemy"),14);
+            if(!game.Bomb.Enabled)Text(-590,-303,Pick("Оранжевый — люди     Бирюзовый — машины","Orange — humans     Teal — machines"),14);
         }
         // Draw last so preparation remains visible above B/Tab menus. The number
         // pulses twice per second while a continuous bar makes progress obvious.

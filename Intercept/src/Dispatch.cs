@@ -24,7 +24,7 @@ public sealed partial class Combat
             else if(Squad().ElementAtOrDefault(key-'1') is {} member)selection=member.Id;
             return;
         }
-        if(key=='M'){Ping();return;}
+        if(key=='P'){Ping();return;}
         if(key is 'V' or 'G')
         {
             var member=Squad().FirstOrDefault(b=>b.Id==selection);

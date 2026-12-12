@@ -25,7 +25,7 @@ internal static class Dashboard
         int color=b.East?Mint:Amber;
         if(!d.Active)
         {
-            if(game.Scoped||b.AirTime>0||b.PilotId!=0||(!d.Nearby&&d.Wait<=0&&game.Freeze<=0&&d.Boarding==0))return;
+            if(!game.AtBase||game.Scoped||b.AirTime>0||b.PilotId!=0||(!d.Nearby&&d.Wait<=0&&game.Freeze<=0&&d.Boarding==0))return;
             var gap=b.Position-game.PlayerEye;
             var yaw=Math.Atan2(gap.X,gap.Y)-game.PlayerYaw;
             var pos=new V(-731,165,0);
@@ -36,7 +36,7 @@ internal static class Dashboard
             T(-704,172,model,18,color);
             T(-571,173,d.Boarding!=0?"#"+d.Boarding:d.Wait>0?$"{d.Wait:0} "+L("С","S"):"",16,Text);
             T(-704,144,d.Boarding!=0?L("Пилот в пути","Pilot en route"):
-              d.Nearby?L("F   Сесть","F   Board"):d.Wait>0?L("F   Снять ожидание","F   Release hold"):L("F   Остановить","F   Hold for me"),17);
+              d.Nearby?L("F   Сесть","F   Board"):d.Wait>0?L("F   Снять ожидание","F   Release hold"):L("F   Резерв","F   Reserve"),17);
             return;
         }
 
@@ -61,7 +61,7 @@ internal static class Dashboard
         T(-742,-338,L("КОРПУС","HULL"),18,Text);
         T(-606,-342,$"{b.Hull} / {max}",24,hullTone);
         for(int i=0;i<16;i++)R(-741+18*i,-365,15,10,i*100<16*health?hullTone:Track);
-        T(-742,-391,L("F  Выход   V  Вид   C  Штаб","F  Exit   V  View   C  HQ"),16);
+        T(-742,-391,L("F  Выход   V  Вид   M  Карта","F  Exit   V  View   M  Map"),16);
         R(427,-404,338,148,Panel);R(427,-260,338,4,color);
         T(450,-310,$"{(d.Speed<-.5?"−":"")}{Math.Abs(d.Speed)/10:000}",35);
         T(545,-305,L("СКОРОСТЬ","SPEED"),16,Text);
@@ -72,7 +72,7 @@ internal static class Dashboard
         T(450,-391,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
             L("Пробел   Тормоз","Space   Brake"),16);
 
-        string module=Combat.Attachment(b.Module,game.Language).ToUpperInvariant();
+        string module=Combat.Loadout(b.Module,b.Unit,game.Language).ToUpperInvariant();
         R(-246,-403,492,42,Panel);T(-226,-389,module,17,color);
         T(9,-389,b.Module==3?L("АВТО  ","AUTO  ")+b.Lock.ToString("0%"):L("ЛКМ  Импульс","LMB  Pulse"),17);
         double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/(b.Module==2?1.1:b.Module==1?.19:b.Unit==2?.59:.31),0,1);

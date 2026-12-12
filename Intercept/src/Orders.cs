@@ -42,25 +42,33 @@ public sealed partial class Combat
     }
     private void Command(int key)
     {
+        if(key=='T'){ToggleEconomy();return;}
+        if(key=='M')
+        {
+            if(Dead||direct||treeOpen||garageOpen||buildMode!=0){OpenCommand();return;}
+            CloseMenu();return;
+        }
         if(buildMode>0)
         {
             if(key=='C'){CloseMenu();return;}
-            if(key=='M'||key==27||key=='0'){buildMode=0;return;}
+            if(key=='N'||key==27||key=='0'){buildMode=0;return;}
             if(key is >= '1' and <= '4'){buildMode=key-'0';return;}
             if(key==13)BuildAtMark();
             return;
         }
-        if(!direct&&!Dead&&!treeOpen&&!garageOpen&&key=='M'){buildMode=1;return;}
+        if(!direct&&!Dead&&!treeOpen&&!garageOpen&&key=='N'){buildMode=1;return;}
         if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;selection=0;return;}
         if(direct){DispatchKey(key);return;}
-        if(Dead&&!treeOpen){DeployKey(key);return;}
+        if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
         if(garageOpen)
         {
             if(key=='C'){CloseMenu();return;}
             if(key=='F'){HoldVehicle();return;}
+            if(key=='R'){CrewRequest();return;}
+            if(key=='5'){garageOpen=false;treeOpen=true;return;}
             if(key is 'V' or '0' or 27){garageOpen=false;return;}
             if(key is >= '1' and <= '4'){FitVehicle(key-'1');return;}
-            if(key is >= '7' and <= '9')Invest(key-'0',true);
+            if(key is >= '7' and <= '9')RequestVehicle(key-'0');
             if(key=='X'&&Side>0)airdrop=!airdrop;
             return;
         }
@@ -75,11 +83,12 @@ public sealed partial class Combat
         if(key=='B'){BuildShelter();return;}
         if(key=='E'){BuildShelter(1);return;}
         if(key=='G'){BuildGrid(true,true);return;}
-        if(key=='V'){garageOpen=true;return;}
+        if(key=='V'){garageOpen=true;noticeUntil=0;return;}
         if(key=='X'&&Side>0){airdrop=!airdrop;return;}
         if(key=='5'){treeOpen=true;return;}
         if(key=='0'){Deploy(Side<0,cursor,true);return;}
-        if(key>='4'&&key<='9'){Invest(key-'0',true);return;}
+        if(key>='7'&&key<='9'){RequestVehicle(key-'0');return;}
+        if(key>='4'&&key<='6'){Invest(key-'0',true);return;}
         if(key=='3'){BuildDefense(true);return;}
         if(key!='1'&&key!='2')return;
         holdRally=false;

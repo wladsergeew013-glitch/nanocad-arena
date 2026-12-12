@@ -2,6 +2,12 @@ using System.Text.Json;
 
 namespace CadDustLab;
 
+internal static class Banner
+{
+    internal const int Human=0xFF8859,Machine=0x5FF3D4,Neutral=0xA1B3C4;
+    internal static int Color(bool east)=>east?Machine:Human;
+    internal static int Owner(int side)=>side==0?Neutral:Color(side<0);
+}
 public sealed class PlanDrawing
 {
     private readonly List<ScreenPolygon> shapes = new();
@@ -59,7 +65,7 @@ public sealed class PlanDrawing
     }
 
     internal double Scale=>scale;
-    internal static int SectorColor(Sector s,bool east)=>s.Contested?0xFFCD56:s.Owner==0?0x86AFCB:s.Owner==(east?-1:1)?0x41ADFF:0xFF784E;
+    internal static int SectorColor(Sector s,bool east)=>s.Contested?0xFFCD56:Banner.Owner(s.Owner);
     public V Project(V point) => new((point.X - centerX) * scale, (point.Y - centerY) * scale + 65, 0);
 
     private static V ToRadar(V point) => new(-608 + point.X * .365, 317 + (point.Y-65)*.365, 0);
@@ -88,8 +94,7 @@ public sealed class PlanDrawing
             Recon.Shade(output,game.Sight,Map,25);
             if(game.Field.Ping is {} ping)Square(output,Map(ping),9,0xFF774C);
             foreach(var cell in game.Grid)
-                Square(output,Map(cell.Point),5,cell.Owner==(game.PlayerTeam==Team.CT?-1:1)?0x41ADFF:
-                    cell.Owner!=0&&game.Seen(cell.Point)?0xFF784E:0xFFDA76);
+                Square(output,Map(cell.Point),5,cell.Owner==(game.PlayerTeam==Team.CT?-1:1)||cell.Owner!=0&&game.Seen(cell.Point)?Banner.Owner(cell.Owner):0xFFDA76);
             foreach(var sector in game.Sectors)
             {
                 var p=Map(sector.Center);
@@ -99,14 +104,17 @@ public sealed class PlanDrawing
             }
             foreach(var b in new[]{game.Economy.Home,game.Economy.Rival})
             {
-                int c=b.East==(game.PlayerTeam==Team.CT)?0x49B7FF:0xFF7850;
+                int c=Banner.Color(b.East);
                 Square(output,Map(Strongholds.Position(b.East)),7,c);
                 if(b.Unit>0&&(b.East==game.Economy.Home.East||game.Seen(b.Position))){Square(output,Map(b.Position),5,c);Square(output,Map(b.Position),2,0xFFFFFF);}
             }
         }
         foreach (var actor in game.Actors)
-            if (actor.Fall==0 && actor.IsCt==(game.PlayerTeam==Team.CT))
-                Square(output,Map(actor.Eye),3.2,0x66D5FF);
+            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&game.Seen(actor.Eye)))
+            {
+                var point=Map(actor.Eye);
+                Square(output,point,4.4,0x071624);Square(output,point,3.3,Banner.Color(actor.IsCt));
+            }
         V position=Map(game.PlayerEye);
         V forward=new(Math.Sin(game.PlayerYaw),Math.Cos(game.PlayerYaw),0);
         V right=new(forward.Y,-forward.X,0);

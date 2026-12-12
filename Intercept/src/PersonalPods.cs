@@ -29,9 +29,13 @@ public sealed partial class Combat
         if(!LandingPoint(mark,false,out var spot)||scene.Navigation.Path(spot,Strongholds.Approach(false)).Count==0||
             pods.Any(t=>(t.Position-spot).Length<100)||posts.Any(t=>t.Hull>0&&(t.Position-spot).Length<85))
         {Note("Площадка занята, спорная или под крышей","Area contested, covered or occupied");return;}
-        if(guard&&(TeamCredits<GuardFee||home.Power<GuardPower))
+        if(guard&&(TeamCredits<GuardFee+Fare||home.Power<GuardPower))
         {Note("Для поддержки нужно 600 влияния и 15 энергии","Support requires 600 influence and 15 power");return;}
-        if(local&&!Spend(Fare))return;
+        if(local)
+        {
+            if(TeamCredits<Fare){Note("Нужно 450 влияния","Need 450 influence");return;}
+            TeamCredits-=Fare;
+        }
         if(!local)
         {
             if(enemyCredits<Fare)return;
@@ -57,14 +61,14 @@ public sealed partial class Combat
                 if(arrived)ReturnPlayer(player,exit!.Value,false);
                 else
                 {
-                    Award(Fare);podReady.Remove(0);landingPlayer=false;
+                    TeamCredits=Math.Min(5000,TeamCredits+Fare);podReady.Remove(0);landingPlayer=false;
                     if(pod.Guarded){TeamCredits=Math.Min(5000,TeamCredits+GuardFee);home.Power=Math.Min(100,home.Power+GuardPower);}
                     OpenCommand();Show("Посадка отменена. Ресурсы возвращены","Landing canceled. Refunded");
                     continue;
                 }
             }
             else if(arrived&&b!=null&&!b.Alive&&!b.Pilot&&!b.Taken)ReturnBot(b,exit!.Value,false);
-            else {if(Side>0)Award(Fare);else enemyCredits=Math.Min(5000,enemyCredits+Fare);podReady.Remove(pod.Id);continue;}
+            else {if(Side>0)TeamCredits=Math.Min(5000,TeamCredits+Fare);else enemyCredits=Math.Min(5000,enemyCredits+Fare);podReady.Remove(pod.Id);continue;}
             posts.Add(new(pod.Position,pod.Guarded?265:0,Time+.55,pod.Guarded?0:Time+6));
             Cue(pod.Guarded?Sound.Order:Sound.Pulse);
         }

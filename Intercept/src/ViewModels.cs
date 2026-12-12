@@ -157,12 +157,15 @@ public static class ViewModels
         Stripe(front-.15,middle,surface,43,-35,accent);
         Stripe(front-.17,middle,surface,43,35,Tint(accent,1.52));
         Stripe(front-.17,middle,surface,-18,-33,Tint(accent,.48));
-        int slots=shortBody?6:9;
+        int slots=KitArt.Windows(weapon);
+        int crown=KitArt.Crown(weapon);
+        bool luminous=weapon.Shape is "flare" or "vapor" or "acid";
+        if(luminous)Stripe(front-.15,middle,surface,43,-35,0x597487);
         for(int i=0;i<slots;i++)
         {
             double z=middle+.08+i*(front-middle-.29)/slots;
             double span=(front-middle-.29)*.58/slots;
-            Stripe(z+span,z,surface-1,24,-3,Ink);
+            Stripe(z+span,z,surface-1,luminous?34:27,luminous?-20:-6,luminous?accent:Ink);
             Stripe(z+span,z,surface-1,0,-3,0x8795A0);
         }
         Shell(front-.22,front-.41,0,81,12,30,Dark);
@@ -201,6 +204,17 @@ public static class ViewModels
             Shell(1.64,1.54,side+1,2,12,52,0x1C2C41,.55);
             Cap(1.536,side-4,28,4,8,0xFFD27B);
             Cap(1.536,side-4,4,4,8,0xE7874A);
+        }
+        if(weapon.Shape is "rifle" or "smg")
+        {
+            // Painted upper fairing and the same top strip as the inventory card.
+            Shell(1.54,1.008,0,54,width+6,15,Tint(accent,.84),.6);
+            Stripe(1.54,1.01,side-1,49,39,crown);
+            if(weapon.Id is "vesper" or "kite")
+            {
+                Shell(2.69,1.12,-29,81,18,8,crown,.44);
+                Cap(1.111,-29,81,11,3,Tint(crown,1.34));
+            }
         }
         Shell(1.52,1.04,0,74,40,9,Dark);
         if(scope)
@@ -264,7 +278,12 @@ public static class ViewModels
         {
             int rank=weapon.MenuSlot;
             for(int i=0;i<rank;i++)Cap(.72,-37+i*12,-8,3,10,accent);
-            if(rank%2==0)Shell(2.6,1.84,-69,50,12,29,accent,.56);
+            if(weapon.Id=="aug")
+            {
+                Shell(1.23,.94,-83,9,21,42,0x6E899F,.44);
+                Stripe(1.23,.95,-105,19,7,0xC6E5D6);
+            }
+            if(rank==2)Shell(2.6,1.84,-69,50,12,29,accent,.56);
             if(rank>=3)Shell(2.7,2.33,0,85,27,15,accent,.4);
         }
         if(focus&&pistol)
@@ -274,14 +293,25 @@ public static class ViewModels
             Shell(1.27,1.09,0,131,41,7,Mid);
             Cap(1.085,0,101,3,3,0xFF6754);
         }
-        if(weapon.Shape=="rotor"||weapon.Shape=="pulse")
+        if(weapon.Shape=="pulse")
+        {
+            Shell(2.85,1.09,-65,24,55,71,accent,.5);
+            for(int i=0;i<slots;i++)
+            {
+                double d=1.16+i*.32;
+                Stripe(d+.13,d,-121,72,-25,Ink);
+                Stripe(d+.13,d,-122,49,27,0xC1B5FF);
+            }
+            Shell(1.13,1.03,-65,24,59,74,0xABC0CE,.46);
+        }
+        if(weapon.Shape=="rotor")
         {
             Shell(1.71,1.1,-74,7,56,71,Dark,.56);
             Cap(1.1,-78,9,40,47,accent);Cap(1.1,-78,9,33,39,Mid);
             for(int i=0;i<6;i++)
             {
                 double a=i*Math.PI/3;
-                Cap(1.095,-78+Math.Cos(a)*21,9+Math.Sin(a)*26,6,6,weapon.Shape=="rotor"?0xFFC868:0xE2B8FF);
+                Cap(1.095,-78+Math.Cos(a)*21,9+Math.Sin(a)*26,6,6,0xFFC868);
             }
         }
         if(arc)

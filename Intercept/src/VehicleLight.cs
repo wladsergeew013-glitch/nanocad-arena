@@ -27,6 +27,7 @@ internal static partial class WorldArt
                 return new(outline,color,FaceId:id);
             }
             double length=b.Unit==1?53:64,width=b.Unit==1?38:b.Unit==2?47:54;
+            length*=Strongholds.Scale(b.Unit);width*=Strongholds.Scale(b.Unit);
             yield return Oval(floor,length,width,0x263646);
             yield return Oval(floor+n*.12,length*.86,width*.78,0x172637);
             if(b.East&&b.Unit==1&&(eye-v).Length<550)
@@ -47,8 +48,8 @@ internal static partial class WorldArt
         {
             if(b.East&&b.Unit!=2)
             {
-                var p=b.Unit==1?v-front*49+side*(k*23)+Z*(1+1.9*Math.Sin(game.Time*2.7)):
-                    v-front*44+side*(k*39)-Z*5;
+                var p=v+(b.Unit==1?front*(-49)+side*(k*23)+Z*(1+1.9*Math.Sin(game.Time*2.7)):
+                    front*(-44)+side*(k*39)-Z*5)*Strongholds.Scale(b.Unit);
                 var tail=p-front*((9+Math.Sin(game.Time*22+k)*3)*speed*3.1);
                 yield return new(new[]{p+side*5,tail,p-side*5},0x18BEBA,FaceId:id);
                 yield return new(new[]{p+Z*3,tail,p-Z*3},0xB8FFFF,FaceId:id);

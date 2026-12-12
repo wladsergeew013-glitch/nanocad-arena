@@ -36,9 +36,9 @@ internal static class CommandScreen
         {
             string[] names={L("Пластины","Plating"),L("Бастионы","Bastions"),L("Цитадель","Citadel"),
                 L("Логистика","Logistics"),"KITE 24","ORION 6",
-                L("Батарея","Battery"),h.East?L("Сота","Cell"):L("Танк","Tank"),h.East?L("Свод","Vault"):L("Летун","Flyer")};
+                L("Батарея","Battery"),h.East?L("Сота","Hive"):L("Танк","Tank"),h.East?L("Свод","Vault"):L("Летун","Flyer")};
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
-                L("+120 КР за 5 с, +1 боец","+120 CR / 5s, +1 unit"),L("Слот II, +1 боец","Slot II, +1 unit"),L("Слот III, +1 боец","Slot III, +1 unit"),
+                L("+4 XP за 5 с, +1 боец","+4 XP / 5s, +1 unit"),L("Слот II, +1 боец","Slot II, +1 unit"),L("Слот III, +1 боец","Slot III, +1 unit"),
                 L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III")};
             for(int i=0;i<9;i++)
             {
@@ -64,14 +64,21 @@ internal static class CommandScreen
             foreach(var edge in edges)lines.Add(edge with{Points=edge.Points.Select(Transform).ToArray()});
             Recon.Shade(shapes,g.Sight,MapPoint,77);
             void Mark(V v,int color,int r){var p=MapPoint(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
-            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt==h.East)Mark(a.Eye,blue,4);
-            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt!=h.East&&g.Seen(a.Eye))Mark(a.Eye,hot,4);
+            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt==h.East)Mark(a.Eye,Banner.Color(a.IsCt),5);
+            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt!=h.East&&g.Seen(a.Eye))Mark(a.Eye,Banner.Color(a.IsCt),5);
             foreach(var b in new[]{h,g.Economy.Rival})
             {
                 V v=Strongholds.Position(b.East),p=MapPoint(v);
-                Mark(v,b.East==h.East?blue:hot,13);
-                T(p.X-25,p.Y+24,b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ"),15);
-                if(b.Unit!=0&&(b.East==h.East||g.Seen(b.Position))){Mark(b.Position,b.East==h.East?blue:hot,8);Mark(b.Position,ink,3);}
+                Mark(v,Banner.Color(b.East),13);
+                if(b.East==h.East)
+                {
+                    var port=MapPoint(Strongholds.Bay(b.East));
+                    var station=MapPoint(Combat.Depot(b.East));
+                    Box(port.X-11,port.Y-10,22,20,gold);T(port.X-5,port.Y-6,"V",15,bg);
+                    Box(station.X-10,station.Y-3,20,6,0x76FFBD);Box(station.X-3,station.Y-10,6,20,0x76FFBD);
+                }
+                T(p.X+(b.East?-69:24),p.Y-6,b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ"),15);
+                if(b.Unit!=0&&(b.East==h.East||g.Seen(b.Position))){Mark(b.Position,Banner.Color(b.East),8);Mark(b.Position,ink,3);}
             }
             foreach(var s in g.Sectors)
             {
@@ -91,25 +98,38 @@ internal static class CommandScreen
             {
                 var p=MapPoint(station.Point);
                 bool known=station.Owner==(h.East?-1:1)||g.Seen(station.Point);
-                int tone=!known||station.Owner==0?gold:station.Owner==(h.East?-1:1)?blue:hot;
+                int tone=!known||station.Owner==0?gold:Banner.Owner(station.Owner);
                 Mark(station.Point,tone,10);Mark(station.Point,bg,7);
                 T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"E",15,tone);
             }
             if(!g.Dead)Mark(g.PlayerEye,ink,7);
             if(field.Ping is {} ping){Mark(ping,gold,14);Mark(ping,hot,8);}
             if(field.Rally is {} mark)Mark(mark,gold,9);
-            if(g.Support.Factory is {} plant&&(h.East||g.Seen(plant)))Mark(plant,h.East?cold:hot,8);
+            if(g.Support.Factory is {} plant&&(h.East||g.Seen(plant)))Mark(plant,cold,8);
             if(front.Site is {} site&&(h.East||g.Seen(site)))Mark(site,gold,6);
             foreach(var pod in g.Pods)if(!h.East||g.Seen(pod.Position))Mark(pod.Position,gold,7);
-            foreach(var post in g.Posts)if(post.Hull>0&&(!h.East||g.Seen(post.Position)))Mark(post.Position,h.East?hot:blue,8);
-            T(-742,-277,g.Seen(field.Cursor)?L("ОБЗОР ЕСТЬ","IN SIGHT"):L("ТУМАН ВОЙНЫ   /   СБРОС ЗАКРЫТ","FOG OF WAR   /   NO DROP"),17,g.Seen(field.Cursor)?cold:hot);
-            var cursor=MapPoint(field.Cursor);
-            Box(cursor.X-16,cursor.Y-1,32,2,gold);Box(cursor.X-1,cursor.Y-16,2,32,gold);
-            T(-742,253,L("МЫШЬ / WASD     МЕТКА     •     A-D  +120 ВЛ / 5 С","MOUSE / WASD     MARK     •     A-D  +120 INF / 5 S"),17,soft);
-            if(!field.Direct&&!g.Dead&&field.Build==0)T(-742,-336,L("M   Строительство    /    R   Управление отрядом","M   Construction    /    R   Squad orders"),17,gold);
+            foreach(var post in g.Posts)if(post.Hull>0&&(!h.East||g.Seen(post.Position)))Mark(post.Position,hot,8);
+            // Keep the map marker only while the pointer is over the controls.
+            if(!OnMap(front.Pointer))
+            {
+                var p=MapPoint(field.Cursor);
+                Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
+            }
+            Box(-742,248,14,14,hot);T(-719,248,L("ЛЮДИ","HUMANS"),17,hot);
+            Box(-562,248,14,14,cold);T(-539,248,L("МАШИНЫ","MACHINES"),17,cold);
+            T(-353,248,g.Seen(field.Cursor)?L("ОБЗОР ЕСТЬ","IN SIGHT"):L("ТУМАН ВОЙНЫ","FOG OF WAR"),16,soft);
+            Box(-746,-290,485,39,g.Automatic?0x224448:raised);
+            T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
+            T(-555,-276,g.Expense.Length>0?g.Expense:L("Фонд и исследования","Funds and research"),15,soft);
+            if(!field.Direct&&field.Build==0)
+            {
+                Box(-244,-290,240,39,gold);
+                T(-228,-277,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),16,bg);
+            }
+            if(!field.Direct&&!g.Dead&&field.Build==0)T(-742,-336,L("N   Строительство    /    R   Управление отрядом","N   Construction    /    R   Squad orders"),17,gold);
             if(field.Build>0)T(-742,-308,L("ЛКМ / Enter   Построить    M   Назад","LMB / Enter   Build    M   Back"),18,cold);
             else if(field.Direct)T(-742,-308,L("ЛКМ  Боец или приказ    /    R  Назад","LMB  Select or send     /    R  Back"),18,cold);
-            else T(-742,-308,g.Dead?L("ЛКМ  Выбрать место    /    C  Наблюдать","Click to select    /    C  Spectate"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),20,cold);
+            else T(-742,-308,g.Dead?L("ЛКМ   Выбрать место   /   R   Приказы","Click to deploy here    /    R   Orders"):L("1  Автономно    2 / ЛКМ  К метке","1  Auto     2 / LMB  Rally here"),20,cold);
             Box(58,-337,716,625,card);
             if(field.Build>0)
             {
@@ -169,7 +189,7 @@ internal static class CommandScreen
                     if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
                     string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот","Pilot"):!unit.Alive?L("Ожидание","Waiting"):Mode(unit.Hold);
                     Row(++number,unit.Id,name,action+(unit.Manual?"  *":""),Place(unit.Target),unit.Manual);
-                    if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+L(" КР"," CR"),17,gold);
+                    if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+" XP",17,gold);
                     if(unit.Alive||unit.Pilot)
                     {
                         if(field.Selection==unit.Id){Mark(unit.Eye,gold,9);Mark(unit.Target,gold,8);Mark(unit.Target,bg,4);}
@@ -179,19 +199,19 @@ internal static class CommandScreen
                 for(int n=0;n<3;n++)Box(82+n*224,-270,217,60,n==0?0x37536B:raised);
                 T(100,-249,L("E   Атака","E   Attack"),19,ink);T(325,-249,L("B   Оборона","B   Defend"),19,ink);
                 T(550,-249,L("X   Отмена","X   Clear"),19,ink);
-                T(90,-309,L("G  Шаблон     V  Пилот     M  Сигнал","G  Kit policy     V  Pilot     M  Ping"),18,gold);
+                T(90,-309,L("G  Шаблон     V  Пилот     P  Сигнал","G  Kit policy     V  Pilot     P  Ping"),18,gold);
                 T(-742,-335,L("*   Личный приказ важнее общего","*   Personal orders override squad orders"),16,gold);
             }
             else if(g.Dead)
             {
                 T(90,244,L("МЕСТО ВЫХОДА","SELECT SPAWN"),21);
-                T(539,245,g.Money+L(" КР"," CR"),20,gold);
+                T(539,245,g.Pilot.XP+" XP",20,gold);
                 for(int i=0;i<=5;i++)
                 {
                     if(h.East&&i is >=1 and <=4)continue;
                     bool available=(front.Available&(1<<i))!=0;
                     int y=184-i*37;
-                    string item=i==0?L("База","Base"):i==5?h.East?L("Мини-завод","Assembly plant"):L("Капсула по метке   450 КР","Drop at marker   450 CR"):L("Точка ","Point ")+(char)('A'+i-1);
+                    string item=i==0?L("База","Base"):i==5?h.East?L("Мини-завод","Assembly plant"):L("Капсула по метке   450 ВЛ","Drop at marker   450 INF"):L("Точка ","Point ")+(char)('A'+i-1);
                     Box(85,y-6,660,33,front.Selected==i?0x2F5167:raised);
                     T(101,y+4,i+"   "+item,18,front.Selected==i?gold:ink);
                     T(573,y+4,available?L("ДОСТУПНО","READY"):i is >=1 and <=4&&i<=g.Sectors.Length&&g.Sectors[i-1].Contested?L("СПОРНАЯ","CONTESTED"):L("ЗАКРЫТО","BLOCKED"),15,available?cold:soft);
@@ -226,17 +246,18 @@ internal static class CommandScreen
                 Row(5,L("Технологии","Tech tree"),h.Science+L(" ОИ   /   Открыть"," RP   /   Open"),0);
                 Row(6,L("Оснащение ботов","Squad equipment"),$"LV {h.Gear} / 3   5 E",650);
                 Row(7,h.East?L("Блик","Glint"):L("Багги","Buggy"),"LV 1   20 E",850);
-                Row(8,h.East?L("Сота","Cell"):L("Танк","Tank"),"LV 2   45 E",1350);
+                Row(8,h.East?L("Сота","Hive"):L("Танк","Tank"),"LV 2   45 E",1350);
                 Row(9,h.East?L("Свод","Vault"):L("Летун","Flyer"),"LV 3   65 E",1750);
                 string special=h.East?L("0   Мини-завод","0   Assembly plant"):L("0   Капсула союзнику","0   Ally drop");
-                string cost=h.East?(g.Support.Hull>0?$"{g.Support.Hull} HP":front.Lockout>0?$"{front.Lockout:0} s":"1000 + 20 E"):L("450 КР","450 CR");
+                string cost=h.East?(g.Support.Hull>0?$"{g.Support.Hull} HP":front.Lockout>0?$"{front.Lockout:0} s":"1000 + 20 E"):L("450 ВЛ","450 INF");
                 T(89,-269,special+"    /    "+cost,19,h.East?cold:hot);
-                T(89,-308,L("V  Ангар","V  Fleet")+(h.Unit==0?"":$"   {h.Hull} HP"),17,cold);
+                string seat=h.PilotId>0?"  #"+h.PilotId:h.PilotId<0?L("  ВЫ","  YOU"):g.Drive.Boarding>0?"  →"+g.Drive.Boarding:"";
+                T(89,-308,h.Unit==0?L("V  Ангар","V  Fleet"):"V  "+Combat.ChassisName(h.Unit,h.East,g.Language)+seat+$"  {h.Hull} HP",17,cold);
                 if(!h.East)T(401,-308,field.Airdrop?L("X   Сброс по метке","X   Airlift at marker"):L("X   Выезд с завода","X   Factory exit"),17,gold);
             }
         }
         if(!field.Tree&&!field.Direct&&field.Build==0)T(205,-395,L("R   Отряд","R   Squad"),19,cold);
-        T(-742,-396,g.Notice,17,gold);T(483,-396,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):L("C / Esc   Назад","C / Esc   Back"),19);
+        T(-742,-396,g.Notice,17,gold);T(483,-396,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?L("M   Высадка","M   Deploy"):L("M / Esc   Назад","M / Esc   Back"),19);
         if(g.Fps>0)T(645,427,g.Fps+" FPS",16,g.Fps<30?hot:cold);
         V tip=front.Pointer;
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));

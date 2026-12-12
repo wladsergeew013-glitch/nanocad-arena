@@ -17,11 +17,12 @@ if(args.Length==2&&args[0]=="--art")
         SaveFrame(frame,Path.Combine(args[1],name+".png"));
     }
     ArtChecks.Run(scene,Art);
+    OperationChecks.Run(scene,Art);
     return;
 }
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F','T','N','P','M'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -29,11 +30,12 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json" }),
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html" }),
     "Self-contained maps and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 CheckDemolition();
+OperationChecks.Run(scene);
 var ridge=new V(384,-192,64.03);
 var crest=scene.GroundNear(ridge with{Z=199});
 Require(crest.Z>168&&!scene.CanOccupy(ridge)&&scene.CanOccupy(crest),"Raised ridge has a matching collision hull");
@@ -122,7 +124,7 @@ var player = new Player(scene);
 var game = new Combat(scene,true);
 game.RestartRound(player);
 var lobby = game.Snapshot();
-Require(game.Bots.Count == 9 && game.Snapshot().Sectors.Length==4 && game.Money==Combat.StartMoney, "Opening round");
+Require(game.Bots.Count == 9 && game.Snapshot().Sectors.Length==4 && game.Money==0 && game.Armor==100 && game.Weapon.Id=="galil" && lobby.Automatic, "Starter loadout and AI economy");
 var origin = player.Camera;
 var training=Scene.Load(ArenaDefinition.Foundry);
 foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
@@ -150,9 +152,9 @@ foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
 Console.WriteLine("All custom items passed purchase, ammo, firing, reload and drop checks.");
 game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
 Require(game.Armor==100 && game.Reserve==70 && game.Weapon.Name=="STRUT R35" &&
-    game.Money==Combat.StartMoney-Combat.KitPrice && !game.MenuOpen,"Quick kit");
+    game.Money==0 && !game.MenuOpen,"Quick kit");
 game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
-Require(game.Money==Combat.StartMoney-Combat.KitPrice,"Occupied primary slot prevents a second charge");
+Require(game.Money==0,"Occupied primary slot prevents a second charge");
 game.CloseMenu();
 game.SetBotCount(3,player);
 Require(game.Bots.Count(b=>b.Enemy)==2, "2v2 balance");
@@ -161,6 +163,7 @@ Require(player.Eye.X>1400 && game.Buy(Combat.Catalog.First(w=>w.Id=="m4a1")), "C
 game.ChangeTeam(Team.T,player);
 game = new Combat(scene,true);
 game.RestartRound(player);
+if(args.Length==2&&args[0]=="--review")game.RecordMatches("Симуляция",args[1]);
 double movement = 0;
 var visited = new HashSet<int>();
 var samples = new List<(CameraPose Camera, CombatSnapshot State)>();
@@ -173,7 +176,7 @@ for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
         foreach(var bot in game.Bots)
         {
             movement=Math.Max(movement,(bot.Eye-bot.Home).Length);
-            Require(scene.CanOccupy(bot.Eye), "Bot left the port");
+            Require(scene.CanOccupy(bot.Eye), $"Bot left the port t={game.Time:F2} id={bot.Id} pilot={bot.Pilot} pos={bot.Eye} hp={bot.Health}");
         }
         var leader=game.Bots.FirstOrDefault(b=>b.Alive);
         if(leader is not null && game.CanFight)
@@ -186,6 +189,7 @@ for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
         }
     }
 }
+game.EndRecording();
 var final=game.Snapshot();
 Console.WriteLine($"AI match {game.Time:F1}s, movement {movement:F0}, {visited.Count} sectors, {game.Bots.Sum(b=>b.Kills)} eliminations, base HP {final.Economy.Home.Integrity} / {final.Economy.Rival.Integrity}.");
 Require(game.MatchComplete && Math.Min(final.Economy.Home.Integrity,final.Economy.Rival.Integrity)==0 && movement>2200 && visited.Count>=2 && game.Bots.Sum(b=>b.Kills)>0,
@@ -220,7 +224,7 @@ foreach(var state in new[] { lobby, snapshot with { Menu=0 }, snapshot with { Me
     snapshot with { Score=true }, snapshot with { Dead=true,SpectatorMode=2 }, snapshot with { Flash=true },
     snapshot with { Scoped=true,Fov=40,Weapon=Combat.Catalog.First(w=>w.Id=="scout") } })
     CheckBatch(VectorBatch.Build(scene.Render(0,cameraPreview,state with{Language=language})));
-if(args.Length>0)
+if(args.Length==1)
 {
     Directory.CreateDirectory(args[0]);
     SaveFrame(play,Path.Combine(args[0],"Intercept-play.png"));
@@ -283,7 +287,7 @@ foreach(bool detailed in new[]{false,true})
 FieldChecks.Run(scene);
 VehicleChecks.Run(scene);
 var digest = Replay.Digest();
-if (args.Length > 0) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
+if (args.Length == 1) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
 Console.WriteLine($"DLL replay: {digest}");
 Console.WriteLine("INTERCEPT CHECKS PASSED");
 

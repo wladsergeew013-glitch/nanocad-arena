@@ -13,9 +13,9 @@ internal static class Shop
         Box(-800,-450,1600,900,bg);
         Box(-748,376,47,8,mint);Box(-692,376,16,8,orange);
         T(-748,307,mods?L("МОДУЛИ","MODULES"):menu==0?L("АРСЕНАЛ","ARSENAL"):groups[menu].ToUpperInvariant(),39);
-        T(-746,259,mods?L("КЛАВИША   /   КУПИТЬ, СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   BUY, REMOVE OR FIT"):L("КЛАВИШИ 1-9    /    ДОСТУПНО В ЛЮБОЙ ТОЧКЕ","KEYS 1-9    /    AVAILABLE ANYWHERE"),18,soft);
-        T(331,348,L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"),16,soft);
-        T(329,293,game.Money+L(" КР"," CR"),36,gold);
+        T(-746,259,mods?L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"):L("КЛАВИШИ 1-9    /    ДОСТУПНО В ЛЮБОЙ ТОЧКЕ","KEYS 1-9    /    AVAILABLE ANYWHERE"),18,soft);
+        T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
+        T(329,293,game.Bomb.Enabled?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",36,gold);
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,L("В РУКАХ","EQUIPPED"),16,mint);
         T(335,129,w.Name,32);
@@ -30,17 +30,17 @@ internal static class Shop
         if(mods)
         {
             string[] names={L("Фокус","Focus"),L("Темп","Tempo"),L("Контракт","Bounty"),L("Регенерация","Recovery"),L("Сборщик","Salvage"),L("Дуга","Arc")};
-            string[] desc={L("Коллиматор и увеличение","Sight and extra zoom"),L("Перезарядка быстрее на 26%","Reload time reduced by 26%"),L("+350 кр. за устранение","+350 CR per elimination"),L("+15 HP за устранение","+15 HP per elimination"),L("+1 магазин за устранение","+1 magazine per elimination"),L("X   Гранатомёт   /   8 с","X   Launcher   /   8 s")};
+            string[] desc={L("Коллиматор и увеличение","Sight and extra zoom"),L("Перезарядка быстрее на 26%","Reload time reduced by 26%"),game.Bomb.Enabled?L("+350 кр. за устранение","+350 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),L("+15 HP за устранение","+15 HP per elimination"),L("+1 магазин за устранение","+1 magazine per elimination"),L("X   Гранатомёт   /   8 с","X   Launcher   /   8 s")};
             for(int i=0;i<6;i++)
             {
                 int x=-748+i%2*522,y=101-i/2*144;
                 bool fits=Combat.Fits(w,i+1),on=((int)game.Modules&(1<<i))!=0,paid=((int)game.Paid&(1<<i))!=0;
-                int price=Combat.Costs[i],color=!fits?soft:on?mint:paid?ink:price>game.Money?orange:gold;
+                int price=game.Bomb.Enabled?Combat.Costs[i]:Combat.ModuleXP(i),color=!fits?soft:on?mint:paid?ink:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
                 Box(x,y,507,131,on?shade:card);Box(x,y,5,131,color);
                 KitArt.Symbol(shapes,i,x+50,y+66,color);
                 T(x+90,y+81,(i==5?"X":(i+1).ToString())+"   "+names[i],21);
                 T(x+90,y+42,desc[i],17,soft);
-                T(x+335,y+84,!fits?L("НЕЛЬЗЯ","N/A"):on?L("АКТИВЕН","FITTED"):paid?L("СНЯТ","OFF"):price.ToString(),16,color);
+                T(x+335,y+84,!fits?L("НЕЛЬЗЯ","N/A"):on?L("АКТИВЕН","FITTED"):paid?L("СНЯТ","OFF"):game.Bomb.Enabled?price.ToString():price>game.Pilot.XP?price+" XP":L("ДОСТУПЕН","READY"),16,color);
             }
             T(-746,-260,L("ЦВЕТ КОРПУСА","FINISH"),22);
             for(int i=0;i<4;i++)
@@ -60,14 +60,14 @@ internal static class Shop
             bool owned=!root&&game.Owned.Contains(model!.Id);
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
-            int price=root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
-            int color=locked?soft:owned||price==0?mint:price>game.Money?orange:gold;
+            int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
+            int color=locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             Box(x,y,335,167,owned?shade:card);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
             if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.21,owned?game.Front.Paint:0);
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:model!.Name,19);
-            string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):price>0?price+L(" КР"," CR"):i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
+            string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
             T(x+204,y+139,tag,16,color);
             if(model?.Shape is "flare" or "acid" or "vapor")
                 T(x+185,y+18,model.Shape=="flare"?L("ОГОНЬ","HEAT"):model.Shape=="acid"?L("КИСЛОТА","ACID"):L("РАСПАД","VAPOR"),15,model.Color);
@@ -75,6 +75,7 @@ internal static class Shop
         }
         T(-746,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);
         T(-305,-387,game.Notice,16,gold);
+        if(!game.Bomb.Enabled&&!mods&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
         if(game.Fps>0)T(641,386,game.Fps+" FPS",17,game.Fps<30?orange:mint);
     }
 }

@@ -41,7 +41,7 @@ public sealed partial class Combat
     }
     private void BuildGrid(bool local,bool marked)
     {
-        if(Demolition||local&&Dead)return;
+        if(Demolition||local&&Dead&&!planning)return;
         int side=local?Side:-Side;
         var team=local?home:rival;
         var mark=marked?cursor:Strongholds.Position(side<0);
