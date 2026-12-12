@@ -45,7 +45,21 @@ public class Commands
             doc.Editor.WriteMessage("\nСначала завершите текущую игру командой ICSTOP.\n");
             return;
         }
-        Launch(doc,ArenaDefinition.Port,true);
+        string? map=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_MAP");
+
+        Launch(doc,map=="Snow"?ArenaDefinition.Glacier:map=="Foundry"?ArenaDefinition.Foundry:ArenaDefinition.Port,true);
+    }
+    [CommandMethod(CommandGroup,"ICSNOW",CommandFlags.Modal)]
+    public void Snow()
+    {
+        if(GetModelDocument() is {} doc)Launch(doc,ArenaDefinition.Glacier);
+    }
+    [CommandMethod(CommandGroup,"ICMENU",CommandFlags.Modal)]
+    public void Menu()
+    {
+        if(GetModelDocument() is not {} doc)return;
+        if(walk is not {Disposed:false})Launch(doc,ArenaDefinition.Port);
+        walk?.OpenSetup();
     }
     [CommandMethod(CommandGroup,"ICBOMB",CommandFlags.Modal)]
     public void LaunchBomb()
@@ -89,7 +103,7 @@ public class Commands
     [CommandMethod(CommandGroup,"ICGO",CommandFlags.Modal)] public void Start()
     {
         if(walk is {Disposed:false}){walk.Resume();return;}
-        Acad.DocumentManager.MdiActiveDocument?.Editor.WriteMessage("\nПерехват: введите ICPLAY, затем нажмите F6 или введите ICGO.\n");
+        Acad.DocumentManager.MdiActiveDocument?.Editor.WriteMessage("\nПерехват. Введите ICMENU, затем нажмите F6 или введите ICGO.\n");
     }
 }
 
@@ -176,7 +190,7 @@ internal sealed class Painter:DrawableOverrule
         DrawCalls++;return true;
     }
 }
-internal sealed record RenderRequest(int Generation,double Time,CameraPose? Camera,long Stamp,CombatSnapshot? Combat=null);
+internal sealed record RenderRequest(Scene World,int Generation,double Time,CameraPose? Camera,long Stamp,CombatSnapshot? Combat=null);
 internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,int Polygons,double BuildMs);
 
 internal sealed class Walk:IDisposable
@@ -190,11 +204,14 @@ internal sealed class Walk:IDisposable
     private bool cursorSuppressed;
     private readonly Polyline anchor=new(4);
     private readonly Painter painter;
-    private readonly Scene scene;
+    private Scene scene;
     private readonly FrameDiagnostics diagnostics;
     private readonly bool posted;
     private MessagePulse? pulse;
-    private readonly Player? player;
+    private Player? player;
+    private ModelMenu? setup;
+    private bool showFps=true;
+    private bool menuLatch;
     private Combat? combat;
     private readonly GameAudio audio=new();
     private readonly CameraSmoother camera=new();
@@ -216,7 +233,7 @@ internal sealed class Walk:IDisposable
     internal bool DetailedLinework=>scene.DetailedLinework;
     internal CombatPreferences? Preferences=>combat?.Preferences;
     private string DirectoryPath=>HostCompatibility.LogDirectory;
-    private readonly bool benchmark;
+    private readonly bool benchmark,prismTrial;
     private readonly string? scratchDwg;
     private void CloseLauncherTest()
     {
@@ -241,6 +258,8 @@ internal sealed class Walk:IDisposable
     {
         if(benchmark)
         {
+            prismTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_MAP")=="Prism";
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_MAP",null);
             driveTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DRIVE")=="1";
             fallTrial=!driveTrial&&Environment.GetEnvironmentVariable("INTERCEPT_BENCH_FALL")=="1";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DRIVE",null);
@@ -262,7 +281,7 @@ internal sealed class Walk:IDisposable
     private PreparedFrame Prepare(RenderRequest request)
     {
         long stamp=Stopwatch.GetTimestamp();Frame frame;
-        using(diagnostics.Measure("scene_projection",false))frame=scene.Render(request.Time,request.Camera,request.Combat);
+        using(diagnostics.Measure("scene_projection",false))frame=request.World.Render(request.Time,request.Camera,request.Combat);
         VectorBatch batch;using(diagnostics.Measure("vector_pack",false))batch=VectorBatch.Build(frame);
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
         return new(request,batch,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
@@ -276,7 +295,7 @@ internal sealed class Walk:IDisposable
             SetCadSetting("GRIDMODE",savedGrid,0);SetCadSetting("CURSORSIZE",savedCursor,1);
             SetCadSetting("UCSICON",savedUcs,0);SetCadSetting("LWDISPLAY",savedLineweight,(short)1);
             Overrule.AddOverrule(RXObject.GetClass(typeof(Polyline)),painter,false);registered=true;Overrule.Overruling=true;
-            painter.Replace(Prepare(new(0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=true})).Batch);
+            painter.Replace(Prepare(new(scene,0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=true})).Batch);
             added=TransientManager.CurrentTransientManager.AddTransient(anchor,TransientDrawingMode.DirectShortTerm,129,viewports);
             if(!added)throw new InvalidOperationException("nanoCAD не принял временную геометрию.");
             worker=new(Prepare);timer.Tick+=Tick;
@@ -286,11 +305,11 @@ internal sealed class Walk:IDisposable
 #else
             Acad.EnterModal+=OnModal;Acad.LeaveModal+=OnLeaveModal;
 #endif
-            if(benchmark)doc.Editor.WriteMessage("\nICBENCH   Порт 17 / 15 ботов / 300 кадров. ICSTOP для отмены.\n");
+            if(benchmark)doc.Editor.WriteMessage($"\nICBENCH   {scene.Arena.Name(UiLanguage.Russian)} / 15 ботов / 300 кадров. ICSTOP для отмены.\n");
             else if(player is not null)
             {
                 input=new InputCapture(doc.Window.Handle){Diagnostics=diagnostics};requestCapture=false;
-                doc.Editor.WriteMessage($"\nПерехват — {scene.Arena.Name(UiLanguage.Russian)}. F6 или ICGO — играть, Esc или F6 — пауза. H — настройки, B — закупка, M — карта, H → 8 — команда. ICDETAIL — штриховка, ICSTOP — выход.\n");
+                doc.Editor.WriteMessage($"\nПерехват — {scene.Arena.Name(UiLanguage.Russian)}. F6 или ICGO — играть, Esc или F6 — пауза. ICMENU — меню матча, H — настройки, B — закупка, M — карта, H → 8 — команда. ICDETAIL — штриховка, ICSTOP — выход.\n");
             }
             pulse=new(diagnostics,()=>Tick(null,EventArgs.Empty)){DrivesFrames=posted};
             clock.Start();if(!posted)timer.Start();doc.Editor.UpdateScreen();
@@ -303,6 +322,23 @@ internal sealed class Walk:IDisposable
     private void OnLeaveModal(object? sender,EventArgs e){if(input is not null)input.Suspended=false;}
 #endif
     private void OnQuit(object? sender,EventArgs e)=>Dispose();
+    internal void OpenSetup()
+    {
+        if(benchmark||disposed||input==null||combat==null)return;
+        ++generation;
+        setup=new ModelMenu(MatchPlan.From(scene,combat,showFps),combat.MaxBots,combat.Time>0);
+        input.MenuOpen=true;
+        doc.Editor.WriteMessage("\nICMENU   F6 — управление, 1–3 — карта, 4–5 — сторона, Enter — старт.\n");
+    }
+    private void ApplySetup(MatchPlan draft)
+    {
+        var next=draft.Create();
+        if(combat!=null){combat.Played-=audio.Play;combat.EndRecording();combat.Disconnect();}
+        scene=next.Scene;player=next.Player;combat=next.Game;showFps=draft.Fps;
+        combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.RecordMatches("nanoCAD 26");
+        gameTime=fps=0;fpsAt=activeWallSeconds;fpsStart=activeFrames;lastSubmission=0;
+        last=clock.Elapsed.TotalSeconds;
+    }
     internal void Resume(){if(!disposed&&input is not null)requestCapture=true;}
     internal void ToggleDetails()
     {
@@ -352,6 +388,26 @@ internal sealed class Walk:IDisposable
                 using(diagnostics.Measure("input_poll"))keys=input.Read();active=input.Captured;changed=lastCaptured!=active;
                 if(changed){generation++;camera.Reset();lastCaptured=active;player.StopMotion();if(active)ResetGameView();SetGameCursor(active);}
                 if(changed){lastSubmission=0;if(!active)saveAfterTick=true;}
+                if(setup!=null)
+                {
+                    if(changed)setup.Refresh();
+                    var choice=active?setup.Read(keys):MenuChoice.Edit;
+                    if(choice==MenuChoice.Edit)
+                    {
+                        if(setup.Dirty)
+                        {
+                            painter.Replace(VectorBatch.Build(setup.Draw(active)));
+                            Present();
+                        }
+                        if(now-lastReport>=2){ReportInput(false);lastReport=now;}
+                        return;
+                    }
+                    if(choice==MenuChoice.Start)ApplySetup(setup.Draft);
+                    setup=null;generation++;camera.Reset();menuLatch=keys.Fire;
+                    input.MenuOpen=combat!.MenuOpen;
+                    keys=keys with{Actions=null,Dx=0,Dy=0,Aim=false};dt=0;
+                }
+                if(menuLatch){menuLatch=keys.Fire;keys=keys with{Fire=false,Aim=false};}
                 if(active)
                 {
                     using var movement=diagnostics.Measure("collision_camera");
@@ -364,9 +420,10 @@ internal sealed class Walk:IDisposable
             // Paused overlay is built once on state transition, not every tick.
             if(active||changed||refreshRequested)
             {
-                var state=combat is null?null:combat.ViewState() with{Paused=!active,Fps=fps};
+                var state=combat is null?null:combat.ViewState() with{Paused=!active,Fps=showFps?fps:0};
+                if(prismTrial&&state!=null){state=FrameTrial.Prisms(state,trialStep);pose=FrameTrial.PrismCamera;}
                 if(fallTrial&&state!=null){state=FrameTrial.Falls(state,trialStep);pose=FrameTrial.FallCamera;}
-                worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,
+                worker?.Submit(new(scene,generation,player is null?Math.Min(now,Scene.Duration):gameTime,
                     pose??combat?.ViewPose(player!),Stopwatch.GetTimestamp(),state));
             }
             refreshRequested=false;
@@ -399,7 +456,7 @@ internal sealed class Walk:IDisposable
             if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
             {
                 double rate=1000/Mean(submissionIntervals);
-                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",profile=driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),profile=prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};
@@ -490,7 +547,7 @@ internal sealed class Walk:IDisposable
         var sends=submissionIntervals.ToArray();
         var state=new{
             activeFrames,activeSeconds=activeWallSeconds,activeFps=activeFrames/Math.Max(.001,activeWallSeconds),
-            mode=scene.Arena.Name(UiLanguage.English),bots=combat?.BotCount,drawCalls=painter.DrawCalls,
+            mode=setup!=null?"Menu":scene.Arena.Name(UiLanguage.English),bots=combat?.BotCount,drawCalls=painter.DrawCalls,
             captured=input.Captured,reason=input.ReleaseReason,eye=player.Eye,yaw=player.Yaw,pitch=player.Pitch,
             distanceMoved=player.DistanceMoved,blockedSteps=player.BlockedSteps,input.MovementPresses,input.MouseSamples,
             input.EscapeCount,input.CaptureCount,input.MouseDistance,frames,seconds=clock.Elapsed.TotalSeconds,

@@ -68,8 +68,8 @@ public sealed partial class Combat
             Check(sectors[gate].Owner==Side,"ground pilot holds sector");
             Time+=2;AssignVehicle(home,Side,pilot);
             Check(home.Assignment==4&&home.Destination==Strongholds.Approach(!east),"open gate");
-            Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==2&&
-                Strongholds.Pressure(1199.99)==2&&Strongholds.Pressure(1200)==3,"late phases");
+            Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==3&&
+                Strongholds.Pressure(1199.99)==3&&Strongholds.Pressure(1200)==6,"late phases");
             next.Role=0;next.Claim=1;Decide(next);
             Check(Across(next.Goal,Strongholds.Approach(!east))<180,"squad responds to open gate");
             next.Priority=Sector.Location(1);Decide(next);
@@ -83,16 +83,16 @@ public sealed partial class Combat
             Check(rival.Tower==0&&rival.Integrity==integrity-64,"tower absorption capped");
             Time=freezeEnds+720;
             StrikeBase(!east,10,false);
-            Check(rival.Integrity==integrity-84,"second phase");
+            Check(rival.Integrity==integrity-94,"second phase");
             Time=freezeEnds+1200;
             StrikeBase(!east,10,false);
-            Check(rival.Integrity==integrity-114,"third phase");
+            Check(rival.Integrity==integrity-154,"third phase");
             if(!east)save();
             sectors[gate]=new(gate,-Side,-Side,false);
             Time+=2;AssignVehicle(home,Side,pilot);
             Check(home.Assignment==gate,"shield restored");
             StrikeBase(!east,80,false);
-            Check(rival.Integrity==integrity-114,"closed gate prevents damage");
+            Check(rival.Integrity==integrity-154,"closed gate prevents damage");
             sectors[own]=new(own,-Side,-Side,false);
             Time+=2;AssignVehicle(home,Side,pilot);
             Check(home.Assignment==own,"defend");

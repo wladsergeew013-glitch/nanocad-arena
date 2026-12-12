@@ -2,6 +2,7 @@ namespace CadDustLab;
 
 internal static class Tech
 {
+    internal const int Count=18;
     internal static string Topic(int index,bool east,UiLanguage lang)
     {
         string L(string ru,string en)=>lang.Pick(ru,en);
@@ -9,10 +10,14 @@ internal static class Tech
         {
             0=>L("Пластины","Plating"),1=>L("Бастионы","Bastions"),2=>L("Цитадель","Citadel"),
             3=>L("Логистика","Logistics"),4=>"KITE 24",5=>"ORION 6",6=>L("Батарея","Battery"),
-            7=>east?L("Сота","Hive"):L("Танк","Tank"),_=>east?L("Свод","Vault"):L("Летун","Flyer")
+            7=>east?L("Сота","Hive"):L("Танк","Tank"),8=>east?L("Свод","Vault"):L("Летун","Flyer"),
+            9=>L("Дозор","Sentry"),10=>L("Воздушный щит","Air shield"),11=>L("Перехват","Interception"),
+            12=>L("Инвертор","Inverter"),13=>L("Институт","Institute"),14=>L("Энергосеть","Grid"),
+            15=>east?L("Наниты","Nanites"):L("Медпункт","First aid"),16=>L("Рембригада","Service team"),
+            17=>L("Реконструкция","Restoration"),_=>"?"
         };
     }
-    internal static int Price(int index)=>index%3==0?12:index%3==1?24:38;
+    internal static int Price(int index)=>(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
     internal static bool Eligible(int mask,int index)=>index%3==0||Has(mask,index-1);
@@ -23,6 +28,7 @@ public sealed partial class Combat
     private void Study(Base b,int index,bool local)
     {
         void Note(string ru,string en){if(local)Show(ru,en);}
+        if(index<0||index>=Tech.Count)return;
         if(Tech.Has(b.Mask,index)){Note("Уже изучено","Already researched");return;}
         if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
         int cost=Tech.Price(index);
@@ -31,10 +37,10 @@ public sealed partial class Combat
         b.Mask|=1<<index;
         if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}
         if(index is 3 or 4 or 5)Recruit(local);
-        if(index==6)b.Power=Math.Min(100,b.Power+30);
+        if(index==6)b.Power+=30;
         if(local){Cue(Sound.Buy);Note("Исследование завершено","Research complete");}
     }
-    private static readonly int[] Development={3,6,0,7,4,1,8,5,2};
+    private static readonly int[] Development={3,6,0,7,4,1,8,5,2,9,10,12,15,13,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
         string id=b.Template switch{

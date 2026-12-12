@@ -7,12 +7,16 @@ public sealed partial class Combat
         if(Demolition)return;
         int index=0,count=0;
         foreach(var b in Bots)if(b.IsCt==bot.IsCt){count++;if(b.Id<bot.Id)index++;}
-        bot.Role=count>=4&&index==count-1?1:index%4==1?2:bot.IsCt&&index==2?3:0;
+        bot.Role=count>=4&&index==count-1?1:index%4==1?2:index==2?3:0;
+        bot.ScoutFrame=count>=4&&index==0;
+        bot.Project=null;bot.WorkTime=0;bot.WorkAfter=Time+5;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
         bot.Watch=-1;bot.StableSince=-1;bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
         Decide(bot);
     }
+    private bool Siege(Bot b)=>Progression&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
+        b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&rally==null);
     private void Decide(Bot b)
     {
         b.DecideAt=Time+.5+.07*(b.Id%4);
@@ -32,10 +36,17 @@ public sealed partial class Combat
         }
         else if(!b.Enemy&&rally is {} mark)
             target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
+        else if(b.Project is {} task)target=task.Site;
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
         else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))
             target=opposite+new V(-sign*64,(b.Id%3-1)*92,0);
+        else if(Siege(b))
+        {
+            // Commit the mobile squad together. Personal orders, the rear guard and jobs take precedence.
+            var gate=sectors[Strongholds.Gate(!b.IsCt)];
+            target=Strongholds.Open(sectors,!b.IsCt)?opposite:gate.Center+new V(0,(b.Id%3-1)*40,0);
+        }
         else if(GuardHouse(b) is {} watch)
             target=watch;
         else if(b.Role==1&&Strongholds.Open(sectors,b.IsCt))

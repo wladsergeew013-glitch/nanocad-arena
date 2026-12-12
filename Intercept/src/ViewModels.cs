@@ -7,23 +7,23 @@ public static class ViewModels
     private sealed record Model(ScreenPolygon[] Panels,V Tip,int Body=0,int Grip=0);
     private const int Ink=0x101A26, Dark=0x1C2838, Mid=0x344658, Edge=0x657A89;
     private const int ArmourColor=0x455664;
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string,int,bool,bool,int),Model> Models=new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string,int,bool,bool,int,bool),Model> Models=new();
     private static Model Select(CombatSnapshot g)
     {
         int phase=g.Weapon.Shape=="rotor"&&g.Recoil>0?(int)(g.Time*32)%5:0;
-        var key=(g.Weapon.Id,g.Front.Paint,(g.Modules&Module.Focus)!=0,g.ArcMode,phase);
+        var key=(g.Weapon.Id,g.Front.Paint,(g.Modules&Module.Focus)!=0,g.ArcMode,phase,!g.Bomb.Enabled&&g.PlayerTeam==Team.CT);
         return Models.GetOrAdd(key,static k=>{
             var spec=Combat.Kits[k.Item1];
-            return Bake(spec with{Color=KitArt.Color(spec,k.Item2)},k.Item3,k.Item4,k.Item5);
+            return Bake(spec with{Color=KitArt.Color(spec,k.Item2)},k.Item3,k.Item4,k.Item5,k.Item6);
         });
     }
     public static void WarmUp()
     {
         foreach(var w in Combat.Catalog)
-            Models.GetOrAdd((w.Id,0,false,false,0),static k=>Bake(Combat.Kits[k.Item1],false,false,0));
+            Models.GetOrAdd((w.Id,0,false,false,0,false),static k=>Bake(Combat.Kits[k.Item1],false,false,0));
     }
 
-    private static Model Bake(WeaponSpec weapon,bool focus,bool arc,int phase)
+    private static Model Bake(WeaponSpec weapon,bool focus,bool arc,int phase,bool platform=false)
     {
         var panels=new List<ScreenPolygon>(98);
         V offset=new(22,weapon.Shape=="pistol"?7:-15,0);
@@ -57,6 +57,11 @@ public static class ViewModels
             Project(new V(430+1.72*x,z*290,-309+1.65*y));
         void Sleeve(bool nearSide)
         {
+            if(platform)
+            {
+                ChassisMount(Art,pistol,nearSide,accent);
+                return;
+            }
             var mesh=pistol?WorldArt.SoloGauntlet(nearSide):WorldArt.Sleeve(shortBody,width,heavy?71:57,nearSide);
             foreach(var patch in mesh)
                 Face(patch.Color,patch.Points.Select(Project).ToArray());
@@ -85,7 +90,7 @@ public static class ViewModels
         void Cap(double z,double x,double y,double w,double h,int color) =>
             Face(color,P(x-w,y+h,z),P(x+w,y+h,z),P(x+w,y-h,z),P(x-w,y-h,z));
 
-        if(!pistol)
+        if(!pistol&&!platform)
         {
             Art(0x121F2F,(361,-493),(774,-493),(673,-356),(555,-261),(445,-245),(373,-293));
             Art(0x2F4252,(487,-489),(720,-461),(612,-346),(521,-302),(445,-346));
@@ -100,6 +105,12 @@ public static class ViewModels
             Art(0xDCE8EB,(140,-65),(188,-140),(299,-251),(309,-242));
             Art(0x91E6D9,(140,-65),(162,-135),(278,-271),(259,-237));
             Art(Ink,(248,-262),(309,-204),(333,-224),(275,-283));
+            if(platform)
+            {
+                ChassisMount(Art,true,false,accent);
+                ChassisMount(Art,true,true,accent);
+                return new(panels.ToArray(),default);
+            }
             Art(ArmourColor,(296,-267),(319,-239),(439,-309),(398,-360));
             for(int i=0;i<4;i++)Art(Dark,(304+21*i,-261-12*i),(324+21*i,-244-12*i),
                 (345+21*i,-259-12*i),(323+21*i,-283-12*i));
@@ -331,6 +342,61 @@ public static class ViewModels
         return new(panels.ToArray(),tip,body,grip);
     }
 
+    // Front and rear halves of one forearm shell. Baked once in camera
+    // space so the centre module keeps the loadout paint and its animation.
+    private delegate void PaintTile(int color,params (double x,double y)[] vertices);
+    private static void ChassisMount(PaintTile tile,bool small,bool front,int accent)
+    {
+        const int basecoat=0x20344E,teal=0x257982,ivory=0xB4D3D7,light=0x76FFF1;
+        double x0=small?283:368,y0=small?-253:-243;
+        void Panel(int color,params (double x,double y)[] points)
+        {
+            for(int i=0;i<points.Length;i++)points[i]=(points[i].x+x0,points[i].y+y0);
+            tile(color,points);
+        }
+        if(!front)
+        {
+            Panel(Ink,(-46,-48),(77,18),(176,-7),(416,-237),(99,-244));
+            Panel(Edge,(69,-22),(137,-21),(357,-244),(252,-244));
+            Panel(teal,(123,1),(182,-18),(399,-216),(338,-216));
+            Panel(light,(163,-20),(176,-24),(370,-211),(349,-201));
+            Panel(basecoat,(138,-24),(165,-46),(311,-218),(252,-217));
+            return;
+        }
+        Panel(Ink,(-76,-17),(-17,-28),(66,-93),(138,-222),(6,-221),(-77,-100));
+        Panel(teal,(-71,-25),(-35,-34),(15,-82),(31,-153),(-57,-82));
+        Panel(light,(-65,-36),(-53,-38),(-8,-86),(-15,-96));
+        Panel(0x5D8296,(-69,-75),(6,-150),(121,-239),(10,-240),(-58,-135));
+        Panel(basecoat,(-69,-75),(-58,-135),(10,-240),(-10,-240),(-86,-119));
+        Panel(basecoat,(-39,-45),(12,-56),(97,-135),(154,-237),(87,-239),(15,-165));
+        Panel(0x467280,(-32,-56),(-6,-66),(63,-150),(27,-140));
+        Panel(0x1A2C44,(-91,-85),(-41,-55),(67,-114),(125,-231),(11,-219),(-88,-148));
+        Panel(ivory,(-84,-85),(-43,-65),(21,-95),(43,-125),(-36,-108));
+        Panel(0x537083,(-84,-85),(-36,-108),(-5,-181),(-81,-143));
+        Panel(teal,(-30,-112),(45,-132),(106,-217),(4,-196));
+        Panel(0x85AFB6,(-87,-128),(-11,-167),(8,-204),(-17,-204),(-78,-160));
+        Panel(accent,(-80,-137),(-8,-177),(-6,-185),(-81,-147));
+        // Concentric ceramic bearing and a split illuminated status ring.
+        void Ring(double radius,int c)
+        {
+            var poly=new (double,double)[10];
+            for(int i=0;i<10;i++)
+            {
+                double a=(i+.5)*Math.PI/5;
+                poly[i]=(-17+radius*Math.Cos(a),-100+radius*Math.Sin(a));
+            }
+            Panel(c,poly);
+        }
+        Ring(39,Ink);Ring(35,0x53758E);Ring(29,basecoat);Ring(23,light);
+        Ring(20,Ink);Ring(13,teal);
+        Panel(0xD6FFFE,(-23,-98),(-17,-90),(-11,-98),(-17,-108));
+        for(int i=0;i<3;i++)
+        {
+            var u=37+i*12;var v=-148-i*5;
+            Panel(light,(u,v),(u+6,v-2),(u+16,v-19),(u+9,v-17));
+        }
+    }
+
     private static void AddPanel(List<ScreenPolygon> output,ScreenPolygon panel)
     {
         int below=0;
@@ -351,11 +417,12 @@ public static class ViewModels
 
     public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game)
     {
+        if(!game.Dead&&game.Pilot.Suit==3){EdgeArt.Draw(shapes,game.EdgeKit,Math.Sin(game.Recoil*Math.PI),0,-433,1.19,Math.Sin(game.WalkPhase*Math.Tau)*Math.Min(10,game.MoveSpeed*.04));return;}
         if(game.Dead || game.Hidden || (game.Scoped && game.Weapon.Shape=="sniper"))return;
         if(game.Scoped)
         {
             // Centre the near view and keep the target visible through the window.
-            int accent=game.Modules.HasFlag(Module.Focus)?0x6CFFE0:KitArt.Color(game.Weapon,game.Front.Paint);
+            int accent=(!game.Bomb.Enabled&&game.PlayerTeam==Team.CT)||game.Modules.HasFlag(Module.Focus)?0x6CFFE0:KitArt.Color(game.Weapon,game.Front.Paint);
             double offset=game.Recoil*15;
             void Panel(int color,params (int x,int y)[] p)=>shapes.Add(new(p.Select(v=>new V(v.x,v.y+offset,0)).ToArray(),color));
             bool compact=game.Weapon.Shape is "pistol" or "smg";

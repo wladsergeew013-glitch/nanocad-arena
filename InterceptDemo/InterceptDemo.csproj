@@ -21,6 +21,7 @@
   <Import Project="../Intercept/Gameplay.props" />
   <ItemGroup>
     <Compile Include="../Checks/Intercept/Replay.cs" />
+    <EmbeddedResource Include="../Intercept/assets/voices-ru.bin" LogicalName="Radio.Russian" />
     <EmbeddedResource Include="../Intercept/assets/advisors.png;../Intercept/assets/maps.png;../Intercept/assets/port.png" LogicalName="Art.%(Filename)" />
     <Compile Include="../Checks/Intercept/VehicleTrips.cs" />
     <EmbeddedResource Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" LogicalName="Docs.%(Filename)%(Extension)" />

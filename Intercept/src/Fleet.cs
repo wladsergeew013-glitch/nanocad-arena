@@ -31,7 +31,69 @@ internal static partial class WorldArt
             m.Round(P(0,0,a),P(0,0,b),x,width,depth,color,tip,near);
         void Slab(double a,double b,double h,double l,double w,double thick,int color,double tip=1)=>
             m.Part(P(a,b,h),P(a,b,h+thick),x,l,w,color,tip);
-        if(!machine)
+        if(type==4&&!machine)
+        {
+            // Bastion. Centred cockpit, short load-bearing legs and offset forearms.
+            const int plate=0x456789,edge=0xF5AF51;
+            double swing=Math.Sin(travel/15);
+            for(int s=-1;s<=1;s+=2)
+            {
+                double lift=Math.Max(0,s*Math.Cos(travel/15))*5;
+                V hip=P(-4,s*11,0),joint=P(6+s*4*swing,s*14,-10+lift),ankle=P(s*8*swing,s*15,-22+lift);
+                m.Round(hip,joint,y,7.7,7.4,steel,.8);
+                m.Round(joint-y*8,joint+y*8,x,6.6,6.6,carbon,1,near);
+                m.Part(ankle,joint,y,8.5,8,plate,.91);
+                m.Part(joint+x*8-Z*2,joint+x*10+Z*5,y,6,3,bone,.7);
+                m.Part(ankle-Z*(4+lift*.35),ankle+Z*3+x*2,y,9.5,12,carbon,.79);
+                m.Part(ankle+x*10-Z*2,ankle+x*11+Z*2,y,8,2,edge,.85);
+                var elbow=P(-2,s*25,12);
+                m.Round(P(-4,s*18,23),elbow,y,7,6,carbon,.8);
+                Slab(0,s*24,20,13,9,13,plate,.74);
+                Slab(0,s*24,20,14,9.5,3,amber,.94);
+                Slab(1,s*24,31,9,7,3,bone,.66);
+                m.Round(elbow-y*8,elbow+y*8,x,7,7,steel);
+                var hand=elbow+x*(s==1?21+4*swing:18)-Z*4;
+                m.Round(elbow,hand,y,8,8,plate,.89,near);
+                m.Round(hand-x*3,hand+x,y,8,8,edge);
+                if(s==1)
+                {
+                    m.Round(hand+x,hand+x*7,y,7,7,carbon,1.1);
+                    for(int i=-1;i<=1;i++)m.Part(hand+x*4+Z*(i*5),hand+x*12+Z*(i*4),y,6,2.7,bone,.75);
+                }
+                else m.Round(hand,hand+x*15,y,4.4,4.4,carbon,.88);
+                Slab(-14,s*11,17,5,5,20,steel,.82);
+                Slab(-14,s*11,35,4,4,2,edge);
+            }
+            Hull(-3,6,15,14,carbon);
+            Hull(6,24,16,15,plate,1.29);
+            Hull(24,33,20,19,steel,.52);
+            m.Round(P(5,0,20),P(16,0,21),y,11,11,carbon,.93,near);
+            m.Round(P(16,0,21),P(21,0,21),y,8.4,7.6,edge,.54,near);
+            Slab(17,0,22,4,6,2,lamp);
+            Slab(15,0,5,4,10,7,amber,.83);
+        }
+        else if(type==4)
+        {
+            // Monolith. Divided tracked pods and a faceted luminous mantle.
+            for(int s=-1;s<=1;s+=2)
+            {
+                m.Round(P(0,24*s,-14)-y*9,P(0,24*s,-14)+y*9,x,51,13,carbon,1,near);
+                for(int i=-2;i<=2;i++)
+                {
+                    var q=P(17*i,25*s,-11);
+                    m.Part(q,q+x*5+Z*14,x,8,10,sea,.86);
+                    m.Part(q+Z*4+y*10*s,q+x*3+Z*7+y*10*s,x,7,1,glow,.87);
+                }
+                m.Part(P(-35,20*s,6),P(34,20*s,6),y,10,6,steel,.58);
+                m.Round(P(4,s*10,20),P(58,s*10,17),y,5,5,dark,.72);
+                m.Round(P(46,s*10,18),P(49,s*10,18),y,4.8,4.8,glow);
+            }
+            Hull(-16,4,47,24,dark,.94);Hull(4,8,43,23,glow,.87);
+            Hull(8,19,34,25,sea,.85);Hull(19,31,30,22,steel,.39);
+            m.Round(P(15,0,14),P(31,0,14),y,10,8,carbon,.66);
+            m.Round(P(31,0,14),P(33,0,14),y,5,3,glow);
+        }
+        else if(!machine)
         {
             if(type==1)
             {
@@ -187,6 +249,16 @@ internal static partial class WorldArt
         else
         {
             Hull(-13,6,32,28,dark,1.12);
+            m.Round(P(-21,0,8),P(16,0,9),y,22,19,steel,1.12,near);
+            m.Round(P(16,0,9),P(29,0,6),y,24,21,sea,.55,near);
+            Slab(27,0,4,3,11,10,carbon,.8);
+            Slab(30,0,7,1.2,7,3,glow);
+            for(int sign=-1;sign<=1;sign+=2)
+            {
+                m.Part(P(-16,20*sign,8),P(-10,26*sign,28),x,10,7,steel,.77);
+                m.Round(P(-18,26*sign,28),P(10,26*sign,28),y,7,7,dark,1,near);
+                m.Round(P(10,26*sign,28),P(14,26*sign,28),y,6.1,6.1,glow,.58);
+            }
             Hull(6,10,36,31,glow,.93);
             Hull(10,21,34,29,sea,.37);
             m.Round(P(15,0,2),P(26,0,2),y,12,10,carbon,.73);
@@ -203,13 +275,15 @@ internal static partial class WorldArt
                     m.Round(v+d*18-Z*3,knee,u,8,8,steel,.74);
                     m.Round(knee-u*7,knee+u*7,d,8,8,carbon);
                     m.Round(knee,toe,u,7,7,sea,.32);
+                    m.Round(knee+u*7,knee+u*9,d,5,5,glow,.83);
+                    m.Part(knee+d*3,knee+(toe-knee)*.66+d*3,u,7,6,steel,.51);
                     m.Round(knee,knee+(toe-knee)*.16,u,7.6,7.6,glow,.93);
                     m.Part(toe,toe+Z*6,d,5,4,dark,.75);
                 }
                 Hull(21,27,13,12,bone,.7);
             }
         }
-        if(module!=0||type!=3)FitVisual(m,module,type,machine,machine&&type==1?v-x*10:v,x,y);
+        if(module!=0||type!=3)FitVisual(m,module,type,machine,type==4?v+Z*11:machine&&type==1?v-x*10:v,x,y);
         return m.Sorted();
     }
 }

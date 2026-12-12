@@ -42,7 +42,7 @@ internal sealed partial class GameWindow
             g.DrawString(s,font,paint,height+18,y,StringFormat.GenericTypographic);
         }
         int pad=map?8:15;
-        T(pad,east?"КОНТУР":"МИРА",18,tone,true);
+        T(pad,scene.Arena.Demolition?"СВЯЗЬ":UiLanguage.Russian.AdviserName(east).ToUpperInvariant(),17,tone,true);
         T(pad+30,message.Head,19,code,true);
         T(pad+54,message.Text,22,Color.White,false);
         for(int i=0;i<13;i++)

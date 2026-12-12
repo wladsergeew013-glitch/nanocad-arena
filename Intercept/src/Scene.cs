@@ -117,6 +117,14 @@ public sealed partial class Scene
         {
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
+            if(arena.Demolition&&materials[face.Texture]=="dock")
+            {
+                double level=face.Points[0].Z;
+                if(face.Normal.Z>.9&&level>=168)surfaceColors[id]=0x684338;
+                else if(face.Normal.Z>.9&&level>0)surfaceColors[id]=0x705349;
+                else if(Math.Abs(face.Normal.Z)<.1)surfaceColors[id]=0x283041;
+                else if(face.Normal.Z<-.9)surfaceColors[id]=0x151F2E;
+            }
             if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
             surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
             // Both terminal palettes and both detail levels are ready before the first frame.
@@ -435,8 +443,9 @@ public sealed partial class Scene
             Shop.Draw(tiles,texts,combat);
             return new(tiles,combat.PlayerEye,0,0){Labels=texts,Strokes=new()};
         }
-        if(combat is {Field.Open:true,Paused:false,Score:false})return CommandScreen.Render(plan.Value,combat);
-        if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false})return RenderPlan(combat);
+        if(combat is {Field.Open:true,Paused:false,Score:false})
+            return combat.Bomb.Enabled?plan.Value.Workshops(combat):CommandScreen.Render(plan.Value,combat);
+        if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false,Paused:false})return RenderPlan(combat);
         double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
         var eye=Position(distance);var forward=(Position(Math.Min(RouteLength,distance+110))-Position(Math.Max(0,distance-25))).Unit;
         if(camera is not null)
@@ -459,7 +468,6 @@ public sealed partial class Scene
         {
             // Azimuth wraps at 2 pi. The two distant ridgelines sit behind every BSP leaf.
             double horizon=-focal*forward.Z/Math.Max(.001,up.Z);
-            double yaw=Math.Atan2(forward.X,forward.Y);
             void Band(double low,double high,int color)
             {
                 double y=Math.Max(-450,low),top=Math.Min(450,high);
@@ -470,39 +478,11 @@ public sealed partial class Scene
             Band(-450,horizon+focal*.36,Arena.Snow?0x86B2D2:0xA3C4CC);
             Band(-450,horizon+focal*.25,Arena.Snow?0xDDE6EE:0xD5D5CA);
             Band(-450,horizon+focal*.15,0xF5D6AF);
-            double sunAngle=Math.IEEERemainder(.84-yaw,Math.Tau);
-            if(Math.Abs(sunAngle)<1)
+            foreach(var facet in Arena.Snow?Alpine:Coastal)
             {
-                double x=Math.Tan(sunAngle)*focal,y=horizon+.274*focal/Math.Cos(sunAngle);
-                double radius=.065*focal;
-                if(Math.Abs(x)+radius<799&&Math.Abs(y)+radius<449)
-                {
-                    var disk=new V[24];
-                    for(int i=0;i<disk.Length;i++)disk[i]=new V(x+radius*Math.Cos(i*Math.Tau/24),y+radius*Math.Sin(i*Math.Tau/24),0);
-                    Screen(0xFFF0BC,disk);
-                }
-            }
-            for(int layer=0;layer<2;layer++)
-            {
-                double Peak(double x)
-                {
-                    double a=yaw+Math.Atan(x/focal)+layer*2.7;
-                    double z=(Arena.Snow?.225:.115)-.09*layer+.043*Math.Sin(8*a)+.027*Math.Cos(17*a)+.021*Math.Sin(31*a);
-                    return Compat.Clamp(horizon+Math.Sqrt(x*x+focal*focal)*z,-450,450);
-                }
-                double prev=Peak(-800);
-                for(int x=-800;x<800;x+=40)
-                {
-                    double y=Peak(x+40);
-                    if(y>-450||prev>-450)
-                        Screen(layer==0?(prev<y?0x93A5AB:0x889AA6):(prev<y?0x5D7882:0x526F7B),new(x,-450,0),new(x+40,-450,0),new(x+40,y,0),new(x,prev,0));
-                    if(Arena.Snow&&y>-450&&prev>-450)
-                    {
-                        double depth=layer==0?62:36;
-                        Screen(y>prev?0xBFDAF0:0xF5FAFF,new(x,prev,0),new(x+40,y,0),new(x+40,y-depth,0),new(x,prev-depth*(.7+.3*Math.Sin(x)),0));
-                    }
-                    prev=y;
-                }
+                if(facet.Axis.Dot(forward)<-.34)continue;
+                var projected=ProjectPoints(facet.Vertices,default,right,up,forward,focal);
+                if(projected.Length>=3)polygons.Add(new(projected,facet.Color));
             }
         }
         void Project(Patch patch)
@@ -536,8 +516,9 @@ public sealed partial class Scene
                 }
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
-                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:470);
-                foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled))
+                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:actor.Suit==3?640:470);
+                var body=mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled);
+                foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
             }
             int visibleSprays=0;
@@ -611,7 +592,7 @@ public sealed partial class Scene
                 PortHud.Box(polygons,x,y,1+i%3,1+i%4,i%4==0?0xC6E0F5:0xFCFEFF);
             }
         }
-        if(camera is not null)
+        if(camera is not null&&!HideInterface)
         {
             if(combat is not null)
             {
@@ -639,6 +620,7 @@ public sealed partial class Scene
         }
         return new(polygons,eye,visibleFaces,visiblePatches){Labels=labels,Strokes=strokes};
     }
+    internal bool HideInterface {get;set;}
     private Frame RenderPlan(CombatSnapshot combat)
     {
         var shapes=new List<ScreenPolygon>{new(new[]{new V(-800,-450,0),new V(800,-450,0),new V(800,450,0),new V(-800,450,0)},DraftGeometry.Black)};
@@ -665,7 +647,7 @@ public sealed partial class Scene
         }
         foreach(var actor in combat.Actors)
         {
-            if(!combat.Bomb.Enabled&&actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
+            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
             var p=P(actor.Eye);bool alive=actor.Fall==0;
             if(alive)
             {

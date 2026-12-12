@@ -75,6 +75,7 @@ public sealed partial class Combat
             if(key=='C'){CloseMenu();return;}
             if(key=='F'){HoldVehicle();return;}
             if(key=='R'){CrewRequest();return;}
+            if(key=='6'){RequestVehicle(10);return;}
             if(key=='5'){garageOpen=false;treeOpen=true;return;}
             if(key is 'V' or '0' or 27){garageOpen=false;return;}
             if(key is >= '1' and <= '4'){FitVehicle(key-'1');return;}

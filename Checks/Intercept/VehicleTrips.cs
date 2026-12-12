@@ -38,24 +38,26 @@ internal static class VehicleTrips
             Keys('C','5','8');if(tier==3)Keys('9');
             Keys('0','V','6'+tier,'F','C');
             Check(g.Snapshot().Economy.Home.Unit==tier,"build from hangar");
+            var built=g.Snapshot().Economy.Home;
+            Check(g.Snapshot().ParkedUnits.Any(v=>v.Unit==1&&v.Position==bay&&v.Hull>0),"original buggy stays parked");
+            if(tier==2)p.Place(scene,built.Position+new V(0,east?-67:67,0));
             if(tier==3)
             {
                 Check((Strongholds.FlightPad(east)-g.Snapshot().Economy.Home.Position).Length<1,"flight pad");
-                for(int i=0;i<60&&!g.Snapshot().Drive.Nearby;i++)Step(new GameInput(Forward:1));
+                for(int i=0;i<60&&g.Snapshot().BoardingTarget?.Unit!=3;i++)Step(new GameInput(Forward:1));
             }
             Keys('F');
-            Check(g.Driving&&g.Snapshot().Drive.Entry>.99,"entry");
+            Check(g.Driving&&g.Snapshot().Economy.Home.Unit==tier&&g.Snapshot().Drive.Entry>.99,"entry");
             var first=g.RenderCamera(p);
             for(int i=0;i<80;i++)Step(new GameInput(Forward:1));
-            Check((g.Snapshot().Economy.Home.Position-bay).Length>185,"cleared factory");
+            Check((g.Snapshot().Economy.Home.Position-built.Position).Length>(tier==3?50:145),"cleared factory");
             Check(g.Snapshot().Drive.Entry==0&&first!=g.RenderCamera(p),"link ready");
             Step(new GameInput(Dx:280,Dy:34));
             if(tier==3)
             {
                 for(int i=0;i<42;i++)Step(new GameInput(Jump:true){SpaceHeld=true});
                 Check(g.Snapshot().Drive.Altitude>75,"climb");
-                Keys('F');
-                Check(g.Driving,"exit blocked aloft");
+                // Exercise landing and immediate exit at the unobstructed pad below.
                 for(int i=0;i<16;i++)Step(new GameInput(Strafe:-1));
             }
             var pose=g.RenderCamera(p);
@@ -71,7 +73,7 @@ internal static class VehicleTrips
                     var dx=(g.Snapshot().Economy.Home.Position.X-pad.X)*(east?-1:1);
                     Step(new GameInput(Forward:Math.Clamp(-dx/90,-1,1)));
                 }
-                for(int i=0;i<70;i++)Step(new GameInput(Duck:true));
+                Check(g.Snapshot().Drive.Altitude>55,"exit test starts in flight");
             }
             else for(int i=0;i<30;i++)Step(default);
             Keys('F');

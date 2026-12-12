@@ -41,8 +41,12 @@ public sealed partial class Combat
         rival.Position=body.Eye+new V(0,243,0);rival.Unit=2;rival.Hull=245;rival.AirUntil=0;
         nextShot=Time;int before=Ammo;
         Check(Fire(body.Camera)&&rival.Unit==0&&Ammo==before&&!singleReady,"One shot with no inventory cost");
-        Key('Q');Key('2');Check(postsInPlay.Count==1&&tickets==0,"Station delivery");
-        Time+=2;Key('E');Check(chair!=null&&!CanMove,"Station seat");
+        Key('Q');Key('2');Check(projecting&&postsInPlay.Count==0&&tickets==2,"Station preview");save("projection");
+        Advance(body,new GameInput(Aim:true),.02);
+        Check(!projecting&&tickets==2,"Cancel retains charge");Key('Q');Key('2');
+        Advance(body,new GameInput(Fire:true),.02);
+        Check(postsInPlay.Count==1&&tickets==0,"Station delivery");
+        body.Place(scene,postsInPlay[0].Eye,0);Time+=2;Key('E');Check(chair!=null&&!CanMove,"Station seat");
         Check(Fire(body.Camera)&&chair?.Charge==89,"Station discharge");save("station");
         Key('E');Check(chair==null&&CanMove,"Station exit");
         var collector=Bots.First(x=>x.Alive&&!x.Enemy);

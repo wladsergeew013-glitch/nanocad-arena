@@ -10,6 +10,9 @@ public sealed class GameAudio : IDisposable
         var random=new Random(51+(int)sound);
         var (hz,duration,noise,slide)=sound switch
         {
+            Sound.Distant=>(136,.48,.56,-64),Sound.Cannon=>(87,.67,.67,-51),
+            Sound.Beam=>(1550,.45,.12,-990),Sound.Torch=>(177,.29,.94,-65),Sound.Fizz=>(640,.45,.75,-490),
+            Sound.Ice=>(103,2.18,.92,9),Sound.Furnace=>(64,2.18,.66,-5),
             Sound.Shot=>(170,.22,.71,-120), Sound.Sidearm=>(290,.16,.69,-190),
             Sound.Heavy=>(111,.39,.61,-66), Sound.Remote=>(215,.18,.65,-134),
             Sound.Hit=>(1380,.091,.18,-820),Sound.Down=>(650,.26,.08,870),
@@ -51,7 +54,19 @@ public sealed class GameAudio : IDisposable
                 if(sound==Sound.Motor)env*=.81+.19*Math.Cos(17*Math.Tau*u);
             }
             double value=tone*(1-noise)+noise*(raw*.55+filtered*1.6);
-            samples[i]=(short)(value*env*(sound==Sound.Remote?3800:12200));
+            if(sound is Sound.Ice or Sound.Furnace)
+            {
+                env=Math.Pow(Math.Sin(Math.PI*u),1.2);
+                value=filtered*.28+Math.Sin(phase)*.047+Math.Cos(phase*.47)*.073;
+                if(sound==Sound.Furnace)value+=filtered*.31+.055*Math.Sin(phase*1.52);
+            }
+            if(sound is Sound.Distant or Sound.Cannon)
+            {
+                value=filtered*1.65+tone*.55;env=Math.Min(1,t*260)*Math.Exp(-4*u);
+            }
+            int gain=sound switch{Sound.Distant=>3300,Sound.Remote=>6500,Sound.Cannon=>8800,
+                Sound.Ice=>6800,Sound.Furnace=>4800,Sound.Torch=>6800,_=>12200};
+            samples[i]=(short)Math.Clamp(value*env*gain,-32000,32000);
         }
         return samples;
     }

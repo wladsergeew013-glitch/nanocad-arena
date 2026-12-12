@@ -27,7 +27,28 @@ public sealed partial class Combat
     private double freezeEnds,roundEnds,resultEnds,damageUntil;
     public double FreezeRemaining=>Rounds?Math.Max(0,freezeEnds-Time):0;
     public const double RoundDuration=70,WarmupDuration=8,ResultDuration=4;
-    public const int WinsToFinish=4,StartMoney=4800;
+    public const int StartMoney=4800,OpeningBudget=800;
+    public int RoundLimit {get;internal set;}=7;
+    public bool SwitchSides {get;internal set;}=true;
+    private int WinsToFinish=>RoundLimit/2+1;
+    private string BuyForRound(Bot actor,bool clear)
+    {
+        if(!Demolition)return KitFor(actor,0);
+        string basic=actor.IsCt?"usp":"glock";
+        if(clear)return basic;
+        if(actor.Alive&&Kits[actor.WeaponId].Category>1)return actor.WeaponId;
+        // A small reserve makes saving for a preferred kit possible after a lost round.
+        var pick=Kits[SquadKits[(actor.Id-1)%SquadKits.Length]];
+        if(pick.Price>actor.Wallet)
+        {
+            if(actor.Id%3==0)return basic;
+            pick=Catalog.Where(w=>w.Category is >=2 and <=4&&w.Price>0&&w.Price<=actor.Wallet-150)
+                .OrderByDescending(w=>w.Price).FirstOrDefault();
+        }
+        if(pick==null)return basic;
+        actor.Wallet-=pick.Price;
+        return pick.Id;
+    }
     public bool MatchComplete=>Demolition?TWins>=WinsToFinish||CtWins>=WinsToFinish:roundResult!=UiMessage.Empty;
     public double Remaining=>!Demolition?Math.Max(0,(MatchComplete?resultEnds-ResultDuration:Time)-freezeEnds):Rounds?Math.Min(RoundDuration,Math.Max(0,roundEnds-Time)):0;
     public bool CanFight=>!Rounds||(Time>=freezeEnds&&RoundResult.Length==0);
@@ -46,7 +67,7 @@ public sealed partial class Combat
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
         ClearOrder();
-        EndRun();PlayerTeam=team;
+        EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
@@ -86,6 +107,7 @@ public sealed partial class Combat
         }
         else if(!Demolition){DeathScene.Reset();OpenCommand();}
         else Observer.Begin(player.Camera,Bots);
+        if(Demolition&&armed<0)ResetBomb();
         Show("Команда изменена. Матч продолжается","Team changed. Match in progress");
     }
     private V lastEye;
@@ -110,7 +132,22 @@ public sealed partial class Combat
             TWins=CtWins=RoundNumber=Kills=Deaths=Shots=Hits=0;
             foreach(var bot in Bots)bot.Kills=bot.Deaths=0;
         }
-        bool survived=!Dead&&RoundNumber>0&&!manual;
+        bool swap=Demolition&&SwitchSides&&!manual&&RoundNumber==RoundLimit/2&&RoundNumber>0;
+        if(swap)
+        {
+            PlayerTeam=PlayerTeam==Team.T?Team.CT:Team.T;
+            (TWins,CtWins)=(CtWins,TWins);
+            int ct=0,west=0;
+            foreach(var b in Bots)
+            {
+                b.IsCt=!b.IsCt;
+                int index=b.IsCt?ct++:west++;
+                if(!b.Enemy&&index>=4)index++;
+                b.Home=(b.IsCt?scene.CounterSpawns:scene.TerroristSpawns)[index];
+            }
+        }
+        bool fresh=manual||RoundNumber==0||swap;
+        bool survived=!Dead&&!fresh;
         if(!survived)
         {
             ResetPilot();
@@ -119,14 +156,14 @@ public sealed partial class Combat
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
             magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
-        if(manual||RoundNumber==0)Money=Progression?0:StartMoney;
+        if(fresh)Money=Progression?0:Demolition&&Rounds?OpeningBudget:StartMoney;
         if(Progression&&!survived)
         {
             primary="galil";Weapon=Kits[primary];suit=1;licenses=3;Armor=SuitArmor(suit);
             magazines[primary]=Weapon.Magazine;reserves[Weapon.Rule.Ammo.Id]=70;
         }
         if(Bots.Count>BotCount)BalanceBots();
-        ResetEquipment(manual);
+        ResetEquipment(manual||swap);
         Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
         if(RoundNumber==0||!manual)RoundNumber++;
@@ -141,16 +178,18 @@ public sealed partial class Combat
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
         foreach(var bot in Bots)
         {
-            if(manual||RoundNumber<=1||!Demolition)bot.Wallet=Demolition?StartMoney:0;
+            if(fresh||!Demolition)bot.Wallet=Demolition?Money:0;
+            bot.WeaponId=BuyForRound(bot,fresh);
             bot.Streak=bot.Rewards=0;bot.ScavengeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
-            bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.VeilReady=bot.VeilEnd=0;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
-            bot.NextShot=freezeEnds+.5;bot.WeaponId=Demolition?SquadKits[(bot.Id-1)%SquadKits.Length]:KitFor(bot,0);
+            bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
             Restock(bot);
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
         }
-        if(Demolition)Show("A / B   Удерживайте E в зоне", "A / B   Hold E inside a site");
+        if(swap)Show("Смена сторон   /   "+(Side>0?"Атака":"Защита"),"Sides switched   /   "+(Side>0?"Attack":"Defense"));
+        else if(Demolition)Show(Side>0?"Заложите бомбу на A или B":"Защитите A и B",Side>0?"Plant at A or B":"Defend A and B");
         else Show("M   Карта    /    B • V   Техника    /    H   Настройки","M   Map   /   B • V   Vehicles   /   H   Settings");
     }
     private EndEffect playerEnd;
@@ -176,7 +215,7 @@ public sealed partial class Combat
         double factor=Demolition?(Armor>0?.5:1):Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
         int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
-        playerEnd=ending;patient=rescuer=0;aid=0;
+        veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
         dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);

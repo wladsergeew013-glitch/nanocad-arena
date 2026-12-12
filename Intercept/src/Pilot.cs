@@ -17,7 +17,7 @@ public static class Balance
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
         "rotor" or "machinegun" or "smg"=>DamageType.Rapid,
         "flare"=>DamageType.Rapid,"pulse" or "acid" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
-    internal static Plating Chassis(int unit)=>unit==2?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
+    internal static Plating Chassis(int unit)=>unit is 2 or 4?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
 }
 public sealed partial class Combat
 {
@@ -43,8 +43,8 @@ public sealed partial class Combat
     private readonly List<string> stored=new(2);
     private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
     private Pilot PilotView()=>new(suit,licenses,points,skills,xp,Capacity,stored.ToArray(),suitOpen);
-    private static int SuitArmor(int level)=>level==2?160:level==1?100:0;
-    private double Mobility=>Demolition?1:(suit==2?.45:suit==1?.9:1)*((skills&1)!=0?1.09:1);
+    private static int SuitArmor(int level)=>level==2?160:level==1?100:level==3?50:0;
+    private double Mobility=>Demolition?1:Infiltrator?1.32:(suit==2?.45:suit==1?.9:1)*((skills&1)!=0?1.09:1);
     private void Train(int amount)
     {
         if(!Progression)return;
@@ -56,6 +56,14 @@ public sealed partial class Combat
     private void SuitAction(int key)
     {
         if(key is '0' or 27){suitOpen=false;return;}
+        if(key=='7'&&Progression&&PlayerTeam==Team.CT)
+        {
+            if(chair!=null||singleReady||projecting||Driving){Show("Сначала выйдите из режима поддержки","Exit support first");return;}
+            if(HeavyEquipped){Show("Сначала снимите тяжёлый комплект","Remove heavy equipment first");return;}
+            if(!Attained(70))return;
+            Armor=(licenses&8)==0?50:Math.Min(Armor,50);licenses|=8;suit=3;Equip(Kits["knife"],false);suitOpen=false;
+            Show("Призма    /    Z    Маскировка на 6 с","Prism    /    Z    Cloak for 6 s");return;
+        }
         int n=key-'1';
         if(n<0||n>5)return;
         if(n>=3)
@@ -71,7 +79,7 @@ public sealed partial class Combat
         licenses|=1<<n;
         if(cost>0)Armor=SuitArmor(n);
         else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
-        suit=n;
+        bool restore=Infiltrator;veilEnd=0;suit=n;if(restore)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
         Show("Костюм выбран. Заряд при выходе в бой","Suit selected. Recharges on deployment");
     }
     private void SwitchPrimary()
@@ -84,7 +92,7 @@ public sealed partial class Combat
     }
     private void ResetPilot()
     {
-        suit=points=skills=xp=0;licenses=1;stored.Clear();
+        veilEnd=veilReady=0;suit=points=skills=xp=0;licenses=1;stored.Clear();
     }
     private void StowOrDrop(WeaponSpec next)
     {
@@ -96,13 +104,15 @@ public sealed partial class Combat
     private bool HeavyEquipped=>(primary!=""&&Kits[primary].Category==5)||stored.Any(id=>id!=""&&Kits[id].Category==5)||singleReady;
     private bool Fits(WeaponSpec model,bool warn)
     {
+        if(Infiltrator&&model.Shape!="knife")return false;
         if(!Progression||model.Category!=5||suit==2)return true;
         if(warn)Show("Нужен тяжёлый костюм    B / 8 / 3","Heavy suit required    B / 8 / 3");
         return false;
     }
-    private double BotPace(Bot bot)=>Progression&&BotArmor(bot)==Plating.Heavy?.45:1;
+    private double BotPace(Bot bot)=>Scout(bot)?1.32:Progression&&BotArmor(bot)==Plating.Heavy?.45:1;
     private Plating BotArmor(Bot b)
     {
+        if(Scout(b))return Plating.Light;
         if(Progression&&Kits.TryGetValue(b.WeaponId,out var w)&&w.Category==5)return Plating.Heavy;
         var gear=Math.Max(BaseFor(b.IsCt).Gear,b.Rank);
         return gear>=3&&b.Role==0?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;

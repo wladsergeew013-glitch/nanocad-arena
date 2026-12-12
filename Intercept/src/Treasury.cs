@@ -66,7 +66,7 @@ public sealed partial class Combat
             (research>0?research+Language.Pick(" ОИ"," RP"):Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
         if(reviewHost!=null)
         {
-            string note=(east?"Машины":"Люди")+" · "+(staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
+            string note=UiLanguage.Russian.Faction(east)+" · "+(staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
             if(cash!=0)note+=" "+(-cash)+" ВЛ";
             if(energy!=0)note+=" "+(-energy).ToString("0.#")+" Э";
             if(research!=0)note+=" "+(-research)+" ОИ";
@@ -87,9 +87,9 @@ public sealed partial class Combat
     {
         Base team=BaseFor(false);
         int credit=Math.Min(Fare+(pod.Guarded?GuardFee:0),5000-(team==home?TeamCredits:enemyCredits));
-        double restored=pod.Guarded?Math.Min(GuardPower,100-team.Power):0;
+        double restored=pod.Guarded?GuardPower:0;
         if(team==home)TeamCredits+=credit;else enemyCredits+=credit;
-        if(pod.Guarded)team.Power=Math.Min(100,team.Power+GuardPower);
+        if(pod.Guarded)team.Power+=GuardPower;
         EnterPayment(team,Purchase.Refund,-credit,-restored,0,pod.Staff,0);
         podReady.Remove(pod.Id);
     }
@@ -110,7 +110,7 @@ public sealed partial class Combat
         {
             case >= '1' and <= '7':f.Blocked^=1<<(key-'1');break;
             case '8':f.Cash=Math.Clamp(f.Cash+250*delta,0,5000);break;
-            case '9':f.Energy=Math.Clamp(f.Energy+5*delta,0,100);break;
+            case '9':f.Energy=Math.Max(f.Energy+5*delta,0);break;
             case '0':f.Research=Math.Clamp(f.Research+5*delta,0,100);break;
             case 'R':f.Cash=f.Energy=f.Research=f.Blocked=0;break;
             default:return;

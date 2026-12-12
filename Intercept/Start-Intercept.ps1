@@ -1,5 +1,6 @@
 param(
-    [ValidateSet('Conquest','Bomb','Benchmark')][string]$Mode='Conquest',
+    [ValidateSet('Conquest','Bomb','Benchmark','Snow','Menu')][string]$Mode='Menu',
+    [ValidateSet('Port','Foundry','Snow','Prism')][string]$Map='Port',
     [switch]$KeepOpen,
     [switch]$Drive,
     [switch]$Falls,
@@ -14,7 +15,7 @@ if(!(Test-Path -LiteralPath $exe -PathType Leaf)){throw "nanoCAD executable not 
 if((Get-Item -LiteralPath $exe).VersionInfo.FileMajorPart -ne 26){throw 'Use nanoCAD 26 x64.'}
 $dll=(Resolve-Path -LiteralPath $Plugin).Path
 if([IO.Path]::GetFileName($dll) -ne 'Intercept.dll'){throw 'Expected Intercept.dll'}
-$cmd=@{Conquest='ICPLAY';Bomb='ICBOMB';Benchmark='ICBENCH'}[$Mode]
+$cmd=@{Menu='ICMENU';Snow='ICSNOW';Conquest='ICPLAY';Bomb='ICBOMB';Benchmark='ICBENCH'}[$Mode]
 $name='IC-'+[Guid]::NewGuid().ToString('N').Substring(0,12)
 $work=Join-Path $env:LOCALAPPDATA "Intercept\tests\$name"
 New-Item -ItemType Directory -Path $work | Out-Null
@@ -50,6 +51,9 @@ $start.FileName=$exe
 $start.Arguments='"'+$dwg+'" -g "'+$lsp+'"'
 $start.UseShellExecute=$false
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DWG')
+$start.EnvironmentVariables.Remove('INTERCEPT_BENCH_MAP')
+if($Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_MAP']=$Map}
+if(($Falls -or $Drive) -and $Map -ne 'Port'){throw 'Drive / Falls need -Map Port.'}
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DRIVE')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_FALL')
 if($Falls -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_FALL']='1'}

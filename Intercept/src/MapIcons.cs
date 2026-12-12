@@ -64,6 +64,11 @@ internal static class MapIcons
             list.Add(new(new[]{Pos(0,10),Pos(2.5,5),Pos(1,-5),Pos(5,-9),Pos(-5,-9),Pos(-1,-5),Pos(-2.5,5)},color));
             Rect(-.95,1,1.9,4,Ink);
         }
+        else if(type==4)
+        {
+            Rect(-7,-1,14,9,color);Rect(-4,3,8,2,Ink);
+            Rect(-8,-8,5,8,color);Rect(3,-8,5,8,color);
+        }
         else if(type==2)
         {
             Rect(-8,-6,3.8,12,color);Rect(4.2,-6,3.8,12,color);

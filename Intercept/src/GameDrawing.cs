@@ -47,7 +47,12 @@ public static class GameDrawing
             DropDisplay.Draw(shapes,labels,game,capsule);
             return;
         }
-        if(!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)ViewModels.Draw(shapes,game);
+        if(!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)
+        {
+            int start=shapes.Count;
+            ViewModels.Draw(shapes,game);
+            Refraction.Hand(shapes,start,game);
+        }
         if(game.Scoped&&!game.Dead&&game.Weapon.Shape=="sniper")
         {
             // Opaque outside a circular optic; native white CAD reticle inside.
@@ -172,7 +177,7 @@ public static class GameDrawing
         {
             Table(-620,-310,1240,670);
             if(game.Freeze<=0||!game.Rounds)Text(-590,321,(arena??ArenaDefinition.Port).Title(game.Language)+Pick(" / СЧЁТ"," / SCOREBOARD"),28);
-            Text(-590,275,Pick("Игрок","Player"),22);Text(-281,275,Pick("Модель","Model"),21);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
+            Text(-590,275,Pick("Игрок","Player"),22);Text(-388,275,Pick("Класс","Class"),20);Text(-194,275,Pick("Модель","Model"),20);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
             double y=226,rowStep=Math.Min(32,378.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.74);
             foreach(bool isCt in new[]{false,true})
             {
@@ -181,13 +186,13 @@ public static class GameDrawing
                 foreach(var row in game.Scores.Where(r=>r.IsCt==isCt).OrderByDescending(r=>r.Kills))
                 {
                     int rowColor=game.TeamColorOutlines?Banner.Color(row.IsCt):ink;
-                    Text(-570,y,row.Name,rowFont,rowColor);Text(-281,y,row.Kit,rowFont);Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):Pick("В игре","Alive"),rowFont);
+                    Text(-583,y,row.Name,Math.Min(17,rowFont),rowColor);Text(-388,y,row.Job,Math.Min(17,rowFont),row.Working?0xFFDA76:ink);Text(-194,y,row.Kit,Math.Min(16,rowFont));Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):row.Working?Pick("Строит","Building"):Pick("В игре","Alive"),rowFont);
                     Line(-620,y-7,620,y-7);y-=rowStep;
                 }
                 y-=24;
             }
             Text(-590,-280,Pick("Tab — удерживать для просмотра","Hold Tab to view the scoreboard"),16);
-            if(!game.Bomb.Enabled)Text(-590,-303,Pick("Оранжевый — люди     Бирюзовый — машины","Orange — humans     Teal — machines"),14);
+            if(!game.Bomb.Enabled)Text(-590,-303,Pick("Оранжевый — Доминион     Бирюзовый — Коллектив","Orange — Dominion     Teal — Collective"),14);
         }
         // Draw last so preparation remains visible above B/Tab menus. The number
         // pulses twice per second while a continuous bar makes progress obvious.

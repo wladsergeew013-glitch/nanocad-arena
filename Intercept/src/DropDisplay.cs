@@ -39,7 +39,7 @@ internal static class DropDisplay
         Box(-244,345,488,5,accent);
         Text(-211,391,pod.Guarded?L("КАПСУЛА   /   ПОДДЕРЖКА","POD   /   SUPPORT"):L("КАПСУЛА   /   ДЕСАНТ","POD   /   TRANSIT"),25);
         Text(-210,363,progress<.52?L("СНИЖЕНИЕ","DESCENT"):progress<.89?L("ТОРМОЖЕНИЕ","BRAKING"):L("КАСАНИЕ","TOUCHDOWN"),16,accent);
-        Text(104,363,L("ЛЮДИ","HUMANS"),16,dim);
+        Text(104,363,L("ДОМИНИОН","DOMINION"),16,dim);
         // Four retracting brackets around the optical axis. Keep the world legible.
         double r=88+remain*61;
         for(int i=0;i<4;i++)

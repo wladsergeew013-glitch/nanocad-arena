@@ -1,31 +1,147 @@
 namespace CadDustLab;
+public sealed partial record CombatSnapshot { public V ShopPointer {get;init;} }
 internal static class Shop
 {
+    internal static int At(V p,bool mods,bool suit,bool root)
+    {
+        bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
+        if(In(-754,-423,181,80))return suit?'0':'B';
+        if(In(-561,-423,181,80))return suit?'B':'0';
+        if(suit)
+        {
+            if(In(-740,-304,1470,62))return '7';
+            for(int i=0;i<3;i++)
+            {
+                if(In(-740+i*500,0,476,258))return '1'+i;
+                if(In(-740+i*500,-226,476,128))return '4'+i;
+            }
+            return 0;
+        }
+        if(In(332,-286,393,57))return 'E';
+        if(mods)
+        {
+            for(int i=0;i<6;i++)if(In(-748+i%2*522,101-i/2*144,507,131))return i==5?'X':'1'+i;
+            for(int i=0;i<4;i++)if(In(-468+i*192,-285,176,68))return '6'+i;
+        }
+        else
+        {
+            if(root&&In(313,-422,435,71))return 'V';
+            for(int i=0;i<9;i++)if(In(-748+i%3*349,65-i/3*183,335,167))return '1'+i;
+        }
+        return 0;
+    }
+    private static readonly Lazy<ScreenPolygon[]>[] Portraits=Enumerable.Range(0,3).Select(index=>new Lazy<ScreenPolygon[]>(()=>
+    {
+        var actor=new ActorView(1,new V(0,0,64),true,.115,0,false)
+            {Kit="knife",Suit=3,EdgeKit=index,Heading=Math.PI-.34,Speed=80};
+        var camera=new V(0,-158,47);
+        V Project(V p)
+        {
+            double k=970/(p.Y-camera.Y);
+            return new V(517+p.X*k,-13+(p.Z-36)*k,0);
+        }
+        return WorldArt.Soldier(actor,camera,null)
+            .Select(face=>new ScreenPolygon(face.Points.Select(Project).ToArray(),face.Color)).ToArray();
+    })).ToArray();
+    private static void Pointer(List<ScreenPolygon> list,V p)
+    {
+        list.Add(new(new[]{p,p+new V(0,-29,0),p+new V(8,-21,0),p+new V(25,-21,0)},0x040D1B));
+        list.Add(new(new[]{p+new V(2,-4,0),p+new V(2,-24,0),p+new V(8,-18,0),p+new V(19,-18,0)},0xEFFFFC));
+    }
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {
-        if(game.Pilot.Open){Suits.Draw(shapes,labels,game);return;}
+        if(game.Pilot.Open){Suits.Draw(shapes,labels,game);Pointer(shapes,game.ShopPointer);return;}
         const int bg=0x091522,card=0x152B3D,shade=0x1B3549,soft=0xA6BFD1,mint=0x61EADB,orange=0xFF8559,gold=0xFFDA79,ink=0xEAF5FF;
         string L(string ru,string en)=>game.Language.Pick(ru,en);
         void Box(int x,int y,int w,int h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
         void T(int x,int y,string text,int height=20,int c=ink)=>labels.Add(new(new(x,y,90),text,height,c));
         string[] groups={"",L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("Пистолеты-пулемёты","Submachine guns"),L("Винтовки","Rifles"),L("Тяжёлое","Heavy"),L("Основной запас","Primary ammo"),L("Второй запас","Sidearm ammo"),game.Bomb.Enabled?L("Броня","Armor"):L("Костюм и навыки","Suit and skills"),L("Полевой набор","Field kit")};
         var w=game.Weapon;bool mods=game.ModulesOpen;int menu=game.Menu;
+        if(game.Pilot.Suit==3)
+        {
+            Box(-800,-450,1600,900,bg);
+            T(-744,320,L("ПРИЗМА    /    БЛИЖНИЙ БОЙ","PRISM    /    MELEE"),35,mint);
+            T(-744,258,L("Дальнобойный комплект сохранён. Смените скафандр, чтобы вернуть его.","Your ranged loadout is stored. Switch suits to restore it."),19,soft);
+            int key=At(game.ShopPointer,false,false,false);
+            string[] traits={L("Быстрая серия","Rapid chain"),L("Дальний выпад","Long reach"),L("Удар по группе","Area sweep")};
+            for(int i=0;i<3;i++)
+            {
+                int x=-748+i*349;
+                Box(x,65,335,167,key=='1'+i?0x2F5166:card);Box(x,222,335,9,game.EdgeKit==i?mint:soft);
+                T(x+19,183,(i+1)+"   "+Combat.EdgeName(i,game.Language),22);
+                EdgeArt.Draw(shapes,i,0,x+(i==0?165:112),114,.25);
+                T(x+17,80,traits[i],16,soft);
+            }
+            Box(323,-301,425,533,0x132A3D);
+            for(int i=1;i<13;i++)Box(339,205-i*37,394,1,0x1B3549);
+            int focus=key is >='1' and <='3'?key-'1':game.EdgeKit;
+            shapes.AddRange(Portraits[focus].Value);
+            Box(323,224,79,8,mint);Box(323,-301,425,49,card);
+            T(344,-285,L("ИНФИЛЬТРАТОР   /   ЩИТ 50","INFILTRATOR   /   SHIELD 50"),18,mint);
+            string[] info={L("Два лезвия. Самая частая атака.","Twin blades. Fastest attacks."),
+                L("Дальний выпад. Одна цель.","Long lunge. Single target."),
+                L("Медленный взмах по нескольким целям.","Slow sweep hitting multiple targets.")};
+            Box(-748,-109,1033,156,0x102234);
+            T(-725,-4,Combat.EdgeName(focus,game.Language),24,mint);
+            T(-725,-55,info[focus],21,ink);
+            T(-725,-89,L("Удар со спины усиливает атаку.","Bonus damage from behind."),18,soft);
+            Box(-748,-301,334,167,card);
+            T(-725,-190,L("Z   МАСКИРОВКА","Z   CLOAK"),21,mint);
+            T(-725,-236,L("6 с   /   Откат 18 с","6 s   /   Recharge 18 s"),17);
+            T(-725,-268,L("Атака снимает эффект","Attack ends cloak"),16,soft);
+            Box(-399,-301,335,167,key=='8'?shade:card);T(-380,-193,L("8   СКАФАНДРЫ","8   SUITS"),21,gold);
+            T(-380,-236,L("Вернуть обычную броню","Restore normal suit"),17);
+            T(-380,-268,L("и прежнее оружие","and previous loadout"),16,soft);
+            Box(-748,-412,179,63,key=='B'?shade:card);
+            T(-726,-388,L("B    Закрыть","B    Close"),18,ink);
+            T(-528,-387,L("1–3   Смена модуля в бою","1–3   Switch module in combat"),18,soft);
+            Pointer(shapes,game.ShopPointer);return;
+        }
+        int hover=At(game.ShopPointer,mods,false,menu==0&&!game.Bomb.Enabled);
+        var preview=mods||menu==0?null:Combat.Catalog.FirstOrDefault(t=>t.Category==menu&&t.MenuSlot==hover-'0');
+        if(preview!=null)w=preview;
         Box(-800,-450,1600,900,bg);
         Box(-748,376,47,8,mint);Box(-692,376,16,8,orange);
         T(-748,307,mods?L("МОДУЛИ","MODULES"):menu==0?L("АРСЕНАЛ","ARSENAL"):groups[menu].ToUpperInvariant(),39);
-        T(-746,259,mods?L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"):L("КЛАВИШИ 1-9    /    ДОСТУПНО В ЛЮБОЙ ТОЧКЕ","KEYS 1-9    /    AVAILABLE ANYWHERE"),18,soft);
+        T(-746,259,mods?L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"):L("ЛКМ   ВЫБРАТЬ      /      ПКМ   НАЗАД      /      1-9   БЫСТРЫЙ ВЫБОР","CLICK   SELECT      /      RIGHT CLICK   BACK      /      1-9   QUICK SELECT"),18,soft);
         T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
         T(329,293,game.Bomb.Enabled?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",36,gold);
         Box(313,-300,435,532,card);
-        Box(313,226,435,6,mint);T(337,181,L("В РУКАХ","EQUIPPED"),16,mint);
+        Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
         T(335,129,w.Name,32);
         KitArt.Model(shapes,w,530,42,1.93,game.Front.Paint);
         T(337,-54,L("МАГАЗИН","CAPACITY")+"   "+w.Magazine,18,soft);
         if(!game.Bomb.Enabled)T(518,-54,L("СЛОТЫ ","SLOTS ")+game.Pilot.Capacity,17,mint);
+        if(preview!=null)
+        {
+            string note=w.Shape switch{
+                "shotgun"=>L("Веер дроби   /   "+w.Pellets+" следов","Spread   /   "+w.Pellets+" trails"),
+                "acid"=>L("Кислота   /   Разъедает броню","Acid   /   Corrosive impact"),
+                "flare"=>L("Пламя по группе вблизи","Short-range flame cone"),
+                "pulse"=>L("Плазма против тяжёлой брони","Plasma against armor"),
+                "vapor"=>L("Луч   /   Дезинтеграция","Beam   /   Disintegration"),
+                "smg"=>L("Быстрые очереди   /   Лёгкие цели","Rapid bursts   /   Light targets"),
+                "rotor" or "machinegun"=>L("Плотный огонь по пехоте","Sustained fire against infantry"),
+                "sniper"=>L("Оптика   /   Дальняя дистанция","Optics   /   Long distance"),
+                "pistol"=>L("Лёгкое   /   Второй слот","Light   /   Secondary"),
+                _=>L("Винтовка   /   Средняя дистанция","Rifle   /   Medium distance")};
+            T(337,-95,note,17,ink);
+            T(337,-136,L("Урон  ","Damage  ")+w.Damage+"    "+L("Пауза  ","Interval  ")+w.Interval+" s",16,soft);
+            int gate=Tech.Unlock(w.Id);
+            var reason=!game.Bomb.Enabled&&w.Category==5&&game.Pilot.Suit!=2?L("Тяжёлый костюм    B / 8 / 3","Heavy suit    B / 8 / 3"):
+                !game.Bomb.Enabled&&gate>=0&&!Tech.Has(game.Economy.Home.Mask,gate)?L("Изучить    M / 5 / ","Research    M / 5 / ")+(gate+1):
+                game.Owned.Contains(w.Id)?L("Уже в комплекте","Owned"):
+                !game.Bomb.Enabled&&game.Pilot.XP<Combat.UnlockXP(w.Id)?L("Нужно ","Requires ")+Combat.UnlockXP(w.Id)+" XP":
+                game.Bomb.Enabled&&game.Money<w.Price?L("Нужно ","Requires ")+w.Price+L(" КР"," CR"):"";
+            T(337,-184,reason==""?L("ДОСТУПНО","AVAILABLE"):reason,18,reason==""?mint:orange);
+        }
+        else
+        {
         T(337,-94,L("ЗАПАС","RESERVE")+"   "+game.Reserve,18,soft);
         T(337,-143,L("УСТАНОВЛЕНО","FITTED")+"   "+System.Numerics.BitOperations.PopCount((uint)game.Modules),18);
         for(int i=0;i<6;i++)if(((int)game.Modules&(1<<i))!=0)KitArt.Symbol(shapes,i,360+62*i,-190,mint);
-        Box(332,-286,393,57,mint);
+        }
+        Box(332,-286,393,57,hover=='E'?ink:mint);
         T(353,-266,mods?L("E    КАТАЛОГ","E    CATALOG"):L("E    НАСТРОИТЬ","E    CUSTOMIZE"),23,bg);
         if(mods)
         {
@@ -36,7 +152,7 @@ internal static class Shop
                 int x=-748+i%2*522,y=101-i/2*144;
                 bool fits=Combat.Fits(w,i+1),on=((int)game.Modules&(1<<i))!=0,paid=((int)game.Paid&(1<<i))!=0;
                 int price=game.Bomb.Enabled?Combat.Costs[i]:Combat.ModuleXP(i),color=!fits?soft:on?mint:paid?ink:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
-                Box(x,y,507,131,on?shade:card);Box(x,y,5,131,color);
+                Box(x,y,507,131,hover==(i==5?'X':'1'+i)?0x26485C:on?shade:card);Box(x,y,5,131,color);
                 KitArt.Symbol(shapes,i,x+50,y+66,color);
                 T(x+90,y+81,(i==5?"X":(i+1).ToString())+"   "+names[i],21);
                 T(x+90,y+42,desc[i],17,soft);
@@ -63,21 +179,31 @@ internal static class Shop
             int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
             bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
             int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
-            Box(x,y,335,167,owned?shade:card);Box(x,y+128,41,39,color);
+            bool over=hover=='0'+i;
+            bool unavailable=needsSuit||locked||!root&&price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)&&!owned;
+            Box(x,y,335,167,over?0x28485D:unavailable?0x16232F:owned?shade:card);
+            if(over)Box(x,y,335,4,mint);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
             if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.21,owned?game.Front.Paint:0);
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:model!.Name,19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
-            if(needsSuit)tag=L("КОСТЮМ 3","SUIT 3");
-            T(x+204,y+139,tag,16,color);
+            if(needsSuit)tag=L("НУЖЕН ТЯЖЁЛЫЙ КОСТЮМ","HEAVY SUIT REQUIRED");
+            if(unavailable)
+            {
+                Box(x+41,y+128,294,39,0x402D2C);
+                if(!needsSuit&&!locked)tag=L("НУЖНО ","NEED ")+tag;
+            }
+            T(x+(unavailable?58:204),y+139,tag,16,unavailable?orange:color);
             if(model?.Shape is "flare" or "acid" or "vapor")
                 T(x+185,y+18,model.Shape=="flare"?L("ОГОНЬ","HEAT"):model.Shape=="acid"?L("КИСЛОТА","ACID"):L("РАСПАД","VAPOR"),15,model.Color);
             if(model?.Id=="cyclone")T(x+199,y+18,L("МИНИГАН","ROTARY"),15,orange);
         }
-        T(-746,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);
-        T(-305,-387,game.Notice,16,gold);
+        Box(-752,-412,175,63,hover=='B'?shade:card);Box(-563,-412,175,63,hover=='0'?shade:card);
+        T(-731,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);
+        T(-367,-387,game.Notice,15,gold);
         if(!game.Bomb.Enabled&&!mods&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
+        Pointer(shapes,game.ShopPointer);
         if(game.Fps>0)T(641,386,game.Fps+" FPS",17,game.Fps<30?orange:mint);
     }
 }

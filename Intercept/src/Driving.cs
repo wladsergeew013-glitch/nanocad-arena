@@ -34,12 +34,10 @@ public sealed partial class Combat
     private V lastLanding;
     private CameraPose chase;
     public bool Driving=>cabin!=null;
-    private static double MaxVelocity(int unit)=>unit==1?305:unit==2?159:287;
+    private static double MaxVelocity(int unit)=>unit==1?305:unit is 2 or 4?159:287;
     private static double ApproachSpeed(double current,double target,double amount)
         =>current+Math.Clamp(target-current,-amount,amount);
     private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
-    private bool InReach(V point)=>home.Unit!=0&&home.AirUntil<=Time&&
-        (point-home.Position).Length<=104&&scene.Trace(point,home.Position)>.999;
     private bool EnRoute(Bot b)=>b==home.Pickup||b==rival.Pickup;
     private TravelState TravelStatus()=>TravelStatus(home);
     private TravelState TravelStatus(Base b)
@@ -59,7 +57,7 @@ public sealed partial class Combat
         return line;
     }
     private DriverView DriverState()=>Demolition||home.Unit==0?default:
-        new(Driving,!Driving&&!Dead&&home.Driver==null&&approaching==null&&InReach(lastEye),
+        new(Driving,NearbyChassis(lastEye) is not null,
             Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
         {
@@ -88,23 +86,37 @@ public sealed partial class Combat
         if(Demolition||!Rounds||Dead||RoundResult.Length>0)return;
         if(Driving)
         {
-            if(Math.Abs(driveSpeed)>38)
-            {braking=true;Cue(Sound.Brake);Show("Останавливаемся. F для выхода","Braking. Press F again to exit");return;}
-            if(!CanLand(out var deck))
-            {Show("Снизьтесь над ровной площадкой    Ctrl","Descend over clear ground    Ctrl");return;}
+            V deck=home.Position;
+            if(home.Unit==3&&!CanLand(out deck))
+            {
+                if(!scene.TryWalk(home.Position,default,out deck,512)||!VehicleSpace(3,deck,home.Course)||
+                    (scene.Navigation.Nearest(deck).Closest(deck)-deck).Length>45||!ParkingClear(3,deck,home))
+                {
+                    Show("Под вами препятствие. Сместитесь к открытой площадке","Move over open ground to exit");return;
+                }
+            }
             if(ExitPoint(deck,home.Course) is not {} spot)
             {Show("Выход закрыт. Смените место","Exit blocked. Move to open ground");return;}
             cabin=null;cockpit=false;home.Position=deck;
             player.Place(scene,spot,Math.PI/2-home.Course);
             lastEye=player.Eye;lastYaw=player.Yaw;
-            driveSpeed=0;braking=false;waitUntil=Time+15;home.Lock=0;home.Seeker=null;
+            driveSpeed=0;braking=false;waitUntil=Time+60;home.Lock=0;home.Seeker=null;
             home.SetTrip(Strongholds.Approach(Side>0));
             nextShot=Time+.2;Cue(Sound.Order);
             Show("Машина оставлена   /   M • V   Ангар","Parked   /   M • V   Garage");
             return;
         }
-        if(!InReach(player.Eye)||home.Driver!=null||approaching!=null){HoldVehicle();return;}
+        if(NearbyChassis(player.Eye) is not {} target)
+        {
+            if(home.Unit==0){Show("Подойдите к машине","Move closer");return;}
+            if(waitUntil>Time){Show("Подойдите ближе и нажмите F","Move closer and press F");return;}
+            HoldVehicle();return;
+        }
         if(!player.Grounded){Show("Сначала приземлитесь","Land first");return;}
+        if(target.Unit!=home.Unit&&!SelectChassis(target.Unit))
+        {Show("Дождитесь посадки пилота","Wait for the pilot to land");return;}
+        if(approaching!=null)CancelPickup(home);
+        if(home.Driver!=null){LeaveVehicle(home,false);if(home.Driver!=null)return;}
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
         entryEnds=Time+EntryDuration;
@@ -130,7 +142,7 @@ public sealed partial class Combat
         {
             int k=i%2==0?1:-1;
             var d=Heading(course+k*(Math.PI/2+(i/2%2==0?1:-1)*((i/2+1)/2)*Math.PI/6));
-            if(!scene.TryWalk(origin,d*(home.Unit==2?122:84),out var p,35)||scene.Trace(origin,p)<.999||
+            if(!scene.TryWalk(origin,d*(home.Unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
                Bots.Any(b=>b.Alive&&(b.Eye-p).Length<38)||(!Dead&&!Driving&&(lastEye-p).Length<38)||
                (rival.Unit!=0&&(rival.Position-p).Length<65))continue;
             return p;
@@ -146,6 +158,7 @@ public sealed partial class Combat
         player.Place(scene,spot,Math.PI/2-home.Course);
         lastEye=player.Eye;lastYaw=player.Yaw;
         HurtPlayer(1000,player,home.Wreck,ending:EndEffect.Burst);
+        DeathScene.Reset();
     }
     private void UpdateCabin(Player player,GameInput input,double dt)
     {
@@ -162,7 +175,7 @@ public sealed partial class Combat
         double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
         driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
         if(braking&&driveSpeed==0)braking=false;
-        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit==2?1.57:2.16);
+        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16);
         double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
         if(turn!=0)
         {
@@ -202,9 +215,9 @@ public sealed partial class Combat
         if(cabin is not {} player)return;
         var center=UnitCenter(home);
         double yaw=Math.PI/2-home.Course+orbit;
-        var anchor=center+new V(0,0,home.Unit==3?43:home.Unit==2?65:48);
+        var anchor=center+new V(0,0,home.Unit==3?43:home.Unit is 2 or 4?65:48);
         // Keep the rear camera inside a clear segment even when reversing into a wall.
-        double elevation=Math.Clamp(290*Math.Tan(.29-drivePitch)-(home.Unit==3?43:home.Unit==2?65:48),-12,Math.Min(190,348-anchor.Z));
+        double elevation=Math.Clamp(290*Math.Tan(.29-drivePitch)-(home.Unit==3?43:home.Unit is 2 or 4?65:48),-12,Math.Min(190,348-anchor.Z));
         var arm=new V(-Math.Sin(yaw)*290,-Math.Cos(yaw)*290,elevation);
         double clear=scene.Trace(anchor,anchor+arm);
         // A ray to the roof alone can leave a low roof in front of the wheels.

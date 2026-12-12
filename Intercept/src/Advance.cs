@@ -5,7 +5,7 @@ public sealed partial class Combat
     // Both hosts submit one input sample per tick. A discontinuity also invalidates
     // pending CAD batches, so report it even when the player was already stationary.
 #if NANOCAD26
-    internal FrameDiagnostics? Diagnostics { private get; init; }
+    internal FrameDiagnostics? Diagnostics { private get; set; }
 #endif
 
     public bool Advance(Player player, GameInput keys, double dt)

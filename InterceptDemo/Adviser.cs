@@ -20,7 +20,7 @@ internal sealed class Adviser
     internal Bulletin? Read(CombatSnapshot g)
     {
         double now=g.Time;
-        bool east=g.PlayerTeam==Team.CT;
+        bool east=!g.Bomb.Enabled&&g.PlayerTeam==Team.CT;
         var old=last;
         if(old==null||east!=East||old.Round!=g.Round||now<old.Time||g.Freeze>old.Freeze+.1||old.Language!=g.Language)
         {
@@ -41,7 +41,7 @@ internal sealed class Adviser
             if(g.Bomb.Site>=0&&old.Bomb.Site<0)
             {
                 string name=BombSite.Key(g.Bomb.Site);
-                Send("site",L("ЗАКЛАДКА","PLANTED"),L($"Узел {name} активирован",$"Site {name} armed"),L($"Закладка на точке {name}.",$"Device planted at {name}."),3);
+                Send("site",L("ЗАКЛАДКА","PLANTED"),L($"Бомба на точке {name}",$"Site {name} armed"),L($"Закладка на точке {name}.",$"Device planted at {name}."),3);
             }
         }
         else
@@ -86,13 +86,14 @@ internal sealed class Adviser
                     station?L("Доступна турель.","Station available."):L("Доступен Ледокол.","Icebreaker ready."),2);
             }
             int changed=h.Mask&~was.Mask;
-            for(int i=0;i<9;i++)if(Tech.Has(changed,i))
+            for(int i=0;i<Tech.Count;i++)if(Tech.Has(changed,i))
             {
                 var what=i switch{
                     0=>L("Усилена броня","Armor improved"),1=>L("Открыты бастионы","Bastions ready"),2=>L("Цитадель готова","Citadel ready"),
                     3=>L("Логистика готова","Logistics ready"),4=>L("Открыт KITE 24","KITE 24 unlocked"),5=>L("Открыт ORION 6","ORION 6 unlocked"),
                     6=>L("Батарея готова","Battery ready"),7=>east?L("Открыта «Сота»","Hive unlocked"):L("Доступен танк","Tank unlocked"),
-                    _=>east?L("Открыт «Свод»","Vault unlocked"):L("Доступен «Летун»","Flyer unlocked")};
+                    8=>east?L("Открыт «Свод»","Vault unlocked"):L("Доступен «Летун»","Flyer unlocked"),
+                    _=>Tech.Topic(i,east,g.Language)};
                 Send("tech"+i,L("ИССЛЕДОВАНИЕ","RESEARCH"),what,L("Исследование завершено. ","Research complete. ")+what+".",i is 4 or 5 or 7 or 8?2:1);
             }
         }

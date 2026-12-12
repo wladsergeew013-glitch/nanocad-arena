@@ -34,6 +34,7 @@ public sealed partial class Combat
     {
         public readonly Treasury Funds=new();
         public readonly FleetLog Log=new();
+        public readonly List<ParkedChassis> Parked=new(3);
         public bool Encounter,AutomaticCrew;
         public double CrewCheck,LastAdvance;
         public V LastPlace;
@@ -80,11 +81,11 @@ public sealed partial class Combat
     private double aiAt;
     private Base BaseFor(bool east)=>east==(PlayerTeam==Team.CT)?home:rival;
     private Industry EconomyView()=>new(Driving?home.View(Side<0,Time) with{PilotId=-1}:home.View(Side<0,Time),rival.View(Side>0,Time),home.TowerTier);
-    public static readonly int[] Prices={0,0,0,1200,600,900,650,850,1350,1750};
-    public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65};
+    public static readonly int[] Prices={0,0,0,1200,600,900,650,850,1350,1750,1550};
+    public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65,52};
     private void StartIndustry(bool reset)
     {
-        ResetDrive();
+        ResetDrive();careAt=0;
         if(reset||!Demolition){home=new();rival=new();}
         planAt=aiAt=Time+WarmupDuration+3;
         foreach(var b in new[]{home,rival}){b.Unit=b.Hull=0;b.Route.Clear();}
@@ -110,27 +111,29 @@ public sealed partial class Combat
         if(available<Prices[key]){Note("Недостаточно влияния","Not enough influence");return;}
         if(key>=7)
         {
-            if(b.Generator==0 || b.Research<key-6){Note("Нужны генератор и исследование базы","Generator and research required");return;}
+            if(b.Generator==0 || b.Research<MinimumTech(key-6)){Note("Нужны генератор и исследование базы","Generator and research required");return;}
             if(b.Power<Energy[key]){Note("Мало энергии","More power required");return;}
-            if(b.Unit!=0&&(!local||!CanExchange||b.Unit==key-6))
+            if(b.Parked.Any(p=>p.View.Unit==key-6)||b.Unit!=0&&(!local||!CanExchange||b.Unit==key-6))
             {Note("Верните технику на завод и освободите место","Return to the factory and dismount");return;}
             bool east=(local?Side:-Side)<0;
             var spawn=Strongholds.Bay(east);
             bool air=local&&!planning&&!east&&airdrop;
             if(air&&!LandingPoint(cursor,true,out spawn))
             {Note("Сброс закрыт. Нужна видимая свободная площадка","Pick visible, open ground");return;}
-            if(!air&&key==9)spawn=Strongholds.FlightPad(east);
+            if(air?!ParkingClear(key-6,spawn):!FindPad(key-6,east,out spawn))
+            {Note("Площадка занята. Освободите выезд","No clear parking pad");return;}
             if(!Pay(b,Purchase.Vehicle,Prices[key],Energy[key],item:key-6))return;
+            Stow(b,east);
             b.SetTrip(Strongholds.Approach(!east));
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
             if(local)
             {
                 ResetDrive();
                 // Only a personal order holds the seat. Automatic production needs a pilot immediately.
-                if(!planning||b.Order!=0)waitUntil=Math.Max(Time,freezeEnds)+15;
+                if(!planning||b.Order!=0)waitUntil=Math.Max(Time,freezeEnds)+30;
             }
             b.ReassignAt=Time+1;
-            b.Returning=false;b.EvaluateModuleAt=0;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=east?Math.PI:0;b.Travel=0;b.Position=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=key==8?245:135;
+            b.Returning=false;b.EvaluateModuleAt=0;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=east?Math.PI:0;b.Travel=0;b.Position=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=HullCapacity(b.Unit);
             b.NextAttack=Time+.5;
         }
         else
@@ -145,7 +148,9 @@ public sealed partial class Combat
     private void EconomyTick(double dt,Player player)
     {
         double active=Math.Min(dt,Math.Max(0,Time-freezeEnds));
-        home.Science+=active;rival.Science+=active;
+        home.Science+=active*(Tech.Has(home.Mask,13)?1.5:1);
+        rival.Science+=active*(Tech.Has(rival.Mask,13)?1.5:1);
+        if(active>0)FacilitiesTick();
         if(reviewHost!=null&&Strongholds.Pressure(Remaining)!=Strongholds.Pressure(Remaining-active))
             JournalEvent("Урон по открытой базе ×"+Strongholds.Pressure(Remaining));
         if(Time>=incomeAt)
@@ -176,14 +181,15 @@ public sealed partial class Combat
     private void UnitTick(Base b,int side,double dt,Player player)
     {
         double production=Generation(side);
-        b.Power=Math.Min(100,b.Power+dt*production);
+        b.Power+=dt*production;
         if(b.Unit==0)return;
         if(b.AirUntil>Time)return;
         if(b.AirUntil>0)
         {
             if(BlockedLanding(b.Position))
             {
-                b.Position=b.Unit==3?Strongholds.FlightPad(false):Strongholds.Bay(false);
+                if(!FindPad(b.Unit,false,out var pad,b)){b.AirUntil=Time+.5;return;}
+                b.Position=pad;
                 b.SetTrip(Strongholds.Approach(true));
                 Show("Точка оспаривается. Техника выйдет с завода","Landing contested. Vehicle rerouted");
             }
@@ -227,15 +233,15 @@ public sealed partial class Combat
             StrikeBase(side>0,18+10*b.Unit,false);
             return;
         }
-        var target=Bots.FirstOrDefault(e=>e.Alive&&e.Enemy==local&&Visible(e.Eye));
-        bool you=!local&&!Driving&&!Dead&&Visible(player.Eye)&&(target==null||(player.Eye-origin).Length<(target.Eye-origin).Length);
+        var target=Bots.FirstOrDefault(e=>e.Alive&&e.Enemy==local&&SpotBot(e,origin)&&Visible(e.Eye));
+        bool you=!local&&!Driving&&!Dead&&SpotPlayer(origin)&&Visible(player.Eye)&&(target==null||(player.Eye-origin).Length<(target.Eye-origin).Length);
         bool tank=b.Module==2;
         var opposite=UnitCenter(opponent);
         bool duel=opponent.Unit!=0&&opponent.AirUntil<=Time&&(opposite-origin).Length<(tank?640:475)&&scene.Trace(origin,opposite)>.999;
         if(duel&&(tank||target==null&&!you))
         {
             b.NextAttack=Time+(tank?1.31:.68);
-            double raw=(b.Unit==2?36:b.Unit==3?26:19)*(tank?1.7:1);
+            double raw=(b.Unit is 2 or 4?36:b.Unit==3?26:19)*(tank?1.7:1);
             var kind=tank?DamageType.Siege:b.Module==1?DamageType.Rapid:DamageType.Standard;
             VehicleTrail(b,origin,opposite,tank?0xB4C4FF:0xF9B459);
             HitUnit(opponent,raw*Balance.Factor(kind,Balance.Chassis(opponent.Unit)),false);
@@ -256,7 +262,7 @@ public sealed partial class Combat
         b.NextAttack=Time+(b.Module==1?.38:tank?1.31:.75);
         var p=you?player.Eye:target!.Eye;
         VehicleTrail(b,origin,p,Banner.Owner(side));
-        int cost=b.Unit==1?12:b.Unit==2?27:21;
+        int cost=b.Unit==1?12:b.Unit is 2 or 4?27:21;
         var attack=tank?DamageType.Siege:b.Module==1?DamageType.Rapid:DamageType.Standard;
         if(you){HurtPlayer(cost,player,origin,attack);if(Dead)Record(-1,0,side<0,"AUTO");}
         else Damage(target!,cost*Balance.Factor(attack,BotArmor(target!)),false,p,item:"AUTO");

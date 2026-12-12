@@ -38,7 +38,9 @@ internal static class VehicleChecks
             Check(g.Ammo==ammo&&g.Shots==0&&!g.Scoped&&run.Drive.Ready>0,"independent energy cooldown");
             for(int i=0;i<22;i++)g.Advance(p,new GameInput(Forward:1,Walk:true),.025);
             Check(!g.Snapshot().Drive.Cockpit&&scene.Trace(p.Eye,g.RenderCamera(p).Eye)>.999,$"camera cleared bay {g.RenderCamera(p)} / {p.Eye} {g.Snapshot().Drive}");
-            Keys('F');Check(g.Driving&&g.Snapshot().Drive.Brake,"safety brake");
+            V moving=p.Eye;
+            Keys('F');Check(!g.Driving&&!g.Dead&&scene.CanOccupy(p.Eye)&&(moving-p.Eye).Length is >50 and <96,"one press exit in motion");
+            Keys('F');Check(g.Driving,"re-enter on the same road");
             Wait(14);
             V stop=p.Eye;
             Keys('C');g.Advance(p,new GameInput(Forward:1),.05);Keys('C');

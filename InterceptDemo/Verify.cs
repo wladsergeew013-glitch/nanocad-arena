@@ -120,7 +120,12 @@ internal sealed partial class GameWindow
         Step();
         Check(!playing && game.Time == frozen && autoPaused && frame!.Labels.Any(l=>l.Text=="АВТОПАУЗА"), "Focus loss pauses time");
         Save("autopause");
-        Tap(Keys.F6); Tap(Keys.F5); Step();
+        Click(300,425);Check(!playing&&pauseTab==1,"Pause settings");
+        Click(1430,244);Check(game.MouseSensitivity==11,"Mouse sensitivity");Click(1190,244);
+        Save("pause-options");Click(274,508);Save("controls");
+        Click(268,681);Check(pauseTab==4,"Confirm quit");Click(808,662);Check(pauseTab==0,"Cancel quit");
+        Tap(Keys.Escape);Check(playing&&!autoPaused&&!fireTap,"Resume without firing");
+        Tap(Keys.F5); Step();
         Check(playing && !autoPaused && game.FreezeRemaining > 7 && game.Money == 0, "Resume and restart");
         // Exercise the real key queue from the normal spawn without moving the test player by hand.
         foreach(bool machine in new[]{false,true})
@@ -165,7 +170,8 @@ internal sealed partial class GameWindow
         }
         Tap(Keys.H);Tap(Keys.D8);Tap(Keys.D1);Step();
         Check(game.PlayerTeam==Team.T,"Return to human team");
-        Tap(Keys.Escape); Check(!playing, "Pause");
+        Tap(Keys.Escape); Check(!playing, "Pause");Save("pause");Click(215,330);Check(playing,"Continue by mouse");
+        Combat.SteelCheck((name,shot)=>{frame=shot;Save(name);});
         var ms=new List<double>();
         game.SetBotCount(15,player);
         Check(game.Bots.Count==15,"15 bots");
@@ -220,6 +226,7 @@ internal sealed partial class GameWindow
         ms.Sort();
         File.WriteAllText(Path.Combine(folder,"performance.txt"),$"1280x720, 15 actors, simulation + projection + paint to bitmap, 240 frames: median {ms[120]:F2} ms, p95 {ms[228]:F2} ms, max {ms[239]:F2} ms, over 33.3ms {ms.Count(x=>x>33.333)}");
         VehicleTrips.Run(Scene.Load(ArenaDefinition.Port),(name,shot)=>{frame=shot;Save(name);});
+
         var hash = Replay.Digest();
         File.WriteAllText(Path.Combine(folder, "replay.txt"), hash);
         File.WriteAllText(Path.Combine(folder, "result.txt"),

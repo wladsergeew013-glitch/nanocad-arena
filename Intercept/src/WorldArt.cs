@@ -13,6 +13,26 @@ internal static partial class WorldArt
         private readonly double scale;
         private readonly V pivot;
         private V basisX,basisY,basisZ;
+        public void Prism(V cage,V up,V look,V across,bool fine,bool hit)
+        {
+            V RotateLocal(V p)=>across*p.X+look*p.Y+up*p.Z;
+            Span<V> points=stackalloc V[PrismMesh.Points.Length];
+            for(int i=0;i<points.Length;i++)points[i]=cage+RotateLocal(PrismMesh.Points[i]);
+            foreach(var face in PrismMesh.Faces)
+            {
+                if(face.Detail&&!fine)continue;
+                V normal=RotateLocal(face.Normal),a=points[face.A];
+                if(normal.Dot(eye-a)<=0)continue;
+                var color=face.Tint;
+                if((color&0xff00)<0xf000)
+                {
+                    double light=Math.Clamp(.92+.26*normal.Z-.08*normal.Y-.12*normal.X,.6,1.2);
+                    int C(int x)=>Math.Min(255,(int)((x&255)*light));
+                    color=hit?0xFFCE94:(C(color>>16)<<16)|(C(color>>8)<<8)|C(color);
+                }
+                surfaces.Add(new(new[]{a,points[face.B],points[face.C]},color,FaceId:id));
+            }
+        }
         public void Tilt(V up)
         {
             if(up.Z>.99995||up.Z<=0)return;
@@ -105,7 +125,7 @@ internal static partial class WorldArt
         V foot=actor.Eye-Z*64;
         double phase=actor.WalkPhase*Math.Tau;
         double stride=actor.Speed<8?0:Math.Sin(phase);
-        bool machine=actor.IsCt&&!demolition,detail=(eye-foot).Length<330;
+        bool machine=!demolition&&actor.IsCt,detail=(eye-foot).Length<330;
         int shell=actor.Hit?0xFFCE94:machine?0x149D99:0xC95A3C;
         int glow=machine?0x86FFE0:0xFFAC64,cloth=machine?0x374C61:0x425976,matte=0x1D2838;
         if(demolition)
@@ -114,7 +134,16 @@ internal static partial class WorldArt
             cloth=actor.IsCt?0x243849:0x675342;
             glow=actor.IsCt?0x8DE4F0:0xFFBA74;
         }
-        double bob=Math.Abs(stride)*2;
+        double bob=actor.Working?7:Math.Abs(stride)*2;
+        if(actor.Working)
+        {
+            var pack=foot-f*10+Z*32;
+            mesh.Part(pack,pack+Z*19,r,10,6,0xF9B149,.82);
+            mesh.Part(pack+Z*11,pack+Z*14,r,10.5,6.6,0xFFF9B2);
+            var focus=foot+f*20+Z*21;
+            for(int i=-1;i<=1;i++)mesh.Part(focus+r*i*5,focus+r*i*11+Z*(7+i),f,1,1,0x79F7FF,.28);
+        }
+        if(machine)return Machine(actor,eye,mesh,f,r,foot,shell,glow,stride,detail);
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
         V hip=foot+Z*(34-bob)-f*1.1;
@@ -154,7 +183,7 @@ internal static partial class WorldArt
             mesh.Round(head-up*1.6,head+up*.65,ax,5.28,5.78,helmet,.52,detail);
             mesh.Round(brow+face*.5,brow+face*.5+up*.76,ax,6,6.65,matte,1,detail);
         }
-        bool marine=!machine&&!demolition;
+        bool marine=!machine;
         if(marine)
         {
             mesh.Round(hip+spine*.22,chest+up*2,ax,8.6,6.6,0x354459,1.35);
@@ -164,8 +193,11 @@ internal static partial class WorldArt
             mesh.Round(collar-up*2,collar+up*3,ax,9.3,8.4,0x7991A0,.92,detail);
             mesh.Round(neck+up*2,brow+up*.9,ax,6.8,7.9,0x162336,1.04,detail);
             mesh.Round(brow+up*.9,head+up*3,ax,7.3,8.3,0xB6CDCE,.62,detail);
-            mesh.Round(brow-up*3+face*4,brow+face*4,ax,6.45,5.1,0xDB6230,.91,detail);
-            mesh.Round(brow-up*.8+face*5,brow+face*5,ax,5.5,4.25,0xFFDE83,.91,detail);
+            mesh.Round(brow-up*4.2+face*3.2,brow+up*.7+face*3.2,ax,6.9,6.5,demolition&&actor.IsCt?0x26789D:0xF08F26,.88,detail);
+            mesh.Round(brow+face*3,brow+up*2.1+face*3,ax,6,6.2,demolition&&actor.IsCt?0x66D2FF:0xFFCC52,.64,detail);
+            mesh.Round(brow-up*6,brow-up*4,ax,7.7,8.3,0x172C45,1.09,detail);
+            mesh.Part(chest+face*9-up*7,chest+face*10,ax,2.7,1.1,0xEFB750,.49);
+            mesh.Round(brow-up*.8+face*5,brow+face*5,ax,5.5,4.25,demolition&&actor.IsCt?0xA5F0FF:0xFFDE83,.91,detail);
             for(int k=-1;k<=1;k+=2)
             {
                 V pod=chest-face*9+ax*(k*6);
@@ -217,6 +249,12 @@ internal static partial class WorldArt
             }
             if(marine)
             {
+                var pad=shoulder+ax*(s*1.6);
+                mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
+                mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
+                mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
+                mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
+                mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
                 mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
                 mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
                 mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
@@ -225,7 +263,7 @@ internal static partial class WorldArt
                 mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
                 mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
             }
-            if(actor.Suit>0&&!demolition)
+            if(actor.Suit>0)
             {
                 double w=actor.Suit==1?7.4:9;
                 mesh.Round(shoulder-arm*.2,shoulder+arm*.31,ax,w,w,actor.Suit==1?0x566C80:0x273748,.9);
@@ -306,8 +344,34 @@ internal static partial class WorldArt
             var d=center-eye;double z=d.Dot(forward);
             return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius;
         }
+        foreach(var trace in g.Trails)
+        {
+            double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
+            var line=trace.End-trace.Start;
+            V a=trace.Start+line*(.84*u),b=trace.Start+line*Math.Min(1,.38+u);
+            if(line.Length<.001)continue;
+            var normal=line.Cross(eye-a).Unit;if(normal.Length<.5)normal=right;
+            if(trace.Kind!=TrailKind.Spark)
+                foreach(var fx in Emission(trace,u,normal,right,up))yield return fx;
+            if(trace.Kind is TrailKind.Fire or TrailKind.Laser)continue;
+            if(trace.Size>1)
+            {
+                b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);
+                var edge=normal*trace.Size;
+                yield return new(new[]{a-edge*.15,b-edge,b+edge,a+edge*.15},trace.Color,FaceId:-5013);
+                yield return new(new[]{b-right*trace.Size,b+up*trace.Size,b+right*trace.Size,b-up*trace.Size},0xFFF9E0,FaceId:-5013);
+                if(u>.84)
+                {
+                    var r=trace.Size*(1+4*(u-.84)/.16);
+                    yield return new(new[]{b-right*r,b+up*r,b+right*r,b-up*r},trace.Color,FaceId:-5013);
+                }
+            }
+            var width=normal*(trace.Size>1?trace.Size*.37:Math.Clamp((a-eye).Length*.002,.14,1.8));
+            yield return new(new[]{a-width,b-width*.4,b+width*.4,a+width},trace.Size>1?0xFFFAD1:trace.Color,FaceId:-5013);
+        }
         if(g.Bomb.Enabled)
         {
+            foreach(var part in CastingHall(eye,forward,g.Time))yield return part;
             if(g.Bomb.Site>=0)
             {
                 V pad=BombSite.Area(g.Bomb.Site).Center-Z*64;
@@ -320,6 +384,28 @@ internal static partial class WorldArt
             yield break;
         }
         V x=new(1,0,0),y=new(0,1,0);
+        if(g.Projection is {} proj)
+        {
+            var ghost=new Mesh(eye,-5841);
+            var ground=proj-Z*63;
+            int c=g.ClearPad?0x65FADD:0xFF6047;
+            V d=new(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
+            for(int j=0;j<20;j++)
+            {
+                V Edge(double k)=>ground+(x*Math.Cos(k*Math.PI/10)+y*Math.Sin(k*Math.PI/10))*41;
+                ghost.Part(Edge(j),Edge(j+.78),Z,1.3,1.5,c);
+            }
+            for(int j=-1;j<=1;j+=2)
+            {
+                V r=Z.Cross(d)*j;
+                ghost.Part(ground+r*25,ground+r*8+Z*39,d,1,1.5,c);
+                ghost.Part(ground+r*8+Z*39,ground+r*16+Z*64,d,1,1.5,c);
+                ghost.Part(ground+r*16+Z*64-d*18,ground+r*16+Z*64+d*61,Z,2,2,c);
+            }
+            double scan=4+g.Time*43%60;
+            ghost.Round(ground+Z*scan,ground+Z*(scan+1.6),x,20,20,c);
+            foreach(var part in ghost.Sorted())yield return part;
+        }
         foreach(var p in g.Calls.Pads??Array.Empty<Emplacement>())
         {
             if(p.Driver==0||Outside(p.Eye,194))continue;
@@ -541,6 +627,12 @@ internal static partial class WorldArt
             }
             foreach(var p in ship.Sorted())yield return p;
         }
+        foreach(var idle in g.ParkedUnits)
+        {
+            V center=idle.Position+Z*Strongholds.HullOffset(idle.Unit);
+            if(Outside(center,195)||(eye-center).Length>1850)continue;
+            foreach(var part in Vehicle(eye,idle.East,idle.Unit,center,idle.Course,idle.Travel,0,idle.Module,Strongholds.Scale(idle.Unit)))yield return part;
+        }
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
         {
             if(b.Research==0)continue;
@@ -578,7 +670,22 @@ internal static partial class WorldArt
             }
             else
             {
-                m.Part(plinth,plinth+Z*63,x,58,56,0x364459,.88);
+                m.Part(plinth,plinth+Z*63,x,58,56,0x293F58,.88);
+                for(int endCap=-1;endCap<=1;endCap+=2)
+                for(int k=-1;k<=1;k+=2)
+                {
+                    var leg=plinth+x*(endCap*51)+y*(k*47);
+                    m.Part(leg-Z*38,leg+Z*72-x*(endCap*8),x,16,15,0x345577,.76);
+                    m.Part(leg+Z*47-x*(endCap*6),leg+Z*55-x*(endCap*6),x,15,14,0xF9B051,.93);
+                    m.Part(leg+Z*55-x*(endCap*6),leg+Z*82-x*(endCap*9),x,14,13,0xC0D2DF,.75);
+                    for(int j=0;j<3;j++)
+                    {
+                        var slash=leg+x*(endCap*14)+Z*(10+j*10);
+                        m.Part(slash-y*9,slash+y*9+Z*6,x,2,2,0xFF8250);
+                    }
+                }
+                m.Round(plinth+Z*100,plinth+Z*117,x,44,40,0x244565,.64);
+                m.Round(plinth+Z*112,plinth+Z*117,x,36,32,0xFABB58,.91);
                 m.Part(plinth+Z*63,plinth+Z*68,x,54,55,c);
                 m.Part(plinth+Z*68,plinth+Z*91,x,48,49,0x172D42,1.15);
                 for(int k=-1;k<=1;k+=2)
@@ -615,6 +722,16 @@ internal static partial class WorldArt
             {
                 var hangar=new Mesh(eye,-5210-(b.East?1:0));
                 var f=b.East?x*(-1):x;
+                if(!b.East)
+                {
+                    hangar.Part(bay+Z*135+f*62,bay+Z*169+f*62,x,14,142,0x324C70,.9);
+                    hangar.Part(bay+Z*134+f*76,bay+Z*142+f*76,x,2,139,0xF6AF52);
+                    for(int i=-2;i<=2;i++)
+                    {
+                        var hatch=bay+f*76+Z*149+y*(i*43);
+                        hangar.Part(hatch-y*15,hatch+y*15,x,2.8,4,0xA8E8FF);
+                    }
+                }
                 hangar.Part(bay+Z*139+f*48,bay+Z*147+f*48,x,6,141,c);
                 foreach(int k in new[]{-1,1})
                 {
@@ -661,14 +778,14 @@ internal static partial class WorldArt
                 foreach(var part in bolt.Sorted())yield return part;
             }
             foreach(var p in VehicleLight(scene,b,v,eye,g))yield return p;
-            int maximum=b.Unit==2?245:135;
+            int maximum=Combat.HullCapacity(b.Unit);
             if(b.Hull<maximum&&(v-eye).Length<1350)
             {
                 var harm=new Mesh(eye,-5376);
                 V front=new(Math.Cos(b.Course),Math.Sin(b.Course),0),side=Z.Cross(front);
                 for(int j=0;j<4*(maximum-b.Hull)/maximum+1;j++)
                 {
-                    var q=v+front*(j*9-18)+side*((j%2*2-1)*15)+Z*(b.Unit==2?19:13);
+                    var q=v+front*(j*9-18)+side*((j%2*2-1)*15)+Z*(b.Unit is 2 or 4?19:13);
                     harm.Part(q-front*4,q+front*6+side*2,side,3,2,0x222836,.56);
                     harm.Part(q+Z*2,q+Z*2+front*4,side,1,.8,b.Scar==0?0xFFAF4F:b.Scar,.42);
                 }
@@ -692,27 +809,6 @@ internal static partial class WorldArt
                     roadNormal=GroundFrame(scene,b,ref v);
                 foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0?g.Time:0,b.Module,Strongholds.Scale(b.Unit),roadNormal))yield return p;
             }
-        }
-        foreach(var trace in g.Trails)
-        {
-            double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
-            var line=trace.End-trace.Start;
-            V a=trace.Start+line*(.84*u),b=trace.Start+line*Math.Min(1,.38+u);
-            var normal=line.Cross(eye-a).Unit;
-            if(trace.Size>1)
-            {
-                b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);
-                var edge=normal*trace.Size;
-                yield return new(new[]{a-edge*.15,b-edge,b+edge,a+edge*.15},trace.Color,FaceId:-5013);
-                yield return new(new[]{b-right*trace.Size,b+up*trace.Size,b+right*trace.Size,b-up*trace.Size},0xFFF9E0,FaceId:-5013);
-                if(u>.84)
-                {
-                    var r=trace.Size*(1+4*(u-.84)/.16);
-                    yield return new(new[]{b-right*r,b+up*r,b+right*r,b-up*r},trace.Color,FaceId:-5013);
-                }
-            }
-            var width=normal*(trace.Size>1?trace.Size*.37:Math.Clamp((a-eye).Length*.002,.14,1.8));
-            yield return new(new[]{a-width,b-width*.4,b+width*.4,a+width},trace.Size>1?0xFFFAD1:trace.Color,FaceId:-5013);
         }
         if(g.Pulse is {} orb)
         {

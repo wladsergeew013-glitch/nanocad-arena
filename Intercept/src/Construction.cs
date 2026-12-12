@@ -62,16 +62,28 @@ public sealed partial class Combat
         for(int i=0;i<4;i++)
         {
             var s=sectors[i];if(s.Hull<=0||Time<pointZap[i])continue;
-            pointZap[i]=Time+.46;
+            var mask=BaseFor(s.Owner<0).Mask;
+            pointZap[i]=Time+(Tech.Has(mask,11)?.33:.46);
             var origin=s.Center+new V(0,0,24);
-            Bot? target=null;double nearest=390;
+            var vehicle=BaseFor(s.Owner>0);
+            if(vehicle.Unit>0&&vehicle.AirUntil<=Time)
+            {
+                bool air=vehicle.Unit==3;
+                var center=UnitCenter(vehicle);
+                if((!air||Tech.Has(mask,10))&&(center-origin).Length<(air?680:380)&&scene.Trace(origin,center)>.999)
+                {
+                    VehicleTrail(vehicle,origin,center,air?0x8DE4FF:0xFFAF4C);
+                    HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
+                }
+            }
+            Bot? target=null;double nearest=Tech.Has(mask,9)?490:390;
             foreach(var b in Bots)
             {
                 double d=(b.Eye-origin).Length;
-                if(!b.Alive||b.IsCt==(s.Owner<0)||d>=nearest||scene.Trace(origin,b.Eye)<.999)continue;
+                if(!b.Alive||b.IsCt==(s.Owner<0)||d>=nearest||!SpotBot(b,origin)||scene.Trace(origin,b.Eye)<.999)continue;
                 nearest=d;target=b;
             }
-            bool you=!Dead&&Side!=s.Owner&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+            bool you=!Dead&&!Driving&&Side!=s.Owner&&SpotPlayer(origin)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
             if(!you&&target==null)continue;
             var p=you?player.Eye:target!.Eye;
             TraceLight(origin,p,0xF5CE72,true);
@@ -99,7 +111,7 @@ public sealed partial class Combat
             b.Heading=Math.Atan2(s.Center.X-b.Eye.X,s.Center.Y-b.Eye.Y);
             if(Time>=b.NextShot)
             {
-                b.NextShot=Time+.5;TraceLight(b.Eye,s.Center,0xF4C072,true);BreakTower(i,16);
+                b.NextShot=Time+.5;TraceLight(b.Eye,s.Center,0xF4C072,true);BreakTower(i,16*Strongholds.Pressure(Remaining));
             }
             return true;
         }

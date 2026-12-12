@@ -224,7 +224,7 @@ def write_json(path, data):
 
 
 def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', ground='deck', ceiling='ceiling', step=48,
-                 output_dir=None):
+                 output_dir=None, navigation=None, plan_boxes=None):
     assets = output_dir or Path(__file__).resolve().parents[1] / 'assets'
     assets.mkdir(exist_ok=True)
     world = World(outer, boxes, ground, ceiling)
@@ -235,7 +235,10 @@ def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', gr
                         if axis != 2 or high or box.low[2] > 0)
     root = world.bsp(surfaces, (-4096,) * 3, (8192,) * 3)
     stand, crouch = world.hull(36), world.hull(18)
-    navigation = nav_grid(outer, boxes, step)
+    if navigation is None:
+        navigation = nav_grid(outer, boxes, step)
+    if plan_boxes is None:
+        plan_boxes = boxes
     # This compact map loads the same conservative visibility set for every leaf.
     pvs = base64.b64encode(b'\xff' * ((len(world.leaves) + 7) // 8)).decode('ascii')
     leaf_faces = [[] for _ in world.leaves]
@@ -252,7 +255,7 @@ def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', gr
         'worldFirstFace': 0, 'worldFaceCount': len(world.faces), 'faces': world.faces,
     })
     write_json(assets / f'{prefix}plan-vectors.json', {
-        'bounds': [outer.low, outer.high], 'walls': [walls_ring(outer, 1)] + [walls_ring(b, 0) for b in boxes if b.low[2] == 0],
+        'bounds': [outer.low, outer.high], 'walls': [walls_ring(outer, 1)] + [walls_ring(b, 0) for b in plan_boxes if b.low[2] == 0],
         'labels': labels,
     })
     print(f'{name}: {len(world.faces)} world faces, {len(world.leaves)} BSP leaves, '

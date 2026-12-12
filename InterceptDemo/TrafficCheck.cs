@@ -16,7 +16,7 @@ public sealed partial class Combat
             g.SetBotCount(15,player);
             foreach(double step in new[]{.04,1d/60,.08})
             foreach(bool east in new[]{false,true})
-            foreach(int type in new[]{1,2,3})
+            foreach(int type in new[]{1,2,3,4})
             foreach(string route in new[]{"A","B","C","D","base","barrier","return","crowd","closed","oncoming","parked"})
             {
                 if(type==3&&route is "crowd" or "closed" or "parked")continue;
@@ -189,7 +189,7 @@ public sealed partial class Combat
         var axis=Heading(b.Course);V side=new(-axis.Y,axis.X,0);
         var center=b.Position+new V(0,0,b.Unit==3?90:18);
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
-            if(!scene.CanOccupy(center+axis*(i*(b.Unit==3?61:b.Unit==2?78:48))+side*(j*(b.Unit==3?70:b.Unit==2?49:38))))return false;
+            if(!scene.CanOccupy(center+axis*(i*(b.Unit==3?61:b.Unit is 2 or 4?78:48))+side*(j*(b.Unit==3?70:b.Unit is 2 or 4?49:38))))return false;
         return true;
     }
 }

@@ -43,7 +43,7 @@ internal sealed partial class GameWindow : Form
         ResizeRedraw = true;
         canvas.Resize(ClientSize);
         Render();
-        draft=game.Preferences;
+        plan=MatchPlan.From(scene,game,showFps);
         if (!verify) Application.Idle += OnIdle;
     }
 
@@ -57,6 +57,7 @@ internal sealed partial class GameWindow : Form
     {
         if(timing)painted++;
         if(briefing&&!playing){DrawBriefing(e.Graphics);return;}
+        if(!playing&&!timing){DrawPause(e.Graphics);return;}
         if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
         if(playing&&showRadio&&adviser.Current is {} note)
             DrawTransmission(e.Graphics,note,adviser.East,radioTime,radio.Level,mapRadio);
@@ -103,7 +104,7 @@ internal sealed partial class GameWindow : Form
     private void SetPlaying(bool active,bool automatic=false)
     {
         if (playing == active) return;
-        playing = active;
+        playing = active;pauseTab=0;pauseHover=-1;
         autoPaused = !active&&automatic;
         if(active)briefing=false;
         else radio.Silence();
@@ -138,6 +139,11 @@ internal sealed partial class GameWindow : Form
         if (!Disposing && !IsDisposed) Render();
     }
 
+    protected override void OnActivated(EventArgs e)
+    {
+        base.OnActivated(e);
+        if(!playing){down.Clear();Invalidate();}
+    }
     protected override void OnDeactivate(EventArgs e)
     {
         SetPlaying(false,automatic:true);
@@ -174,6 +180,7 @@ internal sealed partial class GameWindow : Form
         if (!down.Add(e.KeyCode)) return;
         if(briefing&&e.KeyCode is not (Keys.F1 or Keys.F11))
         {LobbyKey(e.KeyCode,e.Shift);if(playing)down.Add(e.KeyCode);return;}
+        if(!playing&&!briefing&&e.KeyCode is Keys.Escape or Keys.Enter){SetPlaying(true);down.Add(e.KeyCode);return;}
         switch (e.KeyCode)
         {
             case Keys.F1: HelpWindow();return;
@@ -200,7 +207,13 @@ internal sealed partial class GameWindow : Form
     protected override void OnKeyUp(KeyEventArgs e) => down.Remove(e.KeyCode);
     protected override void OnMouseMove(MouseEventArgs e)
     {
-        if(!briefing||playing)return;
+        if(playing)return;
+        if(!briefing)
+        {
+            int hit=PauseHit(e.Location,out _);
+            if(hit!=pauseHover){pauseHover=hit;Invalidate();}
+            return;
+        }
         int button=LobbyButton(e.Location,out _);
         if(hot!=button){hot=button;Invalidate();}
     }
@@ -216,8 +229,7 @@ internal sealed partial class GameWindow : Form
         {
             if(e.Button!=MouseButtons.Left)return;
             if(briefing)Adjust(LobbyButton(e.Location,out int dir),dir);
-            else if(canvas.OverStart(e.Location))SetPlaying(true);
-            else if(canvas.Local(e.Location) is {X:>=90 and <=725,Y:>=696 and <=734})PickMatch(scene.Arena.Demolition);
+            else PauseCommand(PauseHit(e.Location,out int direction),direction);
             return;
         }
         if (e.Button == MouseButtons.Left) fire = fireTap = true;

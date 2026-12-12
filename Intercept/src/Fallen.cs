@@ -69,12 +69,12 @@ internal static partial class WorldArt
         // Keep the nearest fallen characters fully detailed. For clustered
         // groups reduce ring tessellation and secondary trim first.
         bool fine=distance<(crowded?185:360), near=distance<740;
-        bool machine=actor.IsCt&&!demolition;
+        bool machine=!demolition&&actor.IsCt;
         bool burst=actor.End==EndEffect.Burst;
         bool split=burst||actor.End==EndEffect.Helmet;
-        int armor=machine?0x2BB6AC:demolition&&actor.IsCt?0x446F99:0xD85A38;
-        int fabric=machine?0x294059:0x445C78, dark=0x172434;
-        int mark=machine?0x5FFDD8:0xFFB559;
+        int armor=demolition?(actor.IsCt?0x316D92:0xBA5F3F):machine?0x149D99:0xC95A3C;
+        int fabric=demolition?(actor.IsCt?0x243849:0x675342):machine?0x374C61:0x425976, dark=0x172434;
+        int mark=actor.IsCt?(demolition?0x8DE4F0:0x5FFDD8):0xFFB559;
         int joint=machine?0x50F0E2:0xB01D36;
         if(actor.End==EndEffect.Heat&&age>.34){armor=0x553834;fabric=0x302937;}
         V forward=Tangent(new(Math.Sin(actor.Heading),Math.Cos(actor.Heading),0),n);
@@ -127,6 +127,13 @@ internal static partial class WorldArt
             if(near)mesh.Round(a,b,ax,w,r,c,tip,fine&&w>=6);
             else mesh.Part(a,b,ax,w,r,c,tip);
         }
+        if(machine&&!split)
+        {
+            Shell(mesh,chest,spine,face,ax,armor,age>.5?0x30515A:mark,actor.Suit,fine,false);
+            Bone(hip-spine*3,hip+spine*8,6,5,dark);
+        }
+        else
+        {
         Bone(hip-spine*3,hip+spine*6,7,5,fabric);
         Bone(hip+spine*4,chest,8,7.1,color,1.37);
         Bone(chest,neck,10.8,7.6,armor,.62);
@@ -148,7 +155,7 @@ internal static partial class WorldArt
             crown=(n*Math.Cos(a)+down*Math.Sin(a)).Unit;
             gaze=crown.Cross(lateral);
         }
-        Bone(head-crown*6,head+crown*4,6.9,7.4,machine?0x3E848B:0xA1B6C7,.92);
+        Bone(head-crown*6,head+crown*4,6.9,7.4,machine?armor:0xA1B6C7,.92);
         if(near)
         {
             Bone(head+crown*4,head+crown*7,6.35,6.85,machine?armor:0xE2E5D6,.64);
@@ -160,6 +167,7 @@ internal static partial class WorldArt
                 mesh.Round(head+crown*6.8,head+crown*7.7,ax,3,3.8,machine?dark:fabric);
             mesh.Part(head+gaze*5-crown*3,head+gaze*5+crown*2,ax,5.8,3.2,dark);
             mesh.Part(head+gaze*8-crown,head+gaze*8+crown*.6,ax,4.1,.64,mark);
+        }
         }
         for(int s=-1;s<=1;s+=2)
         {

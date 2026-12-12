@@ -15,12 +15,27 @@ internal static class FrameTrial
             game.Advance(player,new GameInput(Actions:new int[]{'F'}),Step);
         }
         for(int i=0;i<330;i++)game.Advance(player,default,Step);
+        if(scene.Arena.Snow){player.Place(scene,new V(78,366,64.03),1.1);return;}
+        if(scene.Arena.Demolition){player.Place(scene,new V(853,175,64.03),2.27);return;}
         if(!drive){player.Place(scene,new V(623,421,64.03),2.02);return;}
         var bay=Strongholds.Bay(true);
         for(int i=0;i<80&&(player.Eye-bay).Length>86;i++)
             game.Advance(player,new GameInput(Forward:-1,Strafe:1),Step);
         game.Advance(player,new GameInput(Actions:new int[]{'F'}),Step);
         if(!game.Driving)throw new InvalidOperationException("Failed to board the Glint for benchmark");
+    }
+    internal static readonly CameraPose PrismCamera=new(new V(850,-363,48),0,-.076);
+    internal static CombatSnapshot Prisms(CombatSnapshot state,int step)
+    {
+        double seconds=step*Step;
+        var actors=new ActorView[15];
+        for(int i=0;i<actors.Length;i++)
+            actors[i]=new(i+1,new V(850+(i%5-2)*47,-245+74*(i/5),64.03),true,seconds*.9+i*.1,0,false)
+            {
+                Heading=Math.PI+.28*Math.Sin(seconds+i),Kit="knife",Suit=3,Life=100,Speed=80,
+                Veil=(i%3)==1?Math.Clamp(Math.Min((seconds-1)*1.8,(7-seconds)*1.8),0,1):0
+            };
+        return state with{PlayerEye=PrismCamera.Eye,PlayerYaw=0,Actors=actors,Hidden=true,Notice="",Menu=-1,Field=Orders.Empty,Dead=false};
     }
     // A repeatable stress shot. Only the rendered snapshot changes. The live
     // simulation still advances the requested 15 bots in both hosts.

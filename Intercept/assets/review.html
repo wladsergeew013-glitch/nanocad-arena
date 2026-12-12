@@ -54,7 +54,7 @@ const cv=q('map'),c=cv.getContext('2d'),g=q('seek').getContext('2d'),[lo,hi]=wor
 ratio=Math.min(1314/(hi[0]-lo[0]),814/(hi[1]-lo[1])),X=x=>675+(x-(lo[0]+hi[0])/2)*ratio,Y=y=>425-(y-(lo[1]+hi[1])/2)*ratio,
 tone=n=>n>0?warm:n<0?cold:'#afbdd0',all=f=>[f.player,...f.bots],
 duration=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0'),
-teams=world.port?['Люди','Машины']:['Атака','Защита'],models=[['','Багги','Танк','Летун'],['','Блик','Сота','Свод']];
+teams=world.port?['Доминион','Коллектив']:['Атака','Защита'],models=[['','Багги','Танк','Летун','Бастион'],['','Блик','Сота','Свод','Монолит']];
 function event(i,text){log.push({i,text})}
 let losses=false,bins=[],totals=new Map(),dead=[0,0];
 const bounds=(v,r)=>v[2]>r.X+18&&v[2]<r.Right-18&&v[3]>r.Y+18&&v[3]<r.Top-18&&v[4]<134;

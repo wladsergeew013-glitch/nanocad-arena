@@ -49,7 +49,7 @@ public sealed partial class Combat
         vehicle.Returning=false;vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
-            pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
+            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;
@@ -90,7 +90,7 @@ public sealed partial class Combat
     private Bot? AvailableCrew(Base b,bool automatic)
     {
         var faction=b==rival;
-        return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&
+        return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&x.Project==null&&
             (!automatic||x.Priority==null)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
     }
     private bool SendDriver(Base b,Bot bot,bool automatic=false)

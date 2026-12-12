@@ -4,10 +4,16 @@ internal static class CallHud
     internal static void Draw(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot g)
     {
         const int navy=0x0B1927,mint=0x67FFDB,gold=0xFFCE74,white=0xECF6FC,steel=0x354A61;
+        if(g.Pilot.Suit==3)return;
         var p=g.Calls;
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
         void T(int x,int y,string text,int size,int c)=>labels.Add(new(new(x,y,90),text,size,c));
+        if(g.Projection!=null)
+        {
+            R(-339,-276,678,52,navy);
+            T(-309,-258,g.ClearPad?L("ЛКМ   Установить станцию      /      ПКМ   Отменить","Click   Deploy station      /      Right click   Cancel"):L("Нужна открытая площадка      /      ПКМ   Отменить","Find open ground      /      Right click   Cancel"),18,g.ClearPad?mint:gold);return;
+        }
         if(p.Open)
         {
             R(-401,-163,802,340,navy);R(-401,171,802,6,gold);

@@ -39,13 +39,24 @@ internal sealed class RadioVoice : IDisposable
     {
         get {var p=playing;return p==null?0:p.Audio.Level(Stopwatch.GetElapsedTime(p.Start).TotalSeconds-.025);}
     }
+    internal static byte[]? CachedLine(string text,bool east,UiLanguage language)
+    {
+        if(language!=UiLanguage.Russian)return null;
+        using var pack=typeof(RadioVoice).Assembly.GetManifestResourceStream("Radio.Russian");
+        if(pack==null)return null;
+        using var files=new System.IO.Compression.ZipArchive(pack);
+        var name=(east?"1-":"0-")+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)));
+        if(files.GetEntry(name) is not {} resource)return null;
+        using var source=resource.Open();
+        var data=new byte[checked((int)resource.Length)];source.ReadExactly(data);return data;
+    }
     public static Clip Synthesize(string text,bool east,UiLanguage language)
     {
         static dynamic Create(string key)=>Activator.CreateInstance(Type.GetTypeFromProgID("SAPI."+key,true)!)!;
         static void Free(object? value){if(value!=null&&Marshal.IsComObject(value))Marshal.FinalReleaseComObject(value);}
         dynamic? voice=null,memory=null,format=null,tokens=null,token=null;
-        byte[] pcm;
-        try
+        byte[]? pcm=CachedLine(text,east,language);
+        if(pcm==null)try
         {
             voice=Create("SpVoice");
             tokens=voice.GetVoices(language==UiLanguage.Russian?"Language=419":"Language=409",

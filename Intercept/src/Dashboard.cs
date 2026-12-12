@@ -5,6 +5,7 @@ public sealed partial class Combat
     {
         1=>east?lang.Pick("БЛИК","GLINT"):lang.Pick("БАГГИ","BUGGY"),
         2=>east?lang.Pick("СОТА","HIVE"):lang.Pick("ТАНК","TANK"),
+        4=>east?lang.Pick("МОНОЛИТ","MONOLITH"):lang.Pick("БАСТИОН","BASTION"),
         3=>east?lang.Pick("СВОД","VAULT"):lang.Pick("ЛЕТУН","FLYER"),
         _=>""
     };
@@ -16,7 +17,8 @@ internal static class Dashboard
         Red=0xFF7056,Mint=0x60F6D4,Amber=0xFFBD6A,Blue=0x76BFFE;
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {
-        var b=game.Economy.Home;var d=game.Drive;
+        var b=game.BoardingTarget??game.Economy.Home;var d=game.Drive;
+        if(game.BoardingTarget!=null)d=d with{Nearby=true,Wait=0,Boarding=0};
         if(game.Dead||game.Bomb.Enabled||b.Unit==0||game.Network.StartsWith("P2")||game.RoundResult.Length!=0)return;
         string L(string a,string en)=>game.Language.Pick(a,en);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
@@ -25,7 +27,7 @@ internal static class Dashboard
         int color=b.East?Mint:Amber;
         if(!d.Active)
         {
-            if(game.Scoped||b.AirTime>0||b.PilotId!=0||(!d.Nearby&&d.Wait<=0&&(!game.AtBase||game.Freeze<=0&&d.Boarding==0)))return;
+            if(game.Scoped||b.AirTime>0||b.PilotId!=0&&!d.Nearby||(!d.Nearby&&d.Wait<=0&&(!game.AtBase||game.Freeze<=0&&d.Boarding==0)))return;
             var gap=b.Position-game.PlayerEye;
             var yaw=Math.Atan2(gap.X,gap.Y)-game.PlayerYaw;
             var pos=new V(-731,165,0);
@@ -71,7 +73,7 @@ internal static class Dashboard
             T(-167,-165,model,19,color);T(-34,-165,L("УПРАВЛЕНИЕ","CONTROL"),16,Ink);
             T(101,-166,"WASD",18,Mint);
         }
-        int max=b.Unit==2?245:135;
+        int max=Combat.HullCapacity(b.Unit);
         int health=b.Hull*100/max;
         int hullTone=health<30?Red:health<55?Amber:Mint;
         R(-765,-404,338,148,Panel);R(-765,-260,338,4,color);
@@ -89,12 +91,12 @@ internal static class Dashboard
         T(665,-346,d.Boost.ToString("0%"),17,Ink);
         R(450,-365,289,9,Track);R(450,-365,289*d.Boost,9,Blue);
         T(450,-391,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
-            L("Пробел   Тормоз","Space   Brake"),16);
+            b.Unit==4&&!b.East?L("X   Удар","X   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
 
         string module=Combat.Loadout(b.Module,b.Unit,game.Language).ToUpperInvariant();
         R(-246,-403,492,42,Panel);T(-226,-389,module,17,color);
         T(9,-389,b.Module==3?L("АВТО  ","AUTO  ")+b.Lock.ToString("0%"):L("ЛКМ  Импульс","LMB  Pulse"),17);
-        double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/(b.Module==2?1.1:b.Module==1?.19:b.Unit==2?.59:.31),0,1);
+        double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/(b.Module==2?1.1:b.Module==1?.19:b.Unit is 2 or 4?.59:.31),0,1);
         R(-246,-403,492*ready,3,Mint);
         if(game.Notice.Length!=0||d.Blocked||health<30)
         {

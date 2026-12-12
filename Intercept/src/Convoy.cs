@@ -11,7 +11,7 @@ public sealed partial class Combat
     {
         if(type==3)return center;
         V axis=Heading(course),side=new(-axis.Y,axis.X,0);
-        axis*=type==2?78:48;side*=type==2?49:38;
+        axis*=type is 2 or 4?78:48;side*=type is 2 or 4?49:38;
         // The hull is rigid. Lift the chassis only by the part of the ground
         // rise that cannot be absorbed by the available suspension travel.
         double z=scene.RoadLevel(center);
@@ -28,8 +28,8 @@ public sealed partial class Combat
     {
         var axis=Heading(course);V side=new(-axis.Y,axis.X,0);
         V origin=CrewPosition(type,center);
-        axis*=type==3?61:type==2?78:48;
-        side*=type==3?70:type==2?49:38;
+        axis*=type==3?61:type is 2 or 4?78:48;
+        side*=type==3?70:type is 2 or 4?49:38;
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
             if(!scene.CanOccupy(origin+axis*i+side*j))return false;
         return true;
@@ -50,6 +50,12 @@ public sealed partial class Combat
         point=other.Position;radius=Clearance(b.Unit)+Clearance(other.Unit);
         if(other.Unit>0&&other.AirUntil<=Time&&Math.Abs(UnitCenter(b).Z-UnitCenter(other).Z)<92&&
             Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
+        foreach(var group in new[]{b,other})
+        foreach(var parked in group.Parked)
+        {
+            var v=parked.View;point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
+            if(Math.Abs(next.Z-point.Z)<90&&Closing(b.Position,next,point,radius))return true;
+        }
         if(b.Unit==3)return false;
         radius=Clearance(b.Unit);
         if(!Dead&&!Driving&&Math.Abs(lastEye.Z-next.Z)<75&&Closing(b.Position,next,lastEye,radius))
@@ -64,7 +70,7 @@ public sealed partial class Combat
 
     private bool GiveWay(Bot bot,Base b,double dt)
     {
-        if(b.Unit is not (1 or 2)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
+        if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
         bool driver=b==home&&Driving;
         if(!driver&&(b.Driver==null||b.Stalled||b.Waypoint>=b.Route.Count))return false;
         var delta=bot.Eye-b.Position;
@@ -158,7 +164,7 @@ public sealed partial class Combat
             }
         }
         double turn=Math.IEEERemainder(heading-b.Course,Math.Tau);
-        double rate=dt*(b.Unit==2?2.45:3.85);
+        double rate=dt*(b.Unit is 2 or 4?2.45:3.85);
         double course=b.Course+Math.Clamp(turn,-rate,rate);
         var turned=Ride(b.Unit,b.Position,course);
         if(!VehicleSpace(b.Unit,turned,course))
@@ -168,7 +174,7 @@ public sealed partial class Combat
         }
         b.Course=course;b.Position=turned;
         if(Math.Abs(turn)>(crab?.01:.85))return;
-        double speed=air?174:crab?54:b.Unit==2?98.56:207.2;
+        double speed=air?174:crab?54:b.Unit is 2 or 4?98.56:207.2;
         double length=Math.Min(gap,dt*speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
         V step=flat.Unit*(length/pieces);

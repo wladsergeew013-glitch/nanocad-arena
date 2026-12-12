@@ -70,6 +70,7 @@ internal sealed class RoadGrid
     // immutable copy of the active part of the resulting path.
     internal List<V> Path(V from,V goal,int type,ShelterWall[] walls,V? detour=null,double radius=0)
     {
+        if(type==4)type=2; // The two heavy chassis have the same clearance.
         int mask=1<<(type-1),narrow=type==1?8:type==2?16:0;
         Array.Clear(obstacles);Array.Clear(closed);Array.Fill(cost,float.PositiveInfinity);
         open.Clear();

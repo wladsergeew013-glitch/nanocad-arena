@@ -6,10 +6,10 @@ public readonly record struct TerminalState(int Index, double West, double East,
 {
     public const double Target = 18;
     public const double Radius = 138;
-    public V Center => new(864, Index == 0 ? 336 : 1008, 64.03);
+    public V Center => new(1536, Index == 0 ? -1216 : 2448, Index == 0 ? 232.03 : 64.03);
     public string Key => Index == 0 ? "A" : "B";
     public bool Contains(V position) => Math.Abs(position.X - Center.X) <= Radius &&
-        Math.Abs(position.Y - Center.Y) <= Radius;
+        Math.Abs(position.Y - Center.Y) <= Radius && Math.Abs(position.Z-Center.Z)<60;
     public V Station(int botId)
     {
         // Stagger the slots so four players can enter without bunching at the centre.
@@ -49,7 +49,12 @@ public sealed partial class Combat
         if (result > 0) TWins++;
         if (result < 0) CtWins++;
         bool won = (result > 0) == (PlayerTeam == Team.T);
-        Award(result == 0 ? 2900 : won ? 4100 : 3200);
+        if(Demolition)
+        {
+            int Pay(bool defending)=>result==0?1550:(result<0)==defending?2250:1450;
+            Award(Pay(PlayerTeam==Team.CT));
+            foreach(var b in Bots)b.Wallet+=Pay(b.IsCt);
+        }
         Cue(won && result!=0 ? Sound.Win : Sound.End);
         roundResult = result == 0 ? new("НИЧЬЯ", "DRAW")
             : MatchComplete ? (won ? new("ПОБЕДА В МАТЧЕ", "MATCH WON") : new("МАТЧ ПРОИГРАН", "MATCH LOST"))

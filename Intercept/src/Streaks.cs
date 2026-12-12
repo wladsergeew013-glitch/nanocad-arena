@@ -1,11 +1,27 @@
 namespace CadDustLab;
 public readonly record struct Emplacement(V Eye,bool East,double Ready,double Ends,int Driver,double Heading,int Charge);
 public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Single,bool Seated,int Left,Emplacement[] Pads);
-public sealed partial record CombatSnapshot { public SupportCalls Calls {get;init;} }
+public sealed partial record CombatSnapshot { public SupportCalls Calls {get;init;} public V? Projection {get;init;} public bool ClearPad {get;init;} }
 public sealed partial class Combat
 {
     private int run,tickets;
-    private bool callsOpen,singleReady;
+    private bool callsOpen,singleReady,projecting,clearPad;
+    private V projection;
+    private void UpdateProjection(CameraPose camera)
+    {
+        if(!projecting)return;
+        var forward=new V(Math.Sin(camera.Yaw),Math.Cos(camera.Yaw),0);
+        V delta=forward*Math.Clamp(63/Math.Max(.05,-Math.Tan(camera.Pitch)),74,266);
+        clearPad=scene.TryWalk(camera.Eye,delta,out projection,138)&&scene.Trace(camera.Eye,projection)>.999&&
+            postsInPlay.Count<8&&!postsInPlay.Any(p=>(projection-p.Eye).Length<90)&&
+            scene.Trace(projection,projection with{Z=352})>.999&&!Bots.Any(b=>b.Alive&&(b.Eye-projection).Length<44);
+    }
+    private void ConfirmPad()
+    {
+        if(!clearPad||!PlaceStation(projection,lastYaw,null))
+        {Show("Площадка занята","Pad blocked");return;}
+        projecting=false;tickets&=~2;Cue(Sound.Order);JournalEvent("Вы   /   Станция");
+    }
     private Emplacement? chair;
     private readonly List<Emplacement> postsInPlay=new(8);
     private void EndRun()
@@ -15,7 +31,7 @@ public sealed partial class Combat
             int idx=postsInPlay.IndexOf(held);
             if(idx>=0)postsInPlay[idx]=held with{Driver=-1};
         }
-        run=tickets=0;singleReady=callsOpen=false;chair=null;
+        run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;
     }
     private void ResetCalls(){EndRun();postsInPlay.Clear();}
     private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady,chair.HasValue,chair?.Charge??0,postsInPlay.ToArray());
@@ -56,6 +72,7 @@ public sealed partial class Combat
     }
     private bool AccessStation(bool tap)
     {
+        if(Infiltrator)return false;
         for(int i=0;i<postsInPlay.Count;i++)
         {
             var p=postsInPlay[i];
@@ -73,7 +90,12 @@ public sealed partial class Combat
     }
     private bool CallKey(int key)
     {
-        if(!Progression||Dead||Driving||MatchComplete)return false;
+        if(Infiltrator||!Progression||Dead||Driving||MatchComplete)return false;
+        if(projecting)
+        {
+            if(key is 27 or 'Q' or '0')projecting=false;
+            return true;
+        }
         if(chair is {} mount)
         {
             if(key=='E'||key==27)
@@ -99,9 +121,9 @@ public sealed partial class Combat
             if(suit!=2){callsOpen=false;Show("Нужен тяжёлый костюм   B / 8 / 3","Heavy suit required   B / 8 / 3");return true;}
             singleReady=true;WeaponHidden=false;reloadEnds=0;
         }
-        else if(!PlaceStation(lastEye,lastYaw,null))
+        else
         {
-            callsOpen=false;Show("Нужна свободная площадка под открытым небом","Find open ground");return true;
+            projecting=true;callsOpen=false;Scoped=false;return true;
         }
         JournalEvent(cost==1?"Вы   /   Ледокол":"Вы   /   Станция");
         tickets&=~cost;callsOpen=false;Cue(Sound.Order);return true;
@@ -123,7 +145,7 @@ public sealed partial class Combat
         {
             var center=UnitCenter(rival);
             double f=(center-a).Dot(dir)/2250;
-            if(f>0&&f<hit&&(a+dir*(f*2250)-center).Length<(rival.Unit==2?68:47))
+            if(f>0&&f<hit&&(a+dir*(f*2250)-center).Length<(rival.Unit is 2 or 4?68:47))
             {vehicle=true;target=null;hit=f;}
         }
         V point=a+dir*(hit*2250);
@@ -181,8 +203,8 @@ public sealed partial class Combat
             if(dist>=best||scene.Trace(b.Eye,p)<.999)return;
             aim=p;victim=unit;best=dist;
         }
-        if(human)Consider(player.Eye,null);
-        foreach(var other in Bots)if(other.IsCt!=b.IsCt&&other.Alive&&!other.Pilot)Consider(other.Eye,other);
+        if(human&&SpotPlayer(b.Eye))Consider(player.Eye,null);
+        foreach(var other in Bots)if(other.IsCt!=b.IsCt&&other.Alive&&!other.Pilot&&SpotBot(other,b.Eye))Consider(other.Eye,other);
         if(best>=670)
         {
             if(Time-post.Ready>7){postsInPlay[n]=post with{Driver=-1};return false;}

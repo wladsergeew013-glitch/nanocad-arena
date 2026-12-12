@@ -63,7 +63,7 @@ internal static class ArtChecks
         Container("freight",scene,new(1048,330,43),new(-155,94,83));
         Container("reefer",scene,new(-1048,392,63),new(187,151,108));
         var foundry=Scene.Load(ArenaDefinition.Foundry);
-        Container("cargo",foundry,new(679,1070,47),new(-124,-159,57));
+        Container("cargo",foundry,new(1260,2330,107),new(-57,-166,39));
         var focus=center-new V(0,0,52);
         var close=Camera(focus,new(-128,-32,122));
         var across=Camera(focus,new(122,46,124));

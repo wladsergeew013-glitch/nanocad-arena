@@ -1,11 +1,13 @@
 namespace CadDustLab;
 
 [Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
-public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop }
+public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace }
+public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
+    public TrailKind Kind {get;init;}=default;
     public double Size {get;init;}=1;
-    public double Duration=>Size>4?.285:Size>1?.19:.145;
+    public double Duration=>Kind is TrailKind.Acid or TrailKind.Fire?.31:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
 }
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
 public readonly record struct Orb(V Position,double Age,bool Burst);
@@ -124,6 +126,7 @@ public sealed partial class Combat
             ally.DeadAt=Time;ally.DroppedPackage=0;
         }
         awaitDeployment=landingPlayer=deployRequested=false;
+        if(Demolition&&ally.Id==carrier)carrier=0;
         ally.Taken=true;
         player.Place(scene,ally.Eye,ally.Heading);
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
@@ -151,19 +154,35 @@ public sealed partial class Combat
         if(east==(PlayerTeam==Team.CT))TeamCredits=Math.Min(5000,TeamCredits+180);
         else enemyCredits=Math.Min(5000,enemyCredits+180);
     }
+    private double ambienceAt,boomAt;
+    private void RemoteAudio(V origin,V end,bool large)
+    {
+        if(!SoundOn)return;
+        double distance=Math.Min((lastEye-origin).Length,(lastEye-end).Length);
+        if(large&&distance<2400&&Time>=boomAt){boomAt=Time+.27;Cue(Sound.Cannon);return;}
+        if(Time<remoteUntil||distance>3250)return;
+        remoteUntil=Time+(distance<1050?.091:.23);
+        Cue(distance>1050?Sound.Distant:Sound.Remote);
+    }
+    private void Ambient()
+    {
+        if(!SoundOn||Time<ambienceAt)return;
+        ambienceAt=Time+1.85;
+        Cue(Demolition?Sound.Furnace:Sound.Ice);
+    }
     private void VehicleTrail(Base b,V origin,V end,int color)
     {
-        bool heavy=b.Unit==2&&b.Module!=1||b.Module==2;
-        if(trails.Count>=24)trails.RemoveAt(0);
-        trails.Add(new(origin,end,Time,color){Size=heavy?6:2.5});
-        if(heavy&&(lastEye-origin).Length<1250)Cue(Sound.Heavy);
+        bool heavy=b.Unit is 2 or 4&&b.Module!=1||b.Module==2;
+        if(trails.Count>=32)trails.RemoveAt(0);
+        trails.Add(new(origin,end,Time,color){Size=heavy?8:3.4,Kind=TrailKind.Shell});
+        RemoteAudio(origin,end,heavy);
     }
-    private void TraceLight(V origin,V end,int color,bool remote=false)
+    private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {
-        if(trails.Count>=24)trails.RemoveAt(0);
-        trails.Add(new(origin,end,Time,color));
-        if(remote&&Time>=remoteUntil&&(lastEye-origin).Length<1050)
-        {remoteUntil=Time+.093;Cue(Sound.Remote);}
+        if(trails.Count>=32)trails.RemoveAt(0);
+        var kind=style switch{"shotgun"=>TrailKind.Scatter,"flare"=>TrailKind.Fire,"acid"=>TrailKind.Acid,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,_=>TrailKind.Spark};
+        trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,TrailKind.Acid=>3,_=>1}});
+        if(remote)RemoteAudio(origin,end,false);
     }
     private void ThrowOrb(Player player)
     {

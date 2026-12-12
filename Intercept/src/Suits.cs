@@ -9,9 +9,9 @@ internal static class Suits
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
         void T(double x,double y,string text,int height=19,int c=ink)=>labels.Add(new(new(x,y,90),text,height,c));
         R(-800,-450,1600,900,bg);
-        T(-738,344,L("СКАФАНДР","SUIT"),39);
+        T(-738,344,game.PlayerTeam==Team.CT?L("ПЛАТФОРМЫ","CHASSIS"):L("СКАФАНДР","SUIT"),39);
         T(450,347,game.Pilot.XP+" XP",32,gold);
-        T(-737,294,L("Костюм и навыки сохраняются до конца матча","Suit and skills last for the match"),19,soft);
+        T(-737,294,L("Выбранная броня и навыки сохраняются до конца матча","Armour and skills last for the match"),19,soft);
         string[] names={L("ЛЁГКИЙ","LIGHT"),L("СРЕДНИЙ","MEDIUM"),L("ТЯЖЁЛЫЙ","HEAVY")};
         string[] notes={L("Скорость 100%","Speed 100%"),L("Скорость 90%","Speed 90%"),L("45% • без рывка","45% • no sprint")};
         string[] skills={L("Приводы","Boost"),L("Регенерация","Recovery"),L("Батарея","Battery")};
@@ -41,7 +41,13 @@ internal static class Suits
         T(-426,-58,p.XP>=300?"MAX":p.XP%100+" / 100 XP",19);
         R(-247,-55,183,7,card);R(-247,-55,(p.XP>=300?100:p.XP%100)*1.83,7,mint);
         T(13,-57,L("Тяжёлое снаряжение требует костюм 3","Heavy gear requires suit 3"),18,gold);
-        T(-740,-275,L("Слоты   ","Slots   ")+p.Capacity+" / 3     "+L("Открыть в штабе   C / 5 / 5 и 6      Выбор   1","Unlock in HQ   C / 5 / 5 and 6      Switch   1"),18);
+        if(game.PlayerTeam==Team.CT)
+        {
+            R(-740,-304,1470,62,p.Suit==3?0x245E66:card);
+            T(-720,-282,L("7    ПРИЗМА     /     Z   Стелс 6 с    /    Щит 50    /    Только ближний бой","7    PRISM     /     Z   Cloak 6 s     /     Shield 50    /    Cooldown 18 s"),19,mint);
+            T(535,-282,p.Suit==3?L("ВЫБРАН","WORN"):p.XP>=70?L("ДОСТУПЕН","READY"):"70 XP",18,gold);
+        }
+        else T(-740,-275,L("Слоты   ","Slots   ")+p.Capacity+" / 3     "+L("Открыть в штабе   C / 5 / 5 и 6      Выбор   1","Unlock in HQ   C / 5 / 5 and 6      Switch   1"),18);
         T(-740,-331,game.Notice,17,gold);
         T(-740,-394,L("0  Назад      B  В бой","0  Back      B  Close"),19,soft);
     }

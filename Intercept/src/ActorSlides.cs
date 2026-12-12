@@ -49,6 +49,33 @@ public static class ActorSlides
                 (x2+u*last*.38,y2+v*last*.38),(x1+u*first*.38,y1+v*first*.38));
         }
 
+        if(tide)
+        {
+            double hullY=52-bob;
+            for(int s=-1;s<=1;s+=2)
+            {
+                double knee=s*10+lateral*(6+4*s*stride),toe=s*9+lateral*12*s*stride;
+                double lift=pose==0?0:Math.Max(0,s*Math.Cos(phase))*6;
+                Limb(s*6,34-bob,knee,22,4.7,3.8,Jacket);
+                Limb(knee,22,toe-lateral*5,10+lift,3.4,1.9,Armour);
+                Limb(toe-lateral*5,10+lift,toe,3+lift,1.5,2.4,Rubber);
+                Plate(toe,3+lift,5,2.6,0xBEDCE4);Plate(knee,22,3.7,3.7,Rubber);
+                Limb(s*6,hullY,s*15,hullY+15,2.4,1.8,Rubber);
+                Limb(s*15,hullY+15,s*20,hullY+8,2.6,1,Highlight);
+                Limb(s*13,hullY+2,s*17,hullY-10,3.7,2.9,Armour);
+                Plate(s*13,hullY+2,5,5,Jacket);
+                Limb(s*17,hullY-10,s*11+lateral*16,hullY-3,3.6,3.2,Jacket);
+            }
+            Plate(0,37-bob,6,5,Rubber);Plate(0,42-bob,6,1.45,Lens);
+            Plate(0,hullY,12,10,Jacket,0,.53);
+            Plate(head,hullY+13,8.5,8,0xBEDCE4,0,.55);
+            Plate(head,hullY+12,7,6,Rubber,0,.5);
+            if(facing>-.1)Plate(head+lateral*4,hullY+12,4,4,Lens,0,.5);
+            else Plate(head,hullY,7,1.6,Lens);
+            isProp=true;Limb(11+lateral*12,hullY-3,10+lateral*27,hullY-1,4.7,3.2,Rubber);
+            Plate(10+lateral*24,hullY-1,2,3,Accent);
+            return result.ToArray();
+        }
         int far = lateral >= 0 ? 1 : -1;
         foreach (int side in new[] {far,-far})
         {
@@ -188,7 +215,7 @@ public static class ActorSlides
         double angle=actor.Heading-Math.Atan2(delta.X,delta.Y);
         int heading=((int)Math.Round(angle*Directions/(2*Math.PI))%Directions+Directions)%Directions;
         int pose=actor.Speed<8||actor.Fall>0?0:1+(int)(actor.WalkPhase*8)%8;
-        var facets=Cache[((actor.IsCt?Poses:0)+pose)*Directions+heading];
+        var facets=Cache[((actor.IsCt&&!demolition?Poses:0)+pose)*Directions+heading];
         int level=delta.Dot(delta) switch { > 260000=>0, > 76000=>1, _=>2 };
         V feet=actor.Eye-new V(0,0,64);
         double tilt=actor.Fall*Math.PI/2, c=Math.Cos(tilt), s=Math.Sin(tilt);
@@ -198,13 +225,13 @@ public static class ActorSlides
             "smg"=>(.87,1.22),"pistol"=>(.71,.76),_=>(1d,1d)};
         foreach(var facet in facets)
         {
-            if(facet.Level>level||demolition&&facet.Color==Sensor)continue;
+            if(facet.Level>level||actor.Suit==3&&facet.IsProp)continue;
             int color=facet.Color switch
             {
                 Accent=>kit.Color,Sensor=>0xA6FFF6,
-                Jacket=>actor.Hit?0xFFE6A5:actor.IsCt?0x168492:0xBB4934,
-                Highlight=>actor.IsCt?0x49C3C1:0xFA8050,
-                Lens=>actor.IsCt?0x77FFE7:0xFFBD54,
+                Jacket=>actor.Hit?0xFFE6A5:actor.Suit==3?0x30435F:demolition?(actor.IsCt?0x316D92:0xBA5F3F):actor.IsCt?0x168492:0xBB4934,
+                Highlight=>actor.IsCt&&demolition?0x69A8CB:actor.IsCt?0x49C3C1:0xFA8050,
+                Lens=>actor.IsCt&&demolition?0x8DE4F0:actor.IsCt?0x77FFE7:0xFFBD54,
                 Band=>outlineColor??(actor.IsCt?0x9DE6D7:0xFCA26D),
                 _=>facet.Color
             };

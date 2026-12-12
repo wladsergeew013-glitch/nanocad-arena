@@ -6,10 +6,10 @@ public static class Strongholds
     public static bool Open(Sector[] sectors,bool east)=>sectors.Length==4&&sectors[Gate(east)].Owner==(east?1:-1);
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.
-    public static int Pressure(double elapsed)=>elapsed>=1200?3:elapsed>=720?2:1;
+    public static int Pressure(double elapsed)=>elapsed>=1200?6:elapsed>=720?3:1;
     public static V Position(bool east)=>new(east?3188:-1460,672,0);
     public static V Bay(bool east)=>new(east?3182:-1454,east?879:465,64.03);
-    internal static double Scale(int unit)=>unit==1?1.68:unit==2?1.96:1.9;
+    internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // Flight line outside the low roof. Ground vehicles start inside the bay.
     public static V FlightPad(bool east)=>Bay(east)+new V(east?-207:207,0,0);
@@ -67,7 +67,7 @@ public sealed partial class Combat
         if(!Strongholds.Open(sectors,east))return false;
         var target=Strongholds.Beacon(east);
         var delta=target-bot.Eye;
-        if(delta.Length>490||scene.Trace(bot.Eye,target)<.999)return false;
+        if(delta.Length>490+(Strongholds.Pressure(Remaining)-1)*75||scene.Trace(bot.Eye,target)<.999)return false;
         bot.Heading=Math.Atan2(delta.X,delta.Y);
         if(Time>=bot.NextShot)
         {
@@ -101,12 +101,12 @@ public sealed partial class Combat
         Bot? target=null;
         foreach(var unit in Bots)
         {
-            if(!unit.Alive||unit.IsCt==east)continue;
+            if(!unit.Alive||unit.IsCt==east||!SpotBot(unit,origin))continue;
             double distance=(unit.Eye-origin).Length;
             if(distance>=nearest||scene.Trace(origin,unit.Eye)<.999)continue;
             target=unit;nearest=distance;
         }
-        bool you=!Dead&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+        bool you=!Dead&&SpotPlayer(origin)&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
         if(!you&&target==null)return;
         var dest=you?player.Eye:target!.Eye;
         b.Turn=Math.Atan2(dest.X-origin.X,dest.Y-origin.Y);

@@ -30,7 +30,7 @@ public sealed partial class Combat
         bool detected=other.Unit!=0&&Intel(other.Position,b==BaseFor(true));
         bool committed=b.Assignment==4;
         int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
-            3:(detected&&other.Unit==2||b.Unit==2)?2:b.Unit==3?1:0;
+            3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
         if(choice==b.Module)return;
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
         if(fee!=0)
@@ -77,7 +77,7 @@ internal static partial class WorldArt
 {
     private static void FitVisual(Mesh m,int type,int unit,bool east,V center,V x,V y)
     {
-        V p=center+Z*(unit==2?29:unit==3?16:21);
+        V p=center+Z*(unit is 2 or 4?29:unit==3?16:21);
         if(!east&&unit==1)p-=x*4;
         int trim=east?0x65F4D6:0xFF9953;
         if(unit==3)

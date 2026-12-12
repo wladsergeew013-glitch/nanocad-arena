@@ -16,7 +16,7 @@ internal static class PortGraphics
         for (int i = 0; demolition && i < 2; i++)
         {
             var terminal = new TerminalState(i, 0, 0, Occupancy.Empty);
-            V center = terminal.Center with { Z = 0 };
+            V center = terminal.Center-new V(0,0,64.03);
             const double r = TerminalState.Radius;
             var corners = new V[] { new(-r,-r,0), new(r,-r,0), new(r,r,0), new(-r,r,0) };
             for (int edge = 0; edge < 4; edge++)
@@ -37,7 +37,21 @@ internal static class PortGraphics
         foreach (var face in faces)
         {
             var lines = new List<DraftMark>();
-            if (face.Texture == "dock") lines.AddRange(floor);
+            if (face.Texture == "dock"&&face.Normal.Z>.9)
+                lines.AddRange(floor.Where(m=>Math.Abs(m.A.Z-face.Points[0].Z)<.1));
+            if(demolition&&face.Texture=="dock"&&face.Normal.Z>.9)
+            {
+                double level=face.Points[0].Z;
+                if(level>0&&level<=168)
+                {
+                    foreach(int off in new[]{-384,2592})
+                    {
+                        double y=-96-48*(level/14-1);
+                        for(int j=0;j<2;j++)
+                            lines.Add(new(new(off+2,y-2-j*4,level),new(off+478,y-2-j*4,level),j==0?0xF9B459:0x172734,3));
+                    }
+                }
+            }
             if (demolition && face.Texture == "signal" && Math.Abs(face.Normal.Y) > .9 &&
                 Math.Abs(face.Points[0].Y - 672) < 550)
             {

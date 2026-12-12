@@ -1,0 +1,164 @@
+namespace CadDustLab;
+
+internal sealed partial class ModelMenu
+{
+    private const int Ink=0xEDF6FA,Dim=0xA7BECF,Sea=0x65F4D6,Sky=0x88DAFF,Heat=0xFFA06E,Dark=0x08121E;
+
+    private sealed class Plate
+    {
+        internal readonly Frame Frame=new(new(),default,0,0);
+        internal int Left,Top;
+        internal void Box(double x,double y,double w,double h,int c)=>
+            PortHud.Box(Frame.Polygons,Left+x-800,450-Top-y-h,w,h,c);
+        internal void Text(int x,int y,string text,int size,int c=Ink)=>
+            Frame.Labels.Add(new(new(Left+x-800,450-Top-y,90),text,size,c));
+        internal void Poly(int c,params int[] pts)
+        {
+            var poly=new V[pts.Length/2];
+            for(int i=0;i<poly.Length;i++)poly[i]=new(Left+pts[2*i]-800,450-Top-pts[2*i+1],0);
+            Frame.Polygons.Add(new(poly,c));
+        }
+        internal void Line(double x,double y,double a,double b,double width,int c)
+        {
+            double len=Math.Sqrt((a-x)*(a-x)+(b-y)*(b-y));
+            if(len<.01)return;
+            double u=(b-y)*width*.5/len,v=(x-a)*width*.5/len;
+            V Point(double i,double j)=>new(Left+i-800,450-Top-j,0);
+            Frame.Polygons.Add(new(new[]{Point(x+u,y+v),Point(a+u,b+v),Point(a-u,b-v),Point(x-u,y-v)},c));
+        }
+        internal void Rim(Rect r,int c,int w)
+        {
+            Box(r.X,r.Y,r.Width,w,c);Box(r.X,r.Y+r.Height-w,r.Width,w,c);
+            Box(r.X,r.Y,w,r.Height,c);Box(r.X+r.Width-w,r.Y,w,r.Height,c);
+        }
+        internal void Disc(int x,int y,int r,int c)
+        {
+            var pts=new V[28];
+            for(int i=0;i<pts.Length;i++)
+            {
+                double a=i*Math.Tau/pts.Length;
+                pts[i]=new(Left+x-800+Math.Cos(a)*r,450-Top-y+Math.Sin(a)*r,0);
+            }
+            Frame.Polygons.Add(new(pts,c));
+        }
+    }
+
+    internal Frame Draw(bool active)
+    {
+        var g=new Plate();
+        var p=Draft.TeamSettings;
+        string L(string ru,string en)=>p.Language.Pick(ru,en);
+        int over=active?(mouse?Hit():focus):-1;
+        g.Box(0,0,1600,900,Dark);
+        for(int i=0;i<3;i++)
+        {
+            int u=62+i*22;
+            g.Poly(i==2?Heat:Sea,u,82,u+15,82,u+36,33,u+21,33);
+        }
+        g.Text(161,82,L("ПЕРЕХВАТ","INTERCEPT"),52);
+        g.Text(502,74,L("/   НОВЫЙ МАТЧ","/   NEW MATCH"),23,Dim);
+        if(Draft.Map.Demolition)
+        {
+            for(int id=14;id<=15;id++)
+            {
+                var cell=Cards[id];
+                g.Box(cell.X,cell.Y,cell.Width,cell.Height,over==id?0x234656:0x122437);
+                g.Text(cell.X+17,68,id==14?L("6   Раунды  ","6   Rounds  ")+Draft.RoundLimit:
+                    L("7   Смена сторон  ","7   Swap sides  ")+Yes(Draft.SwitchSides),20,Sea);
+            }
+        }
+        else
+        {
+            g.Text(1032,70,L("В МОДЕЛИ","MODEL SPACE"),21,Sea);
+            g.Box(1248,38,2,45,0x263B50);
+            g.Text(1285,70,"nanoCAD    /    26",21,Ink);
+        }
+        g.Box(60,106,1480,2,0x284058);
+
+        g.Text(61,140,L("01   КАРТА И РЕЖИМ","01   MAP AND MODE"),20,Dim);
+        g.Text(61,653,L("02   СТОРОНА","02   SIDE"),20,Dim);
+        g.Text(981,140,L("03   НАСТРОЙКИ","03   SETTINGS"),20,Dim);
+        string[] copy={L("Захватите D и разрушьте ядро.","Capture D, then destroy the core."),
+            L("Обойдите канал через руины.","Flank through the canal ruins."),
+            L("До "+(Draft.RoundLimit/2+1)+" побед. Два узла.","Two sites. First to "+(Draft.RoundLimit/2+1)+".")};
+        if(p.Side==Team.CT)copy[0]=L("Захватите A и разрушьте штаб.","Capture A, then destroy HQ.");
+        for(int i=0;i<3;i++)
+        {
+            var r=Cards[i];var map=Arenas[i];
+            int tint=i==0?Sea:i==1?Sky:Heat;
+            int panel=over==i?0x1B3546:0x102032;
+            g.Box(r.X,r.Y,r.Width,r.Height,panel);
+            g.Left=r.X+392;g.Top=r.Y;
+            if(i==0)Port(g);else if(i==1)Snow(g);else Foundry(g);
+            g.Poly(panel,0,0,123,0,50,142,0,142);
+            g.Poly(0x243D50,129,0,132,0,59,142,56,142);
+            g.Left=g.Top=0;
+            g.Text(r.X+28,r.Y+36,"0"+(i+1)+"   /   "+(map.Demolition?L("ЗАКЛАДКА","DEMOLITION"):L("ЗАВОЕВАНИЕ","CONQUEST")),18,tint);
+            g.Text(r.X+26,r.Y+83,map.Name(p.Language),38);
+            g.Text(r.X+28,r.Y+118,copy[i],19,Dim);
+            if(map==Draft.Map)
+            {
+                g.Rim(r,tint,4);
+                g.Box(r.X+813,r.Y+14,36,36,tint);
+                g.Line(r.X+821,r.Y+31,r.X+829,r.Y+39,5,Dark);
+                g.Line(r.X+827,r.Y+39,r.X+842,r.Y+24,5,Dark);
+            }
+            else if(over==i)g.Rim(r,Ink,2);
+        }
+        for(int i=0;i<2;i++)
+        {
+            bool east=i==1;
+            var r=Cards[3+i];
+            int tint=east?Sea:Heat;
+            g.Box(r.X,r.Y,r.Width,r.Height,over==i+3?0x21394A:0x132537);
+            g.Left=r.X;g.Top=r.Y;
+            Badge(g,east,Draft.Map.Demolition);
+            string side=Draft.Map.Demolition?(east?L("Защита","Defense"):L("Атака","Attack")):
+                (east?L("Коллектив","Collective"):L("Доминион","Dominion"));
+            g.Text(141,53,(4+i)+"  "+side,30);
+            g.Text(142,84,Draft.Map.Demolition?(east?L("Защищать A и B","Defend A and B"):L("Заложить на A или B","Plant at A or B")):
+                (east?L("Адъютант XV 08","Adjutant XV 08"):L("Мира","Mira")),20,tint);
+            g.Left=g.Top=0;
+            if((p.Side==Team.CT)==east)g.Rim(r,tint,4);
+            else if(over==i+3)g.Rim(r,Ink,2);
+        }
+
+        string Yes(bool on)=>on?L("Вкл","On"):L("Выкл","Off");
+        string[] fields={L("Сложность","Difficulty"),L("Боты","Bots"),L("Чувствительность","Sensitivity"),
+            L("Звук","Sound"),L("Язык","Language"),L("Графика","Graphics"),L("Счётчик FPS","FPS counter")};
+        var skill=Combat.BotSkills[p.Difficulty];
+        string[] values={L(skill.Name,skill.EnglishName),p.BotCount.ToString(),p.MouseSensitivity.ToString(),
+            Yes(Draft.Sound),L("Русский","English"),Draft.Detail?L("Контуры","Detail"):L("Заливка","Fast"),Yes(Draft.Fps)};
+        for(int i=0;i<fields.Length;i++)
+        {
+            var r=Cards[i+5];
+            bool hover=over==i+5;
+            g.Box(r.X,r.Y,r.Width,r.Height,hover?0x203D52:0x122437);
+            if(hover)g.Box(r.X,r.Y,4,r.Height,Sea);
+            g.Text(r.X+22,r.Y+40,fields[i],22,hover?Ink:Dim);
+            int k=r.Y+30;
+            for(int j=-1;j<=1;j+=2)
+            {
+                int a=1386+j*116,c=hover&&mouse&&(x<1288)==(j<0)?Ink:Sea;
+                g.Line(a,k,a-j*9,k-10,4,c);g.Line(a,k,a-j*9,k+10,4,c);
+            }
+            g.Text(1386-values[i].Length*6,k+10,values[i],23,Ink);
+        }
+        g.Box(980,669,560,112,over==Start?0xB0FFEB:Sea);
+        g.Text(1008,740,active?(started?L("Начать заново","Restart match"):L("Начать матч","Start match")):L("Выбрать карту","Choose a map"),34,Dark);
+        g.Text(1396,734,active?"ENTER":"F6",23,0x1A4D4B);
+        g.Line(1474,725,1510,725,4,Dark);g.Line(1495,709,1510,725,4,Dark);g.Line(1495,741,1510,725,4,Dark);
+        g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     Стрелки или мышь","1-3  Map     4-5  Team     Arrows or mouse"):
+            L("F6   Включить управление          ICSTOP   Закрыть","F6   Enable controls          ICSTOP   Close"),21,active?Dim:Sea);
+        g.Text(991,850,active?L("Esc   Вернуться без изменений","Esc   Back without changes"):L("ICGO   Включить управление","ICGO   Enable controls"),21,over==Back?Ink:Dim);
+        if(active&&over==Back)g.Box(990,862,415,2,Ink);
+        if(active&&mouse)
+        {
+            int a=(int)x,b=(int)y;
+            g.Poly(Dark,a-2,b-3,a+23,b+19,a+11,b+19,a,b+29);
+            g.Poly(Ink,a,b+1,a+18,b+17,a+10,b+17,a+1,b+24);
+        }
+        Dirty=false;
+        return g.Frame;
+    }
+}

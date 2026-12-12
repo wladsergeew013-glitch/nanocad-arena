@@ -22,7 +22,7 @@ public sealed partial class Combat
     private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat).Take(9);
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
-           b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Kits[b.WeaponId].Name)
+           b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name)
            {Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
 
     private double pingUntil;

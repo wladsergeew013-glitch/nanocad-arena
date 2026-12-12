@@ -8,9 +8,15 @@ namespace CadDustLab;
 // connection until the player explicitly commits to a new match.
 internal sealed partial class GameWindow
 {
-    private bool briefing=true, stagedBomb, stagedIce, stagedSound=true, stagedDetail, stagedFps=true;
+    private bool briefing=true;
     private int stagedRadio=2, radioMode=2;
-    private CombatPreferences draft;
+    private MatchPlan plan;
+    private bool stagedBomb=>plan.Map.Demolition;
+    private bool stagedIce=>plan.Map.Snow;
+    private bool stagedSound=>plan.Sound;
+    private bool stagedDetail=>plan.Detail;
+    private bool stagedFps=>plan.Fps;
+    private CombatPreferences draft=>plan.TeamSettings;
     private int hot=-1, focus;
     private readonly Bitmap portraits=Artwork("advisors"), maps=Artwork("maps"), harbor=Artwork("port");
     private static Bitmap Artwork(string title)
@@ -24,21 +30,15 @@ internal sealed partial class GameWindow
     {
         if(!briefing)
         {
-            draft=game.Preferences;
-            stagedSound=game.SoundOn;stagedDetail=scene.DetailedLinework;stagedFps=showFps;stagedRadio=radioMode;
+            plan=MatchPlan.From(scene,game,showFps);stagedRadio=radioMode;
         }
-        stagedBomb=bomb;stagedIce=false;briefing=true;hot=-1;focus=bomb?1:0;Invalidate();
+        plan=plan with{Map=bomb?ArenaDefinition.Foundry:ArenaDefinition.Port};briefing=true;hot=-1;focus=bomb?1:0;Invalidate();
     }
 
     private void BeginMatch(bool online)
     {
         if(online&&(stagedBomb||verifying))return;
-        var level=Scene.Load(stagedBomb?ArenaDefinition.Foundry:stagedIce?ArenaDefinition.Glacier:ArenaDefinition.Port);
-        level.DetailedLinework=stagedDetail;
-        var pilot=new Player(level);
-        var match=new Combat(level,true,draft);
-        match.EnableSound(stagedSound);
-        match.RestartRound(pilot);
+        var (level,pilot,match)=plan.Create();
         if(online)
         {
             match.SelectRoom();down.Clear();
@@ -59,16 +59,16 @@ internal sealed partial class GameWindow
         new(971,177,561,64),new(971,246,561,64),new(971,315,561,64),new(971,384,561,64),
         new(971,453,561,64),new(971,522,561,64),new(971,591,561,64),
         new(971,684,561,116),new(1024,44,244,56),new(1293,44,239,56),
-        new(65,821,267,55),new(991,821,541,55),new(68,326,842,140)
+        new(65,821,267,55),new(991,821,541,55),new(68,326,842,140),new(690,44,260,56),new(965,44,303,56)
     };
-    private bool Available(int i)=>i>=0 && (i!=12||!stagedBomb)&&(i!=15||game.Time>0);
+    private bool Available(int i)=>i>=0 && (i<17||stagedBomb)&&(i!=12||!stagedBomb)&&(i!=15||game.Time>0);
     private int LobbyButton(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=1;
         for(int i=0;i<Buttons.Length;i++)
             if(Available(i)&&Buttons[i].Contains((int)Math.Floor(q.X),(int)Math.Floor(q.Y)))
             {
-                if(i>=4&&i<=10&&q.X<1285)dir=-1;
+                if(i>=4&&i<=10&&q.X<1285||i==17&&q.X<820)dir=-1;
                 return i;
             }
         return -1;
@@ -81,15 +81,16 @@ internal sealed partial class GameWindow
         int Step(int n,int max)=>(n+dir+max)%max;
         switch(id)
         {
-            case 0:case 1:case 16: stagedBomb=id==1;stagedIce=id==16;break;
-            case 2:case 3:draft=draft with{Side=id==2?Team.T:Team.CT};break;
-            case 4:draft=draft with{Difficulty=Step(draft.Difficulty,Combat.BotSkills.Length)};break;
-            case 5:draft=draft with{BotCount=Math.Clamp(draft.BotCount+dir,1,game.MaxBots)};break;
-            case 6:draft=draft with{MouseSensitivity=Math.Clamp(draft.MouseSensitivity+dir,1,Combat.MaximumSensitivity)};break;
-            case 7:stagedSound=!stagedSound;break;
+            case 0:case 1:case 16:
+                plan=plan with{Map=id==1?ArenaDefinition.Foundry:id==16?ArenaDefinition.Glacier:ArenaDefinition.Port};
+                break;
+            case 2:case 3:plan=plan.WithSide(id==2?Team.T:Team.CT);break;
             case 8:stagedRadio=Step(stagedRadio,stagedSound?3:2);break;
-            case 9:stagedDetail=!stagedDetail;break;
-            case 10:stagedFps=!stagedFps;break;
+            case 4:case 5:case 6:case 7:case 9:case 10:
+                var option=id switch{4=>MatchOption.Skill,5=>MatchOption.Bots,6=>MatchOption.Sensitivity,
+                    7=>MatchOption.Sound,9=>MatchOption.Detail,_=>MatchOption.Fps};
+                plan=plan.Step(option,dir,game.MaxBots);break;
+            case 17:case 18:plan=plan.Step(id==17?MatchOption.Rounds:MatchOption.Switch,dir,game.MaxBots);break;
             case 11:BeginMatch(false);return;
             case 12:BeginMatch(true);return;
             case 13:ToggleFull();break;
@@ -104,14 +105,14 @@ internal sealed partial class GameWindow
         {
             case Keys.F6:case Keys.Enter:Adjust(11,1);break;
             case Keys.D1:case Keys.D2:case Keys.D3:Adjust(key==Keys.D1?0:key==Keys.D2?16:1,1);break;
-            case Keys.F4:Adjust(stagedBomb?0:1,1);break;
+            case Keys.F4:Adjust(stagedBomb?0:stagedIce?1:16,1);break;
             case Keys.F2:Adjust(9,1);break;
             case Keys.F3:Adjust(10,1);break;
             case Keys.F8:Adjust(12,1);break;
             case Keys.Escape:Adjust(15,1);break;
             case Keys.Tab:case Keys.Up:case Keys.Down:
                 int d=key==Keys.Up||key==Keys.Tab&&shift?-1:1;
-                int[] order={0,16,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+                int[] order={0,16,1,17,18,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
                 do{focus=order[(Array.IndexOf(order,focus)+d+order.Length)%order.Length];}while(!Available(focus));
                 hot=-1;Invalidate();break;
             case Keys.Left:case Keys.Right:case Keys.Space:Adjust(focus,key==Keys.Left?-1:1);break;
@@ -158,7 +159,16 @@ internal sealed partial class GameWindow
         T(163,66,"ПЕРЕХВАТ",49,white,true);
         T(491,73,"/   НОВЫЙ МАТЧ",21,dim,true,true);
         R(68,119,1464,1,0x263947);
-        for(int i=12;i<=13;i++)
+        if(stagedBomb)
+        {
+            for(int i=17;i<=18;i++)
+            {
+                var a=Buttons[i];
+                R(a.X,a.Y,a.Width,a.Height,Over(i)?0x213748:0x12212F);
+                T(a.X+a.Width/2,71,i==17?"‹    Раунды    "+plan.RoundLimit+"    ›":"Смена сторон    "+(plan.SwitchSides?"Вкл":"Выкл"),21,Over(i)?mint:white,true,false,true);
+            }
+        }
+        for(int i=stagedBomb?13:12;i<=13;i++)
         {
             var a=Buttons[i];int c=Available(i)?(Over(i)?mint:white):0x536776;
             R(a.X,a.Y,a.Width,a.Height,Over(i)?0x213748:0x12212F);
@@ -184,7 +194,7 @@ internal sealed partial class GameWindow
             Border(i,chosen,c);
             T(99,y+27,bomb?"03   /   ЗАКЛАДКА":ice?"02   /   ЗАВОЕВАНИЕ":"01   /   ЗАВОЕВАНИЕ",20,c,true,true);
             T(97,y+68,bomb?"Литейная":ice?"Белый квартал":"Порт 17",39,white,true);
-            T(99,y+111,bomb?"Две точки. Четыре победы.":ice?"Руины города и замёрзший канал.":"Холмы и доки. Разрушьте базу врага.",21);
+            T(99,y+111,bomb?"Две точки. До "+(plan.RoundLimit/2+1)+" побед.":ice?"Руины города и замёрзший канал.":"Холмы и доки. Разрушьте базу врага.",21);
             if(chosen){R(857,y+20,32,32,c);T(873,y+35,"✓",23,ink,true,false,true);}
         }
         T(68,650,"02   СТОРОНА",20,dim,true,true);
@@ -193,9 +203,30 @@ internal sealed partial class GameWindow
             var a=Buttons[2+i];bool east=i==1,chosen=(draft.Side==Team.CT)==east;
             int c=east?mint:fire;
             R(a.X,a.Y,a.Width,a.Height,Over(i+2)||chosen?0x1B3041:0x11202D);
-            DrawPortrait(g,new Rectangle(a.X+4,a.Y+2,112,112),east);
-            T(a.X+141,a.Y+42,stagedBomb?(east?"Защита":"Атака"):(east?"Машины":"Люди"),30,white,true);
-            T(a.X+142,a.Y+82,stagedBomb?(east?"Оборона узлов":"Прорыв к узлу"):(east?"Фабрики  /  Контур":"Капсулы  /  Мира"),20,c);
+            if(!stagedBomb)DrawPortrait(g,new Rectangle(a.X+4,a.Y+2,112,112),east);
+            else
+            {
+                R(a.X+5,a.Y+3,111,110,east?0x143B44:0x432C2D);
+                void Mark(int tint,params (int x,int y)[] p)
+                {
+                    using var brush=new SolidBrush(Tone(tint));
+                    g.FillPolygon(brush,p.Select(q=>new Point(a.X+q.x,a.Y+q.y)).ToArray());
+                }
+                if(east)
+                {
+                    Mark(c,(60,15),(95,28),(91,65),(80,81),(60,96),(40,81),(29,65),(25,28));
+                    Mark(ink,(60,23),(87,33),(84,62),(74,77),(60,87),(46,77),(36,62),(33,33));
+                    Mark(c,(43,42),(57,37),(57,75),(45,63));
+                    Mark(white,(63,37),(77,42),(75,63),(63,75));
+                }
+                else
+                {
+                    Mark(white,(60,16),(98,73),(60,53),(22,73));
+                    Mark(c,(60,61),(89,77),(80,89),(60,77),(40,89),(31,77));
+                }
+            }
+            T(a.X+141,a.Y+42,stagedBomb?(east?"Защита":"Атака"):UiLanguage.Russian.Faction(east),30,white,true);
+            T(a.X+142,a.Y+82,stagedBomb?(east?"Защищать A и B":"Заложить на A или B"):UiLanguage.Russian.AdviserName(east),20,c);
             Border(i+2,chosen,c);
         }
         string Yes(bool on)=>on?"Вкл":"Выкл";

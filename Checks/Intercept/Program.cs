@@ -23,7 +23,7 @@ if(args.Length==2&&args[0]=="--art")
 }
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'Z','C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -31,7 +31,7 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html" }),
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh" }),
     "Self-contained maps and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
@@ -59,7 +59,62 @@ static void CheckDemolition()
     foreach(var start in map.CounterSpawns.Concat(map.TerroristSpawns))
     foreach(int i in new[]{0,1})
         Require(map.CanOccupy(start)&&map.Navigation.Path(start,BombSite.Area(i).Center).Count>2,$"Both sites reachable {start} site {i}");
-    Require(map.Trace(BombSite.Area(0).Center,BombSite.Area(1).Center)>.999,"Central gallery");
+    // Cover the corners, center, and interior of each plant zone at two heights.
+    IEnumerable<V> Samples(int site)
+    {
+        var c=BombSite.Area(site).Center;
+        for(int x=-3;x<=3;x++)for(int y=-3;y<=3;y++)for(int h=0;h<2;h++)
+            yield return c+new V(x*TerminalState.Radius/3,y*TerminalState.Radius/3,-h*32);
+    }
+    var a=Samples(0).ToArray();var b=Samples(1).ToArray();
+    Require(a.Concat(b).Where(v=>v.Z>205||v.Z>60&&v.Z<72).All(v=>map.CanOccupy(v)),"Plant zone obstructed");
+    foreach(var start in a)foreach(var end in b)
+        Require(map.Trace(start,end)<.999&&map.Trace(end,start)<.999,"Sightline joins objectives");
+    foreach(int side in new[]{-1,1})
+    {
+        var corridor=new V(side<0?-280:2590,672,64.03);
+        foreach(int site in new[]{0,1})
+            Require(map.CanOccupy(corridor)&&map.Navigation.Path(corridor,BombSite.Area(site).Center).Count>2,"Rotations via side galleries");
+    }
+    var highSite=BombSite.Area(0).Center;
+    var lowSite=BombSite.Area(1).Center;
+    double LengthOf(V start,V target)
+    {
+        double len=0;
+        var path=map.Navigation.Path(start,target);
+        foreach(var v in path){len+=(v-start).Length;start=v;}
+        return len;
+    }
+    double transfer=LengthOf(highSite,lowSite);
+    Require(transfer>5100&&LengthOf(lowSite,highSite)>5100,"No direct A-B lane");
+    foreach(var x in new[]{-144,2832})
+    {
+        var at=new V(x,0,64.03);
+        for(int i=0;i<256;i++)Require(map.TryWalk(at,new V(0,-3,0),out at,20),"Player stair up");
+        Require(Math.Abs(at.Z-232)<.2,"Upper platform");
+        for(int i=0;i<256;i++)Require(map.TryWalk(at,new V(0,3,0),out at,20),"Player stair down");
+        Require(Math.Abs(at.Z-64)<.2,"Lower platform");
+    }
+    var lower=new V(1536,-388,64.03);var upper=lower+new V(0,0,168);
+    Require(map.CanOccupy(lower)&&map.CanOccupy(upper)&&map.Trace(lower,upper)<.9&&LengthOf(lower,upper)>1600,"Separate gallery levels");
+    var rotationTime=transfer/221;
+    Require(rotationTime+Combat.DefuseTime<Combat.BombTime,"Time to rotate and interact");
+    var guardPlayer=new Player(map);
+    var guards=new Combat(map,true);
+    guards.RestartRound(guardPlayer);guards.SetBotCount(7,guardPlayer);
+    var visited=new HashSet<int>();
+    for(int tick=0;tick<1260&&visited.Count<2;tick++)
+    {
+        foreach(var b0 in guards.Bots)b0.NextShot=double.PositiveInfinity;
+        guards.Advance(guardPlayer,default,.025);
+        foreach(var unit in guards.Bots.Where(foe=>foe.IsCt))
+        {
+            int targetSite=BombSite.At(unit.Eye);
+            if(targetSite>=0)visited.Add(targetSite);
+        }
+    }
+    Require(visited.Count==2,"Defenders split across levels");
+    Console.WriteLine($"Foundry: 19208 blocked sightlines, 2 stairs, balcony and underpass. A to B via gallery {transfer:F0}. Defenders reached both levels.");
     foreach(int index in new[]{0,1})
     {
         var p=new Player(map);
@@ -80,10 +135,10 @@ static void CheckDemolition()
         StepAt(bot.Home,false);
         Require(m.Snapshot().Bomb.Progress==0,"Interrupted action resets");
         for(int i=0;i<103;i++)StepAt(bot.Home,true);
-        Require(m.Snapshot().Bomb.Site==index&&m.Remaining>29,"Player can choose either objective");
+        Require(m.Snapshot().Bomb.Site==index&&m.Remaining>Combat.BombTime-1,"Player can choose either objective");
         CheckBatch(VectorBatch.Build(map.Render(m.Time,p.Camera,m.Snapshot())));
         m.HurtPlayer(1000,p);
-        for(int i=0;i<1220&&m.RoundResult.Length==0;i++)StepAt(index==0?pad:bot.Home,false);
+        for(int i=0;i<(Combat.BombTime+.5)/.025&&m.RoundResult.Length==0;i++)StepAt(index==0?pad:bot.Home,false);
         Require(index==0?m.CtWins==1:m.TWins==1,"Defuse or expiry after attackers lost");
         for(int i=0;i<165;i++)m.Step(.025,p,default);
         Require(m.Snapshot().Bomb.Site==-1&&m.RoundNumber==2,"Fresh objective next round");
@@ -131,7 +186,7 @@ var origin = player.Camera;
 var training=Scene.Load(ArenaDefinition.Foundry);
 foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
 {
-    var trial=new Combat(training,true);
+    var trial=new Combat(training,false);
     trial.RestartRound(player);
     trial.Step(dt,player,new GameInput(Actions:new[]{(int)'B','0'+item.Category,'0'+item.MenuSlot}));
     Require(trial.Weapon==item && trial.Money==Combat.StartMoney-item.Price && !trial.MenuOpen,"Shop route for "+item.Id);

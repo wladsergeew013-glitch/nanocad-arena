@@ -24,7 +24,8 @@ public sealed partial class Combat
     {
         double rate=0;
         foreach(var cell in grid)if(cell.Owner==side)rate+=cell.Tier*2.5;
-        return rate;
+        var mask=(side==Side?home:rival).Mask;
+        return rate*(Tech.Has(mask,12)?1.25:1)+(Tech.Has(mask,14)?3:0);
     }
     private void BuildAtMark()
     {
@@ -126,7 +127,7 @@ public sealed partial class Combat
                 foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear)
                 {b.Health=Math.Min(100+10*machines.Gear,b.Health+4);TraceLight(p,b.Eye,0x69F8D4);}
                 if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))Armor=Math.Min(SuitArmor(suit),Armor+5);
-                if(machines.Unit!=0&&(machines.Position-p).Length<330)machines.Hull=Math.Min(machines.Unit==2?245:135,machines.Hull+3);
+                if(machines.Unit!=0&&(machines.Position-p).Length<330)machines.Hull=Math.Min(Combat.HullCapacity(machines.Unit),machines.Hull+3);
             }
         }
     }

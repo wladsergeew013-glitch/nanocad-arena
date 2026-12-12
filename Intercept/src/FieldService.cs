@@ -21,6 +21,10 @@ public sealed partial class Combat
     }
     private bool ServiceHint(bool tap)
     {
+        if(scene.Arena.Snow&&Ward(lastEye)&&Health<100)
+        {
+            hint=Language.Pick("МЕДПУНКТ   +10 HP/с","INFIRMARY   +10 HP/s");return true;
+        }
         if(AtGarage&&NearbyBox()<0)
         {
             hint=Language.Pick("E   ОТКРЫТЬ ЗАВОД ТЕХНИКИ","E   OPEN VEHICLE FACTORY");return true;
@@ -90,17 +94,24 @@ internal static class InspectHud
         if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
         V end=eye+ray*1300;
         double best=Math.Min(1,scene.Trace(eye,end)+.002);
-        int hp=0,max=1;bool machine=false;string label="";
-        void Pick(double t,int health,int capacity,bool east,string ru,string en)
+        int hp=0,max=1;bool machine=false;string label="",info="";
+        string L(string a,string b)=>g.Language.Pick(a,b);
+        void Pick(double t,int health,int capacity,bool east,string ru,string en,string description="",Plating? armor=null)
         {
             if(t<0||t>=best||t>=1||health<=0)return;
-            label=g.Language.Pick(ru,en);best=t;hp=health;max=capacity;machine=east;
+            label=L(ru,en);
+            double modifier=armor.HasValue?Balance.Factor(Balance.Impact(g.Weapon),armor.Value):1;
+            string effect=armor.HasValue?(modifier>=.9?L("Эффективно","Effective"):modifier<.5?L("Слабо","Weak"):L("Умеренно","Moderate"))+"  ×"+modifier.ToString("0.##"):
+                g.Weapon.Id=="comet"?L("Усиленный урон","Boosted damage"):L("Обычный урон","Normal damage");
+            info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):g.Weapon.Name+"    /    "+effect;
+            best=t;hp=health;max=capacity;machine=east;
         }
         double Box(V p,double w,double h)=>new ShelterWall(p-new V(w,w,0),p+new V(w,w,h),0).Fraction(eye,end,out _);
         void Headquarters(BaseView b)
         {
             bool e=b.East;
-            Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,e?"СИЛОВОЕ ЯДРО":"ШТАБ",e?"CORE":"HQ");
+            Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,e?"СИЛОВОЕ ЯДРО":"ШТАБ",e?"CORE":"HQ",
+                !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(e?"D":"A"):"");
             if(b.Tower>0)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
         }
         Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
@@ -116,10 +127,30 @@ internal static class InspectHud
         }
         if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
         foreach(var pod in g.Posts)if(pod.Hull>0)Pick(Box(pod.Position-new V(0,0,64),26,84),pod.Hull,265,false,"КАПСУЛА","POD");
+        void Vehicle(BaseView b)
+        {
+            if(b.Unit==0||b.AirTime>0||g.Drive.Active&&b.PilotId==-1)return;
+            var center=b.Position+new V(0,0,Strongholds.HullOffset(b.Unit));
+            var name=Combat.ChassisName(b.Unit,b.East,g.Language);
+            Pick(Box(center-new V(0,0,38),b.Unit==1?49:67,93),b.Hull,Combat.HullCapacity(b.Unit),b.East,name,name,
+              b.East!=g.Economy.Home.East?"":b.PilotId==0?L("Свободна    /    F рядом с машиной","Empty    /    F to enter nearby"):L("Пилот #","Pilot #")+b.PilotId,
+              Balance.Chassis(b.Unit));
+        }
+        Vehicle(g.Economy.Home);Vehicle(g.Economy.Rival);
+        foreach(var b in g.ParkedUnits)Vehicle(b);
+        foreach(var a in g.Actors)
+        {
+            if(a.Fall>0||a.Life<=0||a.Veil>.6&&a.IsCt!=g.Economy.Home.East&&(eye-a.Eye).Length>155)continue;
+            var name=g.Language.BotName(a.IsCt,a.Id)+"   /   "+a.Job;
+            Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(100,a.Life),a.IsCt,name,name,
+                a.IsCt==g.Economy.Home.East?(a.Working?L("Строит укрепление","Building"):L("Союзник","Friendly")):"",
+                (Plating)Math.Clamp(a.Suit,0,2));
+        }
         if(hp==0)return;
         int accent=Banner.Color(machine);
-        PortHud.Box(shapes,-192,57,384,52,0x101C2B);PortHud.Box(shapes,-192,57,384d*hp/Math.Max(1,max),5,accent);
-        labels.Add(new(new V(-178,77,90),label,17,accent));
-        labels.Add(new(new V(35,77,90),hp+" / "+max+" HP",16,0xEFF7FF));
+        PortHud.Box(shapes,-231,266,462,68,0x101C2B);PortHud.Box(shapes,-231,266,462d*hp/Math.Max(1,max),4,accent);
+        labels.Add(new(new V(-215,307,90),label,16,accent));
+        labels.Add(new(new V(72,307,90),hp+" / "+max+" HP",15,0xEFF7FF));
+        labels.Add(new(new V(-215,281,90),info,15,0xBCD3DD));
     }
 }

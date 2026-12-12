@@ -2,10 +2,12 @@ namespace CadDustLab;
 internal static class Hangar
 {
     // Geometry is shared by hit tests and pointer hover, in 1600x900 canvas units.
-    internal static int Action(V p)
+    private static int Model(int i,bool east)=>i switch{0=>1,1=>east?2:4,2=>east?4:2,_=>3};
+    private static int Shortcut(int model)=>model==4?6:6+model;
+    internal static int Action(V p,bool east=false)
     {
         if(p.Y>=-153&&p.Y<258)
-            for(int i=0;i<3;i++)if(Math.Abs(p.X+500-500*i)<=238)return '7'+i;
+            for(int i=0;i<4;i++)if(Math.Abs(p.X+562.5-375*i)<=179)return '0'+Shortcut(Model(i,east));
         if(p.Y>=-320&&p.Y<=-251)
             for(int i=0;i<4;i++)if(Math.Abs(p.X+562-375*i)<178)return '1'+i;
         if(p.Y>=-226&&p.Y<=-173&&p.X>=-738&&p.X<738)return p.X< -382?'R':p.X< -28?'F':p.X<340?'5':'T';
@@ -19,7 +21,7 @@ internal static class Hangar
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
         void T(double x,double y,string s,double k=18,int c=ink)=>text.Add(new(new(x,y,90),s,k,c));
-        V tip=g.Front.Pointer;int hover=Action(tip);
+        V tip=g.Front.Pointer;int hover=Action(tip,g.Economy.Home.East);
         var b=g.Economy.Home;
         bool east=b.East;
         int accent=Banner.Color(east);
@@ -34,41 +36,42 @@ internal static class Hangar
         T(-740,295,active,19,accent);
         if(b.PilotId>0)T(-196,294,g.Drive.Status(g.Language).ToUpperInvariant(),19,
             g.Drive.Progress is TravelState.Detour or TravelState.Wait or TravelState.Blocked?gold:mint);
-        T(328,295,east?L("МАШИНЫ    /    АНГАР 01","MACHINES    /    BAY 01"):g.Field.Airdrop?L("X   СБРОС ПО МЕТКЕ","X   AIRDROP"):L("X   ВЫЕЗД С ЗАВОДА","X   FACTORY EXIT"),18,east?accent:hover=='X'?gold:soft);
-        for(int k=0;k<3;k++)
+        T(328,295,east?L("КОЛЛЕКТИВ    /    АНГАР","COLLECTIVE    /    BAY"):g.Field.Airdrop?L("X   СБРОС ПО МЕТКЕ","X   AIRDROP"):L("X   ВЫЕЗД С ЗАВОДА","X   FACTORY EXIT"),18,east?accent:hover=='X'?gold:soft);
+        for(int k=0;k<4;k++)
         {
-            int tier=k+1,key=7+k,price=Combat.Prices[key],energy=Combat.Energy[key];
+            int tier=Model(k,east),key=Shortcut(tier),price=Combat.Prices[tier+6],energy=Combat.Energy[tier+6],level=Combat.MinimumTech(tier);
+            bool parked=g.ParkedUnits.Any(v=>v.East==east&&v.Unit==tier);
             bool current=b.Unit==tier,queued=g.ProductionGoal==tier;
-            double x=-500+k*500;
+            double x=-562.5+k*375;
             int color=queued?gold:current?accent:soft;
-            R(x-238,-153,476,411,hover=='7'+k?0x213F56:card);R(x-238,252,476,6,color);
-            T(x-215,205,key+"    "+Combat.ChassisName(tier,east,g.Language),26);
-            T(x+121,210,"LV 0"+tier,17,color);
+            R(x-179,-153,358,411,hover=='0'+key?0x213F56:card);R(x-179,252,358,6,color);
+            T(x-160,205,key+"    "+Combat.ChassisName(tier,east,g.Language),26);
+            T(x+87,210,"LV 0"+level,17,color);
             double angle=(east&&k==2?1.14:.72)+Math.Sin(g.Time*.45)*.25,tilt=east?.43:.34;
             V eye=new(Math.Sin(angle)*Math.Cos(tilt),-Math.Cos(angle)*Math.Cos(tilt),Math.Sin(tilt));
             V side=new(Math.Cos(angle),Math.Sin(angle),0),up=eye.Cross(side);
-            double scale=(k==2?2.23:k==1?(east?2.22:2.46):east?2.25:2.79);
+            double scale=tier==3?1.7:tier is 2 or 4?1.84:2.26;
             V Project(V p)=>new(x+p.Dot(side)*scale,108+p.Dot(up)*scale,0);
             V Ring(int t,double r)=>new(x+Math.Cos(t*Math.Tau/32)*r,57+Math.Sin(t*Math.Tau/32)*r*.19,0);
-            shapes.Add(new(Enumerable.Range(0,32).Select(j=>Ring(j,162)).ToArray(),0x0C1C2A));
-            for(int j=0;j<32;j+=2)shapes.Add(new(new[]{Ring(j,172),Ring(j+1,172),Ring(j+1,175),Ring(j,175)},0x365568));
+            shapes.Add(new(Enumerable.Range(0,32).Select(j=>Ring(j,138)).ToArray(),0x0C1C2A));
+            for(int j=0;j<32;j+=2)shapes.Add(new(new[]{Ring(j,147),Ring(j+1,147),Ring(j+1,150),Ring(j,150)},0x365568));
             foreach(var p in WorldArt.Vehicle(eye*450,east,tier,default,0,g.Time*23,g.Time,b.Module))
                 shapes.Add(new(p.Points.Select(Project).ToArray(),p.Color));
-            T(x-214,-15,price+L(" ВЛ"," INF")+"    /    "+energy+L(" Э"," E"),19,gold);
+            T(x-159,-15,parked?L("В ПАРКЕ","PARKED"):price+L(" ВЛ"," INF")+"    /    "+energy+L(" Э"," E"),19,gold);
             int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
             string missing=b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
-                b.Research<tier?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
+                b.Research<level?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
                 g.Field.Budget<price?L("Нужно ещё ","Need ")+(price-g.Field.Budget)+L(" ВЛ"," INF"):
                 b.Power<energy?L("Заряд   ","Charging   ")+b.Power+" / "+energy:
                 b.Unit!=0&&!g.CanExchange?queued&&b.PilotId>0?L("Пилот возвращается","Pilot returning"):L("Верните технику на завод","Return vehicle to factory"):"";
-            T(x-214,-55,current?pilot:missing.Length==0?L("Готово к производству","Ready to build"):missing,17,current?accent:missing.Length>0?soft:mint);
-            bool ready=missing.Length==0||g.Automatic&&!g.Field.Airdrop;
+            T(x-159,-55,parked?L("F   Сесть у машины","F   Board near vehicle"):current?pilot:missing.Length==0?L("Готово к производству","Ready to build"):missing,17,current?accent:missing.Length>0?soft:mint);
+            bool ready=parked||missing.Length==0||g.Automatic&&!g.Field.Airdrop;
             int fill=queued?gold:current?0x274159:ready?accent:0x26394C;
-            R(x-216,-132,432,55,fill);
-            string action=queued?L("В ОЧЕРЕДИ   •   СНЯТЬ","QUEUED   •   CANCEL"):current?L("НА ПОЛЕ","IN SERVICE"):
+            R(x-162,-132,324,55,fill);
+            string action=parked?L("ВЫБРАТЬ","SELECT"):queued?L("В ОЧЕРЕДИ   •   СНЯТЬ","QUEUED   •   CANCEL"):current?L("НА ПОЛЕ","IN SERVICE"):
                 !ready?L("НЕДОСТУПНО","LOCKED"):missing.Length>0?L("ЗАКАЗАТЬ ЧЕРЕЗ ШТАБ","QUEUE WITH HQ"):
-                b.Unit==0?L("ПРОИЗВЕСТИ","BUILD"):L("ЗАМЕНИТЬ В АНГАРЕ","REPLACE IN BAY");
-            T(x-192,-112,key+"   "+action,19,current||!ready&&!queued?ink:bg);
+                L("ПРОИЗВЕСТИ","BUILD");
+            T(x-151,-112,key+"   "+action,16,current||!ready&&!queued?ink:bg);
         }
         void Button(int x,int w,char key,string caption)
         {

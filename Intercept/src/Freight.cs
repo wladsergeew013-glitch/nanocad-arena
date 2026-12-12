@@ -27,6 +27,12 @@ internal static class Freight
             "crate"=>0xEAA343,"cargo"=>0xCE5035,"frost"=>0x258488,
             "slate"=>0x5D7180,"hangar"=>0x43586B,"signal"=>0x384E60,_=>0x41586B
         };
+        if(demolition&&!container&&!crate)
+        {
+            double mid=points.Average(p=>p.Y);
+            if(mid<-600)enamel=material=="signal"?0xA84B32:0x724943;
+            else if(mid>1550)enamel=0x385779;
+        }
         int shade=0x172734, rail=0x354858, rim=0x76909A, stripe=0xE5E9D7;
         int ink=0x15222B, warning=0xFFBD54;
         double exposure=lid?1.13:normal.X>.5?.79:normal.Y<-.5?.91:1;
@@ -175,6 +181,24 @@ internal static class Freight
         }
         else
         {
+            if(demolition&&material=="signal"&&points[0].Y< -630)
+            {
+                // Heat-treated panels, emissive ceramic seams and furnace vents.
+                Box(1,1,98,98,low);Box(3,5,94,91,enamel);
+                int sheets=Math.Clamp((int)(w/76),2,9);
+                double step=94d/sheets;
+                for(int i=0;i<sheets;i++)
+                {
+                    double x=3+i*step;
+                    Box(x,6,step*.08,89,ink);
+                    Box(x+step*.09,8,step*.04,84,high);
+                    Cut(x+step*.18,16,step*.72,51,1.15,0x3E2930);
+                    Box(x+step*.23,18,step*.6,5,0xFB6424);
+                    for(int j=0;j<4;j++)Box(x+step*.29,27+6*j,step*.47,1.8,j==0?0xFFBD49:0xE05B31);
+                }
+                Box(1,74,98,6,shade);Box(1,74,98,1.4,0xFFB63D);
+                return result.ToArray();
+            }
             // Structural cover keeps a quieter centre for objective lettering.
             Box(1.7,2,96.6,96,enamel);
             Box(2,2,96,11,low);

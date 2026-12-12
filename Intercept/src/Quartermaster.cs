@@ -18,7 +18,7 @@ public sealed partial class Combat
         (lastEye-Strongholds.Position(Side<0)).Length<460;
     private V ParkingSpot=>home.Unit==3?Strongholds.FlightPad(Side<0):Strongholds.Bay(Side<0);
     private bool Parked=>home.Unit!=0&&home.AirUntil<=Time&&(home.Position-ParkingSpot).Length<90;
-    private bool CanExchange=>Parked&&!Driving&&home.Driver==null&&home.Pickup==null;
+    private bool CanExchange=>home.AirUntil<=Time&&!Driving&&home.Driver==null&&home.Pickup==null;
     private void ClearOrder()
     {
         home.Order=0;
@@ -55,15 +55,23 @@ public sealed partial class Combat
         Cue(Sound.Order);
         Show(autoEconomy?"Штаб распределяет ресурсы":"Ресурсы под вашим управлением",autoEconomy?"Automatic spending enabled":"You control spending");
     }
+    internal static int HullCapacity(int type)=>type==4?275:type==2?245:135;
+    internal static int MinimumTech(int type)=>type==4?2:type;
     private void RequestVehicle(int key)
     {
         int wanted=key-6;
+        if(home.Parked.Any(p=>p.View.Unit==wanted))
+        {
+            if(SelectChassis(wanted)){ClearOrder();Show("Машина выбрана. Подойдите и нажмите F","Selected. Approach and press F");}
+            else Show("Сначала остановитесь и освободите место","Land and dismount first");
+            return;
+        }
         if(home.Unit==wanted)
         {
             Show("Уже на поле. R   Назначить или снять пилота","In service. R   Assign or release pilot");return;
         }
         if(home.Order==wanted){ClearOrder();Show("Заказ снят","Order cancelled");return;}
-        if(!autoEconomy||airdrop||home.Research>=wanted&&home.Generator>0&&home.Power>=Energy[key]&&TeamCredits>=Prices[key]&&(home.Unit==0||CanExchange))
+        if(!autoEconomy||airdrop||home.Research>=MinimumTech(wanted)&&home.Generator>0&&home.Power>=Energy[key]&&TeamCredits>=Prices[key]&&(home.Unit==0||CanExchange))
         {
             Invest(key,true);
             if(home.Unit==wanted)home.Order=0;
@@ -81,9 +89,9 @@ public sealed partial class Combat
     {
         if(goal==0)return false;
         var f=home.Funds;
-        return !f.Permits(Purchase.Vehicle)||f.Cash+Prices[goal+6]>5000||f.Energy+Energy[goal+6]>100||
+        return !f.Permits(Purchase.Vehicle)||f.Cash+Prices[goal+6]>5000||
             home.Generator==0&&(!f.Permits(Purchase.Grid)||f.Cash+600>5000)||
-            home.Research<goal&&!f.Permits(Purchase.Study);
+            home.Research<MinimumTech(goal)&&!f.Permits(Purchase.Study);
     }
     private void PlanEconomy(bool local)
     {
@@ -98,7 +106,7 @@ public sealed partial class Combat
         {
             if(goal>0)
             {
-                for(int i=6;i<6+goal;i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
+                for(int i=6;i<6+MinimumTech(goal);i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             }
             else foreach(int i in Development)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
@@ -120,7 +128,9 @@ public sealed partial class Combat
                 // Do not queue expensive aircraft onto a pad already occupied by the enemy.
                 var threat=local?rival:home;
                 bool contested=threat.Unit!=0&&(threat.Position-Strongholds.FlightPad(east)).Length<510;
-                Invest(6+(contested?Math.Min(2,b.Research):b.Research),local);
+                int wanted=contested?Math.Min(2,b.Research):b.Research;
+                while(wanted>0&&b.Parked.Any(p=>p.View.Unit==wanted))wanted--;
+                if(wanted>0)Invest(6+wanted,local);
             }
             else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350&&Allowed(Purchase.Tower))
             {

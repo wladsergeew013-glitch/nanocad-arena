@@ -8,13 +8,13 @@ internal static partial class CommandScreen
     internal static V WorldPoint(V p)=>new(Math.Clamp(864+(p.X+370)/Scale,-1690,3418),Math.Clamp(672+(p.Y+18)/Scale,-922,2266),64.03);
     internal static bool OverSupport(V p)=>p.X>=85&&p.X<=745&&p.Y>=-67&&p.Y<=-33;
     internal static bool OnMap(V p)=>Math.Abs(p.X+370)<=363&&Math.Abs(p.Y+18)<=229;
-    private static V Node(int i)=>new(-720+501*(i%3),99-183*(i/3),0);
+    private static V Node(int i)=>new(-720+501*(i%3),185-99*(i/3),0);
     internal static int NodeAt(V p)
     {
-        for(int i=0;i<9;i++)
+        for(int i=0;i<Tech.Count;i++)
         {
             V d=p-Node(i);
-            if(d.X>=0&&d.X<=444&&d.Y>=0&&d.Y<=142)return i;
+            if(d.X>=0&&d.X<=444&&d.Y>=0&&d.Y<=90)return i;
         }
         return -1;
     }
@@ -33,25 +33,31 @@ internal static partial class CommandScreen
         T(-738,331,(g.Snow?L("КВАРТАЛ    /    ","QUARTER    /    "):L("ПОРТ 17    /    ","PORT 17    /    "))+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
         T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
-        T(163,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(163,331,$"{h.Power} / 100",29,cold);
-        T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,L("+1 / С","+1 / S"),16,blue);
+        T(163,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(163,331,h.Power.ToString(),29,cold);
+        T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,Tech.Has(h.Mask,13)?L("+1,5 / С","+1.5 / S"):L("+1 / С","+1 / S"),16,blue);
         if(field.Tree)
         {
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
                 L("+4 XP за 5 с, +1 боец","+4 XP / 5s, +1 unit"),L("Слот II, +1 боец","Slot II, +1 unit"),L("Слот III, +1 боец","Slot III, +1 unit"),
-                L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III")};
-            for(int i=0;i<9;i++)
+                L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III"),
+                L("Радиус против пехоты +26%","Outpost range +26%"),L("Редуты атакуют авиацию","Posts target aircraft"),L("Редуты стреляют чаще","Faster outpost cycle"),
+                L("Генерация +25%","Power production +25%"),L("Исследования +50%","Research +50%"),L("База даёт 3 Э в секунду","HQ produces 3 power/s"),
+                L("Лечение у флага +3 HP/с","Heal 3 HP/s at flags"),L("Ремонт техники +5 HP/с","Vehicle repair 5 HP/s"),L("До 33% базы, +8 HP/с","Up to 33% HQ, +8 HP/s")};
+            string[] branches={L("ЗАЩИТА","DEFENSE"),L("СНАБЖЕНИЕ","SUPPLY"),L("ТЕХНИКА","VEHICLES"),L("РЕДУТЫ","OUTPOSTS"),L("ЭНЕРГИЯ","ENERGY"),L("РЕМОНТ","RECOVERY")};
+            for(int i=0;i<Tech.Count;i++)
             {
                 var p=Node(i);bool owned=Tech.Has(h.Mask,i),open=Tech.Eligible(h.Mask,i);
                 int tone=owned?cold:!open?soft:h.Science>=Tech.Price(i)?gold:blue;
-                if(i%3!=0){Box(p.X-57,p.Y+69,57,4,open?cold:raised);}
-                Box(p.X,p.Y,444,142,NodeAt(front.Pointer)==i?0x28455B:open?raised:card);
-                Box(p.X,p.Y,5,142,tone);
-                T(p.X+22,p.Y+103,(i+1)+"   /   "+(i<3?L("ЗАЩИТА","DEFENSE"):i<6?L("СНАБЖЕНИЕ","SUPPLY"):L("ТЕХНИКА","VEHICLES")),16,tone);
-                T(p.X+286,p.Y+103,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):L("НУЖЕН ","NEED ")+i,16,tone);
-                T(p.X+22,p.Y+61,Tech.Topic(i,h.East,g.Language),25,open?ink:soft);T(p.X+22,p.Y+22,desc[i],18,soft);
+                if(i%3!=0)Box(p.X-57,p.Y+43,57,3,open?cold:raised);
+                bool hovered=NodeAt(front.Pointer)==i;
+                Box(p.X,p.Y,444,90,hovered?0x28455B:open?raised:card);
+                Box(p.X,p.Y,5,90,tone);
+                T(p.X+16,p.Y+62,(i+1)+"   /   "+branches[i/3],14,tone);
+                T(p.X+299,p.Y+62,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):L("НУЖЕН ","NEED ")+i,14,tone);
+                T(p.X+16,p.Y+32,Tech.Topic(i,h.East,g.Language),21,open?ink:soft);
+                T(p.X+16,p.Y+9,desc[i],16,hovered?ink:soft);
             }
-            T(-720,-324,L("1-9  Изучить     /     Каждый ряд открывается слева направо","1-9  Research     /     Unlock each row from left to right"),19);
+            T(-720,-355,L("ЛКМ   Изучить узел      /      1-9   Быстрый выбор      /      Ветки открываются слева направо","Click to research      /      1-9   Shortcuts      /      Unlock each row from left to right"),17);
         }
         else
         {
@@ -103,7 +109,7 @@ internal static partial class CommandScreen
                 T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"E",15,tone);
             }
             foreach(var a in g.Actors)
-                if(a.Fall==0&&(a.IsCt==h.East||g.Seen(a.Eye)))
+                if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
                     MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
             foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
             {
@@ -121,7 +127,7 @@ internal static partial class CommandScreen
                 if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
                 bool hovered=(front.Pointer-p).Length<=18;
                 MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.PilotId==0,
-                    hovered||ours&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
+                    hovered||ours&&b.Unit==h.Unit&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
                 {
                     string pilot=b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
@@ -129,6 +135,7 @@ internal static partial class CommandScreen
                         (b.Unit==3?L("   /   Высота ","   /   Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
                 }
             }
+            foreach(var unit in g.ParkedUnits)Fleet(unit,unit.East==h.East);
             Fleet(g.Economy.Rival,false);Fleet(h,true);
             if(!g.Dead&&!g.Drive.Active)
             {
@@ -168,8 +175,8 @@ internal static partial class CommandScreen
                 var p=MapPoint(field.Cursor);
                 Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
             }
-            Box(-742,248,13,13,hot);T(-720,248,L("Люди","Humans"),16,hot);
-            Box(-641,248,13,13,cold);T(-619,248,L("Машины","Machines"),16,cold);
+            Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
+            Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
             if(vehicleInfo!=null)T(-503,248,vehicleInfo,16,ink);
             else
             {
@@ -250,7 +257,7 @@ internal static partial class CommandScreen
                 }
                 if(!h.East)T(102,-55,field.Armored?L("X   С поддержкой   +600 ВЛ   15 Э","X   Guarded   +600 INF   15 E"):
                     L("X   Добавить поддержку   +600 ВЛ   15 Э","X   Add support   +600 INF   15 E"),17,field.Armored?gold:soft);
-                if(h.East)T(103,104,L("Машины выходят на базе или у завода","Machines use HQ or assembly plant"),19,soft);
+                if(h.East)T(103,104,L("Возврат на базе или у мини-завода","Spawn at HQ or assembly plant"),19,soft);
                 for(int i=0;i<4;i++)
                 {
                     int x=86+i*166;

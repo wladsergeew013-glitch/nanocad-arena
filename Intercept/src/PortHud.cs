@@ -28,7 +28,7 @@ internal static class PortHud
             Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
             Text(-702,54,L("Атака   Удерживай E на A или B","Attack   Hold E at A or B"),24);
             Text(-702,14,L("Защита   Удерживай E на занятой точке","Defense   Hold E on the planted site"),21,Muted);
-            Text(-702,-27,L("После закладки у защиты 30 секунд.","Defenders have 30 seconds after the plant."),21,Muted);
+            Text(-702,-27,L("После закладки у защиты 40 секунд.","Defenders have 40 seconds after the plant."),21,Muted);
         }
         else
         {
@@ -36,7 +36,7 @@ internal static class PortHud
 #if STANDALONE
         Text(-704,-270,L("F4  Новый матч и настройки      F8  Сеть","F4  New match and options    F8  Co-op"),16,Mint);
 #else
-        Text(-704,-270,L("ICBOMB  Закладка    ICLAN  Сетевой матч","ICBOMB  Demolition    ICLAN  Co-op"),16,Mint);
+        Text(-704,-270,L("ICMENU  Новый матч    ICLAN  Сеть","ICMENU  New match    ICLAN  Co-op"),16,Mint);
 #endif
         Text(-599,216,game.Snow?L("БЕЛЫЙ КВАРТАЛ   /   ЗАВОЕВАНИЕ","WHITE QUARTER   /   CONQUEST"):L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
@@ -49,7 +49,7 @@ internal static class PortHud
 #if STANDALONE
             Text(-704,-270,L("F4  Новый матч и настройки","F4  New match and options"),16,Mint);
 #else
-            Text(-704,-270,L("ICPLAY  Завоевание","ICPLAY  Conquest"),16,Mint);
+            Text(-704,-270,L("ICMENU  Новый матч и настройки","ICMENU  New match and options"),16,Mint);
 #endif
         }
         Box(shapes,-701,-146,579,75,Mint);
@@ -80,39 +80,57 @@ internal static class PortHud
         int seconds=(int)Math.Ceiling(game.Remaining);
         int left=game.Scores.Count(row=>!row.IsCt&&!row.Dead);
         int right=game.Scores.Count(row=>row.IsCt&&!row.Dead);
+        if(game.Bomb.Enabled)
+        {
         Rect(-288,341,576,77,Panel);
         Rect(-288,341,195,5,Raised);
         Rect(93,341,195,5,Raised);
+        }
         var home=game.Economy.Home;var other=game.Economy.Rival;
         bool exposed=Strongholds.Open(game.Sectors,!home.East);
         bool warning=home.Alert||Strongholds.Open(game.Sectors,home.East);
         var west=home.East?other:home;var east=home.East?home:other;
-        double Ratio(BaseView b)=>b.Integrity/(double)Math.Max(1,b.MaxIntegrity);
         bool duel=game.Bomb.Enabled;
-        if(!duel)
+        double Ratio(BaseView b)=>b.Integrity/(double)Math.Max(1,b.MaxIntegrity);
+        if(game.Bomb.Enabled)
         {
-            Rect(-288,341,195*Ratio(west),5,Coral);
-            Rect(93,341,195*Ratio(east),5,Mint);
+            Text(-265,381,game.TeamTitle(false),21,Coral);
+            Text(-157,378,game.TWins.ToString(),29,Coral);
+            Text(-50,373,$"{seconds/60:00}:{seconds%60:00}",27);
+            Text(82,378,game.CtWins.ToString(),29,Mint);
+            Text(158,381,game.TeamTitle(true),21,Mint);
+            for (int i=0;i<left;i++) Rect(-264+18*i,357,13,6,Coral);
+            for (int i=0;i<right;i++) Rect(153+15*i,357,11,6,Mint);
+            Rect(-234,287,468,49,Panel);
         }
-        Text(-265,381,game.TeamTitle(false),21,Coral);
-        Text(-157,378,duel?game.TWins.ToString():Ratio(west).ToString("0%"),duel?29:19,Coral);
-        Text(-50,373,$"{seconds/60:00}:{seconds%60:00}",27);
-        Text(82,378,duel?game.CtWins.ToString():Ratio(east).ToString("0%"),duel?29:19,Mint);
-        Text(158,381,game.TeamTitle(true),21,Mint);
-        for (int i=0;i<left;i++) Rect(-264+18*i,357,13,6,Coral);
-        for (int i=0;i<right;i++) Rect(153+15*i,357,11,6,Mint);
-        Rect(-234,287,468,49,Panel);
+        else
+        {
+            Rect(-263,384,526,48,Panel);
+            Rect(-263,384,205*Ratio(west),4,Coral);
+            Rect(58+205*(1-Ratio(east)),384,205*Ratio(east),4,Mint);
+            Text(-249,401,game.TeamTitle(false),16,Coral);
+            Text(-125,400,Ratio(west).ToString("0%"),17,Coral);
+            Text(-33,398,$"{seconds/60:00}:{seconds%60:00}",20);
+            Text(70,400,Ratio(east).ToString("0%"),17,Mint);
+            Text(132,401,game.TeamTitle(true),16,Mint);
+            Rect(-194,346,388,34,Panel);
+        }
         var bomb=game.Bomb;
         if(bomb.Enabled)
         {
             bool defense=game.PlayerTeam==Team.CT;
             bool live=bomb.Site>=0;
-            bool interact=defense?live&&bomb.Nearby==bomb.Site:!live&&bomb.Nearby>=0;
+            bool interact=defense?live&&bomb.Nearby==bomb.Site:!live&&bomb.Carrier==0&&bomb.Nearby>=0;
             string goal=interact?(live?L("E  ОБЕЗВРЕДИТЬ","E  DEFUSE"):L("E  ЗАЛОЖИТЬ","E  PLANT")):
-                live?L("БОМБА АКТИВНА","PLANTED"):defense?L("ЗАЩИТИТЕ A / B","DEFEND A / B"):L("ЗАЙМИТЕ A / B","REACH A / B");
+                live?L("БОМБА АКТИВНА","PLANTED"):defense?L("ЗАЩИЩАЙТЕ A И B","DEFEND A AND B"):bomb.Carrier<0?L("ПОДБЕРИТЕ БОМБУ","RECOVER CHARGE"):bomb.Carrier>0?L("ПРИКРОЙТЕ НОСИТЕЛЯ","ESCORT CARRIER"):L("ЗАЛОЖИТЕ БОМБУ","PLANT THE BOMB");
             Rect(-234,287,68,49,live?Coral:Yellow);
-            Text(-226,301,BombSite.Key(live?bomb.Site:bomb.Nearby),21,Panel);
-            Text(-145,303,goal,21);
+            Text(-226,301,defense&&!live?"A+B":BombSite.Key(live?bomb.Site:bomb.Nearby),21,Panel);
+            Text(-145,303,goal,20);
+            string status=!defense&&!live?(bomb.Carrier==0?L("БОМБА У ВАС","YOU CARRY"):bomb.Carrier<0?L("НА ЗЕМЛЕ","DROPPED"):L("НОСИТЕЛЬ   Т ","CARRIER   T ")+bomb.Carrier.ToString("00")):"";
+            Rect(-234,254,468,32,0x132C3F);
+            Text(-221,265,L("РАУНД  ","ROUND  ")+game.Round+" / "+bomb.Limit,15);
+            Text(8,265,status,15,Yellow);
+            if(bomb.Progress>0)Rect(-234,250,468*bomb.Progress,5,Mint);
         }
         else
         {
@@ -120,31 +138,37 @@ internal static class PortHud
             if(game.Sectors.Length>0&&(nearest.Center-game.PlayerEye).Length<330)
             {
                 int col=PlanDrawing.SectorColor(nearest,home.East);
-                Rect(-234,287,49,49,col);
-                Text(-218,301,nearest.Name,25,Panel);
+                Rect(-194,346,34,34,col);
+                Text(-183,355,nearest.Name,18,Panel);
                 string status=nearest.Contested?L("СПОРНАЯ","CONTESTED"):nearest.Owner==0?
                     (nearest.Lift==0?L("СВОБОДНА","OPEN"):L("ЗАХВАТ","CAPTURING")):game.TeamTitle(nearest.Owner<0);
-                Text(-167,303,status,19);
-                Text(48,303,nearest.Hull>0?$"{nearest.Hull} HP":Math.Abs(nearest.Lift).ToString("0%"),19,col);
-                Rect(-234,282,468*Math.Abs(nearest.Lift),5,col);
+                Text(-144,356,status,16);
+                Text(65,356,nearest.Hull>0?$"{nearest.Hull} HP":Math.Abs(nearest.Lift).ToString("0%"),16,col);
+                Rect(-194,342,388*Math.Abs(nearest.Lift),5,col);
             }
             else
             {
-                Text(-215,304,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
+                Text(-177,356,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
                     warning?L("ВЕРНИТЕ ","RETAKE ")+(home.East?"D":"A"):
-                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),18,warning?Coral:Ink);
-                Text(87,304,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
+                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),16,warning?Coral:Ink);
+                Text(85,356,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
             }
             int factor=Strongholds.Pressure(game.Remaining);
             if(factor>1&&game.RoundResult.Length==0)
             {
-                Rect(-158,247,316,32,Panel);
-                Rect(-158,247,4,32,Yellow);
-                Text(-141,256,L("УРОН ПО ОТКРЫТОЙ БАЗЕ ×","EXPOSED BASE DAMAGE ×")+factor,16,Yellow);
+                Rect(-158,223,316,32,Panel);
+                Rect(-158,223,4,32,Yellow);
+                Text(-141,232,L("УРОН ПО ОТКРЫТОЙ БАЗЕ ×","EXPOSED BASE DAMAGE ×")+factor,16,Yellow);
             }
         }
         if (!game.Dead)
         {
+            if(game.Pilot.Suit==3&&!game.Drive.Active)
+            {
+                Rect(-756,-237,291,38,Panel);
+                Text(-742,-224,"Z   "+L("ПРИЗМА   ","PRISM   ")+(game.VeilSeconds>0?game.VeilSeconds.ToString("0.0"):game.VeilWait>0?Math.Ceiling(game.VeilWait).ToString():L("ГОТОВО","READY")),16,Mint);
+                Rect(-756,-237,291*(game.VeilSeconds>0?game.VeilSeconds/6:Math.Clamp(1-game.VeilWait/18,0,1)),4,Mint);
+            }
             if(game.DamagePulse>0)
             {
                 double a=game.DamageFrom is {} from?Math.Atan2(from.X-game.PlayerEye.X,from.Y-game.PlayerEye.Y)-game.PlayerYaw:0;
@@ -199,10 +223,18 @@ internal static class PortHud
             if(!game.Calls.Seated&&!game.Calls.Single)
             {
             Rect(488,-391,278,76,Panel);
+            if(game.Pilot.Suit==3)
+            {
+                Text(502,-347,Combat.EdgeName(game.EdgeKit,game.Language),18,Mint);
+                Text(502,-374,L("1-3   Сменить модуль","1-3   Change kit"),16,Ink);
+            }
+            else
+            {
             Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):game.Weapon.Name,17,Muted);
             Text(502,-374,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
             Text(626,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
             Text(695,-359,$"/ {game.Reserve}",16,Muted);
+            }
             if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
             }
             if(game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
@@ -283,7 +315,7 @@ internal static class PortHud
         if(game.Freeze>0&&!game.Drive.Active)
         {
             Rect(-298,-221,596,90,Panel);
-            if(bomb.Enabled)Text(-274,-165,game.TeamTitle(game.PlayerTeam==Team.CT)+$"   /   A + B   /   {game.Freeze:0.0}",23,Yellow);
+            if(bomb.Enabled)Text(-274,-165,game.TeamTitle(game.PlayerTeam==Team.CT)+(game.PlayerTeam==Team.CT?L("   /   A и B","   /   A and B"):L("   /   A или B","   /   A or B"))+$"   /   {game.Freeze:0.0}",23,Yellow);
             else Text(-274,-165,L($"ЗАВОЕВАНИЕ    /    {game.Freeze:0.0} С",$"CONQUEST    /    {game.Freeze:0.0} S"),24,Yellow);
             Text(-274,-198,game.Network.StartsWith("P2")?L("P2   Снаряжение отряда","P2   Squad gear"):L("B   Снаряжение    M   Карта    H   Настройки","B   Gear    M   Map    H   Settings"),18);
             Rect(-298,-221,596*game.Freeze/Combat.WarmupDuration,4,Mint);

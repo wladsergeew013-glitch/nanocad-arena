@@ -14,8 +14,8 @@ public sealed class ArenaDefinition
     internal string Title(UiLanguage language) => Snow?language.Pick("БЕЛЫЙ КВАРТАЛ","WHITE QUARTER"):Demolition?language.Pick("ЛИТЕЙНАЯ","FOUNDRY"):language.Pick("ПОРТ 17", "PORT 17");
     internal string SceneResource => Snow?"Intercept.glacier.json":Demolition?"Intercept.foundry.json":"Intercept.port.json";
     internal string PlanResource => Snow?"Intercept.glacier-plan.json":Demolition?"Intercept.foundry-plan.json":"Intercept.plan.json";
-    internal ArenaSide West => new(320, Demolition?2.45:Math.PI*.5);
-    internal ArenaSide East => new(1408, Demolition?-.69:-Math.PI*.5);
+    internal ArenaSide West => new(Demolition?-1050:320, Math.PI*.5);
+    internal ArenaSide East => new(Demolition?2820:1408, -Math.PI*.5);
     internal WallSign[] Signs { get; } =
     {
         new(new(837, 549, 129), new(0, -1, 0), new(1, 0, 0), "17", 0xFFE9B1),

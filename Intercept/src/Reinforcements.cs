@@ -96,7 +96,7 @@ public sealed partial class Combat
     }
     private void ReturnBot(Bot b,V spot,bool help)
     {
-        b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
+        b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
         if(help)
         {
             // Recover only an unclaimed drop. A picked-up kit stays with its new owner.
@@ -129,7 +129,7 @@ public sealed partial class Combat
             var ammo=kit.Rule.Ammo;
             reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
         }
-        Equip(Kits[primary.Length>0?primary:secondary],false);
+        veilEnd=0;Equip(Kits[Infiltrator?"knife":primary.Length>0?primary:secondary],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help)Materialize(player.Eye,Side<0,true);else Cue(Sound.Order);
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");

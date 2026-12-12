@@ -90,7 +90,7 @@ public sealed partial class Combat
         if(direct){DispatchClick();return;}
         if(garageOpen)
         {
-            int action=Hangar.Action(pointer);
+            int action=Hangar.Action(pointer,Side<0);
             if(action!=0)Command(action);
             return;
         }
@@ -104,6 +104,9 @@ public sealed partial class Combat
         {
             if(!Dead)
             {
+                foreach(var chassis in home.Parked)
+                    if((pointer-CommandScreen.VehiclePoint(chassis.View,sectors)).Length<=18)
+                    {RequestVehicle(chassis.View.Unit+6);Command('V');return;}
                 if((cursor-Strongholds.Bay(Side<0)).Length<110||
                     home.Unit!=0&&(pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
                 {Command('V');return;}

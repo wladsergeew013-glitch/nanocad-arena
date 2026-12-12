@@ -3,6 +3,20 @@ public sealed partial class Combat
 {
     // Use the same world targets and team filters as the match. The chase camera
     // picks a point on screen, but the emitter cannot send a pulse through cover.
+    private void BastionPulse()
+    {
+        if(home.Unit!=4||Side<0||Time<home.NextAttack||!CanFight)return;
+        V a=UnitCenter(home)+new V(0,0,9),axis=Heading(home.Course);
+        bool Within(V p)=>(p-a).Length<176&&(p-a).Dot(axis)>0&&scene.Trace(a,p)>.999;
+        foreach(var b in Bots)if(b.Enemy&&b.Alive&&Within(b.Eye))Damage(b,112,true,b.Eye,item:"BASTION");
+        if(rival.Unit!=0&&Within(UnitCenter(rival)))HitUnit(rival,72,true);
+        for(int i=0;i<5;i++)
+        {
+            V target=a+Heading(home.Course+(i-2)*.46)*128;
+            VehicleTrail(home,a,a+(target-a)*scene.Trace(a,target),0xFFAA51);
+        }
+        home.NextAttack=Time+1.65;Cue(Sound.Pulse);
+    }
     private void CabinPulse()
     {
         bool heavy=home.Module==2,echo=home.Module==1;
@@ -17,7 +31,7 @@ public sealed partial class Combat
             if(at>=1||at>t+.000001)return;
             t=at;touched=apply;
         }
-        double value=(home.Unit==2?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
+        double value=(home.Unit is 2 or 4?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
         var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
         if(rival.Unit!=0&&rival.AirUntil<=Time)
             Consider(HitBox(eye,end,UnitCenter(rival)+new V(0,0,21)),
@@ -55,6 +69,6 @@ public sealed partial class Combat
         }
         VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
         Cue(heavy?Sound.Pulse:Sound.Arc);
-        home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit==2?.59:.31);
+        home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit is 2 or 4?.59:.31);
     }
 }

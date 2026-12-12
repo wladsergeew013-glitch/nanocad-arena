@@ -92,25 +92,42 @@ public sealed partial class Combat
         }
         return false;
     }
-    private void BuildShelter(int type=0)
+    // The static navigation mesh predates fieldworks. Route around the complete
+    // cover including both side posts, so squad members do not trap each other.
+    private V ClearBarricade(Bot bot,V motion)
     {
-        if(Demolition||Dead||!CanFight)return;
+        foreach(var wall in scene.Shelters)
+        {
+            if(wall.Slot<4||wall.Slot>=8||wall.High.Y-wall.Low.Y<120)continue;
+            var center=(wall.Low+wall.High)*.5;
+            var d=center-bot.Eye;
+            if(Math.Abs(d.X)>62||Math.Abs(d.Y)>88||Math.Abs(d.Z)>73)continue;
+            if(d.X*motion.X<=0||Math.Abs(d.X)>36&&Math.Abs(motion.X)<.28)continue;
+            double sign=Math.Abs(d.Y)<3?(bot.Id%2==0?1:-1):-Math.Sign(d.Y);
+            return new V(Math.Abs(d.Y)>82?Math.Sign(d.X)*.82:0,sign,0).Unit;
+        }
+        return motion;
+    }
+    private void BuildShelter(int type=0,bool local=true)
+    {
+        if(Demolition||Dead&&!planning||!CanFight)return;
+        int side=local?Side:-Side;var team=local?home:rival;
         var s=sectors.OrderBy(t=>(t.Center-cursor).Length).First();
-        if((s.Center-cursor).Length>235||s.Owner!=Side||s.Contested)
+        if((s.Center-cursor).Length>235||s.Owner!=side||s.Contested)
         {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
         int slot=type*4+s.Id;
         if(type==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id);return;}
         if(endurance[slot]>0){Show("Уже построено","Already built");return;}
         if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
         int cost=type==0?700:250, power=type==0?10:5;
-        if(TeamCredits<cost||home.Power<power){Show($"Нужно {cost} ВЛ и {power} Э",$"Need {cost} INF and {power} E");return;}
+        if((local?TeamCredits:enemyCredits)<cost||team.Power<power){Show($"Нужно {cost} ВЛ и {power} Э",$"Need {cost} INF and {power} E");return;}
         var p=Facility(s.Id,type);
-        int c=Side==1?0xFF895A:0x5DE5CF;
+        int c=side==1?0xFF895A:0x5DE5CF;
         var walls=new List<ShelterWall>(scene.Shelters);
         void Wall(int x,int y,int z,int w,int d,int height,int color)
         {
-            V center=p+new V(x*Side,y,z);
-            walls.Add(new(center-new V(w,d,0),center+new V(w,d,height),color){Slot=slot,Side=Side});
+            V center=p+new V(x*side,y,z);
+            walls.Add(new(center-new V(w,d,0),center+new V(w,d,height),color){Slot=slot,Side=side});
         }
         if(type==0)
         {
@@ -135,7 +152,7 @@ public sealed partial class Combat
             if(piece.Overlaps(lastEye,false)||Bots.Any(b=>b.Alive&&piece.Overlaps(b.Eye,false)))
             {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
         }
-        if(!Pay(home,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id))return;
+        if(!Pay(team,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id))return;
         endurance[slot]=type==0?520:215;
         scene.Shelters=walls.ToArray();shelterMask|=1<<slot;
         Show("Построено    /    "+s.Name,"Built    /    "+s.Name);

@@ -99,3 +99,11 @@ No agreement by XT512 to PolyForm Noncommercial has yet been recorded here.
 Their contribution is therefore excluded from this version's PolyForm grant;
 submission of a pull request is not represented as agreement to new terms.
 The contribution remains subject to its own rights and applicable terms.
+
+InterceptDemo / Russian radio
+The EXE embeds 72 generated PCM clips for original Russian event text.
+Generation used Piper TTS and the ru_RU-denis-medium and ru_RU-dmitri-medium
+voices. The game packages no Piper runtime, voice model or training corpus.
+Voice sources and the corresponding dataset notices are available at
+https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/denis/medium/MODEL_CARD
+https://huggingface.co/rhasspy/piper-voices/blob/main/ru/ru_RU/dmitri/medium/MODEL_CARD

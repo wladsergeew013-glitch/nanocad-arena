@@ -8,7 +8,7 @@ internal static class Banner
     internal static int Color(bool east)=>east?Machine:Human;
     internal static int Owner(int side)=>side==0?Neutral:Color(side<0);
 }
-public sealed class PlanDrawing
+public sealed partial class PlanDrawing
 {
     private readonly List<ScreenPolygon> shapes = new();
     private readonly List<ScreenPolygon> radar = new();
@@ -37,6 +37,28 @@ public sealed class PlanDrawing
             shapes.Add(new ScreenPolygon(points, obstacle ? 0x344D56 : 0x172A32));
             radar.Add(new ScreenPolygon(points.Select(ToRadar).ToArray(), obstacle ? 0x455A71 : 0x101C2B));
             strokes.Add(new ScreenStroke(points, true, obstacle ? 0x7297A1 : 0x65C8CC, 18));
+            if(!obstacle&&arena.Demolition)
+            {
+                // Workshop floors and transfer galleries sit under the actual BSP footprint.
+                void Zone(double x0,double y0,double x1,double y1,int tint)
+                {
+                    var floor=new[]{Project(new(x0,y0,0)),Project(new(x1,y0,0)),Project(new(x1,y1,0)),Project(new(x0,y1,0))};
+                    shapes.Add(new(floor,tint));
+                    radar.Add(new(floor.Select(ToRadar).ToArray(),tint));
+                }
+                Zone(-544,-1920,3200,-672,0x56332B);
+                Zone(-544,-672,3200,148,0x39242A);
+                Zone(-812,1216,3200,3264,0x182F48);
+                Zone(624,2020,2290,2976,0x1D415A);
+                Zone(-452,148,-130,1216,0x214045);
+                Zone(2448,148,2728,1216,0x214045);
+                Zone(1152,-672,1920,-144,0x75452B);
+                foreach(var x in new[]{-384,2592})
+                {
+                    Zone(x,-672,x+480,-96,0x79442C);
+                    for(int i=1;i<6;i++)Zone(x+25,-672+i*96,x+455,-658+i*96,0xC28653);
+                }
+            }
             if(!obstacle&&arena.Snow)
             {
                 var channel=new[]{Project(new V(721,-920,0)),Project(new V(1007,-920,0)),
@@ -106,8 +128,13 @@ public sealed class PlanDrawing
         V Map(V point) => ToRadar(Project(point));
         if(game.Bomb.Enabled)
         {
-            for(int i=0;i<2;i++)Square(output,Map(BombSite.Area(i).Center),TerminalState.Radius*scale*.365,
-                game.Bomb.Site==i?0xFF6950:i==0?0xECAA49:0x5CACC8);
+            for(int i=0;i<2;i++)
+            {
+                var point=Map(BombSite.Area(i).Center);
+                Square(output,point,Math.Max(11,TerminalState.Radius*scale*.365),
+                    game.Bomb.Site==i?0xFF6950:i==0?0xFFBF62:0x75CDED);
+                labels.Add(new(point+new V(-5,-6,90),BombSite.Key(i),15,0x081423));
+            }
         }
         else
         {
@@ -132,11 +159,17 @@ public sealed class PlanDrawing
             }
         }
         foreach (var actor in game.Actors)
-            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&game.Seen(actor.Eye)))
+            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&actor.Veil<.6&&game.Seen(actor.Eye)))
             {
                 var point=Map(actor.Eye);
                 MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
             }
+        if(game.Bomb.Marker is {} charge)
+        {
+            var c=Map(charge);
+            MapIcons.Signal(output,c,10,0xFFD05E,game.Time);
+            Square(output,c+new V(0,8,0),4,0xFFD05E);
+        }
         V position=Map(game.PlayerEye);
         if(!game.Bomb.Enabled)
         {
@@ -144,10 +177,11 @@ public sealed class PlanDrawing
             {
                 if(b.Unit==0||!ours&&!game.Seen(b.Position))return;
                 var point=Map(b.Position)+MapIcons.Offset(b,game.Sectors)*.49;
-                bool driving=ours&&game.Drive.Active;
+                bool driving=ours&&game.Drive.Active&&b.Unit==game.Economy.Home.Unit;
                 MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.PilotId==0,driving);
                 if(driving)position=point;
             }
+            foreach(var unit in game.ParkedUnits)Icon(unit,unit.East==game.Economy.Home.East);
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
         }
@@ -166,6 +200,9 @@ public sealed class PlanDrawing
         output.AddRange(shapes);
         lines.AddRange(strokes);
         foreach (var label in labels)
-            text.Add(new ScreenLabel(label.Position, language.Pick(label.Russian, label.English), 15, 0x9ABABC));
+        {
+            var caption=language.Pick(label.Russian,label.English);
+            text.Add(new ScreenLabel(label.Position-new V(caption.Length>2?caption.Length*4.2:0,0,0),caption,15,0xC2DAEB));
+        }
     }
 }
