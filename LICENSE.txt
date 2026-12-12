@@ -1,0 +1,218 @@
+AUTOCAD-CS - LICENSING NOTICE
+Version 1.2.1, 2026-12-04
+
+This notice applies to the covered original software in this version.
+It does not retroactively change existing releases or third-party terms.
+
+Fan-project notice
+-------------------
+AutoCAD-CS is an unofficial, noncommercial Counter-Strike fan project by
+mihonder, created as a technical experiment and for entertainment, without
+a profit-making purpose. It is not affiliated with or endorsed by Valve
+or Autodesk. The project includes geometry adapted from the Dust 2 map
+and imagery derived from Counter-Strike materials; rights in those
+pre-existing materials remain with their respective rights holders.
+This description does not establish permission to use those materials
+or extend the scope of the software license below.
+
+Project scope
+----------------------
+The original software portions of AutoCAD-CS for which mihonder owns or
+controls the necessary rights are licensed under the
+PolyForm Noncommercial License 1.0.0, reproduced unchanged below.
+
+Covered software includes the project's original C# code, build and
+packaging scripts, tests, and original documentation and interface text,
+in source and compiled forms, subject to the exclusions below. A third-party
+contribution is covered only if its rights holder agrees to these terms.
+Its inclusion in a pull request alone is not treated as that agreement.
+
+Required Notice: Copyright (c) 2026 mihonder. AutoCAD-CS. https://github.com/mihonder/AutoCAD-CS
+
+Excluded materials
+------------------
+This notice does not license:
+- Valve/Counter-Strike/Dust 2 materials, including original or derived map
+  geometry, character imagery, weapon imagery, textures, sounds or logos;
+- the files under assets/, unless a separate, verified license notice
+  expressly identifies a particular original asset as covered;
+- third-party libraries, fonts, Autodesk software or SDKs; or
+- contributions whose licensing has not been agreed with their rights holders.
+
+Excluded material remains subject to its own rights and applicable terms.
+Inclusion, conversion, redrawing or embedding inside a DLL or LISP file does
+not change that status. See THIRD-PARTY.txt for the accompanying notice.
+
+Project name and rights
+-----------------------
+Official project location: https://github.com/mihonder/AutoCAD-CS
+Each contributor retains the rights to their own contribution. This notice
+does not transfer copyright, grant repository administration access, or grant
+rights to anyone else's trademarks or an endorsement by Valve or Autodesk.
+
+Requests for uses outside the standard license may be directed to the
+relevant rights holders. mihonder cannot grant such rights on behalf of
+Valve, Autodesk, other asset owners, or contributors without authorization.
+
+Installation and workplace notice (informational)
+------------------------------------------------
+AutoCAD-CS is an experimental third-party plug-in that executes code inside
+AutoCAD. It is not a security sandbox or an Autodesk-certified component.
+Users choose to download, install and run it at their own risk, to the
+extent permitted by applicable law.
+No representation is made that it is error-free, secure against all threats,
+or compatible with every workstation, drawing, other plug-in or IT policy.
+The warranty disclaimer and limitation of liability are those in the
+unaltered "No Liability" section below, only as far as applicable law allows.
+
+Availability of the plug-in, possession of a valid AutoCAD license, or the
+ability to load an application does not establish an employer's or device
+owner's authorization. Users should check and comply with the applicable
+installation rules and obtain any required approval before loading it on
+equipment managed by an employer, client or other organization. This notice
+does not grant permission to bypass organizational security controls.
+
+Before testing, save and close important drawings and use a separate blank
+drawing, preferably in a fresh AutoCAD session. A separate drawing does not
+isolate a plug-in from the rest of the AutoCAD process. Obtain releases
+from the official project location. The author's name on a modified or
+repackaged copy does not establish that it is an official release.
+
+These informational notices do not add license conditions, change the
+PolyForm license text, or exclude any rights or liabilities that cannot
+lawfully be excluded. They do not determine liability for a particular
+incident or bind an employer that has not agreed to applicable terms.
+
+BEGIN UNMODIFIED STANDARD LICENSE TEXT
+
+# PolyForm Noncommercial License 1.0.0
+
+<https://polyformproject.org/licenses/noncommercial/1.0.0>
+
+## Acceptance
+
+In order to get any license under these terms, you must agree
+to them as both strict obligations and conditions to all
+your licenses.
+
+## Copyright License
+
+The licensor grants you a copyright license for the
+software to do everything you might do with the software
+that would otherwise infringe the licensor's copyright
+in it for any permitted purpose.  However, you may
+only distribute the software according to [Distribution
+License](#distribution-license) and make changes or new works
+based on the software according to [Changes and New Works
+License](#changes-and-new-works-license).
+
+## Distribution License
+
+The licensor grants you an additional copyright license
+to distribute copies of the software.  Your license
+to distribute covers distributing the software with
+changes and new works permitted by [Changes and New Works
+License](#changes-and-new-works-license).
+
+## Notices
+
+You must ensure that anyone who gets a copy of any part of
+the software from you also gets a copy of these terms or the
+URL for them above, as well as copies of any plain-text lines
+beginning with `Required Notice:` that the licensor provided
+with the software.  For example:
+
+> Required Notice: Copyright Yoyodyne, Inc. (http://example.com)
+
+## Changes and New Works License
+
+The licensor grants you an additional copyright license to
+make changes and new works based on the software for any
+permitted purpose.
+
+## Patent License
+
+The licensor grants you a patent license for the software that
+covers patent claims the licensor can license, or becomes able
+to license, that you would infringe by using the software.
+
+## Noncommercial Purposes
+
+Any noncommercial purpose is a permitted purpose.
+
+## Personal Uses
+
+Personal use for research, experiment, and testing for
+the benefit of public knowledge, personal study, private
+entertainment, hobby projects, amateur pursuits, or religious
+observance, without any anticipated commercial application,
+is use for a permitted purpose.
+
+## Noncommercial Organizations
+
+Use by any charitable organization, educational institution,
+public research organization, public safety or health
+organization, environmental protection organization,
+or government institution is use for a permitted purpose
+regardless of the source of funding or obligations resulting
+from the funding.
+
+## Fair Use
+
+You may have "fair use" rights for the software under the
+law. These terms do not limit them.
+
+## No Other Rights
+
+These terms do not allow you to sublicense or transfer any of
+your licenses to anyone else, or prevent the licensor from
+granting licenses to anyone else.  These terms do not imply
+any other licenses.
+
+## Patent Defense
+
+If you make any written claim that the software infringes or
+contributes to infringement of any patent, your patent license
+for the software granted under these terms ends immediately. If
+your company makes such a claim, your patent license ends
+immediately for work on behalf of your company.
+
+## Violations
+
+The first time you are notified in writing that you have
+violated any of these terms, or done anything with the software
+not covered by your licenses, your licenses can nonetheless
+continue if you come into full compliance with these terms,
+and take practical steps to correct past violations, within
+32 days of receiving notice.  Otherwise, all your licenses
+end immediately.
+
+## No Liability
+
+***As far as the law allows, the software comes as is, without
+any warranty or condition, and the licensor will not be liable
+to you for any damages arising out of these terms or the use
+or nature of the software, under any kind of legal claim.***
+
+## Definitions
+
+The **licensor** is the individual or entity offering these
+terms, and the **software** is the software the licensor makes
+available under these terms.
+
+**You** refers to the individual or entity agreeing to these
+terms.
+
+**Your company** is any legal entity, sole proprietorship,
+or other kind of organization that you work for, plus all
+organizations that have control over, are under the control of,
+or are under common control with that organization.  **Control**
+means ownership of substantially all the assets of an entity,
+or the power to direct its management and policies by vote,
+contract, or otherwise.  Control can be direct or indirect.
+
+**Your licenses** are all the licenses granted to you for the
+software under these terms.
+
+**Use** means anything you do with the software requiring one
+of your licenses.

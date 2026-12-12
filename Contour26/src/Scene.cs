@@ -1,0 +1,477 @@
+using System.IO;
+using System.Text.Json;
+using System.Text.Json.Serialization;
+namespace CadDustLab;
+
+public readonly record struct V(double X,double Y,double Z)
+{
+    public static V operator +(V a,V b)=>new(a.X+b.X,a.Y+b.Y,a.Z+b.Z);
+    public static V operator -(V a,V b)=>new(a.X-b.X,a.Y-b.Y,a.Z-b.Z);
+    public static V operator *(V a,double b)=>new(a.X*b,a.Y*b,a.Z*b);
+    public double Dot(V b)=>X*b.X+Y*b.Y+Z*b.Z;
+    public V Cross(V b)=>new(Y*b.Z-Z*b.Y,Z*b.X-X*b.Z,X*b.Y-Y*b.X);
+    [JsonIgnore] public double Length=>Math.Sqrt(Dot(this));
+    [JsonIgnore] public V Unit=>this*(1/Math.Max(1e-9,Length));
+    public static V Read(JsonElement a)=>new(a[0].GetDouble(),a[1].GetDouble(),a[2].GetDouble());
+    public override string ToString()=>$"({X:F1},{Y:F1},{Z:F1})";
+}
+public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
+{public V Center {get;}=CenterOf(Points);public DraftMark[]? Marks {get;init;}
+ private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}}
+public sealed record ScreenPolygon(V[] Points,int Color,int FaceId=-1);
+public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
+public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x171918,int Weight=30);
+public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
+{public List<ScreenLabel> Labels {get;init;}=new();public List<ScreenStroke> Strokes {get;init;}=new();}
+
+public sealed class Scene
+{
+    private sealed record Face(int Id,V[] Points,V Normal,int Texture,double[] S,double[] T)
+    {internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);}
+    private readonly Dictionary<int,Face> faces=new();
+    private readonly string[] materials;
+    private readonly double[][] planes;
+    private readonly int[][] nodes;
+    private readonly int[] leaves;
+    private readonly int root;
+    private readonly int[][] clipnodes;
+    private readonly int[] playerClipRoots;
+    private readonly int[] duckClipRoots;
+    private readonly int[] pointClipRoots;
+    private readonly byte[][] visibility;
+    private readonly int[][] leafFaces;
+    private readonly int faceCapacity;
+    private readonly V minimum,maximum;
+    public readonly V[] TerroristSpawns,CounterSpawns;
+    public readonly Navigation Navigation;
+    private readonly V[] route;
+    private readonly double[] distances;
+    private readonly Dictionary<int,List<Patch>> staticLeaves=new();
+    private readonly List<Face> extras=new();
+    private readonly Dictionary<int,DraftMark[]> drawing=new();
+    private readonly Dictionary<int,DraftMark[]> reducedDrawing;
+    private readonly Lazy<PlanDrawing> plan;
+    public ArenaDefinition Arena {get;}
+    public int DrawingMarkCount=>drawing.Values.Sum(m=>m.Length);
+    public int LetteringMarkCount {get;}
+    public int FaceCount=>faces.Count+extras.Count;
+    public double RouteLength=>distances[distances.Length-1];
+    public const double Duration=44;
+    public static Scene Load(ArenaDefinition arena)
+    {
+        using var stream=typeof(Scene).Assembly.GetManifestResourceStream(arena.SceneResource)
+            ??throw new InvalidOperationException($"В DLL отсутствует карта «{arena.Name(UiLanguage.Russian)}».");
+        using var reader=new StreamReader(stream);
+        var scene=new Scene(reader.ReadToEnd(),arena);
+        _=scene.plan.Value;
+        return scene;
+    }
+    public Scene(string json):this(json,ArenaDefinition.RelayYard){}
+    private Scene(string json,ArenaDefinition arena)
+    {
+        Arena=arena;plan=new(()=>new PlanDrawing(arena));
+        using var d=JsonDocument.Parse(json);var r=d.RootElement;
+        materials=r.GetProperty("textures").EnumerateArray().Select(t=>t.GetProperty("name").GetString()!).ToArray();
+        planes=r.GetProperty("planes").EnumerateArray().Select(p=>p.EnumerateArray().Select(x=>x.GetDouble()).ToArray()).ToArray();
+        nodes=r.GetProperty("nodes").EnumerateArray().Select(p=>p.EnumerateArray().Select(x=>x.GetInt32()).ToArray()).ToArray();
+        leaves=r.GetProperty("leaves").EnumerateArray().Select(x=>x.GetInt32()).ToArray();root=r.GetProperty("root").GetInt32();
+        clipnodes=r.GetProperty("clipnodes").EnumerateArray().Select(p=>p.EnumerateArray().Select(x=>x.GetInt32()).ToArray()).ToArray();
+        playerClipRoots=r.GetProperty("playerClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
+        duckClipRoots=r.GetProperty("duckClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
+        pointClipRoots=r.GetProperty("pointClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
+        visibility=r.GetProperty("visibility").EnumerateArray().Select(x=>Convert.FromBase64String(x.GetString()!)).ToArray();
+        leafFaces=r.GetProperty("leafFaces").EnumerateArray().Select(x=>x.EnumerateArray().Select(v=>v.GetInt32()).ToArray()).ToArray();
+        minimum=V.Read(r.GetProperty("bounds")[0]);maximum=V.Read(r.GetProperty("bounds")[1]);
+        Navigation=new Navigation(r.GetProperty("navigation"));
+        V[] Spawns(string name)=>r.GetProperty("entities").EnumerateArray().Where(e=>e.GetProperty("classname").GetString()==name).Select(e=>{var p=e.GetProperty("origin").GetString()!.Split(' ').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();return new V(p[0],p[1],p[2]+28);}).ToArray();
+        TerroristSpawns=Spawns("info_player_deathmatch");CounterSpawns=Spawns("info_player_start");
+        route=r.GetProperty("route").EnumerateArray().Select(V.Read).ToArray();
+        distances=new double[route.Length];for(int i=1;i<route.Length;i++)distances[i]=distances[i-1]+(route[i]-route[i-1]).Length;
+        int worldEnd=r.GetProperty("worldFirstFace").GetInt32()+r.GetProperty("worldFaceCount").GetInt32();
+        foreach(var f in r.GetProperty("faces").EnumerateArray())
+        {
+            var face=new Face(f.GetProperty("id").GetInt32(),f.GetProperty("points").EnumerateArray().Select(V.Read).ToArray(),V.Read(f.GetProperty("normal")),f.GetProperty("texture").GetInt32(),f.GetProperty("s").EnumerateArray().Select(x=>x.GetDouble()).ToArray(),f.GetProperty("t").EnumerateArray().Select(x=>x.GetDouble()).ToArray());
+            if(face.Id<worldEnd)faces.Add(face.Id,face);else extras.Add(face);
+        }
+        {
+            var all=faces.Values.Concat(extras).Select(f=>new DraftFace(f.Id,f.Points,f.Normal,materials[f.Texture],f.S,f.T)).ToArray();
+            drawing=DraftGeometry.Build(all);
+            LetteringMarkCount=WallLettering.Apply(drawing,all,arena.Signs);
+            foreach(var f in extras)Insert(root,new(f.Points,DraftGeometry.Black,f.Normal,f.Id),staticLeaves);
+            foreach(var list in staticLeaves.Values)for(int i=0;i<list.Count;i++)
+            {var p=list[i];list[i]=p with{Marks=DraftGeometry.ClipMarks(drawing[p.FaceId],p.Points,p.Normal!.Value)};}
+        }
+        reducedDrawing=drawing.ToDictionary(entry=>entry.Key,entry=>entry.Value.Where(mark=>mark.Spacing==0).ToArray());
+        faceCapacity=faces.Keys.Max()+1;
+        ActorSlides.WarmUp();
+    }
+    // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
+    private static double FrustumDistance(V p,int plane,double focal)=>plane switch
+    {0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
+    private static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720)
+    {
+        int capacity=vertices.Length+12;
+        Span<V> a=capacity<=96?stackalloc V[96]:new V[capacity];
+        Span<V> b=capacity<=96?stackalloc V[96]:new V[capacity];
+        int count=vertices.Length;
+        for(int i=0;i<count;i++){var v=vertices[i]-eye;a[i]=new(v.Dot(right),v.Dot(up),v.Dot(forward));}
+        for(int plane=0;plane<6;plane++)
+        {
+            int inside=0;for(int i=0;i<count;i++)if(FrustumDistance(a[i],plane,focal)>=0)inside++;
+            if(inside==0)return Array.Empty<V>();
+            if(inside==count)continue;
+            int n=0;var prev=a[count-1];double dp=FrustumDistance(prev,plane,focal);
+            for(int i=0;i<count;i++)
+            {
+                var next=a[i];double dn=FrustumDistance(next,plane,focal);
+                if((dp>=0)!=(dn>=0))b[n++]=prev+(next-prev)*(dp/(dp-dn));
+                if(dn>=0)b[n++]=next;
+                prev=next;dp=dn;
+            }
+            var swap=a;a=b;b=swap;count=n;if(count<3)return Array.Empty<V>();
+        }
+        double area=0;
+        for(int i=0;i<count;i++)a[i]=new(focal*a[i].X/a[i].Z,focal*a[i].Y/a[i].Z,0);
+        for(int i=0;i<count;i++){var p=a[i];var q=a[(i+1)%count];area+=p.X*q.Y-p.Y*q.X;}
+        if(Math.Abs(area)<.4)return Array.Empty<V>();
+        var result=a.Slice(0,count).ToArray();if(area<0)Array.Reverse(result);return result;
+    }
+    private double PlaneDistance(V p,int index)
+    {var pl=planes[index];return p.X*pl[0]+p.Y*pl[1]+p.Z*pl[2]-pl[3];}
+    public int Contents(V p)
+    {int n=root;while(n>=0){var a=nodes[n];n=a[PlaneDistance(p,a[0])>=0?1:2];}return leaves[-n-1];}
+    private int Leaf(V p)
+    {int n=root;while(n>=0){var a=nodes[n];n=a[PlaneDistance(p,a[0])>=0?1:2];}return -n-1;}
+    private bool[] VisibleFaces(V eye,out byte[] pvs)
+    {
+        int leaf=Leaf(eye);pvs=visibility[leaf];var allowed=new bool[faceCapacity];
+        void Mark(int l){foreach(int id in leafFaces[l])if(id<allowed.Length)allowed[id]=true;}
+        Mark(leaf);
+        if(leaf==0){for(int i=0;i<allowed.Length;i++)allowed[i]=true;return allowed;}
+        for(int i=1;i<leafFaces.Length&&i<=pvs.Length*8;i++)if((pvs[(i-1)>>3]&(1<<((i-1)&7)))!=0)Mark(i);
+        return allowed;
+    }
+    // Exact point-segment BSP trace; solid brush models participate as well as the world.
+    public double Trace(V from,V to)=>Trace(from,to,out _);
+    public double Trace(V from,V to,out V normal)
+    {
+        double best=1;V foundNormal=new(),closestNormal=new();
+        double Visit(int n,V a,V b,double ta,double tb,int depth,V entryNormal)
+        {
+            if(ta>=best||depth>128)return 1;
+            if(n<0){if(leaves[-n-1] is -2 or -6){foundNormal=entryNormal;return ta;}return 1;}
+            var node=nodes[n];double da=PlaneDistance(a,node[0]),db=PlaneDistance(b,node[0]);
+            if(da>=0&&db>=0)return Visit(node[1],a,b,ta,tb,depth+1,entryNormal);
+            if(da<0&&db<0)return Visit(node[2],a,b,ta,tb,depth+1,entryNormal);
+            double f=Compat.Clamp(da/(da-db),0,1),tm=ta+(tb-ta)*f;var middle=a+(b-a)*f;
+            int near=da>=0?1:2;double hit=Visit(node[near],a,middle,ta,tm,depth+1,entryNormal);
+            var pl=planes[node[0]];var boundary=new V(pl[0],pl[1],pl[2])*(near==1?1:-1);
+            return hit<1?hit:Visit(node[3-near],middle,b,tm,tb,depth+1,boundary);
+        }
+        foreach(int hull in pointClipRoots)
+        {
+            double hit=Visit(hull,from,to,0,1,0,new());
+            if(hit<best){best=hit;closestNormal=foundNormal;}
+        }
+        normal=closestNormal;
+        return best;
+    }
+    public V GroundNear(V hint)
+    {
+        V best=hint;double score=double.MaxValue;
+        for(int radius=0;radius<=128;radius+=32)
+        for(int x=-radius;x<=radius;x+=32)for(int y=-radius;y<=radius;y+=32)
+        {
+            if(radius>0&&Math.Abs(x)!=radius&&Math.Abs(y)!=radius)continue;
+            for(double z=hint.Z+32;z>=hint.Z-160;z-=8)
+            {
+                var p=new V(hint.X+x,hint.Y+y,z);
+                if(!CanOccupy(p)||!TryWalk(p,new V(),out var grounded))continue;
+                double cost=(grounded-hint).Length;
+                if(cost<score){score=cost;best=grounded;}break;
+            }
+            if(score<2)return best;
+        }
+        if(score==double.MaxValue)throw new InvalidOperationException($"No standing ground near {hint}");
+        return best;
+    }
+    public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)
+    {
+        if(limitArea&&(eye.X<minimum.X||eye.X>maximum.X||eye.Y<minimum.Y||eye.Y>maximum.Y))return false;
+        // Original GoldSrc standing-player hull: 32x32x72, eye 28 above origin.
+        var center=eye-new V(0,0,duck?12:28);
+        foreach(int hull in duck?duckClipRoots:playerClipRoots)
+        {
+            int n=hull;while(n>=0){var a=clipnodes[n];n=a[PlaneDistance(center,a[0])>=0?1:2];}
+            if(n==-2)return false;
+        }
+        return true;
+    }
+    public bool TryStance(V eye,bool crouched,bool grounded,out V result)
+    {
+        result=eye;var target=eye+new V(0,0,crouched?-34:34);
+        // Standing and crouched BSP hulls were compiled separately. On a ramp
+        // their bottom planes differ slightly; a raw 34-unit shift can be solid.
+        // Search only vertically, then settle the NEW hull onto the same floor.
+        for(int step=0;step<=(grounded?144:0);step++)
+        {
+            // Either hull can have the higher floor at a BSP seam. Search both
+            // sides of the nominal eye height, nearest first, without changing XY.
+            double adjustment=step==0?0:((step+1)/2)*.25*(step%2==1?1:-1);
+            var candidate=target+new V(0,0,adjustment);
+            if(!CanOccupy(candidate,duck:crouched))continue;
+            if(Trace(eye,candidate)<.999)continue;
+            if(grounded&&TryWalk(candidate,new(),out var floor,20,crouched))
+            {
+                if(Math.Abs(floor.Z-target.Z)>18.1)continue;
+                result=floor;return true;
+            }
+            if(!grounded){result=candidate;return true;}
+        }
+        return false;
+    }
+    public V DropGround(V eye,double yaw)
+    {
+        var forward=new V(Math.Sin(yaw),Math.Cos(yaw),0);
+        foreach(double distance in new[]{64d,32,0})
+        {
+            var from=eye+forward*distance;
+            if(Trace(eye,from)<.999)continue;
+            var to=from-new V(0,0,2048);double fraction=Trace(from,to);
+            if(fraction>0&&fraction<1)return from+(to-from)*fraction+new V(0,0,1.5);
+        }
+        // No floor (e.g. outside valid map bounds): retain a recoverable item at
+        // the last position instead of throwing and terminating the entire game.
+        return eye;
+    }
+    public bool TryWalk(V from,V offset,out V result,double maxDrop=192,bool duck=false)
+    {
+        result=from;var target=from+offset;
+        foreach(double rise in new[]{0d,4,8,12,16,18})
+        {
+            var high=target+new V(0,0,rise);
+            if(!CanOccupy(high,duck:duck))continue;
+            var low=high;bool floor=false;
+            for(int i=0;i<Math.Ceiling(maxDrop/4);i++)
+            {
+                var next=low-new V(0,0,4);
+                if(!CanOccupy(next,false,duck)){floor=true;high=low;low=next;break;}
+                low=next;
+            }
+            if(!floor)continue;
+            for(int i=0;i<8;i++){var mid=(low+high)*.5;if(CanOccupy(mid,false,duck))high=mid;else low=mid;}
+            result=high+new V(0,0,.02);return true;
+        }
+        return false;
+    }
+    private void Insert(int n,Patch patch,Dictionary<int,List<Patch>> target,int depth=0)
+    {
+        if(patch.Points.Length<3||depth>100)return;
+        if(n<0)
+        {
+            if(leaves[-n-1]==-2)return;
+            if(!target.TryGetValue(n,out var list))target[n]=list=new();list.Add(patch);return;
+        }
+        var node=nodes[n];bool front=true,back=true;
+        foreach(var p in patch.Points){double d=PlaneDistance(p,node[0]);if(d<-.01)front=false;if(d>.01)back=false;}
+        if(front){Insert(node[1],patch,target,depth+1);return;}
+        if(back){Insert(node[2],patch,target,depth+1);return;}
+        Insert(node[1],new(ClipPlane(patch.Points,node[0],1),patch.Color,patch.Normal,patch.FaceId),target,depth+1);
+        Insert(node[2],new(ClipPlane(patch.Points,node[0],-1),patch.Color,patch.Normal,patch.FaceId),target,depth+1);
+    }
+    private V[] ClipPlane(V[] input,int plane,int sign)
+    {
+        Span<V> result=input.Length+2<=96?stackalloc V[96]:new V[input.Length+2];
+        int count=0;var a=input[input.Length-1];double da=PlaneDistance(a,plane)*sign;
+        foreach(var b in input)
+        {
+            double db=PlaneDistance(b,plane)*sign;
+            if((da>=-1e-7)!=(db>=-1e-7))result[count++]=a+(b-a)*(da/(da-db));
+            if(db>=-1e-7)result[count++]=b;
+            a=b;da=db;
+        }
+        var output=scratch?.Vertices(count)??new V[count];result.Slice(0,count).CopyTo(output);return output;
+    }
+    // Only Render uses this scratch arena; published frames own independent arrays.
+    private GeometryScratch? scratch;
+    private readonly GeometryScratch renderScratch=new();
+    public bool ActorCullingEnabled {get;set;}=true; // diagnostic comparison, not a user setting
+    public volatile bool DetailedLinework;
+
+    private static int SurfaceColor(string material)=>material switch
+    {
+        "deck"=>0x332D28,"ceiling"=>0x344955,"blue"=>0x285565,"amber"=>0x71533E,
+        "reactor"=>0x415B5D,"low"=>0x405964,"stone"=>0x826D54,
+        "plaster"=>0x9E7C59,"sand"=>0x665238,"cedar"=>0x684834,"ochre"=>0x5C6559,"sky"=>0x849FA9,_=>0x655643
+    };
+    private static bool ActorVisible(V actorEye,V eye,V right,V up,V forward,double focal)
+    {
+        var bounds=ActorSlides.Bounds;var foot=actorEye-new V(0,0,64);
+        Span<V> corners=stackalloc V[4];
+        for(int i=0;i<4;i++)
+        {
+            var d=foot+right*(i%2==0?bounds.Left:bounds.Right)+new V(0,0,i<2?bounds.Bottom:bounds.Top)-eye;
+            corners[i]=new(d.Dot(right),d.Dot(up),d.Dot(forward));
+        }
+        for(int plane=0;plane<6;plane++)
+        {
+            bool anyInside=false;
+            for(int i=0;i<4;i++)if(FrustumDistance(corners[i],plane,focal)>=0){anyInside=true;break;}
+            if(!anyInside)return false;
+        }
+        return true;
+    }
+
+    public V Position(double distance)
+    {
+        distance=Compat.Clamp(distance,0,RouteLength);
+        for(int i=1;i<route.Length;i++)if(distance<=distances[i])return route[i-1]+(route[i]-route[i-1])*((distance-distances[i-1])/(distances[i]-distances[i-1]));
+        return route[route.Length-1];
+    }
+    public Frame Render(double seconds,CameraPose? camera=null,CombatSnapshot? combat=null)
+    {
+        renderScratch.Reset();scratch=renderScratch;
+        bool detailed=DetailedLinework;
+        var faceMarks=detailed?drawing:reducedDrawing;
+        if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false})return RenderPlan(combat);
+        double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
+        var eye=Position(distance);var forward=(Position(Math.Min(RouteLength,distance+110))-Position(Math.Max(0,distance-25))).Unit;
+        if(camera is not null)
+        {
+            eye=camera.Value.Eye;
+            forward=new V(Math.Sin(camera.Value.Yaw)*Math.Cos(camera.Value.Pitch),Math.Cos(camera.Value.Yaw)*Math.Cos(camera.Value.Pitch),Math.Sin(camera.Value.Pitch));
+        }
+        var right=new V(forward.Y,-forward.X,0); // Y-forward convention, screen right.
+        right=right.Unit;var up=right.Cross(forward).Unit;
+        if(camera is null)eye+=new V(0,0,Math.Sin(seconds*5)*.65);
+        var polygons=new List<ScreenPolygon>(detailed?1024:384);int visibleFaces=0,visiblePatches=0;
+        var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
+        double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
+        var allowed=VisibleFaces(eye,out var pvs);
+        void Screen(int color,params V[] p)=>polygons.Add(new(p,color));
+        Screen(DraftGeometry.Black,new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0));
+        void Project(Patch patch)
+        {
+            var p=ProjectPoints(patch.Points,eye,right,up,forward,focal);
+            if(p.Length<3)return;
+            polygons.Add(new(p,patch.Color,patch.FaceId));visiblePatches++;
+            if(patch.Marks is not null)foreach(var mark in patch.Marks)
+                if(detailed||mark.Spacing==0)DraftGeometry.Project(polygons,mark,eye,right,up,forward,focal,patch.FaceId,(patch.Center-eye).Length);
+        }
+        var actors=renderScratch.Leaves;
+        if(combat is not null)
+        {
+            foreach(var drop in combat.Drops)foreach(var p in DroppedWeapons.Draw(drop))Insert(root,p,actors);
+            foreach(var actor in combat.Actors)
+            {
+                if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
+                int? outline=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):null;
+                foreach(var patch in ActorSlides.Draw(actor,eye,right,outline,renderScratch))
+                    Insert(root,patch,actors);
+            }
+            foreach(var effect in combat.Effects)
+            {
+                double age=combat.Time-effect.Time;
+                if(effect.Blood)
+                {
+                    for(int i=0;i<5;i++)
+                    {
+                        double sign=i%2==0?1:-1;var p=effect.Position+right*(sign*(2+i*2+age*18))+new V(0,0,i*2+age*15-age*age*60);
+                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.5)},DraftGeometry.White),actors);
+                    }
+                }
+                else
+                {
+                    foreach(var mark in ImpactDrawing.Cross(effect))Insert(root,mark,actors);
+                }
+            }
+        }
+        void DrawNode(int n)
+        {
+            if(n<0)
+            {
+                int leaf=-n-1;if(leaf>0&&leaf<=pvs.Length*8&&(pvs[(leaf-1)>>3]&(1<<((leaf-1)&7)))==0)return;
+                staticLeaves.TryGetValue(n,out var st);actors.TryGetValue(n,out var ac);
+                if(st?.Count>0||ac?.Count>0)
+                {
+                    var items=(st??Enumerable.Empty<Patch>()).Concat(ac??Enumerable.Empty<Patch>()).Where(p=>p.Normal is null||p.Normal.Value.Dot(eye-p.Points[0])>=.01);
+                    {
+                        // Preserve mask-before-ink order within each sprite/surface fragment.
+                        foreach(var group in items.GroupBy(p=>p.FaceId).OrderByDescending(g=>g.Average(p=>(p.Center-eye).Dot(forward))))
+                            foreach(var p in group)Project(p);
+                    }
+                }
+                return;
+            }
+            var node=nodes[n];bool front=PlaneDistance(eye,node[0])>=0;
+            DrawNode(node[front?2:1]);
+            for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&faces.TryGetValue(id,out var face))
+            {
+                if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
+                var outline=ProjectPoints(face.Points,eye,right,up,forward,focal);if(outline.Length<3)continue;
+                visibleFaces++;
+                polygons.Add(new(outline,SurfaceColor(materials[face.Texture]),face.Id));visiblePatches++;
+                double faceDistance=(face.Center-eye).Length;
+                foreach(var mark in faceMarks[face.Id])DraftGeometry.Project(polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance);
+            }
+            DrawNode(node[front?1:2]);
+        }
+        DrawNode(root);
+        if(camera is not null)
+        {
+            if(combat is not null)GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
+            if(combat is null||(!combat.Score&&combat.Menu<0&&!combat.Dead&&!(combat.Scoped&&combat.Weapon.Shape=="sniper")))
+            {
+            int crosshair=DraftGeometry.White;
+            double gap=3+Math.Min(28,(combat?.Spread??0)*800),outer=gap+7;
+            Screen(crosshair,new(-outer,-1,0),new(-gap,-1,0),new(-gap,1,0),new(-outer,1,0));
+            Screen(crosshair,new(gap,-1,0),new(outer,-1,0),new(outer,1,0),new(gap,1,0));
+            Screen(crosshair,new(-1,-outer,0),new(1,-outer,0),new(1,-gap,0),new(-1,-gap,0));
+            Screen(crosshair,new(-1,gap,0),new(1,gap,0),new(1,outer,0),new(-1,outer,0));
+            }
+        }
+        return new(polygons,eye,visibleFaces,visiblePatches){Labels=labels,Strokes=strokes};
+    }
+    private Frame RenderPlan(CombatSnapshot combat)
+    {
+        var shapes=new List<ScreenPolygon>{new(new[]{new V(-800,-450,0),new V(800,-450,0),new V(800,450,0),new V(-800,450,0)},DraftGeometry.Black)};
+        var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
+        // CAD draws all text and strokes after the filled polygons. Leave the
+        // map fills behind an open dialog, and keep its annotations out of it.
+        bool annotated=!combat.Score&&combat.Menu<0&&!combat.Paused;
+        plan.Value.AddTo(shapes,labels,strokes,combat.Language);
+        double annotationScale=Combat.InterfaceScale(combat.InterfaceSize);
+        for(int i=0;i<labels.Count;i++)labels[i]=labels[i] with{Height=labels[i].Height*annotationScale};
+        if(!annotated){labels.Clear();strokes.Clear();}
+        V P(V p)=>plan.Value.Project(p);
+        foreach(var actor in combat.Actors)
+        {
+            var p=P(actor.Eye);bool alive=actor.Fall==0;
+            if(alive)
+            {
+                var d=new V(Math.Sin(actor.Heading),Math.Cos(actor.Heading),0);var r=new V(d.Y,-d.X,0);
+                int color=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):DraftGeometry.White;
+                shapes.Add(new(new[]{p+d*7,p-d*4+r*4,p-d*4-r*4},color));
+                if(annotated)
+                {
+                    // At team spawns several markers can share a line of text.
+                    var pos=p+new V(9*annotationScale,3*annotationScale,90);
+                    for(int slot=0;slot<=combat.Actors.Length*2;slot++)
+                    {
+                        double y=pos.Y+(slot%2==0?slot/2:-(slot+1)/2)*18*annotationScale;
+                        if(y < -200||y>316)continue;
+                        if(labels.Any(l=>l.Position.X<pos.X+46&&l.Position.X+l.Text.Length*l.Height>pos.X
+                            &&l.Position.Y<y+16*annotationScale&&l.Position.Y+l.Height+2>y))continue;
+                        if(slot!=0)strokes.Add(new(new[]{p,new V(pos.X-2,y+5,85)},Color:0x999999));
+                        labels.Add(new(new(pos.X,y,90),$"{(actor.IsCt?"E":"W")}{actor.Id:00}",13*annotationScale,color));
+                        break;
+                    }
+                }
+            }
+            else {DraftGeometry.AddLine(shapes,p-new V(3,3,0),p+new V(3,3,0),0x777777,1);DraftGeometry.AddLine(shapes,p-new V(-3,3,0),p+new V(-3,3,0),0x777777,1);}
+        }
+        if(annotated)labels.Add(new(new(-750,352,90),Arena.Title(combat.Language)+combat.Language.Pick(" / ПЛАН"," / SPECTATING"),24*annotationScale,DraftGeometry.White));
+        GameDrawing.Draw(shapes,combat,labels,strokes,Arena);
+        return new(shapes,new(),faces.Count,0){Labels=labels,Strokes=strokes};
+    }
+}

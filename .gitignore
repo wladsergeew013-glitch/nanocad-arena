@@ -1,0 +1,10 @@
+bin/
+obj/
+.vs/
+__pycache__/
+*.user
+*.dll
+*.pdb
+*.zip
+sdk/
+artifacts/

@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <ContourAssembly Condition="'$(ContourAssembly)' == ''">../../Contour26/bin/Release/net6.0-windows/Contour26.dll</ContourAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Contour26" HintPath="$(ContourAssembly)" />
+  </ItemGroup>
+</Project>

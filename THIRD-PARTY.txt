@@ -1,0 +1,101 @@
+AUTOCAD-CS - THIRD-PARTY NOTICE
+Version 1.2.1, 2026-12-04
+
+AutoCAD-CS is an unofficial, noncommercial Counter-Strike fan project by
+mihonder, created as a technical experiment and for entertainment, without
+a profit-making purpose. It is not a product of, affiliated with, or
+endorsed by Valve or Autodesk.
+
+1. GAME MATERIALS
+
+The current project includes map geometry adapted from the Dust 2 map in
+the original Counter-Strike game. It also includes character and weapon
+imagery derived from Counter-Strike materials. Rights in the original game
+materials remain with Valve and/or their respective rights holders.
+
+Files requiring a separate provenance and permission assessment include:
+assets/scene.json
+assets/plan-vectors.json
+assets/actor-slides.json.gz
+assets/weapon-slides.json.gz
+assets/world-weapons.json.gz
+
+BOT NAVIGATION DATA
+The navigation section of assets/scene.json contains 736 areas adapted from
+an existing Counter-Strike de_dust2.nav file. Area IDs, attributes, bounds
+and corner heights match the local reference file, whose SHA256 is:
+9c6364496ed564e37c9de779a1d23f72e5e7f3e96e1882e6fa2a60ba66b3b0db
+These navigation data are third-party game material, not original project
+map data. The reference file's individual author and redistribution terms
+have not been independently established. The game-material exclusions and
+permission assessment below apply to these data as well as visual assets.
+Bot decisions, combat and path search are implemented in the project's C#
+Combat.cs, RoundPlay.cs and Navigation.cs; no PODBot/YaPB engine binary or
+package is shipped. This statement does not assert provenance beyond the
+available source history, which begins with an existing code import.
+
+All assets are excluded from the project-code license unless
+separately identified and licensed after verification. This includes copies
+embedded in assemblies and portable LISP packages. Pixelation, tracing,
+conversion to vectors, or a new file format is not a grant of rights.
+
+This notice does not grant permission to redistribute Valve or other
+third-party assets. It does not establish that the current bundled build
+is authorized. Applicable permissions must be established separately.
+
+2. AUTODESK SOFTWARE AND FONTS
+
+AutoCAD, its SDKs and installed fonts remain subject to the terms of their
+respective rights holders. The project-code license does not license
+AutoCAD or its SDKs and does not authorize redistribution of their files.
+Autodesk SDK references used to compile the modules are not included as
+runtime host assemblies in the checked package.
+
+3. RUNTIME DEPENDENCIES
+
+The following legacy runtime dependencies retain their MIT license:
+System.Text.Json, System.Text.Encodings.Web, System.IO.Pipelines,
+Microsoft.Bcl.AsyncInterfaces, System.Buffers, System.Memory,
+System.Numerics.Vectors, System.Runtime.CompilerServices.Unsafe,
+System.Threading.Tasks.Extensions, System.ValueTuple.
+
+https://github.com/dotnet/runtime
+Copyright (c) .NET Foundation and Contributors
+Copyright (c) Microsoft Corporation. All rights reserved.
+The exact packages' license metadata and original vendor notices accompany
+the bundle in CS16.bundle/ThirdPartyNotices. Preserve that directory.
+
+Permission is hereby granted, free of charge, to any person obtaining a copy
+of this software and associated documentation files (the "Software"), to deal
+in the Software without restriction, including without limitation the rights
+to use, copy, modify, merge, publish, distribute, sublicense, and/or sell copies
+of the Software, and to permit persons to whom the Software is furnished to do
+so, subject to the following conditions:
+
+The above copyright notice and this permission notice shall be included in all
+copies or substantial portions of the Software.
+
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
+LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
+OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
+THE SOFTWARE.
+
+4. CONTRIBUTOR PERMISSIONS
+
+Simplified Chinese localization is adapted from XT512's PR #5:
+https://github.com/mihonder/AutoCAD-CS/pull/5
+Their team-colour proposal informed the optional outline-only mode.
+Version 1.2.0 includes a translation acknowledgement in the README.
+Translation source commits:
+2179272a53de4c9d827a1cfbd7a0767de1c80a32
+11e38302fad1fbda09471925fde069a5cf422bba
+Original team-colour module: dd0054f22e00ca0ff360ea0acf41d2c0327b1cb9.
+Additional v1.2.0 settings labels were added during integration and
+have not been reviewed by XT512; team colours became optional contours.
+No agreement by XT512 to PolyForm Noncommercial has yet been recorded here.
+Their contribution is therefore excluded from this version's PolyForm grant;
+submission of a pull request is not represented as agreement to new terms.
+The contribution remains subject to its own rights and applicable terms.
