@@ -223,8 +223,9 @@ def write_json(path, data):
     path.write_text(json.dumps(data, ensure_ascii=False, separators=(',', ':')) + '\n', encoding='utf-8')
 
 
-def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', ground='deck', ceiling='ceiling', step=48):
-    assets = Path(__file__).resolve().parents[1] / 'assets'
+def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', ground='deck', ceiling='ceiling', step=48,
+                 output_dir=None):
+    assets = output_dir or Path(__file__).resolve().parents[1] / 'assets'
     assets.mkdir(exist_ok=True)
     world = World(outer, boxes, ground, ceiling)
     surfaces = [face(outer, axis, high, True, (ceiling if high else ground) if axis == 2 else outer.material)

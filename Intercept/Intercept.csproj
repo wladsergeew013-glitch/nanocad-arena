@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <UseWPF>true</UseWPF>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);NANOCAD26</DefineConstants>
+    <AssemblyName>Intercept</AssemblyName>
+    <Version>0.1.0</Version>
+    <NanoCadRefs Condition="'$(NanoCadRefs)' == ''">$(NanoCadSdk)\include-x64</NanoCadRefs>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- Common managed engine sources are compiled into each plugin. -->
+    <Compile Include="../Contour26/src/*.cs"
+             Exclude="../Contour26/src/ActorSlides.cs;../Contour26/src/ArenaDefinition.cs;../Contour26/src/CadAsyncCommands.cs;../Contour26/src/Combat.cs;../Contour26/src/DraftGeometry.cs;../Contour26/src/GameDrawing.cs;../Contour26/src/HostCompatibility.cs;../Contour26/src/PlanDrawing.cs;../Contour26/src/RoundPlay.cs;../Contour26/src/Scene.cs;../Contour26/src/UiLanguage.cs;../Contour26/src/ViewModels.cs" />
+    <EmbeddedResource Include="assets/port-scene.json" LogicalName="Intercept.port.json" />
+    <EmbeddedResource Include="assets/port-plan-vectors.json" LogicalName="Intercept.plan.json" />
+    <Reference Include="hostmgd" HintPath="$(NanoCadRefs)\hostmgd.dll" Private="false" />
+    <Reference Include="hostdbmgd" HintPath="$(NanoCadRefs)\hostdbmgd.dll" Private="false" />
+  </ItemGroup>
+  <Target Name="CheckNanoCadSdk" BeforeTargets="ResolveAssemblyReferences">
+    <Error Condition="!Exists('$(NanoCadRefs)\hostmgd.dll') Or !Exists('$(NanoCadRefs)\hostdbmgd.dll')"
+           Text="Set NanoCadRefs to the nanoCAD 26 SDK include-x64 directory." />
+  </Target>
+</Project>

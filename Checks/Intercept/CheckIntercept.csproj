@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net6.0-windows</TargetFramework>
+    <PlatformTarget>x64</PlatformTarget>
+    <UseWindowsForms>true</UseWindowsForms>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <InterceptAssembly Condition="'$(InterceptAssembly)' == ''">../../Intercept/bin/Release/net6.0-windows/Intercept.dll</InterceptAssembly>
+  </PropertyGroup>
+  <ItemGroup>
+    <Reference Include="Intercept" HintPath="$(InterceptAssembly)" />
+  </ItemGroup>
+</Project>
