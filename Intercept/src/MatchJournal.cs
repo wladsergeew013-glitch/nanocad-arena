@@ -9,7 +9,8 @@ namespace CadDustLab;
 // file access or serialisation on the nanoCAD editor / WinForms thread.
 internal sealed class MatchJournal : IDisposable
 {
-    private readonly BlockingCollection<object> rows=new(64);
+    // Enough headroom for the accelerated replay test during thread-pool startup.
+    private readonly BlockingCollection<object> rows=new(256);
     private readonly Task writer;
     private volatile bool failed;
     private int skipped;

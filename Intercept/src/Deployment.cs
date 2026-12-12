@@ -73,7 +73,9 @@ public sealed partial class Combat
         {
             if(!Dead)
             {
-                if((cursor-Strongholds.Bay(Side<0)).Length<110){Command('V');return;}
+                if((cursor-Strongholds.Bay(Side<0)).Length<110||
+                    home.Unit!=0&&(pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
+                {Command('V');return;}
                 foreach(var c in grid)if((cursor-c.Point).Length<90){Command('G');return;}
                 Command('2');return;
             }

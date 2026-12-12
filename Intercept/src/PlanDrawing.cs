@@ -106,18 +106,35 @@ public sealed class PlanDrawing
             {
                 int c=Banner.Color(b.East);
                 Square(output,Map(Strongholds.Position(b.East)),7,c);
-                if(b.Unit>0&&(b.East==game.Economy.Home.East||game.Seen(b.Position))){Square(output,Map(b.Position),5,c);Square(output,Map(b.Position),2,0xFFFFFF);}
             }
         }
         foreach (var actor in game.Actors)
             if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&game.Seen(actor.Eye)))
             {
                 var point=Map(actor.Eye);
-                Square(output,point,4.4,0x071624);Square(output,point,3.3,Banner.Color(actor.IsCt));
+                MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
             }
         V position=Map(game.PlayerEye);
+        if(!game.Bomb.Enabled)
+        {
+            void Icon(BaseView b,bool ours)
+            {
+                if(b.Unit==0||!ours&&!game.Seen(b.Position))return;
+                var point=Map(b.Position)+MapIcons.Offset(b,game.Sectors)*.49;
+                bool driving=ours&&game.Drive.Active;
+                MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.PilotId==0,driving);
+                if(driving)position=point;
+            }
+            Icon(game.Economy.Rival,false);
+            Icon(game.Economy.Home,true);
+        }
         V forward=new(Math.Sin(game.PlayerYaw),Math.Cos(game.PlayerYaw),0);
         V right=new(forward.Y,-forward.X,0);
+        if(game.Drive.Active)
+        {
+            output.Add(new(new[]{position+forward*21,position+forward*14+right*4,position+forward*14-right*4},0xFFFFFF));
+            return;
+        }
         output.Add(new(new[] { position+forward*11,position-forward*6+right*6,position-forward*6-right*6 },0xFFFFFF));
     }
 

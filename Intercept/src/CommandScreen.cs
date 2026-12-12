@@ -4,6 +4,7 @@ internal static class CommandScreen
     private const double Scale=.14;
     private const int bg=0x091521,card=0x132637,raised=0x1C3347,hot=0xFF8859,cold=0x5FF3D4,gold=0xFFDA76,ink=0xEFF7FF,soft=0xA7BECF,blue=0x58B7FF;
     internal static V MapPoint(V v)=>new(-370+(v.X-864)*Scale,-18+(v.Y-672)*Scale,0);
+    internal static V VehiclePoint(BaseView b,Sector[] flags)=>MapPoint(b.Position)+MapIcons.Offset(b,flags);
     internal static V WorldPoint(V p)=>new(Math.Clamp(864+(p.X+370)/Scale,-1690,3418),Math.Clamp(672+(p.Y+18)/Scale,-922,2266),64.03);
     internal static bool OnMap(V p)=>Math.Abs(p.X+370)<=363&&Math.Abs(p.Y+18)<=229;
     private static V Node(int i)=>new(-720+501*(i%3),99-183*(i/3),0);
@@ -64,8 +65,6 @@ internal static class CommandScreen
             foreach(var edge in edges)lines.Add(edge with{Points=edge.Points.Select(Transform).ToArray()});
             Recon.Shade(shapes,g.Sight,MapPoint,77);
             void Mark(V v,int color,int r){var p=MapPoint(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
-            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt==h.East)Mark(a.Eye,Banner.Color(a.IsCt),5);
-            foreach(var a in g.Actors)if(a.Fall==0&&a.IsCt!=h.East&&g.Seen(a.Eye))Mark(a.Eye,Banner.Color(a.IsCt),5);
             foreach(var b in new[]{h,g.Economy.Rival})
             {
                 V v=Strongholds.Position(b.East),p=MapPoint(v);
@@ -77,8 +76,7 @@ internal static class CommandScreen
                     Box(port.X-11,port.Y-10,22,20,gold);T(port.X-5,port.Y-6,"V",15,bg);
                     Box(station.X-10,station.Y-3,20,6,0x76FFBD);Box(station.X-3,station.Y-10,6,20,0x76FFBD);
                 }
-                T(p.X+(b.East?-69:24),p.Y-6,b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ"),15);
-                if(b.Unit!=0&&(b.East==h.East||g.Seen(b.Position))){Mark(b.Position,Banner.Color(b.East),8);Mark(b.Position,ink,3);}
+                T(p.X+(b.East?-21:-23),p.Y+(b.East?53:-62),b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ"),15);
             }
             foreach(var s in g.Sectors)
             {
@@ -102,7 +100,35 @@ internal static class CommandScreen
                 Mark(station.Point,tone,10);Mark(station.Point,bg,7);
                 T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"E",15,tone);
             }
-            if(!g.Dead)Mark(g.PlayerEye,ink,7);
+            foreach(var a in g.Actors)
+                if(a.Fall==0&&(a.IsCt==h.East||g.Seen(a.Eye)))
+                    MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Selection==a.Id);
+            string? vehicleInfo=null;
+            void Fleet(BaseView b,bool ours)
+            {
+                if(b.Unit==0||!ours&&!g.Seen(b.Position))return;
+                var p=VehiclePoint(b,g.Sectors);
+                var center=MapPoint(b.Position);
+                if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
+                bool hovered=(front.Pointer-p).Length<=18;
+                MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.PilotId==0,
+                    hovered||ours&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Selection==b.PilotId));
+                if(hovered)
+                {
+                    string pilot=b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
+                    vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot+
+                        (b.Unit==3?L("   /   Высота ","   /   Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
+                }
+            }
+            Fleet(g.Economy.Rival,false);Fleet(h,true);
+            if(!g.Dead&&!g.Drive.Active)
+            {
+                var self=MapPoint(g.PlayerEye);
+                var f=new V(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
+                var r=new V(f.Y,-f.X,0);
+                MapIcons.Infantry(shapes,self,9,ink);
+                shapes.Add(new(new[]{self+f*17,self+f*9+r*5,self+f*9-r*5},ink));
+            }
             if(field.Ping is {} ping){Mark(ping,gold,14);Mark(ping,hot,8);}
             if(field.Rally is {} mark)Mark(mark,gold,9);
             if(g.Support.Factory is {} plant&&(h.East||g.Seen(plant)))Mark(plant,cold,8);
@@ -115,9 +141,22 @@ internal static class CommandScreen
                 var p=MapPoint(field.Cursor);
                 Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
             }
-            Box(-742,248,14,14,hot);T(-719,248,L("ЛЮДИ","HUMANS"),17,hot);
-            Box(-562,248,14,14,cold);T(-539,248,L("МАШИНЫ","MACHINES"),17,cold);
-            T(-353,248,g.Seen(field.Cursor)?L("ОБЗОР ЕСТЬ","IN SIGHT"):L("ТУМАН ВОЙНЫ","FOG OF WAR"),16,soft);
+            Box(-742,248,13,13,hot);T(-720,248,L("Люди","Humans"),16,hot);
+            Box(-641,248,13,13,cold);T(-619,248,L("Машины","Machines"),16,cold);
+            if(vehicleInfo!=null)T(-503,248,vehicleInfo,16,ink);
+            else
+            {
+                MapIcons.Infantry(shapes,new V(-505,255,0),7,ink);
+                T(-488,248,L("Пехота","Infantry"),16,soft);
+                MapIcons.Vehicle(shapes,new V(-385,255,0),11,2,ink);
+                T(-364,248,L("Техника","Ground"),16,soft);
+                MapIcons.Vehicle(shapes,new V(-254,255,0),11,3,ink);
+                T(-233,248,L("Авиация","Air"),16,soft);
+                Box(-127,253,13,4,gold);
+                T(-106,248,L("Без пилота","Empty"),16,soft);
+            }
+            if(!field.Direct&&field.Build==0&&!g.Seen(field.Cursor)&&OnMap(front.Pointer)&&vehicleInfo==null)
+                T(-740,217,L("Туман войны","No vision"),15,soft);
             Box(-746,-290,485,39,g.Automatic?0x224448:raised);
             T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
             T(-555,-276,g.Expense.Length>0?g.Expense:L("Фонд и исследования","Funds and research"),15,soft);
@@ -192,8 +231,10 @@ internal static class CommandScreen
                     if(field.Selection==unit.Id)T(-742,214,unit.Gear+"   /   LV "+unit.Rank+"   /   "+unit.Budget+" XP",17,gold);
                     if(unit.Alive||unit.Pilot)
                     {
-                        if(field.Selection==unit.Id){Mark(unit.Eye,gold,9);Mark(unit.Target,gold,8);Mark(unit.Target,bg,4);}
-                        T(MapPoint(unit.Eye).X+5,MapPoint(unit.Eye).Y+6,number.ToString(),14);
+                        if(field.Selection==unit.Id&&(unit.Target-unit.Eye).Length>140)
+                        {Mark(unit.Target,gold,8);Mark(unit.Target,bg,4);}
+                        V badge=unit.Pilot?VehiclePoint(h,g.Sectors):MapPoint(unit.Eye);
+                        T(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),number.ToString(),14);
                     }
                 }
                 for(int n=0;n<3;n++)Box(82+n*224,-270,217,60,n==0?0x37536B:raised);

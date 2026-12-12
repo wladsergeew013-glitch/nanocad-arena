@@ -58,6 +58,9 @@ public sealed partial class Combat
     {
         if(CommandScreen.OnMap(pointer))
         {
+            if(home.Unit!=0&&home.Driver is {} pilot&&
+                (pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
+            {selection=pilot.Id;return;}
             var unit=Squad().Where(b=>b.Alive).OrderBy(b=>(b.Eye-cursor).Length).FirstOrDefault();
             if(unit!=null&&(unit.Eye-cursor).Length<76)selection=unit.Id;
             else DispatchKey('E');

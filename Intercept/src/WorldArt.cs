@@ -309,6 +309,27 @@ internal static partial class WorldArt
         }
         V x=new(1,0,0),y=new(0,1,0);
         foreach(var part in Cover(g,eye))yield return part;
+        for(int i=0;i<g.Grid.Length;i++)
+        {
+            var c=g.Grid[i];
+            if(c.Tier>0||(c.Point-eye).Length>900||Outside(c.Point,85))continue;
+            var floor=c.Point-Z*64;
+            var pad=new Mesh(eye,-5680-i);
+            pad.Round(floor+Z*.4,floor+Z*2,x,42,42,0xF5BA4A,.96);
+            pad.Round(floor+Z*2,floor+Z*3,x,37,37,0x314251,.98);
+            foreach(var part in pad.Sorted())yield return part;
+            var p=c.Point-Z*(6+1.5*Math.Sin(g.Time*2.7));
+            V At(double dx,double dy)=>p+right*dx+Z*dy;
+            Patch Emblem(double r,int tone)=>new(new[]{At(0,r),At(.85*r,.5*r),At(.85*r,-.5*r),
+                At(0,-r),At(-.85*r,-.5*r),At(-.85*r,.5*r)},tone,FaceId:-5680-i);
+            Patch Bar(double a,double b,double w,double h)=>new(new[]{At(a,b),At(a+w,b),At(a+w,b+h),At(a,b+h)},0xFFDC76,FaceId:-5680-i);
+            yield return Emblem(10,0xFBD061);
+            yield return Emblem(9,0x0B1927);
+            yield return Bar(-3.2,-4.7,1.35,9.4);
+            yield return Bar(-2,3.35,5.3,1.35);
+            yield return Bar(-2,-.68,4.2,1.36);
+            yield return Bar(-2,-4.7,5.3,1.35);
+        }
         foreach(var s in g.Sectors)
         {
             if(Outside(s.Center,229))continue;

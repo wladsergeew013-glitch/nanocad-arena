@@ -1,0 +1,71 @@
+namespace CadDustLab;
+
+// Icons stay upright at both scales. Small notches use cutouts in the same
+// colour as the background, so they also survive the CAD polygon batching.
+internal static class MapIcons
+{
+    private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
+    private static readonly V[] Circle=Enumerable.Range(0,12)
+        .Select(i=>new V(Math.Cos(Math.PI*i/6),Math.Sin(Math.PI*i/6),0)).ToArray();
+    private static void Disc(List<ScreenPolygon> list,V p,double r,int color)
+    {
+        var rim=new V[Circle.Length];
+        for(int i=0;i<rim.Length;i++)rim[i]=p+Circle[i]*r;
+        list.Add(new(rim,color));
+    }
+    internal static void Infantry(List<ScreenPolygon> list,V p,double r,int color,bool selected=false)
+    {
+        if(selected)Disc(list,p,r+4,Gold);
+        Disc(list,p,r+1.6,Ink);Disc(list,p,r,color);
+        if(r>=6)
+        {
+            Disc(list,p+new V(0,r*.26,0),r*.33,Ink);
+            PortHud.Box(list,p.X-r*.56,p.Y-r*.54,r*1.12,r*.37,Ink);
+        }
+    }
+    internal static void Vehicle(List<ScreenPolygon> list,V p,double size,int type,int color,bool empty=false,bool selected=false)
+    {
+        double k=size*.1;
+        V Pos(double x,double y)=>p+new V(x*k,y*k,0);
+        void Rect(double x,double y,double w,double h,int c)
+            =>PortHud.Box(list,p.X+x*k,p.Y+y*k,w*k,h*k,c);
+        if(selected)Disc(list,p,size+4,White);
+        Disc(list,p,size+1.65,Ink);
+        if(type==3)
+        {
+            // Swept wing, tail and cockpit.
+            list.Add(new(new[]{Pos(-2,4),Pos(-10,-2),Pos(-10,-5),Pos(0,-2),Pos(10,-5),Pos(10,-2),Pos(2,4)},color));
+            list.Add(new(new[]{Pos(0,10),Pos(2.5,5),Pos(1,-5),Pos(5,-9),Pos(-5,-9),Pos(-1,-5),Pos(-2.5,5)},color));
+            Rect(-.95,1,1.9,4,Ink);
+        }
+        else if(type==2)
+        {
+            Rect(-8,-6,3.8,12,color);Rect(4.2,-6,3.8,12,color);
+            Rect(-3,-8,6,13,color);Rect(-1.3,4,2.6,6,color);
+            Rect(-1.65,-4,3.3,4,Ink);
+        }
+        else
+        {
+            Rect(-4,-7,8,14,color);Rect(-3,1,6,2.5,Ink);
+            for(int n=-1;n<=1;n+=2)
+            {
+                Rect(n*6.4-1.6,-6.5,3.2,5,color);
+                Rect(n*6.4-1.6,1.5,3.2,5,color);
+            }
+        }
+        if(empty)
+        {
+            Rect(2,-11,11,6,Ink);Rect(3,-9.6,9,3.2,Gold);
+        }
+    }
+
+    // Give the door and the flag their own hit areas when a unit is parked on top.
+    internal static V Offset(BaseView v,Sector[] flags)
+    {
+        int side=v.East?-1:1;
+        if((v.Position-Strongholds.Bay(v.East)).Length<166)return new(side*31,0,0);
+        foreach(var f in flags)if((v.Position-f.Center).Length<194)
+            return new(v.Position.X>=f.Center.X?33:-33,0,0);
+        return default;
+    }
+}

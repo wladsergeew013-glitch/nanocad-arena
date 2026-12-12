@@ -17,6 +17,13 @@ internal static class OperationChecks
         Keys('M');
         Check(State().Field.Open,"M opens command");
         save?.Invoke("command",Current());
+        // The apron icon is displaced from the V door. Both are tappable.
+        V marker=new V(-370+(Strongholds.Bay(false).X-864)*.14+31,-18+(Strongholds.Bay(false).Y-672)*.14,0);
+        V delta=marker-State().Front.Pointer;
+        g.Advance(p,new GameInput(Dx:delta.X,Dy:-delta.Y,Fire:true){PointerScale=1},.025);
+        Check(State().Field.Garage,"open from parked icon");
+        Keys('M');
+        Check(State().Field.Open&&!State().Field.Garage,"back to map");
         Keys('T','M');
         Wait(530);
         var state=State();
@@ -58,6 +65,13 @@ internal static class OperationChecks
                 for(int i=0;i<840&&State().Economy.Home.Travel<260;i++)Keys();
                 var outpost=State().Economy.Home;
                 Check(outpost.PilotId>0&&outpost.Travel>=260,"HQ assigns allied driver "+outpost);
+                Keys('M','R');
+                var pos=State().Economy.Home.Position;
+                var cursor=new V(-370+(pos.X-864)*.14,-18+(pos.Y-672)*.14,0)-State().Front.Pointer;
+                g.Advance(p,new GameInput(Dx:cursor.X,Dy:-cursor.Y,Fire:true){PointerScale=1},.025);
+                Check(State().Field.Selection==outpost.PilotId,"select the driver on the map");
+                save?.Invoke("pilot-order",Current());
+                Keys('M','M');
             }
             Keys('M','V','8');
             var order=State();
@@ -132,6 +146,24 @@ internal static class OperationChecks
         var human=new ActorView(1,center+new V(167,0,0),false,0,0,false){Kit="galil",Heading=3};
         var fleet=empty.Economy;
         var tank=fleet.Home with{Unit=2,Position=center,Hull=245,Course=.18,Module=2};
+        var sample=empty with{
+            Sight=new[]{new Recon(center,1080),new Recon(Strongholds.Bay(false),640)},
+            Actors=Enumerable.Range(0,8).Select(i=>human with{Id=i+1,IsCt=i>4,
+                Eye=new V(90+i*204,595+335*Math.Sin(i*2.5),64)}).ToArray(),
+            PlayerEye=center+new V(-115,595,0),
+            Economy=fleet with{Home=tank with{Position=center+new V(-540,-397,0),PilotId=9},
+                Rival=fleet.Rival with{Unit=3,Position=center+new V(622,610,90),PilotId=11}}};
+        var overview=sample with{Field=sample.Field with{Open=true},Front=sample.Front with{Pointer=new V(-644,34,0)}};
+        var icons=scene.Render(g.Time,p.Camera,overview);
+        save("map-icons",icons);
+        save("radar-icons",scene.Render(g.Time,p.Camera,sample));
+        var spot=sample.Economy.Rival.Position;
+        var over=overview with{Front=overview.Front with{Pointer=new V(-370+(spot.X-864)*.14,-18+(spot.Y-672)*.14,0)}};
+        var info=scene.Render(g.Time,p.Camera,over);
+        Check(info.Labels.Any(l=>l.Text.Contains("СВОД")&&l.Text.Contains("HP")),"visible aircraft details");
+        save("map-flight",info);
+        var fog=scene.Render(g.Time,p.Camera,over with{Sight=Array.Empty<Recon>()});
+        Check(!fog.Labels.Any(l=>l.Text.Contains("СВОД")),"no aircraft leak through fog");
         var view=empty with{Economy=fleet with{Home=tank},Actors=new[]{human}};
         save("scale",Capture(view,center+new V(19,0,-12),new V(0,-272,44)));
         foreach(double age in new[]{.38,4.0})

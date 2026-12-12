@@ -22,7 +22,7 @@ button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);
 <div class="v"><small>Кадры &gt; 33 мс</small><b id="late">—</b></div></header>
 <div class="layout"><article>
 <div class="bar"><div id="west" class="score"></div><div id="east" class="score"></div></div>
-<canvas id="map" width="1350" height="850"></canvas><div class="bar small"><span>● Боец　▰ Техника　◇ Энергия　＋ Место гибели</span><span id="state"></span></div>
+<canvas id="map" width="1350" height="850"></canvas><div class="bar small"><span>● Пехота　▥ Техника　✈ Авиация　◇ Энергия　＋ Место гибели</span><span id="state"></span></div>
 </article><aside><h2>НАБЛЮДЕНИЕ</h2><select id="subject"></select><div id="person"></div><h2 id="logtitle">СОБЫТИЯ</h2><div id="feed"></div></aside></div>
 <section class="controls"><canvas id="seek" width="1440" height="52"></canvas><div class="bar">
 <button id="play">▶ Смотреть</button><button id="prev" title="Предыдущий кадр">‹</button><button id="next" title="Следующий кадр">›</button>
@@ -81,6 +81,24 @@ function toggle(){if(playing){jump(pos);return}if(pos>=frames.length-1)pos=0;pla
 function step(now){if(!playing)return;elapsed+=(now-stamp)*Number(q('speed').value);stamp=now;let n=pos;while(n+1<frames.length&&frames[n+1].t<=elapsed)n++;if(n!=pos){pos=n;draw()}if(n==frames.length-1)jump(n);else requestAnimationFrame(step)}
 function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
 function text(x,y,s,color,size=17){c.font='bold '+size+'px Segoe UI';c.fillStyle=color;c.textAlign='center';c.fillText(s,x,y)}
+function vehicle(x,y,type,color,pilot){
+ c.save();c.translate(x,y);
+ circle(0,0,20,'#04101e');c.fillStyle=color;
+ if(type===3){
+  c.beginPath();for(const [u,v] of [[0,-18],[4,-9],[4,-6],[17,3],[17,8],[4,4],[3,9],[8,15],[-8,15],[-3,9],[-4,4],[-17,8],[-17,3],[-4,-6],[-4,-9]])c.lineTo(u,v);
+  c.fill();c.fillStyle='#061522';c.fillRect(-1.5,-8,3,7);
+ }else if(type===2){
+  c.fillRect(-14,-10,6,20);c.fillRect(8,-10,6,20);c.fillRect(-5,-8,10,21);c.fillRect(-2,-17,4,10);
+  c.fillStyle='#061522';c.fillRect(-3,-2,6,8);
+ }else{
+  c.fillRect(-7,-12,14,24);
+  for(const s of [-1,1])for(const t of [-1,1])c.fillRect(s*11-2.5,t*7-4,5,8);
+  c.fillStyle='#061522';c.fillRect(-5,-6,10,4);
+ }
+ if(!pilot){c.fillStyle=gold;c.fillRect(6,12,16,5)}
+ if(pilot===selected&&pilot){c.beginPath();c.arc(0,0,22,0,Math.PI*2);c.strokeStyle=gold;c.lineWidth=3;c.stroke()}
+ c.restore();
+}
 function draw(){
  const f=frames[pos],each=all(f);q('scrub').value=pos;q('clock').value=duration(f.t)+' / '+duration(frames.at(-1).t);
  q('play').textContent=playing?'Ⅱ Пауза':'▶ Смотреть';q('rate').textContent=f.fps||'—';q('peak').textContent=f.slow?f.slow+' мс':'—';
@@ -92,7 +110,8 @@ function draw(){
  f.units.forEach((u,k)=>{
   let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);el.innerHTML='<b>'+teams[k]+'　'+squad.filter(a=>a[5]>0||a[9]==6).length+'/'+squad.length+'</b>';
   el.append(document.createTextNode(world.port?u[6]+' HP　'+f.funds[k]+' ВЛ　'+u[10]+' Э':squad.reduce((n,a)=>n+a[6],0)+' устранений'));
-  if(!u[0])return;let x=X(u[1]),y=Y(u[2]);c.fillStyle=tone(side);c.fillRect(x-19,y-11,38,22);text(x,y+5,u[5]==0?'—':u[5]<0?'Я':u[5],'#09131e');text(x,y-20,models[k][u[0]],tone(side));
+  if(!u[0])return;let x=X(u[1]),y=Y(u[2]);vehicle(x,y,u[0],tone(side),u[5]);
+  text(x,y-26,models[k][u[0]]+(u[5]>0?' #'+u[5]:u[5]<0?' · Я':' · пусто'),tone(side));
  });
  let a=each.find(a=>a[0]==selected);q('person').textContent='Ещё не в отряде';
  if(a){
@@ -107,9 +126,9 @@ function draw(){
   q('person').innerHTML='<b>'+action+(a[14]>=0?' · '+'ABCD'[a[14]]:'')+'</b><br>'+a[5]+' HP　'+a[8]+(world.port?' XP':' КР')+'<br>Устранения '+a[6]+'　Гибели '+a[7]+'<br>Высота '+a[4]+'　Цель '+(a[12]===-1?'Игрок':a[12]?'#'+a[12]:'—');
  }
  for(const a of each){
-  const x=X(a[2]),y=Y(a[3]);if(a[0]==selected){circle(x,y,17,gold);circle(x,y,14,'#071522')}
+  const x=X(a[2]),y=Y(a[3]);if(a[0]==selected&&a[9]!=6){circle(x,y,17,gold);circle(x,y,14,'#071522')}
   if(a[9]==6)continue;if(!a[5]){text(x,y+6,'+',dim);continue}
-  circle(x,y,11,'#08101a');circle(x,y,8,tone(a[1]));if(a[0]===0)circle(x,y,4,'white');else text(x,y-13,a[0],ink,14)
+  circle(x,y,12,'#08101a');circle(x,y,9,tone(a[1]));circle(x,y-3,3,'#08101a');c.fillStyle='#08101a';c.fillRect(x-5,y+2,10,3);if(a[0]===0)circle(x,y,4,'white');else text(x,y-13,a[0],ink,14)
  }
  g.fillStyle='#0c1928';g.fillRect(0,0,1440,52);let w=1440/frames.length;
  frames.forEach((r,i)=>{g.fillStyle=r.late?'#ff7858':r.fps?'#55c8b7':'#394f61';let h=Math.min(50,r.slow||3);g.fillRect(i*w,52-h,Math.max(1,w),h)});
