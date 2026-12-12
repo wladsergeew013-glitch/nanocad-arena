@@ -93,7 +93,7 @@ public sealed partial class Combat
         foreach(var bot in Bots)
         {
             bot.Wallet=bot.Rank=bot.Template=0;bot.Pilot=false;
-            bot.Taken=false;bot.Fragment=false;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;bot.WeaponId=Demolition?SquadKits[(bot.Id-1)%SquadKits.Length]:KitFor(bot,0);
             AssignTask(bot);
@@ -103,7 +103,13 @@ public sealed partial class Combat
         if(Demolition)Show("A / B   Удерживайте E в зоне", "A / B   Hold E inside a site");
         else Show("C   Штаб    /    C + 5   Технологии    /    6-9   Набор","C   Command   /   C + 5   Research   /   6-9   Tools");
     }
-    public void HurtPlayer(int damage,Player player,V? from=null,DamageType kind=DamageType.Standard)
+    private EndEffect playerEnd;
+    private static EndEffect FinishEffect(string? shape)=>shape switch
+    {
+        "vapor"=>EndEffect.Mist, "acid"=>EndEffect.Acid, "flare"=>EndEffect.Heat, _=>EndEffect.None
+    };
+    public void HurtPlayer(int damage,Player player,V? from=null,DamageType kind=DamageType.Standard,
+        EndEffect ending=EndEffect.None)
     {
         if(Dead)return;
         if(damage<=0)return;
@@ -120,6 +126,7 @@ public sealed partial class Combat
         double factor=Demolition?(Armor>0?.5:1):Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
         int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
+        playerEnd=ending;
         deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         if(Demolition||!Rounds)foreach(string id in new[]{primary,secondary})if(id.Length>0)DropOwned(id,player.Eye,player.Yaw,0);
         Weapon=Catalog.First(w=>w.Id=="knife");DeathScene.Begin(scene,player,PlayerTeam);Observer.Begin(player.Camera,Bots);

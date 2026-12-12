@@ -12,6 +12,8 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
 {public double Heading {get;init;}public double Speed {get;init;}public bool Fragment {get;init;}
  public string Kit {get;init;}="ak47";
  public EndEffect End {get;init;}
+ public double FallAge {get;init;}
+ public int Variant {get;init;}
  public int Suit {get;init;}
  internal WeaponSpec Model=>Combat.Kits[Kit];
 }
@@ -452,9 +454,10 @@ public sealed partial class Combat
         bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true){Spark=bot.IsCt&&!Demolition});
         if(player)Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
-        bot.DeadAt=Time;bot.Deaths++;bot.Fragment=item=="PULSE"||damage>65||(bot.Id+bot.Deaths)%3==0;
-        bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:player?Weapon.Shape switch{
-            "vapor"=>EndEffect.Mist,"acid"=>EndEffect.Acid,"flare"=>EndEffect.Heat,_=>EndEffect.None}:EndEffect.None;
+        bot.DeadAt=Time;bot.Deaths++;
+        var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
+        bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
+        bot.Fragment=bot.End==EndEffect.Burst||bot.End==EndEffect.None&&damage>65;
         AddDrop(bot.WeaponId,bot.Eye,bot.Heading,bot.Magazine,bot.ReserveAmmo,0);
         bot.DroppedPackage=nextDrop;
         if(player)
@@ -554,7 +557,7 @@ public sealed partial class Combat
                         if(other is not null){bool alive=other.Alive;Damage(other,power,false,other.Eye-new V(0,0,20),bot);if(alive&&!other.Alive){bot.Kills++;PayBot(bot,280);}}
                         else
                         {
-                            bool alive=!Dead;HurtPlayer(power,player,bot.Eye,Balance.Impact(Kits[bot.WeaponId]));
+                            bool alive=!Dead;HurtPlayer(power,player,bot.Eye,Balance.Impact(Kits[bot.WeaponId]),FinishEffect(Kits[bot.WeaponId].Shape));
                             if(alive&&Dead){bot.Kills++;PayBot(bot,280);Record(bot.Id,0,bot.IsCt,Kits[bot.WeaponId].Name);}
                         }
                     }
@@ -639,8 +642,19 @@ public sealed partial class Combat
     }
     private IEnumerable<ActorView> ActorViews()
     {
-        foreach(var b in Bots)if(!b.Taken&&!b.Pilot)yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,b.Alive?0:Compat.Clamp((Time-b.DeadAt)/.55,0,1),b.Alive&&b.HitUntil>Time){Heading=b.Heading,Speed=b.Speed,Fragment=b.Fragment,Kit=b.WeaponId,End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:(int)BotArmor(b)};
-        if(Dead&&DeathScene.HasBody)yield return DeathScene.Body;
+        foreach(var b in Bots)
+        {
+            if(b.Taken||b.Pilot)continue;
+            double age=b.Alive?0:Math.Max(.001,Time-b.DeadAt);
+            yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
+            {
+                Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=b.WeaponId,
+                End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:(int)BotArmor(b),
+                FallAge=age,Variant=b.Deaths%4
+            };
+        }
+        if(Dead&&DeathScene.HasBody)yield return DeathScene.Body with
+        {FallAge=DeathScene.Elapsed,Variant=Deaths%4,End=playerEnd,Fragment=playerEnd==EndEffect.Burst, Suit=suit};
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/ReloadTime:0,Math.Max(0,1-(Time-lastShot)/.13),Time-lastShot<.075,Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped,Time<noticeUntil?notice.In(Language):"",Array.Empty<string>())
     {

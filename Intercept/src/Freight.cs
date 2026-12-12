@@ -1,0 +1,219 @@
+namespace CadDustLab;
+
+// Vector texture atlas. Build artwork in a tangent frame once per rectangular
+// face. At draw time only project convex fills that are large enough to see.
+internal static class Freight
+{
+    internal readonly record struct Layer(V[] Points,int Color,double Range);
+    internal static Layer[] Bake(V[] points,V normal,string material,bool demolition,int id)
+    {
+        if(points.Length!=4||normal.Z<-.1||
+            material is not ("crate" or "cargo" or "slate" or "frost" or "hangar" or "signal" or "tower"))
+            return Array.Empty<Layer>();
+        bool lid=normal.Z>.9;
+        V u=lid?new V(1,0,0):new V(0,0,1).Cross(normal).Unit;
+        V v=normal.Cross(u).Unit;
+        double l=points.Min(p=>p.Dot(u)),b=points.Min(p=>p.Dot(v));
+        double w=points.Max(p=>p.Dot(u))-l,h=points.Max(p=>p.Dot(v))-b;
+        double scale=Math.Min(w,h);
+        if(scale<32||points.Any(p=>Math.Min(Math.Abs(p.Dot(u)-l),Math.Abs(p.Dot(u)-l-w))>.01||
+            Math.Min(Math.Abs(p.Dot(v)-b),Math.Abs(p.Dot(v)-b-h))>.01))return Array.Empty<Layer>();
+        var origin=u*l+v*b+normal*points[0].Dot(normal);
+        bool crate=material=="crate";
+        bool container=material is "cargo" or "frost";
+        if(!crate&&!container&&lid)return Array.Empty<Layer>();
+        int enamel=material switch
+        {
+            "crate"=>0xEAA343,"cargo"=>0xCE5035,"frost"=>0x258488,
+            "slate"=>0x5D7180,"hangar"=>0x43586B,"signal"=>0x384E60,_=>0x41586B
+        };
+        int shade=0x172734, rail=0x354858, rim=0x76909A, stripe=0xE5E9D7;
+        int ink=0x15222B, warning=0xFFBD54;
+        double exposure=lid?1.13:normal.X>.5?.79:normal.Y<-.5?.91:1;
+        int Tint(int c,double amount)
+        {
+            int Ch(int v)=>Math.Min(255,(int)((v&255)*amount));
+            return Ch(c>>16)<<16|Ch(c>>8)<<8|Ch(c);
+        }
+        var result=new List<Layer>(72);
+        double range=scale*23;
+        V UV(double x,double y)=>origin+u*(x*w*.01)+v*(y*h*.01);
+        void Paint(int color,params (double x,double y)[] pts)=>
+            result.Add(new(pts.Select(q=>UV(q.x,q.y)).ToArray(),Tint(color,exposure),range));
+        void Box(double x,double y,double dx,double dy,int color)=>
+            Paint(color,(x,y),(x+dx,y),(x+dx,y+dy),(x,y+dy));
+        void Cut(double x,double y,double dx,double dy,double r,int c)=>
+            Paint(c,(x+r,y),(x+dx-r,y),(x+dx,y+r),(x+dx,y+dy-r),
+                (x+dx-r,y+dy),(x+r,y+dy),(x,y+dy-r),(x,y+r));
+        int low=Tint(enamel,.66),high=Tint(enamel,1.31);
+        Box(0,0,100,100,shade);
+        if(lid)
+        {
+            Cut(3,3,94,94,8,low);
+            Cut(6,6,88,88,8,enamel);
+            range=scale*11;
+            for(int i=0;i<6;i++)
+            {
+                double x=12+13*i;
+                Cut(x,12,10,76,2,low);
+                Box(x+1,13,1.4,74,high);
+            }
+            Box(4,23,92,6,rail);Box(4,71,92,6,rail);
+            if(crate)
+            {
+                Cut(31,35,38,30,3,ink);
+                for(int s=0;s<2;s++)
+                {
+                    double y=40+9*s;
+                    Paint(stripe,(38,y),(50,y+6),(50,y+11),(38,y+5));
+                    Paint(stripe,(50,y+6),(62,y),(62,y+5),(50,y+11));
+                }
+            }
+            return result.ToArray();
+        }
+        if(crate)
+        {
+            // Bright expedition cases with a recessed X and diagonal corner locks.
+            Cut(2,2,96,96,6,rail);
+            Cut(5,5,90,90,5,enamel);
+            Cut(13,16,74,66,8,low);
+            range=scale*16;
+            Cut(16,19,68,60,6,Tint(enamel,.86));
+            Box(22,19,56,1.5,high);
+            for(int i=0;i<2;i++)
+            {
+                double X(double a)=>i==0?a:100-a;
+                Paint(low,(X(12),25),(X(20),15),(X(88),72),(X(81),82));
+                Paint(enamel,(X(12),27),(X(20),18),(X(88),74),(X(81),82));
+                Paint(high,(X(12),27),(X(81),82),(X(83),80),(X(13),25));
+            }
+            Box(3,85,94,3,ink);
+            Box(7,89,86,1.5,high);
+            Cut(34,36,32,28,5,shade);
+            Cut(36,38,28,24,4,rail);
+            Paint(stripe,(40,48),(50,56),(50,61),(40,54));
+            Paint(stripe,(50,56),(60,48),(60,54),(50,61));
+            Box(41,42,18,3,stripe);
+            range=scale*8;
+            for(int i=0;i<2;i++)
+            {
+                int x=i==0?7:83;
+                Box(x,6,10,88,shade);
+                Box(x+1,8,7.5,84,rail);
+                Box(x+1,11,1.4,77,rim);
+                Cut(x-1,73,12,17,2,ink);
+                Box(x+1,76,8,10,rim);
+                Box(x+1,82,8,4,stripe);
+                Box(x+2,74,6,4,shade);
+            }
+            range=scale*4.9;
+            Box(57,21,21,10,stripe);
+            for(int i=0;i<7;i++)Box(59+i*2.35,24,i%3==0?1.6:.8,5,shade);
+            for(int j=0;j<5;j++)
+            {
+                int x=28+j*8;
+                Paint(ink,(x,6),(x+4,6),(x+8,12),(x+4,12));
+            }
+        }
+        else if(container)
+        {
+            // Ribbed weatherproof containers. The two door leaves have
+            // different hardware and a high-contrast port stencil.
+            Box(3,5,94,90,enamel);
+            Box(4,7,92,4,low);Box(4,90,92,2.1,high);
+            bool doors=Math.Abs(normal.X)>.5;
+            if(doors)Box(49,4,2,91,shade);
+            range=scale*15;
+            int grooves=Math.Clamp((int)(w/15),5,12);
+            for(int i=0;i<grooves;i++)
+            {
+                double x=7+(i+.24)*86/grooves;
+                if(doors&&Math.Abs(x-50)<4)continue;
+                double dx=35d/grooves;
+                Paint(low,(x,14),(x+dx,17),(x+dx,85),(x,88));
+                Box(x+dx,16,.91,70,high);
+            }
+            Box(0,72,100,4,stripe);
+            if(doors)Box(48.9,7,2.2,86,ink);
+            range=scale*10;
+            Cut(9,43,26,24,2,low);
+            Box(12,60,18,1,stripe);
+            // 17 / the shard emblem of the foundry.
+            if(!demolition)
+            {
+                Box(15,46,3,12,stripe);
+                Paint(stripe,(12,55),(16,58),(16,55),(12,52));
+                Box(21,55,10,3,stripe);
+                Paint(stripe,(28,55),(31,55),(25,46),(22,46));
+            }
+            else
+            {
+                Paint(stripe,(12,46),(19,58),(22,58),(15,46));
+                Paint(stripe,(18,46),(25,58),(30,58),(23,46));
+            }
+            if(!doors)
+            {
+                Paint(stripe,(33,16),(40,16),(65,66),(58,66));
+                Paint(stripe,(45,16),(48,16),(73,66),(70,66));
+                Paint(low,(32,16),(33,16),(58,66),(57,66));
+                for(int i=0;i<5;i++)Box(72+i*3,84,1.8,3,i==0?warning:rim);
+            }
+            else for(int j=0;j<2;j++)
+            {
+                int x=j==0?39:58;
+                Box(x-1,6,3,87,shade);
+                Box(x,6,.83,87,rim);
+                for(int k=0;k<3;k++)Box(x-2,18+30*k,5,2.5,rim);
+                Box(x-2,31,5,5,ink);
+                Box(x-(j==0?11:0),32,12,2,warning);
+            }
+            range=scale*5;
+            Box(77,20,13,10,stripe);Box(78,26,11,2,rail);
+            for(int k=0;k<4;k++)Box(79+k*2.3,21,1,3,shade);
+            Paint(warning,(77,57),(83,68),(89,57));
+            Box(82.4,60,1.3,4,ink);
+        }
+        else
+        {
+            // Structural cover keeps a quieter centre for objective lettering.
+            Box(1.7,2,96.6,96,enamel);
+            Box(2,2,96,11,low);
+            Box(2,91,96,5,Tint(enamel,1.12));
+            range=scale*10;
+            int panels=Math.Clamp((int)(w/76),2,7);
+            for(int i=1;i<panels;i++)
+            {
+                double x=i*100d/panels;
+                Box(x-.65,4,.65,93,shade);Box(x,4,.51,93,high);
+            }
+            Box(2,86,96,1.5,low);
+            Box(6,89,13,1.8,material=="signal"?0x77E0CD:warning);
+            Box(3,12,94,.85,rim);
+            range=scale*5;
+            for(int i=0;i<2;i++)
+            {
+                int x=i==0?6:83;
+                Box(x,17,11,13,shade);
+                for(int s=0;s<4;s++)Box(x+1,19+s*2.7,9,1,rail);
+            }
+            return result.ToArray();
+        }
+        range=scale*8;
+        for(int i=0;i<4;i++)
+        {
+            double x=(i&1)==0?1:89,y=i<2?1:89;
+            Cut(x,y,10,10,2,rail);
+            Box(x+2,y+7,6,1.35,rim);
+            Box(x+3,y+3,4,3,ink);
+        }
+        // Fixed chips on the exposed edges. Never regenerated during play.
+        range=scale*3.8;
+        for(int j=0;j<12;j++)
+        {
+            double x=14+(j*43+id*13)%70, y=j%2==0?94:5;
+            double size=(1+j%4)*1.12;
+            Paint(j%3==0?stripe:low,(x,y),(x+size,y-.4),(x+size*.7,y-1.6),(x+.3,y-.8));
+        }
+        return result.ToArray();
+    }
+}

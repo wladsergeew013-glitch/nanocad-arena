@@ -81,13 +81,8 @@ internal static partial class WorldArt
         double h=actor.Heading;
         V f=new(Math.Sin(h),Math.Cos(h),0),r=new(f.Y,-f.X,0);
         V foot=actor.Eye-Z*64;
-        double t=actor.Fall,t2=t*t*(3-2*t);
-        int sign=actor.Id%2==0?1:-1;
-        V down=(f*(actor.Id%3==0?-1:1)+r*(sign*.48)).Unit;
-        V side=new(down.Y,-down.X,0);
         double phase=actor.WalkPhase*Math.Tau;
         double stride=actor.Speed<8?0:Math.Sin(phase);
-        V Pose(V start,V end)=>foot+start*(1-t2)+end*t2-Z*(5*Math.Sin(t*Math.PI));
         bool machine=actor.IsCt&&!demolition,detail=(eye-foot).Length<330;
         int shell=actor.Hit?0xFFCE94:machine?0x149D99:0xC95A3C;
         int glow=machine?0x86FFE0:0xFFAC64,cloth=machine?0x374C61:0x425976,matte=0x1D2838;
@@ -100,12 +95,11 @@ internal static partial class WorldArt
         double bob=Math.Abs(stride)*2;
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
-        V hip=Pose(Z*(34-bob)-f*1.1,Z*7);
-        V chest=Pose(Z*(53-bob)+f*(machine?3:2),down*18+Z*8);
-        V neck=Pose(Z*(58.5-bob)+f*(machine?4:3.3),down*23+Z*8);
-        V head=Pose(Z*(69.5-bob)+f*(machine?5:4.7),down*35+Z*7+side*sign*3);
-        V ax=(r*(1-t2)+side*t2).Unit;
-        V face=(f*(1-t2)+Z*t2).Unit;
+        V hip=foot+Z*(34-bob)-f*1.1;
+        V chest=foot+Z*(53-bob)+f*(machine?3:2);
+        V neck=foot+Z*(58.5-bob)+f*(machine?4:3.3);
+        V head=foot+Z*(69.5-bob)+f*(machine?5:4.7);
+        V ax=r,face=f;
         V up=(head-neck).Unit;
         V spine=chest-hip;
         mesh.Round(hip-spine*.16,hip+spine*.22,ax,6.6,4.7,cloth,1.08);
@@ -116,13 +110,7 @@ internal static partial class WorldArt
         // Jaw, temple and crown use different tapers. The visor wraps around
         // the eye line and leaves the lower mask and brow visible in profile.
         int mask=machine?0x152637:0x263344;
-        // Detached plates follow a rotating parabolic arc while the torso falls.
         var collar=neck;
-        if(t>0&&actor.End is EndEffect.Helmet or EndEffect.Burst)
-        {
-            var displacement=side*(sign*t*39)+down*(12*t)+Z*(Math.Sin(t*Math.PI)*29);
-            neck+=displacement;head+=displacement;
-        }
         V brow=neck+up*7;
         mesh.Round(neck+face*.7,brow,ax,3.15,3.95,mask,1.43,detail);
         mesh.Round(brow,head,ax,4.7,5.3,mask,.72,detail);
@@ -182,8 +170,8 @@ internal static partial class WorldArt
         for(int s=-1;s<=1;s+=2)
         {
             double lift=Math.Max(0,s*Math.Cos(phase))*Math.Min(1,actor.Speed/85)*6;
-            V knee=Pose(r*s*4.7+Z*(18+lift)+f*(3.4+stride*7*s+1.9*s),down*(-13)+side*s*(9+sign*s*4)+Z*(s==sign?12:5));
-            V ankle=Pose(r*s*5.7+Z*(4.4+lift)+f*(stride*12*s-1+3*s),down*(-26+sign*s*5)+side*s*12+Z*4);
+            V knee=foot+r*s*4.7+Z*(18+lift)+f*(3.4+stride*7*s+1.9*s);
+            V ankle=foot+r*s*5.7+Z*(4.4+lift)+f*(stride*12*s-1+3*s);
             var thigh=hip+ax*s*3.8;
             mesh.Round(thigh,knee+(knee-thigh)*.08,ax,4.55,5,cloth,.75);
             mesh.Round(knee+(knee-ankle)*.08,ankle,ax,3.55,3.82,cloth,.68);
@@ -191,8 +179,8 @@ internal static partial class WorldArt
             mesh.Round(ankle-f*2.7-Z,ankle+f*7-Z*1.4,ax,3.05,2.9,matte,.84);
             if(detail)mesh.Round(knee-Z*3+face*2.6,knee+Z*3+face*2.6,ax,2.6,1.8,0x39495D,1.15);
             V shoulder=chest+ax*s*(marine?12:machine?11:9.2);
-            V elbow=Pose(r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob,down*10+side*s*(22+s*sign*4)+Z*5);
-            V wrist=Pose(f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(48-bob),down*(s==sign?2:24)+side*s*30+Z*4);
+            V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
+            V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(48-bob);
             V arm=elbow-shoulder;
             mesh.Round(shoulder,elbow+arm*.07,ax,3.92,4.2,shell,.7);
             mesh.Round(shoulder-arm*.23,shoulder+arm*.18,ax,2.98,3.27,shell,1.38,detail);
@@ -226,22 +214,15 @@ internal static partial class WorldArt
                     mesh.Part(ankle+face*3,knee+face*4,ax,5.2,4.7,0x35485B,1.23);
                 }
             }
-            if(actor.Fragment&&(s==1||actor.End==EndEffect.Burst)&&t>.24)
-            {
-                V separated=side*(s*(actor.End==EndEffect.Burst?33:15)*t)+Z*(14*Math.Sin(t*Math.PI));
-                elbow+=separated;wrist+=separated;
-                mesh.Part(elbow,elbow+(wrist-elbow)*.18,ax,3.6,3.8,machine?glow:0xAE2336);
-            }
             if(marine)mesh.Round(elbow,wrist,ax,4.9,5.3,0x61778B,.75);
             mesh.Round(elbow,wrist,ax,3.15,3.25,cloth,.7);
             mesh.Round(wrist-face,wrist+face*4.5,ax,2.8,2.6,matte,.87);
-            if(detail&&t==0)
+            if(detail)
             {
                 mesh.Round(wrist+(elbow-wrist)*.26,wrist,ax,3.22,3.3,machine?0x398F93:0x506178,.8);
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
-        if(t==0)
         {
             V origin=foot+Z*(52-bob)+r*2;
             V At(double d,double z=0)=>origin+f*d+Z*z;
@@ -292,16 +273,6 @@ internal static partial class WorldArt
                     break;
             }
         }
-        else if(t>.45&&!machine&&actor.End is not (EndEffect.Mist or EndEffect.Acid))
-            mesh.Part(foot+down*10+Z*.15,foot+down*10+Z*.32,side,13*t,22*t,0x762638);
-        if(t>0&&actor.End is EndEffect.Mist or EndEffect.Acid)
-        {
-            if(t>=1)return Array.Empty<Patch>();
-            var tint=actor.End==EndEffect.Mist?0x8EEFFF:0x9FE246;
-            Emit(mesh,foot+Z*(t*20+5),t,tint,10);
-            return mesh.Sorted().Where(p=>p.Center.Z>=foot.Z+55*t*t||p.Color==tint);
-        }
-        if(t>0&&t<1&&actor.End==EndEffect.Heat)Emit(mesh,hip,t,0xFF6D24,8);
         return mesh.Sorted();
     }
 

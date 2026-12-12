@@ -109,7 +109,7 @@ public sealed partial class Combat
         }
         else {b.WeaponId=KitFor(b,BaseFor(b.IsCt).Mask);Restock(b);}
         b.NextShot=Time+.6;
-        b.TargetId=b.Waypoint=b.Burst=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=Time;b.Fragment=false;
+        b.TargetId=b.Waypoint=b.Burst=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=Time;b.Fragment=false;b.End=EndEffect.None;
         if(!help)Materialize(spot,b.IsCt,false);
         AssignTask(b);
         if(b==seat)peerBody=null;

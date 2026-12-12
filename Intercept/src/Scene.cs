@@ -51,6 +51,7 @@ public sealed class Scene
     private readonly Dictionary<int,DraftMark[]> drawing=new();
     private readonly DraftMark[][][] linework;
     private readonly int[] surfaceColors;
+    private readonly Freight.Layer[][] surfaceArt;
     private readonly Lazy<PlanDrawing> plan;
     public ArenaDefinition Arena {get;}
     public int DrawingMarkCount=>drawing.Values.Sum(m=>m.Length);
@@ -105,6 +106,7 @@ public sealed class Scene
         }
         faceCapacity=faces.Keys.Max()+1;
         surfaceColors=new int[faceCapacity];
+        surfaceArt=new Freight.Layer[faceCapacity][];
         linework=new DraftMark[4][][];
         for(int variant=0;variant<linework.Length;variant++)
             linework[variant]=new DraftMark[faceCapacity][];
@@ -112,6 +114,7 @@ public sealed class Scene
         {
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
+            surfaceArt[id]=Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {
@@ -344,6 +347,17 @@ public sealed class Scene
         int Shade(int value)=>Math.Min(255,(int)((value&255)*scale));
         return Shade(baseColor>>16)<<16|Shade(baseColor>>8)<<8|Shade(baseColor);
     }
+    // A rotating body and separated parts can extend beyond the standing bounds.
+    private static bool FallenVisible(V origin,V eye,V right,V up,V forward,double focal)
+    {
+        var d=origin-new V(0,0,30)-eye;
+        double depth=d.Dot(forward);
+        const double radius=124;
+        double x=800/focal,y=450/focal;
+        return depth+radius>=4&&depth-radius<=8192&&Math.Abs(d.Dot(right))<=depth*x+radius*Math.Sqrt(1+x*x)
+            &&Math.Abs(d.Dot(up))<=depth*y+radius*Math.Sqrt(1+y*y);
+    }
+
     private static bool ActorVisible(V actorEye,V eye,V right,V up,V forward,double focal)
     {
         var bounds=ActorSlides.Bounds;var foot=actorEye-new V(0,0,64);
@@ -455,24 +469,32 @@ public sealed class Scene
         {
             foreach(var p in WorldArt.Field(this,combat,eye,right,up))Insert(root,p,actors);
             foreach(var drop in combat.Drops)foreach(var p in DroppedWeapons.Draw(drop))Insert(root,p,actors);
+            int downed=0;
+            foreach(var a in combat.Actors)if(a.Fall>0&&(a.Eye-eye).Length<440)downed++;
             foreach(var actor in combat.Actors)
             {
+                if(actor.Fall>0)
+                {
+                    if(ActorCullingEnabled&&!FallenVisible(actor.Eye,eye,right,up,forward,focal))continue;
+                    foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6))
+                        Insert(root,patch,actors);
+                    continue;
+                }
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):null;
-                var mesh=actor.Fall>0||(actor.Eye-eye).Length<(combat.Scoped?850:470);
+                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:470);
                 foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled))
                     Insert(root,patch,actors);
             }
-            foreach(var effect in combat.Effects)
+            int visibleSprays=0;
+            for(int i=combat.Effects.Length-1;i>=0;i--)
             {
+                var effect=combat.Effects[i];
                 double age=combat.Time-effect.Time;
                 if(effect.Blood)
                 {
-                    for(int i=0;i<8;i++)
-                    {
-                        double sign=i%2==0?1:-1;var p=effect.Position+right*(sign*(1+i*.7+age*39))+new V(0,0,i*1.6+age*(i*8)-age*age*142);
-                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.8)},effect.Spark?(i%2==0?0x71FFF4:0xFFCA64):i%2==0?0xFA4348:0xA31831,FaceId:-5100),actors);
-                    }
+                    if(age>.43||visibleSprays>=10||(effect.Position-eye).Length>950)continue;
+                    foreach(var p in WorldArt.Spray(effect,age,eye,visibleSprays++))Insert(root,p,actors);
                 }
                 else
                 {
@@ -507,6 +529,17 @@ public sealed class Scene
                 visibleFaces++;
                 polygons.Add(new(outline,surfaceColors[face.Id],face.Id));visiblePatches++;
                 double faceDistance=(face.Center-eye).Length;
+                var art=surfaceArt[face.Id];
+                if(art.Length!=0)
+                {
+                    double distance=faceDistance*(720/focal);
+                    foreach(var layer in art)
+                    {
+                        if(distance>layer.Range)continue;
+                        var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal);
+                        if(poly.Length>=3)polygons.Add(new(poly,layer.Color,face.Id));
+                    }
+                }
                 foreach(var mark in faceMarks[face.Id])
                     DraftGeometry.Project(polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance);
             }

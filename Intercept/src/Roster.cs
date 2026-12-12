@@ -48,7 +48,7 @@ public sealed partial class Combat
         vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
-            pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.DroppedPackage=-1;
+            pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;

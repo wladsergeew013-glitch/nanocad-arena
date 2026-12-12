@@ -8,7 +8,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         bool room = args.Length==3 && args[0]=="--room-test";
-        bool timing = args.Length==2&&(args[0]=="--window-test"||args[0]=="--drive-test");
+        bool timing = args.Length==2&&(args[0] is "--window-test" or "--drive-test" or "--fall-test");
         bool verify = timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
@@ -16,7 +16,7 @@ internal static class Program
         try
         {
             using var window = new GameWindow(verify);
-            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test");
+            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test");
             else if(room)window.RoomTest(args[1],args[2]);
             else if (verify) window.Verify(args[1]);
             else Application.Run(window);

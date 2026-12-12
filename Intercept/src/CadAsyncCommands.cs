@@ -233,7 +233,7 @@ internal sealed class Walk:IDisposable
         if((changes & ~24)!=0)return;
         doc.SendStringToExecute(changes==0?"_.QUIT\n":"_.QSAVE\n_.QUIT\n",true,false,false);
     }
-    private readonly bool driveTrial;
+    private readonly bool driveTrial,fallTrial;
     private int trialStep,drivenSteps;
     private double lastSubmission;
     private readonly List<double> submissionIntervals=new();
@@ -242,7 +242,9 @@ internal sealed class Walk:IDisposable
         if(benchmark)
         {
             driveTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DRIVE")=="1";
+            fallTrial=!driveTrial&&Environment.GetEnvironmentVariable("INTERCEPT_BENCH_FALL")=="1";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DRIVE",null);
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_FALL",null);
             scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
         }
@@ -360,7 +362,13 @@ internal sealed class Walk:IDisposable
             }
             if(worker?.TakeError() is { } error)throw new InvalidOperationException("Frame preparation failed",error);
             // Paused overlay is built once on state transition, not every tick.
-            if(active||changed||refreshRequested)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.ViewPose(player!),Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=!active,Fps=fps}));
+            if(active||changed||refreshRequested)
+            {
+                var state=combat is null?null:combat.ViewState() with{Paused=!active,Fps=fps};
+                if(fallTrial&&state!=null){state=FrameTrial.Falls(state,trialStep);pose=FrameTrial.FallCamera;}
+                worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,
+                    pose??combat?.ViewPose(player!),Stopwatch.GetTimestamp(),state));
+            }
             refreshRequested=false;
             var ready=worker?.Take();bool presented=false;
             if(ready is not null&&ready.Request.Generation==generation)
@@ -390,7 +398,7 @@ internal sealed class Walk:IDisposable
             if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
             {
                 double rate=1000/Mean(submissionIntervals);
-                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",profile=driveTrial?"glint":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",profile=driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};

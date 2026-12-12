@@ -2,6 +2,10 @@ namespace CadDustLab;
 internal static class KitArt
 {
     internal static int Color(WeaponSpec model,int paint)=>paint switch{1=>0xFF764E,2=>0x46E2C3,3=>0xB89CFF,_=>model.Color};
+    internal static int Enamel(WeaponSpec model)=>model.Color!=Combat.Kits[model.Id].Color?model.Color:
+        model.MenuSlot switch{1=>0xEC6B3B,2=>0x359D9B,3=>0xB4C4CF,_=>0xCC653E};
+    internal static int Signal(WeaponSpec model)=>model.MenuSlot switch
+        {1=>0xFFE9A1,2=>0x97FFDE,3=>0xFFB63D,_=>0x50F5FF};
     // The card and equipped preview use the same local silhouette coordinates.
     internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0)
     {
@@ -16,15 +20,37 @@ internal static class KitArt
         int j=w.MenuSlot;
         if(w.Category==1)
         {
-            int length=74+5*j;
-            P(shadow,(-49,12),(-18,10),(-27,-27),(-56,-27));
-            P(steel,(-46,5),(-26,5),(-33,-22),(-52,-22));
-            R(-46,3,length,14,c);R(-46,16,length,4,light);
-            R(-24,-9,24,4,steel);R(-2,-6,4,9,steel);
-            if(j==2)R(36,6,26,10,steel);
-            if(j==3)R(0,-2,40,9,light);
-            if(j==4)R(-29,21,35,5,c);
-            for(int i=0;i<j;i++)R(-40+6*i,6,3,7,shadow);
+            c=Enamel(w with{Color=c});
+            int glow=Signal(w);
+            P(shadow,(-44,8),(-17,5),(-29,-29),(-53,-29));
+            P(steel,(-40,3),(-24,1),(-32,-24),(-48,-24));
+            R(-24,-8,24,4,steel);R(-2,-6,4,9,steel);
+            R(-46,2,63,14,steel);R(-44,16,12,5,light);
+            if(j==1)
+            {
+                R(14,7,17,9,shadow);
+                P(c,(-22,19),(17,19),(26,14),(18,1),(-6,0));
+                P(white,(-19,18),(14,18),(10,22),(-23,22));
+                R(2,7,14,4,shadow); R(6,8,7,2,glow);
+            }
+            if(j==2)
+            {
+                R(16,6,40,9,steel);R(41,5,4,11,c);
+                P(c,(-37,18),(23,19),(14,10),(-39,9));R(-7,12,19,3,glow);
+            }
+            if(j==3)
+            {
+                P(c,(-46,17),(-19,25),(43,25),(51,11),(42,-4),(-45,1));
+                R(-17,2,49,12,0x775239);
+                for(int i=0;i<3;i++)R(-10+i*13,6,7,5,glow);
+            }
+            if(j==4)
+            {
+                R(-23,6,66,8,glow);
+                P(c,(-33,23),(33,29),(19,17),(-39,12));
+                P(c,(-24,6),(26,4),(43,-3),(-16,0));
+                for(int i=0;i<3;i++)R(-18+i*9,2,4,19,glow);
+            }
             return;
         }
         bool compact=w.Category==3;

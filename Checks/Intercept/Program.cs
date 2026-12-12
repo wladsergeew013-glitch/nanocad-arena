@@ -8,6 +8,17 @@ using System.Drawing.Imaging;
 const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
 if(args.Length==1&&args[0]=="--drivers"){VehicleChecks.Run(scene);return;}
+if(args.Length==2&&args[0]=="--art")
+{
+    Directory.CreateDirectory(args[1]);
+    void Art(string name,Frame frame)
+    {
+        CheckBatch(VectorBatch.Build(frame));
+        SaveFrame(frame,Path.Combine(args[1],name+".png"));
+    }
+    ArtChecks.Run(scene,Art);
+    return;
+}
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
 foreach(int key in new int[]{13,'C','V','X','E','B','R','G','F'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);

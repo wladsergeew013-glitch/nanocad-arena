@@ -22,6 +22,23 @@ internal static class FrameTrial
         game.Advance(player,new GameInput(Actions:new int[]{'F'}),Step);
         if(!game.Driving)throw new InvalidOperationException("Failed to board the Glint for benchmark");
     }
+    // A repeatable stress shot. Only the rendered snapshot changes. The live
+    // simulation still advances the requested 15 bots in both hosts.
+    internal static readonly CameraPose FallCamera=new(new V(641,424,184.03),Math.PI*.5,-Math.Atan2(172,186));
+    internal static CombatSnapshot Falls(CombatSnapshot state,int step)
+    {
+        double age=.001+(step%60)*Step;
+        var actors=new ActorView[15];
+        var center=new V(827,424,64.03);
+        for(int i=0;i<actors.Length;i++)
+            actors[i]=new(i+1,center+new V((i/5-1)*59,(i%5-2)*72,0),(i&1)!=0,0,Math.Min(1,age/.6),false)
+                {FallAge=age,Variant=(i+1)%3,Heading=-1.24+(i+1)*.1,End=EndEffect.Burst,Fragment=true};
+        var effects=age>.43?Array.Empty<Impact>():new Impact[48];
+        for(int i=0;i<effects.Length;i++)
+            effects[i]=new(center+new V(0,i*5-120,-26),state.Time-age,true){Spark=i%2==0};
+        return state with{Actors=actors,Effects=effects,Hidden=true,PlayerEye=FallCamera.Eye,PlayerYaw=FallCamera.Yaw};
+    }
+
     internal static GameInput Controls(int n)=>new(
         Forward:n<51||n is >=84 and <122?1:n is >=163 and <208?-1:0,
         Strafe:n is >=52 and <76?1:n is >=130 and <153?-1:0,

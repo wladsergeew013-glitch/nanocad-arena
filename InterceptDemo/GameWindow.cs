@@ -224,7 +224,9 @@ internal sealed partial class GameWindow : Form
         if (game.Advance(player, input, dt)) camera.Reset();
         if(timing&&game.Driving)drivenSteps++;
         var pose = camera.Follow(game.ViewPose(player), dt);
-        frame = scene.Render(game.Time, pose, game.ViewState());
+        var state=game.ViewState();
+        if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
+        frame = scene.Render(game.Time, pose, state);
     }
 
     // Only draw when the window queue is empty. Yield between frames and stop

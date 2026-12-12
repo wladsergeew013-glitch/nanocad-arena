@@ -75,23 +75,13 @@ public static class DraftGeometry
                 if((sorted[sorted.Length-1]-sorted[0]).Length>.1)result.Add(new(sorted[0],sorted[sorted.Length-1],color,width,n,lod?step/Math.Max(.001,axis.Length):0));
             }
         }
-        if(name is "cargo" or "frost")
-        {
-            int rib=name=="cargo"?0xA34C39:0x22666B;
-            Lines(1,0,27,0,rib,2.4,false);
-            Lines(0,1,108,11,0xC9D5D6,1.3,false);
-            Lines(1,0,27,5,0xAFBBBA,.55);
-        }
+        // Freight.Bake supplies the panel artwork. Retain the perimeter only.
+        if(name is "cargo" or "frost" or "crate")return result;
         else if(name=="dock")
         {
             Lines(1,0,216,0,0x485865,1,false);
             Lines(0,1,216,0,0x485865,1,false);
             Lines(1,1,72,0,0x415360,.6);
-        }
-        else if(name=="crate")
-        {
-            Lines(1,0,42,6,0x654735,2,false);
-            Lines(0,1,66,8,0x805536,2,false);
         }
         else if(name is "tower" or "hangar" or "signal" or "quay")
         {

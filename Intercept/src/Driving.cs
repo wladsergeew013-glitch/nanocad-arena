@@ -104,7 +104,7 @@ public sealed partial class Combat
         cabin=null;driveSpeed=0;braking=cockpit=false;
         player.Place(scene,spot,Math.PI/2-home.Course);
         lastEye=player.Eye;lastYaw=player.Yaw;
-        HurtPlayer(1000,player,home.Wreck);
+        HurtPlayer(1000,player,home.Wreck,ending:EndEffect.Burst);
     }
     private void UpdateCabin(Player player,GameInput input,double dt)
     {
