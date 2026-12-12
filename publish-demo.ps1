@@ -1,5 +1,6 @@
 param(
     [switch]$Verify,
+    [switch]$WindowTest,
     [switch]$ComparePlugin,
     [string]$Source = 'https://api.nuget.org/v3/index.json'
 )
@@ -29,5 +30,12 @@ if ($ComparePlugin) {
     $actual = Get-Content -LiteralPath (Join-Path $checks 'replay.txt') -Raw
     if ($actual -cne (Get-Content -LiteralPath $reference -Raw)) { throw 'EXE and DLL replay results differ' }
     Write-Output 'EXE and DLL replays match.'
+}
+if ($WindowTest) {
+    New-Item -ItemType Directory -Force -Path $checks | Out-Null
+    $process = Start-Process -FilePath $exe -ArgumentList '--window-test', ('"' + $checks + '"') -WindowStyle Hidden -PassThru
+    if (!$process.WaitForExit(30000)) { $process.Kill(); throw "Window timer timeout" }
+    if ($process.ExitCode -ne 0) { throw "Window test failed. See $checks/error.txt" }
+    Get-Content -LiteralPath (Join-Path $checks 'window.txt')
 }
 Write-Output $exe

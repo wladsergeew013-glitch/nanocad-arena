@@ -8,7 +8,7 @@ public static class GameDrawing
     {
         if(game.Paused)game=game with{Menu=-1,Score=false};
         string Pick(string ru,string en)=>game.Language.Pick(ru,en);
-        string Price(int amount)=>game.Language.Pick($"{amount} кр.",$"{amount} CR");
+
         string selected=Pick("  [ВЫБРАНО]","  [SELECTED]");
         int ink=DraftGeometry.White,paper=0x101E31;
         double scale=Combat.InterfaceScale(game.InterfaceSize),sx=1,sy=1,ox=0,oy=0,shiftX=0,shiftY=0,rightEdge=800;
@@ -60,9 +60,10 @@ public static class GameDrawing
             Line(-310,0,310,0);Line(0,-310,0,310);
             foreach(int x in new[]{-120,-60,60,120}){Line(x,-5,x,5);Line(-5,x,5,x);}
         }
-        if(game.HitMarker)
+        if(game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
         {
-            int hit=DraftGeometry.White;
+            int hit=game.Elimination?0xFF704B:0xFFEFAC;
+            if(game.Menu<0&&!game.Score)Text(26,21,(game.Elimination?Pick("ВЫБЫЛ ","OUT "):"")+game.Dealt,20,hit);
             Shape(hit,-16,-13,-13,-16,-4,-7,-7,-4);Shape(hit,16,-13,13,-16,4,-7,7,-4);
             Shape(hit,-16,13,-13,16,-4,7,-7,4);Shape(hit,16,13,13,16,4,7,7,4);
         }
@@ -102,7 +103,7 @@ public static class GameDrawing
                 Text(-490,26,Pick("5  Язык","5  Language")+": "+
                     Pick("Русский","English"),24);
                 Text(-490,-18,Pick("6  Чувствительность мыши","6  Mouse sensitivity")+$": {game.MouseSensitivity}",24);
-                Text(-490,-66,Pick("Синий контур — союзник, красный — враг","Blue outlines — allies; red outlines — enemies"),18);
+                Text(-490,-66,Pick("7  Звук    ","7  Sound    ")+(game.SoundOn?Pick("ВКЛ.","ON"):Pick("ВЫКЛ.","OFF")),24);
             }
             else if(game.Menu==Combat.DifficultyMenu)
             {
@@ -135,37 +136,11 @@ public static class GameDrawing
                 game.Menu==Combat.SensitivityMenu?Pick("Esc — отменить. H — закрыть","Esc — cancel. H — close"):
                 Pick("0 / Esc — назад. H — закрыть","0 / Esc — back. H — close"),18);
         }
-        if(game.Menu>=0&&game.Menu<6&&!game.Score)
-        {
-            var weapons=Combat.Catalog.Where(w=>w.Category==game.Menu).ToArray();
-            string[] rows=game.Menu==0?game.Language switch
-            {
-                UiLanguage.English=>new[]{"1  Pistols","2  Shotguns","3  Submachine guns","4  Rifles","5  Machine gun","6  Primary ammo","7  Pistol ammo","8  Body armor","9  Kit   /   STRUT R35 + 70 reserve + armor"},
-                _=>new[]{"1  Пистолеты","2  Дробовики","3  Пистолеты-пулемёты","4  Винтовки","5  Пулемёт","6  Патроны основного оружия","7  Патроны пистолета","8  Бронежилет","9  Комплект   /   STRUT R35 + 70 в запасе + броня"}
-            }:weapons.Select(w=>$"{w.MenuSlot}  {w.Name}").ToArray();
-            string title=game.Menu switch{0=>Pick("ПОКУПКА ОРУЖИЯ","BUY WEAPONS"),1=>Pick("ПИСТОЛЕТЫ","PISTOLS"),2=>Pick("ДРОБОВИКИ","SHOTGUNS"),3=>Pick("ПИСТОЛЕТЫ-ПУЛЕМЁТЫ","SUBMACHINE GUNS"),4=>Pick("ВИНТОВКИ","RIFLES"),_=>Pick("ПУЛЕМЁТ","MACHINE GUN")};
-            double bottom=292-(rows.Length+3)*41;
-            Table(-720,bottom,840,360-bottom);Line(-720,305,120,305);
-            Text(-699,326,title,26);
-            for(int i=0;i<rows.Length;i++)
-            {
-                double y=276-i*41;Text(-699,y,rows[i],22);Line(-720,y-13,120,y-13);
-                if(game.Menu>0)Text(-40,y,game.Owned.Contains(weapons[i].Id)?Pick("Есть","Owned"):Price(weapons[i].Price),20);
-                else if(i==7)Text(-40,y,Price(650),20);
-                else if(i==8)Text(-40,y,Price(Combat.KitPrice),20,0x64EACD);
-                else if(i is 5 or 6)
-                {
-                    int slot=i-5;var weapon=game.Owned.Length>slot?Combat.Catalog.FirstOrDefault(w=>w.Id==game.Owned[slot]):null;
-                    if(weapon is not null)Text(-40,y,Price(weapon.Rule.Ammo.Price),20);
-                }
-            }
-            Text(-699,bottom+54,game.Menu==0?Pick("0 / B / Esc  Закрыть","0 / B / Esc  Close"):Pick("0  Назад     B / Esc  Закрыть","0  Back     B / Esc  Close"),19);
-            Text(-699,bottom+20,Pick($"Баланс {Price(game.Money)}",$"Balance {Price(game.Money)}"),18);
-            if(game.Notice.Length>0)
-            {
-                Table(-720,bottom-58,1000,48);
-                Text(-699,bottom-42,game.Notice,17,0xFFE480);
-            }
+        if(game.Menu is >=0 and <6&&!game.Score){Shop.Draw(shapes,labels,game);return;}
+        if(game.Dead&&game.Network.StartsWith("P2")){
+            Table(-280,-320,560,72);
+            Text(-245,-294,Pick("P2  Ожидание возвращения","P2  Awaiting respawn"),22);
+            return;
         }
         if(game.Dead&&!game.Score&&game.Menu<0)
         {
@@ -175,16 +150,15 @@ public static class GameDrawing
                 if(game.DeathCamera)
                 {
                     Text(-742,-246,Pick("ВЫ УБИТЫ","YOU DIED"),21);
-                    Text(-742,-284,Pick($"Наблюдение через {game.DeathRemaining:F1} с | Удержать Space 1,2 с — новый раунд",
-                        FormattableString.Invariant($"Spectating in {game.DeathRemaining:F1} s | Hold Space for 1.2 s to restart")),19);
+                    Text(-742,-284,game.AllyAvailable?Pick("E  Перехватить союзника","E  Take over ally"):Pick("Нет живых союзников","No allies available"),19);
                 }
                 else
                 {
                     string mode=game.SpectatorMode switch{0=>Pick("ЗА БОТОМ","CHASE CAM"),1=>Pick("СВОБОДНЫЙ ПОЛЁТ","FREE CAMERA"),_=>Pick("ПЛАН","MAP")};
                     Text(-742,-246,$"{Pick("ВЫ УБИТЫ","YOU DIED")} | {mode} | {game.SpectatorName}",21);
-                    Text(-742,-284,Pick("Space — режим | ЛКМ / ПКМ — другой бот | Удержать Space 1,2 с — новый раунд","Space — camera | LMB / RMB — switch bot | Hold Space for 1.2 s to restart"),19);
+                    Text(-742,-284,game.AllyAvailable?Pick("E / удержать пробел — занять союзника   |   Пробел — камера   |   ЛКМ / ПКМ — выбрать","E / hold Space — take ally   |   Space — camera   |   LMB / RMB — cycle"):Pick("Нет свободных союзников","No allies available"),19);
                 }
-                if(game.RestartProgress>0)Rect(-742,-297,1480*game.RestartProgress,5,ink);
+                if(game.AllyAvailable&&game.RestartProgress>0)Rect(-742,-297,1480*game.RestartProgress,5,ink);
             }
             else{Table(-360,-60,720,130);Text(-325,22,Pick("ВЫ УБИТЫ","YOU DIED"),32);Text(-325,-26,Pick("Возвращение через 3 секунды","Respawning in 3 seconds"),22);}
         }

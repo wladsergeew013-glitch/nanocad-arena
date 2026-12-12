@@ -1,0 +1,107 @@
+using System.Runtime.InteropServices;
+namespace CadDustLab;
+
+// Short synthesized mono clips. No mixer work or disk reads on the render thread.
+public sealed class GameAudio : IDisposable
+{
+    const int Rate=22050;
+    public static short[] Clip(Sound sound)
+    {
+        var random=new Random(51+(int)sound);
+        var (hz,duration,noise,slide)=sound switch
+        {
+            Sound.Shot=>(170,.22,.71,-120), Sound.Sidearm=>(290,.16,.69,-190),
+            Sound.Heavy=>(111,.39,.61,-66), Sound.Remote=>(215,.18,.65,-134),
+            Sound.Hit=>(1380,.091,.18,-820),Sound.Down=>(650,.26,.08,870),
+            Sound.Hurt=>(158,.32,.38,-108),Sound.Reload=>(860,.33,.61,200),
+            Sound.Buy=>(690,.17,.04,460), Sound.Zone=>(440,.44,.03,230),
+            Sound.Win=>(520,.7,.01,550),Sound.End=>(300,.66,.01,-145),
+            Sound.Throw=>(600,.24,.46,-344),Sound.Pulse=>(108,.58,.68,-77),
+            _=>(825,.16,.03,140)
+        };
+        var samples=new short[(int)(duration*Rate)];
+        double filtered=0;
+        for(int i=0;i<samples.Length;i++)
+        {
+            double t=i/(double)Rate,u=t/duration;
+            double phase=Math.Tau*t*(hz+slide*u*.5);
+            double raw=random.NextDouble()*2-1;
+            filtered=filtered*.79+raw*.21;
+            double env=Math.Min(1,t*1200)*Math.Exp(-5*u)*(1-u);
+            if(sound==Sound.Reload&&u>.58)env=.72*Math.Exp(-18*(u-.58))*(1-u)*2;
+            double tone=Math.Sin(phase)*.72+.25*Math.Sin(phase*2.03);
+            double value=tone*(1-noise)+noise*(raw*.55+filtered*1.6);
+            samples[i]=(short)(value*env*(sound==Sound.Remote?3800:12200));
+        }
+        return samples;
+    }
+    [StructLayout(LayoutKind.Sequential,Pack=2)]
+    struct Format {public ushort Tag,Channels;public uint Rate,Bytes;public ushort Align,Bits,Extra;}
+    [StructLayout(LayoutKind.Sequential)]
+    struct Header {public IntPtr Data;public uint Length,Recorded;public UIntPtr User;public uint Flags,Loops;public IntPtr Next;public UIntPtr Reserved;}
+    [DllImport("winmm.dll")]static extern int waveOutOpen(out IntPtr h,uint id,ref Format format,IntPtr callback,IntPtr instance,uint flags);
+    [DllImport("winmm.dll")]static extern int waveOutPrepareHeader(IntPtr h,IntPtr p,int size);
+    [DllImport("winmm.dll")]static extern int waveOutWrite(IntPtr h,IntPtr p,int size);
+    [DllImport("winmm.dll")]static extern int waveOutUnprepareHeader(IntPtr h,IntPtr p,int size);
+    [DllImport("winmm.dll")]static extern int waveOutReset(IntPtr h);
+    [DllImport("winmm.dll")]static extern int waveOutClose(IntPtr h);
+    private readonly System.Collections.Concurrent.BlockingCollection<Sound> queue=new(24);
+    private Thread? worker;
+    public void Play(Sound sound)
+    {
+        if(worker==null){worker=new Thread(Mix){IsBackground=true,Name="Port 17 audio"};worker.Start();}
+        if(!queue.IsAddingCompleted)queue.TryAdd(sound);
+    }
+    private void Mix()
+    {
+        var format=new Format{Tag=1,Channels=1,Rate=Rate,Bytes=Rate*2,Align=2,Bits=16};
+        if(waveOutOpen(out var h,uint.MaxValue,ref format,IntPtr.Zero,IntPtr.Zero,0)!=0)return;
+        const int length=330;
+        int size=Marshal.SizeOf<Header>();
+        var ring=new List<IntPtr>();
+        try
+        {
+            var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
+            var voices=new List<(short[] Clip,int Index)>();
+            var pcm=new short[length];
+            for(int i=0;i<3;i++)
+            {
+                IntPtr p=Marshal.AllocHGlobal(size+length*2);
+                Marshal.StructureToPtr(new Header{Data=p+size,Length=length*2},p,false);
+                if(waveOutPrepareHeader(h,p,size)!=0){Marshal.FreeHGlobal(p);return;}
+                ring.Add(p);
+            }
+            int next=0;
+            while(!queue.IsCompleted)
+            {
+                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;voices.Add((clips[(int)first],0));}
+                var p=ring[next];next=(next+1)%ring.Count;
+                while((Marshal.PtrToStructure<Header>(p).Flags&16)!=0)Thread.Sleep(2);
+                while(queue.TryTake(out var sound))
+                {
+                    if(voices.Count==12)voices.RemoveAt(0);
+                    voices.Add((clips[(int)sound],0));
+                }
+                for(int j=0;j<length;j++)
+                {
+                    int value=0;
+                    for(int i=voices.Count-1;i>=0;i--)
+                    {
+                        var v=voices[i];value+=v.Clip[v.Index++];
+                        if(v.Index==v.Clip.Length)voices.RemoveAt(i);else voices[i]=v;
+                    }
+                    pcm[j]=(short)Math.Clamp(value,-30000,30000);
+                }
+                Marshal.Copy(pcm,0,p+size,length);
+                if(waveOutWrite(h,p,size)!=0)return;
+            }
+        }
+        finally
+        {
+            waveOutReset(h);
+            foreach(var p in ring)if(waveOutUnprepareHeader(h,p,size)==0)Marshal.FreeHGlobal(p);
+            waveOutClose(h);
+        }
+    }
+    public void Dispose(){queue.CompleteAdding();worker?.Join(250);}
+}

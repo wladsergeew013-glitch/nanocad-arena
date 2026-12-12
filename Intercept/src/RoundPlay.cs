@@ -17,7 +17,7 @@ public sealed partial class Combat
     public int ZoomLevel {get;private set;}
     public double Fov=>ZoomLevel==0?90:Weapon.Id switch{
         "awp"=>ZoomLevel==1?40:18,"scout"=>ZoomLevel==1?45:24,"orion"=>ZoomLevel==1?48:20,
-        "aug"=>55,_=>90};
+        "aug"=>55,_=>Installed.HasFlag(Module.Focus)?52:Weapon.Shape=="pistol"?71:65};
     public double MouseScale=>Fov/90*MouseSensitivity/DefaultSensitivity;
     public int RoundNumber {get;private set;}
     public int TWins {get;private set;}
@@ -27,7 +27,7 @@ public sealed partial class Combat
     private double freezeEnds,roundEnds,resultEnds,damageUntil;
     public double FreezeRemaining=>Rounds?Math.Max(0,freezeEnds-Time):0;
     public const double RoundDuration=70,WarmupDuration=8,ResultDuration=4;
-    public const int WinsToFinish=4,StartMoney=3400,MaxMoney=9800;
+    public const int WinsToFinish=4,StartMoney=4800,MaxMoney=16000;
     public bool MatchComplete=>TWins>=WinsToFinish||CtWins>=WinsToFinish;
     public double Remaining=>Rounds?Math.Min(RoundDuration,Math.Max(0,roundEnds-Time)):0;
     public bool CanFight=>!Rounds||(Time>=freezeEnds&&RoundResult.Length==0);
@@ -54,8 +54,8 @@ public sealed partial class Combat
     public void SetDifficulty(int level){Difficulty=Compat.Clamp(level,0,3);Show("Сложность: "+BotSkills[Difficulty].Name,"Difficulty: "+BotSkills[Difficulty].EnglishName);}
     public void ToggleScope()
     {
-        if(Dead||MenuOpen||reloadEnds>Time)return;
-        int levels=Weapon.Shape=="sniper"?2:Weapon.Id=="aug"?1:0;
+        if(Dead||MenuOpen||reloadEnds>Time||WeaponHidden||!CanAim)return;
+        int levels=Weapon.Shape=="sniper"?2:1;
         ZoomLevel=levels==0?0:(ZoomLevel+1)%(levels+1);
     }
     public void RestartRound(Player player,bool manual=false)
@@ -74,7 +74,8 @@ public sealed partial class Combat
             magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
         if(manual||RoundNumber==0)Money=StartMoney;
-        Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();feed.Clear();
+        ResetEquipment(manual);
+        Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
         if(RoundNumber==0||!manual)RoundNumber++;
         Terminal=new((RoundNumber-1)%2,0,0,Occupancy.Empty);
@@ -87,20 +88,24 @@ public sealed partial class Combat
         lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
         foreach(var bot in Bots)
         {
-            bot.Eye=bot.Home;bot.Health=100;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.Taken=false;bot.Fragment=false;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;bot.ReloadUntil=0;bot.Magazine=30;bot.ReserveAmmo=90;
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
         }
         Show($"Раунд {RoundNumber}   /   Терминал {Terminal.Key}", $"Round {RoundNumber}   /   Terminal {Terminal.Key}");
     }
-    public void HurtPlayer(int damage,Player player)
+    public void HurtPlayer(int damage,Player player,V? from=null)
     {
         if(Dead)return;
-        damageUntil=Time+.35;
-        int taken=Armor>0?(int)Math.Ceiling(damage*.5):damage;Armor=Math.Max(0,Armor-damage/2);Health=Math.Max(0,Health-taken);
+        if(damage<=0)return;
+        damageUntil=Time+.84;
+        damageSource=from;
+        int previous=Health;
+        Cue(Sound.Hurt);
+        int taken=Armor>0?(int)Math.Ceiling(damage*.5):damage;Armor=Math.Max(0,Armor-damage/2);Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
-        Deaths++;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
+        Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         foreach(string id in new[]{primary,secondary})if(id.Length>0)DropOwned(id,player.Eye,player.Yaw,0);
         Weapon=Catalog.First(w=>w.Id=="knife");DeathScene.Begin(scene,player,PlayerTeam);Observer.Begin(player.Camera,Bots);
     }
@@ -123,7 +128,7 @@ public sealed partial class Combat
     }
     public bool DropCurrent()
     {
-        if(Dead||Weapon.Shape=="knife"||MenuOpen)return false;
+        if(Dead||WeaponHidden||Weapon.Shape=="knife"||MenuOpen)return false;
         DropOwned(Weapon.Id,lastEye,lastYaw,1.2);
         ownDropsUnderfoot.Add(nextDrop);
         string id=primary.Length>0?primary:secondary.Length>0?secondary:"knife";
@@ -158,12 +163,13 @@ public sealed class Spectator
     public string TargetName=>NameIn(UiLanguage.Russian);
     internal string NameIn(UiLanguage language)=>targetId!=0?language.BotName(targetIsCt,targetId):
         hasObserved?language.Pick("Нет живых игроков","No players alive"):"";
-    public double RestartProgress=>Compat.Clamp(spaceTime/1.2,0,1);
+    public int TargetId=>targetId;
+    public double TakeoverProgress=>Compat.Clamp(spaceTime/.65,0,1);
     private int targetId;
     private double yaw,pitch,spaceTime;
     private bool spaceDown,fireDown,aimDown,waitSpaceUp;
     public void Reset(){Mode=SpectatorMode.Chase;spaceTime=0;spaceDown=false;waitSpaceUp=true;targetId=0;hasObserved=false;fireDown=false;aimDown=false;}
-    public void Begin(CameraPose camera,List<Combat.Bot> bots){Reset();Camera=camera;yaw=camera.Yaw;pitch=.15;Choose(bots,1);}
+    public void Begin(CameraPose camera,List<Combat.Bot> bots){Reset();Camera=camera;yaw=camera.Yaw;pitch=.15;Choose(bots,1);if(bots.FirstOrDefault(b=>b.Alive&&!b.Enemy) is {} ally){targetId=ally.Id;targetIsCt=ally.IsCt;}}
     private void Choose(List<Combat.Bot> bots,int direction)
     {
         hasObserved=true;
@@ -175,7 +181,7 @@ public sealed class Spectator
     {
         bool space=input.SpaceHeld||input.Jump;
         if(waitSpaceUp){if(!space)waitSpaceUp=false;space=false;}
-        if(space){spaceTime+=dt;spaceDown=true;if(spaceTime>=1.2)return true;}
+        if(space){spaceTime+=dt;spaceDown=true;if(spaceTime>=.65){spaceTime=0;spaceDown=false;waitSpaceUp=true;return true;}}
         else if(spaceDown){if(allowViewChange)Mode=(SpectatorMode)(((int)Mode+1)%3);spaceDown=false;spaceTime=0;}
         if(!allowViewChange){fireDown=input.Fire;aimDown=input.Aim;return false;}
         if(input.Fire&&!fireDown)Choose(bots,1);if(input.Aim&&!aimDown)Choose(bots,-1);

@@ -4,7 +4,7 @@ public enum Occupancy { Empty, West, East, Contested }
 
 public readonly record struct TerminalState(int Index, double West, double East, Occupancy Occupancy)
 {
-    public const double Target = 12;
+    public const double Target = 18;
     public const double Radius = 138;
     public V Center => new(864, Index == 0 ? 336 : 1008, 64.03);
     public string Key => Index == 0 ? "A" : "B";
@@ -62,7 +62,9 @@ public sealed partial class Combat
             if (bot.Alive) Count(bot.IsCt, bot.Eye);
 
         double activeTime = Math.Max(0, Math.Min(Time, roundEnds) - Math.Max(Time - dt, freezeEnds));
-        Terminal = Terminal.Tick(westHere, eastHere, activeTime);
+        var before=Terminal.Occupancy;
+        CaptureFlag(westHere,eastHere,activeTime);
+        if(Terminal.Occupancy!=before && Terminal.Occupancy!=Occupancy.Empty)Cue(Sound.Zone);
         bool eliminated = west == 0 || east == 0;
         if (!eliminated && !Terminal.Complete && Time < roundEnds) return;
 
@@ -72,7 +74,8 @@ public sealed partial class Combat
         if (result > 0) TWins++;
         if (result < 0) CtWins++;
         bool won = (result > 0) == (PlayerTeam == Team.T);
-        Money = Math.Min(MaxMoney, Money + (result == 0 ? 1700 : won ? 2600 : 2100));
+        Award(result == 0 ? 2900 : won ? 4100 : 3200);
+        Cue(won && result!=0 ? Sound.Win : Sound.End);
         roundResult = result == 0 ? new("НИЧЬЯ", "DRAW")
             : MatchComplete ? (won ? new("ПОБЕДА В МАТЧЕ", "MATCH WON") : new("МАТЧ ПРОИГРАН", "MATCH LOST"))
             : won ? new("РАУНД ВЫИГРАН", "ROUND WON") : new("РАУНД ПРОИГРАН", "ROUND LOST");

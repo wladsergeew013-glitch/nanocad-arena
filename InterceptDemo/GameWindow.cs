@@ -10,6 +10,7 @@ internal sealed partial class GameWindow : Form
     private readonly Combat game;
     private readonly CameraSmoother camera = new();
     private readonly Canvas canvas = new();
+    private readonly GameAudio audio=new();
     private readonly KeyActions actions = new();
     private readonly HashSet<Keys> down = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
@@ -18,7 +19,7 @@ internal sealed partial class GameWindow : Form
     private double last, fpsStart, escapeAt;
     private int frames;
     private string fps = "— FPS";
-    private bool playing, fire, fireTap, aimTap, jumpTap, showFps, full, fineTimer;
+    private bool playing, fire, fireTap, aimTap, jumpTap, showFps=true, full, fineTimer;
     private Rectangle windowBounds, oldClip;
     private FormWindowState windowState;
     private Point center, oldCursor;
@@ -28,6 +29,7 @@ internal sealed partial class GameWindow : Form
         verifying = verify;
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
+        if(!verify)game.Played+=audio.Play;
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         AutoScaleMode = AutoScaleMode.None;
@@ -45,12 +47,13 @@ internal sealed partial class GameWindow : Form
 
     private void Render()
     {
-        frame = scene.Render(game.Time, game.RenderCamera(player), game.Snapshot() with { Paused = !playing });
+        frame = scene.Render(game.Time, game.ViewPose(player), game.ViewState() with { Paused = !playing });
         Invalidate();
     }
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        if(timing)painted++;
         if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
     }
 
@@ -109,12 +112,13 @@ internal sealed partial class GameWindow : Form
                 oldClip = Cursor.Clip;
                 Cursor.Hide();
                 Recenter();
-                fineTimer = timeBeginPeriod(1) == 0;
             }
+            if(!verifying||timing)fineTimer = timeBeginPeriod(1) == 0;
             fpsStart = last = clock.Elapsed.TotalSeconds;
             frames = 0;
             fps = "— FPS";
         }
+        else if(timing){if(fineTimer) timeEndPeriod(1);fineTimer=false;}
         else if (!verifying)
         {
             if (fineTimer) timeEndPeriod(1);
@@ -161,6 +165,9 @@ internal sealed partial class GameWindow : Form
                 }
                 down.Clear();
                 return;
+            case Keys.F8:
+                if(!verifying){SetPlaying(false);game.SelectRoom();Render();down.Clear();}
+                return;
             case Keys.F2: scene.DetailedLinework = !scene.DetailedLinework; Render(); return;
             case Keys.F3: showFps = !showFps; Invalidate(); return;
             case Keys.F11: ToggleFull(); return;
@@ -200,8 +207,8 @@ internal sealed partial class GameWindow : Form
             Held(Keys.ControlKey), Held(Keys.Tab)) { SpaceHeld = Held(Keys.Space) };
         fireTap = jumpTap = aimTap = false;
         if (game.Advance(player, input, dt)) camera.Reset();
-        var pose = camera.Follow(game.RenderCamera(player), dt);
-        frame = scene.Render(game.Time, pose, game.Snapshot());
+        var pose = camera.Follow(game.ViewPose(player), dt);
+        frame = scene.Render(game.Time, pose, game.ViewState());
     }
 
     // Only draw when the window queue is empty. Yield between frames and stop
@@ -220,11 +227,13 @@ internal sealed partial class GameWindow : Form
             double now = clock.Elapsed.TotalSeconds;
             if (now - last < 1d / 120) { Thread.Sleep(1); continue; }
             if (down.Contains(Keys.Escape) && now - escapeAt >= .65) { SetPlaying(false); return; }
-            var p = Cursor.Position;
-            if (p != center) Cursor.Position = center;
+            var p = timing?center:Cursor.Position;
+            if (!timing && p != center) Cursor.Position = center;
+            if(timing)framesMs.Add((now-last)*1000);
             TickGame(Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
             last = now;
             Refresh();
+            if(timing&&framesMs.Count>=330){Close();return;}
             frames++;
             if (now - fpsStart >= .5)
             {
@@ -241,6 +250,8 @@ internal sealed partial class GameWindow : Form
         {
             Application.Idle -= OnIdle;
             SetPlaying(false);
+            game.Disconnect();
+            audio.Dispose();
             canvas.Dispose();
         }
         base.Dispose(disposing);

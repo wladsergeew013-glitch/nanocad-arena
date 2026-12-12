@@ -10,13 +10,16 @@ public sealed partial class Combat
 
     public bool Advance(Player player, GameInput keys, double dt)
     {
+        if(IsGuest){SendControls(keys);return false;}
         dt = Compat.Clamp(dt, 0, .08);
         bool language = LanguageMenuInput(keys);
-        bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
+        bool restart = !MapOpen && !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
         if (!language && !Dead && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
+        Sprinting = !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
+            !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
         if (!language && CanMove)
-            player.Move(scene, keys.Forward, keys.Strafe, keys.Walk, dt, MaxSpeed, keys.Jump, keys.Duck);
+            player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck);
         else player.StopMotion();
 
         int round = RoundNumber;
@@ -25,6 +28,7 @@ public sealed partial class Combat
         using var measure = Diagnostics?.Measure("combat_simulation");
 #endif
         Step(dt, player, keys);
+        PublishPeer(player);
         return restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
     }
 }

@@ -30,19 +30,37 @@ internal sealed partial class GameWindow
         Save("start");
         OnMouseDown(new(MouseButtons.Left, 1, 268, 444, 0));
         Check(playing && !fireTap, "Start button");
+        Step();Save("sidearm");
+        Tap(Keys.B);Step();Save("shop");
+        Tap(Keys.E);Step();Save("modules");
+        Tap(Keys.D1);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
+        Tap(Keys.B);Step();Tap(Keys.F5);Step();
+        Tap(Keys.C);Step();Save("command");
+        Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==1,"Generator");
+        Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
+        Tap(Keys.C);Step();
         Tap(Keys.B); Tap(Keys.NumPad9); Step();
-        Check(game.Armor == 100 && !game.MenuOpen && game.Money == 700, "Quick kit");
+        Check(game.Armor == 100 && !game.MenuOpen && game.Money == Combat.StartMoney - Combat.KitPrice, "Quick kit");
         Tap(Keys.H); Step();
         Check(game.MenuOpen, "Settings");
         Tap(Keys.Escape); Step();
         Check(!game.MenuOpen && playing, "Dismiss settings");
         Tap(Keys.F2); Check(scene.DetailedLinework, "Linework"); Tap(Keys.F2);
-        Tap(Keys.F3); Check(showFps, "FPS"); Tap(Keys.F3);
+        Tap(Keys.F3); Check(!showFps, "FPS"); Tap(Keys.F3);
         OnKeyDown(new(Keys.Tab)); Step();
         Check(game.Snapshot().Score, "Scoreboard");
         OnKeyUp(new(Keys.Tab));
         while (game.FreezeRemaining > 0) Step();
         Save("play");
+        OnMouseDown(new(MouseButtons.Right,1,1,1,0));Step();
+        Check(game.Scoped && game.Fov<90,"ADS");Save("aim");
+        OnMouseDown(new(MouseButtons.Right,1,1,1,0));Step();
+        Tap(Keys.V);Step();Check(game.WeaponHidden,"Hide");Tap(Keys.V);Step();
+        OnMouseDown(new(MouseButtons.Left,1,1,1,0));Step();
+        OnMouseUp(new(MouseButtons.Left,1,1,1,0));
+        Check(game.Snapshot().Trails.Length>0,"Trace");
+        game.HurtPlayer(28,player,player.Eye+new V(42,0,0));Step();Save("damage");
+        Tap(Keys.D4);Step();Check(!game.HasOrb&&game.Pulse.HasValue,"Pulse");
         double yaw = player.Yaw;
         TickGame(.025, 15, 3);
         Check(player.Yaw != yaw, "Look");
@@ -66,6 +84,30 @@ internal sealed partial class GameWindow
         Tap(Keys.F6); Tap(Keys.F5); Step();
         Check(playing && game.FreezeRemaining > 7 && game.Money == Combat.StartMoney, "Resume and restart");
         Tap(Keys.Escape); Check(!playing, "Pause");
+        var ms=new List<double>();
+        game.SetBotCount(15,player);
+        Check(game.Bots.Count==15,"15 bots");
+        var actors=game.Snapshot().Actors.Select((a,i)=>a with{
+            Eye=new V(742+i/4*92,210+i%4*85,64.03),Heading=-1.42,
+            Fall=i is 1 or 3 or 6?1:0,Fragment=i==1,Speed=95
+        }).ToArray();
+        var view=new CameraPose(new V(605,341,75),1.56,-.11);
+        var trial=game.Snapshot() with{Freeze=0,Notice="",Actors=actors,PlayerEye=view.Eye,PlayerYaw=view.Yaw,
+            Field=new(false,default,null,2650,1,1,223,1.3,0),
+            Events=new[]{new Dispatch(0,0,3,false,"KITE 24"),new Dispatch(0,2,7,true,"DELTA")},
+            Trails=new[]{new Trail(new V(742,334,46),new V(998,433,63),0,0xFFDE81)}};
+        for(int i=-20;i<240;i++)
+        {
+            var watch=Stopwatch.StartNew();
+            game.Advance(player,default,.025);
+            for(int j=0;j<actors.Length;j++)actors[j]=actors[j] with{WalkPhase=i*.012+1};
+            frame=scene.Render(0,view,trial with{Time=i*.025});
+            OnPaint(paint);
+            if(i>=0)ms.Add(watch.Elapsed.TotalMilliseconds);
+            if(i==2)Save("stress");
+        }
+        ms.Sort();
+        File.WriteAllText(Path.Combine(folder,"performance.txt"),$"1280x720, 15 actors, simulation + projection + GDI to bitmap, 240 frames: median {ms[120]:F2} ms, p95 {ms[228]:F2} ms, max {ms[239]:F2} ms, over 33.3ms {ms.Count(x=>x>33.333)}");
         var hash = Replay.Digest();
         File.WriteAllText(Path.Combine(folder, "replay.txt"), hash);
         File.WriteAllText(Path.Combine(folder, "result.txt"),

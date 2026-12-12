@@ -359,6 +359,7 @@ public sealed class Scene
         renderScratch.Reset();scratch=renderScratch;
         bool detailed=DetailedLinework;
         var faceMarks=linework[(detailed?2:0)+(combat?.Terminal.Index??0)];
+        if(combat is {Field.Open:true,Paused:false})return CommandScreen.Render(plan.Value,combat);
         if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false})return RenderPlan(combat);
         double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
         var eye=Position(distance);var forward=(Position(Math.Min(RouteLength,distance+110))-Position(Math.Max(0,distance-25))).Unit;
@@ -387,12 +388,14 @@ public sealed class Scene
         var actors=renderScratch.Leaves;
         if(combat is not null)
         {
+            foreach(var p in WorldArt.Field(combat,eye,right,up))Insert(root,p,actors);
             foreach(var drop in combat.Drops)foreach(var p in DroppedWeapons.Draw(drop))Insert(root,p,actors);
             foreach(var actor in combat.Actors)
             {
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):null;
-                foreach(var patch in ActorSlides.Draw(actor,eye,right,outline,renderScratch))
+                var mesh=actor.Fall>0||(actor.Eye-eye).Length<(combat.Scoped?850:470);
+                foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline):ActorSlides.Draw(actor,eye,right,outline,renderScratch))
                     Insert(root,patch,actors);
             }
             foreach(var effect in combat.Effects)
@@ -400,10 +403,10 @@ public sealed class Scene
                 double age=combat.Time-effect.Time;
                 if(effect.Blood)
                 {
-                    for(int i=0;i<5;i++)
+                    for(int i=0;i<8;i++)
                     {
-                        double sign=i%2==0?1:-1;var p=effect.Position+right*(sign*(2+i*2+age*18))+new V(0,0,i*2+age*15-age*age*60);
-                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.5)},DraftGeometry.White),actors);
+                        double sign=i%2==0?1:-1;var p=effect.Position+right*(sign*(1+i*.7+age*39))+new V(0,0,i*1.6+age*(i*8)-age*age*142);
+                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.8)},i%2==0?0xFA4348:0xA31831,FaceId:-5100),actors);
                     }
                 }
                 else
@@ -452,7 +455,7 @@ public sealed class Scene
                     plan.Value.Radar(polygons,combat);
                 GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
             }
-            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!(combat.Scoped&&combat.Weapon.Shape=="sniper")))
+            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden))
             {
             int crosshair=DraftGeometry.White;
             double gap=3+Math.Min(28,(combat?.Spread??0)*800),outer=gap+7;

@@ -7,20 +7,24 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
-        bool verify = args.Length == 2 && args[0] == "--verify";
+        bool room = args.Length==3 && args[0]=="--room-test";
+        bool timing = args.Length==2&&args[0]=="--window-test";
+        bool verify = timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
             using var window = new GameWindow(verify);
-            if (verify) window.Verify(args[1]);
+            if(timing)window.TimeWindow(args[1]);
+            else if(room)window.RoomTest(args[1],args[2]);
+            else if (verify) window.Verify(args[1]);
             else Application.Run(window);
             return 0;
         }
         catch (Exception error)
         {
-            if (verify) File.WriteAllText(Path.Combine(args[1], "error.txt"), error.ToString());
+            if (verify) File.WriteAllText(Path.Combine(args[1], room?args[2]+"-error.txt":"error.txt"), error.ToString());
             else MessageBox.Show(error.Message, "Перехват", MessageBoxButtons.OK, MessageBoxIcon.Error);
             return 1;
         }

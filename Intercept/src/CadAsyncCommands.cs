@@ -34,6 +34,7 @@ public class Commands
         var doc=GetModelDocument();
         if(doc is not null)Launch(doc,ArenaDefinition.Port);
     }
+    [CommandMethod(CommandGroup,"ICLAN",CommandFlags.Modal)] public void Room()=>walk?.Room();
     [CommandMethod(CommandGroup,"ICSTATS",CommandFlags.Modal)] public void Report()=>walk?.ReportToEditor();
     [CommandMethod(CommandGroup,"ICDETAIL",CommandFlags.Modal)] public void Details()=>walk?.ToggleDetails();
     private static Document? GetModelDocument()
@@ -176,6 +177,7 @@ internal sealed class Walk:IDisposable
     private MessagePulse? pulse;
     private readonly Player? player;
     private Combat? combat;
+    private readonly GameAudio audio=new();
     private readonly CameraSmoother camera=new();
     private InputCapture? input;
     private LatestWorker<RenderRequest,PreparedFrame>? worker;
@@ -186,6 +188,7 @@ internal sealed class Walk:IDisposable
     private readonly List<double> uiCosts=new(),buildCosts=new(),inputIntervals=new(),ages=new(),presentCosts=new();
     private readonly int[] initialGc={GC.CollectionCount(0),GC.CollectionCount(1),GC.CollectionCount(2)};
     private Task? reportTask;
+    private double fpsAt;private int fpsStart,fps;
     private double last,gameTime,lastReport,activeWallSeconds;
     private bool requestCapture,lastCaptured;
     private int frames,activeFrames,peak,generation;
@@ -202,7 +205,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};combat.RestartRound(player);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};combat.Played+=audio.Play;combat.RestartRound(player);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -215,6 +218,7 @@ internal sealed class Walk:IDisposable
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
         return new(request,batch,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
     }
+    internal void Room(){if(input?.Captured!=true){combat?.SelectRoom();refreshRequested=true;}}
     internal void Start()
     {
         try
@@ -223,7 +227,7 @@ internal sealed class Walk:IDisposable
             SetCadSetting("GRIDMODE",savedGrid,0);SetCadSetting("CURSORSIZE",savedCursor,1);
             SetCadSetting("UCSICON",savedUcs,0);SetCadSetting("LWDISPLAY",savedLineweight,(short)1);
             Overrule.AddOverrule(RXObject.GetClass(typeof(Polyline)),painter,false);registered=true;Overrule.Overruling=true;
-            painter.Replace(Prepare(new(0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.Snapshot() with{Paused=true})).Batch);
+            painter.Replace(Prepare(new(0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=true})).Batch);
             added=TransientManager.CurrentTransientManager.AddTransient(anchor,TransientDrawingMode.DirectShortTerm,129,viewports);
             if(!added)throw new InvalidOperationException("nanoCAD не принял временную геометрию.");
             worker=new(Prepare);timer.Tick+=Tick;
@@ -294,12 +298,12 @@ internal sealed class Walk:IDisposable
                     using var movement=diagnostics.Measure("collision_camera");
                     if(combat!.Advance(player,keys,dt)){camera.Reset();generation++;}
                     input.MenuOpen=combat.MenuOpen;gameTime+=dt;
-                    pose=camera.Follow(combat.RenderCamera(player),dt);
+                    pose=camera.Follow(combat.ViewPose(player),dt);
                 }
             }
             if(worker?.TakeError() is { } error)throw new InvalidOperationException("Frame preparation failed",error);
             // Paused overlay is built once on state transition, not every tick.
-            if(active||changed||refreshRequested)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.RenderCamera(player!),Stopwatch.GetTimestamp(),combat is null?null:combat.Snapshot() with{Paused=!active}));
+            if(active||changed||refreshRequested)worker?.Submit(new(generation,player is null?Math.Min(now,Scene.Duration):gameTime,pose??combat?.ViewPose(player!),Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=!active,Fps=fps}));
             refreshRequested=false;
             var ready=worker?.Take();bool presented=false;
             if(ready is not null&&ready.Request.Generation==generation)
@@ -309,6 +313,10 @@ internal sealed class Walk:IDisposable
                 if(active)
                 {
                     activeFrames++;
+                    if(activeWallSeconds-fpsAt>=.65){
+                        fps=(int)Math.Round((activeFrames-fpsStart)/(activeWallSeconds-fpsAt));
+                        fpsStart=activeFrames;fpsAt=activeWallSeconds;
+                    }
                     Sample(presentCosts,Compat.Elapsed(stamp).TotalMilliseconds);
                     Sample(buildCosts,ready.BuildMs);Sample(ages,Compat.Elapsed(ready.Request.Stamp).TotalMilliseconds);
                 }
@@ -463,7 +471,7 @@ internal sealed class Walk:IDisposable
         if(disposed)return;disposed=true;
         bool activeDocument=false;
         var failures=BestEffort.Run(
-            ()=>pulse?.Dispose(),()=>input?.Dispose(),()=>timer.Stop(),()=>timer.Dispose(),()=>clock.Stop(),()=>worker?.Dispose(),
+            ()=>combat?.Disconnect(),()=>audio.Dispose(),()=>pulse?.Dispose(),()=>input?.Dispose(),()=>timer.Stop(),()=>timer.Dispose(),()=>clock.Stop(),()=>worker?.Dispose(),
             ()=>Acad.DocumentManager.DocumentToBeDestroyed-=OnDocumentClosing,()=>Acad.BeginQuit-=OnQuit,
 #if NANOCAD26
             ()=>Acad.DocumentManager.DocumentToBeDeactivated-=OnDocumentClosing,

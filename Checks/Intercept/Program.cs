@@ -11,7 +11,7 @@ Require(assembly.GetManifestResourceNames().OrderBy(x=>x).SequenceEqual(new[] { 
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 var spawns = scene.CounterSpawns.Concat(scene.TerroristSpawns).ToArray();
-Require(spawns.Length == 10 && spawns.Distinct().Count() == 10, "Both teams have unique spawns");
+Require(spawns.Length == 16 && spawns.Distinct().Count() == 16, "Both teams have unique spawns");
 foreach (var spawn in spawns)
 {
     Require(scene.CanOccupy(spawn), "Spawn clearance");
@@ -32,12 +32,12 @@ foreach (var spawn in spawns)
         }
     }
 }
-Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 100 spawn / terminal routes");
+Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 160 spawn / terminal routes");
 var player = new Player(scene);
 var game = new Combat(scene,true);
 game.RestartRound(player);
 var lobby = game.Snapshot();
-Require(game.Bots.Count == 9 && game.Terminal.Key=="A" && game.Money==3400, "Opening round");
+Require(game.Bots.Count == 9 && game.Terminal.Key=="A" && game.Money==Combat.StartMoney, "Opening round");
 var origin = player.Camera;
 foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
 {
@@ -91,12 +91,12 @@ var before = game.Terminal.West;
 for(int i=0;i<80;i++) ForceLocation(center+new V(65,0,0));
 Require(Math.Abs(game.Terminal.West-before)<.001 && game.Terminal.Occupancy == Occupancy.Contested,
     "Contested control pauses the clock");
-for(int i=0;i<325;i++) ForceLocation(away);
+for(int i=0;i<745;i++) ForceLocation(away);
 Require(game.Terminal.Complete && game.TWins==1 && opposing.Alive, "Control beats a surviving opponent");
 for(int i=0;i<165;i++) game.Step(dt,player,default);
 Require(game.RoundNumber==2 && game.Terminal.Key=="B" && game.Terminal.West==0, "Swap terminal and reset clocks");
 opposing.NextShot = double.PositiveInfinity;
-for(int i=0;i<850;i++) ForceLocation(game.Terminal.Center);
+for(int i=0;i<1320&&game.RoundResult.Length==0;i++) ForceLocation(game.Terminal.Center);
 Require(game.Terminal.Complete && game.CtWins==1 && !game.Dead, "Opponent control");
 game = new Combat(scene,true);
 game.RestartRound(player);
@@ -172,6 +172,23 @@ if(args.Length>0)
 {
     Directory.CreateDirectory(args[0]);
     SaveFrame(play,Path.Combine(args[0],"Intercept-play.png"));
+    var flagCam=new CameraPose(new V(1000,495,72),-2.37,.03);
+    var defended=snapshot with{
+        Time=8.24,Terminal=new(0,7.6,3.8,Occupancy.Contested),
+        PlayerEye=flagCam.Eye,PlayerYaw=flagCam.Yaw,
+        Field=new(false,default,null,1640,-1,-1,205,1.08,0),
+        Economy=new(new(false,2,2,1,65,0,default,0),new(true,1,1,0,10,0,default,0),1),
+        Events=new[]{new Dispatch(7,0,1,false,"KITE 24"),new Dispatch(8,3,7,true,"DELTA")},
+        Trails=new[]{new Trail(new V(865,337,53),new V(981,361,46),8.18,0x68FAE2)},
+        Actors=new[]{
+            new ActorView(2,new V(840,387,64.03),true,.42,0,false){Heading=.9,Speed=95},
+            new ActorView(3,new V(936,329,64.03),true,.6,0,false){Heading=.23,Speed=125},
+            new ActorView(5,new V(812,272,64.03),true,.77,0,false){Heading=1.2,Speed=125},
+            new ActorView(4,new V(922,420,64.03),false,.6,1,false){Heading=2.8}
+        }
+    };
+    var flagFrame=scene.Render(0,flagCam,defended);CheckBatch(VectorBatch.Build(flagFrame));
+    SaveFrame(flagFrame,Path.Combine(args[0],"fort.png"));
     SaveFrame(start,Path.Combine(args[0],"Intercept-start.png"));
     foreach(var item in Combat.Catalog)
     {
@@ -211,6 +228,7 @@ foreach(bool detailed in new[]{false,true})
     Console.WriteLine($"{(detailed?"Detail":"Fast")} 480 frames: p50 {timings[240]:F3} ms, p95 {timings[456]:F3} ms, " +
         $"{polygons/480.0:F1} polygons, {chunks/480.0:F1} batches");
 }
+FieldChecks.Run(scene);
 var digest = Replay.Digest();
 if (args.Length > 0) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
 Console.WriteLine($"DLL replay: {digest}");

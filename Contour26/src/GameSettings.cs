@@ -15,7 +15,12 @@ public sealed partial class Combat
     public string SensitivityEntry {get;private set;}="";
     public bool SensitivityError {get;private set;}
     public bool LanguageFromSettings {get;private set;}
-    public int MaxBots=>Math.Min(9,Math.Min(scene.CounterSpawns.Length,scene.TerroristSpawns.Length)*2-1);
+#if INTERCEPT
+    private const int BotLimit=15;
+#else
+    private const int BotLimit=9;
+#endif
+    public int MaxBots=>Math.Min(BotLimit,Math.Min(scene.CounterSpawns.Length,scene.TerroristSpawns.Length)*2-1);
     internal CombatPreferences Preferences=>new(BotCount,Difficulty,InterfaceSize,MouseSensitivity,PlayerTeam,Language,TeamColorOutlines);
     private int? requestedBotCount;
     public static double InterfaceScale(int size)=>Compat.Clamp(size,1,MaximumInterfaceSize) switch{1=>.55,2=>.7,3=>.85,_=>1};
