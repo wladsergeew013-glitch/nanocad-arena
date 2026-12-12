@@ -6,13 +6,14 @@ internal static class PortGraphics
     internal static DraftMark Resolve(DraftMark stroke, int active)
     {
         if (stroke.Color >= 0) return stroke;
+        if (active<0)return stroke with {Color=stroke.Color==-1?0xFFB559:0x73DBF1};
         return stroke with { Color = stroke.Color == -1 - active ? 0xFFE880 : 0x65768B };
     }
 
-    internal static void Paint(Dictionary<int, DraftMark[]> drawing, DraftFace[] faces)
+    internal static void Paint(Dictionary<int, DraftMark[]> drawing, DraftFace[] faces,bool demolition)
     {
         var floor = new List<DraftMark>();
-        for (int i = 0; i < 2; i++)
+        for (int i = 0; demolition && i < 2; i++)
         {
             var terminal = new TerminalState(i, 0, 0, Occupancy.Empty);
             V center = terminal.Center with { Z = 0 };
@@ -37,7 +38,7 @@ internal static class PortGraphics
         {
             var lines = new List<DraftMark>();
             if (face.Texture == "dock") lines.AddRange(floor);
-            if (face.Texture == "signal" && Math.Abs(face.Normal.Y) > .9 &&
+            if (demolition && face.Texture == "signal" && Math.Abs(face.Normal.Y) > .9 &&
                 Math.Abs(face.Points[0].Y - 672) < 550)
             {
                 int index = face.Normal.Y > 0 ? 0 : 1;
@@ -60,6 +61,24 @@ internal static class PortGraphics
                 Trace((-99,224),(99,224));
                 Trace((-76,113),(-76,189));
                 Trace((76,113),(76,189));
+            }
+            if(face.Texture=="signal"&&Math.Abs(face.Normal.Y)>.9&&Math.Abs(face.Points[0].Y-672)>550)
+            {
+                V P(double x,double z)=>new(864+x*face.Normal.Y,face.Points[0].Y,z);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    lines.Add(new(P(s*84,0),P(s*84,250),0x152939,6));
+                    lines.Add(new(P(s*80,48),P(s*80,129),0xF5A357,3));
+                    for(int i=0;i<4;i++)
+                        lines.Add(new(P(s*(9+17*i),182),P(s*(21+17*i),182),i==0?0x91E6D8:0x557992,6));
+                }
+                lines.Add(new(P(-108,166),P(108,166),0x1A2E3E,5));
+                lines.Add(new(P(-108,207),P(108,207),0x86DFDA,2));
+                for(int j=0;j<3;j++)
+                {
+                    lines.Add(new(P(-30,74+18*j),P(0,89+18*j),0x81ACBC,4));
+                    lines.Add(new(P(30,74+18*j),P(0,89+18*j),0x81ACBC,4));
+                }
             }
             if (face.Texture == "quay" && Math.Abs(face.Normal.Z) < .1)
             {

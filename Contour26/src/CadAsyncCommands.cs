@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 #if NANOCAD26
+using static CadDustLab.CadSettings;
 using HostMgd.ApplicationServices;
 using HostMgd.EditorInput;
 using Teigha.DatabaseServices;
@@ -173,7 +174,7 @@ internal sealed class Painter:DrawableOverrule
             foreach(var label in labels)
             {
                 wd.SubEntityTraits.TrueColor=new EntityColor((byte)(label.Color>>16),(byte)(label.Color>>8),(byte)label.Color);
-                wd.Geometry.Text(new(label.Position.X,label.Position.Y,label.Position.Z),Vector3d.ZAxis,Vector3d.XAxis,label.Text,true,Font(label.Height));
+                wd.Geometry.Text(new(label.Position.X,label.Position.Y,label.Position.Z),Vector3d.ZAxis,Vector3d.XAxis,CadLabel(label.Text),true,Font(label.Height));
             }
             if(HudText.Length>0)
             {
@@ -181,8 +182,8 @@ internal sealed class Painter:DrawableOverrule
                 using var points=new Point3dCollection(new[]{new Point3d(-800,400,99),new Point3d(800,400,99),new Point3d(800,450,99),new Point3d(-800,450,99)});
                 wd.Geometry.Polygon(points);wd.SubEntityTraits.TrueColor=new EntityColor(230,230,230);
                 double size=18*Combat.InterfaceScale(HudSize);
-                if(HudSize!=4)size=Math.Min(size,1540/Math.Max(1,HudText.Sum(c=>c>0x2e80?1.0:char.IsWhiteSpace(c)?.3:.55)));
-                wd.Geometry.Text(new(-775,416,100),Vector3d.ZAxis,Vector3d.XAxis,HudText,true,Font(size));
+                size=Math.Min(size,1540.0/Math.Max(1,HudText.Length));
+                wd.Geometry.Text(new(-775,416,100),Vector3d.ZAxis,Vector3d.XAxis,CadLabel(HudText),true,Font(size));
             }
         }
         DrawCalls++;return true;
@@ -415,23 +416,6 @@ internal sealed class Walk:IDisposable
         SetCadSetting("PICKBOX",savedPickbox,active?(short)0:savedPickbox);
         input?.RefreshNativeCursor();
         doc.Editor.UpdateScreen();
-    }
-    private static object? ReadCadSetting(string name)
-    {
-#if NANOCAD26
-        return Acad.TryGetSystemVariable(name);
-#else
-        return Acad.GetSystemVariable(name);
-#endif
-    }
-    private static void SetCadSetting(string name,object? original,object? value)
-    {
-#if NANOCAD26
-        // Only change settings whose initial values this host can supply and restore.
-        if(original is not null)Acad.SetSystemVariable(name,value);
-#else
-        Acad.SetSystemVariable(name,value);
-#endif
     }
     internal void Report()=>BestEffort.Run(()=>diagnostics.Save(DirectoryPath));
     internal void ReportToEditor()

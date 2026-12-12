@@ -1,7 +1,7 @@
 <Project>
   <!-- Both hosts compile this same set of game sources and embed the same Port 17. -->
   <PropertyGroup>
-    <Version>0.4.0</Version>
+    <Version>0.7.0</Version>
     <DefineConstants>$(DefineConstants);INTERCEPT</DefineConstants>
     <GameRoot>$(MSBuildThisFileDirectory)</GameRoot>
     <EngineRoot>$(GameRoot)../Contour26/src/</EngineRoot>
@@ -10,6 +10,8 @@
     <Compile Include="$(GameRoot)src/*.cs"
              Exclude="$(GameRoot)src/CadAsyncCommands.cs;$(GameRoot)src/HostCompatibility.cs" />
     <Compile Include="$(EngineRoot)CameraSmoother.cs;$(EngineRoot)Compat.cs;$(EngineRoot)DroppedWeapons.cs;$(EngineRoot)GameSettings.cs;$(EngineRoot)GeometryScratch.cs;$(EngineRoot)ImpactDrawing.cs;$(EngineRoot)KeyActions.cs;$(EngineRoot)Navigation.cs;$(EngineRoot)Player.cs;$(EngineRoot)PlayerDeathScene.cs;$(EngineRoot)TeamColors.cs;$(EngineRoot)WallLettering.cs;$(EngineRoot)WeaponHandling.cs;$(EngineRoot)WeaponRules.cs" />
+    <EmbeddedResource Include="$(GameRoot)assets/foundry-scene.json" LogicalName="Intercept.foundry.json" />
+    <EmbeddedResource Include="$(GameRoot)assets/foundry-plan-vectors.json" LogicalName="Intercept.foundry-plan.json" />
     <EmbeddedResource Include="$(GameRoot)assets/port-scene.json" LogicalName="Intercept.port.json" />
     <EmbeddedResource Include="$(GameRoot)assets/port-plan-vectors.json" LogicalName="Intercept.plan.json" />
   </ItemGroup>

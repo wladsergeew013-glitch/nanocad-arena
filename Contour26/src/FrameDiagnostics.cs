@@ -107,7 +107,14 @@ internal sealed class MessagePulse:System.Windows.Forms.NativeWindow,IDisposable
     {
         try
         {
-            while(!stop.WaitOne(16))
+            // A 16 ms timeout can consume two 15.6 ms Windows timer ticks.
+            // Keep at most one outstanding pulse; never poll in a busy loop.
+#if INTERCEPT
+            const int wakeMs=12;
+#else
+            const int wakeMs=16;
+#endif
+            while(!stop.WaitOne(wakeMs))
             {
                 lock(gate)
                 {

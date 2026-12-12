@@ -1,0 +1,33 @@
+namespace CadDustLab;
+
+internal static class Tech
+{
+    internal static int Price(int index)=>index%3==0?12:index%3==1?24:38;
+    internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
+    internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
+    internal static bool Eligible(int mask,int index)=>index%3==0||Has(mask,index-1);
+    internal static int Unlock(string id)=>id switch{"kite"=>4,"orion"=>5,_=>-1};
+}
+public sealed partial class Combat
+{
+    private void Study(Base b,int index,bool local)
+    {
+        void Note(string ru,string en){if(local)Show(ru,en);}
+        if(Tech.Has(b.Mask,index)){Note("Уже изучено","Already researched");return;}
+        if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
+        int cost=Tech.Price(index);
+        if(b.Science<cost){Note("Не хватает очков исследований","Need more research points");return;}
+        b.Science-=cost;
+        b.Mask|=1<<index;
+        if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}
+        if(index==6)b.Power=Math.Min(100,b.Power+30);
+        if(local){Cue(Sound.Buy);Note("Исследование завершено","Research complete");}
+    }
+    private static readonly int[] Development={3,6,0,7,4,1,8,5,2};
+    private static string KitFor(Bot b,int mask)
+    {
+        string id=SquadKits[(b.Id-1)%SquadKits.Length];
+        int gate=Tech.Unlock(id);
+        return gate<0||Tech.Has(mask,gate)?id:id=="kite"?"galil":"scout";
+    }
+}

@@ -4,19 +4,33 @@ namespace CadDustLab;
 // Units in this local art space are unrelated to the map collision grid.
 public static class ViewModels
 {
-    private sealed record Model(ScreenPolygon[] Panels,V Tip);
+    private sealed record Model(ScreenPolygon[] Panels,V Tip,int Body=0,int Grip=0);
     private const int Ink=0x101A26, Dark=0x1C2838, Mid=0x344658, Edge=0x657A89;
     private const int ArmourColor=0x455664;
-    private static readonly Dictionary<string,Model> Models=Combat.Catalog.ToDictionary(w=>w.Id,Bake);
-    public static void WarmUp() => _=Models.Count;
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string,int,bool,bool,int),Model> Models=new();
+    private static Model Select(CombatSnapshot g)
+    {
+        int phase=g.Weapon.Shape=="rotor"&&g.Recoil>0?(int)(g.Time*32)%5:0;
+        var key=(g.Weapon.Id,g.Front.Paint,(g.Modules&Module.Focus)!=0,g.ArcMode,phase);
+        return Models.GetOrAdd(key,static k=>{
+            var spec=Combat.Kits[k.Item1];
+            return Bake(spec with{Color=KitArt.Color(spec,k.Item2)},k.Item3,k.Item4,k.Item5);
+        });
+    }
+    public static void WarmUp()
+    {
+        foreach(var w in Combat.Catalog)
+            Models.GetOrAdd((w.Id,0,false,false,0),static k=>Bake(Combat.Kits[k.Item1],false,false,0));
+    }
 
-    private static Model Bake(WeaponSpec weapon)
+    private static Model Bake(WeaponSpec weapon,bool focus,bool arc,int phase)
     {
         var panels=new List<ScreenPolygon>(98);
+        V offset=new(22,weapon.Shape=="pistol"?7:-15,0);
         void Face(int color,params V[] points)
         {
             // Offset at bake time to leave a clear view of the objective above the sight.
-            for(int i=0;i<points.Length;i++)points[i]+=new V(22,-39,0);
+            for(int i=0;i<points.Length;i++)points[i]+=offset;
             panels.Add(new(points,color));
         }
         void Art(int color,params (double x,double y)[] points) =>
@@ -28,14 +42,14 @@ public static class ViewModels
         }
         int accent=weapon.Color;
         bool pistol=weapon.Shape=="pistol", scope=weapon.Shape=="sniper";
-        bool heavy=weapon.Shape is "machinegun" or "shotgun";
+        bool heavy=weapon.Category==5||weapon.Shape=="shotgun";
         bool shortBody=weapon.Shape=="smg";
         double cx=pistol?406:430;
         double cy=pistol?-292:-309;
         double end=weapon.Shape switch
         {
             "pistol"=>1.98, "smg"=>2.8, "shotgun"=>3.68, "sniper"=>4.75,
-            "machinegun"=>3.5, _=>3.87
+            "machinegun"=>3.5,"rotor"=>4.85,"pulse"=>3.67, _=>3.87
         };
         double width=pistol?47:heavy?79:shortBody?62:68;
         V P(double x,double y,double z)=>new((cx+x)/z-43,(cy+y)/z+12,0);
@@ -94,14 +108,33 @@ public static class ViewModels
             Art(0x516673,(153,-287),(186,-306),(217,-286),(202,-260),(173,-257));
             Art(Dark,(155,-268),(184,-281),(206,-264),(196,-252),(165,-250));
         }
+        int body=panels.Count;
         double front=pistol?1.77:shortBody?2.54:scope?2.89:3.1;
-        V tip=P(0,0,end)+new V(22,-39,0);
+        V tip=P(0,0,end)+offset;
         Shell(end,end-.23,0,0,pistol?31:38,pistol?27:33,Mid,.58);
         Shell(end-.21,front-.05,0,0,26,24,Dark,.55);
         if(!pistol)
         {
             Shell(end-.08,end-.16,0,0,39,34,accent,.54);
             if(heavy)Shell(end-.28,front-.1,0,-49,36,23,Mid,.55);
+        }
+        if(weapon.Shape=="rotor")
+        {
+            for(int i=0;i<6;i++)
+            {
+                double a=(i+phase/5.0)*Math.PI/3;
+                double x=Math.Cos(a)*74,y=Math.Sin(a)*74;
+                Shell(4.85,2.52,x,y,23,23,i%2==0?Edge:Mid,.58);
+                Shell(4.83,4.62,x,y,26,26,accent,.54);
+            }
+            Shell(4.15,3.98,0,0,104,104,Dark,.55);
+            Shell(3.43,3.32,0,0,105,105,accent,.58);
+            Shell(3.31,2.87,0,0,107,107,Mid,.58);
+        }
+        if(weapon.Shape=="pulse")
+        {
+            Shell(3.8,2.2,0,0,119,100,Mid,.58);
+            for(double z=3.67;z>2.32;z-=.42)Shell(z,z-.105,0,0,125,106,accent,.59);
         }
         double middle=pistol?1.05:1.55;
         Shell(front,middle,0,0,width,heavy?71:57,Dark);
@@ -125,14 +158,6 @@ public static class ViewModels
             Shell(front-.5,middle,0,61,34,6,Mid);
             for(double z=front-.53;z>middle+.05;z-=.13)
                 Shell(z,z-.046,0,72,37,5,0x475763);
-            double off=shortBody?34:0;
-            for(int i=0;i<4;i++)
-            {
-                double x=155+14*i+off,y=-212-8*i;
-                Art(Ink,(x-8,y-35),(x-4,y),(x+8,y+5),(x+20,y-3),(x+12,y-43));
-                Art(0x465964,(x-4,y-22),(x,y-2),(x+7,y+1),(x+15,y-4),(x+8,y-28));
-                Art(0x71838B,(x-2,y-9),(x+2,y-2),(x+7,y),(x+13,y-5),(x+10,y-9));
-            }
         }
         if(heavy||shortBody)
         {
@@ -193,7 +218,7 @@ public static class ViewModels
                 }
                 Face(0x90DAD8,P(-34,161,.99),P(-18,175,.99),P(16,177,.99),P(-21,157,.99));
             }
-            else if(!heavy)
+            else if(focus)
             {
                 // Open holographic frame with an unobstructed centre.
                 double z=shortBody?1.43:1.19;
@@ -205,7 +230,11 @@ public static class ViewModels
                 Cap(z,43,137,3,11,accent);
                 Cap(z,0,125,3,3,0xFF604B);
             }
-            else Shell(1.42,1.29,0,89,36,10,Edge);
+            else
+            {
+                Shell(1.42,1.29,-27,86,8,11,Edge);
+                Shell(1.42,1.29,27,86,8,11,Edge);
+            }
             Shell(near+.015,.72,0,-18,72,76,Dark);
             Cap(.72,0,24,48,13,Ink);
             for(int i=0;i<4;i++)Cap(.72,-33+22*i,24,7,4,i==3?accent:0x80DFD2);
@@ -234,7 +263,65 @@ public static class ViewModels
             if(rank%2==0)Shell(2.6,1.84,-69,50,12,29,accent,.56);
             if(rank>=3)Shell(2.7,2.33,0,85,27,15,accent,.4);
         }
-        return new(panels.ToArray(),tip);
+        if(focus&&pistol)
+        {
+            Shell(1.27,1.09,-36,101,7,30,Mid);
+            Shell(1.27,1.09,36,101,7,30,Mid);
+            Shell(1.27,1.09,0,131,41,7,Mid);
+            Cap(1.085,0,101,3,3,0xFF6754);
+        }
+        if(weapon.Shape=="rotor"||weapon.Shape=="pulse")
+        {
+            Shell(1.71,1.1,-74,7,56,71,Dark,.56);
+            Cap(1.1,-78,9,40,47,accent);Cap(1.1,-78,9,33,39,Mid);
+            for(int i=0;i<6;i++)
+            {
+                double a=i*Math.PI/3;
+                Cap(1.095,-78+Math.Cos(a)*21,9+Math.Sin(a)*26,6,6,weapon.Shape=="rotor"?0xFFC868:0xE2B8FF);
+            }
+        }
+        if(arc)
+        {
+            Shell(2.84,1.32,-91,-35,47,48,Mid,.55);
+            for(double z=2.79;z>1.38;z-=.31)Shell(z,z-.065,-91,-35,51,53,0x54E2E0,.56);
+            Cap(1.32,-91,-35,30,26,Dark);
+            Cap(1.32,-91,-35,17,14,0x8BFFF7);
+        }
+        int grip=panels.Count;
+        // The near glove overlaps the side panels to keep the thumb readable in motion.
+        if(!pistol)
+        {
+            double x=shortBody?196:166;
+            double y=heavy?-209:-190;
+            // Each knuckle comes around the underside and overlaps the housing.
+            Art(Ink,(x-15,y-115),(x+18,y-39),(x+84,y-29),(x+101,y-78),(x+37,y-127));
+            Art(0x415766,(x-9,y-104),(x+14,y-55),(x+71,y-52),(x+76,y-77),(x+36,y-111));
+            for(int i=3;i>=0;i--)
+            {
+                double a=x+23+i*19,b=y-36-i*7+(i==3?-8:0);
+                Art(Ink,(a-12,b-33),(a-9,b-2),(a,b+7),(a+11,b+4),(a+15,b-7),(a+9,b-33),(a-2,b-48));
+                Art(0x557184,(a-9,b-29),(a-6,b-4),(a,b+3),(a+9,b),(a+11,b-9),(a+6,b-27),(a-1,b-38));
+                Art(0x90A9B6,(a-6,b-9),(a-5,b-3),(a+1,b+1),(a+8,b-2),(a+9,b-8),(a+1,b-5));
+                Art(0x25394A,(a-8,b-20),(a-7,b-15),(a+9,b-14),(a+8,b-19));
+            }
+            Art(Ink,(x-36,y-84),(x-28,y-46),(x+8,y-18),(x+54,y-12),(x+60,y-23),(x+48,y-37),(x+20,y-43),(x-7,y-94));
+            Art(0x536F81,(x-32,y-76),(x-22,y-45),(x+8,y-22),(x+48,y-16),(x+55,y-23),(x+44,y-32),(x+16,y-37),(x-12,y-79));
+            Art(0x95AEAF,(x-22,y-51),(x+8,y-22),(x+39,y-18),(x+29,y-24),(x+9,y-29));
+            Art(0x243849,(x+9,y-24),(x+15,y-23),(x+22,y-36),(x+16,y-37));
+            if(weapon.Id=="kite")
+            {
+                Shell(2.5,1.82,-74,26,10,35,accent,.58);
+                for(int i=0;i<3;i++)Cap(1.81,-74,10+i*16,6,3,0xFFF2AC);
+            }
+        }
+        else
+        {
+            Art(Ink,(283,-307),(299,-257),(320,-238),(355,-242),(369,-259),(358,-275),(328,-270),(311,-320));
+            Art(0x5D7888,(290,-300),(303,-259),(321,-243),(352,-247),(363,-259),(355,-268),(324,-264),(307,-308));
+            Art(0xA1B8BB,(301,-272),(318,-246),(346,-248),(344,-253),(322,-252));
+            Art(0x223447,(319,-247),(323,-245),(331,-265),(326,-265));
+        }
+        return new(panels.ToArray(),tip,body,grip);
     }
 
     private static void AddPanel(List<ScreenPolygon> output,ScreenPolygon panel)
@@ -261,7 +348,7 @@ public static class ViewModels
         if(game.Scoped)
         {
             // Centre the near view and keep the target visible through the window.
-            int accent=game.Modules.HasFlag(Module.Focus)?0x6CFFE0:game.Weapon.Color;
+            int accent=game.Modules.HasFlag(Module.Focus)?0x6CFFE0:KitArt.Color(game.Weapon,game.Front.Paint);
             double offset=game.Recoil*15;
             void Panel(int color,params (int x,int y)[] p)=>shapes.Add(new(p.Select(v=>new V(v.x,v.y+offset,0)).ToArray(),color));
             bool compact=game.Weapon.Shape is "pistol" or "smg";
@@ -271,7 +358,7 @@ public static class ViewModels
             Panel(Mid,(-138,-466),(-80,-128),(80,-128),(138,-466));
             Panel(Ink,(-77,-430),(-62,-134),(62,-134),(77,-430));
             Panel(accent,(-84,-173),(84,-173),(85,-186),(-85,-186));
-            bool window=game.Weapon.Shape!="pistol"||game.Modules.HasFlag(Module.Focus);
+            bool window=game.Modules.HasFlag(Module.Focus);
             foreach(int side in new[]{-1,1})
             {
                 Panel(Edge,(side*65,-126),(side*89,-126),(side*89,window?63:-24),(side*65,window?63:-24));
@@ -298,7 +385,8 @@ public static class ViewModels
             Panel(0xFF6453,(-3,0),(0,3),(3,0),(0,-3));
             return;
         }
-        var model=Models[game.Weapon.Id];
+        var model=Select(game);
+        double shift=game.Shift is >0 and <1?Math.Sin(game.Shift*Math.PI):0;
         double speed=Math.Min(1,game.MoveSpeed/180);
         double phase=game.WalkPhase*2*Math.PI;
         double reload=Math.Sin(Math.PI*game.Reload);
@@ -314,15 +402,27 @@ public static class ViewModels
             shapes.Add(new(new[]{tip+new V(-65,31,0),tip+new V(-13,19,0),tip+new V(-9,41,0),
                 tip+new V(22,-6,0),tip+new V(-27,-22,0),tip+new V(-17,0,0)},0xFFC368));
         }
-        if(speed==0 && game.Recoil==0 && reload==0 && !game.Sprint)
+        if(shift==0 && speed==0 && game.Recoil==0 && reload==0 && !game.Sprint)
         {
             foreach(var panel in model.Panels)AddPanel(shapes,panel);
             return;
         }
-        foreach(var panel in model.Panels)
+        for(int index=0;index<model.Panels.Length;index++)
         {
+            var panel=model.Panels[index];
+            V split=default;
+            if(shift>0&&index>=model.Body&&index<model.Grip)
+            {
+                var anchor=panel.Points[0];
+                split=new V((anchor.X-290)*.33,anchor.Y>-.69*anchor.X?68:-47,0)*shift;
+                if(index%6==0)
+                {
+                    var q=Move(anchor)+split;
+                    PortHud.Box(shapes,q.X,q.Y,11,2,0x79F4F2);
+                }
+            }
             var points=new V[panel.Points.Length];
-            for(int i=0;i<points.Length;i++)points[i]=Move(panel.Points[i]);
+            for(int i=0;i<points.Length;i++)points[i]=Move(panel.Points[i])+split;
             AddPanel(shapes,new(points,panel.Color));
         }
     }

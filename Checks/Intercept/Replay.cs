@@ -5,7 +5,7 @@ using System.Text;
 internal static class Replay
 {
     // One deterministic stream for both runtimes. Include all actors and sample
-    // through round transitions, quantizing coordinates to 1/100 of a game unit.
+    // through strategic objectives, quantizing coordinates to 1/100 of a game unit.
     public static string Digest()
     {
         var scene = Scene.Load(ArenaDefinition.Port);
@@ -42,12 +42,13 @@ internal static class Replay
             writer.Write(match.RoundNumber);
             writer.Write(match.TWins);
             writer.Write(match.CtWins);
-            writer.Write(match.Terminal.Index);
-            writer.Write((int)Math.Round(match.Terminal.West * 100));
-            writer.Write((int)Math.Round(match.Terminal.East * 100));
+            var state=match.Snapshot();
+            writer.Write(state.Economy.Home.Integrity);writer.Write(state.Economy.Rival.Integrity);
+            writer.Write(state.Field.Budget);writer.Write(state.Economy.Rival.Mask);
+            foreach(var s in state.Sectors){writer.Write(s.Owner);writer.Write((int)Math.Round(s.Lift*100));writer.Write(s.Contested);}
             foreach (var bot in match.Bots) { Position(bot.Eye); writer.Write((int)bot.Health); }
         }
-        if (match.RoundNumber < 2) throw new InvalidOperationException("Replay did not advance");
+        if (match.Snapshot().Economy.Rival.Mask==0||match.Bots.All(b=>(b.Eye-b.Home).Length<100)) throw new InvalidOperationException("Replay did not advance");
         return Convert.ToHexString(SHA256.HashData(buffer.ToArray()));
     }
 }

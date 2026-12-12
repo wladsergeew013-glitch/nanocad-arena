@@ -13,7 +13,7 @@ public sealed partial class Combat
         if(IsGuest){SendControls(keys);return false;}
         dt = Compat.Clamp(dt, 0, .08);
         bool language = LanguageMenuInput(keys);
-        bool restart = !MapOpen && !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
+        bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
         if (!language && !Dead && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
         Sprinting = !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&

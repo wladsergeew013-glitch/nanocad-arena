@@ -2,6 +2,8 @@
   <PropertyGroup>
     <TargetFramework>net6.0-windows</TargetFramework>
     <PlatformTarget>x64</PlatformTarget>
+    <DebugType Condition="'$(Configuration)' == 'Release'">none</DebugType>
+    <Copyright>Original additions (c) 2026 wladsergeew013-glitch. Based on AutoCAD-CS. Copyright (c) 2026 mihonder. https://github.com/mihonder/AutoCAD-CS</Copyright>
     <UseWindowsForms>true</UseWindowsForms>
     <UseWPF>true</UseWPF>
     <ImplicitUsings>enable</ImplicitUsings>
@@ -10,7 +12,7 @@
     <DefineConstants>$(DefineConstants);NANOCAD26</DefineConstants>
     <AssemblyName>Contour26</AssemblyName>
     <Title>Contour 26</Title>
-    <Version>0.3.0</Version>
+    <Version>0.3.1</Version>
     <Deterministic>true</Deterministic>
     <NanoCadRefs Condition="'$(NanoCadRefs)' == ''">$(NanoCadSdk)\include-x64</NanoCadRefs>
   </PropertyGroup>
@@ -27,4 +29,8 @@
     <Error Condition="!Exists('$(NanoCadRefs)\hostmgd.dll') Or !Exists('$(NanoCadRefs)\hostdbmgd.dll')"
            Text="Set NanoCadSdk to the nanoCAD 26 SDK root or NanoCadRefs to its include-x64 directory." />
   </Target>
+  <ItemGroup>
+    <None Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" />
+    <EmbeddedResource Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md" LogicalName="Docs.%(Filename)%(Extension)" />
+  </ItemGroup>
 </Project>

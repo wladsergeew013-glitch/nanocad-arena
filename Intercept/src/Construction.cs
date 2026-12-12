@@ -1,0 +1,165 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    private V? buildSite;
+    private int builder=-1,workSector=-1;
+    private double building,factoryReady,constructionUntil;
+    private readonly double[] pointZap=new double[4];
+    private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
+    private bool StartFactory(V spot,bool local)
+    {
+        if(buildSite!=null||Time<factoryReady||!ValidFactory(spot)||BaseFor(true).Power<20)
+        {
+            if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
+            return false;
+        }
+        if(local&&classId==2&&!Dead&&(spot-lastEye).Length<83)builder=0;
+        else
+        {
+            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&b.Role==3).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
+            if(bot==null){if(local)Show("Нужен механик на площадке","Mechanic required on site");return false;}
+            builder=bot.Id;
+        }
+        buildSite=spot;building=0;constructionUntil=Time+35;
+        return true;
+    }
+    private void BuildTick(double dt)
+    {
+        if(buildSite is not {} spot)return;
+        Bot? bot=builder==0?null:Bots.FirstOrDefault(b=>b.Id==builder);
+        var team=BaseFor(true);
+        bool local=Side<0;
+        bool lost=builder==0?Dead||classId!=2:bot==null||!bot.Alive||bot==seat;
+        if(lost||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
+        {
+            buildSite=null;builder=-1;building=0;factoryReady=Time+6;
+            if(local)Show("Сборка прервана. Ресурсы сохранены","Build interrupted. No charge");
+            return;
+        }
+        var pos=bot?.Eye??lastEye;
+        if((pos-spot).Length>84||scene.Trace(pos,spot)<.999){building=0;return;}
+        building+=dt;
+        if(building<5)return;
+        if(local)TeamCredits-=FactoryCost;else enemyCredits-=FactoryCost;
+        team.Power-=20;factory=spot;factoryHull=260;
+        buildSite=null;building=0;builder=-1;Cue(Sound.Order);
+        if(local)Show("Мини-завод запущен","Assembly plant online");
+    }
+    private int FocusSector()
+    {
+        var forward=new V(Math.Sin(lastYaw),Math.Cos(lastYaw),0);
+        foreach(var s in sectors)
+        {
+            V d=s.Center-lastEye;d=d with{Z=0};
+            if(s.Owner==Side&&d.Length<=180&&(d.Length<24||d.Unit.Dot(forward)>.93)&&scene.Trace(lastEye,s.Center)>.999)return s.Id;
+        }
+        return -1;
+    }
+    private void FieldTick(double dt,Player player)
+    {
+        BuildTick(dt);
+        for(int i=0;i<4;i++)
+        {
+            var s=sectors[i];if(s.Hull<=0||Time<pointZap[i])continue;
+            pointZap[i]=Time+.46;
+            var origin=s.Center+new V(0,0,24);
+            Bot? target=null;double nearest=390;
+            foreach(var b in Bots)
+            {
+                double d=(b.Eye-origin).Length;
+                if(!b.Alive||b.IsCt==(s.Owner<0)||d>=nearest||scene.Trace(origin,b.Eye)<.999)continue;
+                nearest=d;target=b;
+            }
+            bool you=!Dead&&Side!=s.Owner&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+            if(!you&&target==null)continue;
+            var p=you?player.Eye:target!.Eye;
+            TraceLight(origin,p,0xF5CE72,true);
+            if(you)HurtPlayer(8,player,origin);else Damage(target!,8,false,p,item:"NODE");
+        }
+    }
+    private void BreakTower(int i,double damage)
+    {
+        var s=sectors[i];int hp=Math.Max(0,s.Hull-(int)Math.Ceiling(damage));
+        sectors[i]=s with{Hull=hp,Rebuild=hp==0?Time+20:0};
+        if(hp==0)
+        {
+            foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
+            Cue(Sound.Pulse);
+        }
+    }
+    private bool ContestTower(Bot b)
+    {
+        for(int i=0;i<4;i++)
+        {
+            var s=sectors[i];
+            if(s.Hull<=0||(s.Owner<0)==b.IsCt||(b.Eye-s.Center).Length>490||scene.Trace(b.Eye,s.Center)<.999)continue;
+            b.Claim=i;
+            b.Heading=Math.Atan2(s.Center.X-b.Eye.X,s.Center.Y-b.Eye.Y);
+            if(Time>=b.NextShot)
+            {
+                b.NextShot=Time+.5;TraceLight(b.Eye,s.Center,0xF4C072,true);BreakTower(i,16);
+            }
+            return true;
+        }
+        return false;
+    }
+    private void Interact(GameInput input,double dt)
+    {
+        hint="";
+        if(MenuOpen||Dead||!CanFight){hold=0;return;}
+        int sector=Demolition?-1:FocusSector();
+        if(workSector!=sector){workSector=sector;hold=0;}
+        if(patient!=0)return;
+        if(sector>=0)
+        {
+            var s=sectors[sector];
+            if(s.Hull>0){hint=Language.Pick("БАШНЯ ","TOWER ")+s.Name+"    "+s.Hull+" HP";return;}
+            if(s.Contested||s.Rebuild>Time){hold=0;hint=s.Contested?Language.Pick("ТОЧКА ОСПАРИВАЕТСЯ","CONTESTED"):
+                Language.Pick("ВОССТАНОВЛЕНИЕ ","REBUILD ")+Math.Ceiling(s.Rebuild-Time);return;}
+            bool can=TeamCredits>=800&&home.Power>=15;
+            hint=Language.Pick("E   УДЕРЖАТЬ   /   БАШНЯ ","HOLD E   /   TOWER ")+s.Name+
+                Language.Pick("   800 ВЛ   15 Э","   800 INF   15 E")+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
+            hold=input.UseHeld&&!input.Fire&&can?Math.Min(1,hold+dt/(classId==2?1.5:3)):0;
+            if(hold>=.9999)
+            {
+                TeamCredits-=800;home.Power-=15;hold=0;
+                sectors[sector]=s with{Hull=320};Cue(Sound.Order);hint="";
+            }
+            return;
+        }
+        hold=0;
+        if(Demolition&&BombSite.At(lastEye)>=0)return;
+        bool tap=input.Actions?.Contains((int)'E')==true;
+        int crate=NearbyBox();
+        if(crate>=0)
+        {
+            var box=crates[crate];
+            hint=(box.Health?Language.Pick("E   АПТЕЧКА","E   MEDKIT"):Language.Pick("E   БОЕЗАПАС","E   AMMO"))+"   /   "+box.Uses;
+            if(tap)UseBox(crate);
+            return;
+        }
+        var drop=FocusedDrop();
+        if(drop==null)return;
+        hint="E   /   "+Kits[drop.Weapon].Name+"     "+drop.Magazine+" / "+drop.Reserve;
+        if(tap)PickupNearby(true,true,drop);
+    }
+    private DropView? FocusedDrop()
+    {
+        DropView? result=null;double best=double.MaxValue;
+        var forward=new V(Math.Sin(lastYaw),Math.Cos(lastYaw),0);
+        var foot=lastEye-new V(0,0,lastCrouched?30:64);
+        foreach(var d in drops)
+        {
+            if(d.PickupAt>Time)continue;
+            V delta=d.Position-foot;
+            if(delta.Length>122)continue;
+            var flat=delta with{Z=0};
+            double dot=flat.Unit.Dot(forward);
+            if(dot<.69&&flat.Length>28)continue;
+            double score=(1-dot)*85+delta.Length;
+            if(score>=best||scene.Trace(lastEye,d.Position+new V(0,0,7))<.999)continue;
+            best=score;result=d;
+        }
+        return result;
+    }
+}

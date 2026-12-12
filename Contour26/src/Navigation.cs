@@ -7,8 +7,20 @@ public sealed class Navigation
     public sealed record Area(int Id,int Flags,V Min,V Max,double NE,double SW,int[][] Links)
     {
         public double Height(double x,double y)
-        {double u=Compat.Clamp((x-Min.X)/Math.Max(1,Max.X-Min.X),0,1),v=Compat.Clamp((y-Min.Y)/Math.Max(1,Max.Y-Min.Y),0,1);return (Min.Z*(1-u)+NE*u)*(1-v)+(SW*(1-u)+Max.Z*u)*v;}
+        {double u=Compat.Clamp((x-Min.X)/Math.Max(1,Max.X-Min.X),0,1),v=Compat.Clamp((y-Min.Y)/Math.Max(1,Max.Y-Min.Y),0,1);
+#if INTERCEPT
+            // The ground grid is divided on the NE-to-SW diagonal.
+            return u+v<=1?Min.Z+(NE-Min.Z)*u+(SW-Min.Z)*v:
+                Max.Z+(SW-Max.Z)*(1-u)+(NE-Max.Z)*(1-v);
+#else
+            return (Min.Z*(1-u)+NE*u)*(1-v)+(SW*(1-u)+Max.Z*u)*v;
+#endif
+        }
+#if INTERCEPT
+        public V Center=>Closest(new((Min.X+Max.X)/2,(Min.Y+Max.Y)/2,0));
+#else
         public V Center=>new((Min.X+Max.X)/2,(Min.Y+Max.Y)/2,(Min.Z+Max.Z+NE+SW)/4+64.03);
+#endif
         public V Closest(V eye)
         {double x=Compat.Clamp(eye.X,Min.X,Max.X),y=Compat.Clamp(eye.Y,Min.Y,Max.Y);return new(x,y,Height(x,y)+64.03);}
     }

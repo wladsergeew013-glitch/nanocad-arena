@@ -4,9 +4,9 @@ namespace CadDustLab;
 // and surface ordering are baked at startup, outside nanoCAD's draw callback.
 public static class ActorSlides
 {
-    private readonly record struct Facet(V[] Points, int Color, int Level);
+    private readonly record struct Facet(V[] Points, int Color, int Level,bool IsProp);
     private const int Directions = 16, Poses = 9;
-    private const int Band = -1, Jacket = -2, Highlight = -3, Lens = -4;
+    private const int Band = -1, Jacket = -2, Highlight = -3, Lens = -4, Accent=-5, Sensor=-6;
     private const int Cloth = 0x253448, Armour = 0x384A60, Rubber = 0x111C2C;
     private static readonly Facet[][] Cache = Enumerable.Range(0, Directions * Poses * 2)
         .Select(i => Bake(i % Directions, i / Directions % Poses, i >= Directions * Poses)).ToArray();
@@ -21,12 +21,12 @@ public static class ActorSlides
         double phase = pose == 0 ? 0 : (pose - 1) * Math.PI / 4;
         double stride = pose == 0 ? .48 * Math.Sign(lateral) : Math.Sin(phase);
         double bob = pose == 0 ? 0 : 1.7 * Math.Abs(Math.Cos(phase));
-        double shoulder = tide ? 12 : 11;
+        double shoulder = tide ? 12 : 13;
         double head = 1.9 * lateral;
-        var result = new List<Facet>(78);
+        var result = new List<Facet>(78);bool isProp=false;
         void Polygon(int color, int level, params (double x,double y)[] points)
         {
-            result.Add(new(points.Select(p => new V(p.x,p.y,0)).ToArray(),color,level));
+            result.Add(new(points.Select(p => new V(p.x,p.y,0)).ToArray(),color,level,isProp));
         }
         void Plate(double x,double y,double w,double h,int color,int level=0,double bevel=.22)
         {
@@ -86,6 +86,12 @@ public static class ActorSlides
             Plate(x,top-3,4.4,4.6,Jacket);
             Plate(x,top-2.1,3.9,1.9,Highlight,1);
             Plate(x,top-5.2,4,1.05,Band);
+            if(!tide)
+            {
+                Plate(x,top-3,6.6,6.5,Rubber);
+                Plate(x,top-1,6.3,5.8,Jacket);
+                Plate(x,top+3,4.8,1.25,0xBDCDD1);
+            }
             Plate(elbow,top-11,3.7,3.6,Rubber,1);
             Limb(elbow,top-12,hand,top-6,3.4,2.85,Cloth);
             Plate(hand,top-5.4,3.3,3.4,Rubber);
@@ -93,14 +99,15 @@ public static class ActorSlides
         }
         void Prop()
         {
+            isProp=true;
             double sign=lateral<0?-1:1;
             double extent=5+Math.Abs(lateral)*27;
             double gx=lateral*4;
             double X(double fraction) => gx+sign*extent*fraction;
-            int casing=tide?0x4D7986:0x9C6041;
+            int casing=Accent;
             Plate(X(.54),top-3.1,extent*.49,1.25,0x0B1421);
             Plate(X(.32),top-3.7,extent*.36+1.6,2.8,Rubber);
-            Plate(X(.48),top-2.95,extent*.24+1,1.7,casing,1);
+            Plate(X(.48),top-2.95,extent*.24+1,1.9,casing,0);
             Plate(X(.32),top-1.15,extent*.37, .44,0xA9BCC3,1);
             Plate(X(.12),top+.05,2.5,1.8,0x101923,1);
             Plate(X(.12),top+.53,1.15,.62,Lens,1);
@@ -111,9 +118,15 @@ public static class ActorSlides
                 Polygon(0x162231,0,(X(.19),top-5),(X(.4),top-5),(X(.33),top-12),(X(.15),top-11));
                 for(int i=0;i<3;i++)Plate(X(.43+i*.09),top-3,.62,.86,0x172836,2);
             }
+            isProp=false;
         }
         if(facing<-.45)Prop();
         if(facing>=0)Pack();
+        if(!tide)
+        {
+            Plate(pack,top-4,9,13,Armour);
+            Plate(0,top+3,10,3.5,0x77919C);
+        }
         Arm(far);
         Polygon(Cloth,0,(-9,30-bob),(9,30-bob),(torso+1,top-3),(7,top+2),(-7,top+2),(-torso-1,top-3));
         Plate(0,top-10,torso-1,10.4,Jacket);
@@ -160,10 +173,16 @@ public static class ActorSlides
         }
         Plate(head-5.5*Math.Sign(lateral+.01),top+7.8,1.8,3.2,0x182737,1);
         Plate(head-5.5*Math.Sign(lateral+.01),top+8,1,1.7,Armour,2);
+        if(tide)
+        {
+            Plate(head,top+15,4,3.8,Sensor);
+            Plate(head+lateral*3,top+9,2,2,Sensor);
+            Plate(0,top-9,2.4,2.4,Sensor);
+        }
         return result.ToArray();
     }
 
-    public static IEnumerable<Patch> Draw(ActorView actor,V eye,V right,int? outlineColor=null,GeometryScratch? scratch=null)
+    public static IEnumerable<Patch> Draw(ActorView actor,V eye,V right,int? outlineColor=null,GeometryScratch? scratch=null,bool demolition=false)
     {
         V delta=actor.Eye-eye;
         double angle=actor.Heading-Math.Atan2(delta.X,delta.Y);
@@ -173,11 +192,16 @@ public static class ActorSlides
         int level=delta.Dot(delta) switch { > 260000=>0, > 76000=>1, _=>2 };
         V feet=actor.Eye-new V(0,0,64);
         double tilt=actor.Fall*Math.PI/2, c=Math.Cos(tilt), s=Math.Sin(tilt);
+        var kit=actor.Model;
+        (double length,double height)=kit.Shape switch{
+            "sniper"=>(1.38,.86),"machinegun"=>(1.16,1.66),"shotgun"=>(1.09,1.22),
+            "smg"=>(.87,1.22),"pistol"=>(.71,.76),_=>(1d,1d)};
         foreach(var facet in facets)
         {
-            if(facet.Level>level)continue;
+            if(facet.Level>level||demolition&&facet.Color==Sensor)continue;
             int color=facet.Color switch
             {
+                Accent=>kit.Color,Sensor=>0xA6FFF6,
                 Jacket=>actor.Hit?0xFFE6A5:actor.IsCt?0x168492:0xBB4934,
                 Highlight=>actor.IsCt?0x49C3C1:0xFA8050,
                 Lens=>actor.IsCt?0x77FFE7:0xFFBD54,
@@ -188,6 +212,7 @@ public static class ActorSlides
             for(int i=0;i<points.Length;i++)
             {
                 var p=facet.Points[i];
+                if(facet.IsProp)p=new V(p.X*length,51+(p.Y-51)*height,0);
                 points[i]=feet+right*(p.X*c+(p.Y-35)*s)+new V(0,0,p.Y*c+(19-p.X)*s);
             }
             yield return new Patch(points,color,FaceId:-2000-actor.Id);

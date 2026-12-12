@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-04.room";
+    private const string Marker="Intercept-07.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -120,9 +120,9 @@ public sealed class FolderMatch : IDisposable
                         if(Read<World>("world.json",131072) is {Frame:{} f} view &&
                            f.Weapon!=null&&Combat.Catalog.Contains(f.Weapon)&&f.Menu==-1&&!f.Field.Open&&
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
-                           f.Actors is {Length:<=17}&&f.Actors.All(a=>a!=null&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
+                           f.Actors is {Length:<=17}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
-                           f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
+                           f.Sectors is {Length:4}&&f.Front.Crates is {Length:<=6}&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=17}&&f.Scores.All(a=>a!=null)&&
                            f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=24})
                             world=view;
@@ -219,9 +219,9 @@ public sealed partial class Combat
         b.Eye=body.Eye;b.Heading=body.Yaw;b.Speed=body.Speed;b.WalkPhase=body.WalkPhase;
         if(b.ReloadUntil>0&&Time>=b.ReloadUntil)
         {
-            int amount=Math.Min(30-b.Magazine,b.ReserveAmmo);b.Magazine+=amount;b.ReserveAmmo-=amount;b.ReloadUntil=0;
+            int amount=Math.Min(Kits[b.WeaponId].Magazine-b.Magazine,b.ReserveAmmo);b.Magazine+=amount;b.ReserveAmmo-=amount;b.ReloadUntil=0;
         }
-        if((input.Reload!=old.Reload||b.Magazine==0)&&b.Magazine<30&&b.ReserveAmmo>0&&b.ReloadUntil==0)b.ReloadUntil=Time+2;
+        if((input.Reload!=old.Reload||b.Magazine==0)&&b.Magazine<Kits[b.WeaponId].Magazine&&b.ReserveAmmo>0&&b.ReloadUntil==0)b.ReloadUntil=Time+2;
         if((!input.Fire&&input.Taps==old.Taps)||Time<b.NextShot||b.Magazine==0||b.ReloadUntil>0)return;
         b.Magazine--;b.NextShot=Time+.115;peerShot=Time;
         var cam=body.Camera;
@@ -230,15 +230,12 @@ public sealed partial class Combat
         double hit=scene.Trace(b.Eye,end);Bot? victim=null;
         foreach(var other in Bots.Where(e=>e.Alive&&e.Enemy))
         {double t=HitBox(b.Eye,end,other.Eye);if(t<hit){hit=t;victim=other;}}
-        bool node=false;
-        if(tower>0&&owner!=Side)
-        {
-            double t=HitBox(b.Eye,end,TowerCenter+new V(0,0,18));
-            if(t<hit){hit=t;victim=null;node=true;}
-        }
+        double nodeDistance=Strongholds.Intersect(b.Eye,end,Side>0);
+        bool node=nodeDistance<1&&nodeDistance<=hit+.000001;
+        if(node){hit=nodeDistance;victim=null;}
         var p=b.Eye+(end-b.Eye)*hit;
         TraceLight(b.Eye+direction*24-new V(0,0,5),p,0x82FFE2,true);
-        if(node)DamageTower(32,false);
+        if(node)StrikeBase(Side>0,32,false);
         if(victim!=null){Damage(victim,32,false,p,b);if(!victim.Alive)b.Kills++;}
     }
     private void PublishPeer(Player host)
@@ -247,14 +244,16 @@ public sealed partial class Combat
         lastSent=Time;
         var source=Snapshot();
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
-        if(!Dead)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Heading=host.Yaw,Speed=host.Speed});
+        if(!Dead)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
-        var state=source with{Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var state=source with{Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Time-peerShot<.075,Recoil=Math.Max(0,1-(Time-peerShot)/.13),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=false,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
             Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=Field with{Open=false},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=false,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",
+            Front=source.Front with{Hint="",Hold=0,Paint=0},ArcMode=false,Shift=1,ArcWait=0,ModulesOpen=false,
+            Arrivals=source.Arrivals.Select(w=>w with{Local=false}).ToArray(),
             Modules=Module.None,Money=0,Change=0,AllyAvailable=false,RestartProgress=0,Reload=b.ReloadUntil>0?1-(b.ReloadUntil-Time)/2:0,
             Notice=b.Alive?"P2    /    "+Language.Pick("Управление отрядом у ведущего","Host commands the squad"):""};
         link.Submit(new(peerBody.Camera,state));

@@ -1,0 +1,102 @@
+namespace CadDustLab;
+
+public static class Strongholds
+{
+    public const int Integrity=3200;
+    public static V Position(bool east)=>new(east?3188:-1460,672,0);
+    public static V Bay(bool east)=>new(east?3208:-1480,east?879:465,64.03);
+    public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
+    public static V Beacon(bool east)=>Position(east)+new V(0,0,125);
+    public static V Defense(bool east)=>Position(east)+new V(0,0,213);
+
+    // Mirror the solid plinth in the Port BSP and the upper structure in WorldArt.
+    internal static double Intersect(V a,V b,bool east)
+    {
+        var p=a-Position(east);var d=b-a;
+        double Box(double half,double floor,double top)
+        {
+            double near=0,far=1;
+            bool Clip(double start,double dir,double min,double max)
+            {
+                if(Math.Abs(dir)<1e-8)return start>=min&&start<=max;
+                double u=(min-start)/dir,v=(max-start)/dir;
+                near=Math.Max(near,Math.Min(u,v));far=Math.Min(far,Math.Max(u,v));
+                return near<=far;
+            }
+            return Clip(p.X,d.X,-half,half)&&Clip(p.Y,d.Y,-half,half)&&Clip(p.Z,d.Z,floor,top)?near:1;
+        }
+        return Math.Min(Box(62,0,72),Box(52,72,187));
+    }
+}
+
+public sealed partial class Combat
+{
+    private void StrikeBase(bool east,double damage,bool personal)
+    {
+        if(Demolition||!CanFight||!Rounds)return;
+        var b=BaseFor(east);
+        if(b.Integrity<=0)return;
+        int amount=Math.Max(1,(int)Math.Round(damage));
+        var absorbed=Math.Min(b.Tower,amount);
+        b.Tower-=absorbed;
+        if(absorbed>0&&b.Tower==0){b.TowerTier=0;b.Rebuild=Time+16;Cue(Sound.Pulse);}
+        b.Integrity=Math.Max(0,b.Integrity-(amount-absorbed));
+        b.AlertUntil=Time+5;
+        if(personal)Confirm(amount,false);
+        if(b.Integrity==0)Cue(Sound.Pulse);
+    }
+    private bool AttackBase(Bot bot)
+    {
+        bool east=!bot.IsCt;
+        var target=Strongholds.Beacon(east);
+        var delta=target-bot.Eye;
+        if(delta.Length>490||scene.Trace(bot.Eye,target)<.999)return false;
+        bot.Heading=Math.Atan2(delta.X,delta.Y);
+        if(Time>=bot.NextShot)
+        {
+            bot.NextShot=Time+.5;
+            TraceLight(bot.Eye-new V(0,0,10),target,east?0xFF995A:0x72FFE1,true);
+            StrikeBase(east,19+BaseFor(bot.IsCt).Gear*2,false);
+        }
+        return true;
+    }
+    private void BuildDefense(bool local)
+    {
+        var b=local?home:rival;
+        int cost=b.Tower==0?Orders.Price:800;
+        if(b.Power<10||Time<b.Rebuild||b.TowerTier>=1+Math.Min(2,Tech.Level(b.Mask,0))||(local?TeamCredits:enemyCredits)<cost)
+        {
+            if(local)Show("Проверьте фонд, защиту и таймер башни","Check funds, defense and tower timer");
+            return;
+        }
+        if(local)TeamCredits-=cost;else enemyCredits-=cost;
+        b.Power-=10;
+        b.Tower+=b.TowerTier==0?Orders.MaxHealth:170;
+        b.TowerTier++;b.NextZap=Time+.5;
+        if(local){Cue(Sound.Order);Show("Башня прикрывает базу","Base tower online");}
+    }
+    private void DefenseTick(bool east,Player player)
+    {
+        var b=BaseFor(east);
+        if(b.Tower<=0||Time<b.NextZap)return;
+        var origin=Strongholds.Defense(east);
+        b.NextZap=Time+.35;
+        double nearest=540;
+        Bot? target=null;
+        foreach(var unit in Bots)
+        {
+            if(!unit.Alive||unit.IsCt==east)continue;
+            double distance=(unit.Eye-origin).Length;
+            if(distance>=nearest||scene.Trace(origin,unit.Eye)<.999)continue;
+            target=unit;nearest=distance;
+        }
+        bool you=!Dead&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+        if(!you&&target==null)return;
+        var dest=you?player.Eye:target!.Eye;
+        b.Turn=Math.Atan2(dest.X-origin.X,dest.Y-origin.Y);
+        TraceLight(origin,dest,east?0x5EFFE6:0xFF8A61,true);
+        int cost=6+b.TowerTier*2;
+        if(you){HurtPlayer(cost,player,origin);if(Dead)Record(-1,0,east,"NODE");}
+        else Damage(target!,cost,false,dest,item:"NODE");
+    }
+}

@@ -1,0 +1,98 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    // Guard, collector, raider and engineer are jobs, independent of the model in hand.
+    private void AssignTask(Bot bot)
+    {
+        if(Demolition)return;
+        int index=0,count=0;
+        foreach(var b in Bots)if(b.IsCt==bot.IsCt){count++;if(b.Id<bot.Id)index++;}
+        bot.Role=count>=4&&index==count-1?1:index%4==1?2:bot.IsCt&&index==2?3:0;
+        bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
+        bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
+        bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
+        Decide(bot);
+    }
+    private void Decide(Bot b)
+    {
+        b.DecideAt=Time+.5+.07*(b.Id%4);
+        var ours=BaseFor(b.IsCt);
+        int sign=b.IsCt?-1:1;
+        V anchor=Strongholds.Approach(b.IsCt),opposite=Strongholds.Approach(!b.IsCt);
+        double along=(b.Eye.X-864)*sign;
+        V target;
+        if(b.Claim>=0&&sectors[b.Claim].Owner==sign)b.Claim=-1;
+        if(b.Id==builder&&buildSite is {} construction)
+            target=construction;
+        else if(!b.Enemy&&rally is {} mark)
+            target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*42;
+        else if(b.Claim>=0)
+            target=sectors[b.Claim].Center+new V(0,(b.Id%3-1)*47,0);
+        else if(b.Role==0&&RaidGoal(b) is {} structure)
+            target=structure;
+        else if(b.Role==1||ours.AlertUntil>Time&&b.Role==2&&along<0)
+        {
+            // Patrol a pair of different positions and return to the base on alarm.
+            V pos=anchor+new V(sign*305,Math.Sin(Time*.2+b.Id)>0?340:-340,0);
+            target=ours.AlertUntil>Time?anchor:pos;
+        }
+        else if(!b.IsCt&&factory is {} plant&&(b.Eye-plant).Length<810&&
+                (b.Role==2||scene.Trace(b.Eye,plant)>.999))
+            target=plant;
+        else if(b.Role!=1&&SelectSector(b) is {} site&&(b.Role==2||(site-b.Eye).Length<355))target=site;
+        else
+        {
+            // Use intermediate goals so a shortest path never merges all squads at mid.
+            if(along>=-885)b.Stage=Math.Max(b.Stage,1);
+            if(along>=-90)b.Stage=Math.Max(b.Stage,2);
+            if(along>=975)b.Stage=3;
+            double lane=b.Lane switch{0=>-475,1=>336,2=>1008,_=>1815};
+            double offset=32*(b.Id%3-1);
+            target=b.Stage switch{
+                0=>new V(864-sign*758,lane+offset,64),
+                1=>new V(864+sign*115,lane+offset,64),
+                2=>new V(864+sign*1195,lane+offset,64),
+                _=>opposite+new V(-sign*74,offset*4,0)};
+            if(Time-b.LastSeen<1.6&&b.TargetId==0&&(b.LastKnown-b.Eye).Length<390)target=b.LastKnown;
+        }
+        if((target-b.Goal).Length<10)return;
+        b.Goal=target;b.RepathAt=0;b.Avoid.Clear();b.Path.Clear();b.Waypoint=0;
+    }
+    private V? RaidGoal(Bot b)
+    {
+        V? goal=null;double nearest=double.MaxValue;
+        foreach(var s in sectors)
+        {
+            if(s.Hull<=0||(s.Owner<0)==b.IsCt)continue;
+            double distance=(s.Center-b.Eye).Length;
+            if(distance<nearest){nearest=distance;goal=s.Center;}
+        }
+        if(!b.IsCt&&factory is {} plant&&(b.Eye-plant).Length<nearest)goal=plant;
+        if(b.IsCt)foreach(var p in posts)if(p.Hull>0&&(b.Eye-p.Position).Length<nearest){nearest=(b.Eye-p.Position).Length;goal=p.Position;}
+        return goal;
+    }
+    private V? SelectSector(Bot b)
+    {
+        double best=double.MaxValue;V? result=null;
+        foreach(var s in sectors)
+        {
+            if(s.Owner==(b.IsCt?-1:1)&&!s.Contested)continue;
+            double cost=(s.Center-b.Eye).Length;
+            if(s.Contested)cost*=.66;
+            if(s.Id==1+(b.Id/4)%2)cost*=.72;
+            if(cost>=best)continue;
+            best=cost;result=s.Center+new V(0,(b.Id%3-1)*48,0);
+        }
+        return result;
+    }
+    private bool SecureFlag(Bot b)
+    {
+        if(Demolition||b.Role==1||builder==b.Id)return false;
+        foreach(var s in sectors)
+            if(s.Contains(b.Goal)&&!s.Contains(b.Eye)&&(s.Center-b.Eye).Length<440&&
+                (s.Owner!=(b.IsCt?-1:1)||s.Contested))return true;
+        return false;
+    }
+    private bool AtGoal(Bot b)=>Demolition?(BombGoal(b)-b.Eye).Length<42:
+        (b.Goal-b.Eye).Length<(builder==b.Id?58:64);
+}

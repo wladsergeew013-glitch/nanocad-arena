@@ -1,3 +1,5 @@
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using CadDustLab;
 using System.Diagnostics;
 using System.Drawing.Drawing2D;
@@ -6,42 +8,114 @@ using System.Drawing.Imaging;
 const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
 var assembly = typeof(Scene).Assembly;
-Require(assembly.GetManifestResourceNames().OrderBy(x=>x).SequenceEqual(new[] { "Intercept.plan.json", "Intercept.port.json" }),
-    "Port geometry and plan are self-contained");
+var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
+foreach(int key in new int[]{13,'C','V','X','E','B'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+using (var pe = new PEReader(File.OpenRead(assembly.Location)))
+{
+    var md = pe.GetMetadataReader();
+    var names = md.MemberReferences.Select(h=>md.GetString(md.GetMemberReference(h).Name)).ToHashSet();
+    Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
+}
+Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json" }),
+    "Self-contained maps and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
+CheckDemolition();
+var ridge=new V(384,-192,64.03);
+var crest=scene.GroundNear(ridge with{Z=199});
+Require(crest.Z>168&&!scene.CanOccupy(ridge)&&scene.CanOccupy(crest),"Raised ridge has a matching collision hull");
+Require(scene.Trace(new V(48,-192,64),new V(808,-192,64))<.8,"Crest blocks sight across the lowlands");
+var walker=scene.GroundNear(new V(782,-192,64));
+double peakHeight=0;
+for(int i=0;i<230;i++)
+{
+    Require(scene.TryWalk(walker,new V(-3,0,0),out var next,20)&&Math.Abs(walker.Z-next.Z)<5,"Continuous walk across a slope");
+    walker=next;peakHeight=Math.Max(peakHeight,walker.Z);
+}
+Require(peakHeight>170&&walker.Z<108,"Ascent and descent");
+Console.WriteLine($"Terrain passed. Peak eye height {peakHeight:F1}");
+
+static void CheckDemolition()
+{
+    var map=Scene.Load(ArenaDefinition.Foundry);
+    Require(map.Arena.Demolition && map.CounterSpawns.Length==8 && map.TerroristSpawns.Length==8,"Foundry spawns");
+    foreach(var start in map.CounterSpawns.Concat(map.TerroristSpawns))
+    foreach(int i in new[]{0,1})
+        Require(map.CanOccupy(start)&&map.Navigation.Path(start,BombSite.Area(i).Center).Count>2,$"Both sites reachable {start} site {i}");
+    Require(map.Trace(BombSite.Area(0).Center,BombSite.Area(1).Center)>.999,"Central gallery");
+    foreach(int index in new[]{0,1})
+    {
+        var p=new Player(map);
+        var m=new Combat(map,true);
+        m.RestartRound(p);
+        m.SetBotCount(1,p);
+        var bot=m.Bots.Single();
+        bot.NextShot=double.PositiveInfinity;
+        V pad=BombSite.Area(index).Center;
+        p.Place(map,pad);
+        void StepAt(V spot,bool use)
+        {
+            bot.Eye=spot;
+            m.Step(.025,p,new GameInput{UseHeld=use});
+        }
+        while(m.FreezeRemaining>0)StepAt(bot.Home,true);
+        for(int i=0;i<36;i++)StepAt(bot.Home,true);
+        StepAt(bot.Home,false);
+        Require(m.Snapshot().Bomb.Progress==0,"Interrupted action resets");
+        for(int i=0;i<103;i++)StepAt(bot.Home,true);
+        Require(m.Snapshot().Bomb.Site==index&&m.Remaining>29,"Player can choose either objective");
+        CheckBatch(VectorBatch.Build(map.Render(m.Time,p.Camera,m.Snapshot())));
+        m.HurtPlayer(1000,p);
+        for(int i=0;i<1220&&m.RoundResult.Length==0;i++)StepAt(index==0?pad:bot.Home,false);
+        Require(index==0?m.CtWins==1:m.TWins==1,"Defuse or expiry after attackers lost");
+        for(int i=0;i<165;i++)m.Step(.025,p,default);
+        Require(m.Snapshot().Bomb.Site==-1&&m.RoundNumber==2,"Fresh objective next round");
+    }
+    var defender=new Player(map);
+    var sim=new Combat(map,true);
+    sim.RestartRound(defender);
+    sim.ChangeTeam(Team.CT,defender);
+    sim.SetBotCount(1,defender);
+    var attack=sim.Bots.Single();
+    attack.NextShot=double.PositiveInfinity;
+    for(int i=0;i<1900&&sim.Snapshot().Bomb.Site==-1;i++)sim.Advance(defender,default,.025);
+    int target=sim.Snapshot().Bomb.Site;
+    Require(target>=0,"AI can plant without teleporting");
+    defender.Place(map,BombSite.Area(target).Center);
+    for(int i=0;i<165;i++)sim.Step(.025,defender,new GameInput{UseHeld=true});
+    Require(sim.CtWins==1,"Player can defuse");
+    Console.WriteLine("Foundry routes, both sites, AI, interruption, timer and defuse passed.");
+}
+
 var spawns = scene.CounterSpawns.Concat(scene.TerroristSpawns).ToArray();
 Require(spawns.Length == 16 && spawns.Distinct().Count() == 16, "Both teams have unique spawns");
 foreach (var spawn in spawns)
 {
     Require(scene.CanOccupy(spawn), "Spawn clearance");
-    foreach(int site in new[]{0,1})
+    foreach(var destination in Enumerable.Range(0,4).Select(Sector.Location).Concat(new[]{Strongholds.Approach(spawn.X<864)}))
     {
-        var terminal = new TerminalState(site,0,0,Occupancy.Empty);
-        for(int slot=1;slot<=5;slot++)
+        var path = scene.Navigation.Path(spawn,destination);
+        Require(path.Count > 1, $"Path from {spawn} to {destination}");
+        var previous=spawn;
+        foreach(var point in path.Append(destination))
         {
-            var destination = terminal.Station(slot);
-            var path = scene.Navigation.Path(spawn,destination);
-            Require(path.Count > 10, "Path to terminal slot");
-            var previous = spawn;
-            foreach(var point in path.Append(destination))
-            {
-                Require(scene.CanOccupy(point) && scene.Trace(previous,point)>.999, $"Portal at {point} blocked from {previous}");
-                previous = point;
-            }
+            Require(scene.CanOccupy(point) && scene.Trace(previous,point)>.999, $"Portal at {point} blocked from {previous}");
+            previous = point;
         }
     }
 }
-Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 160 spawn / terminal routes");
+Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 80 spawn / sector and base routes");
 var player = new Player(scene);
 var game = new Combat(scene,true);
 game.RestartRound(player);
 var lobby = game.Snapshot();
-Require(game.Bots.Count == 9 && game.Terminal.Key=="A" && game.Money==Combat.StartMoney, "Opening round");
+Require(game.Bots.Count == 9 && game.Snapshot().Sectors.Length==4 && game.Money==Combat.StartMoney, "Opening round");
 var origin = player.Camera;
+var training=Scene.Load(ArenaDefinition.Foundry);
 foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
 {
-    var trial=new Combat(scene,true);
+    var trial=new Combat(training,true);
     trial.RestartRound(player);
     trial.Step(dt,player,new GameInput(Actions:new[]{(int)'B','0'+item.Category,'0'+item.MenuSlot}));
     Require(trial.Weapon==item && trial.Money==Combat.StartMoney-item.Price && !trial.MenuOpen,"Shop route for "+item.Id);
@@ -61,7 +135,7 @@ foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
     }
     Require(trial.DropCurrent() && trial.Drops.Any(d=>d.Weapon==item.Id),"Drop "+item.Id);
 }
-Console.WriteLine("All four new items passed purchase, ammo, firing, reload and drop checks.");
+Console.WriteLine("All custom items passed purchase, ammo, firing, reload and drop checks.");
 game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
 Require(game.Armor==100 && game.Reserve==70 && game.Weapon.Name=="STRUT R35" &&
     game.Money==Combat.StartMoney-Combat.KitPrice && !game.MenuOpen,"Quick kit");
@@ -73,48 +147,15 @@ Require(game.Bots.Count(b=>b.Enemy)==2, "2v2 balance");
 game.ChangeTeam(Team.CT,player);
 Require(player.Eye.X>1400 && game.Buy(Combat.Catalog.First(w=>w.Id=="m4a1")), "Change team and purchase at base");
 game.ChangeTeam(Team.T,player);
-game.SetBotCount(1,player);
-var opposing = game.Bots.Single();
-var center = game.Terminal.Center;
-player.Place(scene,center);
-opposing.NextShot = double.PositiveInfinity;
-void ForceLocation(V point)
-{
-    opposing.Eye = point;
-    game.Step(dt,player,default);
-}
-var away = new V(1180,403,64.03);
-while(game.FreezeRemaining>dt) ForceLocation(away);
-Require(game.Terminal.West < .001, "Warmup cannot score");
-for(int i=0;i<175;i++) ForceLocation(away);
-var before = game.Terminal.West;
-for(int i=0;i<80;i++) ForceLocation(center+new V(65,0,0));
-Require(Math.Abs(game.Terminal.West-before)<.001 && game.Terminal.Occupancy == Occupancy.Contested,
-    "Contested control pauses the clock");
-for(int i=0;i<745;i++) ForceLocation(away);
-Require(game.Terminal.Complete && game.TWins==1 && opposing.Alive, "Control beats a surviving opponent");
-for(int i=0;i<165;i++) game.Step(dt,player,default);
-Require(game.RoundNumber==2 && game.Terminal.Key=="B" && game.Terminal.West==0, "Swap terminal and reset clocks");
-opposing.NextShot = double.PositiveInfinity;
-for(int i=0;i<1320&&game.RoundResult.Length==0;i++) ForceLocation(game.Terminal.Center);
-Require(game.Terminal.Complete && game.CtWins==1 && !game.Dead, "Opponent control");
 game = new Combat(scene,true);
 game.RestartRound(player);
-game.SetBotCount(1,player);
-opposing = game.Bots.Single();
-opposing.NextShot = double.PositiveInfinity;
-for(int i=0;i<3200 && game.RoundResult.Length==0;i++) ForceLocation(away);
-Require(game.RoundResult=="НИЧЬЯ" && game.Remaining==0, "Timeout draw with equal control and team size");
-game = new Combat(scene,true);
-game.RestartRound(player);
-int ended = 0, controlled = 0;
 double movement = 0;
 var visited = new HashSet<int>();
 var samples = new List<(CameraPose Camera, CombatSnapshot State)>();
 for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
 {
     game.Step(dt,player,default);
-    if(game.Terminal.Occupancy!=Occupancy.Empty)visited.Add(game.Terminal.Index);
+
     if(tick%23==0)
     {
         foreach(var bot in game.Bots)
@@ -127,30 +168,25 @@ for(int tick=0;tick<28000 && !game.MatchComplete;tick++)
         {
             var camera=new CameraPose(leader.Eye,leader.Heading,.04);
             var state=game.Snapshot();
-            samples.Add((camera,state with { Actors=state.Actors.Where(a=>a.Id!=leader.Id).ToArray(),
+            foreach(var sector in state.Sectors)if(sector.Owner!=0)visited.Add(sector.Id);
+            samples.Add((camera,state with { Dead=false,Field=state.Field with{Open=false},Actors=state.Actors.Where(a=>a.Id!=leader.Id).ToArray(),
                 PlayerEye=leader.Eye,PlayerYaw=leader.Heading,PlayerTeam=leader.IsCt?Team.CT:Team.T }));
         }
     }
-    if(game.RoundResult.Length>0 && ended!=game.RoundNumber)
-    {
-        ended=game.RoundNumber;
-        if(game.Terminal.Complete)controlled++;
-        Console.WriteLine($"Round {ended}, {game.Terminal.Key}: {game.Terminal.West:F1} / {game.Terminal.East:F1} s, " +
-            $"score {game.TWins}:{game.CtWins}, {game.Remaining:F1} s remaining");
-    }
 }
-Require(game.MatchComplete && movement>540 && visited.Count==2 && game.Bots.Sum(b=>b.Kills)>0,
-    "AI reaches both zones and ends the series");
-Console.WriteLine($"AI match completed. {controlled} captures, {game.Bots.Sum(b=>b.Kills)} eliminations.");
+var final=game.Snapshot();
+Console.WriteLine($"AI match {game.Time:F1}s, movement {movement:F0}, {visited.Count} sectors, {game.Bots.Sum(b=>b.Kills)} eliminations, base HP {final.Economy.Home.Integrity} / {final.Economy.Rival.Integrity}.");
+Require(game.MatchComplete && Math.Min(final.Economy.Home.Integrity,final.Economy.Rival.Integrity)==0 && movement>2200 && visited.Count>=2 && game.Bots.Sum(b=>b.Kills)>0,
+    "AI reaches objectives and destroys the base");
 game.RestartRound(player,true);
-Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Terminal.Key=="A","New series");
+Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Snapshot().Sectors.Length==4,"New series");
 var cameraPreview = new CameraPose(new V(630,427,64.03),2.06,.115);
 var snapshot = lobby with
 {
     Weapon = Combat.Catalog.First(w=>w.Id=="kite"), Freeze=0, Remaining=45,
     Ammo=23, Reserve=57, Notice="", Round=3, TWins=1, CtWins=1, Health=82, Armor=65, Money=1250,
     PlayerEye=cameraPreview.Eye, PlayerYaw=cameraPreview.Yaw,
-    Terminal=new(0,5.3,2.1,Occupancy.Contested),
+    Sectors=lobby.Sectors.Select(s=>s with{Contested=true}).ToArray(),
     Actors=new[]
     {
         new ActorView(1,new V(827,424,64.03),false,.38,0,false){Heading=2.85,Speed=112},
@@ -160,7 +196,7 @@ var snapshot = lobby with
 };
 var play = scene.Render(0,cameraPreview,snapshot);
 var start = scene.Render(0,origin,lobby with{Paused=true});
-Require(play.Labels.Any(l=>l.Text=="СПОРНАЯ ЗОНА") && start.Labels.Any(l=>l.Text=="ПЕРЕХВАТ"),"Overlay labels");
+Require(play.Labels.Any(l=>l.Text=="СПОРНАЯ") && start.Labels.Any(l=>l.Text=="ПЕРЕХВАТ"),"Overlay labels");
 CheckBatch(VectorBatch.Build(play));
 CheckBatch(VectorBatch.Build(start));
 foreach(var language in new[]{UiLanguage.Russian, UiLanguage.English})
@@ -176,7 +212,7 @@ if(args.Length>0)
     var defended=snapshot with{
         Time=8.24,Terminal=new(0,7.6,3.8,Occupancy.Contested),
         PlayerEye=flagCam.Eye,PlayerYaw=flagCam.Yaw,
-        Field=new(false,default,null,1640,-1,-1,205,1.08,0),
+        Field=new(false,default,null,1640,false),
         Economy=new(new(false,2,2,1,65,0,default,0),new(true,1,1,0,10,0,default,0),1),
         Events=new[]{new Dispatch(7,0,1,false,"KITE 24"),new Dispatch(8,3,7,true,"DELTA")},
         Trails=new[]{new Trail(new V(865,337,53),new V(981,361,46),8.18,0x68FAE2)},

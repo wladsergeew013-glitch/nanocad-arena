@@ -1,0 +1,189 @@
+namespace CadDustLab;
+public readonly record struct CacheBox(V Ground,bool Health,int Uses);
+public readonly record struct FieldView(V Pointer,int Selected,int ClassId,int Available,CacheBox[] Crates,
+    double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint);
+
+public sealed partial record CombatSnapshot { public FieldView Front {get;init;} }
+
+public sealed partial class Combat
+{
+    private bool awaitDeployment,deployRequested,landingPlayer,mouseHeld;
+    private V pointer;
+    private int deployIndex,classId;
+    private readonly List<CacheBox> crates=new();
+    private double supplyAt;
+    private string hint="";
+    private double hold;
+    internal static string ClassName(UiLanguage lang,int id,bool machine)=>id switch{
+        0=>lang.Pick("Снабженец","Supply"),1=>lang.Pick(machine?"Ремонтник":"Медик",machine?"Repair":"Medic"),
+        2=>lang.Pick(machine?"Механик":"Инженер",machine?"Mechanic":"Engineer"),_=>lang.Pick("Тяжёлый","Heavy")};
+    private FieldView FrontView()
+    {
+        int available=1;
+        if(Dead&&!Demolition)
+        {
+            if(Side>0)
+            {
+                for(int i=0;i<4;i++)if(SafeSector(i,false))available|=1<<(i+1);
+                if(Ready(0)<=Time&&Money>=Fare&&Intel(cursor)&&!BlockedLanding(cursor)&&(!armored||home.Power>=GuardPower&&TeamCredits>=GuardFee))available|=32;
+            }
+            else if(factory is {} p&&!Threat(p,true,190))available|=32;
+        }
+        return new(pointer,deployIndex,classId,available,crates.ToArray(),Math.Max(0,supplyAt-Time),
+            buildSite,building/5,Math.Max(0,factoryReady-Time),hint,hold,paint);
+    }
+    private void OpenCommand()
+    {
+        MapOpen=true;garageOpen=treeOpen=false;Scoped=false;
+        pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
+    }
+    private void MovePointer(GameInput input,double dt)
+    {
+        pointer=new(Math.Clamp(pointer.X+input.Dx*1.65+input.Strafe*dt*450,-775,775),
+            Math.Clamp(pointer.Y-input.Dy*1.65+input.Forward*dt*450,-420,420),0);
+        if(!treeOpen&&!garageOpen&&CommandScreen.OnMap(pointer))cursor=CommandScreen.WorldPoint(pointer);
+    }
+    private void MapClick()
+    {
+        if(garageOpen)
+        {
+            if(Math.Abs(pointer.X)<750&&Math.Abs(pointer.Y)<270)
+                Command('7'+Math.Clamp((int)((pointer.X+750)/500),0,2));
+            return;
+        }
+        if(treeOpen)
+        {
+            int index=CommandScreen.NodeAt(pointer);
+            if(index>=0)Study(home,index,true);
+            return;
+        }
+        if(CommandScreen.OnMap(pointer))
+        {
+            if(!Dead){Command('2');return;}
+            deployIndex=5;
+            if((Strongholds.Position(Side<0)-cursor).Length<162)deployIndex=0;
+            if(Side>0)for(int i=0;i<4;i++)if(sectors[i].Contains(cursor))deployIndex=i+1;
+            return;
+        }
+        if(Dead)
+        {
+            if(pointer.X<70||pointer.X>755)return;
+            if(pointer.Y>=-305&&pointer.Y<=-219){DeployKey(13);return;}
+            if(pointer.Y>=-174&&pointer.Y<=-70){SelectClass(Math.Clamp((int)((pointer.X-86)/166),0,3));return;}
+            int choice=(int)Math.Floor((213-pointer.Y)/37);
+            if(choice>=0&&choice<=5&&(Side>0||choice is 0 or 5))deployIndex=choice;
+        }
+        else if(pointer.X>=80&&pointer.X<=750)
+        {
+            int row=(int)Math.Floor((225-pointer.Y)/64);
+            if(row>=0&&row<=6)Command('3'+row);
+            else if(pointer.Y<=-230)Command('0');
+        }
+    }
+    private bool Threat(V p,bool east,double radius)
+    {
+        if(!Dead&&(Side<0)!=east&&(p-lastEye).Length<radius)return true;
+        foreach(var b in Bots)if(b.Alive&&b.IsCt!=east&&(p-b.Eye).Length<radius)return true;
+        return false;
+    }
+    private bool SafeSector(int i,bool east)
+    {
+        var s=sectors[i];
+        return s.Owner==(east?-1:1)&&!s.Contested&&!Threat(s.Center,east,300);
+    }
+    private bool BlockedLanding(V spot)
+    {
+        foreach(var s in sectors)
+            if(s.Contains(spot)&&(s.Contested||s.Owner==1&&!SafeSector(s.Id,false)))return true;
+        return false;
+    }
+    private void DeployKey(int key)
+    {
+        if(key==27||key=='C'){CloseMenu();return;}
+        if(key>='6'&&key<='9'){SelectClass(key-'6');return;}
+        if(key>='1'&&key<='5'){deployIndex=key-'0';return;}
+        if(key=='0'){deployIndex=0;return;}
+        if(key=='X'&&Side>0){armored=!armored;deployIndex=5;return;}
+        if(key==13)deployRequested=true;
+    }
+    private void DeployPlayer(Player player)
+    {
+        deployRequested=false;
+        if(landingPlayer)return;
+        if(Time-deadAt<10){Show("Дождитесь готовности","Deployment not ready");return;}
+        if(deployIndex==5&&Side>0)
+        {
+            Deploy(false,cursor,true);
+            return;
+        }
+        V? spot=deployIndex switch {
+            0=>(Side>0?scene.TerroristSpawns:scene.CounterSpawns)[4],
+            5=>factory is {} p&&!Threat(p,true,190)?FreeExit(p):null,
+            _=>Side>0&&SafeSector(deployIndex-1,false)?FreeExit(sectors[deployIndex-1].Center):null
+        };
+        if(spot==null){Show("Выход заблокирован. Выберите базу","Unavailable. Choose the base");return;}
+        ReturnPlayer(player,spot.Value,false);
+    }
+    private void SelectClass(int id)
+    {
+        if(!Dead&&CanFight&&(lastEye-Strongholds.Position(Side<0)).Length>510)
+        {Show("Смена класса на базе или при высадке","Switch at base or before spawning");return;}
+        classId=id;
+        Show("Класс   /   "+ClassName(UiLanguage.Russian,id,Side<0),"Class   /   "+ClassName(UiLanguage.English,id,Side<0));
+    }
+    private void FieldAbility()
+    {
+        if(!CanFight||Time<supplyAt||Dead)return;
+        if(classId==2&&Side<0)
+        {
+            V next=lastEye+new V(Math.Sin(lastYaw),Math.Cos(lastYaw),0)*44;
+            Deploy(true,next,true);return;
+        }
+        if(classId==3)
+        {
+            if(!HasOrb){HasOrb=true;supplyAt=Time+30;Cue(Sound.Order);}
+            return;
+        }
+        bool health=classId==1;
+        if(TeamCredits<150||home.Power<5){Show("Нужно 150 влияния и 5 энергии","Need 150 influence and 5 energy");return;}
+        var p=scene.DropGround(lastEye,lastYaw);
+        if((p-lastEye).Length>140)return;
+        if(crates.Count==6)crates.RemoveAt(0);
+        crates.Add(new(p,health,4));supplyAt=Time+15;TeamCredits-=150;home.Power-=5;Cue(Sound.Order);
+        Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
+    }
+    private int NearbyBox()
+    {
+        int result=-1;double distance=116;
+        for(int i=0;i<crates.Count;i++)
+        {
+            var p=crates[i].Ground+new V(0,0,10);
+            if((p-lastEye).Length>=distance||scene.Trace(lastEye,p)<.999)continue;
+            distance=(p-lastEye).Length;result=i;
+        }
+        return result;
+    }
+    private void UseBox(int index)
+    {
+        var box=crates[index];
+        if(box.Health)
+        {
+            if(Health>=100){Show("Здоровье полное","Health full");return;}
+            Health=Math.Min(100,Health+50);
+        }
+        else
+        {
+            bool any=false;
+            foreach(string id in new[]{primary,secondary})
+            {
+                if(id.Length==0)continue;
+                var gear=Kits[id];var pool=gear.Rule.Ammo;
+                if(reserves[pool.Id]>=pool.Limit)continue;
+                reserves[pool.Id]=Math.Min(pool.Limit,reserves[pool.Id]+gear.Magazine*2);any=true;
+            }
+            if(!any){Show("Запас полный","Ammo full");return;}
+        }
+        if(box.Uses<=1)crates.RemoveAt(index);else crates[index]=box with{Uses=box.Uses-1};
+        Cue(Sound.Buy);
+    }
+}

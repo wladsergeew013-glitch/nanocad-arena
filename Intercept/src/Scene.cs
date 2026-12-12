@@ -97,7 +97,7 @@ public sealed class Scene
         {
             var all=faces.Values.Concat(extras).Select(f=>new DraftFace(f.Id,f.Points,f.Normal,materials[f.Texture],f.S,f.T)).ToArray();
             drawing=DraftGeometry.Build(all);
-            PortGraphics.Paint(drawing,all);
+            PortGraphics.Paint(drawing,all,arena.Demolition);
             LetteringMarkCount=WallLettering.Apply(drawing,all,arena.Signs);
             foreach(var f in extras)Insert(root,new(f.Points,DraftGeometry.Black,f.Normal,f.Id),staticLeaves);
             foreach(var list in staticLeaves.Values)for(int i=0;i<list.Count;i++)
@@ -115,7 +115,7 @@ public sealed class Scene
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {
-                var full=drawing[id].Select(mark=>PortGraphics.Resolve(mark,site)).ToArray();
+                var full=materials[face.Texture]=="heath"?Array.Empty<DraftMark>():drawing[id].Select(mark=>PortGraphics.Resolve(mark,arena.Demolition?-1:site)).ToArray();
                 linework[site+2][id]=full;
                 linework[site][id]=full.Where(mark=>mark.Spacing==0).ToArray();
             }
@@ -162,7 +162,8 @@ public sealed class Scene
     {int n=root;while(n>=0){var a=nodes[n];n=a[PlaneDistance(p,a[0])>=0?1:2];}return -n-1;}
     private bool[] VisibleFaces(V eye,out byte[] pvs)
     {
-        int leaf=Leaf(eye);pvs=visibility[leaf];var allowed=new bool[faceCapacity];
+        int leaf=Leaf(eye);pvs=visibility.Length==1?visibility[0]:visibility[leaf];var allowed=new bool[faceCapacity];
+        if(visibility.Length==1){Array.Fill(allowed,true);return allowed;}
         void Mark(int l){foreach(int id in leafFaces[l])if(id<allowed.Length)allowed[id]=true;}
         Mark(leaf);
         if(leaf==0){for(int i=0;i<allowed.Length;i++)allowed[i]=true;return allowed;}
@@ -318,9 +319,15 @@ public sealed class Scene
 
     private static int SurfaceColor(string material,V normal)
     {
+        if(material=="heath")
+        {
+            double light=.86+.28*normal.Z-.42*normal.X+.31*normal.Y;
+            int c=normal.Z>.982?0x72875C:normal.Z>.91?0x637757:0x766B55;
+            return (int)((c>>16)*light)<<16 | (int)(((c>>8)&255)*light)<<8 | (int)((c&255)*light);
+        }
         int baseColor=material switch
         {
-            "night"=>0x917F9E,"dock"=>0x384554,"quay"=>0x49566C,"tower"=>0x324C64,
+            "stronghold"=>0x253847,"night"=>0x917F9E,"dock"=>0x384554,"quay"=>0x49566C,"tower"=>0x324C64,
             "canopy"=>0x28394C,"hangar"=>0x394E68,"cargo"=>0xC95C3F,"frost"=>0x268088,
             "slate"=>0x546577,"crate"=>0xD09343,"signal"=>0x304455,"light"=>0x73F4DA,
             _=>0x415964
@@ -359,6 +366,12 @@ public sealed class Scene
         renderScratch.Reset();scratch=renderScratch;
         bool detailed=DetailedLinework;
         var faceMarks=linework[(detailed?2:0)+(combat?.Terminal.Index??0)];
+        if(combat is {Menu:>=0 and <6,Score:false,Paused:false})
+        {
+            var tiles=new List<ScreenPolygon>();var texts=new List<ScreenLabel>();
+            Shop.Draw(tiles,texts,combat);
+            return new(tiles,combat.PlayerEye,0,0){Labels=texts,Strokes=new()};
+        }
         if(combat is {Field.Open:true,Paused:false})return CommandScreen.Render(plan.Value,combat);
         if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false})return RenderPlan(combat);
         double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
@@ -377,6 +390,51 @@ public sealed class Scene
         var allowed=VisibleFaces(eye,out var pvs);
         void Screen(int color,params V[] p)=>polygons.Add(new(p,color));
         Screen(DraftGeometry.Black,new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0));
+        if(!Arena.Demolition)
+        {
+            // Azimuth wraps at 2 pi. The two distant ridgelines sit behind every BSP leaf.
+            double horizon=-focal*forward.Z/Math.Max(.001,up.Z);
+            double yaw=Math.Atan2(forward.X,forward.Y);
+            void Band(double low,double high,int color)
+            {
+                double y=Math.Max(-450,low),top=Math.Min(450,high);
+                if(top>y)Screen(color,new(-800,y,0),new(800,y,0),new(800,top,0),new(-800,top,0));
+            }
+            Band(-450,450,0x709CB4);
+            Band(-450,horizon+focal*.49,0x84ADBE);
+            Band(-450,horizon+focal*.36,0xA3C4CC);
+            Band(-450,horizon+focal*.25,0xD5D5CA);
+            Band(-450,horizon+focal*.15,0xF5D6AF);
+            double sunAngle=Math.IEEERemainder(.84-yaw,Math.Tau);
+            if(Math.Abs(sunAngle)<1)
+            {
+                double x=Math.Tan(sunAngle)*focal,y=horizon+.274*focal/Math.Cos(sunAngle);
+                double radius=.065*focal;
+                if(Math.Abs(x)+radius<799&&Math.Abs(y)+radius<449)
+                {
+                    var disk=new V[24];
+                    for(int i=0;i<disk.Length;i++)disk[i]=new V(x+radius*Math.Cos(i*Math.Tau/24),y+radius*Math.Sin(i*Math.Tau/24),0);
+                    Screen(0xFFF0BC,disk);
+                }
+            }
+            for(int layer=0;layer<2;layer++)
+            {
+                double Peak(double x)
+                {
+                    double a=yaw+Math.Atan(x/focal)+layer*2.7;
+                    double z=.115-.09*layer+.043*Math.Sin(8*a)+.027*Math.Cos(17*a)+.021*Math.Sin(31*a);
+                    return Compat.Clamp(horizon+Math.Sqrt(x*x+focal*focal)*z,-450,450);
+                }
+                double prev=Peak(-800);
+                for(int x=-800;x<800;x+=40)
+                {
+                    double y=Peak(x+40);
+                    if(y>-450||prev>-450)
+                        Screen(layer==0?(prev<y?0x93A5AB:0x889AA6):(prev<y?0x5D7882:0x526F7B),new(x,-450,0),new(x+40,-450,0),new(x+40,y,0),new(x,prev,0));
+                    prev=y;
+                }
+            }
+        }
         void Project(Patch patch)
         {
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal);
@@ -395,7 +453,7 @@ public sealed class Scene
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?TeamColors.For(actor.IsCt,combat.PlayerTeam):null;
                 var mesh=actor.Fall>0||(actor.Eye-eye).Length<(combat.Scoped?850:470);
-                foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline):ActorSlides.Draw(actor,eye,right,outline,renderScratch))
+                foreach(var patch in mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled))
                     Insert(root,patch,actors);
             }
             foreach(var effect in combat.Effects)
@@ -406,7 +464,7 @@ public sealed class Scene
                     for(int i=0;i<8;i++)
                     {
                         double sign=i%2==0?1:-1;var p=effect.Position+right*(sign*(1+i*.7+age*39))+new V(0,0,i*1.6+age*(i*8)-age*age*142);
-                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.8)},i%2==0?0xFA4348:0xA31831,FaceId:-5100),actors);
+                        double size=2+(i%3);Insert(root,new Patch(new[]{p-right*size,p+right*size,p+new V(0,0,size*1.8)},effect.Spark?(i%2==0?0x71FFF4:0xFFCA64):i%2==0?0xFA4348:0xA31831,FaceId:-5100),actors);
                     }
                 }
                 else
@@ -436,6 +494,7 @@ public sealed class Scene
             DrawNode(node[front?2:1]);
             for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&faces.TryGetValue(id,out var face))
             {
+                if(!Arena.Demolition&&materials[face.Texture] is "night" or "quay")continue;
                 if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
                 var outline=ProjectPoints(face.Points,eye,right,up,forward,focal);if(outline.Length<3)continue;
                 visibleFaces++;
@@ -452,17 +511,22 @@ public sealed class Scene
             if(combat is not null)
             {
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
-                    plan.Value.Radar(polygons,combat);
+                    plan.Value.Radar(polygons,combat,labels);
                 GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
             }
             if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden))
             {
-            int crosshair=DraftGeometry.White;
-            double gap=3+Math.Min(28,(combat?.Spread??0)*800),outer=gap+7;
-            Screen(crosshair,new(-outer,-1,0),new(-gap,-1,0),new(-gap,1,0),new(-outer,1,0));
-            Screen(crosshair,new(gap,-1,0),new(outer,-1,0),new(outer,1,0),new(gap,1,0));
-            Screen(crosshair,new(-1,-outer,0),new(1,-outer,0),new(1,-gap,0),new(-1,-gap,0));
-            Screen(crosshair,new(-1,gap,0),new(1,gap,0),new(1,outer,0),new(-1,outer,0));
+                double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
+                void Reticle(int color,double w,double a,double b)
+                {
+                    Screen(color,new(-b,-w,0),new(-a,-w,0),new(-a,w,0),new(-b,w,0));
+                    Screen(color,new(a,-w,0),new(b,-w,0),new(b,w,0),new(a,w,0));
+                    Screen(color,new(-w,-b,0),new(w,-b,0),new(w,-a,0),new(-w,-a,0));
+                    Screen(color,new(-w,a,0),new(w,a,0),new(w,b,0),new(-w,b,0));
+                }
+                Reticle(0x0C1824,2.4,gap-1,outer+1);
+                Reticle(0x79FFE0,1.15,gap,outer);
+                Screen(0xFFFFFF,new(-1,-1,0),new(1,-1,0),new(1,1,0),new(-1,1,0));
             }
         }
         return new(polygons,eye,visibleFaces,visiblePatches){Labels=labels,Strokes=strokes};
@@ -479,9 +543,21 @@ public sealed class Scene
         for(int i=0;i<labels.Count;i++)labels[i]=labels[i] with{Height=labels[i].Height*annotationScale};
         if(!annotated){labels.Clear();strokes.Clear();}
         V P(V p)=>plan.Value.Project(p);
-        if(annotated)plan.Value.Highlight(shapes,combat.Terminal);
+        if(annotated)
+        {
+            if(combat.Bomb.Enabled&&combat.Bomb.Site<0)
+                for(int i=0;i<2;i++)plan.Value.Highlight(shapes,BombSite.Area(i));
+            else if(combat.Bomb.Enabled)plan.Value.Highlight(shapes,combat.Terminal);
+            else foreach(var s in combat.Sectors)
+            {
+                var pt=P(s.Center);
+                PortHud.Box(shapes,pt.X-14,pt.Y-14,28,28,PlanDrawing.SectorColor(s,combat.PlayerTeam==Team.CT));
+                labels.Add(new(pt+new V(-6,-7,90),s.Name,18,0x101C2B));
+            }
+        }
         foreach(var actor in combat.Actors)
         {
+            if(!combat.Bomb.Enabled&&actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
             var p=P(actor.Eye);bool alive=actor.Fall==0;
             if(alive)
             {

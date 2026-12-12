@@ -31,6 +31,25 @@ public sealed class PlanDrawing
             shapes.Add(new ScreenPolygon(points, obstacle ? 0x344D56 : 0x172A32));
             radar.Add(new ScreenPolygon(points.Select(ToRadar).ToArray(), obstacle ? 0x455A71 : 0x101C2B));
             strokes.Add(new ScreenStroke(points, true, obstacle ? 0x7297A1 : 0x65C8CC, 18));
+            if(!obstacle&&root.TryGetProperty("hills",out var hills))
+                foreach(var hill in hills.EnumerateArray())
+                {
+                    for(int i=0;i<3;i++)
+                    {
+                        double radius=.83-i*.24;
+                        var ring=new V[16];
+                        for(int j=0;j<ring.Length;j++)
+                        {
+                            double angle=j*Math.Tau/ring.Length;
+                            ring[j]=Project(new V(Math.Clamp(hill[0].GetDouble()+radius*hill[2].GetDouble()*Math.Cos(angle),min.X,max.X),
+                                Math.Clamp(hill[1].GetDouble()+radius*hill[3].GetDouble()*Math.Sin(angle),min.Y,max.Y),0));
+                        }
+                        int tint=i==0?0x223D3D:i==1?0x31534B:0x537361;
+                        shapes.Add(new(ring,tint));
+                        strokes.Add(new(ring,true,0x709780,12));
+                        if(i!=1)radar.Add(new(ring.Select(ToRadar).ToArray(),tint));
+                    }
+                }
         }
         foreach (var label in root.GetProperty("labels").EnumerateArray())
         {
@@ -39,9 +58,11 @@ public sealed class PlanDrawing
         }
     }
 
+    internal double Scale=>scale;
+    internal static int SectorColor(Sector s,bool east)=>s.Contested?0xFFCD56:s.Owner==0?0x86AFCB:s.Owner==(east?-1:1)?0x41ADFF:0xFF784E;
     public V Project(V point) => new((point.X - centerX) * scale, (point.Y - centerY) * scale + 65, 0);
 
-    private static V ToRadar(V point) => new(-644 + point.X * .365, 317 + (point.Y-65)*.365, 0);
+    private static V ToRadar(V point) => new(-608 + point.X * .365, 317 + (point.Y-65)*.365, 0);
 
     private static void Square(List<ScreenPolygon> output,V center,double half,int color)
     {
@@ -53,11 +74,32 @@ public sealed class PlanDrawing
     public void Highlight(List<ScreenPolygon> output,TerminalState terminal) =>
         Square(output,Project(terminal.Center),TerminalState.Radius*scale,0x846D35);
 
-    public void Radar(List<ScreenPolygon> output,CombatSnapshot game)
+    public void Radar(List<ScreenPolygon> output,CombatSnapshot game,List<ScreenLabel> labels)
     {
         output.AddRange(radar);
         V Map(V point) => ToRadar(Project(point));
-        Square(output,Map(game.Terminal.Center),TerminalState.Radius*scale*.365,0xD4B65C);
+        if(game.Bomb.Enabled)
+        {
+            for(int i=0;i<2;i++)Square(output,Map(BombSite.Area(i).Center),TerminalState.Radius*scale*.365,
+                game.Bomb.Site==i?0xFF6950:i==0?0xECAA49:0x5CACC8);
+        }
+        else
+        {
+            Recon.Shade(output,game.Sight,Map,25);
+            foreach(var sector in game.Sectors)
+            {
+                var p=Map(sector.Center);
+                Square(output,p,10,SectorColor(sector,game.PlayerTeam==Team.CT));
+                labels.Add(new(p+new V(-5,-6,90),sector.Name,15,0x081423));
+                if(sector.Hull>0&&game.Seen(sector.Center))Square(output,p+new V(0,9,0),3,0xFFE080);
+            }
+            foreach(var b in new[]{game.Economy.Home,game.Economy.Rival})
+            {
+                int c=b.East==(game.PlayerTeam==Team.CT)?0x49B7FF:0xFF7850;
+                Square(output,Map(Strongholds.Position(b.East)),7,c);
+                if(b.Unit>0&&(b.East==game.Economy.Home.East||game.Seen(b.Position))){Square(output,Map(b.Position),5,c);Square(output,Map(b.Position),2,0xFFFFFF);}
+            }
+        }
         foreach (var actor in game.Actors)
             if (actor.Fall==0 && actor.IsCt==(game.PlayerTeam==Team.CT))
                 Square(output,Map(actor.Eye),3.2,0x66D5FF);

@@ -12,8 +12,13 @@ public sealed class HostCompatibility : IExtensionApplication
     internal static string LogDirectory => Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
         "Intercept", "logs");
 
-    public void Initialize() => Cad.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
-        "\nПерехват загружен. На вкладке Модель введите ICPLAY, затем нажмите F6.\n");
+    public void Initialize()
+    {
+        BestEffort.Run(()=>BestEffort.WriteText(Path.Combine(LogDirectory,$"load-{Environment.ProcessId}.txt"),
+            $"{DateTime.UtcNow:O} | {Cad.Version} | {typeof(HostCompatibility).Assembly.GetName().Version}"));
+        Cad.DocumentManager.MdiActiveDocument?.Editor.WriteMessage(
+            "\nПерехват загружен. ICPLAY - завоевание, ICBOMB - закладка, ICBENCH - замер FPS.\n");
+    }
 
     public void Terminate() => new Commands().Stop();
 

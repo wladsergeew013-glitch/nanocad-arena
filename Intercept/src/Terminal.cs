@@ -10,25 +10,6 @@ public readonly record struct TerminalState(int Index, double West, double East,
     public string Key => Index == 0 ? "A" : "B";
     public bool Contains(V position) => Math.Abs(position.X - Center.X) <= Radius &&
         Math.Abs(position.Y - Center.Y) <= Radius;
-    public bool Complete => West >= Target || East >= Target;
-
-    public TerminalState Tick(bool west, bool east, double elapsed)
-    {
-        var occupancy = (west, east) switch
-        {
-            (true, true) => Occupancy.Contested,
-            (true, false) => Occupancy.West,
-            (false, true) => Occupancy.East,
-            _ => Occupancy.Empty
-        };
-        return this with
-        {
-            Occupancy = occupancy,
-            West = occupancy == Occupancy.West ? Math.Min(Target, West + elapsed) : West,
-            East = occupancy == Occupancy.East ? Math.Min(Target, East + elapsed) : East
-        };
-    }
-
     public V Station(int botId)
     {
         // Stagger the slots so four players can enter without bunching at the centre.
@@ -41,7 +22,7 @@ public sealed partial class Combat
 {
     public TerminalState Terminal { get; private set; }
 
-    private void UpdateRound(Player player, double dt)
+    private void UpdateRound(Player player, double dt, bool use)
     {
         if (RoundResult.Length > 0)
         {
@@ -50,27 +31,21 @@ public sealed partial class Combat
         }
         if (Time < freezeEnds) return;
 
-        int west = 0, east = 0;
-        bool westHere = false, eastHere = false;
-        void Count(bool isEast, V eye)
+        double activeTime=Math.Min(dt,Time-freezeEnds);
+        if(Demolition)
         {
-            if (isEast) { east++; eastHere |= Terminal.Contains(eye); }
-            else { west++; westHere |= Terminal.Contains(eye); }
+            int west=!Dead&&PlayerTeam==Team.T?1:0,east=!Dead&&PlayerTeam==Team.CT?1:0;
+            foreach(var bot in Bots)if(bot.Alive){if(bot.IsCt)east++;else west++;}
+            UpdateBomb(player,activeTime,use,west,east);
+            return;
         }
-        if (!Dead) Count(PlayerTeam == Team.CT, player.Eye);
-        foreach (var bot in Bots)
-            if (bot.Alive) Count(bot.IsCt, bot.Eye);
+        SectorTick(activeTime,player);
+        if(home.Integrity<=0||rival.Integrity<=0)
+            FinishRound(player,home.Integrity==rival.Integrity?0:home.Integrity==0?-Side:Side);
+    }
 
-        double activeTime = Math.Max(0, Math.Min(Time, roundEnds) - Math.Max(Time - dt, freezeEnds));
-        var before=Terminal.Occupancy;
-        CaptureFlag(westHere,eastHere,activeTime);
-        if(Terminal.Occupancy!=before && Terminal.Occupancy!=Occupancy.Empty)Cue(Sound.Zone);
-        bool eliminated = west == 0 || east == 0;
-        if (!eliminated && !Terminal.Complete && Time < roundEnds) return;
-
-        int result = eliminated ? west.CompareTo(east) : Terminal.Complete ? Terminal.West.CompareTo(Terminal.East) :
-            Math.Round(Terminal.West, 3).CompareTo(Math.Round(Terminal.East, 3));
-        if (result == 0) result = west.CompareTo(east);
+    private void FinishRound(Player player,int result)
+    {
         if (result > 0) TWins++;
         if (result < 0) CtWins++;
         bool won = (result > 0) == (PlayerTeam == Team.T);
@@ -79,6 +54,8 @@ public sealed partial class Combat
         roundResult = result == 0 ? new("НИЧЬЯ", "DRAW")
             : MatchComplete ? (won ? new("ПОБЕДА В МАТЧЕ", "MATCH WON") : new("МАТЧ ПРОИГРАН", "MATCH LOST"))
             : won ? new("РАУНД ВЫИГРАН", "ROUND WON") : new("РАУНД ПРОИГРАН", "ROUND LOST");
+        if(!Demolition)
+            roundResult=result==0?new("НИЧЬЯ","DRAW"):result>0?new("ЯДРО РАЗРУШЕНО","CORE DESTROYED"):new("ШТАБ РАЗРУШЕН","HQ DESTROYED");
         resultEnds = Time + ResultDuration;
         Scoped = false;
         CloseMenu();

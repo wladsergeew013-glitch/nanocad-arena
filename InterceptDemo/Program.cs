@@ -42,10 +42,10 @@ internal static class Program
             .Where(s => s.StartsWith("Runtime.", StringComparison.Ordinal)).OrderBy(s => s).Select(Resource);
         return "ПЕРЕХВАТ   /   ПОРТ 17     •     Windows x64\n\n" +
             "Щелчок по кнопке или F6 — начать матч. Esc — закрыть меню или сделать паузу.\n" +
-            "F2 — детализация, F3 — счётчик FPS, F11 — полный экран, Alt+F4 — выход.\n" +
+            "F2 — детализация, F3 — счётчик FPS, F4 — смена режима на паузе, F11 — полный экран, Alt+F4 — выход.\n" +
             "B, затем 9 — быстрый комплект на старте. H — настройки.\n\n" +
             "Общие правила и руководство для версии nanoCAD\n\n" + Read("README.txt") +
-            "\n\n" + Read("LICENSE.txt") + "\n\n" + Read("AUTHORS.md") + "\n\n" + Read("THIRD-PARTY.txt") +
+            "\n\n" + Read("LICENSE-INTERCEPT.txt") + "\n\n" + Read("LICENSE.txt") + "\n\n" + Read("AUTHORS.md") + "\n\n" + Read("THIRD-PARTY.txt") +
             "\n\n.NET 10\n\n" + string.Join("\n\n", notices);
     }
 }

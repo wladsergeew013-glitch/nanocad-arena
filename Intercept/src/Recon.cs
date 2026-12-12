@@ -1,0 +1,87 @@
+namespace CadDustLab;
+public readonly record struct Recon(V Center,double Radius)
+{
+    internal bool Covers(V v)
+    {
+        double a=v.X-Center.X,b=v.Y-Center.Y;
+        return a*a+b*b<=Radius*Radius;
+    }
+    // Merge horizontal intervals of allied sight. Draw only the gaps, not a grid per pixel.
+    internal static void Shade(List<ScreenPolygon> shapes,Recon[] sight,Func<V,V> project,int rows)
+    {
+        var spans=new (double l,double r)[sight.Length];
+        double step=3264d/rows;
+        for(int i=0;i<rows;i++)
+        {
+            double y=-960+i*step;
+            int n=0;
+            foreach(var s in sight)
+            {
+                double d=y+step*.5-s.Center.Y,w=s.Radius*s.Radius-d*d;
+                if(w<=0)continue;
+                double r=Math.Sqrt(w);
+                spans[n++]=(s.Center.X-r,s.Center.X+r);
+            }
+            Array.Sort(spans,0,n);
+            void Gap(double left,double right)
+            {
+                if(left>=right)return;
+                V a=project(new(left,y,0)),b=project(new(right,y+step,0));
+                PortHud.Box(shapes,a.X,a.Y,b.X-a.X,b.Y-a.Y+.4,0x0F1D2B);
+            }
+            double x=-1728;
+            for(int j=0;j<n;j++)
+            {
+                Gap(x,Math.Min(3456,spans[j].l));
+                x=Math.Max(x,spans[j].r);
+            }
+            Gap(x,3456);
+        }
+    }
+}
+public sealed partial record CombatSnapshot
+{
+    public Recon[] Sight {get;init;}=Array.Empty<Recon>();
+    internal bool Seen(V point)
+    {
+        foreach(var zone in Sight)if(zone.Covers(point))return true;
+        return Bomb.Enabled;
+    }
+}
+public sealed partial class Combat
+{
+    private IEnumerable<Recon> Scouts(bool east)
+    {
+        yield return new(Strongholds.Position(east),640);
+        if(!Dead&&(Side<0)==east)yield return new(lastEye,545);
+        foreach(var b in Bots)if(b.Alive&&b.IsCt==east)yield return new(b.Eye,545);
+        foreach(var s in sectors)if(s.Owner==(east?-1:1))yield return new(s.Center,s.Hull>0?485:330);
+        var team=BaseFor(east);
+        if(team.Unit!=0&&team.AirUntil<=Time)yield return new(team.Position,540);
+        if(east&&factory is {} plant)yield return new(plant,350);
+        if(!east)foreach(var post in posts)if(post.Hull>0)yield return new(post.Position,375);
+    }
+    private bool Intel(V point,bool east=false)
+    {
+        foreach(var area in Scouts(east))if(area.Covers(point))return true;
+        return false;
+    }
+    private bool LandingPoint(V mark,bool vehicle,out V spot)
+    {
+        spot=default;
+        if(!Intel(mark)||BlockedLanding(mark)||!CommandScreen.OnMap(CommandScreen.MapPoint(mark)))return false;
+        var point=scene.Navigation.Nearest(mark).Closest(mark);
+        if(Math.Abs(point.X-mark.X)>18||Math.Abs(point.Y-mark.Y)>18||
+            !scene.CanOccupy(point)||!scene.TryWalk(point,new V(),out spot,32)||scene.Trace(spot,spot with{Z=378})<.999||
+            (spot-Strongholds.Position(true)).Length<420||BlockedLanding(spot)||!Intel(spot))return false;
+        if(vehicle)
+        {
+            for(int i=0;i<8;i++)
+            {
+                var off=new V(Math.Cos(i*Math.PI/4)*51,Math.Sin(i*Math.PI/4)*51,0);
+                if(!scene.TryWalk(spot,off,out _,32)||scene.Trace(spot,spot+off)<.999)return false;
+            }
+        }
+        return true;
+    }
+}

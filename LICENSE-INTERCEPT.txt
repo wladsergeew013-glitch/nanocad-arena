@@ -1,0 +1,91 @@
+nanoCAD Arena • Перехват / Intercept • Контур 26 / Contour 26
+© 2026 wladsergeew013-glitch. Все права сохранены. All rights reserved.
+
+Условия для собственных материалов проекта
+
+Требуется предварительное письменное согласие владельца репозитория
+@wladsergeew013-glitch на любое использование собственных материалов
+проекта, включая личное, учебное, иное некоммерческое и коммерческое
+использование, запуск, копирование, изменение, включение в другие проекты
+и распространение в исходном или собранном виде. Само предоставление
+доступа к репозиторию или файлам сборки такого разрешения не даёт.
+
+Порядок запроса и указание авторства
+
+Сначала обратитесь к владельцу проекта. Укажите версию, нужные материалы,
+назначение, участников и планируемый способ публикации. Это относится
+и к участию в разработке на основе охраняемых материалов. До получения
+явного письменного разрешения запрос не считается одобренным. Разрешение
+действует только для указанных в нём лиц, целей и объёма использования.
+
+Если письменное разрешение прямо не предусматривает иное, обязательным
+условием любого разрешённого распространения или публичного показа
+производного продукта является видимое указание источника. Сохраните
+это уведомление, сведения об авторстве и применимые сторонние лицензии.
+В README и в разделе «О программе» или титрах, если есть интерфейс,
+разместите следующую строку со ссылкой, добавьте версию исходника или
+хэш коммита и отметьте собственные изменения.
+
+Основано на nanoCAD Arena автора @wladsergeew013-glitch
+https://github.com/wladsergeew013-glitch/nanocad-arena
+
+Запрещено присваивать себе авторство заимствованных материалов или
+выдавать собственную сборку за официальную. Ссылка сама по себе
+не заменяет разрешения. Открытый доступ сохраняет возможность просмотра
+и форка на GitHub в пределах условий платформы.
+
+Условие касается только принадлежащих владельцу прав на оригинальные
+дополнения и изменения, в том числе код, карты, модели, графику, звуки,
+интерфейс и документацию. Сохраняются исключения, установленные применимым
+законом, права, предоставленные условиями GitHub, и ранее выданные права.
+
+Это уведомление не изменяет лицензии третьих лиц. Исходные части
+AutoCAD-CS автора mihonder остаются под PolyForm Noncommercial 1.0.0
+в пределах, указанных в LICENSE.txt. См. также AUTHORS.md и THIRD-PARTY.txt.
+Согласие владельца проекта не заменяет необходимых разрешений иных
+правообладателей, в частности на коммерческое использование их материалов.
+
+Terms for original project contributions
+
+Any use of original project contributions requires prior written permission
+from the repository owner @wladsergeew013-glitch. This includes personal,
+educational, other noncommercial and commercial use, running, copying,
+modifying, incorporating into other projects and distributing in source or
+binary form. Access to the repository or release files alone grants no such
+permission.
+
+Requests and attribution
+
+Contact the project owner first. Specify the version, materials, purpose,
+participants and intended distribution. This also applies to participation
+in development using protected contributions. Silence is not permission.
+Permission is limited to the people, purposes and scope specified in writing.
+
+Unless expressly varied in the written permission, any authorized distribution
+or public display of a derivative product is conditional on visible attribution.
+Keep this notice, credits and applicable third-party notices. Include the
+following credit and link in the README and, for products with a UI, an
+About screen or credits. Identify the source version or commit and describe
+your changes.
+
+Based on nanoCAD Arena by @wladsergeew013-glitch
+https://github.com/wladsergeew013-glitch/nanocad-arena
+
+Do not claim authorship of reused material or present your build as official.
+Attribution alone does not grant permission. GitHub viewing and forking
+rights under the platform terms remain unaffected.
+
+These terms apply only to rights controlled by the owner in original
+additions and modifications, including code, maps, models, artwork, audio,
+UI and documentation. Applicable statutory exceptions, rights granted
+under GitHub's terms and prior grants remain unaffected.
+
+All third-party terms remain in effect. Original portions of AutoCAD-CS by
+mihonder remain subject to PolyForm Noncommercial 1.0.0 within the scope of
+LICENSE.txt. See also AUTHORS.md and THIRD-PARTY.txt. Permission from the
+project owner cannot substitute for permissions required from other rights
+holders, including for commercial use of their materials.
+
+Запрос разрешения / Permission requests
+https://github.com/wladsergeew013-glitch/nanocad-arena/issues
+https://github.com/wladsergeew013-glitch

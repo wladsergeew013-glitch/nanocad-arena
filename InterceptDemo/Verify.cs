@@ -25,17 +25,34 @@ internal sealed partial class GameWindow
             bitmap.Save(Path.Combine(folder, name + ".png"), ImageFormat.Png);
         }
         string guide = Program.Guide();
-        Check(guide.Contains("mihonder") && guide.Contains(".NET Foundation"), "Embedded guide and notices");
+        Check(guide.Contains("Based on nanoCAD Arena by @wladsergeew013-glitch") && guide.Contains("mihonder") && guide.Contains(".NET Foundation"), "Embedded guide and notices");
         Check(!typeof(GameWindow).Assembly.GetReferencedAssemblies().Any(a => a.Name is "hostmgd" or "hostdbmgd"), "CAD dependency");
         Save("start");
+        Tap(Keys.F4);
+        Check(scene.Arena.Demolition&&game.Snapshot().Bomb.Enabled,"Switch to demolition");
+        Save("foundry");
+        Tap(Keys.F6);Step();Save("foundry-play");Tap(Keys.F6);
+        Tap(Keys.F4);
+        Check(!scene.Arena.Demolition,"Return to conquest");
         OnMouseDown(new(MouseButtons.Left, 1, 268, 444, 0));
         Check(playing && !fireTap, "Start button");
         Step();Save("sidearm");
         Tap(Keys.B);Step();Save("shop");
-        Tap(Keys.E);Step();Save("modules");
+        Tap(Keys.D5);Step();Save("heavy");
+        Tap(Keys.D3);Step();Check(game.Weapon.Id=="cyclone","Rotary slot");Save("cyclone");
+        Tap(Keys.F5);Step();Tap(Keys.B);Tap(Keys.D4);Step();Save("rifles");
+        Tap(Keys.D4);Step();Check(game.Weapon.Id=="aug"&&game.Installed==0,"Stock ILOS");Save("ilos");
+        Tap(Keys.B);Tap(Keys.E);Step();Save("modules");
+        Tap(Keys.X);Step();Tap(Keys.B);Step();Tap(Keys.X);Step();
+        Check(game.Snapshot().ArcMode,"Launcher mode");
+        for(int i=0;i<22;i++)Step();
+        Save("arc");
+        Tap(Keys.F5);Step();Tap(Keys.B);Tap(Keys.E);Step();
         Tap(Keys.D1);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
         Tap(Keys.B);Step();Tap(Keys.F5);Step();
         Tap(Keys.C);Step();Save("command");
+        Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.V);Step();
+        Tap(Keys.D5);Step();Save("tech");Tap(Keys.D1);Step();Check(game.Snapshot().Economy.Home.Mask==1,"Research");Tap(Keys.D0);Step();
         Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==1,"Generator");
         Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
         Tap(Keys.C);Step();
@@ -77,6 +94,16 @@ internal sealed partial class GameWindow
         sw.Stop();
         Check((player.Eye - pos).Length > 1 && player.JumpCount > 0, "Move and jump");
         Save("run");
+        game.HurtPlayer(500,player);
+        for(int i=0;i<65;i++)Step();
+        Check(game.MapOpen&&game.Dead,"Deployment screen");
+        Save("deploy");
+        for(int i=0;i<355;i++)Step();
+        Check(game.Dead&&game.MapOpen,"No automatic respawn");
+        Tap(Keys.Enter);Step();
+        Check(!game.Dead&&!game.MapOpen,"Confirm deployment");
+        for(int i=0;i<15;i++)Step();
+        Save("arrival");
         OnDeactivate(EventArgs.Empty);
         var frozen = game.Time;
         Step();
@@ -93,9 +120,34 @@ internal sealed partial class GameWindow
         }).ToArray();
         var view=new CameraPose(new V(605,341,75),1.56,-.11);
         var trial=game.Snapshot() with{Freeze=0,Notice="",Actors=actors,PlayerEye=view.Eye,PlayerYaw=view.Yaw,
-            Field=new(false,default,null,2650,1,1,223,1.3,0),
+            Field=new(false,default,null,2650,false),
             Events=new[]{new Dispatch(0,0,3,false,"KITE 24"),new Dispatch(0,2,7,true,"DELTA")},
             Trails=new[]{new Trail(new V(742,334,46),new V(998,433,63),0,0xFFDE81)}};
+        Check(actors.Select(a=>a.Kit).Distinct().Count()>=6,"Distinct squad models");
+        var ridge=new CameraPose(new V(403,-207,185),1.29,-.16);
+        frame=scene.Render(0,ridge,trial with{Actors=Array.Empty<ActorView>(),PlayerEye=ridge.Eye,PlayerYaw=ridge.Yaw,Field=Orders.Empty,Trails=Array.Empty<Trail>(),Events=Array.Empty<Dispatch>()});
+        Save("ridge");
+        var line=new CameraPose(new V(850,-389,55),0,-.12);
+        var squad=actors.Take(4).Select((a,i)=>a with{IsCt=i>1,Eye=scene.GroundNear(new V(748+i*69,-219,64.03)),Heading=i<2?2.16:-2.2,Speed=0,Fall=0}).ToArray();
+        frame=scene.Render(0,line,trial with{Actors=squad,PlayerEye=line.Eye,PlayerYaw=line.Yaw,Field=Orders.Empty,Trails=Array.Empty<Trail>(),Events=Array.Empty<Dispatch>(),Hidden=true});
+        Save("squad");
+        var support=trial with{Actors=Array.Empty<ActorView>(),PlayerEye=line.Eye,PlayerYaw=line.Yaw,
+            Field=Orders.Empty,Trails=Array.Empty<Trail>(),Events=Array.Empty<Dispatch>(),Hidden=true,
+            Pods=new[]{new DropPod(0,new V(766,-221,64.03),trial.Time+.98,false)},Support=new(new V(931,-221,64.03),260,new V(766,-221,64.03),.98,18,0,0,0)};
+        frame=scene.Render(0,line with{Pitch=.04},support);
+        Save("support");
+        foreach(bool east in new[]{true,false})
+        {
+            var eye=Strongholds.Approach(east);
+            var cam=new CameraPose(eye,east?Math.PI/2:-Math.PI/2,.27);
+            frame=scene.Render(0,cam,support with{Support=default,Pods=Array.Empty<DropPod>(),PlayerEye=eye,PlayerYaw=cam.Yaw});
+            Save(east?"core":"hq");
+            var exit=Strongholds.Bay(east);
+            eye=exit+new V(east?-197:197,46,0);
+            cam=new CameraPose(eye,east?1.8:-1.8,-.08);
+            frame=scene.Render(0,cam,support with{Support=default,Pods=Array.Empty<DropPod>(),PlayerEye=eye,PlayerYaw=cam.Yaw});
+            Save(east?"assembly":"garage");
+        }
         for(int i=-20;i<240;i++)
         {
             var watch=Stopwatch.StartNew();

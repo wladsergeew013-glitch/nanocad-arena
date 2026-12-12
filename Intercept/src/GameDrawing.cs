@@ -78,8 +78,8 @@ public static class GameDrawing
         if(game.Menu==7&&!game.Score)
         {
             Table(-520,-60,1040,350);Text(-490,245,Pick("ВЫБОР КОМАНДЫ","CHOOSE TEAM"),28);Line(-520,220,520,220);
-            Text(-490,165,"1  "+game.Language.Side(false)+(game.PlayerTeam==Team.T?selected:""),24,0xFF956F);
-            Text(-490,112,"2  "+game.Language.Side(true)+(game.PlayerTeam==Team.CT?selected:""),24,0x73F4DA);
+            Text(-490,165,"1  "+game.TeamTitle(false)+(game.PlayerTeam==Team.T?selected:""),24,0xFF956F);
+            Text(-490,112,"2  "+game.TeamTitle(true)+(game.PlayerTeam==Team.CT?selected:""),24,0x73F4DA);
             Text(-490,48,Pick("Смена команды начнёт новый раунд. Боты выровняют составы.","Switching teams starts a new round. Bots balance the teams."),18);
             Text(-490,-20,Pick("M / Esc — закрыть. F6 — отпустить управление","M / Esc — close. F6 — release controls"),18);
         }
@@ -166,16 +166,16 @@ public static class GameDrawing
         {
             Table(-620,-310,1240,670);
             if(game.Freeze<=0||!game.Rounds)Text(-590,321,(arena??ArenaDefinition.Port).Title(game.Language)+Pick(" / СЧЁТ"," / SCOREBOARD"),28);
-            Text(-590,275,Pick("Игрок","Player"),22);Text(60,275,Pick("Убийства","Kills"),22);Text(260,275,Pick("Смерти","Deaths"),22);Text(435,275,Pick("Состояние","Status"),20);Line(-620,261,620,261);
+            Text(-590,275,Pick("Игрок","Player"),22);Text(-210,275,Pick("Модель","Model"),22);Text(60,275,Pick("Убийства","Kills"),22);Text(260,275,Pick("Смерти","Deaths"),22);Text(435,275,Pick("Состояние","Status"),20);Line(-620,261,620,261);
             double y=226,rowStep=Math.Min(32,400.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.65);
             foreach(bool isCt in new[]{false,true})
             {
                 int heading=game.TeamColorOutlines?TeamColors.For(isCt,game.PlayerTeam):ink;
-                Text(-590,y,game.Language.Side(isCt),23,heading);y-=39;
+                Text(-590,y,game.TeamTitle(isCt),23,heading);y-=39;
                 foreach(var row in game.Scores.Where(r=>r.IsCt==isCt).OrderByDescending(r=>r.Kills))
                 {
                     int rowColor=game.TeamColorOutlines?TeamColors.For(row.IsCt,game.PlayerTeam):ink;
-                    Text(-570,y,row.Name,rowFont,rowColor);Text(90,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):Pick("В игре","Alive"),rowFont);
+                    Text(-570,y,row.Name,rowFont,rowColor);Text(-210,y,row.Kit,rowFont);Text(90,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):Pick("В игре","Alive"),rowFont);
                     Line(-620,y-7,620,y-7);y-=rowStep;
                 }
                 y-=24;

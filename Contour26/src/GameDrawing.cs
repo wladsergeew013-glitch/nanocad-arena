@@ -28,8 +28,8 @@ public static class GameDrawing
         void Text(double x,double y,string text,double size=21,int? color=null)
         {
             var point=Ui(x,y,90);double height=size*Math.Min(scale,sy);
-            double units=text.Sum(c=>c>0x2e80?1.0:char.IsWhiteSpace(c)?.3:.55);
-            if(game.InterfaceSize!=4)height=Math.Min(height,Math.Max(8,rightEdge-point.X-10)/Math.Max(1,units));
+            double units=text.Sum(c=>char.IsWhiteSpace(c)?.65:1.0);
+            height=Math.Min(height,Math.Max(8,rightEdge-point.X-10)/Math.Max(1,units));
             labels.Add(new(point,text,height,color??ink));
         }
         void Line(double x,double y,double x2,double y2)=>strokes.Add(new(new[]{Ui(x,y,85),Ui(x2,y2,85)},Color:ink));
@@ -64,9 +64,19 @@ public static class GameDrawing
         // The bottom safe area leaves room for the floating CAD command line.
         Table(-770,-390,1540,64);
         foreach(double x in new[]{-505d,-245,200,475})Line(x,-390,x,-326);
-        Text(-750,-353,$"{Pick("Здоровье","Health")}: {game.Health}");Text(-485,-353,$"{Pick("Броня","Armor")}: {game.Armor}");
-        Text(-225,-351,game.Weapon.Name,19);Text(-225,-377,game.Reload>0?Pick("Перезарядка...","Reloading..."):game.Weapon.Shape=="knife"?Pick("Нож","Knife"):$"{Pick("Патроны","Ammo")}: {game.Ammo} / {game.Reserve}",18);
-        Text(220,-353,$"{Pick("Деньги","Money")}: {Price(game.Money)}");Text(495,-353,$"{Pick("Убийства","Kills")}: {game.Kills}");
+        void Stat(int left,int end,string caption,string value,int tint)
+        {
+            double edge=rightEdge;
+            rightEdge=Ui(end,0,0).X;
+            Text(left+18,-348,caption,13,0x9DB6C1);
+            Text(left+18,-378,value,21,tint);
+            rightEdge=edge;
+        }
+        Stat(-770,-505,Pick("ЗДОРОВЬЕ","HEALTH"),game.Health.ToString(),game.Health<=30?0xFF917C:0xACF1CD);
+        Stat(-505,-245,Pick("БРОНЯ","ARMOR"),game.Armor.ToString(),0x9DE1E7);
+        Stat(-245,200,game.Weapon.Name,game.Reload>0?Pick("Перезарядка...","Reloading..."):game.Weapon.Shape=="knife"?Pick("Нож","Knife"):$"{game.Ammo} / {game.Reserve}",ink);
+        Stat(200,475,Pick("ДЕНЬГИ","CREDITS"),Price(game.Money),0xFFCF80);
+        Stat(475,770,Pick("УБИЙСТВА","KILLS"),game.Kills.ToString(),ink);
         if(game.Notice.Length>0&&!game.Score&&!game.Dead&&game.Menu<0){Table(-770,-316,900,38);Text(-755,-304,game.Notice,15);}
         if(game.Rounds&&!game.Score&&game.Menu<0)
         {
@@ -85,8 +95,8 @@ public static class GameDrawing
         }
         if(game.Feed.Length>0&&!game.Score&&game.Menu<0)
         {
-            double h=game.Feed.Length*28+18;Table(260,350-h,510,h);
-            for(int i=0;i<game.Feed.Length;i++)Text(273,326-i*28,game.Feed[i],17);
+            double h=game.Feed.Length*28+18;Table(308,387-h,462,h);
+            for(int i=0;i<game.Feed.Length;i++)Text(321,359-i*28,game.Feed[i],16);
         }
         if(game.Menu==Combat.LanguageMenu&&!game.Score)
         {
@@ -253,8 +263,8 @@ public static class GameDrawing
         if(game.Paused)
         {
             Table(-340,65,680,155);Text(-315,180,Pick("КОНТУР 26 / ПАУЗА","CONTOUR 26 / PAUSED"),25,0x9DE1E7);
-            Text(-315,140,Pick("F6 или C26GO — играть","F6 or C26GO — play"),23);
-            Text(-315,105,Pick("C26STOP — выйти в чертёж","C26STOP — return to drawing"),21);
+            Text(-315,140,Pick("F6 / C26GO   Продолжить","F6 / C26GO   Resume"),22);
+            Text(-315,105,Pick("C26STOP      Вернуться в CAD","C26STOP      Return to CAD"),18);
         }
     }
 }

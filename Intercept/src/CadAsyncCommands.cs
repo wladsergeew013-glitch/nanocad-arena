@@ -2,6 +2,7 @@ using System.Diagnostics;
 using System.IO;
 using System.Text.Json;
 #if NANOCAD26
+using static CadDustLab.CadSettings;
 using HostMgd.ApplicationServices;
 using HostMgd.EditorInput;
 using Teigha.DatabaseServices;
@@ -34,6 +35,24 @@ public class Commands
         var doc=GetModelDocument();
         if(doc is not null)Launch(doc,ArenaDefinition.Port);
     }
+    [CommandMethod(CommandGroup,"ICBENCH",CommandFlags.Modal)]
+    public void Benchmark()
+    {
+        var doc=GetModelDocument();
+        if(doc is null)return;
+        if(walk is {Disposed:false})
+        {
+            doc.Editor.WriteMessage("\nСначала завершите текущую игру командой ICSTOP.\n");
+            return;
+        }
+        Launch(doc,ArenaDefinition.Port,true);
+    }
+    [CommandMethod(CommandGroup,"ICBOMB",CommandFlags.Modal)]
+    public void LaunchBomb()
+    {
+        var doc=GetModelDocument();
+        if(doc is not null)Launch(doc,ArenaDefinition.Foundry);
+    }
     [CommandMethod(CommandGroup,"ICLAN",CommandFlags.Modal)] public void Room()=>walk?.Room();
     [CommandMethod(CommandGroup,"ICSTATS",CommandFlags.Modal)] public void Report()=>walk?.ReportToEditor();
     [CommandMethod(CommandGroup,"ICDETAIL",CommandFlags.Modal)] public void Details()=>walk?.ToggleDetails();
@@ -49,15 +68,15 @@ public class Commands
         }
         return doc;
     }
-    private static void Launch(Document doc,ArenaDefinition arena)
+    private static void Launch(Document doc,ArenaDefinition arena,bool benchmark=false)
     {
         try
         {
             var scene=Scene.Load(arena);
-            scene.DetailedLinework=walk?.DetailedLinework??false;
-            var preferences=walk?.Preferences;
+            scene.DetailedLinework=!benchmark&&(walk?.DetailedLinework??false);
+            var preferences=benchmark?null:walk?.Preferences;
             walk?.Dispose();walk=null;
-            var next=new Walk(doc,scene,preferences,interactive:true,posted:true);
+            var next=new Walk(doc,scene,preferences,interactive:true,posted:true,benchmark:benchmark);
             next.Start();walk=next;
         }
         catch(System.Exception ex)
@@ -111,7 +130,7 @@ internal sealed class Painter:DrawableOverrule
         if(fonts.TryGetValue(height,out var style))return style;
         string folder=Environment.GetFolderPath(Environment.SpecialFolder.Fonts);
         string file=Path.Combine(folder,"consola.ttf");
-        style=new TextStyle{FileName=File.Exists(file)?file:"isocp.shx",TextSize=height,XScale=1};
+        style=new TextStyle{FileName=File.Exists(file)?file:"isocp.shx",TextSize=height*.84,XScale=.65};
         _=style.LoadStyleRec;fonts.Add(height,style);return style;
     }
     internal Painter(Polyline anchor,FrameDiagnostics diagnostics){this.anchor=anchor;this.diagnostics=diagnostics;SetCustomFilter();}
@@ -151,7 +170,7 @@ internal sealed class Painter:DrawableOverrule
             foreach(var label in labels)
             {
                 wd.SubEntityTraits.TrueColor=new EntityColor((byte)(label.Color>>16),(byte)(label.Color>>8),(byte)label.Color);
-                wd.Geometry.Text(new(label.Position.X,label.Position.Y,label.Position.Z),Vector3d.ZAxis,Vector3d.XAxis,label.Text,true,Font(label.Height));
+                wd.Geometry.Text(new(label.Position.X,label.Position.Y,label.Position.Z),Vector3d.ZAxis,Vector3d.XAxis,CadLabel(label.Text),true,Font(label.Height));
             }
         }
         DrawCalls++;return true;
@@ -197,15 +216,39 @@ internal sealed class Walk:IDisposable
     internal bool DetailedLinework=>scene.DetailedLinework;
     internal CombatPreferences? Preferences=>combat?.Preferences;
     private string DirectoryPath=>HostCompatibility.LogDirectory;
-    internal Walk(Document document,Scene scene,CombatPreferences? preferences,bool interactive,bool posted)
+    private readonly bool benchmark;
+    private readonly string? scratchDwg;
+    private void CloseLauncherTest()
     {
-        this.posted=posted;diagnostics=new((posted?"pulse24-":"timer-")+(interactive?"play":"walk"));
+        if(scratchDwg is null||Acad.DocumentManager.MdiActiveDocument!=doc||Acad.DocumentManager.Count!=1)return;
+        var name=Path.GetFileNameWithoutExtension(scratchDwg);
+        if(!System.Text.RegularExpressions.Regex.IsMatch(name,@"^IC-[a-f0-9]{12}$"))return;
+        var expected=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "Intercept","tests",name,name+".dwg");
+        if(!string.Equals(scratchDwg,expected,StringComparison.OrdinalIgnoreCase)||
+           !string.Equals(doc.Name,expected,StringComparison.OrdinalIgnoreCase))return;
+        if(ReadCadSetting("DBMOD") is not {} state)return;
+        int changes=Convert.ToInt32(state);
+        // Only tolerate the view/window changes made by the renderer.
+        if((changes & ~24)!=0)return;
+        doc.SendStringToExecute(changes==0?"_.QUIT\n":"_.QSAVE\n_.QUIT\n",true,false,false);
+    }
+    private double lastSubmission;
+    private readonly List<double> submissionIntervals=new();
+    internal Walk(Document document,Scene scene,CombatPreferences? preferences,bool interactive,bool posted,bool benchmark)
+    {
+        if(benchmark)
+        {
+            scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
+        }
+        this.benchmark=benchmark;this.posted=posted;diagnostics=new((posted?"pulse24-":"timer-")+(interactive?"play":"walk"));
         doc=document;savedView=doc.Editor.GetCurrentView();savedGrid=ReadCadSetting("GRIDMODE");
         savedCursor=ReadCadSetting("CURSORSIZE");savedUcs=ReadCadSetting("UCSICON");savedOverruling=Overrule.Overruling;
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};combat.Played+=audio.Play;combat.RestartRound(player);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark)combat.Played+=audio.Play;combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -218,7 +261,7 @@ internal sealed class Walk:IDisposable
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
         return new(request,batch,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
     }
-    internal void Room(){if(input?.Captured!=true){combat?.SelectRoom();refreshRequested=true;}}
+    internal void Room(){if(benchmark)return;if(scene.Arena.Demolition){doc.Editor.WriteMessage("\nICLAN доступна в режиме завоевания (ICPLAY).\n");return;}if(input?.Captured!=true){combat?.SelectRoom();refreshRequested=true;}}
     internal void Start()
     {
         try
@@ -237,7 +280,8 @@ internal sealed class Walk:IDisposable
 #else
             Acad.EnterModal+=OnModal;Acad.LeaveModal+=OnLeaveModal;
 #endif
-            if(player is not null)
+            if(benchmark)doc.Editor.WriteMessage("\nICBENCH   Порт 17 / 15 ботов / 300 кадров. ICSTOP для отмены.\n");
+            else if(player is not null)
             {
                 input=new InputCapture(doc.Window.Handle){Diagnostics=diagnostics};requestCapture=false;
                 doc.Editor.WriteMessage($"\nПерехват — {scene.Arena.Name(UiLanguage.Russian)}. F6 или ICGO — играть, Esc или F6 — пауза. H — настройки, B — закупка, M — команда. ICDETAIL — штриховка, ICSTOP — выход.\n");
@@ -256,7 +300,7 @@ internal sealed class Walk:IDisposable
     internal void Resume(){if(!disposed&&input is not null)requestCapture=true;}
     internal void ToggleDetails()
     {
-        if(disposed)return;
+        if(disposed||benchmark)return;
         scene.DetailedLinework=!scene.DetailedLinework;
         generation++;
         refreshRequested=true;
@@ -287,12 +331,18 @@ internal sealed class Walk:IDisposable
             if(requestCapture){requestCapture=false;input?.Capture();}
             bool changed=false,active=input is null;
             CameraPose? pose=null;
+            if(benchmark)
+            {
+                if(combat!.Advance(player!,default,FrameTrial.Step))camera.Reset();
+                gameTime=combat.Time;
+                pose=camera.Follow(combat.ViewPose(player!),FrameTrial.Step);
+            }
             if(input is not null&&player is not null)
             {
                 GameInput keys;
                 using(diagnostics.Measure("input_poll"))keys=input.Read();active=input.Captured;changed=lastCaptured!=active;
                 if(changed){generation++;camera.Reset();lastCaptured=active;player.StopMotion();if(active)ResetGameView();SetGameCursor(active);}
-                if(changed&&!active)saveAfterTick=true;
+                if(changed){lastSubmission=0;if(!active)saveAfterTick=true;}
                 if(active)
                 {
                     using var movement=diagnostics.Measure("collision_camera");
@@ -313,6 +363,10 @@ internal sealed class Walk:IDisposable
                 if(active)
                 {
                     activeFrames++;
+                    double sent=clock.Elapsed.TotalSeconds;
+                    if(lastSubmission>0&&(!benchmark||activeFrames>FrameTrial.Warmup))
+                        Sample(submissionIntervals,(sent-lastSubmission)*1000);
+                    lastSubmission=sent;
                     if(activeWallSeconds-fpsAt>=.65){
                         fps=(int)Math.Round((activeFrames-fpsStart)/(activeWallSeconds-fpsAt));
                         fpsStart=activeFrames;fpsAt=activeWallSeconds;
@@ -325,6 +379,20 @@ internal sealed class Walk:IDisposable
                 {
                     timer.Stop();if(pulse is not null)pulse.DrivesFrames=false;clock.Stop();worker?.Dispose();finished=true;Save("completed");
                 }
+            }
+            if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
+            {
+                double rate=1000/Mean(submissionIntervals);
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene="Port 17",bots=15,samples=submissionIntervals.Count,
+                    submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
+                    over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
+                    coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};
+                var json=JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true});
+                Dispose();
+                var saved=BestEffort.WriteText(Path.Combine(DirectoryPath,"benchmark.json"),json);
+                doc.Editor.WriteMessage($"\nICBENCH   {rate:F1} кадр/с, P95 {result.p95Ms:F1} мс. Выше 33 мс: {result.over33ms}/{result.samples}.\n");
+                if(saved)BestEffort.Run(CloseLauncherTest);
+                return;
             }
             if(changed&&!presented)Present();
             if(now-lastReport>=2){using(diagnostics.Measure("report_serialize"))ReportInput(false);lastReport=now;}
@@ -375,23 +443,6 @@ internal sealed class Walk:IDisposable
         input?.RefreshNativeCursor();
         doc.Editor.UpdateScreen();
     }
-    private static object? ReadCadSetting(string name)
-    {
-#if NANOCAD26
-        return Acad.TryGetSystemVariable(name);
-#else
-        return Acad.GetSystemVariable(name);
-#endif
-    }
-    private static void SetCadSetting(string name,object? original,object? value)
-    {
-#if NANOCAD26
-        // Only change settings whose initial values this host can supply and restore.
-        if(original is not null)Acad.SetSystemVariable(name,value);
-#else
-        Acad.SetSystemVariable(name,value);
-#endif
-    }
     internal void Report()=>BestEffort.Run(()=>diagnostics.Save(DirectoryPath));
     internal void ReportToEditor()
     {
@@ -402,7 +453,7 @@ internal sealed class Walk:IDisposable
             return;
         }
         doc.Editor.WriteMessage($"\nПерехват: отправлено {activeFrames/activeWallSeconds:F1} кадров/с за {activeWallSeconds:F1} с. "+
-            $"P95 подготовки {P95(buildCosts):F2} мс, P95 передачи в CAD {P95(presentCosts):F2} мс. "+
+            $"P95 между кадрами {P95(submissionIntervals):F2} мс, P95 подготовки {P95(buildCosts):F2} мс, P95 передачи в CAD {P95(presentCosts):F2} мс. "+
             "Это частота отправки кадров. Журналы: %LOCALAPPDATA%/Intercept/logs.\n");
         Report();
     }
@@ -420,7 +471,10 @@ internal sealed class Walk:IDisposable
         string path=Path.Combine(DirectoryPath,"input-state.json");
         // Capture values on the UI thread; sorting metrics and JSON serialization run in the writer.
         var ui=uiCosts.ToArray();var builds=buildCosts.ToArray();var presents=presentCosts.ToArray();var intervals=inputIntervals.ToArray();var frameAges=ages.ToArray();
+        var sends=submissionIntervals.ToArray();
         var state=new{
+            activeFrames,activeSeconds=activeWallSeconds,activeFps=activeFrames/Math.Max(.001,activeWallSeconds),
+            mode=scene.Arena.Name(UiLanguage.English),bots=combat?.BotCount,drawCalls=painter.DrawCalls,
             captured=input.Captured,reason=input.ReleaseReason,eye=player.Eye,yaw=player.Yaw,pitch=player.Pitch,
             distanceMoved=player.DistanceMoved,blockedSteps=player.BlockedSteps,input.MovementPresses,input.MouseSamples,
             input.EscapeCount,input.CaptureCount,input.MouseDistance,frames,seconds=clock.Elapsed.TotalSeconds,
@@ -438,6 +492,7 @@ internal sealed class Walk:IDisposable
             {
             double Percentile(double[] values){Array.Sort(values);return values.Length==0?0:values[(int)((values.Length-1)*.95)];}
             string text=JsonSerializer.Serialize(new{
+                pid=Environment.ProcessId,state.activeFrames,state.activeSeconds,state.activeFps,state.mode,state.bots,state.drawCalls,submissionP95Ms=Percentile(sends),
                 state.captured,state.reason,state.eye,state.yaw,state.pitch,state.distanceMoved,state.blockedSteps,
                 state.MovementPresses,state.MouseSamples,state.EscapeCount,state.CaptureCount,state.MouseDistance,state.frames,state.seconds,
                 uiP95Ms=Percentile(ui),prepareP95Ms=Percentile(builds),presentP95Ms=Percentile(presents),inputIntervalP95Ms=Percentile(intervals),

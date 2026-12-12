@@ -2,16 +2,26 @@ using System.Diagnostics;
 using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.Reflection;
+using System.Reflection.Metadata;
+using System.Reflection.PortableExecutable;
 using CadDustLab;
 
 const double dt = .025;
 var assembly = typeof(Scene).Assembly;
-Require(assembly.GetManifestResourceNames().OrderBy(x => x).SequenceEqual(new[]
+Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[]
 {
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt",
     "CadDustLab.amber-plan-vectors.json", "CadDustLab.amber-scene.json",
     "CadDustLab.plan-vectors.json", "CadDustLab.scene.json"
 }), "The module must carry both original maps and plans");
-Require(assembly.GetName().Version == new Version(0, 3, 0, 0), "Expected release version 0.3.0");
+Require(assembly.GetName().Version == new Version(0, 3, 1, 0), "Expected release version 0.3.1");
+using (var pe = new PEReader(File.OpenRead(assembly.Location)))
+{
+    var metadata = pe.GetMetadataReader();
+    var calls = metadata.MemberReferences.Select(h => metadata.GetString(metadata.GetMemberReference(h).Name)).ToHashSet();
+    Require(calls.Contains("GetSystemVariable") && !calls.Contains("TryGetSystemVariable"),
+        "nanoCAD 26.0.7476 shows a modal API Logger for TryGetSystemVariable");
+}
 var scene = Scene.Load(ArenaDefinition.RelayYard);
 var court = Scene.Load(ArenaDefinition.AmberCourt);
 

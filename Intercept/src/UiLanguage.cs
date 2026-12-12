@@ -11,7 +11,7 @@ internal static class GameText
         $"{Side(language, east)} {id:00}";
 
     internal static string Side(this UiLanguage language, bool east) => east
-        ? language.Pick("МУТАНТЫ", "MUTANTS") : language.Pick("ЛЮДИ", "HUMANS");
+        ? language.Pick("МАШИНЫ", "MACHINES") : language.Pick("ЛЮДИ", "HUMANS");
 }
 
 internal readonly record struct UiMessage(string Russian, string English)

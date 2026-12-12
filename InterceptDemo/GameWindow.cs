@@ -5,9 +5,9 @@ namespace CadDustLab;
 
 internal sealed partial class GameWindow : Form
 {
-    private readonly Scene scene = Scene.Load(ArenaDefinition.Port);
-    private readonly Player player;
-    private readonly Combat game;
+    private Scene scene = Scene.Load(ArenaDefinition.Port);
+    private Player player;
+    private Combat game;
     private readonly CameraSmoother camera = new();
     private readonly Canvas canvas = new();
     private readonly GameAudio audio=new();
@@ -32,6 +32,7 @@ internal sealed partial class GameWindow : Form
         if(!verify)game.Played+=audio.Play;
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
+        Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
         AutoScaleMode = AutoScaleMode.None;
         StartPosition = FormStartPosition.CenterScreen;
         MinimumSize = new Size(640, 400);
@@ -165,7 +166,20 @@ internal sealed partial class GameWindow : Form
                 }
                 down.Clear();
                 return;
+            case Keys.F4:
+                if(playing)return;
+                game.Disconnect();
+                game.Played-=audio.Play;
+                scene=Scene.Load(scene.Arena.Demolition?ArenaDefinition.Port:ArenaDefinition.Foundry);
+                player=new Player(scene);
+                game=new Combat(scene,rounds:true);
+                if(!verifying)game.Played+=audio.Play;
+                game.RestartRound(player);
+                camera.Reset();
+                Render();
+                return;
             case Keys.F8:
+                if(scene.Arena.Demolition)return;
                 if(!verifying){SetPlaying(false);game.SelectRoom();Render();down.Clear();}
                 return;
             case Keys.F2: scene.DetailedLinework = !scene.DetailedLinework; Render(); return;
@@ -204,7 +218,7 @@ internal sealed partial class GameWindow : Form
         int Axis(Keys a, Keys b) => (Held(a) ? 1 : 0) - (Held(b) ? 1 : 0);
         var input = new GameInput(Axis(Keys.W, Keys.S), Axis(Keys.D, Keys.A), Held(Keys.ShiftKey),
             dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
-            Held(Keys.ControlKey), Held(Keys.Tab)) { SpaceHeld = Held(Keys.Space) };
+            Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space) };
         fireTap = jumpTap = aimTap = false;
         if (game.Advance(player, input, dt)) camera.Reset();
         var pose = camera.Follow(game.ViewPose(player), dt);
@@ -230,10 +244,10 @@ internal sealed partial class GameWindow : Form
             var p = timing?center:Cursor.Position;
             if (!timing && p != center) Cursor.Position = center;
             if(timing)framesMs.Add((now-last)*1000);
-            TickGame(Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
+            TickGame(timing?FrameTrial.Step:Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
             last = now;
             Refresh();
-            if(timing&&framesMs.Count>=330){Close();return;}
+            if(timing&&framesMs.Count>=FrameTrial.Total){Close();return;}
             frames++;
             if (now - fpsStart >= .5)
             {
