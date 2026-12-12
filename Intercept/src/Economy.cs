@@ -53,6 +53,15 @@ public sealed partial class Combat
         public double Course,Travel,AirUntil;
         public List<V> Route=new();
         public int Waypoint;
+        public V Destination;
+        public ShelterWall[]? Walls;
+        public double YieldSince=-1,Retry,Adjusted;
+        public bool Stalled;
+        public void SetTrip(V point)
+        {
+            Destination=point;Waypoint=0;Walls=null;Route.Clear();
+            YieldSince=-1;Retry=Adjusted=0;Stalled=false;
+        }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
             Wreck=time-LostAt<28?Wreck:null,Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
             TowerLevel=TowerTier,PilotId=Driver?.Id??0,Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,Rebuild=Math.Max(0,Rebuild-time),
@@ -76,19 +85,11 @@ public sealed partial class Combat
             {
                 var b=BaseFor(east);
                 var spawn=Strongholds.Bay(east);
-                b.Route=DriveOut(east);
-                if(b.Route.Count==0)continue;
+                b.SetTrip(Strongholds.Approach(!east));
                 b.Course=east?Math.PI:0;b.Travel=0;b.Unit=1;b.Hull=135;b.Position=spawn;
                 b.Waypoint=0;b.NextAttack=Time+WarmupDuration+.5;b.ReassignAt=Time+WarmupDuration+2;
             }
         }
-    }
-    private List<V> DriveOut(bool east)
-    {
-        V exit=Strongholds.Bay(east)+new V(east?-126:126,0,0);
-        var route=scene.Navigation.Path(exit,Strongholds.Approach(!east));
-        if(route.Count!=0)route.Insert(0,exit);
-        return route;
     }
     private void Invest(int key,bool local)
     {
@@ -110,8 +111,7 @@ public sealed partial class Combat
             if(air&&!LandingPoint(cursor,true,out spawn))
             {Note("Сброс закрыт. Нужна видимая свободная площадка","Pick visible, open ground");return;}
             if(!air&&key==9)spawn=Strongholds.FlightPad(east);
-            b.Route=air||key==9?scene.Navigation.Path(spawn,Strongholds.Approach(!east)):DriveOut(east);
-            if(b.Route.Count==0){Note("Нет выезда","No exit");return;}
+            b.SetTrip(Strongholds.Approach(!east));
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
             if(local)
             {
@@ -163,15 +163,14 @@ public sealed partial class Combat
     {
         double production=Generation(side);
         b.Power=Math.Min(100,b.Power+dt*production);
-        if(b.Unit==0||b.Route.Count==0)return;
+        if(b.Unit==0)return;
         if(b.AirUntil>Time)return;
         if(b.AirUntil>0)
         {
             if(BlockedLanding(b.Position))
             {
                 b.Position=b.Unit==3?Strongholds.FlightPad(false):Strongholds.Bay(false);
-                b.Route=b.Unit==3?scene.Navigation.Path(b.Position,Strongholds.Approach(true)):DriveOut(false);b.Waypoint=0;
-                if(b.Route.Count==0)b.Route.Add(b.Position);
+                b.SetTrip(Strongholds.Approach(true));
                 Show("Точка оспаривается. Техника выйдет с завода","Landing contested. Vehicle rerouted");
             }
             b.AirUntil=0;Cue(Sound.Warp);
@@ -193,50 +192,6 @@ public sealed partial class Combat
         pilot.Eye=b.Position;
         if(b.Module==3){SkyTick(b,opponent,dt);return;}
         AutoEngage(b,opponent,side,player);
-    }
-    private void FollowRoute(Base b,double dt)
-    {
-        var d=b.Route[b.Waypoint]-b.Position;
-        if(b.Unit==3)
-        {
-            var horizontal=d with{Z=0};
-            var lead=horizontal.Unit*95;
-            double cruise=b.Module==3?194:b.Module==1?114:156;
-            var center=UnitCenter(b);
-            bool climb=scene.Trace(center,center+lead+new V(0,0,-53))<.999;
-            if(!b.Returning&&horizontal.Length<1&&b.Waypoint==b.Route.Count-1)
-            {
-                // Loiter over the end of the route, with smooth changes in height.
-                cruise+=Math.Sin(Time*.64)*14;
-            }
-            bool land=b.Returning&&horizontal.Length<150&&b.Waypoint==b.Route.Count-1;
-            double altitude=land?64.03:Math.Clamp(climb?196:Math.Max(b.Route[b.Waypoint].Z+48,cruise),64.03,196);
-            double z=ApproachSpeed(b.Position.Z,altitude,dt*88);
-            V start=b.Position with{Z=z};
-            if(AirSpace(start,b.Course))b.Position=start;
-            V move=horizontal.Unit*Math.Min(horizontal.Length,dt*174);
-            if(horizontal.Length>0.1)b.Course+=Math.Clamp(Math.IEEERemainder(Math.Atan2(d.Y,d.X)-b.Course,Math.Tau),-dt*3,dt*3);
-            if(AirSpace(b.Position+move,b.Course)){b.Position+=move;b.Travel+=move.Length;}
-            else if(AirSpace(b.Position+new V(0,0,dt*74),b.Course)&&b.Position.Z<195)b.Position+=new V(0,0,dt*74);
-            if(horizontal.Length<=dt*174&&b.Waypoint+1<b.Route.Count)b.Waypoint++;
-            return;
-        }
-        double step=dt*(b.Driver!=null?1.12:1)*(b.Unit==2?88:b.Unit==1?185:155);
-        if(Math.Abs(d.X)+Math.Abs(d.Y)>.1)
-            b.Course+=Math.Clamp(Math.IEEERemainder(Math.Atan2(d.Y,d.X)-b.Course,Math.Tau),-dt*4,dt*4);
-        var track=d with{Z=0};
-        double length=Math.Min(track.Length,step);
-        if(scene.TryWalk(b.Position,track.Unit*length,out var next,40))
-        {
-            b.Travel+=length;b.Position=next;
-            if(track.Length<=step&&b.Waypoint+1<b.Route.Count)b.Waypoint++;
-        }
-        else if(Time>=b.RerouteAt)
-        {
-            b.RerouteAt=Time+1;
-            var route=scene.Navigation.Path(b.Position,b.Route[^1]);
-            if(route.Count>0){b.Route=route;b.Waypoint=0;}
-        }
     }
     private void AutoEngage(Base b,Base opponent,int side,Player player)
     {

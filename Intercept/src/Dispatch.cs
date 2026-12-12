@@ -186,6 +186,8 @@ public sealed partial class Combat
         var task=b.Tasks[0];
         V diff=(b.Pilot?home.Position:b.Eye)-task.Point;
         bool arrived=diff.X*diff.X+diff.Y*diff.Y<=(b.Pilot?10000:6400);
+        if(b.Pilot&&!home.Returning&&home.Route.Count>0&&home.Waypoint==home.Route.Count-1&&
+            Across(home.Position,home.Route[^1])<2)arrived=true;
         if(!b.Pilot&&task.Node>=0)arrived=diff.Length<36;
         if(!b.Pilot&&task.Window>=0)arrived=Posted(b);
         if(!b.Pilot&&task.Flag>=0)

@@ -1,0 +1,192 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    private static double Across(V a,V b)
+    {
+        double x=a.X-b.X,y=a.Y-b.Y;
+        return Math.Sqrt(x*x+y*y);
+    }
+
+    private V Ride(int type,V center,double course)
+    {
+        if(type==3)return center;
+        V axis=Heading(course),side=new(-axis.Y,axis.X,0);
+        axis*=type==2?78:48;side*=type==2?49:38;
+        // The hull is rigid. Lift the chassis only by the part of the ground
+        // rise that cannot be absorbed by the available suspension travel.
+        double z=scene.RoadLevel(center);
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
+            if(i!=0||j!=0)z=Math.Max(z,scene.RoadLevel(center+axis*i+side*j)-17.7);
+        return center with{Z=z};
+    }
+
+    private bool VehicleSpace(int type,V center,double course)
+    {
+        var axis=Heading(course);V side=new(-axis.Y,axis.X,0);
+        V origin=center+new V(0,0,type==3?90:18);
+        axis*=type==3?61:type==2?78:48;
+        side*=type==3?70:type==2?49:38;
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
+            if(!scene.CanOccupy(origin+axis*i+side*j))return false;
+        return true;
+    }
+
+    private static double Clearance(int type)=>type==1?74:101;
+    private static bool Closing(V source,V next,V actor,double radius)
+    {
+        double x=next.X-actor.X,y=next.Y-actor.Y,d=x*x+y*y;
+        if(d>=radius*radius)return false;
+        x=source.X-actor.X;y=source.Y-actor.Y;
+        return d+.001<x*x+y*y;
+    }
+
+    private bool TrafficAhead(Base b,V next,out V point,out double radius)
+    {
+        var other=b==home?rival:home;
+        point=other.Position;radius=Clearance(b.Unit)+Clearance(other.Unit);
+        if(other.Unit>0&&other.AirUntil<=Time&&Math.Abs(UnitCenter(b).Z-UnitCenter(other).Z)<92&&
+            Closing(b.Position,next,point,radius))return true;
+        if(b.Unit==3)return false;
+        radius=Clearance(b.Unit);
+        if(!Dead&&!Driving&&Math.Abs(lastEye.Z-next.Z)<75&&Closing(b.Position,next,lastEye,radius))
+        {point=lastEye;return true;}
+        foreach(var bot in Bots)
+        {
+            if(!bot.Alive||Math.Abs(bot.Eye.Z-next.Z)>=75||!Closing(b.Position,next,bot.Eye,radius))continue;
+            point=bot.Eye;return true;
+        }
+        return false;
+    }
+
+    private bool GiveWay(Bot bot,Base b,double dt)
+    {
+        if(b.Unit is not (1 or 2)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
+        bool driver=b==home&&Driving;
+        if(!driver&&(b.Driver==null||b.Stalled||b.Waypoint>=b.Route.Count))return false;
+        var delta=bot.Eye-b.Position;
+        double safe=Clearance(b.Unit);
+        if(delta.X*delta.X+delta.Y*delta.Y>(safe+120)*(safe+120))return false;
+        var path=driver?Heading(b.Course)*driveSpeed:b.Route[b.Waypoint]-b.Position;
+        var dir=(path with{Z=0}).Unit;
+        if(driver?Math.Abs(driveSpeed)<2:path.Length<.2)return false;
+        double distance=delta.Dot(dir);
+        if(distance< -safe*.6||distance>safe+110)return false;
+        var across=new V(-dir.Y,dir.X,0);
+        double lateral=delta.Dot(across);
+        if(Math.Abs(lateral)>safe+15)return false;
+        across*=lateral>0||lateral==0&&bot.Id%2==0?1:-1;
+        V before=bot.Eye;
+        double length=Math.Min(dt*210*BotPace(bot),safe+17-Math.Abs(lateral));
+        // Stay in the walkable volume and keep the player's space clear.
+        for(int i=0;i<3;i++)
+        {
+            var step=(i==0?across:i==1?(dir+across).Unit:dir)*length;
+            if(!scene.TryWalk(before,step,out var next,32)||scene.Trace(before,next)<.999||
+                !Dead&&!Driving&&Closing(before,next,lastEye,40))continue;
+            bool busy=false;
+            foreach(var peer in Bots)if(peer.Alive&&peer!=bot&&Closing(before,next,peer.Eye,28)){busy=true;break;}
+            if(busy)continue;
+            bot.Eye=next;bot.Speed=length/dt;bot.WalkPhase+=length/100;bot.Travel+=length;
+            return true;
+        }
+        return false;
+    }
+    private void RouteAround(Base b,V? obstacle=null,double radius=0)
+    {
+        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius);
+        b.Waypoint=0;b.Walls=scene.Shelters;b.RerouteAt=Time+.85;
+        b.Stalled=b.Route.Count==0;
+        b.Retry=b.Stalled?Time+1.6:0;
+        b.YieldSince=-1;
+        if(!b.Stalled&&obstacle.HasValue)b.Adjusted=Time+4;
+    }
+
+    private void FollowRoute(Base b,double dt)
+    {
+        if(b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
+        {
+            if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;
+            RouteAround(b);
+        }
+        if(b.Route.Count==0)return;
+        bool air=b.Unit==3;
+        while(b.Waypoint<b.Route.Count-1&&Across(b.Position,b.Route[b.Waypoint])<.1)b.Waypoint++;
+        var d=b.Route[b.Waypoint]-b.Position;
+        var flat=d with{Z=0};double gap=flat.Length;
+        bool last=b.Waypoint==b.Route.Count-1;
+        if(air)
+        {
+            bool land=b.Returning&&last&&gap<130;
+            double cruise=b.Module==3?194:b.Module==1?114:156;
+            if(last&&gap<1)cruise+=Math.Sin(Time*.64)*14;
+            double level=land?64.03:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),64.03,196);
+            if(!land&&gap>1)
+            {
+                V ahead=b.Position+flat.Unit*Math.Min(175,gap);
+                if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=196;
+            }
+            V lift=b.Position with{Z=ApproachSpeed(b.Position.Z,level,dt*88)};
+            if(VehicleSpace(3,lift,b.Course))b.Position=lift;
+        }
+        if(gap<.1){b.YieldSince=-1;return;}
+        double heading=Math.Atan2(d.Y,d.X);
+        // In a narrow lane align the long axis before creeping into the gap.
+        // On the way out hold that orientation until there is room to turn.
+        bool crab=false;
+        if(!air&&gap>.1&&(Math.Abs(flat.X)<.001||Math.Abs(flat.Y)<.001))
+        {
+            var end=b.Route[b.Waypoint];
+            bool Fits(V p,double angle)=>VehicleSpace(b.Unit,Ride(b.Unit,p,angle),angle);
+            if(!Fits(end,heading)||!Fits(b.Position,heading))
+            {
+                double lateral=heading+Math.PI*.5;
+                if(Fits(end,lateral)&&Fits(b.Position,lateral))
+                {
+                    if(!last)
+                    {
+                        var ahead=b.Route[b.Waypoint+1]-end;
+                        if(Heading(lateral).Dot(ahead)<0)lateral+=Math.PI;
+                    }
+                    if(Math.Abs(Math.IEEERemainder(lateral-b.Course,Math.Tau))>Math.PI*.65)lateral+=Math.PI;
+                    heading=lateral;crab=true;
+                }
+            }
+        }
+        double turn=Math.IEEERemainder(heading-b.Course,Math.Tau);
+        double rate=dt*(b.Unit==2?2.45:3.85);
+        double course=b.Course+Math.Clamp(turn,-rate,rate);
+        var turned=Ride(b.Unit,b.Position,course);
+        if(!VehicleSpace(b.Unit,turned,course))
+        {
+            WaitForLane(b,b.Position+flat.Unit*118,60);
+            return;
+        }
+        b.Course=course;b.Position=turned;
+        if(Math.Abs(turn)>(crab?.01:.85))return;
+        double speed=air?174:crab?54:b.Unit==2?98.56:207.2;
+        double length=Math.Min(gap,dt*speed*Math.Cos(turn));
+        int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
+        V step=flat.Unit*(length/pieces);
+        for(int i=0;i<pieces;i++)
+        {
+            var next=Ride(b.Unit,b.Position+step,course);
+            if(!VehicleSpace(b.Unit,next,course))
+            {
+                WaitForLane(b,next+flat.Unit*115,68);
+                return;
+            }
+            if(TrafficAhead(b,next,out var point,out double safe))
+            {
+                WaitForLane(b,point,safe+10);return;
+            }
+            b.YieldSince=-1;
+            b.Travel+=Across(next,b.Position);b.Position=next;
+        }
+    }
+
+    private void WaitForLane(Base b,V obstruction,double radius)
+    {
+        if(b.YieldSince<0)b.YieldSince=Time;
+        if(Time-b.YieldSince>.48&&Time>=b.RerouteAt)RouteAround(b,obstruction,radius);
+    }
+}

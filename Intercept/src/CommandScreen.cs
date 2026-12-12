@@ -65,6 +65,7 @@ internal static partial class CommandScreen
             for(int i=start;i<shapes.Count;i++)shapes[i]=shapes[i] with{Points=shapes[i].Points.Select(Transform).ToArray()};
             foreach(var edge in edges)lines.Add(edge with{Points=edge.Points.Select(Transform).ToArray()});
             Recon.Shade(shapes,g.Sight,MapPoint,77);
+            DrawCourse(g,shapes);
             void Mark(V v,int color,int r){var p=MapPoint(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
             foreach(var b in new[]{h,g.Economy.Rival})
             {
@@ -292,6 +293,7 @@ internal static partial class CommandScreen
                 string cost=h.East?(g.Support.Hull>0?$"{g.Support.Hull} HP":front.Lockout>0?$"{front.Lockout:0} s":"1000 + 20 E"):L("450 ВЛ","450 INF");
                 T(89,-269,special+"    /    "+cost,19,h.East?cold:hot);
                 string seat=h.PilotId>0?"  #"+h.PilotId:h.PilotId<0?L("  ВЫ","  YOU"):g.Drive.Boarding>0?"  →"+g.Drive.Boarding:"";
+                if(h.PilotId>0)seat+="    "+g.Drive.Status(g.Language);
                 T(89,-308,h.Unit==0?L("V  Ангар","V  Fleet"):"V  "+Combat.ChassisName(h.Unit,h.East,g.Language)+seat+$"  {h.Hull} HP",17,cold);
                 if(!h.East)T(401,-308,field.Airdrop?L("X   Сброс по метке","X   Airlift at marker"):L("X   Выезд с завода","X   Factory exit"),17,gold);
             }

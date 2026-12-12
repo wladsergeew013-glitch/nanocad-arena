@@ -39,12 +39,7 @@ public sealed partial class Combat
             return;
         }
         if(home.Returning)return;
-        // Approach from the open apron. The covered part of the bay is outside the nav mesh.
-        V apron=home.Unit==3?bay:bay+new V(Side*126,0,0);
-        var path=scene.Navigation.Path(home.Position,apron);
-        if(path.Count==0)return;
-        path.Add(bay);
-        home.Returning=true;home.Route=path;home.Waypoint=0;pilot.Goal=bay;
+        home.Returning=true;home.SetTrip(bay);pilot.Goal=bay;
     }
     private void ToggleEconomy()
     {

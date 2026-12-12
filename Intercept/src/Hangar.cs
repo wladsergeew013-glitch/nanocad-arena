@@ -32,6 +32,8 @@ internal static class Hangar
         string pilot=b.PilotId<0?L("ВЫ","YOU"):b.PilotId!=0?L("ПИЛОТ #","PILOT #")+b.PilotId:g.Drive.Boarding>0?L("ИДЁТ #","EN ROUTE #")+g.Drive.Boarding:L("БЕЗ ПИЛОТА","NO PILOT");
         string active=b.Unit==0?L("ПЛОЩАДКА СВОБОДНА","BAY AVAILABLE"):Combat.ChassisName(b.Unit,east,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot;
         T(-740,295,active,19,accent);
+        if(b.PilotId>0)T(-196,294,g.Drive.Status(g.Language).ToUpperInvariant(),19,
+            g.Drive.Progress is TravelState.Detour or TravelState.Wait or TravelState.Blocked?gold:mint);
         T(328,295,east?L("МАШИНЫ    /    АНГАР 01","MACHINES    /    BAY 01"):g.Field.Airdrop?L("X   СБРОС ПО МЕТКЕ","X   AIRDROP"):L("X   ВЫЕЗД С ЗАВОДА","X   FACTORY EXIT"),18,east?accent:hover=='X'?gold:soft);
         for(int k=0;k<3;k++)
         {

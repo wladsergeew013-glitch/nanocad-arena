@@ -121,7 +121,7 @@ public sealed partial class Combat
         {
             CancelPickup(vehicle);
             bot.Pilot=true;bot.Eye=vehicle.Position;bot.Speed=0;vehicle.Driver=bot;
-            bot.Goal=vehicle.Route.LastOrDefault();
+            bot.Goal=vehicle.Destination;
             if(vehicle==home)
             {
                 if((bot.Priority??rally) is {} goal)DriveOrder(bot,goal);
@@ -162,8 +162,7 @@ public sealed partial class Combat
     private void DriveOrder(Bot driver,V? goal)
     {
         V target=goal??Strongholds.Approach(Side>0);
-        var path=scene.Navigation.Path(home.Position,target);
-        if(path.Count==0||home.Returning)return;
-        home.Route=path;home.Waypoint=0;driver.Goal=target;
+        if(home.Returning)return;
+        home.SetTrip(target);driver.Goal=target;
     }
 }

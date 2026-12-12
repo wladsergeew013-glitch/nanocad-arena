@@ -7,7 +7,7 @@ function Start-RoomPeer([string]$role) {
     Start-Process -FilePath $exe -ArgumentList '--room-test', ('"'+$root+'"'), $role -WindowStyle Hidden -PassThru
 }
 $owner=Start-RoomPeer 'host'
-for ($i=0; $i -lt 100 -and !(Test-Path -LiteralPath (Join-Path $room 'Intercept-012.room')); $i++) {
+for ($i=0; $i -lt 100 -and !(Test-Path -LiteralPath (Join-Path $room 'Intercept-013.room')); $i++) {
     Start-Sleep -Milliseconds 100
 }
 $peer=Start-RoomPeer 'guest'

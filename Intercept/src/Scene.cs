@@ -86,6 +86,7 @@ public sealed class Scene
         leafFaces=r.GetProperty("leafFaces").EnumerateArray().Select(x=>x.EnumerateArray().Select(v=>v.GetInt32()).ToArray()).ToArray();
         minimum=V.Read(r.GetProperty("bounds")[0]);maximum=V.Read(r.GetProperty("bounds")[1]);
         Navigation=new Navigation(r.GetProperty("navigation"));
+        if(!Arena.Demolition)Roads=new RoadGrid(this,minimum,maximum);
         V[] Spawns(string name)=>r.GetProperty("entities").EnumerateArray().Where(e=>e.GetProperty("classname").GetString()==name).Select(e=>{var p=e.GetProperty("origin").GetString()!.Split(' ').Select(x=>double.Parse(x,System.Globalization.CultureInfo.InvariantCulture)).ToArray();return new V(p[0],p[1],p[2]+28);}).ToArray();
         TerroristSpawns=Spawns("info_player_deathmatch");CounterSpawns=Spawns("info_player_start");
         route=r.GetProperty("route").EnumerateArray().Select(V.Read).ToArray();
@@ -178,6 +179,20 @@ public sealed class Scene
     }
     internal ShelterWall[] Shelters {get;set;}=Array.Empty<ShelterWall>();
     // Exact point-segment BSP trace; solid brush models participate as well as the world.
+    internal RoadGrid? Roads {get;}
+    // terrain.py appends the rolling surface as a separate movement hull.
+    // Its last non-vertical plane encodes floor height plus the 36-unit shift.
+    internal double RoadLevel(V p)
+    {
+        int n=playerClipRoots[^1];
+        while(n>=0)
+        {
+            var node=clipnodes[n];var plane=planes[node[0]];
+            if(plane[2]>0)return (plane[3]-p.X*plane[0]-p.Y*plane[1])/plane[2]+28.03;
+            n=node[PlaneDistance(p,node[0])>=0?1:2];
+        }
+        return 64.03;
+    }
     public double Trace(V from,V to)=>Trace(from,to,out _);
     public double Trace(V from,V to,out V normal)
     {

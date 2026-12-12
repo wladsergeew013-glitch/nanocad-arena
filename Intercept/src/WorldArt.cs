@@ -12,9 +12,20 @@ internal static partial class WorldArt
         private readonly List<Patch> surfaces=new(64);
         private readonly double scale;
         private readonly V pivot;
-        public Mesh(V eye,int id,double scale=1,V pivot=default){this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;}
-        private void Size(ref V a,ref V b,ref double width,ref double depth)
+        private V basisX,basisY,basisZ;
+        public void Tilt(V up)
         {
+            if(up.Z>.99995||up.Z<=0)return;
+            basisZ=up;basisX=new V(up.Z,0,-up.X).Unit;basisY=up.Cross(basisX);
+        }
+        private V Rotate(V p)=>basisX*p.X+basisY*p.Y+basisZ*p.Z;
+        public Mesh(V eye,int id,double scale=1,V pivot=default){this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;}
+        private void Size(ref V a,ref V b,ref V across,ref double width,ref double depth)
+        {
+            if(basisZ.Z!=0)
+            {
+                a=pivot+Rotate(a-pivot);b=pivot+Rotate(b-pivot);across=Rotate(across);
+            }
             if(scale==1)return;
             a=pivot+(a-pivot)*scale;b=pivot+(b-pivot)*scale;
             width*=scale;depth*=scale;
@@ -31,7 +42,7 @@ internal static partial class WorldArt
 
         public void Round(V a,V b,V across,double width,double depth,int color,double tip=1,bool fine=false)
         {
-            Size(ref a,ref b,ref width,ref depth);
+            Size(ref a,ref b,ref across,ref width,ref depth);
             var axis=(b-a).Unit;
             if(axis.Length<.1)return;
             var y=axis.Cross(across);
@@ -63,7 +74,7 @@ internal static partial class WorldArt
 
         public void Part(V a,V b,V across,double width,double depth,int color,double tip=1)
         {
-            Size(ref a,ref b,ref width,ref depth);
+            Size(ref a,ref b,ref across,ref width,ref depth);
             V axis=(b-a).Unit;
             V y=axis.Cross(across).Unit;
             if(y.Length<.1)y=axis.Cross(Z).Unit;
@@ -674,7 +685,12 @@ internal static partial class WorldArt
                 foreach(var part in harm.Sorted())yield return part;
             }
             if((v-eye).Length<3300)
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0?g.Time:0,b.Module,Strongholds.Scale(b.Unit)))yield return p;
+            {
+                V roadNormal=default;
+                if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
+                    roadNormal=GroundFrame(scene,b,ref v);
+                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0?g.Time:0,b.Module,Strongholds.Scale(b.Unit),roadNormal))yield return p;
+            }
         }
         foreach(var trace in g.Trails)
         {

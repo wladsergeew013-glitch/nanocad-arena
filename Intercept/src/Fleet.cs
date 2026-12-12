@@ -1,11 +1,28 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1)
+    // Fit a support plane to four wheel or foot contacts. Rotate the 3D
+    // primitives before lighting and projection, including the selected module.
+    internal static V GroundFrame(Scene scene,BaseView b,ref V center)
+    {
+        V forward=new(Math.Cos(b.Course),Math.Sin(b.Course),0),side=Z.Cross(forward);
+        double length=b.Unit==1?42:73,width=b.Unit==1?35:46;
+        V a=forward*length,c=side*width;
+        double fl=scene.RoadLevel(center+a+c),fr=scene.RoadLevel(center+a-c);
+        double bl=scene.RoadLevel(center-a+c),br=scene.RoadLevel(center-a-c);
+        double pitch=(fl+fr-bl-br)/(4*length),roll=(fl+bl-fr-br)/(4*width);
+        V normal=(Z-forward*pitch-side*roll).Unit;
+        double ground=Math.Max(scene.RoadLevel(center),(fl+fr+bl+br)*.25);
+        center=center with{Z=ground-64+26*Strongholds.Scale(b.Unit)/normal.Z};
+        return normal;
+    }
+
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
         var m=new Mesh(eye,machine?-5010:-5011,scale,v);
+        m.Tilt(up);
         V x=new(Math.Cos(course),Math.Sin(course),0),y=Z.Cross(x);
         bool near=(eye-v).Length<640;
         if(type==3)v+=Z*(2.5*Math.Sin(time*2.7));

@@ -539,6 +539,7 @@ public sealed partial class Combat
             if(bot.Id==rescuer)continue;
             if(!Demolition)
             {
+                if(bot.Id!=builder&&(GiveWay(bot,home,dt)||GiveWay(bot,rival,dt)))continue;
                 if(Progression)
                 {
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);

@@ -110,6 +110,10 @@ internal sealed partial class GameWindow
         showRadio=false;adviser.Clear();
         var unit=new Combat(scene,true);
         var body=new Player(scene);
+        var convoy=new Combat(scene,true);
+        convoy.CheckColumn(body,name=>{frame=scene.Render(convoy.Time,convoy.RenderCamera(body),convoy.Snapshot());save(name);});
+        convoy.CheckSlope(body,shot=>{frame=shot;save("snow-bank");});
+        result.Add("real boarding, pilot orders, path preview, dismount and slope OK");
         var flight=new Combat(scene,true);
         flight.CheckTransfer(body,name=>{frame=scene.Render(flight.Time,flight.RenderCamera(body),flight.Snapshot());save(name);});
         result.Add("drop pin, fog, guarded flight, refund, restart and faction checks OK");

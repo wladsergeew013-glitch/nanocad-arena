@@ -2,6 +2,40 @@ namespace CadDustLab;
 
 internal static partial class CommandScreen
 {
+    // A solid line with moving chevrons is the actual pilot route. Dashes
+    // connect queued objectives, which may change before the pilot gets there.
+    private static void DrawCourse(CombatSnapshot g,List<ScreenPolygon> shapes)
+    {
+        var h=g.Economy.Home;
+        if(h.PilotId<=0||g.Field.Build!=0||g.Drive.CourseLine is not {Length:>0} course||
+            g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
+        int tone=g.Drive.Progress switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
+        var a=VehiclePoint(h,g.Sectors);
+        double tick=(g.Time*29)%44;
+        foreach(var point in course)
+        {
+            var b=MapPoint(point);
+            V d=b-a,u=d.Unit,v=new(-u.Y,u.X,0);
+            if(d.Length>.2)
+            {
+                V n=v*3;
+                shapes.Add(new(new[]{a-n,a+n,b+n,b-n},bg));
+                n=v*1.35;
+                shapes.Add(new(new[]{a-n,a+n,b+n,b-n},tone));
+                PortHud.Box(shapes,b.X-2.2,b.Y-2.2,4.4,4.4,tone);
+                for(;tick<d.Length;tick+=44)
+                {
+                    if(tick<5||tick>d.Length-5)continue;
+                    V mid=a+u*tick;
+                    shapes.Add(new(new[]{mid+u*5,mid-u*4-v*5,mid-u,mid-u*4+v*5},tone));
+                }
+                tick-=d.Length;
+            }
+            a=b;
+        }
+        Bracket(shapes,a,12,tone);
+    }
+
     private static void DrawSquad(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         var field=g.Field;var h=g.Economy.Home;
@@ -27,7 +61,21 @@ internal static partial class CommandScreen
             1=>lead.Gear+"    /    LV "+lead.Rank+"    /    "+lead.Budget+" XP",
             _=>L("ВЫДЕЛЕНО   ","SELECTED   ")+chosen.Length+L("     /     Ctrl + ЛКМ   Изменить группу","     /     Ctrl + LMB   Toggle unit")
         };
-        T(-742,215,head,16,cold);
+        if(chosen.Length==1&&lead.Pilot)
+        {
+            head=Combat.ChassisName(h.Unit,h.East,g.Language)+"   /   "+h.Hull+" HP   /   "+g.Drive.Status(g.Language);
+            if(g.Drive.CourseLine is {Length:>0} course)
+            {
+                double remaining=0;V at=h.Position;
+                foreach(var waypoint in course)
+                {
+                    remaining+=((waypoint-at) with{Z=0}).Length;
+                    at=waypoint;
+                }
+                head+="   /   "+Math.Ceiling(remaining/36)+L(" м"," m");
+            }
+        }
+        T(-742,215,head,16,chosen.Length==1&&lead.Pilot?Banner.Color(h.East):cold);
         T(95,245,L("БОЕЦ","UNIT"),17,soft);
         T(350,245,L("ДЕЙСТВИЕ","TASK"),17,soft);T(570,245,L("ЦЕЛЬ","GOAL"),17,soft);
         T(682,245,L("ЕЩЁ","NEXT"),17,soft);
@@ -55,7 +103,7 @@ internal static partial class CommandScreen
             string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
             if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
             var route=unit.Route;
-            string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот","Pilot"):
+            string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот • ","Pilot • ")+g.Drive.Status(g.Language):
                 !unit.Alive?L("Ожидание","Waiting"):unit.OnWatch?L("Дозор","Watch"):
                 route.Length>0&&route[0].Node>=0?L("Энергоузел","Power node"):Mode(unit.Hold);
             string where=unit.OnWatch?L("Окно","Bay"):route.Length>0?Goal(route[0]):Place(unit.Target);
@@ -65,7 +113,7 @@ internal static partial class CommandScreen
             if(field.Chosen(unit.Id))
             {
                 var point=MapPoint(route.Length>0?route[0].Point:unit.Target);
-                Dash(shapes,badge,point,cold);
+                if(!unit.Pilot)Dash(shapes,badge,point,cold);
                 if(lead.Id!=unit.Id||route.Length==0)Bracket(shapes,point,8,cold);
             }
             T(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),n.ToString(),14);

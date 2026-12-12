@@ -1,11 +1,24 @@
 namespace CadDustLab;
 
-// Position in Base is the eye-height navigation anchor. Only the flight model
-// can lift this anchor off the ground. The camera and artwork share UnitCenter.
+// Position in Base is the navigation anchor at eye height. The camera
+// and artwork share the same suspension and flight offsets through UnitCenter.
+public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked }
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
     double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
 {
     public double Entry {get;init;}
+    public V[] CourseLine {get;init;}=Array.Empty<V>();
+    public TravelState Progress {get;init;}
+    internal string Status(UiLanguage lang)=>Progress switch
+    {
+        TravelState.Wait=>lang.Pick("Пропускает","Yielding"),
+        TravelState.Detour=>lang.Pick("Объезд","Detour"),
+        TravelState.Blocked=>lang.Pick("Нет пути","Blocked"),
+        TravelState.Returning=>lang.Pick("К заводу","Returning"),
+        TravelState.Parked=>lang.Pick("На месте","On station"),
+        TravelState.Rolling=>lang.Pick("В пути","En route"),
+        _=>""
+    };
 }
 public sealed partial record CombatSnapshot { public DriverView Drive {get;init;} }
 
@@ -28,10 +41,31 @@ public sealed partial class Combat
     private bool InReach(V point)=>home.Unit!=0&&home.AirUntil<=Time&&
         (point-home.Position).Length<=104&&scene.Trace(point,home.Position)>.999;
     private bool EnRoute(Bot b)=>b==home.Pickup||b==rival.Pickup;
+    private TravelState TravelStatus()
+    {
+        if(home.Driver==null||home.Unit==0)return TravelState.Off;
+        if(home.Stalled)return TravelState.Blocked;
+        if(home.YieldSince>=0)return TravelState.Wait;
+        if(home.Returning)return TravelState.Returning;
+        if(home.Route.Count>0&&home.Waypoint==home.Route.Count-1&&Across(home.Position,home.Route[^1])<2)
+            return TravelState.Parked;
+        return home.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
+    }
+    private V[] CoursePreview()
+    {
+        if(!MapOpen||garageOpen||treeOpen||home.Driver==null||home.Route.Count<=home.Waypoint)return Array.Empty<V>();
+        var line=new V[home.Route.Count-home.Waypoint];
+        home.Route.CopyTo(home.Waypoint,line,0,line.Length);
+        return line;
+    }
     private DriverView DriverState()=>Demolition||home.Unit==0?default:
         new(Driving,!Driving&&!Dead&&home.Driver==null&&approaching==null&&InReach(lastEye),
             Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
-            Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit){Entry=EntryLeft};
+            Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
+        {
+            Entry=EntryLeft,Progress=TravelStatus(),
+            CourseLine=CoursePreview()
+        };
     private void ResetDrive()
     {
         cabin=null;approaching=null;driveSpeed=waitUntil=stuckUntil=orbit=0;
@@ -64,9 +98,8 @@ public sealed partial class Combat
             player.Place(scene,spot,Math.PI/2-home.Course);
             lastEye=player.Eye;lastYaw=player.Yaw;
             driveSpeed=0;braking=false;waitUntil=Time+15;home.Lock=0;home.Seeker=null;
-            home.Route=scene.Navigation.Path(deck,Strongholds.Approach(Side>0));
-            if(home.Route.Count==0)home.Route.Add(deck);
-            home.Waypoint=0;nextShot=Time+.2;Cue(Sound.Order);
+            home.SetTrip(Strongholds.Approach(Side>0));
+            nextShot=Time+.2;Cue(Sound.Order);
             Show("Машина оставлена   /   M • V   Ангар","Parked   /   M • V   Garage");
             return;
         }
@@ -131,7 +164,11 @@ public sealed partial class Combat
         if(braking&&driveSpeed==0)braking=false;
         double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit==2?1.57:2.16);
         double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
-        if(turn!=0&&ClearHull(home.Position,course))home.Course=course;
+        if(turn!=0)
+        {
+            V rotated=Ride(home.Unit,home.Position,course);
+            if(ClearHull(rotated,course)){home.Course=course;home.Position=rotated;}
+        }
         double lift=air?((input.Jump||input.SpaceHeld?1:0)-(input.Duck?1:0))*112*dt:0;
         V travel=Heading(home.Course)*(driveSpeed*dt);
         int steps=Math.Max(1,(int)Math.Ceiling((travel.Length+Math.Abs(lift))/6));
@@ -144,8 +181,8 @@ public sealed partial class Combat
                 else stuckUntil=Time+.5;
             }
             if(travel.Length<.001)continue;
-            V part=travel*(1.0/steps),next=home.Position+part;
-            if((!air&&!scene.TryWalk(home.Position,part,out next,30))||!ClearHull(next,home.Course))
+            V part=travel*(1.0/steps),next=Ride(home.Unit,home.Position+part,home.Course);
+            if(!ClearHull(next,home.Course))
             {driveSpeed=0;stuckUntil=Time+.5;break;}
             home.Travel+=(next-home.Position).Length;home.Position=next;
         }
@@ -157,35 +194,9 @@ public sealed partial class Combat
         SyncCamera();
         if(input.Fire&&home.Module!=3&&Time>=home.NextAttack)CabinPulse();
     }
-    private bool AirSpace(V center,double course)
-    {
-        var axis=Heading(course);var side=new V(-axis.Y,axis.X,0);
-        V middle=center+new V(0,0,90);
-        if(!scene.CanOccupy(middle))return false;
-        for(int i=0;i<4;i++)
-            if(!scene.CanOccupy(middle+axis*(i<2?61:-61)+side*(i%2==0?70:-70)))return false;
-        return true;
-    }
-    private bool ClearHull(V center,double course)
-    {
-        bool air=home.Unit==3;
-        V axis=Heading(course),side=new(-axis.Y,axis.X,0);
-        V middle=center+new V(0,0,air?90:18);
-        if(!scene.CanOccupy(middle))return false;
-        double half=air?61:home.Unit==2?78:48;
-        for(int j=0;j<4;j++)
-        {
-            V sample=middle+axis*((j<2?1:-1)*half)+side*((j%2==0?1:-1)*(air?70:home.Unit==2?49:38));
-            if(!scene.CanOccupy(sample))return false;
-        }
-        if(rival.Unit!=0&&rival.AirUntil<=Time)
-        {
-            V other=UnitCenter(rival);
-            double separation=(center+new V(0,0,Strongholds.HullOffset(home.Unit))-other).Length;
-            if(separation<128&&separation<(UnitCenter(home)-other).Length)return false;
-        }
-        return true;
-    }
+    private bool ClearHull(V center,double course)=>
+        VehicleSpace(home.Unit,center,course)&&!TrafficAhead(home,center,out _,out _);
+
     private void SyncCamera()
     {
         if(cabin is not {} player)return;
