@@ -1,7 +1,11 @@
 namespace CadDustLab;
 
 public sealed record WeaponSpec(string Id,string Name,int Category,int MenuSlot,int Magazine,double Damage,double Interval,double Reload,string Shape,int Color,int Pellets=1,double Range=4096)
-{public WeaponRule Rule=>WeaponRules.All[Id];public int Price=>Rule.Price;}
+{
+    public WeaponRule? CustomRule {get;init;}
+    public WeaponRule Rule => CustomRule ?? WeaponRules.All[Id];
+    public int Price=>Rule.Price;
+}
 public readonly record struct GameInput(double Forward=0,double Strafe=0,bool Walk=false,double Dx=0,double Dy=0,bool Fire=false,bool Aim=false,int[]? Actions=null,bool Jump=false,bool Duck=false,bool Score=false)
 {public bool SpaceHeld {get;init;}=false;}
 public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fall,bool Hit)
@@ -33,17 +37,21 @@ public sealed partial class Combat
         new("glock","LARK P20",1,1,20,27,.19,2.05,"pistol",0x627E8C),
         new("usp","MICA P12",1,2,12,33,.21,2.35,"pistol",0x547984),
         new("deagle","ANVIL H7",1,3,7,48,.37,2.18,"pistol",0xA1B0AD),
+        new("arc","ARC 16",1,4,16,30,.155,1.8,"pistol",0xDC7454){CustomRule=new(740,250,new("Arc",35,16,80))},
         new("m3","RAM S8",2,1,8,14,.78,2.48,"shotgun",0x8B7869,7,1250),
         new("xm1014","GATE S7",2,2,7,12,.36,2.55,"shotgun",0x77969A,6,1250),
         new("mp5","SWIFT K30",3,1,30,25,.087,2.35,"smg",0x517F91),
         new("ump45","SWIFT K25",3,2,25,30,.108,2.85,"smg",0x63858D),
         new("tmp","WREN K24",3,3,24,22,.079,2.08,"smg",0x6F8792),
+        new("vesper","VESPER 42",3,4,42,19,.063,2.65,"smg",0x45BCA7){CustomRule=new(1900,247,new("Vesper",55,42,126))},
         new("galil","STRUT R35",4,1,35,29,.095,2.56,"rifle",0x7F9386),
         new("ak47","EMBER 30",4,2,30,34,.105,2.65,"rifle",0xB08361),
         new("m4a1","DELTA 30",4,3,30,31,.096,2.8,"rifle",0x597D91),
         new("aug","ILOS R30",4,4,30,30,.097,3.05,"rifle",0x799F93),
         new("scout","SPAN L10",4,5,10,70,.95,2.2,"sniper",0x769082),
         new("awp","SPAN H8",4,6,8,102,1.28,2.8,"sniper",0x839D94),
+        new("kite","KITE 24",4,7,24,39,.152,2.05,"rifle",0xF59C41){CustomRule=new(2650,234,new("Kite",60,24,96))},
+        new("orion","ORION 6",4,8,6,92,.88,2.48,"sniper",0x8791E6){CustomRule=new(3200,222,new("Orion",80,6,30),190)},
         new("m249","WELD M60",5,1,60,28,.085,4.0,"machinegun",0x778979),
         new("knife","UTILITY BLADE",0,0,1,39,.46,0,"knife",0xA4B4B5,1,76)
     };

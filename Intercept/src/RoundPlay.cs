@@ -16,7 +16,7 @@ public sealed partial class Combat
     public int Difficulty {get;private set;}
     public int ZoomLevel {get;private set;}
     public double Fov=>ZoomLevel==0?90:Weapon.Id switch{
-        "awp"=>ZoomLevel==1?40:18,"scout"=>ZoomLevel==1?45:24,
+        "awp"=>ZoomLevel==1?40:18,"scout"=>ZoomLevel==1?45:24,"orion"=>ZoomLevel==1?48:20,
         "aug"=>55,_=>90};
     public double MouseScale=>Fov/90*MouseSensitivity/DefaultSensitivity;
     public int RoundNumber {get;private set;}

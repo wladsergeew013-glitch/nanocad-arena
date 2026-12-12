@@ -1,101 +1,196 @@
 namespace CadDustLab;
 
+// Pose and view selection only happen once per actor. Mesh projection, shading
+// and surface ordering are baked at startup, outside nanoCAD's draw callback.
 public static class ActorSlides
 {
-    private sealed record Facet(V[] Points, int Material, bool Detail);
-    private const int PoseCount = 8;
-    private const int Directions = 8;
-    private static readonly Facet[][] Frames = Enumerable.Range(0, PoseCount * Directions)
-        .Select(index => Build(index / Directions, index % Directions)).ToArray();
+    private readonly record struct Facet(V[] Points, int Color, int Level);
+    private const int Directions = 16, Poses = 9;
+    private const int Band = -1, Jacket = -2, Highlight = -3, Lens = -4;
+    private const int Cloth = 0x253448, Armour = 0x384A60, Rubber = 0x111C2C;
+    private static readonly Facet[][] Cache = Enumerable.Range(0, Directions * Poses * 2)
+        .Select(i => Bake(i % Directions, i / Directions % Poses, i >= Directions * Poses)).ToArray();
+    public static (double Left,double Bottom,double Right,double Top) Bounds => (-56,-4,56,78);
+    public static int FrameCount => Cache.Length;
+    public static void WarmUp() => _ = Cache.Length;
 
-    public static (double Left, double Bottom, double Right, double Top) Bounds => (-56, -4, 56, 76);
-    public static int FrameCount => Frames.Length;
-    public static void WarmUp() => _ = Frames.Length;
-
-    private static Facet[] Build(int pose, int direction)
+    private static Facet[] Bake(int direction, int pose, bool tide)
     {
-        double rotation = direction * Math.PI / 4;
-        double twist = Math.Sin(rotation);
-        double width = .77 + .23 * Math.Abs(Math.Cos(rotation));
-        double swing = pose is >= 1 and <= 4 ? Math.Sin((pose - 1) * Math.PI / 2) * 3 : 0;
-        double fall = pose >= 5 ? (pose - 4) * Math.PI / 6 : 0;
-        double cos = Math.Cos(fall), sin = Math.Sin(fall);
-        var facets = new List<Facet>(14);
-
-        void Add(int material, bool detail, params (double X, double Y)[] coordinates)
+        double angle = direction * (2 * Math.PI / Directions);
+        double lateral = Math.Sin(angle), facing = -Math.Cos(angle);
+        double phase = pose == 0 ? 0 : (pose - 1) * Math.PI / 4;
+        double stride = pose == 0 ? .48 * Math.Sign(lateral) : Math.Sin(phase);
+        double bob = pose == 0 ? 0 : 1.7 * Math.Abs(Math.Cos(phase));
+        double shoulder = tide ? 12 : 11;
+        double head = 1.9 * lateral;
+        var result = new List<Facet>(78);
+        void Polygon(int color, int level, params (double x,double y)[] points)
         {
-            V Transform((double X, double Y) point)
+            result.Add(new(points.Select(p => new V(p.x,p.y,0)).ToArray(),color,level));
+        }
+        void Plate(double x,double y,double w,double h,int color,int level=0,double bevel=.22)
+        {
+            if(Math.Min(w,h)<2 || level==2)
             {
-                double x = point.X * width;
-                double y = point.Y - 35;
-                return new V(x * cos + y * sin, -x * sin + y * cos + 35 * cos + 18 * sin, 0);
+                Polygon(color,level,(x-w,y-h),(x+w,y-h),(x+w,y+h),(x-w,y+h));
+                return;
             }
-            facets.Add(new Facet(coordinates.Select(Transform).ToArray(), material, detail));
+            double b=Math.Min(w,h)*bevel;
+            Polygon(color,level,(x-w+b,y-h),(x+w-b,y-h),(x+w,y-h+b),(x+w,y+h-b),
+                (x+w-b,y+h),(x-w+b,y+h),(x-w,y+h-b),(x-w,y-h+b));
+        }
+        void Limb(double x1,double y1,double x2,double y2,double first,double last,int color)
+        {
+            var axis = new V(y1-y2,x2-x1,0).Unit;
+            double u=axis.X, v=axis.Y;
+            Polygon(color,0,(x1+u*first,y1+v*first),(x2+u*last,y2+v*last),
+                (x2-u*last,y2-v*last),(x1-u*first,y1-v*first));
+            Polygon(Armour,1,(x1+u*first,y1+v*first),(x2+u*last,y2+v*last),
+                (x2+u*last*.38,y2+v*last*.38),(x1+u*first*.38,y1+v*first*.38));
         }
 
-        for(int side=-1;side<=1;side+=2)
+        int far = lateral >= 0 ? 1 : -1;
+        foreach (int side in new[] {far,-far})
         {
-            double foot=side*(10-swing);
-            Add(0,false,(foot-5,1),(foot+5,1),(side*8+5,34),(side*8-5,34));
-            Add(2,true,(foot-4,10),(foot+4,10),(side*8+4,21),(side*8-4,21));
-            Add(4,true,(foot-6,0),(foot+6,0),(foot+4,5),(foot-4,6));
+            double hip=side*(4.4+Math.Abs(facing)*.7);
+            double bend=side*stride;
+            double knee=side*(2.2+4*Math.Abs(facing))+lateral*(4+7*bend);
+            double foot=side*(5.8*Math.Abs(facing)+2.4)+lateral*(12*bend-2);
+            double lift=pose==0 ? 0 : Math.Max(0,side*Math.Cos(phase))*5;
+            double shin=18.5+lift-bob;
+            Limb(hip,34-bob,knee,shin,5.25,4,Cloth);
+            Limb(knee,shin,foot,4+lift,3.8,3.1,Cloth);
+            Plate(knee,shin,4.2,4.6,Rubber);
+            Plate(knee+.25,shin+.65,3.45,3.1,0x4C5F70,1);
+            Plate(knee-.3,shin+2.6,2.4,.42,0x93A5AB,2);
+            Plate(foot,5+lift,3.95,3.2,0x192737);
+            Plate(foot+lateral*1.6,2.5+lift,4.3+Math.Abs(lateral)*1.5,2.5,Rubber);
+            Plate(foot+lateral*1.6,1+lift,4.1+Math.Abs(lateral)*1.5,.7,0x435467,1);
         }
-        Add(0,false,(-12,26),(12,26),(18,50),(11,59),(-11,59),(-18,50));
-        Add(1,false,(-11,33),(10,33),(15,53),(10,57),(-10,57),(-15,53));
-        Add(2,true,(-10,50),(0,44),(11,50),(8,55),(-8,55));
-        Add(4,true,(-12,29),(12,29),(12,34),(-12,34));
-        Add(4,false,(-7,55),(7,55),(11,62),(9,70),(5,74),(-6,74),(-11,68),(-10,60));
-        Add(2,false,(-11,64),(9,64),(9,70),(4,74),(-5,74),(-10,69));
-        if(Math.Cos(rotation)>-.4)
+
+        double torso=9.4+1.6*Math.Abs(facing), top=55-bob;
+        double pack=-lateral*7.6;
+        void Pack()
         {
-            double face=twist*4;
-            Add(3,false,(face-8,64),(face-3,60),(face+5,60),(face+8,65),(face-8,66));
-            Add(6,true,(face-7,65),(face+7,65),(face+6,64),(face-6,64));
+            Plate(pack,top-9,7.8,10.6,Rubber);
+            Plate(pack,top-8,6.8,9.3,Armour,1);
+            Plate(pack,top-5,5.8,4.1,Cloth,1);
+            Plate(pack,top-4,4,.85,Highlight,1);
+            for(int i=0;i<3;i++)Plate(pack,top-10-1.6*i,3.9,.36,Rubber,2);
         }
-        for(int side=-1;side<=1;side+=2)
+        void Arm(int side)
         {
-            Add(0,false,(side*11,51),(side*18,54),(side*21,42),(side*12,38),(side*6,42));
-            Add(1,false,(side*10,53),(side*14,57),(side*19,54),(side*20,48),(side*12,47));
-            Add(5,false,(side*12,51),(side*19,52),(side*19,49),(side*12,48));
+            double x=side*shoulder*(.6+.4*Math.Abs(facing));
+            double elbow=x*1.18+lateral*3, hand=lateral*(side<0?16:9)+side*2.7;
+            Limb(x,top-2,elbow,top-12,4.4,3.4,Cloth);
+            Plate(x,top-3,4.4,4.6,Jacket);
+            Plate(x,top-2.1,3.9,1.9,Highlight,1);
+            Plate(x,top-5.2,4,1.05,Band);
+            Plate(elbow,top-11,3.7,3.6,Rubber,1);
+            Limb(elbow,top-12,hand,top-6,3.4,2.85,Cloth);
+            Plate(hand,top-5.4,3.3,3.4,Rubber);
+            Plate(hand-.3,top-4.1,2.7,.83,0x6C7E81,2);
         }
-        Add(4,false,(-13+twist*10,44),(13+twist*10,41),(17+twist*10,46),(-11+twist*10,50));
-        Add(2,true,(-10+twist*10,48),(14+twist*10,45),(14+twist*10,47),(-10+twist*10,50));
-        if (pose >= 5)
+        void Prop()
         {
-            double floor = facets.SelectMany(f => f.Points).Min(p => p.Y);
-            foreach (var facet in facets)
-            for (int i = 0; i < facet.Points.Length; i++)
-                facet.Points[i] = facet.Points[i] - new V(0, floor, 0);
+            double sign=lateral<0?-1:1;
+            double extent=5+Math.Abs(lateral)*27;
+            double gx=lateral*4;
+            double X(double fraction) => gx+sign*extent*fraction;
+            int casing=tide?0x4D7986:0x9C6041;
+            Plate(X(.54),top-3.1,extent*.49,1.25,0x0B1421);
+            Plate(X(.32),top-3.7,extent*.36+1.6,2.8,Rubber);
+            Plate(X(.48),top-2.95,extent*.24+1,1.7,casing,1);
+            Plate(X(.32),top-1.15,extent*.37, .44,0xA9BCC3,1);
+            Plate(X(.12),top+.05,2.5,1.8,0x101923,1);
+            Plate(X(.12),top+.53,1.15,.62,Lens,1);
+            Plate(X(.97),top-3.1,2.45,1.8,0x111C27);
+            Plate(X(1.02),top-3.1,1,.92,0x57687B,1);
+            if(Math.Abs(lateral)>.3)
+            {
+                Polygon(0x162231,0,(X(.19),top-5),(X(.4),top-5),(X(.33),top-12),(X(.15),top-11));
+                for(int i=0;i<3;i++)Plate(X(.43+i*.09),top-3,.62,.86,0x172836,2);
+            }
         }
-        return facets.ToArray();
+        if(facing<-.45)Prop();
+        if(facing>=0)Pack();
+        Arm(far);
+        Polygon(Cloth,0,(-9,30-bob),(9,30-bob),(torso+1,top-3),(7,top+2),(-7,top+2),(-torso-1,top-3));
+        Plate(0,top-10,torso-1,10.4,Jacket);
+        Polygon(Armour,1,(-torso+2,top-5),(-4,top),(5,top),(torso-2,top-5),
+            (torso-4,top-14),(0,top-17),(-torso+4,top-14));
+        Plate(0,top-7,4.6,1.3,Highlight,1);
+        Plate(0,top-7,2.8,.46,0xF9EBD7,2);
+        Plate(0,top-22,10,2.2,Rubber);
+        for(int i=-1;i<=1;i++)
+        {
+            Plate(5.4*i,top-17,2.35,3.7,0x1B2B3E,1);
+            Plate(5.4*i,top-15.3,2.05,1.45,0x526074,2);
+        }
+        if(facing<0)Pack();
+        if(facing>=-.45)Prop();
+        else if(Math.Abs(lateral)<.39)
+        {
+            Plate(-8,top-5,1.3,8.5,Rubber,1);
+            Plate(-8,top+3,1.3,1.3,Highlight,1);
+        }
+        Arm(-far);
+
+        Plate(head,top+2,5.2,3.4,Rubber);
+        Plate(head,top+8.8,6.35,7.45,0x101C29);
+        Plate(head,top+12.1,6.95,5.6,tide?0x38596B:0x514339,0,.65);
+        Polygon(tide?0x668594:0xB88A5C,1,(head-6.7,top+13),(head-3,top+17.6),
+            (head+2.3,top+17.6),(head+5.9,top+14.7),(head+.3,top+15.3));
+        Plate(head,top+12.2,7.25,1.1,tide?0x223342:0x302C2D);
+        if(tide)Plate(head-4,top+17,1.05,2.4,0x22384C,1);
+        else Plate(head+.5,top+15,2.35,2.3,Armour,1);
+        if(facing>-.15)
+        {
+            double visor=head+lateral*2.2, w=3.6+Math.Max(0,facing)*2.1;
+            Polygon(Lens,0,(visor-w,top+11),(visor+w,top+11),(visor+w-.9,top+7.7),
+                (visor+.3,top+7.1),(visor-w+1,top+8));
+            Plate(visor-.4,top+10.2,w-.9,.43,0xF8FFE5,1);
+            Plate(visor+.2,top+4.4,3.5,2.5,0x334557,1);
+            for(int i=-1;i<=1;i++)Plate(visor+i*1.45,top+4.3,.32,1.35,Rubber,2);
+        }
+        else
+        {
+            Plate(head,top+9,4.5,2.15,Armour,1);
+            Plate(head,top+9,2.8,.72,Highlight,1);
+        }
+        Plate(head-5.5*Math.Sign(lateral+.01),top+7.8,1.8,3.2,0x182737,1);
+        Plate(head-5.5*Math.Sign(lateral+.01),top+8,1,1.7,Armour,2);
+        return result.ToArray();
     }
 
-    public static IEnumerable<Patch> Draw(ActorView actor, V eye, V right, int? outlineColor = null, GeometryScratch? scratch = null)
+    public static IEnumerable<Patch> Draw(ActorView actor,V eye,V right,int? outlineColor=null,GeometryScratch? scratch=null)
     {
-        var delta = eye - actor.Eye;
-        double angle = Math.Atan2(delta.Y, delta.X) + actor.Heading - Math.PI / 2;
-        int direction = ((int)Math.Round(angle * 4 / Math.PI) % Directions + Directions) % Directions;
-        int pose = actor.Fall > 0 ? 5 + Math.Min(2, (int)(actor.Fall * 3)) : actor.Speed > 8 ? 1 + (int)(actor.WalkPhase * 4) % 4 : 0;
-        var feet = actor.Eye - new V(0, 0, 64);
-        bool distant = delta.Dot(delta) > 1000000;
-        foreach (var facet in Frames[pose * Directions + direction])
+        V delta=actor.Eye-eye;
+        double angle=actor.Heading-Math.Atan2(delta.X,delta.Y);
+        int heading=((int)Math.Round(angle*Directions/(2*Math.PI))%Directions+Directions)%Directions;
+        int pose=actor.Speed<8||actor.Fall>0?0:1+(int)(actor.WalkPhase*8)%8;
+        var facets=Cache[((actor.IsCt?Poses:0)+pose)*Directions+heading];
+        int level=delta.Dot(delta) switch { > 260000=>0, > 76000=>1, _=>2 };
+        V feet=actor.Eye-new V(0,0,64);
+        double tilt=actor.Fall*Math.PI/2, c=Math.Cos(tilt), s=Math.Sin(tilt);
+        foreach(var facet in facets)
         {
-            if (distant && facet.Detail)
-                continue;
-            int color = facet.Material switch
+            if(facet.Level>level)continue;
+            int color=facet.Color switch
             {
-                0 => 0x152536,
-                1 => actor.Hit ? 0xFFF9BD : actor.IsCt ? 0x268B94 : 0xCF553C,
-                2 => actor.IsCt ? 0x529DAF : 0xFB9260,
-                3 => actor.IsCt ? 0x72FFE4 : 0xFFCE8A,
-                4 => 0x0B1520,
-                6 => 0xF0FEFF,
-                _ => outlineColor ?? (actor.IsCt ? 0xA4E8EC : 0xFBC78D)
+                Jacket=>actor.Hit?0xFFE6A5:actor.IsCt?0x168492:0xBB4934,
+                Highlight=>actor.IsCt?0x49C3C1:0xFA8050,
+                Lens=>actor.IsCt?0x77FFE7:0xFFBD54,
+                Band=>outlineColor??(actor.IsCt?0x9DE6D7:0xFCA26D),
+                _=>facet.Color
             };
-            var points = scratch?.Vertices(facet.Points.Length) ?? new V[facet.Points.Length];
-            for (int i = 0; i < points.Length; i++)
-                points[i] = feet + right * facet.Points[i].X + new V(0, 0, facet.Points[i].Y);
-            yield return new Patch(points, color, FaceId: -2000 - actor.Id);
+            var points=scratch?.Vertices(facet.Points.Length)??new V[facet.Points.Length];
+            for(int i=0;i<points.Length;i++)
+            {
+                var p=facet.Points[i];
+                points[i]=feet+right*(p.X*c+(p.Y-35)*s)+new V(0,0,p.Y*c+(19-p.X)*s);
+            }
+            yield return new Patch(points,color,FaceId:-2000-actor.Id);
         }
     }
 }

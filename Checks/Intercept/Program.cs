@@ -39,6 +39,29 @@ game.RestartRound(player);
 var lobby = game.Snapshot();
 Require(game.Bots.Count == 9 && game.Terminal.Key=="A" && game.Money==3400, "Opening round");
 var origin = player.Camera;
+foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
+{
+    var trial=new Combat(scene,true);
+    trial.RestartRound(player);
+    trial.Step(dt,player,new GameInput(Actions:new[]{(int)'B','0'+item.Category,'0'+item.MenuSlot}));
+    Require(trial.Weapon==item && trial.Money==Combat.StartMoney-item.Price && !trial.MenuOpen,"Shop route for "+item.Id);
+    Require(trial.BuyAmmo(item.Category!=1) && trial.Reserve>0,"Ammo for "+item.Id);
+    foreach(var bot in trial.Bots)bot.NextShot=double.PositiveInfinity;
+    for(int tick=0;tick<325;tick++)trial.Step(dt,player,default);
+    Require(trial.Fire(player.Camera) && trial.Ammo==item.Magazine-1,"Fire "+item.Id);
+    trial.Reload();
+    for(int tick=0;tick<(item.Reload+.2)/dt;tick++)trial.Step(dt,player,default);
+    Require(trial.Ammo==item.Magazine,"Reload "+item.Id);
+    if(item.Id=="orion")
+    {
+        trial.ToggleScope();
+        Require(trial.Fov==48,"First Orion zoom");
+        trial.ToggleScope();
+        Require(trial.Fov==20,"Second Orion zoom");
+    }
+    Require(trial.DropCurrent() && trial.Drops.Any(d=>d.Weapon==item.Id),"Drop "+item.Id);
+}
+Console.WriteLine("All four new items passed purchase, ammo, firing, reload and drop checks.");
 game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
 Require(game.Armor==100 && game.Reserve==70 && game.Weapon.Name=="STRUT R35" &&
     game.Money==Combat.StartMoney-Combat.KitPrice && !game.MenuOpen,"Quick kit");
@@ -124,15 +147,15 @@ Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Terminal.Key=="
 var cameraPreview = new CameraPose(new V(630,427,64.03),2.06,.115);
 var snapshot = lobby with
 {
-    Weapon = Combat.Catalog.First(w=>w.Id=="ak47"), Freeze=0, Remaining=45,
+    Weapon = Combat.Catalog.First(w=>w.Id=="kite"), Freeze=0, Remaining=45,
     Ammo=23, Reserve=57, Notice="", Round=3, TWins=1, CtWins=1, Health=82, Armor=65, Money=1250,
     PlayerEye=cameraPreview.Eye, PlayerYaw=cameraPreview.Yaw,
     Terminal=new(0,5.3,2.1,Occupancy.Contested),
     Actors=new[]
     {
-        new ActorView(1,new V(827,424,64.03),false,.38,0,false){Heading=1.86,Speed=112},
-        new ActorView(2,new V(966,254,64.03),true,.58,0,false){Heading=-1.24,Speed=94},
-        new ActorView(3,new V(862,209,64.03),true,.21,0,false){Heading=-1.02,Speed=78}
+        new ActorView(1,new V(827,424,64.03),false,.38,0,false){Heading=2.85,Speed=112},
+        new ActorView(2,new V(974,331,64.03),true,.58,0,false){Heading=-1.24,Speed=94},
+        new ActorView(3,new V(896,269,64.03),true,.21,0,false){Heading=-1.02,Speed=78}
     }
 };
 var play = scene.Render(0,cameraPreview,snapshot);
@@ -150,6 +173,22 @@ if(args.Length>0)
     Directory.CreateDirectory(args[0]);
     SaveFrame(play,Path.Combine(args[0],"Intercept-play.png"));
     SaveFrame(start,Path.Combine(args[0],"Intercept-start.png"));
+    foreach(var item in Combat.Catalog)
+    {
+        var state=snapshot with {Weapon=item,Ammo=item.Magazine,Reserve=Math.Min(57,item.Rule.Ammo.Limit)};
+        var modelFrame=scene.Render(0,cameraPreview,state);
+        CheckBatch(VectorBatch.Build(modelFrame));
+        CheckBatch(VectorBatch.Build(scene.Render(0,cameraPreview,state with{Recoil=.75,Flash=true,MoveSpeed=175,WalkPhase=.22})));
+        CheckBatch(VectorBatch.Build(scene.Render(0,cameraPreview,state with{Reload=.5})));
+        if(item.CustomRule is not null)SaveFrame(modelFrame,Path.Combine(args[0],item.Id+".png"));
+    }
+    var detailView=snapshot with { Actors=new[]
+    {
+        new ActorView(1,new V(742,433,64.03),false,.08,0,false){Heading=-1.05},
+        new ActorView(2,new V(766,353,64.03),true,.25,0,false){Heading=-.85,Speed=95},
+        new ActorView(3,new V(758,294,64.03),false,.55,0,false){Heading=1.4,Speed=95}
+    }};
+    SaveFrame(scene.Render(0,cameraPreview,detailView),Path.Combine(args[0],"Intercept-squad.png"));
 }
 foreach(bool detailed in new[]{false,true})
 {

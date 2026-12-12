@@ -1,75 +1,258 @@
 namespace CadDustLab;
 
+// Each panel is projected once, then the cached silhouette follows the camera.
+// Units in this local art space are unrelated to the map collision grid.
 public static class ViewModels
 {
-    public static void Draw(List<ScreenPolygon> shapes, CombatSnapshot game)
+    private sealed record Model(ScreenPolygon[] Panels,V Tip);
+    private const int Ink=0x101A26, Dark=0x1C2838, Mid=0x344658, Edge=0x657A89;
+    private const int ArmourColor=0x455664;
+    private static readonly Dictionary<string,Model> Models=Combat.Catalog.ToDictionary(w=>w.Id,Bake);
+    public static void WarmUp() => _=Models.Count;
+
+    private static Model Bake(WeaponSpec weapon)
     {
-        if (game.Dead || (game.Scoped && game.Weapon.Shape == "sniper"))
-            return;
-
-        double amount = Math.Min(1, game.MoveSpeed / 180);
-        double rhythm = game.WalkPhase * Math.PI * 2;
-        double x = Math.Sin(rhythm) * 7 * amount + game.Recoil * 10;
-        double y = Math.Abs(Math.Cos(rhythm)) * 6 * amount + game.Recoil * 12 - Math.Sin(game.Reload * Math.PI) * 145;
-        int plate = game.Weapon.Color;
-
-        void Add(int color, params (double X, double Y)[] coordinates) =>
-            shapes.Add(new ScreenPolygon(coordinates.Select(p => new V(p.X + x, p.Y + y, 0)).ToArray(), color));
-
-        Add(0x26343F, (365, -450), (669, -450), (501, -270), (371, -250), (299, -310));
-        Add(0x415767, (362, -418), (519, -450), (452, -331), (374, -289), (332, -302));
-        if (game.Weapon.Shape == "knife")
+        var panels=new List<ScreenPolygon>(98);
+        void Face(int color,params V[] points)
         {
-            Add(0x9CC0CC, (365, -298), (270, -241), (178, -125), (209, -133), (331, -236), (408, -274));
-            Add(0xD6EBEF, (273, -244), (178, -125), (197, -166), (255, -252));
-            Add(plate, (396, -326), (440, -300), (364, -243), (336, -263));
-            return;
+            // Offset at bake time to leave a clear view of the objective above the sight.
+            for(int i=0;i<points.Length;i++)points[i]+=new V(22,-39,0);
+            panels.Add(new(points,color));
         }
+        void Art(int color,params (double x,double y)[] points) =>
+            Face(color,points.Select(p=>new V(p.x,p.y,0)).ToArray());
+        int Tint(int color,double brightness)
+        {
+            int Channel(int v)=>Math.Min(255,(int)((v&255)*brightness));
+            return Channel(color>>16)<<16|Channel(color>>8)<<8|Channel(color);
+        }
+        int accent=weapon.Color;
+        bool pistol=weapon.Shape=="pistol", scope=weapon.Shape=="sniper";
+        bool heavy=weapon.Shape is "machinegun" or "shotgun";
+        bool shortBody=weapon.Shape=="smg";
+        double cx=pistol?406:430;
+        double cy=pistol?-292:-309;
+        double end=weapon.Shape switch
+        {
+            "pistol"=>1.98, "smg"=>2.8, "shotgun"=>3.68, "sniper"=>4.75,
+            "machinegun"=>3.5, _=>3.87
+        };
+        double width=pistol?47:heavy?79:shortBody?62:68;
+        V P(double x,double y,double z)=>new((cx+x)/z-43,(cy+y)/z+12,0);
 
-        bool compact = game.Weapon.Shape == "pistol";
-        bool longArm = game.Weapon.Shape is "sniper" or "shotgun";
-        double muzzleX = compact ? 308 : longArm ? 126 : 181;
-        double muzzleY = compact ? -195 : longArm ? -117 : -143;
-        Add(0x18262E, (409, -348), (564, -330), (473, -247), (389, -226), (322, -263));
-        if (!compact)
+        // A chamfered section in perspective. Only the top, near and left faces can be visible.
+        void Shell(double far,double near,double x,double y,double w,double h,int color,double bevel=.22)
         {
-            Add(0x24323B, (muzzleX + 80, muzzleY - 44), (muzzleX - 23, muzzleY - 16),
-                (muzzleX - 22, muzzleY - 5), (muzzleX + 82, muzzleY - 27));
-            Add(0x59737E, (muzzleX - 18, muzzleY - 5), (muzzleX - 22, muzzleY - 8),
-                (muzzleX + 64, muzzleY - 30), (muzzleX + 64, muzzleY - 26));
-        }
-        Add(0x263944, (463, -269), (461, -217), (muzzleX + 30, muzzleY - 5), (muzzleX, muzzleY - 19), (muzzleX + 9, muzzleY - 39));
-        Add(plate, (410, -251), (468, -215), (muzzleX + 55, muzzleY - 1), (muzzleX + 9, muzzleY - 15), (muzzleX + 28, muzzleY - 36));
-        Add(0xADC7CF, (463, -213), (muzzleX + 52, muzzleY + 1), (muzzleX + 47, muzzleY + 4), (459, -207));
-        Add(0x405964, (390, -272), (422, -294), (450, -270), (415, -254));
-        if (!compact)
-        {
-            Add(0x354956, (318, -264), (387, -285), (417, -333), (378, -356), (350, -315));
-            Add(0x6E8D97, (285, -206), (318, -189), (342, -208), (314, -222));
-            Add(0x273945, (muzzleX + 81, muzzleY - 15), (muzzleX + 92, muzzleY - 18),
-                (muzzleX + 90, muzzleY + 1), (muzzleX + 84, muzzleY + 2));
-        }
-        Add(0x131F2C, (412,-245),(470,-218),(516,-270),(460,-302),(409,-278));
-        Add(0x456277, (418,-241),(467,-222),(500,-259),(450,-274));
-        Add(0x0A1925, (440,-245),(467,-234),(487,-254),(457,-263));
-        Add(game.Ammo<=5?0xFF805C:0x70FAD6, (447,-246),(466,-239),(479,-252),(458,-256));
-        Add(0x151E28, (395,-254),(416,-243),(442,-276),(422,-289));
-        if (!compact)
-        {
-            Add(0x162638,(226,-171),(271,-158),(370,-189),(337,-209));
-            Add(0xB9CDD4,(231,-168),(270,-161),(367,-190),(356,-195));
-            Add(0xFF7B45,(234,-174),(270,-167),(279,-171),(245,-179));
-            for(int i=0;i<5;i++)
+            double b=Math.Min(w,h)*bevel;
+            V[] Ring(double z) => new[]
             {
-                double offset=i*16;
-                Add(0x202B35,(276+offset,-206-offset*.32),(282+offset,-201-offset*.32),
-                    (287+offset,-203-offset*.32),(281+offset,-208-offset*.32));
+                P(x-w+b,y+h,z),P(x+w-b,y+h,z),P(x+w,y+h-b,z),P(x+w,y-h+b,z),
+                P(x+w-b,y-h,z),P(x-w+b,y-h,z),P(x-w,y-h+b,z),P(x-w,y+h-b,z)
+            };
+            var back=Ring(far);
+            var front=Ring(near);
+            void Side(int a,int b,double light)=>Face(Tint(color,light),back[a],back[b],front[b],front[a]);
+            Side(0,1,1.42);
+            Side(6,7,.82);
+            Side(7,0,1.12);
+            Side(5,6,.68);
+            Face(Tint(color,.61),front);
+        }
+        void Stripe(double far,double near,double x,double upper,double lower,int color) =>
+            Face(color,P(x,upper,far),P(x,upper,near),P(x,lower,near),P(x,lower,far));
+        void Cap(double z,double x,double y,double w,double h,int color) =>
+            Face(color,P(x-w,y+h,z),P(x+w,y+h,z),P(x+w,y-h,z),P(x-w,y-h,z));
+
+        // Both gauntlets use separate shadow, cloth and illuminated hard-shell panels.
+        Art(0x121F2F,(361,-493),(774,-493),(673,-356),(555,-261),(445,-245),(373,-293));
+        Art(0x2F4252,(487,-489),(720,-461),(612,-346),(521,-302),(445,-346));
+        Art(0x526674,(532,-433),(592,-389),(648,-409),(588,-355),(549,-341),(497,-366));
+        Art(Ink,(443,-362),(572,-309),(538,-261),(452,-235),(372,-291));
+        Art(0x435564,(460,-356),(564,-313),(550,-299),(442,-341));
+        Art(accent,(468,-353),(490,-344),(477,-330),(455,-339));
+        if(weapon.Shape=="knife")
+        {
+            Art(0x6E8999,(309,-242),(140,-65),(162,-135),(278,-271));
+            Art(0xDCE8EB,(140,-65),(188,-140),(299,-251),(309,-242));
+            Art(0x91E6D9,(140,-65),(162,-135),(278,-271),(259,-237));
+            Art(Ink,(248,-262),(309,-204),(333,-224),(275,-283));
+            Art(ArmourColor,(296,-267),(319,-239),(439,-309),(398,-360));
+            for(int i=0;i<4;i++)Art(Dark,(304+21*i,-261-12*i),(324+21*i,-244-12*i),
+                (345+21*i,-259-12*i),(323+21*i,-283-12*i));
+            return new(panels.ToArray(),default);
+        }
+        if(!pistol)
+        {
+            Art(Ink,(-38,-492),(209,-495),(276,-307),(249,-252),(197,-236),(144,-273));
+            Art(0x334A5B,(-21,-469),(94,-482),(192,-315),(151,-282));
+            Art(0x577080,(28,-427),(68,-410),(173,-287),(153,-281));
+            Art(Dark,(80,-372),(187,-421),(216,-386),(106,-329));
+            Art(0x647986,(102,-346),(201,-396),(214,-380),(117,-327));
+            Art(accent,(120,-347),(153,-363),(162,-351),(130,-333));
+            Art(Ink,(121,-310),(202,-356),(278,-301),(283,-227),(230,-194),(169,-222));
+            Art(0x354956,(136,-302),(186,-329),(246,-292),(226,-243),(174,-241));
+            Art(0x516673,(153,-287),(186,-306),(217,-286),(202,-260),(173,-257));
+            Art(Dark,(155,-268),(184,-281),(206,-264),(196,-252),(165,-250));
+        }
+        double front=pistol?1.77:shortBody?2.54:scope?2.89:3.1;
+        V tip=P(0,0,end)+new V(22,-39,0);
+        Shell(end,end-.23,0,0,pistol?31:38,pistol?27:33,Mid,.58);
+        Shell(end-.21,front-.05,0,0,26,24,Dark,.55);
+        if(!pistol)
+        {
+            Shell(end-.08,end-.16,0,0,39,34,accent,.54);
+            if(heavy)Shell(end-.28,front-.1,0,-49,36,23,Mid,.55);
+        }
+        double middle=pistol?1.05:1.55;
+        Shell(front,middle,0,0,width,heavy?71:57,Dark);
+        Shell(front-.04,front-.16,0,0,width+2,57,Edge);
+        double surface=-width-3;
+        Stripe(front-.15,middle,surface,43,-35,accent);
+        Stripe(front-.17,middle,surface,43,35,Tint(accent,1.52));
+        Stripe(front-.17,middle,surface,-18,-33,Tint(accent,.48));
+        int slots=pistol?4:shortBody?6:9;
+        for(int i=0;i<slots;i++)
+        {
+            double z=middle+.08+i*(front-middle-.29)/slots;
+            double span=(front-middle-.29)*.58/slots;
+            Stripe(z+span,z,surface-1,24,-3,Ink);
+            Stripe(z+span,z,surface-1,0,-3,0x8795A0);
+        }
+        if(!pistol)
+        {
+            Shell(front-.22,front-.41,0,81,12,30,Dark);
+            Cap(front-.411,0,97,5,7,0xFFE7A0);
+            Shell(front-.5,middle,0,61,34,6,Mid);
+            for(double z=front-.53;z>middle+.05;z-=.13)
+                Shell(z,z-.046,0,72,37,5,0x475763);
+            double off=shortBody?34:0;
+            for(int i=0;i<4;i++)
+            {
+                double x=155+14*i+off,y=-212-8*i;
+                Art(Ink,(x-8,y-35),(x-4,y),(x+8,y+5),(x+20,y-3),(x+12,y-43));
+                Art(0x465964,(x-4,y-22),(x,y-2),(x+7,y+1),(x+15,y-4),(x+8,y-28));
+                Art(0x71838B,(x-2,y-9),(x+2,y-2),(x+7,y),(x+13,y-5),(x+10,y-9));
             }
         }
-        if (game.Weapon.Shape == "sniper")
-            Add(0x192934, (286, -178), (369, -219), (394, -197), (307, -151));
-        if (game.Flash)
-            Add(0xF9CA79, (muzzleX + 21, muzzleY - 15), (muzzleX - 10, muzzleY - 30), (muzzleX - 20, muzzleY - 9),
-                (muzzleX - 61, muzzleY + 12), (muzzleX - 25, muzzleY + 14), (muzzleX - 17, muzzleY + 37), (muzzleX + 5, muzzleY + 14));
+        if(heavy||shortBody)
+        {
+            Shell(1.63,1.13,-13,-100,heavy?80:48,61,Mid);
+            Stripe(1.54,1.17,heavy?-94:-62,-80,-98,accent);
+        }
+        double near=pistol?.98:.89;
+        Shell(middle+.02,near,0,0,width+7,pistol?54:69,0x3D5063);
+        double side=-width-8;
+        Stripe(middle,near+.01,side,37,-31,0x203142);
+        Stripe(middle,near+.03,side,43,34,Tint(accent,1.34));
+        Stripe(middle-.03,near+.13,side,-21,-28,accent);
+        for(int i=0;i<3;i++)
+        {
+            double z=near+.046+i*.055;
+            Stripe(z+.029,z,side,24,-8,0x72838D);
+        }
+        if(pistol)
+        {
+            Art(0x141E29,(283,-275),(349,-315),(432,-309),(473,-284),(456,-244),(373,-238));
+            for(int i=0;i<3;i++)
+            {
+                double dx=8*i,dy=-18*i;
+                Art(0x405169,(289+dx,-270+dy),(304+dx,-256+dy),(353+dx,-273+dy),
+                    (347+dx,-291+dy),(300+dx,-286+dy));
+                Art(0x65768B,(292+dx,-270+dy),(305+dx,-259+dy),(322+dx,-265+dy),(305+dx,-267+dy));
+            }
+            Shell(1.64,1.08,0,57,18,4,Mid);
+            Shell(1.14,1.026,0,69,32,12,Dark);
+            Cap(1.025,-20,71,4,5,0xE2FFED);
+            Cap(1.025,20,71,4,5,0xE2FFED);
+            Cap(near,0,0,31,34,Ink);
+            Cap(near,-1,8,24,18,Mid);
+            Cap(near,0,14,14,3,accent);
+        }
+        else
+        {
+            Shell(1.52,1.04,0,74,40,9,Dark);
+            if(scope)
+            {
+                Shell(2.2,1.9,0,139,70,64,Mid,.59);
+                Shell(1.95,1.14,0,139,50,50,Dark,.58);
+                Shell(1.56,1.42,0,139,59,59,accent,.59);
+                Shell(1.35,1.025,0,139,78,78,Mid,.59);
+                Shell(1.055,.99,0,139,72,72,Ink,.59);
+                for(int i=0;i<3;i++)
+                {
+                    double r=60-i*8;
+                    Face(new[]{0x344759,0x16283A,0x23505E}[i],Enumerable.Range(0,16).Select(n=>
+                        P(Math.Cos(n*Math.PI/8)*r,139+Math.Sin(n*Math.PI/8)*r,.99)).ToArray());
+                }
+                Face(0x90DAD8,P(-34,161,.99),P(-18,175,.99),P(16,177,.99),P(-21,157,.99));
+            }
+            else if(!heavy)
+            {
+                // Open holographic frame with an unobstructed centre.
+                double z=shortBody?1.43:1.19;
+                Shell(z+.36,z,0,87,53,12,Mid);
+                Shell(z+.15,z,-45,122,9,33,Mid);
+                Shell(z+.15,z,45,122,9,33,Mid);
+                Shell(z+.15,z,0,157,49,9,Mid);
+                Cap(z,-43,137,3,11,accent);
+                Cap(z,43,137,3,11,accent);
+                Cap(z,0,125,3,3,0xFF604B);
+            }
+            else Shell(1.42,1.29,0,89,36,10,Edge);
+            Shell(near+.015,.72,0,-18,72,76,Dark);
+            Cap(.72,0,24,48,13,Ink);
+            for(int i=0;i<4;i++)Cap(.72,-33+22*i,24,7,4,i==3?accent:0x80DFD2);
+        }
+        return new(panels.ToArray(),tip);
+    }
+
+    private static void AddPanel(List<ScreenPolygon> output,ScreenPolygon panel)
+    {
+        int below=0;
+        foreach(var p in panel.Points)if(p.Y < -450)below++;
+        if(below==0){output.Add(panel);return;}
+        if(below==panel.Points.Length)return;
+        var points=new List<V>(panel.Points.Length+2);
+        V previous=panel.Points[^1];
+        foreach(var p in panel.Points)
+        {
+            if((previous.Y < -450)!=(p.Y < -450))
+                points.Add(previous+(p-previous)*((-450-previous.Y)/(p.Y-previous.Y)));
+            if(p.Y >= -450)points.Add(p);
+            previous=p;
+        }
+        if(points.Count>=3)output.Add(new(points.ToArray(),panel.Color));
+    }
+
+    public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game)
+    {
+        if(game.Dead || (game.Scoped && game.Weapon.Shape=="sniper"))return;
+        var model=Models[game.Weapon.Id];
+        double speed=Math.Min(1,game.MoveSpeed/180);
+        double phase=game.WalkPhase*2*Math.PI;
+        double reload=Math.Sin(Math.PI*game.Reload);
+        double tilt=reload*.32+game.Recoil*.027;
+        double cos=Math.Cos(tilt),sin=Math.Sin(tilt);
+        double dx=Math.Sin(phase)*6*speed+game.Recoil*9-reload*96;
+        double dy=Math.Abs(Math.Cos(phase))*6*speed+game.Recoil*16-reload*120;
+        V Move(V p) => new((p.X-330)*cos-(p.Y+300)*sin+330+dx,
+            (p.X-330)*sin+(p.Y+300)*cos-300+dy,0);
+        if(game.Flash && game.Weapon.Shape!="knife")
+        {
+            V tip=Move(model.Tip);
+            shapes.Add(new(new[]{tip+new V(-65,31,0),tip+new V(-13,19,0),tip+new V(-9,41,0),
+                tip+new V(22,-6,0),tip+new V(-27,-22,0),tip+new V(-17,0,0)},0xFFC368));
+        }
+        if(speed==0 && game.Recoil==0 && reload==0)
+        {
+            foreach(var panel in model.Panels)AddPanel(shapes,panel);
+            return;
+        }
+        foreach(var panel in model.Panels)
+        {
+            var points=new V[panel.Points.Length];
+            for(int i=0;i<points.Length;i++)points[i]=Move(panel.Points[i]);
+            AddPanel(shapes,new(points,panel.Color));
+        }
     }
 }

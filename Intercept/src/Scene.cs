@@ -121,6 +121,7 @@ public sealed class Scene
             }
         }
         ActorSlides.WarmUp();
+        ViewModels.WarmUp();
     }
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
     private static double FrustumDistance(V p,int plane,double focal)=>plane switch

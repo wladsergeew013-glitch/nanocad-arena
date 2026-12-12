@@ -105,12 +105,12 @@ internal static class PortHud
             Text(-545,-362,game.Armor.ToString(),25);
             Rect(-750,-381,271,6,Raised);
             Rect(-750,-381,271*game.Health/100.0,6,game.Health<30?Coral:Mint);
-            Rect(411,-391,355,76,Panel);
-            Text(433,-347,game.Weapon.Name,20,Muted);
-            Text(433,-374,$"{game.Money} "+L("КР","CR"),18,Yellow);
-            Text(612,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),32,game.Ammo<6?Coral:Ink);
-            Text(685,-359,$"/ {game.Reserve}",18,Muted);
-            if(game.Reload>0)Rect(411,-391,355*game.Reload,5,Yellow);
+            Rect(488,-391,278,76,Panel);
+            Text(502,-347,game.Weapon.Name,17,Muted);
+            Text(502,-374,$"{game.Money} "+L("КР","CR"),16,Yellow);
+            Text(633,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
+            Text(695,-359,$"/ {game.Reserve}",16,Muted);
+            if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
             if(game.Notice.Length>0&&game.Freeze<=0&&game.RoundResult.Length==0)
             {
                 Rect(-385,-381,770,44,Panel);
