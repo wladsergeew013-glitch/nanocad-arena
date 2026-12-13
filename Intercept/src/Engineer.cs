@@ -7,7 +7,7 @@ public sealed partial class Combat
         string L(string a,string b)=>Language.Pick(a,b);
         if(Scout(bot))return L("Призма","Prism");
         if(bot.Pilot)return L("Пилот","Pilot");
-        if(Demolition)return bot.IsCt?L("Защита","Defense"):L("Атака","Attack");
+        if(Demolition)return FoundryJob(bot);
         return bot.Role switch{3=>L("Инженер","Engineer"),2=>bot.IsCt?L("Механик","Mechanic"):L("Медик","Medic"),
             1=>L("Защитник","Guard"),_=>L("Штурмовик","Assault")};
     }

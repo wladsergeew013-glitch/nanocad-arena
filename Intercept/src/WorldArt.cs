@@ -372,13 +372,13 @@ internal static partial class WorldArt
         if(g.Bomb.Enabled)
         {
             foreach(var part in CastingHall(eye,forward,g.Time))yield return part;
-            if(g.Bomb.Site>=0)
+            if(g.Bomb.State is ChargeState.Planted or ChargeState.Dropped&&g.Bomb.Marker is {} beaconSpot)
             {
-                V pad=BombSite.Area(g.Bomb.Site).Center-Z*64;
+                V pad=beaconSpot-Z*64;
                 var beacon=new Mesh(eye,-5001);
                 V axis=new(1,0,0);
                 beacon.Part(pad,pad+Z*11,axis,15,12,0x243741);
-                beacon.Part(pad+Z*11,pad+Z*16,axis,13,10,g.Time%1<.5?0xFF5938:0xFCC35D);
+                beacon.Part(pad+Z*11,pad+Z*16,axis,13,10,g.Bomb.Site>=0&&g.Time%1<.5?0xFF5938:0xFCC35D);
                 foreach(var p in beacon.Sorted())yield return p;
             }
             yield break;

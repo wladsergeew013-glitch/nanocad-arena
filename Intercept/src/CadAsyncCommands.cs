@@ -280,7 +280,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);

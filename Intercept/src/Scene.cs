@@ -648,7 +648,7 @@ public sealed partial class Scene
         }
         foreach(var actor in combat.Actors)
         {
-            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT)&&(actor.Fall!=0||(combat.Bomb.Contacts&(1<<actor.Id))==0):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
+            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
             var p=P(actor.Eye);bool alive=actor.Fall==0;
             if(alive)
             {
@@ -673,7 +673,9 @@ public sealed partial class Scene
             }
             else {DraftGeometry.AddLine(shapes,p-new V(3,3,0),p+new V(3,3,0),0x777777,1);DraftGeometry.AddLine(shapes,p-new V(-3,3,0),p+new V(-3,3,0),0x777777,1);}
         }
-        if(annotated&&combat.Bomb.Marker is {} marker)MapIcons.Charge(shapes,P(marker),combat.Bomb.Site>=0,combat.Time,1.35);
+        if(combat.Bomb.Enabled)foreach(var sight in combat.Bomb.Sightings)
+            MapIcons.Contact(shapes,P(sight.Position),sight,combat.Time,8);
+        if(annotated&&combat.Bomb.Marker is {} marker)MapIcons.Charge(shapes,P(marker),combat.Bomb.State,combat.Time,1.35);
         if(annotated)labels.Add(new(new(-750,352,90),Arena.Title(combat.Language)+combat.Language.Pick(" / ПЛАН"," / SPECTATING"),24*annotationScale,DraftGeometry.White));
         GameDrawing.Draw(shapes,combat,labels,strokes,Arena);
         return new(shapes,new(),faces.Count,0){Labels=labels,Strokes=strokes};

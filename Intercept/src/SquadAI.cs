@@ -122,6 +122,6 @@ public sealed partial class Combat
                 (s.Owner!=(b.IsCt?-1:1)||s.Contested))return true;
         return false;
     }
-    private bool AtGoal(Bot b)=>Demolition?(BombGoal(b)-b.Eye).Length<42:
+    private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
         (b.Goal-b.Eye).Length<(b.Watch>=0?21:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

@@ -1,11 +1,27 @@
 namespace CadDustLab;
 
+public enum ChargeState { Unknown, Carried, Dropped, LastSeen, Planted }
+public readonly record struct Sighting(V Position,double At,bool Visible);
 public readonly record struct BombSite(bool Enabled,int Site,int Nearby,double Progress,bool Defusing)
 {
     public int Carrier {get;init;}=-1;
-    public int Contacts {get;init;}=0;
+    public Sighting[] Sightings {get;init;}=Array.Empty<Sighting>();
+    public ChargeState State {get;init;}=ChargeState.Unknown;
+    public int ReportedSite {get;init;}=-1;
     public V? Marker {get;init;}=default;
     public int Limit {get;init;}=7;
+    public string Report(UiLanguage language)
+    {
+        string L(string a,string b)=>language.Pick(a,b);
+        string label=State switch
+        {
+            ChargeState.Carried=>L("Носитель","Carrier"),
+            ChargeState.Dropped=>L("На земле","Dropped"),
+            ChargeState.LastSeen=>L("След бомбы","Last seen"),
+            _=>L("Нет данных","No signal")
+        };
+        return !Marker.HasValue?label:label+"  /  "+(ReportedSite>=0?Key(ReportedSite):L("Центр","Middle"));
+    }
     public static TerminalState Area(int index)=>new(index,0,0,Occupancy.Empty);
     public static int At(V pos)=>Area(0).Contains(pos)?0:Area(1).Contains(pos)?1:-1;
     public static string Key(int site)=>site==0?"A":site==1?"B":"A/B";
@@ -37,7 +53,9 @@ public sealed partial class Combat
         {
             if(carrier==0)lastCharge=player.Eye;
             else if(Bots.FirstOrDefault(b=>b.Id==carrier) is {} down)lastCharge=down.Eye;
-            looseCharge=lastCharge;carrier=-1;
+            // The marker uses standing eye height even when the carrier was crouching.
+            if(carrier==0&&player.Crouched)lastCharge+=new V(0,0,34);
+            looseCharge=lastCharge;carrier=-1;ordersDue=0;
             foreach(var b in Bots)if(!b.IsCt){b.Path.Clear();b.RepathAt=Time;}
         }
         bool Near(V p)=>(p-lastCharge).Length<65&&scene.Trace(p,lastCharge)>.999;
@@ -45,52 +63,40 @@ public sealed partial class Combat
         else if(Bots.FirstOrDefault(b=>b.Alive&&!b.IsCt&&Near(b.Eye)) is {} next)carrier=next.Id;
         if(carrier>=0)
         {
-            looseCharge=null;
+            looseCharge=null;ordersDue=0;
             foreach(var b in Bots)if(!b.IsCt){b.Path.Clear();b.RepathAt=Time;}
         }
     }
     private void ResetBomb()
     {
-        contacts=0;sweepAt=0;alertSite=-1;reportedCharge=null;alertUntil=0;
+        ResetSight();
         foreach(var b in Bots)b.RunningBlade=false;
-        armed=workingSite=operatorId=carrier=-1;progress=0;looseCharge=null;
+        installed=null;armed=workingSite=operatorId=carrier=-1;progress=0;looseCharge=null;
         if(!Demolition)return;
         var attackers=Bots.Where(b=>!b.IsCt).ToArray();
         if(PlayerTeam==Team.T&&(RoundNumber%2==1||attackers.Length==0))carrier=0;
         else if(attackers.Length>0)carrier=attackers[Math.Max(0,RoundNumber/2)%attackers.Length].Id;
     }
-    private BombSite BombView()=>new(Demolition,armed,BombSite.At(lastEye),progress,armed>=0)
+    private V? installed;
+    private BombSite BombView()
     {
-        Carrier=Side>0&&armed<0?carrier:-1,Limit=RoundLimit,
-        Contacts=contacts,
-        Marker=!Demolition?null:armed>=0?BombSite.Area(armed).Center:Side>0?
-            looseCharge??(carrier==0?lastEye:Bots.FirstOrDefault(b=>b.Id==carrier)?.Eye):reportedCharge
-    };
-    private V BombGoal(Bot bot)
-    {
-        int order=0;
-        foreach(var ally in Bots){if(ally==bot)break;if(ally.IsCt==bot.IsCt&&ally.Alive)order++;}
-        if(!bot.IsCt&&looseCharge is {} spot&&order<2)return spot;
-        if(armed>=0)
+        bool own=Side>0;
+        var state=!Demolition?ChargeState.Unknown:armed>=0?ChargeState.Planted:
+            own?(looseCharge!=null?ChargeState.Dropped:ChargeState.Carried):reportState;
+        // An observer should not see the opposing team's interaction bar through walls.
+        double work=own==(armed<0)?progress:0;
+        return new(Demolition,armed,BombSite.At(lastEye),work,armed>=0)
         {
-            if(bot.IsCt&&order<2)return BombSite.Area(armed).Station(order+1);
-            return DefendSite(armed,order+2);
-        }
-        if(bot.IsCt)
-        {
-            int watch=(order+RoundNumber-1)%2;
-            if(alertSite>=0&&Time<alertUntil)watch=alertSite;
-            return DefendSite(watch,order);
-        }
-        int site=(RoundNumber-1)%2;
-        if(bot.Id==carrier)return BombSite.Area(site).Station(bot.Id);
-        if(order%4==2&&Time-freezeEnds<14)site=1-site;
-        return DefendSite(site,order+2);
+            Carrier=own&&armed<0?carrier:-1,Limit=RoundLimit,
+            Sightings=sightings,State=state,ReportedSite=own||armed>=0?-1:alertSite,
+            Marker=!Demolition?null:armed>=0?installed??BombSite.Area(armed).Center:own?
+                looseCharge??(carrier==0?lastEye:Bots.FirstOrDefault(b=>b.Id==carrier)?.Eye):reportedCharge
+        };
     }
-
     private void UpdateBomb(Player player,double dt,bool use,int west,int east)
     {
         TrackCharge(player);ReportSight();
+        if(Time>=ordersDue)RefreshOrders();
         bool defusing=armed>=0;
         if(east==0||(!defusing&&west==0)||Time>=roundEnds)
         {
@@ -113,6 +119,13 @@ public sealed partial class Combat
             foreach(var bot in Bots)
             {
                 if(!bot.Alive||!defusing&&bot.Id!=carrier||bot.IsCt!=defusing||!Eligible(bot.Eye))continue;
+                // Only react to this bot's own contact. Keep one operator committed
+                // once the timer starts, even if a second helper enters the zone.
+                if(bot.Id!=operatorId&&bot.TargetId!=0&&roundEnds-Time>(defusing?DefuseTime:PlantTime)+3&&
+                    bot.WaitedAtSite<(defusing?3.5:2.25))
+                {
+                    bot.WaitedAtSite+=dt;continue;
+                }
                 if(who<0||bot.Id==operatorId){who=bot.Id;site=BombSite.At(bot.Eye);}
                 if(who==operatorId)break;
             }
@@ -130,8 +143,9 @@ public sealed partial class Combat
             return;
         }
         armed=site;Terminal=BombSite.Area(site);roundEnds=Time+BombTime;
+        installed=new V(lastCharge.X,lastCharge.Y,Terminal.Center.Z);
         Cue(Sound.Zone);
-        foreach(var bot in Bots){bot.RepathAt=0;bot.Path.Clear();bot.Waypoint=0;}
+        RefreshOrders();
         Show("Бомба установлена на "+Terminal.Key,"Planted at "+Terminal.Key);
     }
 }

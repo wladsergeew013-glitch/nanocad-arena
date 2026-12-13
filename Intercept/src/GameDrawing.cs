@@ -193,7 +193,7 @@ public static class GameDrawing
         {
             Table(-620,-310,1240,670);
             if(game.Freeze<=0||!game.Rounds)Text(-590,321,(arena??ArenaDefinition.Port).Title(game.Language)+Pick(" / СЧЁТ"," / SCOREBOARD"),28);
-            Text(-590,275,Pick("Игрок","Player"),22);Text(-388,275,Pick("Класс","Class"),20);Text(-194,275,Pick("Модель","Model"),20);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
+            Text(-590,275,Pick("Игрок","Player"),22);Text(-388,275,game.Bomb.Enabled?Pick("Задача","Task"):Pick("Класс","Class"),20);Text(-194,275,Pick("Модель","Model"),20);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
             double y=226,rowStep=Math.Min(32,378.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.74);
             foreach(bool isCt in new[]{false,true})
             {

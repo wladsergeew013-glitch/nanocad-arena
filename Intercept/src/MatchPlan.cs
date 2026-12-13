@@ -33,7 +33,7 @@ internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences 
         var scene=Scene.Load(Map);
         scene.DetailedLinework=Detail;
         var player=new Player(scene);
-        var game=new Combat(scene,true,TeamSettings);
+        var game=new Combat(scene,true,TeamSettings,Map.Demolition?Random.Shared.Next():16044);
         game.RoundLimit=RoundLimit;game.SwitchSides=SwitchSides;
         game.SetLevels(Levels);
         game.RestartRound(player);

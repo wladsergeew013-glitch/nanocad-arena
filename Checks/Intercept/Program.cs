@@ -100,6 +100,35 @@ static void CheckDemolition()
     Require(map.CanOccupy(lower)&&map.CanOccupy(upper)&&map.Trace(lower,upper)<.9&&LengthOf(lower,upper)>1600,"Separate gallery levels");
     var rotationTime=transfer/221;
     Require(rotationTime+Combat.DefuseTime<Combat.BombTime,"Time to rotate and interact");
+    // Exercise the plugin's radar in the autonomous CAD assembly. Only an observed
+    // position may survive the carrier moving behind the dividing wall.
+    {
+        var viewer=new Player(map);
+        var radar=new Combat(map,true);
+        radar.RestartRound(viewer);radar.ChangeTeam(Team.CT,viewer);radar.SetBotCount(1,viewer);radar.CloseMenu();
+        var runner=radar.Bots.Single();
+        Require(radar.Money==Combat.OpeningBudget&&runner.Wallet==radar.Money,"Opening parity");
+        var originA=BombSite.Area(0).Center;
+        viewer.Place(map,originA-new V(85,0,0),Math.PI*.5);
+        void Simulate(V position,int ticks)
+        {
+            for(int j=0;j<ticks;j++)
+            {
+                runner.Eye=position;runner.NextShot=double.PositiveInfinity;
+                radar.Advance(viewer,default,.025);
+            }
+        }
+        Simulate(originA+new V(65,0,0),335);
+        var observed=radar.Snapshot().Bomb;
+        Require(observed.State==ChargeState.Carried&&observed.Sightings.Length==1&&observed.Sightings[0].Visible&&observed.Progress==0,"Radar contact and private timer");
+        Simulate(BombSite.Area(1).Center,9);
+        var ghost=radar.Snapshot().Bomb;
+        Require(ghost.State==ChargeState.LastSeen&&ghost.Marker==observed.Marker&&ghost.Sightings.Length==1&&
+            !ghost.Sightings[0].Visible&&ghost.Sightings[0].Position==observed.Sightings[0].Position&&observed.Sightings[0].Visible,"Stale data has no new coordinates");
+        Simulate(runner.Home,170);
+        Require(radar.Snapshot().Bomb is {State:ChargeState.Unknown,Marker:null,Sightings.Length:0},"Contact expiry");
+        Console.WriteLine("Foundry radar, private timer, opening credits, immutable contact and expiry passed.");
+    }
     var guardPlayer=new Player(map);
     var guards=new Combat(map,true);
     guards.RestartRound(guardPlayer);guards.SetBotCount(7,guardPlayer);

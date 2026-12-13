@@ -5,7 +5,7 @@ public sealed partial class Combat
     private void PayBot(Bot bot,int credits)
     {
         if(bot==seat||bot.Taken)return;
-        if(Demolition){bot.Wallet+=credits;return;}
+        if(Demolition){Credit(bot,credits,"устранение");return;}
         bot.Wallet+=credits>=280?35:credits>=200?50:8;
         int price=100*(1+bot.Rank);
         if(bot.Rank>=3||bot.Wallet<price)return;

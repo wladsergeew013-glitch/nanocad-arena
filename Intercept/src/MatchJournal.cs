@@ -17,7 +17,10 @@ internal sealed class MatchJournal : IDisposable
     internal bool Failed=>failed;
     internal MatchJournal(string folder,string host,ArenaDefinition arena)
     {
-        writer=Task.Run(()=>Write(folder,host,arena));
+        // This writer blocks between samples for the whole match. Do not
+        // compete with rendering or other jobs on the shared thread pool.
+        writer=Task.Factory.StartNew(()=>Write(folder,host,arena),System.Threading.CancellationToken.None,
+            TaskCreationOptions.LongRunning,TaskScheduler.Default);
     }
     private void Write(string folder,string host,ArenaDefinition arena)
     {
@@ -39,7 +42,7 @@ internal sealed class MatchJournal : IDisposable
             foreach(var row in rows.GetConsumingEnumerable())
             {
                 output.WriteLine("<script>frames.push("+JsonSerializer.Serialize(row)+")</script>");
-                if(++count%4==0)output.Flush();
+                if(++count==1||count%4==0)output.Flush();
             }
             output.WriteLine("<script>lost="+skipped+"</script></body></html>");
         }
@@ -49,10 +52,11 @@ internal sealed class MatchJournal : IDisposable
     {
         if(!failed&&!rows.TryAdd(row))skipped++;
     }
+    internal bool WaitForWrite(int timeoutMs)=>writer.Wait(timeoutMs)&&!failed;
     public void Dispose()
     {
         rows.CompleteAdding();
-        writer.Wait(600);
+        WaitForWrite(600);
     }
 }
 public sealed partial class Combat
@@ -86,7 +90,7 @@ public sealed partial class Combat
     }
     private void JournalEvent(string text)
     {
-        if(reviewHost!=null&&reportEvents.Count<32)reportEvents.Add(text);
+        if(reviewHost!=null&&reportEvents.Count<80)reportEvents.Add(text);
     }
     private void SampleReview(bool force=false)
     {
@@ -120,7 +124,10 @@ public sealed partial class Combat
             funds=Side>0?new[]{TeamCredits,enemyCredits}:new[]{enemyCredits,TeamCredits},
             sites=Demolition?Array.Empty<int[]>():sectors.Select(s=>new[]{Q(s.Center.X),Q(s.Center.Y),s.Owner,s.Hull,s.Contested?1:0}).ToArray(),
             nodes=Demolition?Array.Empty<int[]>():grid.Select(x=>new[]{Q(x.Point.X),Q(x.Point.Y),x.Owner,x.Tier}).ToArray(),
-            objective=Demolition?BombView().Site:-1,items=drops.Count,events=reportEvents.ToArray(),result=RoundResult
+            orders=Demolition?Bots.Where(b=>b.Alive).Select(b=>new{b.Id,job=b.Duty.ToString(),site=b.AssignedSite,
+                changed=Math.Round(b.LastOrder-startReview,3),quick=b.RunningBlade,armor=b.Vest,kit=b.WeaponId}).ToArray():null,
+            intel=Demolition?new{matchSeed,alertSite,report=armed>=0?"Planted":reportState.ToString(),carrier=armed>=0?-1:carrier,placed=armed}:null,
+            objective=Demolition?armed:-1,items=drops.Count,events=reportEvents.ToArray(),result=RoundResult
         };
         journal.Push(row);reportEvents.Clear();frames=lateFrames=0;frameTotal=slowest=0;
     }

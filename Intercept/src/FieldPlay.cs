@@ -89,15 +89,15 @@ public sealed partial class Combat
             Cue(Sound.Order);return;
         }
         if(Progression&&!Attained(ModuleXP(slot-1)))return;
-        if(!Spend(Costs[slot-1]))return;
+        if(!Spend(Costs[slot-1],"модуль "+mod))return;
         upgrades[Weapon.Id]=Purchased|mod;
         Show("Модуль установлен","Module installed");
     }
-    private void Award(int amount)
+    private void Award(int amount,string reason="объект")
     {
         if(Progression)return;
         int added=amount;
-        Money+=added;change=added;changeUntil=Time+3.6;
+        Credit(null,added,reason);change=added;changeUntil=Time+3.6;
     }
     private void ResetEquipment(bool manual)
     {
@@ -106,8 +106,7 @@ public sealed partial class Combat
         {
             if(!Owns(item.Id)||item.Shape=="knife")continue;
             magazines[item.Id]=item.Magazine;
-            var pool=item.Rule.Ammo;
-            reserves[pool.Id]=Math.Max(reserves[pool.Id],Math.Min(pool.Limit,item.Magazine*2));
+            Supply(item);
         }
         arcMode=Sprinting=WeaponHidden=modulesOpen=false;shiftStart=-100;arcReady=0;
         HasOrb=true;Pulse=null;damageSource=null;damageTaken=dealt=0;
@@ -129,8 +128,8 @@ public sealed partial class Combat
         if(Demolition&&ally.Id==carrier)carrier=0;
         ally.Taken=true;
         player.Place(scene,ally.Eye,ally.Heading);
-        lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
-        Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=0;
+        lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;
+        Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=Demolition?ally.Vest:0;
         var item=Catalog.First(w=>w.Id==ally.WeaponId);
         if(!Demolition)
         {

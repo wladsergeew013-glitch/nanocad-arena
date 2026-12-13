@@ -176,7 +176,7 @@ internal static class Shop
             bool owned=!root&&game.Owned.Contains(model!.Id);
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
-            int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?650:i==9?Combat.KitPrice:0:model!.Price;
+            int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?Combat.VestPrice:i==9?Combat.KitPrice:0:model!.Price;
             bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
             int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             bool over=hover=='0'+i;

@@ -27,13 +27,13 @@ public sealed partial class Combat
             game.lastEye=center-new V(85,0,0);actor.Eye=center+new V(65,0,0);
             game.carrier=actor.Id;game.lastCharge=actor.Eye;game.Time=10;
             game.lastYaw=-Math.PI*.5;game.ReportSight();
-            Check(game.contacts==0&&game.BombView().Marker==null,"no contact behind viewer");
+            Check(!game.sightings.Any(s=>s.Visible)&&game.BombView().Marker==null,"no contact behind viewer");
             game.lastYaw=Math.PI*.5;game.Time+=.15;game.ReportSight();
-            Check(game.contacts==(1<<actor.Id)&&game.alertSite==0&&game.reportedCharge==actor.Eye,"report A");
+            Check(game.sightings.Length==1&&game.sightings[0].Visible&&game.alertSite==0&&game.reportedCharge==actor.Eye,"report A");
             game.Handle('M');save("contact",level.Render(game.Time,view.Camera,game.Snapshot()));
             var known=actor.Eye;actor.Eye=game.lastCharge=BombSite.Area(1).Center;
             game.Time+=.15;game.ReportSight();
-            Check(game.contacts==0&&game.reportedCharge==known&&game.alertSite==0,"cannot track through walls");
+            Check(!game.sightings.Any(s=>s.Visible)&&game.reportedCharge==known&&game.alertSite==0,"cannot track through walls");
             game.Time+=4;game.ReportSight();
             Check(game.reportedCharge==null&&game.alertSite==-1,"expire");
             game.armed=1;Check(game.BombView().Marker==BombSite.Area(1).Center,"planted for both teams");
