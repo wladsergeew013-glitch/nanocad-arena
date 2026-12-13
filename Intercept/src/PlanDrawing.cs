@@ -159,17 +159,11 @@ public sealed partial class PlanDrawing
             }
         }
         foreach (var actor in game.Actors)
-            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&actor.Veil<.6&&game.Seen(actor.Eye)))
+            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||(game.Bomb.Enabled?(game.Bomb.Contacts&(1<<actor.Id))!=0:actor.Veil<.6&&game.Seen(actor.Eye))))
             {
                 var point=Map(actor.Eye);
                 MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
             }
-        if(game.Bomb.Marker is {} charge)
-        {
-            var c=Map(charge);
-            MapIcons.Signal(output,c,10,0xFFD05E,game.Time);
-            Square(output,c+new V(0,8,0),4,0xFFD05E);
-        }
         V position=Map(game.PlayerEye);
         if(!game.Bomb.Enabled)
         {
@@ -193,6 +187,7 @@ public sealed partial class PlanDrawing
             return;
         }
         output.Add(new(new[] { position+forward*11,position-forward*6+right*6,position-forward*6-right*6 },0xFFFFFF));
+        if(game.Bomb.Marker is {} charge)MapIcons.Charge(output,Map(charge),game.Bomb.Site>=0,game.Time,1);
     }
 
     public void AddTo(List<ScreenPolygon> output, List<ScreenLabel> text, List<ScreenStroke> lines, UiLanguage language = UiLanguage.Russian)

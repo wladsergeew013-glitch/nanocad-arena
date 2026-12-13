@@ -37,7 +37,8 @@ Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No run
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 CheckDemolition();
 CheckFolds();
-OperationChecks.Run(scene);
+// Operations build live towers. Keep the static portal audit independent of that match.
+OperationChecks.Run(Scene.Load(ArenaDefinition.Port));
 var ridge=new V(384,-192,64.03);
 var crest=scene.GroundNear(ridge with{Z=199});
 Require(crest.Z>168&&!scene.CanOccupy(ridge)&&scene.CanOccupy(crest),"Raised ridge has a matching collision hull");

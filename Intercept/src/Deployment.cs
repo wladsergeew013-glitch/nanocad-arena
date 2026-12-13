@@ -167,7 +167,7 @@ public sealed partial class Combat
     {
         deployRequested=false;
         if(landingPlayer)return;
-        if(Time-deadAt<10){Show("Дождитесь готовности","Deployment not ready");return;}
+        if(Time-deadAt<playerWave){Show("Дождитесь готовности","Deployment not ready");return;}
         if(deployIndex==5&&Side>0)
         {
             Deploy(false,DropMark,true);

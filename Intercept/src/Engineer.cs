@@ -41,7 +41,9 @@ public sealed partial class Combat
         }
         foreach(var s in sectors)
         {
-            Offer(new(Purchase.Flag,s.Id,s.Center),800,15,0);
+            V offset=(bot.Eye-s.Center) with{Z=0};
+            var edge=s.Center+(offset.Length>1?offset.Unit:new V(1,0,0))*112;
+            Offer(new(Purchase.Flag,s.Id,edge),800,15,0);
             Offer(new(Purchase.Cover,s.Id,s.Center),250,5,320);
         }
         Offer(new(Purchase.Tower,0,Strongholds.Approach(bot.IsCt)),800,10,470);
@@ -78,7 +80,7 @@ public sealed partial class Combat
             if(work.Kind==Purchase.Tower)BuildDefense(local);
             else if(work.Kind==Purchase.Grid){cursor=grid[n].Point;BuildGrid(local,true);}
             else if(work.Kind==Purchase.Cover){cursor=sectors[n].Center;BuildShelter(1,local);}
-            else if(Pay(b,Purchase.Flag,800,15,item:n))sectors[n]=sectors[n] with{Hull=320};
+            else if(FoundationClear(n)&&Pay(b,Purchase.Flag,800,15,item:n))TowerState(n,true);
         }
         finally
         {

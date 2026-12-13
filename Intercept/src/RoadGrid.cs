@@ -68,7 +68,7 @@ internal sealed class RoadGrid
 
     // Only the simulation thread searches this grid. The renderer gets an
     // immutable copy of the active part of the resulting path.
-    internal List<V> Path(V from,V goal,int type,ShelterWall[] walls,V? detour=null,double radius=0)
+    internal List<V> Path(V from,V goal,int type,ShelterWall[] walls,V? detour=null,double radius=0,int towers=0)
     {
         if(type==4)type=2; // The two heavy chassis have the same clearance.
         int mask=1<<(type-1),narrow=type==1?8:type==2?16:0;
@@ -80,6 +80,9 @@ internal sealed class RoadGrid
             Block(w.Low,w.High,type==1?87:119,1);
             Block(w.Low,w.High,type==1?60:66);
         }
+        if(type!=3)
+        for(int i=0;towers!=0;i++,towers>>=1)
+            if((towers&1)!=0){var c=Sector.Location(i);Block(c,c,type==1?148:178);}
         if(detour is {} at)Block(at,at,radius);
         int best=-1;
         double nearest=double.PositiveInfinity;

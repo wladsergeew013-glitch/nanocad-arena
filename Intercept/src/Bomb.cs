@@ -3,6 +3,7 @@ namespace CadDustLab;
 public readonly record struct BombSite(bool Enabled,int Site,int Nearby,double Progress,bool Defusing)
 {
     public int Carrier {get;init;}=-1;
+    public int Contacts {get;init;}=0;
     public V? Marker {get;init;}=default;
     public int Limit {get;init;}=7;
     public static TerminalState Area(int index)=>new(index,0,0,Occupancy.Empty);
@@ -50,6 +51,8 @@ public sealed partial class Combat
     }
     private void ResetBomb()
     {
+        contacts=0;sweepAt=0;alertSite=-1;reportedCharge=null;alertUntil=0;
+        foreach(var b in Bots)b.RunningBlade=false;
         armed=workingSite=operatorId=carrier=-1;progress=0;looseCharge=null;
         if(!Demolition)return;
         var attackers=Bots.Where(b=>!b.IsCt).ToArray();
@@ -59,29 +62,35 @@ public sealed partial class Combat
     private BombSite BombView()=>new(Demolition,armed,BombSite.At(lastEye),progress,armed>=0)
     {
         Carrier=Side>0&&armed<0?carrier:-1,Limit=RoundLimit,
-        Marker=Demolition&&Side>0&&armed<0?(looseCharge??(carrier==0?lastEye:Bots.FirstOrDefault(b=>b.Id==carrier)?.Eye)):null
+        Contacts=contacts,
+        Marker=!Demolition?null:armed>=0?BombSite.Area(armed).Center:Side>0?
+            looseCharge??(carrier==0?lastEye:Bots.FirstOrDefault(b=>b.Id==carrier)?.Eye):reportedCharge
     };
     private V BombGoal(Bot bot)
     {
-        if(!bot.IsCt&&looseCharge is {} spot)return spot;
-        int site=armed>=0?armed:(RoundNumber-1)%2;
-        if(armed<0&&bot.IsCt)
+        int order=0;
+        foreach(var ally in Bots){if(ally==bot)break;if(ally.IsCt==bot.IsCt&&ally.Alive)order++;}
+        if(!bot.IsCt&&looseCharge is {} spot&&order<2)return spot;
+        if(armed>=0)
         {
-            // Deploy alternately by team ordinal, independent of global bot IDs.
-            int order=0;
-            foreach(var ally in Bots)
-            {
-                if(ally==bot)break;
-                if(ally.IsCt)order++;
-            }
-            site=(order+RoundNumber-1)%2;
+            if(bot.IsCt&&order<2)return BombSite.Area(armed).Station(order+1);
+            return DefendSite(armed,order+2);
         }
-        return BombSite.Area(site).Station(bot.Id);
+        if(bot.IsCt)
+        {
+            int watch=(order+RoundNumber-1)%2;
+            if(alertSite>=0&&Time<alertUntil)watch=alertSite;
+            return DefendSite(watch,order);
+        }
+        int site=(RoundNumber-1)%2;
+        if(bot.Id==carrier)return BombSite.Area(site).Station(bot.Id);
+        if(order%4==2&&Time-freezeEnds<14)site=1-site;
+        return DefendSite(site,order+2);
     }
 
     private void UpdateBomb(Player player,double dt,bool use,int west,int east)
     {
-        TrackCharge(player);
+        TrackCharge(player);ReportSight();
         bool defusing=armed>=0;
         if(east==0||(!defusing&&west==0)||Time>=roundEnds)
         {

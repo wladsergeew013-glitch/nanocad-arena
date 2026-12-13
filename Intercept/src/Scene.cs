@@ -272,6 +272,7 @@ public sealed partial class Scene
     public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)
     {
         if(limitArea&&(eye.X<minimum.X||eye.X>maximum.X||eye.Y<minimum.Y||eye.Y>maximum.Y))return false;
+        if(TowerMask!=0&&InTower(eye,duck))return false;
         foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return false;
         // Original GoldSrc standing-player hull: 32x32x72, eye 28 above origin.
         var center=eye-new V(0,0,duck?12:28);
@@ -647,7 +648,7 @@ public sealed partial class Scene
         }
         foreach(var actor in combat.Actors)
         {
-            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
+            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT)&&(actor.Fall!=0||(combat.Bomb.Contacts&(1<<actor.Id))==0):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
             var p=P(actor.Eye);bool alive=actor.Fall==0;
             if(alive)
             {
@@ -672,6 +673,7 @@ public sealed partial class Scene
             }
             else {DraftGeometry.AddLine(shapes,p-new V(3,3,0),p+new V(3,3,0),0x777777,1);DraftGeometry.AddLine(shapes,p-new V(-3,3,0),p+new V(-3,3,0),0x777777,1);}
         }
+        if(annotated&&combat.Bomb.Marker is {} marker)MapIcons.Charge(shapes,P(marker),combat.Bomb.Site>=0,combat.Time,1.35);
         if(annotated)labels.Add(new(new(-750,352,90),Arena.Title(combat.Language)+combat.Language.Pick(" / ПЛАН"," / SPECTATING"),24*annotationScale,DraftGeometry.White));
         GameDrawing.Draw(shapes,combat,labels,strokes,Arena);
         return new(shapes,new(),faces.Count,0){Labels=labels,Strokes=strokes};

@@ -108,7 +108,8 @@ public sealed partial class Combat
     }
     private void RouteAround(Base b,V? obstacle=null,double radius=0)
     {
-        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius);
+        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius,scene.TowerMask);
+        b.TowerLayout=scene.TowerMask;
         b.Waypoint=0;b.Walls=scene.Shelters;b.RerouteAt=Time+.85;
         b.Stalled=b.Route.Count==0;
         b.Retry=b.Stalled?Time+1.6:0;
@@ -119,7 +120,7 @@ public sealed partial class Combat
     private void FollowRoute(Base b,double dt)
     {
         b.Encounter=false;
-        if(b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
+        if(b.TowerLayout!=scene.TowerMask||b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
         {
             if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;
             RouteAround(b);
@@ -174,6 +175,21 @@ public sealed partial class Combat
         var turned=Ride(b.Unit,b.Position,course);
         if(!VehicleSpace(b.Unit,turned,course))
         {
+            // A corner can leave the chassis clear but without room for the
+            // next few degrees of rotation. Ease toward the lane at the current
+            // angle, checking the same footprint and traffic as normal travel.
+            if(!air&&b.YieldSince>=0&&Time-b.YieldSince>=.24)
+            {
+                double stepOut=Math.Min(Math.Min(5,dt*56),gap);
+                for(int attempt=0;attempt<3;attempt++)
+                {
+                    var dir=attempt switch{0=>flat.Unit,1=>Heading(b.Course)*-1,_=>Heading(b.Course)};
+                    var nudge=Ride(b.Unit,b.Position+dir*stepOut,b.Course);
+                    if(!VehicleSpace(b.Unit,nudge,b.Course)||TrafficAhead(b,nudge,out _,out _))continue;
+                    if(attempt>0&&!VehicleSpace(b.Unit,Ride(b.Unit,nudge,course),course))continue;
+                    b.Travel+=Across(b.Position,nudge);b.Position=nudge;return;
+                }
+            }
             WaitForLane(b,b.Position+flat.Unit*118,60);
             return;
         }

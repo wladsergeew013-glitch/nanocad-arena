@@ -48,26 +48,23 @@ public sealed partial class PlanDrawing
         Tag(1536,3100,L("СКЛАД    0","DEPOT    0"),ice);
         foreach(int x in new[]{-144,2832})Marker(At(new V(x,-366,0)),new V(0,-1,0),white,13);
         foreach(var bot in g.Actors)
-            if(bot.IsCt==ct&&bot.Fall<=0)
-                Marker(At(bot.Eye),new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0),blue,8);
-        if(bomb.Marker is {} charge&&!ct)
-        {
-            var at=At(charge);
-            Square(art,at,14,0xFFDA55);Square(art,at,11,0x402915);
-        }
+            if((bot.IsCt==ct||(bomb.Contacts&(1<<bot.Id))!=0)&&bot.Fall<=0)
+                Marker(At(bot.Eye),new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0),bot.IsCt==ct?blue:0xFF6950,9);
         if(!g.Dead)
         {
             var pos=At(g.PlayerEye);
             var heading=new V(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
             Marker(pos,heading,0x08131F,17);Marker(pos,heading,white,13);
         }
+        if(bomb.Marker is {} charge)MapIcons.Charge(art,At(charge),bomb.Site>=0,g.Time,1.28);
         Box(360,-375,386,728,0x112234);
         Box(360,346,386,7,blue);
         T(388,293,L("ЗАДАЧА","OBJECTIVE"),18,blue);
         T(388,244,bomb.Site>=0?(ct?L("Обезвредить","Defuse"):L("Удержать","Hold"))+" "+BombSite.Key(bomb.Site):
             ct?L("Защитить A и B","Defend A and B"):L("Заложить на A или B","Plant at A or B"),24);
-        T(388,199,ct?L("Разделите отряд","Split the squad"):
-            bomb.Site>=0?L("Бомба активна","Bomb planted"):bomb.Carrier==0?L("Бомба у вас","You carry the bomb"):
+        T(388,199,bomb.Site>=0?L("Осталось ","Time left ")+((int)Math.Ceiling(g.Remaining)).ToString()+L(" с"," s"):
+            ct?(bomb.Marker.HasValue?L("Бомба замечена","Charge spotted"):L("Разделите отряд","Split the squad")):
+            bomb.Carrier==0?L("Бомба у вас","You carry the bomb"):
             bomb.Carrier<0?L("Бомба на земле","Dropped bomb"):L("Носитель   Т ","Carrier   T ")+bomb.Carrier.ToString("00"),17,faint);
         Box(388,161,330,2,0x2F4558);
         T(388,102,L("A    ГОРЯЧИЙ ЦЕХ","A    CASTING HALL"),21,amber);
@@ -79,7 +76,8 @@ public sealed partial class PlanDrawing
         Box(388,-182,330,2,0x2F4558);
         Marker(new V(398,-224,0),new V(0,1,0),white,10);T(429,-232,L("Вы","You"),18);
         Marker(new V(398,-269,0),new V(0,1,0),blue,9);T(429,-277,L("Союзники","Allies"),18);
-        if(!ct&&bomb.Site<0){Square(art,new V(398,-312,0),9,0xFFDA55);T(429,-321,L("Бомба","Bomb"),18);}
+        Marker(new V(398,-313,0),new V(0,1,0),0xFF6950,9);T(429,-321,L("Враг","Enemy"),18);
+        MapIcons.Charge(art,new V(557,-321,0),bomb.Site>=0,g.Time,.93);T(599,-321,L("Бомба","Bomb"),18);
         return new(art,g.PlayerEye,0,0){Labels=text,Strokes=new()};
     }
 }

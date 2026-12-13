@@ -16,9 +16,9 @@ internal sealed partial class GameWindow
         radioTime=state.Time-adviser.Started;
         mapRadio=state.Field.Open&&!state.Field.Garage;
         showRadio=!state.Front.Flight.HasValue&&state.Menu<0&&!state.Score&&!state.Field.Garage&&adviser.Current!=null;
-        bool audible=state.SoundOn&&radioMode==2&&adviser.Current!=null;
+        bool audible=state.SoundOn&&state.Levels.Radio>0&&radioMode==2&&adviser.Current!=null;
         if(!audible&&wasAudible)radio.Silence();
-        if(line!=null&&audible&&!verifying)radio.Say(line.Line,adviser.East,state.Language);
+        if(line!=null&&audible&&!verifying)radio.Say(line.Line,adviser.East,state.Language,state.Levels.Gain(4));
         wasAudible=audible;
     }
 

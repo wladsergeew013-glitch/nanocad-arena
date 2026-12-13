@@ -108,11 +108,13 @@ public sealed partial class GameAudio
         private readonly short[] data;
         private readonly float left,right,filter;
         private readonly int lagL,lagR;
+        internal readonly Sound Kind;
+        internal float Gain;
         private float loL,loR;
         private int index;
         internal Channel(Voice voice,short[] pcm)
         {
-            data=pcm;
+            data=pcm;Kind=voice.Kind;
             float pan=Math.Clamp(voice.Pan,-1,1);
             left=voice.Gain*MathF.Sqrt(1-Math.Max(0,pan));
             right=voice.Gain*MathF.Sqrt(1+Math.Min(0,pan));
@@ -124,12 +126,13 @@ public sealed partial class GameAudio
             var a=index-lagL;var b=index-lagR;
             loL+=filter*((uint)a<data.Length?data[a]-loL:-loL);
             loR+=filter*((uint)b<data.Length?data[b]-loR:-loR);
-            l+=loL*left;r+=loR*right;
+            l+=loL*left*Gain;r+=loR*right*Gain;
             return ++index<data.Length+Math.Max(lagL,lagR);
         }
     }
-    private static void RenderBlock(List<Channel> voices,short[] output,bool stereo)
+    private static void RenderBlock(List<Channel> voices,short[] output,bool stereo,MixLevels? levels=null)
     {
+        foreach(var c in voices)c.Gain=(levels??MixLevels.Default).Gain(c.Kind);
         for(int j=0;j<output.Length;)
         {
             float l=0,r=0;

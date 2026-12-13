@@ -7,6 +7,18 @@ internal static class MapIcons
     private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
     private static readonly V[] Circle=Enumerable.Range(0,12)
         .Select(i=>new V(Math.Cos(Math.PI*i/6),Math.Sin(Math.PI*i/6),0)).ToArray();
+    internal static void Charge(List<ScreenPolygon> list,V spot,bool live,double time,double scale)
+    {
+        int light=live?0xFF7051:Gold;
+        V p=spot+new V(16*scale,9*scale,0);
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,p.X+x*scale,p.Y+y*scale,w*scale,h*scale,c);
+        DraftGeometry.AddLine(list,spot,p,light,2*scale);
+        if(live)Signal(list,p,12*scale,light,time);
+        Disc(list,p,11*scale,Ink);Disc(list,p,8*scale,light);Disc(list,p,5*scale,Ink);
+        R(-4,7,8,4,light);R(-1,11,3,4,light);R(1,13,6,2,light);
+        R(6,12,4,4,live&&Math.Sin(time*14)<0?light:White);
+        R(-1,-1,2,5,White);R(-1,-1,4,2,White);
+    }
     private static void Disc(List<ScreenPolygon> list,V p,double r,int color)
     {
         var rim=new V[Circle.Length];

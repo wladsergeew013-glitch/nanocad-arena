@@ -2,7 +2,14 @@ namespace CadDustLab;
 
 internal static class Tech
 {
-    internal const int Count=18;
+    internal const int Count=21;
+    internal static double ReloadScale(int mask)=>Has(mask,20)?.75:Has(mask,19)?.85:1;
+    internal static string RosterSize(int bots,bool rounds)
+    {
+        int small=(bots+1)/2,big=bots+1-small;
+        var start=small==big?small.ToString():small+"/"+big;
+        return rounds||bots<3?small+" × "+big:start+" → "+(small==big?(small+2).ToString():(small+2)+"/"+(big+2));
+    }
     internal static string Topic(int index,bool east,UiLanguage lang)
     {
         string L(string ru,string en)=>lang.Pick(ru,en);
@@ -14,7 +21,9 @@ internal static class Tech
             9=>L("Дозор","Sentry"),10=>L("Воздушный щит","Air shield"),11=>L("Перехват","Interception"),
             12=>L("Инвертор","Inverter"),13=>L("Институт","Institute"),14=>L("Энергосеть","Grid"),
             15=>east?L("Наниты","Nanites"):L("Медпункт","First aid"),16=>L("Рембригада","Service team"),
-            17=>L("Реконструкция","Restoration"),_=>"?"
+            17=>L("Реконструкция","Restoration"),
+            18=>L("Резерв","Reserves"),19=>L("Синхронизация","Sync"),
+            20=>L("Автоматика","Automation"),_=>"?"
         };
     }
     internal static int Price(int index)=>(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
@@ -36,11 +45,11 @@ public sealed partial class Combat
         if(!Pay(b,Purchase.Study,0,research:cost,item:index))return;
         b.Mask|=1<<index;
         if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}
-        if(index is 3 or 4 or 5)Recruit(local);
+        if(index is 3 or 18)Recruit(local);
         if(index==6)b.Power+=30;
         if(local){Cue(Sound.Buy);Note("Исследование завершено","Research complete");}
     }
-    private static readonly int[] Development={3,6,0,7,4,1,8,5,2,9,10,12,15,13,16,11,14,17};
+    private static readonly int[] Development={3,6,0,7,18,4,1,8,19,5,2,9,10,12,15,13,20,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
         string id=b.Template switch{

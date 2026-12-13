@@ -124,11 +124,11 @@ internal sealed partial class ModelMenu
         }
 
         string Yes(bool on)=>on?L("Вкл","On"):L("Выкл","Off");
-        string[] fields={L("Сложность","Difficulty"),L("Боты","Bots"),L("Чувствительность","Sensitivity"),
-            L("Звук","Sound"),L("Язык","Language"),L("Графика","Graphics"),L("Счётчик FPS","FPS counter")};
+        string[] fields={L("Сложность","Difficulty"),Draft.Map.Demolition||p.BotCount<3?L("Составы","Teams"):L("Старт / предел","Start / cap"),L("Чувствительность","Sensitivity"),
+            L("Громкость","Volume"),L("Язык","Language"),L("Графика","Graphics"),L("Счётчик FPS","FPS counter")};
         var skill=Combat.BotSkills[p.Difficulty];
-        string[] values={L(skill.Name,skill.EnglishName),p.BotCount.ToString(),p.MouseSensitivity.ToString(),
-            Yes(Draft.Sound),L("Русский","English"),Draft.Detail?L("Контуры","Detail"):L("Заливка","Fast"),Yes(Draft.Fps)};
+        string[] values={L(skill.Name,skill.EnglishName),Tech.RosterSize(p.BotCount,Draft.Map.Demolition).Replace("→",">").Replace("×","x"),p.MouseSensitivity.ToString(),
+            (Draft.Sound?Draft.Levels.Master:0)+"%",L("Русский","English"),Draft.Detail?L("Контуры","Detail"):L("Заливка","Fast"),Yes(Draft.Fps)};
         for(int i=0;i<fields.Length;i++)
         {
             var r=Cards[i+5];

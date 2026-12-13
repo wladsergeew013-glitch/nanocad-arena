@@ -807,7 +807,7 @@ internal static partial class WorldArt
                 V roadNormal=default;
                 if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0?g.Time:0,b.Module,Strongholds.Scale(b.Unit),roadNormal))yield return p;
+                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0||index==-2&&g.Drive.Active?g.Time:0,b.Module,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand))yield return p;
             }
         }
         if(g.Pulse is {} orb)

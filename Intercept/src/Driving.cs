@@ -211,7 +211,12 @@ public sealed partial class Combat
             Cue(air?Sound.Turbine:Side<0?Sound.Hover:Sound.Motor);
         }
         SyncCamera();
-        if(input.Fire&&home.Module!=3&&Time>=home.NextAttack)CabinPulse();
+        if(home.Module!=3)
+        {
+            home.Look=UnitCenter(home)+Heading(Math.PI/2-chase.Yaw)*(1100*Math.Cos(chase.Pitch))+new V(0,0,1100*Math.Sin(chase.Pitch));
+            home.LookUntil=Time+.2;TurnHead(home,dt);
+            if(input.Fire&&Time>=home.NextAttack&&Aligned(home,home.Look))CabinPulse();
+        }
     }
     private bool ClearHull(V center,double course)=>
         VehicleSpace(home.Unit,center,course)&&!TrafficAhead(home,center,out _,out _);

@@ -15,13 +15,22 @@ public sealed partial class Combat
     private void Recruit(bool local)
     {
         // Keep solo practice and the explicit ceiling intact. Never rebalance a live match.
-        if(Demolition||BotCount<3||Bots.Count>=MaxBots)return;
+        if(!Progression||BotCount<3||Bots.Count>=BotCount+4)return;
         bool east=local?Side<0:Side>0;
         var spawns=east?scene.CounterSpawns:scene.TerroristSpawns;
         int n=Bots.Count(x=>x.IsCt==east);
-        if(n>=spawns.Length-(local?1:0))return;
-        if(local&&n>=4)n++;
-        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=scene.GroundNear(spawns[n]),Heading=east?-Math.PI/2:Math.PI/2};
+        // The extra slots are reinforcement exits, not part of the opening formation.
+        int slot=local&&n>=4?n+1:n;
+        V spawn=scene.GroundNear(spawns[slot%spawns.Length]);
+        if(slot>=spawns.Length||Bots.Any(x=>x.Alive&&Across(x.Eye,spawn)<38))
+        {
+            foreach(var origin in spawns)
+            {
+                if(FreeExit(origin) is not {} free||Bots.Any(x=>Across(x.Home,free)<38))continue;
+                spawn=free;break;
+            }
+        }
+        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=spawn,Heading=east?-Math.PI/2:Math.PI/2};
         Bots.Add(bot);ReturnBot(bot,bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
     }
@@ -49,7 +58,7 @@ public sealed partial class Combat
         vehicle.Returning=false;vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
-            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
+            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.WaveDelay=Wave(pilot.IsCt?-1:1);pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;

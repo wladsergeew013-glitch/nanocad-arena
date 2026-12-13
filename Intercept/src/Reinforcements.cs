@@ -22,14 +22,14 @@ public sealed partial class Combat
         }
     }
     private V? factory;
-    private double aid;
+    private double aid,playerWave=10;
     private int factoryHull,patient,rescuer;
     private const int FactoryCost=1000;
     private Reinforcements SupportView()
     {
         if(Demolition)return default;
         DropPod? pod=pods.Count>0?pods[0]:null;
-        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,10-Time+deadAt):0);
+        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,playerWave-Time+deadAt):0);
     }
     private void ResetSupport()
     {
@@ -75,9 +75,10 @@ public sealed partial class Combat
     }
     private V? FreeExit(V origin,bool forPod=false)
     {
+        double radius=scene.InTower(origin)?112:49;
         for(int i=0;i<8;i++)
         {
-            var d=new V(49*Math.Cos(i*Math.PI/4),49*Math.Sin(i*Math.PI/4),0);
+            var d=new V(radius*Math.Cos(i*Math.PI/4),radius*Math.Sin(i*Math.PI/4),0);
             if(!scene.TryWalk(origin,d,out var p,40)||scene.Trace(origin,p)<.999||
                (!Dead&&(lastEye-p).Length<38))continue;
             bool free=true;

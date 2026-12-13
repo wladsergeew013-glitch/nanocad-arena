@@ -20,7 +20,7 @@ public sealed partial class Combat
     private void CabinPulse()
     {
         bool heavy=home.Module==2,echo=home.Module==1;
-        var origin=UnitCenter(home)+new V(0,0,home.Unit==3?24:37);
+        var origin=Emit(home,Side<0);
         var dir=new V(Math.Sin(chase.Yaw)*Math.Cos(chase.Pitch),
             Math.Cos(chase.Yaw)*Math.Cos(chase.Pitch),Math.Sin(chase.Pitch));
         V eye=chase.Eye,end=eye+dir*1640;

@@ -124,7 +124,7 @@ internal static class FieldChecks
         Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&!g.Snapshot().Field.Rally.HasValue,"No rally for an empty squad");
         Keys('X','R','1',13);Assert(g.Dead,"Cannot confirm a contested point");
         Park(far,3);Keys('1',13);
-        Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<100,"Safe sector deployment and teleport");
+        Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<Sector.Radius&&scene.CanOccupy(p.Eye)&&!scene.CanOccupy(center),"Teleport inside the sector and outside its solid tower");
         Keys('C','4','C');
         g.HurtPlayer(500,p);Park(far,410);
         var destination=g.Snapshot().Field.Cursor;

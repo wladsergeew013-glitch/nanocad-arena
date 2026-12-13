@@ -29,7 +29,7 @@ internal sealed partial class GameWindow
             case 3:PickMatch(game.Demolition);plan=plan with{Map=scene.Arena};return;
             case 5:game.SetSensitivity(game.MouseSensitivity+dir);break;
             case 6:game.SetDifficulty((game.Difficulty+dir+Combat.BotSkills.Length)%Combat.BotSkills.Length);break;
-            case 7:game.EnableSound(!game.SoundOn);break;
+            case 7:OpenVolume();return;
             case 8:radioMode=(radioMode+dir+3)%3;break;
             case 9:scene.DetailedLinework=!scene.DetailedLinework;break;
             case 10:showFps=!showFps;break;
@@ -110,8 +110,8 @@ internal sealed partial class GameWindow
             if(pauseTab==1)
             {
                 string On(bool on)=>on?"Вкл":"Выкл";
-                string[] titles={"Чувствительность","Сложность","Звук","Адъютант","Графика","Счётчик FPS","Во весь экран","Размер интерфейса","Смена стороны"};
-                string[] values={game.MouseSensitivity.ToString(),Combat.BotSkills[game.Difficulty].Name,On(game.SoundOn),
+                string[] titles={"Чувствительность","Сложность","Громкость","Адъютант","Графика","Счётчик FPS","Во весь экран","Размер интерфейса","Смена стороны"};
+                string[] values={game.MouseSensitivity.ToString(),Combat.BotSkills[game.Difficulty].Name,game.SoundOn?game.Levels.Master+"%":"Выкл",
                     radioMode==0?"Выкл":radioMode==1||!game.SoundOn?"Текст":"Голос + текст",
                     scene.DetailedLinework?"Контуры":"Заливка",On(showFps),On(full),game.InterfaceSize+" / 4",team};
                 for(int n=0;n<titles.Length;n++)
@@ -119,6 +119,7 @@ internal sealed partial class GameWindow
                     var a=PauseRect(n+5);
                     R(a,pauseHover==n+5?0x254556:0x132A3C);
                     T(a.X+20,a.Y+28,titles[n],23,dim);
+                    if(n==2){T(1172,a.Y+28,"Настроить",21,mint,true);T(1400,a.Y+28,values[n],23,white,true,false,true);continue;}
                     T(1192,a.Y+27,"‹",32,mint,true,false,true);T(1315,a.Y+28,values[n],23,white,true,false,true);
                     T(1440,a.Y+27,"›",32,mint,true,false,true);
                 }

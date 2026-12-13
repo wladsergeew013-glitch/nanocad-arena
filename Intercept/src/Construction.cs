@@ -100,6 +100,7 @@ public sealed partial class Combat
         sectors[i]=s with{Hull=hp,Rebuild=hp==0?Time+20:0};
         if(hp==0)
         {
+            TowerState(i,false);
             Rubble(s.Center-new V(0,0,64),14+i);
             foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
             Cue(Sound.Pulse);
@@ -136,6 +137,8 @@ public sealed partial class Combat
             if(s.Hull>0)return;
             if(s.Contested||s.Rebuild>Time){hold=0;hint=s.Contested?Language.Pick("ТОЧКА ОСПАРИВАЕТСЯ","CONTESTED"):
                 Language.Pick("ВОССТАНОВЛЕНИЕ ","REBUILD ")+Math.Ceiling(s.Rebuild-Time);return;}
+            if(!FoundationClear(sector))
+            {hold=0;hint=Language.Pick("ОСВОБОДИТЕ ОСНОВАНИЕ БАШНИ","CLEAR THE TOWER PAD");return;}
             bool can=TeamCredits>=800&&home.Power>=15;
             hint=Language.Pick("E   УДЕРЖАТЬ   /   БАШНЯ ","HOLD E   /   TOWER ")+s.Name+
                 Language.Pick("   800 ВЛ   15 Э","   800 INF   15 E")+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
@@ -144,7 +147,7 @@ public sealed partial class Combat
             {
                 if(!Pay(home,Purchase.Flag,800,15,item:sector))return;
                 hold=0;
-                sectors[sector]=s with{Hull=320};Cue(Sound.Order);hint="";
+                TowerState(sector,true);Cue(Sound.Order);hint="";
             }
             return;
         }

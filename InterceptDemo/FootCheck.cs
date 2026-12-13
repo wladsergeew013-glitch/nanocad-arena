@@ -60,6 +60,29 @@ public sealed partial class Combat
 
 public sealed partial class GameAudio
 {
+    internal static void CheckMix(string folder)
+    {
+        static void Check(bool ok,string n){if(!ok)throw new InvalidOperationException("Volume "+n);}
+        static double Peak(Sound kind,MixLevels mix)
+        {
+            var a=new short[2048];
+            RenderBlock(new List<Channel>{new(new Voice(kind),Clip(kind))},a,true,mix);
+            return a.Max(s=>Math.Abs((int)s));
+        }
+        var a=MixLevels.Default;
+        var b=new MixLevels(50,60,40,20,10);
+        foreach(var pair in new[]{(Sound.BootA,.30),(Sound.Sidearm,.20),(Sound.Furnace,.10)})
+        {
+            var raw=Peak(pair.Item1,a);
+            Check(raw>0&&Math.Abs(Peak(pair.Item1,b)/raw-pair.Item2)<.01&&Peak(pair.Item1,b.Toggle())==0,pair.Item1.ToString());
+        }
+        string path=Path.Combine(folder,"volume.json");
+        Check(b.Save(path)&&MixLevels.Read(path)==b&&b.Toggle().Toggle()==b,"roundtrip");
+        var speech=RadioVoice.Synthesize("Закладка на точке A.",false,UiLanguage.Russian,b.Gain(4));
+        var mute=RadioVoice.Synthesize("Закладка на точке A.",false,UiLanguage.Russian,0);
+        Check(speech.Wave.Skip(44).Any(x=>x!=0)&&!mute.Wave.Skip(44).Any(x=>x!=0)&&speech.Levels.SequenceEqual(mute.Levels),"Radio PCM");
+        File.WriteAllText(Path.Combine(folder,"mix.txt"),"Master 50%, footsteps 30%, effects 20%, ambience 10%, voice channel and save/load OK.");
+    }
     internal static void PreviewSteps(string folder,List<Voice> demo)
     {
         var channels=new List<Channel>();

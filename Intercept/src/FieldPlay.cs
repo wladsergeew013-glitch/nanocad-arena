@@ -63,13 +63,13 @@ public sealed partial class Combat
     }
     public bool Sprinting {get;private set;}
     public bool WeaponHidden {get;private set;}
-    public bool SoundOn {get;private set;}=true;
+    public bool SoundOn {get=>Levels.Audible;private set{if(value!=Levels.Audible)SetLevels(Levels.Toggle());}}
     internal void EnableSound(bool on)=>SoundOn=on;
     public bool HasOrb {get;private set;}=true;
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife";
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
-    public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1);
+    public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1)*(Progression?Tech.ReloadScale(home.Mask):1);
     public event Action<Sound>? Played;
     private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
     public static readonly int[] Costs={750,650,450,900,800,1100};

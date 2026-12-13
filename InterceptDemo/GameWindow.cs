@@ -27,9 +27,10 @@ internal sealed partial class GameWindow : Form
     public GameWindow(bool verify)
     {
         verifying = verify;
+        shotNotice.Tick+=(_,_)=>{shotNotice.Stop();shotMessage=null;Invalidate();};
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
-        if(!verify){game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
+        if(!verify){game.SetLevels(MixLevels.Read());audio.Levels=game.Levels;game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -55,7 +56,12 @@ internal sealed partial class GameWindow : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
+        DrawScene(e);PaintShotMessage(e.Graphics);
+    }
+    private void DrawScene(PaintEventArgs e)
+    {
         if(timing)painted++;
+        if(volumeEdit!=null){if(briefing)DrawBriefing(e.Graphics);else DrawPause(e.Graphics);DrawVolume(e.Graphics);return;}
         if(briefing&&!playing){DrawBriefing(e.Graphics);return;}
         if(!playing&&!timing){DrawPause(e.Graphics);return;}
         if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
@@ -177,6 +183,8 @@ internal sealed partial class GameWindow : Form
     {
         if (e.Alt) { base.OnKeyDown(e); return; }
         e.SuppressKeyPress = true;
+        if(e.KeyCode is Keys.PrintScreen or Keys.F12){if(down.Add(e.KeyCode))TakeShot();return;}
+        if(volumeEdit!=null){if(down.Add(e.KeyCode)||e.KeyCode is Keys.Left or Keys.Right)MixKey(e.KeyCode);return;}
         if (!down.Add(e.KeyCode)) return;
         if(briefing&&e.KeyCode is not (Keys.F1 or Keys.F11))
         {LobbyKey(e.KeyCode,e.Shift);if(playing)down.Add(e.KeyCode);return;}
@@ -204,10 +212,15 @@ internal sealed partial class GameWindow : Form
         if (playing) actions.Press((int)e.KeyCode, false);
     }
 
-    protected override void OnKeyUp(KeyEventArgs e) => down.Remove(e.KeyCode);
+    protected override void OnKeyUp(KeyEventArgs e)
+    {
+        bool seen=down.Remove(e.KeyCode);
+        if(!seen&&!e.Alt&&e.KeyCode==Keys.PrintScreen&&ContainsFocus)TakeShot();
+    }
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if(playing)return;
+        if(volumeEdit!=null){MoveVolume(e.Location);return;}
         if(!briefing)
         {
             int hit=PauseHit(e.Location,out _);
@@ -219,6 +232,7 @@ internal sealed partial class GameWindow : Form
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
+        if(volumeEdit!=null){WheelVolume(e.Location,Math.Sign(e.Delta));return;}
         if(playing)actions.Wheel(e.Delta);
         else if(briefing&&LobbyButton(e.Location,out _) is >=4 and <=10 and int id)Adjust(id,Math.Sign(e.Delta));
     }
@@ -228,6 +242,8 @@ internal sealed partial class GameWindow : Form
         if (!playing)
         {
             if(e.Button!=MouseButtons.Left)return;
+            if(volumeEdit!=null){ClickVolume(e.Location);return;}
+            if(briefing&&LobbyButton(e.Location,out _)==7&&canvas.Local(e.Location).X<1450){OpenVolume();return;}
             if(briefing)Adjust(LobbyButton(e.Location,out int dir),dir);
             else PauseCommand(PauseHit(e.Location,out int direction),direction);
             return;
@@ -236,7 +252,7 @@ internal sealed partial class GameWindow : Form
         if (e.Button == MouseButtons.Right) aimTap = true;
     }
 
-    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left) fire = false; }
+    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left){fire=false;volumeDrag=-1;} }
 
     private void TickGame(double dt, int dx, int dy)
     {
@@ -309,7 +325,7 @@ internal sealed partial class GameWindow : Form
             Application.Idle -= OnIdle;
             SetPlaying(false);
             game.EndRecording();game.Disconnect();
-            radio.Dispose();portraits.Dispose();maps.Dispose();harbor.Dispose();audio.Dispose();
+            shotNotice.Dispose();radio.Dispose();portraits.Dispose();maps.Dispose();harbor.Dispose();audio.Dispose();
             canvas.Dispose();
         }
         base.Dispose(disposing);
