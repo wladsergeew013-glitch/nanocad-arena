@@ -31,7 +31,11 @@ internal static class Hangar
         T(-247,345,L("ВЛИЯНИЕ   ","INFLUENCE   ")+g.Field.Budget,21,gold);
         T(95,345,L("ЭНЕРГИЯ   ","ENERGY   ")+b.Power,21,mint);
         T(410,345,L("ИССЛЕДОВАНИЯ   ","RESEARCH   ")+b.Science,21,0x80C6FF);
-        string pilot=b.PilotId<0?L("ВЫ","YOU"):b.PilotId!=0?L("ПИЛОТ #","PILOT #")+b.PilotId:g.Drive.Boarding>0?L("ИДЁТ #","EN ROUTE #")+g.Drive.Boarding:L("БЕЗ ПИЛОТА","NO PILOT");
+        string Crew(BaseView u)=>u.AirTime>0?L("СБРОС","INBOUND") :
+            u.PilotId<0?L("ВЫ","YOU"):u.PilotId>0?L("ПИЛОТ #","PILOT #")+u.PilotId:
+            u.BoardingId>0?L("ИДЁТ #","ON WAY #")+u.BoardingId:
+            u.Reserve>0?L("РЕЗЕРВ ","HELD ")+(int)Math.Ceiling(u.Reserve)+L(" С"," S"):L("СВОБОДНА","IDLE");
+        string pilot=Crew(b);
         string active=b.Unit==0?L("ПЛОЩАДКА СВОБОДНА","BAY AVAILABLE"):Combat.ChassisName(b.Unit,east,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot;
         T(-740,295,active,19,accent);
         if(b.PilotId>0)T(-196,294,g.Drive.Status(g.Language).ToUpperInvariant(),19,
@@ -40,10 +44,11 @@ internal static class Hangar
         for(int k=0;k<4;k++)
         {
             int tier=Model(k,east),key=Shortcut(tier),price=Combat.Prices[tier+6],energy=Combat.Energy[tier+6],level=Combat.MinimumTech(tier);
-            bool parked=g.ParkedUnits.Any(v=>v.East==east&&v.Unit==tier);
             bool current=b.Unit==tier,queued=g.ProductionGoal==tier;
+            var slot=current?b:g.OtherVehicles.FirstOrDefault(v=>v.East==east&&v.Unit==tier);
+            bool built=slot.Unit!=0;
             double x=-562.5+k*375;
-            int color=queued?gold:current?accent:soft;
+            int color=queued?gold:current?accent:built?mint:soft;
             R(x-179,-153,358,411,hover=='0'+key?0x213F56:card);R(x-179,252,358,6,color);
             T(x-160,205,key+"    "+Combat.ChassisName(tier,east,g.Language),26);
             T(x+87,210,"LV 0"+level,17,color);
@@ -55,20 +60,30 @@ internal static class Hangar
             V Ring(int t,double r)=>new(x+Math.Cos(t*Math.Tau/32)*r,57+Math.Sin(t*Math.Tau/32)*r*.19,0);
             shapes.Add(new(Enumerable.Range(0,32).Select(j=>Ring(j,138)).ToArray(),0x0C1C2A));
             for(int j=0;j<32;j+=2)shapes.Add(new(new[]{Ring(j,147),Ring(j+1,147),Ring(j+1,150),Ring(j,150)},0x365568));
-            foreach(var p in WorldArt.Vehicle(eye*450,east,tier,default,0,g.Time*23,g.Time,b.Module))
+            foreach(var p in WorldArt.Vehicle(eye*450,east,tier,default,0,g.Time*23,g.Time,built?slot.Module:0))
                 shapes.Add(new(p.Points.Select(Project).ToArray(),p.Color));
-            T(x-159,-15,parked?L("В ПАРКЕ","PARKED"):price+L(" ВЛ"," INF")+"    /    "+energy+L(" Э"," E"),19,gold);
+            if(built)
+            {
+                double integrity=slot.Hull/(double)Combat.HullCapacity(tier);
+                int signal=integrity<.28?0xFF7055:integrity<.57?gold:mint;
+                R(x-158,7,318,5,0x345269);
+                R(x-158,7,318*Math.Clamp(integrity,0,1),5,signal);
+                T(x-158,-22,Crew(slot),19,slot.PilotId!=0?mint:gold);
+                T(x+70,-22,slot.Hull+" HP",18,signal);
+                T(x-158,-54,Combat.Loadout(slot.Module,tier,g.Language),17,soft);
+            }
+            else T(x-159,-15,price+L(" ВЛ"," INF")+"    /    "+energy+L(" Э"," E"),19,gold);
             int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
             string missing=b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
                 b.Research<level?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
                 g.Field.Budget<price?L("Нужно ещё ","Need ")+(price-g.Field.Budget)+L(" ВЛ"," INF"):
                 b.Power<energy?L("Заряд   ","Charging   ")+b.Power+" / "+energy:
-                b.Unit!=0&&!g.CanExchange?queued&&b.PilotId>0?L("Пилот возвращается","Pilot returning"):L("Верните технику на завод","Return vehicle to factory"):"";
-            T(x-159,-55,parked?L("F   Сесть у машины","F   Board near vehicle"):current?pilot:missing.Length==0?L("Готово к производству","Ready to build"):missing,17,current?accent:missing.Length>0?soft:mint);
-            bool ready=parked||missing.Length==0||g.Automatic&&!g.Field.Airdrop;
+                !g.CanExchange?L("Выйдите из кабины","Leave the vehicle"):"";
+            if(!built)T(x-159,-55,missing.Length==0?L("Готово к производству","Ready to build"):missing,17,missing.Length>0?soft:mint);
+            bool ready=built||missing.Length==0||g.Automatic&&!g.Field.Airdrop;
             int fill=queued?gold:current?0x274159:ready?accent:0x26394C;
             R(x-162,-132,324,55,fill);
-            string action=parked?L("ВЫБРАТЬ","SELECT"):queued?L("В ОЧЕРЕДИ   •   СНЯТЬ","QUEUED   •   CANCEL"):current?L("НА ПОЛЕ","IN SERVICE"):
+            string action=built&&!current?L("ВЫБРАТЬ","SELECT"):queued?L("В ОЧЕРЕДИ   •   СНЯТЬ","QUEUED   •   CANCEL"):current?L("ВЫБРАНО","SELECTED"):
                 !ready?L("НЕДОСТУПНО","LOCKED"):missing.Length>0?L("ЗАКАЗАТЬ ЧЕРЕЗ ШТАБ","QUEUE WITH HQ"):
                 L("ПРОИЗВЕСТИ","BUILD");
             T(x-151,-112,key+"   "+action,16,current||!ready&&!queued?ink:bg);
@@ -89,10 +104,10 @@ internal static class Hangar
             T(x+14,-296,(i+1)+"   "+Combat.Loadout(i,b.Unit,g.Language),17,on?bg:ink);
             T(x+272,-296,on?"ON":owned?"OK":Combat.VehicleFees[i].ToString(),17,on?bg:gold);
         }
-        T(-740,-370,g.Notice.Length>0?g.Notice:g.ProductionGoal>0&&b.Unit>0&&!g.CanExchange?
-            b.PilotId<0?L("Вернитесь на завод и выйдите из кабины   /   F","Return to the factory and exit   /   F"):b.PilotId>0?
-            L("Пилот возвращает технику для замены","Pilot returning to the factory"):L("Ожидаем пилота для возврата    /    R   Назначить","Waiting for a pilot to return the vehicle    /    R   Assign"):b.Unit==3?L("2   Пулемёт против пехоты     3   Тяжёлый импульс     4   Ракеты против авиации","2   Anti-infantry guns     3   Heavy pulse     4   Guided air missiles"):g.Automatic?L("Штаб откроет технологии по заказу. Бот вернёт старую машину на завод для замены.","HQ researches queued vehicles. The pilot returns the old vehicle for exchange."):
-            L("Ручной режим. Постройте генератор и изучите выделенные технологии.","Manual mode. Build a generator and research the requested technologies."),17,gold);
+        T(-740,-370,g.Notice.Length>0?g.Notice:g.ProductionGoal>0&&!g.CanExchange?
+            L("Выйдите из кабины, чтобы принять заказ    F","Leave the vehicle to collect the order    F"):
+            L("Выберите машину вверху. R назначает ей пилота. Остальные экипажи продолжат выполнять приказы.",
+              "Select a vehicle above. R assigns a pilot. Other crews keep their orders."),17,gold);
         T(-740,-418,L("M  Карта     Y  Бюджет     1–4  Модули     F  Сесть рядом с техникой","M  Map     Y  Budget     1–4  Modules     F  Board beside a vehicle"),18,soft);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=text,Strokes=new()};

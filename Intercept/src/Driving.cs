@@ -9,7 +9,8 @@ public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int
     public double Entry {get;init;}=default;
     public V[] CourseLine {get;init;}=Array.Empty<V>();
     public TravelState Progress {get;init;}=default;
-    internal string Status(UiLanguage lang)=>Progress switch
+    internal string Status(UiLanguage lang)=>Status(Progress,lang);
+    internal static string Status(TravelState progress,UiLanguage lang)=>progress switch
     {
         TravelState.Wait=>lang.Pick("Пропускает","Yielding"),
         TravelState.Detour=>lang.Pick("Объезд","Detour"),
@@ -29,7 +30,8 @@ public sealed partial class Combat
     private double motorAt,entryEnds,entrySide;
     private const double EntryDuration=.46;
     private double EntryLeft=>Driving?Math.Clamp((entryEnds-Time)/EntryDuration,0,1):0;
-    private double waitUntil,driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
+    private double waitUntil {get=>home.ReservedUntil;set=>home.ReservedUntil=value;}
+    private double driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
     private bool braking,cockpit,preferCabin;
     private V lastLanding;
     private CameraPose chase;
@@ -38,7 +40,11 @@ public sealed partial class Combat
     private static double ApproachSpeed(double current,double target,double amount)
         =>current+Math.Clamp(target-current,-amount,amount);
     private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
-    private bool EnRoute(Bot b)=>b==home.Pickup||b==rival.Pickup;
+    private bool EnRoute(Bot b)
+    {
+        foreach(var v in BaseFor(b.IsCt).Vehicles)if(v.Pickup==b)return true;
+        return false;
+    }
     private TravelState TravelStatus()=>TravelStatus(home);
     private TravelState TravelStatus(Base b)
     {
@@ -49,11 +55,11 @@ public sealed partial class Combat
         if(AtStop(b))return TravelState.Parked;
         return b.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
     }
-    private V[] CoursePreview()
+    private V[] CoursePreview(Base vehicle)
     {
-        if(!MapOpen||garageOpen||treeOpen||home.Driver==null||home.Route.Count<=home.Waypoint)return Array.Empty<V>();
-        var line=new V[home.Route.Count-home.Waypoint];
-        home.Route.CopyTo(home.Waypoint,line,0,line.Length);
+        if(!MapOpen||garageOpen||treeOpen||vehicle.Driver==null||vehicle.Route.Count<=vehicle.Waypoint)return Array.Empty<V>();
+        var line=new V[vehicle.Route.Count-vehicle.Waypoint];
+        vehicle.Route.CopyTo(vehicle.Waypoint,line,0,line.Length);
         return line;
     }
     private DriverView DriverState()=>Demolition||home.Unit==0?default:
@@ -62,7 +68,7 @@ public sealed partial class Combat
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
         {
             Entry=EntryLeft,Progress=TravelStatus(),
-            CourseLine=CoursePreview()
+            CourseLine=CoursePreview(home)
         };
     private void ResetDrive()
     {
@@ -144,7 +150,7 @@ public sealed partial class Combat
             var d=Heading(course+k*(Math.PI/2+(i/2%2==0?1:-1)*((i/2+1)/2)*Math.PI/6));
             if(!scene.TryWalk(origin,d*(home.Unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
                Bots.Any(b=>b.Alive&&(b.Eye-p).Length<38)||(!Dead&&!Driving&&(lastEye-p).Length<38)||
-               (rival.Unit!=0&&(rival.Position-p).Length<65))continue;
+               NearestVehicle(rival,p,65,false)!=null)continue;
             return p;
         }
         return null;

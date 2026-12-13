@@ -140,13 +140,12 @@ public sealed partial class Combat
             double t=HitBox(a,end,b.Eye);
             if(t<hit){target=b;hit=t;}
         }
-        bool vehicle=false;
-        if(rival.Unit!=0&&rival.AirUntil<=Time)
+        Base? vehicle=null;
+        foreach(var chassis in rival.Vehicles)
+        if(chassis.Unit!=0&&chassis.AirUntil<=Time)
         {
-            var center=UnitCenter(rival);
-            double f=(center-a).Dot(dir)/2250;
-            if(f>0&&f<hit&&(a+dir*(f*2250)-center).Length<(rival.Unit is 2 or 4?68:47))
-            {vehicle=true;target=null;hit=f;}
+            double f=VehicleHit(a,end,chassis);
+            if(f<hit){vehicle=chassis;target=null;hit=f;}
         }
         V point=a+dir*(hit*2250);
         if(trails.Count>=24)trails.RemoveAt(0);
@@ -159,7 +158,7 @@ public sealed partial class Combat
             int i=postsInPlay.IndexOf(seat);
             if(i>=0){postsInPlay[i]=seat with{Charge=seat.Charge-1,Heading=camera.Yaw};chair=postsInPlay[i];}
         }
-        if(vehicle){Hits++;HitUnit(rival,solo?270:12,true);}
+        if(vehicle!=null){Hits++;HitUnit(vehicle,solo?270:12,true);}
         else if(target!=null){Hits++;Damage(target,36,true,point,item:"STATION");}
         else AddImpact(new(point,Time,false){Spark=true});
         return true;
@@ -167,12 +166,11 @@ public sealed partial class Combat
     private bool BotCall(Bot b,Player player)
     {
         if(b.Id==builder||b.Pilot||b==seat)return false;
-        var enemy=BaseFor(!b.IsCt);
         if((b.Rewards&1)!=0&&BotArmor(b)!=Plating.Heavy&&Math.Max(b.Rank,BaseFor(b.IsCt).Gear)>=2)
         {
             b.WeaponId="m249";Restock(b);
         }
-        if((b.Rewards&1)!=0&&BotArmor(b)==Plating.Heavy&&enemy.Unit!=0&&enemy.AirUntil<=Time)
+        if((b.Rewards&1)!=0&&BotArmor(b)==Plating.Heavy&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
         {
             var target=UnitCenter(enemy);
             if((target-b.Eye).Length<920&&scene.Trace(b.Eye,target)>.999)

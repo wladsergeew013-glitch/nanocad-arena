@@ -627,12 +627,6 @@ internal static partial class WorldArt
             }
             foreach(var p in ship.Sorted())yield return p;
         }
-        foreach(var idle in g.ParkedUnits)
-        {
-            V center=idle.Position+Z*Strongholds.HullOffset(idle.Unit);
-            if(Outside(center,195)||(eye-center).Length>1850)continue;
-            foreach(var part in Vehicle(eye,idle.East,idle.Unit,center,idle.Course,idle.Travel,0,idle.Module,Strongholds.Scale(idle.Unit)))yield return part;
-        }
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
         {
             if(b.Research==0)continue;
@@ -746,11 +740,15 @@ internal static partial class WorldArt
                 }
                 foreach(var part in hangar.Sorted())yield return part;
             }
+        }
+        for(int index=-2;index<g.OtherVehicles.Length;index++)
+        {
+            var b=index==-2?g.Economy.Home:index==-1?g.Economy.Rival:g.OtherVehicles[index];
             if(b.Wreck is {} debris&&(eye-debris).Length<1700)
             {
                 if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris))yield return part;
             }
-            if(b.Unit==0||g.Drive.Active&&b.East==g.Economy.Home.East&&g.Drive.Cockpit)continue;
+            if(b.Unit==0||index==-2&&g.Drive.Active&&g.Drive.Cockpit)continue;
             var v=b.Position+Z*Strongholds.HullOffset(b.Unit);
             if(b.AirTime==0&&Outside(v,195)&&b.Seeker==null)continue;
             if(b.AirTime>0)
@@ -770,6 +768,8 @@ internal static partial class WorldArt
             {
                 var bolt=new Mesh(eye,-5378);
                 var other=b.East==g.Economy.Home.East?g.Economy.Rival:g.Economy.Home;
+                if(other.Unit!=3)
+                    foreach(var aircraft in g.OtherVehicles)if(aircraft.Unit==3&&aircraft.East!=b.East){other=aircraft;break;}
                 V axis=(other.Position+Z*Strongholds.HullOffset(other.Unit)-orbPos).Unit;
                 V rim=axis.Cross(Math.Abs(axis.Z)>.91?x:Z).Unit;
                 bolt.Round(orbPos-axis*12,orbPos+axis*6,rim,5,5,0xA4C1D4,.76);

@@ -71,6 +71,7 @@ public sealed partial class Combat
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
+        foreach(var v in rival.Vehicles)v.ReservedUntil=0;
         patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);

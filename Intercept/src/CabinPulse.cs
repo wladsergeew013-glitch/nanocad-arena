@@ -9,7 +9,7 @@ public sealed partial class Combat
         V a=UnitCenter(home)+new V(0,0,9),axis=Heading(home.Course);
         bool Within(V p)=>(p-a).Length<176&&(p-a).Dot(axis)>0&&scene.Trace(a,p)>.999;
         foreach(var b in Bots)if(b.Enemy&&b.Alive&&Within(b.Eye))Damage(b,112,true,b.Eye,item:"BASTION");
-        if(rival.Unit!=0&&Within(UnitCenter(rival)))HitUnit(rival,72,true);
+        foreach(var unit in rival.Vehicles)if(unit.Unit!=0&&unit.AirUntil<=Time&&Within(UnitCenter(unit)))HitUnit(unit,72,true);
         for(int i=0;i<5;i++)
         {
             V target=a+Heading(home.Course+(i-2)*.46)*128;
@@ -33,9 +33,10 @@ public sealed partial class Combat
         }
         double value=(home.Unit is 2 or 4?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
         var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
-        if(rival.Unit!=0&&rival.AirUntil<=Time)
-            Consider(HitBox(eye,end,UnitCenter(rival)+new V(0,0,21)),
-                _=>HitUnit(rival,value*Balance.Factor(flavor,Balance.Chassis(rival.Unit)),true));
+        foreach(var unit in rival.Vehicles)
+            if(unit.Unit!=0&&unit.AirUntil<=Time)
+                Consider(VehicleHit(eye,end,unit),
+                    _=>HitUnit(unit,value*Balance.Factor(flavor,Balance.Chassis(unit.Unit)),true));
         foreach(var b in Bots)
         {
             if(!b.Enemy||!b.Alive)continue;

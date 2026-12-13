@@ -5,7 +5,7 @@ public sealed partial class Combat
     // exchange each outrank the faction's automatic assignment.
     private void AssignVehicle(Base b,int side,Bot pilot)
     {
-        if(b.Returning||pilot.Priority!=null||b==home&&rally!=null||Time<b.Consider)return;
+        if(b.Returning||pilot.Priority!=null||Allied(b)&&rally!=null||Time<b.Consider)return;
         b.Consider=Time+.85+.08*(pilot.Id%4);
         bool east=side<0;
         var back=sectors[Strongholds.Gate(east)];
@@ -31,7 +31,7 @@ public sealed partial class Combat
                     bool ally=false;
                     foreach(var unit in Bots)
                         if(unit.Alive&&unit.IsCt==east&&Across(unit.Eye,post.Center)<355){ally=true;break;}
-                    if(!ally&&!Dead&&!Driving&&b==home)ally=Across(lastEye,post.Center)<355;
+                    if(!ally&&!Dead&&!Driving&&Allied(b))ally=Across(lastEye,post.Center)<355;
                     if(!ally)continue;
                     double near=Across(b.Position,post.Center);
                     if(near>=best||near>1550||near>Across(b.Position,forward.Center)+300)continue;

@@ -1,7 +1,7 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
-    // Match totals live on the faction, not on a specific vehicle or a pilot.
+    // Totals stay with the chassis design even after production of a replacement.
     private sealed class FleetLog
     {
         public double Empty,Crewed,Delayed,Traffic,Shield,OnSite;

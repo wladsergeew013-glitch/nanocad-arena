@@ -6,10 +6,16 @@ internal static partial class CommandScreen
     // connect queued objectives, which may change before the pilot gets there.
     private static void DrawCourse(CombatSnapshot g,List<ScreenPolygon> shapes)
     {
-        var h=g.Economy.Home;
-        if(h.PilotId<=0||g.Field.Build!=0||g.Drive.CourseLine is not {Length:>0} course||
-            g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
-        int tone=g.Drive.Progress switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
+        if(g.Field.Build!=0)return;
+        DrawVehicleCourse(g,shapes,g.Economy.Home,g.Drive.Progress,g.Drive.CourseLine);
+        if(!g.Field.Direct)return;
+        foreach(var v in g.OtherVehicles)
+            if(v.East==g.Economy.Home.East)DrawVehicleCourse(g,shapes,v,v.Progress,v.CourseLine);
+    }
+    private static void DrawVehicleCourse(CombatSnapshot g,List<ScreenPolygon> shapes,BaseView h,TravelState state,V[]? course)
+    {
+        if(h.PilotId<=0||course is not {Length:>0}||g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
+        int tone=state switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
         var a=VehiclePoint(h,g.Sectors);
         double tick=(g.Time*29)%44;
         foreach(var point in course)
@@ -38,9 +44,18 @@ internal static partial class CommandScreen
 
     private static void DrawSquad(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
-        var field=g.Field;var h=g.Economy.Home;
+        var field=g.Field;
+        BaseView ByPilot(int id)
+        {
+            var primary=g.Economy.Home;
+            if(primary.PilotId==id||primary.BoardingId==id)
+                return primary with{Progress=g.Drive.Progress,CourseLine=g.Drive.CourseLine};
+            foreach(var v in g.OtherVehicles)
+                if(v.East==primary.East&&(v.PilotId==id||v.BoardingId==id))return v;
+            return default;
+        }
         var chosen=field.Squad.Where(s=>field.Chosen(s.Id)).ToArray();
-        var lead=chosen.FirstOrDefault();
+        var lead=chosen.FirstOrDefault();var h=ByPilot(lead.Id);
         var pointer=g.Front.Pointer;
         string L(string ru,string en)=>g.Language.Pick(ru,en);
         void Box(double x,double y,double w,double height,int c)=>PortHud.Box(shapes,x,y,w,height,c);
@@ -63,8 +78,8 @@ internal static partial class CommandScreen
         };
         if(chosen.Length==1&&lead.Pilot)
         {
-            head=Combat.ChassisName(h.Unit,h.East,g.Language)+"   /   "+h.Hull+" HP   /   "+g.Drive.Status(g.Language);
-            if(g.Drive.CourseLine is {Length:>0} course)
+            head=Combat.ChassisName(h.Unit,h.East,g.Language)+"   /   "+h.Hull+" HP   /   "+DriverView.Status(h.Progress,g.Language);
+            if(h.CourseLine is {Length:>0} course)
             {
                 double remaining=0;V at=h.Position;
                 foreach(var waypoint in course)
@@ -106,13 +121,15 @@ internal static partial class CommandScreen
             string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
             if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
             var route=unit.Route;
-            string action=g.Drive.Boarding==unit.Id?L("К машине","Boarding"):unit.Pilot?L("Пилот • ","Pilot • ")+g.Drive.Status(g.Language):
+            var ride=ByPilot(unit.Id);
+            if(unit.Pilot)name=Combat.ChassisName(ride.Unit,ride.East,g.Language);
+            string action=ride.BoardingId==unit.Id?L("К машине","Boarding"):unit.Pilot?DriverView.Status(ride.Progress,g.Language):
                 !unit.Alive?L("Ожидание","Waiting"):unit.OnWatch?L("Дозор","Watch"):
                 route.Length>0&&route[0].Node>=0?L("Энергоузел","Power node"):Mode(unit.Hold);
             string where=unit.OnWatch?L("Окно","Bay"):route.Length>0?Goal(route[0]):Place(unit.Target);
             Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;
-            V badge=unit.Pilot?VehiclePoint(h,g.Sectors):MapPoint(unit.Eye);
+            V badge=unit.Pilot?VehiclePoint(ride,g.Sectors):MapPoint(unit.Eye);
             if(field.Chosen(unit.Id))
             {
                 var point=MapPoint(route.Length>0?route[0].Point:unit.Target);

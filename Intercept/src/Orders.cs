@@ -106,7 +106,7 @@ public sealed partial class Combat
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {
-            if(b==approaching||b.Priority.HasValue||b==seat||b.Id==builder)continue;
+            if(EnRoute(b)||b.Priority.HasValue||b==seat||b.Id==builder)continue;
             if(b.Pilot){DriveOrder(b,rally);continue;}
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }

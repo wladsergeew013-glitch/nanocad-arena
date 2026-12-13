@@ -181,7 +181,7 @@ public sealed partial class PlanDrawing
                 MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.PilotId==0,driving);
                 if(driving)position=point;
             }
-            foreach(var unit in game.ParkedUnits)Icon(unit,unit.East==game.Economy.Home.East);
+            foreach(var unit in game.OtherVehicles)Icon(unit,unit.East==game.Economy.Home.East);
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
         }

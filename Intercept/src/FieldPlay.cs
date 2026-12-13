@@ -229,7 +229,7 @@ public sealed partial class Combat
         var baseCenter=Strongholds.Beacon(Side>0);
         if(!Demolition&&(baseCenter-p).Length<175&&scene.Trace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
         if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&scene.Trace(p,plant)>.999)HitFactory(175);
-        if(rival.Unit!=0&&rival.AirUntil<=Time&&(UnitCenter(rival)-p).Length<155&&scene.Trace(p,UnitCenter(rival))>.999)HitUnit(rival,140,true);
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&(UnitCenter(v)-p).Length<155&&scene.Trace(p,UnitCenter(v))>.999)HitUnit(v,140,true);
         foreach(var b in Bots)
         {
             if(!b.Alive||!b.Enemy)continue;

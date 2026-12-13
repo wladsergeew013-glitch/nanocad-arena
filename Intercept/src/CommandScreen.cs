@@ -127,15 +127,15 @@ internal static partial class CommandScreen
                 if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
                 bool hovered=(front.Pointer-p).Length<=18;
                 MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.PilotId==0,
-                    hovered||ours&&b.Unit==h.Unit&&(g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
+                    hovered||ours&&(b.Unit==h.Unit&&g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
                 {
-                    string pilot=b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
+                    string pilot=b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
                     vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot+
                         (b.Unit==3?L("   /   Высота ","   /   Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
                 }
             }
-            foreach(var unit in g.ParkedUnits)Fleet(unit,unit.East==h.East);
+            foreach(var unit in g.OtherVehicles)Fleet(unit,unit.East==h.East);
             Fleet(g.Economy.Rival,false);Fleet(h,true);
             if(!g.Dead&&!g.Drive.Active)
             {

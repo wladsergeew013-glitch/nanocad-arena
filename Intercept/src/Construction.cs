@@ -65,16 +65,20 @@ public sealed partial class Combat
             var mask=BaseFor(s.Owner<0).Mask;
             pointZap[i]=Time+(Tech.Has(mask,11)?.33:.46);
             var origin=s.Center+new V(0,0,24);
-            var vehicle=BaseFor(s.Owner>0);
-            if(vehicle.Unit>0&&vehicle.AirUntil<=Time)
+            Base? targetVehicle=null;
+            double distance=680;
+            foreach(var v in BaseFor(s.Owner>0).Vehicles)
+            {
+                if(v.Unit==0||v.AirUntil>Time||v.Unit==3&&!Tech.Has(mask,10))continue;
+                var point=UnitCenter(v);var range=(point-origin).Length;
+                if(range>=distance||v.Unit!=3&&range>=380||scene.Trace(origin,point)<.999)continue;
+                targetVehicle=v;distance=range;
+            }
+            if(targetVehicle is {} vehicle)
             {
                 bool air=vehicle.Unit==3;
-                var center=UnitCenter(vehicle);
-                if((!air||Tech.Has(mask,10))&&(center-origin).Length<(air?680:380)&&scene.Trace(origin,center)>.999)
-                {
-                    VehicleTrail(vehicle,origin,center,air?0x8DE4FF:0xFFAF4C);
-                    HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
-                }
+                VehicleTrail(vehicle,origin,UnitCenter(vehicle),air?0x8DE4FF:0xFFAF4C);
+                HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
             }
             Bot? target=null;double nearest=Tech.Has(mask,9)?490:390;
             foreach(var b in Bots)

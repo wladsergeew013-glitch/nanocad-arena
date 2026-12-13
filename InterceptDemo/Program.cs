@@ -7,18 +7,20 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool crews=args.Length==2&&args[0]=="--crews-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
         bool probe=args.Length==2&&args[0]=="--render-test";
         bool strategy=args.Length==2&&(args[0] is "--strategy-test" or "--strategy-flat-test" or "--duel-test");
         bool traffic=args.Length==2&&args[0]=="--traffic-test";
         bool room = args.Length==3 && args[0]=="--room-test";
         bool timing = args.Length==2&&(args[0] is "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = crews || prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
+            if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}
             if(probe){RenderProbe.Run(args[1]);return 0;}
             if(traffic){Combat.TrafficTest(args[1]);return 0;}

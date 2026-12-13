@@ -467,17 +467,18 @@ public sealed partial class Combat
                     double t=HitBox(camera.Eye,end,s.Center+new V(0,0,29));
                     if(t<hit){pointHit=s.Id;hit=t;baseHit=false;victim=null;}
                 }
-            bool unitHit=false;
-            if(rival.Unit!=0&&rival.AirUntil<=Time)
+            Base? unitHit=null;
+            foreach(var chassis in rival.Vehicles)
+            if(chassis.Unit!=0&&chassis.AirUntil<=Time)
             {
-                double unit=HitBox(camera.Eye,end,UnitCenter(rival)+new V(0,0,14));
-                if(unit<hit){unitHit=true;baseHit=false;hit=unit;victim=null;}
+                double unit=VehicleHit(camera.Eye,end,chassis);
+                if(unit<hit){unitHit=chassis;baseHit=false;hit=unit;victim=null;}
             }
             bool factoryHit=false;
             if(Side>0&&factory is {} spot)
             {
                 double t=HitBox(camera.Eye,end,spot);
-                if(t<hit){factoryHit=true;unitHit=baseHit=false;hit=t;victim=null;}
+                if(t<hit){factoryHit=true;unitHit=null;baseHit=false;hit=t;victim=null;}
             }
             int postHit=-1;
             if(!Demolition&&Side<0)for(int j=0;j<posts.Count;j++)
@@ -504,7 +505,7 @@ public sealed partial class Combat
             }
             if(postHit>=0){HitPost(postHit,Weapon.Id=="comet"?180:damage);Confirm(damage,false);}
             else if(factoryHit){HitFactory(Weapon.Id=="comet"?185:damage);Confirm(damage,factory==null);}
-            else if(unitHit)HitUnit(rival,(Weapon.Id=="comet"?100:damage)*Balance.Factor(Balance.Impact(Weapon),Balance.Chassis(rival.Unit)),true);
+            else if(unitHit!=null)HitUnit(unitHit,(Weapon.Id=="comet"?100:damage)*Balance.Factor(Balance.Impact(Weapon),Balance.Chassis(unitHit.Unit)),true);
             else if(pointHit>=0){BreakTower(pointHit,Weapon.Id=="comet"?195:damage);Confirm(damage,false);}
             else if(baseHit)StrikeBase(Side>0,Weapon.Id=="comet"?275:damage,true);
             else if(victim is not null)
@@ -604,7 +605,7 @@ public sealed partial class Combat
             if(bot.Id==rescuer)continue;
             if(!Demolition)
             {
-                if(bot.Id!=builder&&(GiveWay(bot,home,dt)||GiveWay(bot,rival,dt)))continue;
+                if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
@@ -795,7 +796,7 @@ public sealed partial class Combat
         EdgeKit=edgeKit,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),ParkedUnits=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
+        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Fund=Ledger(),Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
@@ -804,6 +805,6 @@ public sealed partial class Combat
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(BaseFor(b.IsCt).Unit,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b)))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(RideOf(b)?.Unit??0,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b)))).ToArray()
     };
 }

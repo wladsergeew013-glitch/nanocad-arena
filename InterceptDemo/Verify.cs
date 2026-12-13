@@ -172,6 +172,7 @@ internal sealed partial class GameWindow
         Tap(Keys.H);Tap(Keys.D8);Tap(Keys.D1);Step();
         Check(game.PlayerTeam==Team.T,"Return to human team");
         Tap(Keys.Escape); Check(!playing, "Pause");Save("pause");Click(215,330);Check(playing,"Continue by mouse");
+        Combat.PlatoonCheck(folder,(name,shot)=>{frame=shot;Save(name);});
         Combat.SteelCheck((name,shot)=>{frame=shot;Save(name);});
         var ms=new List<double>();
         game.SetBotCount(15,player);

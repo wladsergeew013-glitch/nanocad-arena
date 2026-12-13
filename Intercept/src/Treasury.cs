@@ -49,7 +49,7 @@ public sealed partial class Combat
     }
     private bool WithinLimits(Base team,Purchase kind,int cash=0,int energy=0,int research=0)
     {
-        if(team!=home)return true;
+        if(!Allied(team))return true;
         var f=team.Funds;
         return f.Permits(kind)&&(cash==0||TeamCredits-cash>=f.Cash)&&
             (energy==0||team.Power-energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
@@ -60,7 +60,7 @@ public sealed partial class Combat
         var rows=team.Funds.Entries;
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
         rows.Insert(0,line);
-        bool east=team==BaseFor(true);
+        bool east=team.HQ==BaseFor(true).HQ;
         string title=line.Title(Language,east);
         team.Expense=title+"  "+(kind==Purchase.Refund?"+":"−")+
             (research>0?research+Language.Pick(" ОИ"," RP"):Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
@@ -75,10 +75,10 @@ public sealed partial class Combat
     }
     private bool Pay(Base team,Purchase kind,int cash,int energy=0,int research=0,int item=0,bool? automatic=null)
     {
-        bool staff=automatic??(planning||team!=home);
-        if(cash<0||energy<0||research<0||(team==home?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
+        bool staff=automatic??(planning||!Allied(team));
+        if(cash<0||energy<0||research<0||(Allied(team)?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
         if(staff&&!WithinLimits(team,kind,cash,energy,research))return false;
-        if(team==home)TeamCredits-=cash;else enemyCredits-=cash;
+        if(Allied(team))TeamCredits-=cash;else enemyCredits-=cash;
         team.Power-=energy;team.Science-=research;
         EnterPayment(team,kind,cash,energy,research,staff,item);
         return true;
@@ -86,9 +86,9 @@ public sealed partial class Combat
     private void RefundPod(DropPod pod)
     {
         Base team=BaseFor(false);
-        int credit=Math.Min(Fare+(pod.Guarded?GuardFee:0),5000-(team==home?TeamCredits:enemyCredits));
+        int credit=Math.Min(Fare+(pod.Guarded?GuardFee:0),5000-(Allied(team)?TeamCredits:enemyCredits));
         double restored=pod.Guarded?GuardPower:0;
-        if(team==home)TeamCredits+=credit;else enemyCredits+=credit;
+        if(Allied(team))TeamCredits+=credit;else enemyCredits+=credit;
         if(pod.Guarded)team.Power+=GuardPower;
         EnterPayment(team,Purchase.Refund,-credit,-restored,0,pod.Staff,0);
         podReady.Remove(pod.Id);

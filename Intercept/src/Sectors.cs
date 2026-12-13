@@ -34,7 +34,7 @@ public sealed partial class Combat
                 if(b.Alive&&s.Contains(b.Eye))teams|=b.IsCt?2:1;
                 // The same ground chassis can capture with a player or a bot.
                 // An aircraft, a parked empty hull and a pilot walking to it cannot.
-                if(b.Pilot&&b.Health>0&&BaseFor(b.IsCt) is {Unit:1 or 2 or 4} vehicle&&
+                if(b.Pilot&&b.Health>0&&RideOf(b) is {Unit:1 or 2 or 4} vehicle&&
                     vehicle.Driver==b&&vehicle.AirUntil<=Time&&s.Contains(vehicle.Position))teams|=b.IsCt?2:1;
             }
             int side=teams==1?1:teams==2?-1:0;

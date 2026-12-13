@@ -27,7 +27,10 @@ public sealed partial class Combat
     private void ChooseModule(Base b,Base other)
     {
         b.EvaluateModuleAt=Time+2;
-        bool detected=other.Unit!=0&&Intel(other.Position,b==BaseFor(true));
+        bool east=b.HQ==BaseFor(true).HQ;
+        other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&Intel(flyer.Position,east)&&Across(flyer.Position,b.Position)<980
+            ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
+        bool detected=other.Unit!=0&&Intel(other.Position,east);
         bool committed=b.Assignment==4;
         int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
             3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
@@ -35,7 +38,7 @@ public sealed partial class Combat
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
         if(fee!=0)
         {
-            if(b.Order>0||(b==home?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
+            if(b.Order>0||(Allied(b)?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
             {
                 // A failed purchase must not leave the pilot with an air-only
                 // profile when no aircraft is present. The basic profile is free.
@@ -48,8 +51,9 @@ public sealed partial class Combat
     }
     private void SkyTick(Base b,Base opponent,double dt)
     {
-        if(!InFlight(opponent))
+        if(Chassis(opponent,3) is not {} air||!InFlight(air))
         {b.Lock=0;b.Seeker=null;return;}
+        opponent=air;
         var p=UnitCenter(b);
         var goal=UnitCenter(opponent);
         if(b.Seeker is {} spark)
@@ -69,7 +73,7 @@ public sealed partial class Combat
         if(b.Lock>=1)
         {
             b.Lock=0;b.Seeker=p;b.NextAttack=Time+1.6;
-            if(b==home)Cue(Sound.Arc);
+            if(Allied(b))Cue(Sound.Arc);
         }
     }
 }

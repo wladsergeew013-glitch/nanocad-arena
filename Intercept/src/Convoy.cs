@@ -46,15 +46,14 @@ public sealed partial class Combat
 
     private bool TrafficAhead(Base b,V next,out V point,out double radius)
     {
-        var other=b==home?rival:home;
-        point=other.Position;radius=Clearance(b.Unit)+Clearance(other.Unit);
-        if(other.Unit>0&&other.AirUntil<=Time&&Math.Abs(UnitCenter(b).Z-UnitCenter(other).Z)<92&&
-            Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
-        foreach(var group in new[]{b,other})
-        foreach(var parked in group.Parked)
+        point=default;radius=0;
+        // Test a pair exactly once per candidate displacement. No arrays on the hot path.
+        for(int i=0;i<2;i++)
+        foreach(var v in (i==0?home:rival).Vehicles)
         {
-            var v=parked.View;point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
-            if(Math.Abs(next.Z-point.Z)<90&&Closing(b.Position,next,point,radius))return true;
+            if(v==b||v.Unit==0||v.AirUntil>Time||Math.Abs(UnitCenter(b).Z-UnitCenter(v).Z)>=92)continue;
+            point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
+            if(Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
         }
         if(b.Unit==3)return false;
         radius=Clearance(b.Unit);
@@ -68,6 +67,12 @@ public sealed partial class Combat
         return false;
     }
 
+    private bool GiveWay(Bot bot,double dt)
+    {
+        foreach(var v in home.Vehicles)if(GiveWay(bot,v,dt))return true;
+        foreach(var v in rival.Vehicles)if(GiveWay(bot,v,dt))return true;
+        return false;
+    }
     private bool GiveWay(Bot bot,Base b,double dt)
     {
         if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;

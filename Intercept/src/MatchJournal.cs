@@ -103,7 +103,8 @@ public sealed partial class Combat
             local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module,
             (int)TravelStatus(b),b.Pickup?.Id??0,Q(b.Log.Empty*100),Q(b.Log.Delayed*100),
             Q(b.Log.Traffic*100),b.Log.Bypasses,Q(b.Log.Shield*100),Q(b.Log.OnSite*100),Q(b.Log.Crewed*100),
-            Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0};
+            Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0,b.Design,b.Serial};
+        int[][] Others(Base selected)=>selected.Vehicles.Where(v=>v!=selected).Select(v=>Unit(v,false,false)).ToArray();
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
             b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template};
@@ -115,6 +116,7 @@ public sealed partial class Combat
             tasks=Bots.Where(b=>b.Tasks.Count>0&&!b.Enemy).Select(b=>new{i=b.Id,
                 route=b.Tasks.Select(t=>new[]{Q(t.Point.X),Q(t.Point.Y),t.Hold?1:0}).ToArray()}).ToArray(),
             units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},
+            other=Demolition?null:new[]{Others(BaseFor(false)),Others(BaseFor(true))},
             funds=Side>0?new[]{TeamCredits,enemyCredits}:new[]{enemyCredits,TeamCredits},
             sites=Demolition?Array.Empty<int[]>():sectors.Select(s=>new[]{Q(s.Center.X),Q(s.Center.Y),s.Owner,s.Hull,s.Contested?1:0}).ToArray(),
             nodes=Demolition?Array.Empty<int[]>():grid.Select(x=>new[]{Q(x.Point.X),Q(x.Point.Y),x.Owner,x.Tier}).ToArray(),

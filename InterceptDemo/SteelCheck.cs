@@ -78,10 +78,10 @@ public sealed partial class Combat
                 fleet.RequestVehicle(6+type);
                 Test(fleet.home.Unit==type,"production "+type+" "+east+" "+fleet.Snapshot().Notice);
             }
-            Test(fleet.home.Parked.Count==3&&fleet.home.Parked.All(x=>x.View.Hull==HullCapacity(x.View.Unit)),"parking inventory");
+            Test(fleet.home.Vehicles.Count==4&&fleet.home.Vehicles.All(x=>x.Hull==HullCapacity(x.Unit)),"parking inventory");
             foreach(int type in new[]{3,2,4})
             {
-                var place=fleet.home.Parked.First(w=>w.View.Unit==type).View.Position;
+                var place=fleet.home.Vehicles.First(w=>w.Unit==type).Position;
                 p.Place(scene,place,0);fleet.BoardOrExit(p);
                 Test(fleet.Driving&&fleet.home.Unit==type,"enter "+type+" "+east);
                 fleet.BoardOrExit(p);Test(!fleet.Driving,"exit "+type+" "+east);

@@ -137,7 +137,7 @@ internal static class InspectHud
               Balance.Chassis(b.Unit));
         }
         Vehicle(g.Economy.Home);Vehicle(g.Economy.Rival);
-        foreach(var b in g.ParkedUnits)Vehicle(b);
+        foreach(var b in g.OtherVehicles)Vehicle(b);
         foreach(var a in g.Actors)
         {
             if(a.Fall>0||a.Life<=0||a.Veil>.6&&a.IsCt!=g.Economy.Home.East&&(eye-a.Eye).Length>155)continue;
