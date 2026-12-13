@@ -8,7 +8,7 @@ public sealed partial class Combat
     private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
     private bool StartFactory(V spot,bool local)
     {
-        if(planning&&!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20))return false;
+        if(planning&&(local&&!home.HQ.Engineers||!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20)))return false;
         if(buildSite!=null||Time<factoryReady||!ValidFactory(spot)||BaseFor(true).Power<20)
         {
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
@@ -18,8 +18,8 @@ public sealed partial class Combat
         else
         {
             var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
-            if(bot==null){if(local)Show("Нужен механик на площадке","Mechanic required on site");return false;}
-            builder=bot.Id;
+            if(bot==null){if(local)Show("Нужен инженер на площадке","Engineer required on site");return false;}
+            StopWork(bot,"мини-завод");builder=bot.Id;
         }
         autoPlant=planning;buildSite=spot;building=0;constructionUntil=Time+35;
         return true;
@@ -31,7 +31,7 @@ public sealed partial class Combat
         var team=BaseFor(true);
         bool local=Side<0;
         bool lost=builder==0?Dead||Driving||classId!=2:bot==null||!bot.Alive||bot==seat||bot.Pilot;
-        if(lost||autoPlant&&!WithinLimits(team,Purchase.Transit,FactoryCost,20)||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
+        if(lost||autoPlant&&(local&&!team.HQ.Engineers||!WithinLimits(team,Purchase.Transit,FactoryCost,20))||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
             if(local)Show("Сборка прервана. Ресурсы сохранены","Build interrupted. No charge");
@@ -41,7 +41,7 @@ public sealed partial class Combat
         if((pos-spot).Length>84||scene.Trace(pos,spot)<.999){building=0;return;}
         building+=dt;
         if(building<5)return;
-        if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant))return;
+        if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant,worker:builder))return;
         factory=spot;factoryHull=260;
         buildSite=null;building=0;builder=-1;Cue(Sound.Order);
         if(local)Show("Мини-завод запущен","Assembly plant online");

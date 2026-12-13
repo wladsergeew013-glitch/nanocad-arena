@@ -77,7 +77,7 @@ public sealed partial class Combat
         }
         return true;
     }
-    private void BuildDefense(bool local)
+    private void BuildDefense(bool local,int worker=0)
     {
         var b=local?home:rival;
         int cost=b.Tower==0?Orders.Price:800;
@@ -86,7 +86,7 @@ public sealed partial class Combat
             if(local)Show("Проверьте фонд, защиту и таймер башни","Check funds, defense and tower timer");
             return;
         }
-        if(!Pay(b,Purchase.Tower,cost,10))return;
+        if(!Pay(b,Purchase.Tower,cost,10,worker:worker))return;
         b.Tower+=b.TowerTier==0?Orders.MaxHealth:170;
         b.TowerTier++;b.NextZap=Time+.5;
         if(local){Cue(Sound.Order);Show("Башня прикрывает базу","Base tower online");}

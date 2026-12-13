@@ -5,6 +5,7 @@ namespace CadDustLab;
 internal enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
+    internal int Worker {get;init;}=default;
     internal string Title(UiLanguage lang,bool east)
     {
         string L(string a,string b)=>lang.Pick(a,b);
@@ -13,6 +14,7 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),
             Purchase.Study=>L("Наука · ","Tech · ")+Tech.Topic(Item,east,lang),
             Purchase.Vehicle=>Combat.ChassisName(Item,east,lang),
+            Purchase.Module when Item>=1000=>Combat.ChassisName(Item/100%10,east,lang)+" · "+Rig.Name(Item/10%10,Item%10,Item/100%10,lang),
             Purchase.Module=>L("Модуль · ","Module · ")+Combat.Attachment(Item,lang),
             Purchase.Tower=>L("Башня базы","Base tower"),
             Purchase.Gear=>L("Снаряжение ","Squad gear ")+Item,
@@ -36,7 +38,11 @@ public sealed partial class Combat
         public int Blocked,Cash,Energy,Research;
         public bool Automatic=true;
         public readonly List<Payment> Entries=new(80);
-        public bool Permits(Purchase kind)=>(Blocked&(1<<(int)kind))==0;
+        public bool Permits(Purchase kind)
+        {
+            if(kind is Purchase.Flag or Purchase.Cover)kind=Purchase.Tower;
+            return (Blocked&(1<<(int)kind))==0;
+        }
     }
     private bool fundOpen;
     private int fundPage;
@@ -54,9 +60,9 @@ public sealed partial class Combat
         return f.Permits(kind)&&(cash==0||TeamCredits-cash>=f.Cash)&&
             (energy==0||team.Power-energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
     }
-    private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item)
+    private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0)
     {
-        var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff);
+        var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff){Worker=worker};
         var rows=team.Funds.Entries;
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
         rows.Insert(0,line);
@@ -66,21 +72,23 @@ public sealed partial class Combat
             (research>0?research+Language.Pick(" ОИ"," RP"):Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
         if(reviewHost!=null)
         {
-            string note=UiLanguage.Russian.Faction(east)+" · "+(staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
+            string note=UiLanguage.Russian.Faction(east)+" · "+(worker>0?"Инженер #"+worker:staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
+            if(kind==Purchase.Tower)note+=" · ур. "+(team.TowerTier+1);
+            if(kind==Purchase.Grid)note+=" · ур. "+(grid[item].Tier+1);
             if(cash!=0)note+=" "+(-cash)+" ВЛ";
             if(energy!=0)note+=" "+(-energy).ToString("0.#")+" Э";
             if(research!=0)note+=" "+(-research)+" ОИ";
             JournalEvent(note);
         }
     }
-    private bool Pay(Base team,Purchase kind,int cash,int energy=0,int research=0,int item=0,bool? automatic=null)
+    private bool Pay(Base team,Purchase kind,int cash,int energy=0,int research=0,int item=0,bool? automatic=null,int worker=0)
     {
         bool staff=automatic??(planning||!Allied(team));
         if(cash<0||energy<0||research<0||(Allied(team)?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
         if(staff&&!WithinLimits(team,kind,cash,energy,research))return false;
         if(Allied(team))TeamCredits-=cash;else enemyCredits-=cash;
         team.Power-=energy;team.Science-=research;
-        EnterPayment(team,kind,cash,energy,research,staff,item);
+        EnterPayment(team,kind,cash,energy,research,staff,item,worker);
         return true;
     }
     private void RefundPod(DropPod pod)
@@ -117,10 +125,10 @@ public sealed partial class Combat
         }
         if(autoPlant&&Side<0&&buildSite.HasValue&&!WithinLimits(home,Purchase.Transit,FactoryCost,20))
         {builder=-1;buildSite=null;building=0;autoPlant=false;}
-        if(RestrictedOrder(home.Order))
+        if(home.HQ.Queue.RemoveAll(q=>RestrictedOrder(q.Unit))>0)
         {
-            ClearOrder();
-            Show("Заказ снят по ограничениям штаба","Queue cleared by HQ limits");
+            planAt=Time;
+            Show("Заказ снят по ограничениям штаба","Order removed by HQ limits");
         }
         Cue(Sound.Order);
         JournalEvent($"Лимиты штаба   /   Резерв {f.Cash} ВЛ   {f.Energy} Э   {f.Research} ОИ   /   Отключено {f.Blocked}");

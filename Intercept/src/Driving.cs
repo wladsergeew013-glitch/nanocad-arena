@@ -32,11 +32,11 @@ public sealed partial class Combat
     private double EntryLeft=>Driving?Math.Clamp((entryEnds-Time)/EntryDuration,0,1):0;
     private double waitUntil {get=>home.ReservedUntil;set=>home.ReservedUntil=value;}
     private double driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
-    private bool braking,cockpit,preferCabin;
+    private bool braking,cockpit,preferCabin=true;
     private V lastLanding;
     private CameraPose chase;
     public bool Driving=>cabin!=null;
-    private static double MaxVelocity(int unit)=>unit==1?305:unit is 2 or 4?159:287;
+    internal static double MaxVelocity(int unit)=>unit==1?305:unit is 2 or 4?159:287;
     private static double ApproachSpeed(double current,double target,double amount)
         =>current+Math.Clamp(target-current,-amount,amount);
     private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
@@ -73,10 +73,11 @@ public sealed partial class Combat
     private void ResetDrive()
     {
         cabin=null;approaching=null;driveSpeed=waitUntil=stuckUntil=orbit=0;
-        braking=cockpit=preferCabin=false;driveCharge=1;motorAt=entryEnds=0;
+        braking=cockpit=false;driveCharge=1;motorAt=entryEnds=0;
     }
     private void HoldVehicle()
     {
+        if(awaitingSeat==home){CancelSeat();return;}
         if(Driving||Dead||Demolition||!Rounds)return;
         if(home.Unit==0||home.AirUntil>Time)
         {Show("Нет свободной техники на поле","No deployed vehicle");return;}
@@ -123,10 +124,16 @@ public sealed partial class Combat
         {Show("Дождитесь посадки пилота","Wait for the pilot to land");return;}
         if(approaching!=null)CancelPickup(home);
         if(home.Driver!=null){LeaveVehicle(home,false);if(home.Driver!=null)return;}
+        CancelSeat();
+        BeginDrive(player);
+    }
+    private void BeginDrive(Player player)
+    {
+        home.CallCrew=false;
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
         entryEnds=Time+EntryDuration;
-        cabin=player;preferCabin=false;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
+        cabin=player;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
         lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
         patient=rescuer=0;aid=0;hold=0;
         player.StopMotion();hint="";noticeUntil=0;Cue(Sound.Shift);
@@ -177,7 +184,7 @@ public sealed partial class Combat
         double throttle=brake?0:Math.Clamp(input.Forward,-1,1);
         bool boosting=throttle>0&&input.Walk&&driveCharge>.005;
         driveCharge=Math.Clamp(driveCharge+dt*(boosting?-.32:input.Walk?0:.145),0,1);
-        double top=MaxVelocity(home.Unit);
+        double top=MaxVelocity(home.Unit)*home.GearSet.Speed;
         double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
         driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
         if(braking&&driveSpeed==0)braking=false;

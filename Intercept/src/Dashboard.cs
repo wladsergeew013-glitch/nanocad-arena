@@ -96,7 +96,7 @@ internal static class Dashboard
         string module=Combat.Loadout(b.Module,b.Unit,game.Language).ToUpperInvariant();
         R(-246,-403,492,42,Panel);T(-226,-389,module,17,color);
         T(9,-389,b.Module==3?L("АВТО  ","AUTO  ")+b.Lock.ToString("0%"):L("ЛКМ  Импульс","LMB  Pulse"),17);
-        double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/(b.Module==2?1.1:b.Module==1?.19:b.Unit is 2 or 4?.59:.31),0,1);
+        double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/b.Fitted.Cycle(b.Unit),0,1);
         R(-246,-403,492*ready,3,Mint);
         if(game.Notice.Length!=0||d.Blocked||health<30)
         {

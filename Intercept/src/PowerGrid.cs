@@ -40,7 +40,7 @@ public sealed partial class Combat
         }
         BuildShelter(buildMode-1);
     }
-    private void BuildGrid(bool local,bool marked)
+    private void BuildGrid(bool local,bool marked,int worker=0)
     {
         if(Demolition||local&&Dead&&!planning)return;
         int side=local?Side:-Side;
@@ -65,7 +65,7 @@ public sealed partial class Combat
         if((local?TeamCredits:enemyCredits)<600){Note("Нужно 600 ВЛ","Need 600 influence");return;}
         if(cell.Tier==0&&(!Dead&&(lastEye-cell.Point).Length<65||Bots.Any(b=>b.Alive&&(b.Eye-cell.Point).Length<65)))
         {Note("Освободите площадку","Clear the pad");return;}
-        if(!Pay(team,Purchase.Grid,600,item:n))return;
+        if(!Pay(team,Purchase.Grid,600,item:n,worker:worker))return;
         if(cell.Tier==0)team.Generator++;
         int level=cell.Tier+1,slot=n+8;
         grid[n]=cell with{Owner=side,Tier=level};

@@ -108,7 +108,7 @@ public sealed partial class Combat
         }
         return motion;
     }
-    private void BuildShelter(int type=0,bool local=true)
+    private void BuildShelter(int type=0,bool local=true,int worker=0)
     {
         if(Demolition||Dead&&!planning||!CanFight)return;
         int side=local?Side:-Side;var team=local?home:rival;
@@ -152,7 +152,7 @@ public sealed partial class Combat
             if(piece.Overlaps(lastEye,false)||Bots.Any(b=>b.Alive&&piece.Overlaps(b.Eye,false)))
             {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
         }
-        if(!Pay(team,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id))return;
+        if(!Pay(team,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id,worker:worker))return;
         endurance[slot]=type==0?520:215;
         scene.Shelters=walls.ToArray();shelterMask|=1<<slot;
         Show("Построено    /    "+s.Name,"Built    /    "+s.Name);

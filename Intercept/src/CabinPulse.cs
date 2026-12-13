@@ -31,7 +31,7 @@ public sealed partial class Combat
             if(at>=1||at>t+.000001)return;
             t=at;touched=apply;
         }
-        double value=(home.Unit is 2 or 4?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
+        double value=home.GearSet.Impact(home.Unit);
         var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
         foreach(var unit in rival.Vehicles)
             if(unit.Unit!=0&&unit.AirUntil<=Time)
@@ -70,6 +70,6 @@ public sealed partial class Combat
         }
         VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
         Cue(heavy?Sound.Pulse:Sound.Arc);
-        home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit is 2 or 4?.59:.31);
+        home.NextAttack=Time+home.GearSet.Cycle(home.Unit);
     }
 }

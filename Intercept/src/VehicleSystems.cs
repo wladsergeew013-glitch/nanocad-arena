@@ -12,13 +12,19 @@ public sealed partial class Combat
     };
     private void FitVehicle(int type)
     {
+        if(home.Unit==0)return;
         if((home.Blueprints&(1<<type))==0)
         {
             if(TeamCredits<VehicleFees[type]){Show("Недостаточно влияния","Need more influence");return;}
             if(!Pay(home,Purchase.Module,VehicleFees[type],item:type))return;
             home.Blueprints|=1<<type;
         }
-        home.CustomModule=true;home.Module=type;home.Lock=0;home.Seeker=null;
+        var gear=home.HQ.Equipment[home.Unit];
+        gear.Configured=true;
+        var main=new Part(type,gear.Grade(0,type,home.Blueprints));
+        gear.Spec=gear.Spec with{Main=main};
+        home.GearSet=home.GearSet with{Main=main};
+        home.CustomModule=true;home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
         Cue(Sound.Order);
         Show("Модуль   /   "+Loadout(type,home.Unit,UiLanguage.Russian),"Module   /   "+Loadout(type,home.Unit,UiLanguage.English));
@@ -62,7 +68,7 @@ public sealed partial class Combat
             if(scene.Trace(spark,next)<.999){b.Seeker=null;return;}
             if((goal-spark).Length<Math.Max(12,dt*620))
             {
-                b.Seeker=null;HitUnit(opponent,37*Balance.Factor(DamageType.Air,Plating.Flyer),false);
+                b.Seeker=null;HitUnit(opponent,b.GearSet.Impact(b.Unit)*Balance.Factor(DamageType.Air,Plating.Flyer),false);
                 Cue(Sound.Pulse);return;
             }
             b.Seeker=next;TraceLight(spark,next,0x9CFAFF);

@@ -172,13 +172,15 @@ internal sealed partial class GameWindow
             OnKeyDown(new(Keys.W));OnKeyDown(new(Keys.ShiftKey));
             for(int i=0;i<48;i++)Step();
             OnKeyUp(new(Keys.ShiftKey));OnKeyUp(new(Keys.W));
-            Check(game.Driving&&!game.Snapshot().Drive.Cockpit,"Clear view after leaving the bay");
+            Check(game.Driving&&game.Snapshot().Drive.Cockpit,"First person after leaving the bay");
+            Tap(Keys.V);Step();
+            Check(!game.Snapshot().Drive.Cockpit,"Rear camera after leaving the bay");
             Save(machine?"glint-drive":"buggy-drive");
             TickGame(.025,295,26);
             Save(machine?"glint-turn":"buggy-turn");
             Tap(Keys.V);Step();
             Check(game.Snapshot().Drive.Cockpit,"Manual camera");
-            Tap(Keys.V);Tap(Keys.R);Step();
+            Tap(Keys.R);Step();
             Tap(Keys.F);Step();
             for(int i=0;i<20;i++)Step();
             // An obstacle may have already stopped the vehicle before the first F.

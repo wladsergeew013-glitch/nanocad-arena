@@ -117,6 +117,11 @@ public sealed partial class Combat
             fps=frames>0?Q(frames/frameTotal):0,slow=Q(slowest*1000),late=lateFrames,frames,
             player=new[]{0,Side,Q(lastEye.X),Q(lastEye.Y),Q(lastEye.Z),Health,Kills,Deaths,Demolition?Money:xp,Driving?6:8,0,0,0,0,-1,0,0},
             bots=Bots.Select(Actor).ToArray(),active=CanFight,
+            garage=Demolition?null:new{pilots=home.HQ.AutoCrew,engineers=home.HQ.Engineers,
+                seat=awaitingSeat?.Unit??0,queue=home.HQ.Queue.Select(b=>new{b.Unit,delivery=b.Seat.ToString()}).ToArray()},
+            projects=Demolition?null:Bots.Where(b=>b.Alive&&(b.Id==builder||b.Project!=null)).Select(b=>new{
+                id=b.Id,side=b.IsCt?-1:1,site=b.Project?.Slot??-1,kind=b.Project?.Kind.ToString()??"Factory",
+                progress=b.Id==builder?Q(building*20):Q(b.WorkTime*100/3.2)}).ToArray(),
             tasks=Bots.Where(b=>b.Tasks.Count>0&&!b.Enemy).Select(b=>new{i=b.Id,
                 route=b.Tasks.Select(t=>new[]{Q(t.Point.X),Q(t.Point.Y),t.Hold?1:0}).ToArray()}).ToArray(),
             units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},

@@ -202,7 +202,7 @@ public static class GameDrawing
                 foreach(var row in game.Scores.Where(r=>r.IsCt==isCt).OrderByDescending(r=>r.Kills))
                 {
                     int rowColor=game.TeamColorOutlines?Banner.Color(row.IsCt):ink;
-                    Text(-583,y,row.Name,Math.Min(17,rowFont),rowColor);Text(-388,y,row.Job,Math.Min(17,rowFont),row.Working?0xFFDA76:ink);Text(-194,y,row.Kit,Math.Min(16,rowFont));Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):row.Working?Pick("Строит","Building"):Pick("В игре","Alive"),rowFont);
+                    Text(-583,y,row.Name,Math.Min(17,rowFont),rowColor);Text(-388,y,row.Job,Math.Min(17,rowFont),row.Working?0xFFDA76:ink);Text(-194,y,row.Kit,Math.Min(16,rowFont));Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):row.ProjectPercent>0?Pick("Монтаж ","Build ")+row.ProjectPercent+"%":row.ProjectPercent==0?Pick("В пути","En route"):Pick("В игре","Alive"),rowFont);
                     Line(-620,y-7,620,y-7);y-=rowStep;
                 }
                 y-=24;

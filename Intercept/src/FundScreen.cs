@@ -73,7 +73,7 @@ internal static class FundScreen
             if(stock>0)Box(x+23,190,446d*stock/total,6,tone);
             if(reserve>0)Box(x+23,190,446d*Math.Min(stock,reserve)/total,6,soft);
             T(x+22,157,reserve>stock?L("Не хватает  ","Short  ")+(reserve-stock):
-                L("Штабу   ","HQ   ")+(g.Automatic?free:0),16,reserve>stock?hot:tone);
+                L("Штабу   ","HQ   ")+(g.Automatic||g.EngineerOrders?free:0),16,reserve>stock?hot:tone);
             T(x+246,157,L("Клавиша ","Key ")+(char)k+"    +"+increment,16,soft);
         }
         Reserve(0,L("ВЛИЯНИЕ","INFLUENCE"),g.Field.Budget,f.Cash,250,gold);
@@ -118,7 +118,7 @@ internal static class FundScreen
             var line=f.Entries[i];int y=-42-i*43;
             if(i%2==0)Box(-154,y,901,41,raised);
             T(-145,y+12,$"{line.Second/60:00}:{line.Second%60:00}",17,soft);
-            T(-54,y+12,line.Staff?L("Штаб","HQ"):L("Вы","You"),17,line.Staff?soft:ink);
+            T(-54,y+12,line.Worker>0?L("Инж. #","Eng. #")+line.Worker:line.Staff?L("Штаб","HQ"):L("Вы","You"),17,line.Staff?soft:ink);
             T(64,y+12,line.Title(g.Language,h.East),17);
             void Value(int x,double cost,int tint)
             {
@@ -132,6 +132,8 @@ internal static class FundScreen
         else T(-503,-402,g.Automatic?
             L("8 / 9 / 0   Увеличить резерв     Shift   Уменьшить      Лимиты действуют и на очередь завода",
               "8 / 9 / 0   Increase reserve     Shift   Decrease      Limits also apply to queued production"):
+            g.EngineerOrders?L("Штаб на паузе. Инженеры строят в пределах лимитов. Настройка в ангаре по N.",
+                               "HQ is paused. Engineers respect these limits. Toggle them in the garage with N."):
             L("Штаб на паузе. Разрешения вступят в силу при включении автоматики.",
               "HQ is paused. Permissions take effect when automation is enabled."),16,g.Automatic?soft:gold);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));

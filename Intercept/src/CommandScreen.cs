@@ -122,7 +122,16 @@ internal static partial class CommandScreen
             }
             foreach(var a in g.Actors)
                 if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
-                    MapIcons.Infantry(shapes,MapPoint(a.Eye),6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
+                {
+                    var icon=MapPoint(a.Eye);
+                    MapIcons.Infantry(shapes,icon,6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
+                    if(a.ProjectPercent>=0&&a.IsCt==h.East)
+                    {
+                        Box(icon.X-15,icon.Y-16,30,6,bg);
+                        Box(icon.X-14,icon.Y-15,Math.Max(2,28*a.ProjectPercent/100.0),4,gold);
+                        if(!field.Direct)T(icon.X+10,icon.Y+8,L("ИНЖ","ENG"),13,gold);
+                    }
+                }
             foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
             {
                 if(post.East!=h.East&&!g.Seen(post.Eye))continue;

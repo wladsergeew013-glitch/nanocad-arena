@@ -16,7 +16,7 @@ public sealed partial class Combat
             var game=new Combat(scene,true){PlayerTeam=east?Team.CT:Team.T};
             game.BalanceBots();game.RestartRound(p);
             game.Time=game.freezeEnds+1;
-            game.TeamCredits=5000;game.autoEconomy=false;
+            game.TeamCredits=5000;game.autoEconomy=false;game.ChooseSeat(Delivery.Reserve);
             var fast=game.home;
             fast.Power=270;fast.Generator=2;fast.Mask=(1<<9)-1;
             var crew=game.Bots.Where(b=>!b.Enemy).Take(3).ToArray();

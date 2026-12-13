@@ -17,6 +17,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public double Veil {get;init;}
  public int EdgeKit {get;init;}
  public bool Working {get;init;}
+ public int ProjectPercent {get;init;}=-1;
  public int Life {get;init;}
  public string Job {get;init;}="";
  public int Suit {get;init;}
@@ -24,7 +25,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
 }
 public sealed record Impact(V Position,double Time,bool Blood)
 {public V Normal {get;init;}public bool Spark {get;init;}}
-public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="",int Credits=0,string Job="",bool Working=false);
+public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="",int Credits=0,string Job="",bool Working=false,int ProjectPercent=-1);
 public sealed partial record CombatSnapshot(double Time,ActorView[] Actors,Impact[] Effects,WeaponSpec Weapon,int Ammo,double Reload,double Recoil,bool Flash,bool HitMarker,int Health,int Armor,int Kills,int Menu,bool Dead,bool Scoped,string Notice,string[] Feed)
 {
  public TerminalState Terminal {get;init;}
@@ -165,7 +166,7 @@ public sealed partial class Combat
     }
     internal void SetSensitivity(int value)=>MouseSensitivity=Math.Clamp(value,1,MaximumSensitivity);
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){bench=0;fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -581,6 +582,7 @@ public sealed partial class Combat
         bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player)Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
+        StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
         bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
@@ -825,7 +827,7 @@ public sealed partial class Combat
             double age=b.Alive?0:Math.Max(.001,Time-b.DeadAt);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Working=OnSite(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Working=OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
                 End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };
@@ -844,12 +846,12 @@ public sealed partial class Combat
         Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        Fund=Ledger(),Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        Workshop=WorkshopState(),Plan=DeliveryView(),Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(RideOf(b)?.Unit??0,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.RunningBlade?"knife":b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b)))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(RideOf(b)?.Unit??0,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.RunningBlade?"knife":b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b),WorkProgress(b)))).ToArray()
     };
 }

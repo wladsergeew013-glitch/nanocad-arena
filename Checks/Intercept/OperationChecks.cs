@@ -26,7 +26,7 @@ internal static class OperationChecks
         Check(State().Field.Garage,"open from parked icon");
         Keys('M');
         Check(State().Field.Open&&!State().Field.Garage,"back to map");
-        Keys('T','M');
+        Keys('T','V','P','M','M');
         Wait(530);
         var state=State();
         Check(!state.Automatic&&!state.Field.Open&&state.Economy.Home.Generator==0&&state.Pilot.XP>0,"manual budget, passive XP");

@@ -196,7 +196,7 @@ public sealed partial class Combat
         b.Course=course;b.Position=turned;
         if(Math.Abs(turn)>(crab?.01:.85))return;
         double speed=air?174:crab?54:b.Unit is 2 or 4?98.56:207.2;
-        double length=Math.Min(gap,dt*speed*Math.Cos(turn));
+        double length=Math.Min(gap,dt*speed*b.GearSet.Speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
         V step=flat.Unit*(length/pieces);
         for(int i=0;i<pieces;i++)

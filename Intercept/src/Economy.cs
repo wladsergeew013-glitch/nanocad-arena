@@ -2,6 +2,8 @@ namespace CadDustLab;
 
 public readonly record struct BaseView(bool East,int Research,int Generator,int Gear,int Power,int Unit,V Position,int Hull)
 {
+    public Rig Fitted {get;init;}=default;
+    public Pods Pods {get;init;}=default;
     public int Scar {get;init;}=default;
     public V? Wreck {get;init;}=default;
     public int LostUnit {get;init;}=default;
@@ -44,12 +46,19 @@ public sealed partial class Combat
     {
         public readonly Treasury Funds=new();
         public readonly List<Base> Vehicles=new(4);
+        public readonly Equipment[] Equipment={new(),new(),new(),new(),new()};
         public readonly int[] Groups=new int[3];
-        public int Generator,Gear,Mask,Tower,TowerTier,Order,Blueprints=1;
+        public int Generator,Gear,Mask,Tower,TowerTier,Blueprints=1;
+        public readonly List<Ticket> Queue=new(4);
         public int Integrity=Strongholds.Integrity,MaxIntegrity=Strongholds.Integrity;
         public double Science=12,Power=30,AlertUntil,Turn,Rebuild,NextZap;
         public string Expense="";
         public int GroundOrders;
+        public bool AutoCrew=true;
+        // A manual budget starts with no delegation. A separate opt-in lets
+        // field engineers work within treasury limits while HQ stays manual.
+        public bool? FieldWork;
+        public bool Engineers=>FieldWork??Funds.Automatic;
     }
     private sealed class Base
     {
@@ -68,7 +77,7 @@ public sealed partial class Combat
         public int Mask {get=>HQ.Mask;set=>HQ.Mask=value;}
         public int Tower {get=>HQ.Tower;set=>HQ.Tower=value;}
         public int TowerTier {get=>HQ.TowerTier;set=>HQ.TowerTier=value;}
-        public int Order {get=>HQ.Order;set=>HQ.Order=value;}
+        public int Order=>HQ.Queue.Count==0?0:HQ.Queue[0].Unit;
         public int Blueprints {get=>HQ.Blueprints;set=>HQ.Blueprints=value;}
         public int Integrity {get=>HQ.Integrity;set=>HQ.Integrity=value;}
         public int MaxIntegrity {get=>HQ.MaxIntegrity;set=>HQ.MaxIntegrity=value;}
@@ -81,7 +90,7 @@ public sealed partial class Combat
         public string Expense {get=>HQ.Expense;set=>HQ.Expense=value;}
 
         public readonly FleetLog Log=new();
-        public bool Encounter,AutomaticCrew;
+        public bool Encounter,AutomaticCrew,CallCrew;
         public double CrewCheck,LastAdvance,ReservedUntil;
         public V LastPlace;
         public int Assignment=-1;
@@ -94,7 +103,13 @@ public sealed partial class Combat
         public int Scar;
         public bool Returning,CustomModule;
         public double EvaluateModuleAt;
-        public int Module;
+        public Rig GearSet;
+        public readonly Servo[] Servos={new(),new(),new()};
+        public int Module
+        {
+            get=>GearSet.Main.Kind;
+            set{if(value!=GearSet.Main.Kind)GearSet=GearSet with{Main=new Part(value,0)};}
+        }
         public double Lock;
         public V? Seeker;
         public int Unit,Hull,Design=1,Serial;
@@ -118,6 +133,7 @@ public sealed partial class Combat
             YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
+            Fitted=GearSet,Pods=GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
             Wreck=time-LostAt<28?Wreck:null,Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
             TowerLevel=TowerTier,PilotId=Driver?.Id??0,BoardingId=Pickup?.Id??0,Reserve=Math.Max(0,ReservedUntil-time),Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Azimuth=Azimuth,Elevation=Elevation,Flash=Math.Clamp(1-(time-Burst)*8,0,1),Hand=Hand,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,Rebuild=Math.Max(0,Rebuild-time),
             Alert=AlertUntil>time,Science=(int)Science,Mask=Mask};
@@ -130,7 +146,7 @@ public sealed partial class Combat
     public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65,52};
     private void StartIndustry(bool reset)
     {
-        ResetDrive();careAt=0;
+        ResetDelivery();ResetDrive();careAt=0;
         if(reset||!Demolition){home=new();rival=new();}
         planAt=aiAt=Time+WarmupDuration+3;
         foreach(var b in new[]{home,rival}){b.Unit=b.Hull=0;b.Route.Clear();}
@@ -176,13 +192,20 @@ public sealed partial class Combat
             b.Serial++;
             if(focus){if(local)home=b;else rival=b;}
             if(key!=9)b.HQ.GroundOrders++;
-            b.Module=0;b.CustomModule=false;b.Encounter=false;
-            b.ReservedUntil=requested?Math.Max(Time,freezeEnds)+30:0;
+            var equipment=b.HQ.Equipment[key-6];
+            b.GearSet=equipment.Spec;b.CustomModule=equipment.Configured;b.Encounter=false;
+            for(int i=0;i<3;i++)b.Servos[i].Reset(Time+.7+i*.15);
+            b.ReservedUntil=0;b.CallCrew=false;
             b.SetTrip(Strongholds.Approach(!east));
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
             b.ReassignAt=Time+1;
             b.Returning=false;b.EvaluateModuleAt=0;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Position=b.Launch=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=HullCapacity(b.Unit);
             b.NextAttack=Time+.5;
+            if(requested)
+            {
+                CompleteOrder(b,planning?b.HQ.Queue[0].Seat:nextSeat);
+                if(planning)b.HQ.Queue.RemoveAt(0);
+            }
         }
         else
         {
@@ -222,6 +245,7 @@ public sealed partial class Combat
         DefenseTick(false,player);DefenseTick(true,player);
         FleetTick(home,Side,dt,active,player);
         FleetTick(rival,-Side,dt,active,player);
+        BoardDelivery(player);
     }
     private void FleetTick(Base group,int side,double dt,double active,Player player)
     {
@@ -230,6 +254,7 @@ public sealed partial class Combat
         {
             CrewTick(v,dt);
             UnitTick(v,side,dt,player);
+            PodTick(v,side<0,player,dt);
             v.Log.Step(v,active,v==home&&Driving,side<0,sectors);
         }
     }
@@ -284,7 +309,7 @@ public sealed partial class Combat
             if(!Aligned(b,objective)){b.NextAttack=Time+.06;return;}
             b.NextAttack=Time+.85;
             VehicleTrail(b,Emit(b,side<0),objective,Banner.Owner(side));
-            StrikeBase(side>0,18+10*b.Unit,false);
+            StrikeBase(side>0,(18+10*b.Unit)*b.GearSet.Main.Boost,false);
             return;
         }
         var target=Bots.FirstOrDefault(e=>e.Alive&&e.Enemy==local&&SpotBot(e,origin)&&Visible(e.Eye));
@@ -298,7 +323,7 @@ public sealed partial class Combat
             double raw=(b.Unit is 2 or 4?36:b.Unit==3?26:19)*(tank?1.7:1);
             var kind=tank?DamageType.Siege:b.Module==1?DamageType.Rapid:DamageType.Standard;
             VehicleTrail(b,Emit(b,side<0),opposite,tank?0xB4C4FF:0xF9B459);
-            HitUnit(hull,raw*Balance.Factor(kind,Balance.Chassis(hull.Unit)),false);
+            HitUnit(hull,raw*b.GearSet.Main.Boost*Balance.Factor(kind,Balance.Chassis(hull.Unit)),false);
             return;
         }
         if(target==null&&!you)
@@ -309,7 +334,7 @@ public sealed partial class Combat
                 if(!Aligned(b,flag.Center)){b.NextAttack=Time+.06;return;}
                 b.NextAttack=Time+.92;
                 VehicleTrail(b,Emit(b,side<0),flag.Center,Banner.Owner(side));
-                BreakTower(flag.Id,15+9*b.Unit);
+                BreakTower(flag.Id,(15+9*b.Unit)*b.GearSet.Main.Boost);
                 return;
             }
             return;
@@ -318,7 +343,7 @@ public sealed partial class Combat
         var p=you?player.Eye:target!.Eye;
         if(!Aligned(b,p)){b.NextAttack=Time+.06;return;}
         VehicleTrail(b,Emit(b,side<0),p,Banner.Owner(side));
-        int cost=b.Unit==1?12:b.Unit is 2 or 4?27:21;
+        int cost=(int)Math.Round((b.Unit==1?12:b.Unit is 2 or 4?27:21)*b.GearSet.Main.Boost);
         var attack=tank?DamageType.Siege:b.Module==1?DamageType.Rapid:DamageType.Standard;
         if(you){HurtPlayer(cost,player,origin,attack);if(Dead)Record(-1,0,side<0,"AUTO");}
         else Damage(target!,cost*Balance.Factor(attack,BotArmor(target!)),false,p,item:"AUTO");
@@ -337,7 +362,7 @@ public sealed partial class Combat
         if(b.Unit==0)return;
         b.Scar=personal?Weapon.Shape switch{"acid"=>0x96E542,"pulse" or "vapor"=>0xD6A0FF,_=>0xFFAF4F}:0xFFAF4F;
         int before=b.Hull;
-        b.Hull=Math.Max(0,b.Hull-(int)Math.Ceiling(damage));
+        b.Hull=Math.Max(0,b.Hull-(int)Math.Ceiling(damage*(1-b.GearSet.Guard)));
         if(b==home&&Driving)
         {
             damageUntil=Time+.64;damageTaken=before-b.Hull;
@@ -348,7 +373,8 @@ public sealed partial class Combat
         {
             b.Returning=false;b.LostAt=Time;b.Wreck=UnitCenter(b);b.LostUnit=b.Unit;b.LostCourse=b.Course;
             CancelPickup(b);
-            b.ReservedUntil=0;if(b==home)DriverLost();
+            if(b==awaitingSeat)CancelSeat();
+            b.CallCrew=false;b.ReservedUntil=0;if(b==home)DriverLost();
             LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;Cue(Sound.Pulse);
             if(personal)Award(650);
         }

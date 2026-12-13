@@ -17,7 +17,7 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
@@ -278,7 +278,10 @@ internal static partial class WorldArt
                 Hull(21,27,13,12,bone,.7);
             }
         }
-        FitVisual(m,module,type,machine,v,new Mount(type,machine,module,course,yaw??course,elevation),near,flash,emitterSide);
+        var mount=new Mount(type,machine,module,course,yaw??course,elevation);
+        FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
+        if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)
+            Extras(m,v,type,machine,course,mount,equipment,poses,near);
         return m.Sorted();
     }
 }

@@ -118,14 +118,15 @@ internal static partial class CommandScreen
         int n=0;
         foreach(var unit in field.Squad)
         {
-            string name=unit.Job switch{1=>L("Страж","Guard"),2=>L("Разведчик","Scout"),3=>L("Механик","Mechanic"),_=>L("Штурмовик","Raider")};
-            if(unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
+            string name=unit.TaskName;
+            if(unit.ProjectPercent<0&&unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
             var route=unit.Route;
             var ride=ByPilot(unit.Id);
             if(unit.Pilot)name=Combat.ChassisName(ride.Unit,ride.East,g.Language);
             string action=ride.BoardingId==unit.Id?L("К машине","Boarding"):unit.Pilot?DriverView.Status(ride.Progress,g.Language):
                 !unit.Alive?L("Ожидание","Waiting"):unit.OnWatch?L("Дозор","Watch"):
                 route.Length>0&&route[0].Node>=0?L("Энергоузел","Power node"):Mode(unit.Hold);
+            if(unit.ProjectPercent>=0)action=unit.ProjectPercent==0?L("В пути","En route"):L("Монтаж ","Build ")+unit.ProjectPercent+"%";
             string where=unit.OnWatch?L("Окно","Bay"):route.Length>0?Goal(route[0]):Place(unit.Target);
             Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;

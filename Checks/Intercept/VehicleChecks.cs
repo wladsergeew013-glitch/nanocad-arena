@@ -37,10 +37,12 @@ internal static class VehicleChecks
                 $"acceleration {east} {run.Drive} {p.Eye}");
             Check(g.Ammo==ammo&&g.Shots==0&&!g.Scoped&&run.Drive.Ready>0,"independent energy cooldown");
             for(int i=0;i<22;i++)g.Advance(p,new GameInput(Forward:1,Walk:true),.025);
+            Check(g.Snapshot().Drive.Cockpit,"default first person after leaving bay");
+            Keys('V');
             Check(!g.Snapshot().Drive.Cockpit&&scene.Trace(p.Eye,g.RenderCamera(p).Eye)>.999,$"camera cleared bay {g.RenderCamera(p)} / {p.Eye} {g.Snapshot().Drive}");
             V moving=p.Eye;
             Keys('F');Check(!g.Driving&&!g.Dead&&scene.CanOccupy(p.Eye)&&(moving-p.Eye).Length is >50 and <96,"one press exit in motion");
-            Keys('F');Check(g.Driving,"re-enter on the same road");
+            Keys('F');Check(g.Driving&&!g.Snapshot().Drive.Cockpit,"remember the rear camera when re-boarding");
             Wait(14);
             V stop=p.Eye;
             Keys('C');g.Advance(p,new GameInput(Forward:1),.05);Keys('C');

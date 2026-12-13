@@ -3,6 +3,7 @@ namespace CadDustLab;
 public sealed partial record CombatSnapshot
 {
     public bool Automatic {get;init;}
+    public bool EngineerOrders {get;init;}
     public int ProductionGoal {get;init;}
     public bool CanExchange {get;init;}
     public string Expense {get;init;}="";
@@ -17,7 +18,7 @@ public sealed partial class Combat
     private bool AtBase=>Demolition?(Side>0?lastEye.X<=scene.Arena.West.BuyEdge:lastEye.X>=scene.Arena.East.BuyEdge):
         (lastEye-Strongholds.Position(Side<0)).Length<460;
     private bool CanExchange=>!Driving;
-    private void ClearOrder()=>home.Order=0;
+    private void ClearOrder()=>home.HQ.Queue.Clear();
     private int ProductionChoice(Base b,bool east)
     {
         int members=0;
@@ -51,6 +52,7 @@ public sealed partial class Combat
         JournalEvent(autoEconomy?"Штаб · Авторежим":"Штаб · Ручной режим");
         if(!autoEconomy)
         {
+            home.HQ.FieldWork=null;
             ClearOrder();
             if(autoPlant&&Side<0){builder=-1;buildSite=null;building=0;autoPlant=false;}
         }
@@ -63,9 +65,10 @@ public sealed partial class Combat
     private void RequestVehicle(int key)
     {
         int wanted=key-6;
+        if(awaitingSeat?.Unit==wanted){CancelSeat();return;}
         if(home.Unit!=wanted&&Chassis(home,wanted)!=null)
         {
-            if(SelectChassis(wanted)){ClearOrder();Show(home.Driver!=null?"Выбран пилот #"+home.Driver.Id+"    R  Освободить":"Машина выбрана. Подойдите и нажмите F",
+            if(SelectChassis(wanted)){Show(home.Driver!=null?"Выбран пилот #"+home.Driver.Id+"    R  Освободить":"Машина выбрана. Подойдите и нажмите F",
                 home.Driver!=null?"Selected pilot #"+home.Driver.Id+"    R  Release":"Selected. Approach and press F");}
             else Show("Сначала остановитесь и освободите место","Land and dismount first");
             return;
@@ -74,20 +77,25 @@ public sealed partial class Combat
         {
             Show("Уже на поле. R   Назначить или снять пилота","In service. R   Assign or release pilot");return;
         }
-        if(home.Order==wanted){ClearOrder();Show("Заказ снят","Order cancelled");return;}
-        if(!autoEconomy||airdrop||home.Research>=MinimumTech(wanted)&&home.Generator>0&&home.Power>=Energy[key]&&TeamCredits>=Prices[key]&&(home.Unit==0||CanExchange))
+        if(home.HQ.Queue.RemoveAll(ticket=>ticket.Unit==wanted)>0)
         {
-            Invest(key,true);
-            if(home.Unit==wanted)home.Order=0;
-            return;
+            planAt=Time;Show("Заказ снят","Order cancelled");
+            JournalEvent("Завод · Снят заказ · "+ChassisName(wanted,Side<0,Language));return;
+        }
+        if(nextSeat==Delivery.Player&&SeatPending)
+        {Show("Уже есть заказ с посадкой. Отмените его или смените получателя","Another seat is booked. Cancel it or choose a different delivery mode");return;}
+        // Direct purchases stay explicit. A standing HQ queue has FIFO priority.
+        if(!autoEconomy||airdrop||home.Order==0&&home.Research>=MinimumTech(wanted)&&home.Generator>0&&
+            home.Power>=Energy[key]&&TeamCredits>=Prices[key]&&CanExchange)
+        {
+            Invest(key,true);return;
         }
         if(RestrictedOrder(wanted))
         {
             Show("Автозаказ ограничен. Y открывает бюджет","Queue restricted. Open the budget with Y");
             return;
         }
-        home.Order=wanted;planAt=Time;
-        Show("Заказ принят. Штаб подготовит производство","Queued. HQ will prepare production");
+        QueueVehicle(wanted);
     }
     private bool RestrictedOrder(int goal)
     {
@@ -121,14 +129,10 @@ public sealed partial class Combat
             }
             else if(goal!=0)
             {
-                if(Chassis(b,goal)!=null)b.Order=0;
-                else if(CanExchange)
-                {
-                    Invest(goal+6,true);
-                    if(Chassis(b,goal)!=null)b.Order=0;
-                }
+                if(Chassis(b,goal)!=null)b.HQ.Queue.RemoveAt(0);
+                else if(CanExchange)Invest(goal+6,true);
             }
-            else if(b.Generator>0&&Allowed(Purchase.Vehicle)&&(!local||!garageOpen)&&
+            else if(b.Generator>0&&Allowed(Purchase.Vehicle)&&
                     (wanted=ProductionChoice(b,east))>0&&before>=Prices[wanted+6]&&b.Power>=Energy[wanted+6]&&
                     WithinLimits(b,Purchase.Vehicle,Prices[wanted+6],Energy[wanted+6]))
                 Invest(6+wanted,local);

@@ -10,7 +10,7 @@ public sealed partial class Combat
         bot.Role=count>=4&&index==count-1?1:index%4==1?2:index==2?3:0;
         bot.ScoutFrame=count>=4&&index==0;
         bot.Covering=bot.ApproachSite=-1;
-        bot.Project=null;bot.WorkTime=0;bot.WorkAfter=Time+5;
+        StopWork(bot,"смена роли");bot.WorkTime=0;bot.WorkAfter=Time+5;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
         bot.Watch=-1;bot.StableSince=-1;bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();

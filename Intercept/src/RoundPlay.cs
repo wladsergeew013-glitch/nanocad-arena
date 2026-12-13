@@ -85,12 +85,13 @@ public sealed partial class Combat
         // Faction state outlives its commander. Never reseed the world or refill the
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
-        ClearOrder();
+        ClearOrder();ResetDelivery();
         EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
-        foreach(var v in rival.Vehicles)v.ReservedUntil=0;
+        foreach(var v in rival.Vehicles){v.ReservedUntil=0;v.CallCrew=false;}
+        if(!home.HQ.AutoCrew)nextSeat=Delivery.Reserve;
         patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);

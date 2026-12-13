@@ -116,8 +116,9 @@ public sealed partial class Combat
         AssignTask(b);
         if(b==seat)peerBody=null;
     }
-    private void ReturnPlayer(Player player,V spot,bool help)
+    private void ReturnPlayer(Player player,V spot,bool help,bool inCabin=false)
     {
+        if(!inCabin)CancelSeat();
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
@@ -132,7 +133,7 @@ public sealed partial class Combat
         }
         veilEnd=0;Equip(Kits[Infiltrator?"knife":primary.Length>0?primary:secondary],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
-        patient=rescuer=0;aid=0;if(!help)Materialize(player.Eye,Side<0,true);else Cue(Sound.Order);
+        patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");
     }
     private void SupportTick(Player player,double dt,bool held)

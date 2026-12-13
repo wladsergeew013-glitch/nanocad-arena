@@ -75,6 +75,7 @@ public sealed partial class Combat
         }
         b.PickupLimit=0;b.ReassignAt=Time+(b.AutomaticCrew?1:6);b.AutomaticCrew=false;
     }
+    private bool CanSendCrew(Base vehicle)=>!Allied(vehicle)||vehicle.HQ.AutoCrew||vehicle.CallCrew;
     private void CrewRequest()
     {
         if(home.Driver is {} pilot){ToggleDriver(pilot);return;}
@@ -93,14 +94,15 @@ public sealed partial class Combat
         if(!bot.Alive||bot.Enemy||EnRoute(bot)||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
         {Show("Нужны свободный боец и техника","Need available unit and vehicle");return;}
         if(!SendDriver(home,bot)){Show("Нет пути до машины","No route to vehicle");return;}
-        waitUntil=0;
+        if(awaitingSeat==home)CancelSeat();
+        home.CallCrew=false;waitUntil=0;
         Cue(Sound.Order);Show("Боец идёт к машине    R  Отмена в ангаре","Pilot en route    R  Cancel in garage");
     }
     private Bot? AvailableCrew(Base b,bool automatic)
     {
         var faction=!Allied(b);
         return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&x.Project==null&&
-            (!automatic||x.Priority==null)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
+            (!automatic||x.Priority==null&&x.Role!=3)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
     }
     private bool SendDriver(Base b,Bot bot,bool automatic=false)
     {
@@ -116,9 +118,9 @@ public sealed partial class Combat
     private bool NeedsCrewAtHome(Bot b)=>BaseFor(b.IsCt).Vehicles.Any(v=>NeedsCrewAtHome(b,v));
     private bool NeedsCrewAtHome(Bot b,Base vehicle)
     {
-        if(b==seat||b.Priority!=null||b.Taken)return false;
+        if(b==seat||b.Priority!=null||b.Taken||b.Role==3||b.Id==builder)return false;
         if(vehicle.Unit==0||vehicle.Driver!=null||vehicle.AirUntil>Time||
-            Allied(vehicle)&&(vehicle==home&&Driving||!autoEconomy||vehicle.ReservedUntil>Time||garageOpen))return false;
+            Allied(vehicle)&&(vehicle==home&&Driving||!CanSendCrew(vehicle)||vehicle.ReservedUntil>Time))return false;
         if(vehicle.Pickup is {} held&&(!vehicle.AutomaticCrew||Across(held.Eye,vehicle.Position)<600))return false;
         V bay=Strongholds.Bay(b.IsCt);
         if(Across(vehicle.Launch,bay)>730||Across(vehicle.Position,vehicle.Launch)>85||Threat(b.Home,b.IsCt,225))return false;
@@ -127,7 +129,7 @@ public sealed partial class Combat
         {
             if(member==b||member.IsCt!=b.IsCt||!member.Alive||member==seat)continue;
             others=true;
-            if(member.Priority==null&&Across(member.Eye,vehicle.Position)<460&&member.Id!=builder)return false;
+            if(member.Role!=3&&member.Project==null&&!EnRoute(member)&&member.Priority==null&&Across(member.Eye,vehicle.Position)<460&&member.Id!=builder)return false;
         }
         return others;
     }
@@ -152,7 +154,7 @@ public sealed partial class Combat
         if(vehicle.Unit==0||vehicle.AirUntil>Time||vehicle.Driver!=null||vehicle==home&&Driving)return;
         if(vehicle.Pickup==null)
         {
-            if(Time<vehicle.ReassignAt||Allied(vehicle)&&(!autoEconomy||vehicle.ReservedUntil>Time||garageOpen))return;
+            if(Time<vehicle.ReassignAt||Allied(vehicle)&&(!CanSendCrew(vehicle)||vehicle.ReservedUntil>Time))return;
             vehicle.ReassignAt=Time+1;
             // Keep at least one foot soldier for flags in a small training match.
             if(Bots.Count(x=>x.Enemy==(!Allied(vehicle))&&x.Alive&&x!=seat&&!EnRoute(x))<2)return;
@@ -165,7 +167,7 @@ public sealed partial class Combat
         if((vehicle.Position-bot.Eye).Length<=76&&scene.Trace(bot.Eye,vehicle.Position)>.999)
         {
             CancelPickup(vehicle);
-            bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
+            vehicle.CallCrew=false;bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
             vehicle.Assignment=-1;vehicle.Consider=0;
             bot.Goal=vehicle.Destination;
             if(Allied(vehicle))
@@ -177,7 +179,7 @@ public sealed partial class Combat
         }
         // A newly deployed ally near the factory can relieve a distant volunteer.
         // Never replace an assigned driver or override an individual order.
-        if(vehicle.AutomaticCrew&&Time>=vehicle.CrewCheck&&(!Allied(vehicle)||autoEconomy))
+        if(vehicle.AutomaticCrew&&Time>=vehicle.CrewCheck&&CanSendCrew(vehicle))
         {
             vehicle.CrewCheck=Time+1;
             double remaining=Across(bot.Eye,vehicle.Position);

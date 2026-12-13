@@ -3,6 +3,8 @@ namespace CadDustLab;
 public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Alive,bool Manual,bool Hold,bool Pilot,int Template,int Rank,int Budget,string Gear)
 {
     public OrderStop[] Route {get;init;}=Array.Empty<OrderStop>();
+    public int ProjectPercent {get;init;}=-1;
+    public string TaskName {get;init;}="";
     public bool OnWatch {get;init;}=default;
     public int Health {get;init;}=default;
 }
@@ -23,7 +25,7 @@ public sealed partial class Combat
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
            b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name)
-           {Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
+           {ProjectPercent=WorkProgress(b),TaskName=JobName(b),Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
 
     private double pingUntil;
     private V pingPoint;
