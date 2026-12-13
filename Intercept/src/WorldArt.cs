@@ -908,7 +908,7 @@ internal static partial class WorldArt
             {
                 if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris))yield return part;
             }
-            if(b.Unit==0||index==-2&&g.Drive.Active&&g.Drive.Cockpit)continue;
+            if(b.Unit==0)continue;
             var v=b.Position+Z*Strongholds.HullOffset(b.Unit);
             if(b.AirTime==0&&Outside(v,195)&&b.Seeker==null)continue;
             if(b.AirTime>0)
@@ -937,6 +937,7 @@ internal static partial class WorldArt
                 bolt.Round(orbPos-axis*12,orbPos-axis*(31+5*Math.Sin(g.Time*40)),rim,4,4,0x54FAFF,.12);
                 foreach(var part in bolt.Sorted())yield return part;
             }
+            if(index==-2&&g.Drive.Active&&g.Drive.Cockpit)continue;
             foreach(var p in VehicleLight(scene,b,v,eye,g))yield return p;
             int maximum=Combat.HullCapacity(b.Unit);
             if(b.Hull<maximum&&(v-eye).Length<1350)

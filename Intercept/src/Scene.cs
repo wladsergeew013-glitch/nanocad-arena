@@ -147,7 +147,7 @@ public sealed partial class Scene
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
     private static double FrustumDistance(V p,int plane,double focal)=>plane switch
     {0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
-    private static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720)
+    internal static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720)
     {
         // Classify once in camera space. Fully visible facets do not need a
         // clipping pass. At a boundary keep the original plane order and math.
@@ -599,12 +599,12 @@ public sealed partial class Scene
             {
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
-                GameDrawing.Draw(polygons,combat,labels,strokes,Arena);
+                GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
                 if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
             }
-            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Calls.Open))
+            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

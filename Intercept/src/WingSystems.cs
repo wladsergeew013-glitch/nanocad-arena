@@ -34,19 +34,8 @@ public sealed partial class Combat
     private void PodTick(Base v,bool east,Player player,double dt)
     {
         if(!v.GearSet.Armed||v.Unit==0||v.AirUntil>0||v.Driver is not {Pilot:true,Health:>0}&&!(v==home&&Driving))return;
-        V center=UnitCenter(v),up=default;
-        if(v.Unit!=3)up=WorldArt.GroundFrame(scene,v.View(east,Time),ref center);
-        double wave=v.Unit==3?2.5:v.Unit==1&&east?1.9:0;
-        V ToWorld(V p)
-        {
-            p+=new V(0,0,wave*Math.Sin(Time*2.7));
-            if(up.Z>0&&up.Z<=.99995)
-            {
-                V x=new V(up.Z,0,-up.X).Unit;
-                p=x*p.X+up.Cross(x)*p.Y+up*p.Z;
-            }
-            return center+p*Strongholds.Scale(v.Unit);
-        }
+        var frame=FrameFor(v,east);
+        V ToWorld(V p)=>frame.World(p);
         bool local=Allied(v);
         for(int i=1;i<=3;i++)
         {
@@ -65,7 +54,7 @@ public sealed partial class Combat
             double yaw=0,pitch=0;
             void Pick(V p,Bot? bot,Base? vehicle)
             {
-                V d=p-origin;
+                V d=frame.Local(p-origin);
                 double length=d.Length;if(length>=range||length<1)return;
                 double angle=AngleTo(v.Course,Math.Atan2(d.Y,d.X));
                 if(i!=3&&(Math.Abs(angle)>2.04||(i==1?angle:-angle)<-.4))return;

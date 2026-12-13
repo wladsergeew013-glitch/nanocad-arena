@@ -293,7 +293,7 @@ public sealed partial class Combat
         if(Driving)
         {
             if(key=='X'){BastionPulse();return;}
-            if(key=='V'){preferCabin=!preferCabin;Cue(Sound.Order);}
+            if(key=='V'){preferCabin=!preferCabin;SaveCameraChoice();Cue(Sound.Order);}
             if(key=='R'){orbit=0;drivePitch=-.225;}
             return;
         }

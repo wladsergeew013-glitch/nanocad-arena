@@ -275,7 +275,7 @@ public sealed partial class Combat
         }
         if(b==home&&Driving)
         {
-            if(b.Module==3){TurnHead(b,dt);SkyTick(b,rival,dt);}
+            if(b.Module==3){TurnHead(b,dt);SkyTick(b,rival,dt);TrackAuto();}
             return;
         }
         if(b.Driver is not {Pilot:true,Health:>0} pilot)

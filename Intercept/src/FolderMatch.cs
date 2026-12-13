@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-021.room";
+    private const string Marker="Intercept-022.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -31,8 +31,8 @@ public sealed class FolderMatch : IDisposable
     public FolderMatch(string path,bool snow=false)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,snow?"Intercept-021-glacier.room":Marker);
-        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-021-glacier.room")))
+        string marker=Path.Combine(root,snow?"Intercept-022-glacier.room":Marker);
+        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-022-glacier.room")))
             throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
         Host=!File.Exists(marker);
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())

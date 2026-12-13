@@ -22,12 +22,14 @@ public sealed partial class Combat
 
     // The animation pivot sits below the cabin, especially in flight.
     // Use the same height for collision samples and the actual pilot.
+    private const double FlightCeiling=224;
     private static V CrewPosition(int type,V center)=>center+new V(0,0,type==3?90:18);
 
     private bool VehicleSpace(int type,V center,double course)
     {
         var axis=Heading(course);V side=new(-axis.Y,axis.X,0);
         V origin=CrewPosition(type,center);
+        if(type==3&&!scene.CanOccupy(center+new V(0,0,Strongholds.HullOffset(type)+43)))return false;
         axis*=type==3?61:type is 2 or 4?78:48;
         side*=type==3?70:type is 2 or 4?49:38;
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
@@ -134,13 +136,13 @@ public sealed partial class Combat
         if(air)
         {
             bool land=b.Returning&&last&&gap<130;
-            double cruise=b.Module==3?194:b.Module==1?114:156;
+            double cruise=b.Module==3?218:b.Module==1?136:180;
             if(last&&gap<1)cruise+=Math.Sin(Time*.64)*14;
-            double level=land?64.03:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),64.03,196);
+            double level=land?64.03:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),64.03,FlightCeiling);
             if(!land&&gap>1)
             {
                 V ahead=b.Position+flat.Unit*Math.Min(175,gap);
-                if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=196;
+                if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=FlightCeiling;
             }
             V lift=b.Position with{Z=ApproachSpeed(b.Position.Z,level,dt*88)};
             if(VehicleSpace(3,lift,b.Course))b.Position=lift;

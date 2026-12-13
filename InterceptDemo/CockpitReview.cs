@@ -1,0 +1,192 @@
+using System.Drawing.Imaging;
+namespace CadDustLab;
+internal sealed partial class GameWindow
+{
+    internal void CockpitReview(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using var bitmap=new Bitmap(1280,720);
+        using var painter=Graphics.FromImage(bitmap);
+        using var report=new StreamWriter(Path.Combine(folder,"cabin-check.txt"),false){AutoFlush=true};
+        foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
+        {
+            var world=Scene.Load(map);
+            foreach(var team in new[]{Team.T,Team.CT})
+            for(int i=1;i<=4;i++)
+                Combat.CabinChecks(world,team,i,folder,report,(name,shot)=>{
+                    canvas.Paint(painter,shot,false,null);
+                    bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+                });
+        }
+    }
+}
+public sealed partial class Combat
+{
+    internal static void CabinChecks(Scene scene,Team team,int type,string folder,TextWriter report,Action<string,Frame> save)
+    {
+        var p=new Player(scene);
+        bool east=team==Team.CT;
+        string id=(scene.Arena.Snow?"snow":"port")+(east?"-east-":"-west-")+type;
+        var g=new Combat(scene,true,new CombatPreferences(9,1,4,10,team,UiLanguage.Russian,false));
+        g.RestartRound(p);g.Time=g.freezeEnds+1;
+        var b=g.home;
+        var input=new GameInput(Fire:true);
+        void Test(bool ok,string part)
+        {
+            if(!ok)throw new InvalidOperationException(id+" / "+part+" / "+b.Position+" / "+g.sight);
+            report.WriteLine(id+" / "+part);
+        }
+        void Step(GameInput move=default)
+        {
+            g.Time+=.025;
+            g.UpdateCabin(p,move,.025);
+        }
+        void Shot(string label)
+        {
+            var snap=g.Snapshot();
+            save("cabin-"+id+"-"+label,scene.Render(g.Time,g.chase,snap));
+        }
+        b.Unit=type;b.Hull=HullCapacity(type);
+        b.GearSet=new(new(0,2),new(1,1),type==1?default:new(2,1),type==4?new(3,1):default,new(2,1));
+        b.Course=b.Azimuth=b.NextAttack=0;b.Burst=-100;
+        b.Position=new V(852,328,64.03);
+        bool valid=false;
+        for(int i=0;i<60&&!valid;i++)
+        {
+            var point=new V(852-155*(i%6),328+149*(i/6),64.03);
+            b.Position=g.Ride(type,point,0);
+            if(!g.ClearHull(b.Position,0))continue;
+            valid=true;
+            if(type==3)
+                for(double z=64.03;z<FlightCeiling+3;z+=3)
+                    if(!g.ClearHull(b.Position with{Z=z},0)){valid=false;break;}
+        }
+        Test(valid&&g.CanFight,"clear test area");
+        g.BeginDrive(p);
+        Step(input);
+        Test(g.cockpit&&g.EntryLeft>0&&g.trails.Count==0,"entry interlock");
+        g.entryEnds=0;
+        if(type==3)
+        {
+            for(int i=0;i<80;i++)Step(new GameInput(Jump:true));
+            Test(b.Position.Z==FlightCeiling&&scene.CanOccupy(g.chase.Eye),"height "+b.Position.Z+" eye "+g.chase.Eye.Z);
+        }
+        g.drivePitch=.03;
+        g.orbit=-1.52;
+        b.Azimuth=0;b.Elevation=0;
+        Step(input);
+        Test(g.sight.State==DriveTracking.Turning&&b.Azimuth is >0 and <.11&&g.trails.Count==0,"yaw waits");
+        if(type==2)Shot("slew");
+        bool aligned=false;
+        for(int heading=0;heading<16&&!aligned;heading++)
+        {
+            g.orbit=-1.52+heading*Math.PI/8;
+            for(int i=0;i<38;i++)Step();
+            aligned=g.sight.State==DriveTracking.Ready;
+        }
+        Test(aligned,"clear sight");
+        b.Elevation=-.55;Step(input);
+        Test(g.sight.State==DriveTracking.Turning&&b.Elevation<-.43&&g.trails.Count==0,"tilt waits");
+        for(int i=0;i<38&&g.trails.Count==0;i++)Step(input);
+        Test(g.sight.State==DriveTracking.Ready&&g.trails.Count==1&&b.Burst==g.Time,"fire after alignment");
+        var marker=Dashboard.Marker(g.sight.Point,g.chase);
+        Test(!marker.Offscreen&&Math.Abs(marker.X)+Math.Abs(marker.Y)<.001,"project center");
+        var direction=Hardpoint.Direction(Math.PI/2-g.chase.Yaw,g.chase.Pitch);
+        var behind=Dashboard.Marker(g.chase.Eye-direction*300,g.chase);
+        Test(behind.Offscreen&&double.IsFinite(behind.X),"behind camera");
+        var rig=Model(b,east);
+        var frame=g.FrameFor(b,east);
+        var tail=g.trails[^1];
+        Test((tail.Start-frame.World(rig.Tip(b.Module,b.Hand))).Length<.001&&
+             (tail.End-g.sight.Point).Length<.001&&frame.Vector(rig.Along).Dot((tail.End-frame.World(rig.Pivot)).Unit)>.99999,
+             "socket, frame and trail");
+        Step(input);
+        Test(g.trails.Count==1&&g.DriverState().Ready>0,"cooldown");
+        if(type!=3)
+        {
+            g.drivePitch=-.88;Step(input);
+            Test(g.sight.State==DriveTracking.Limit&&g.trails.Count==1,"lower stop");
+        }
+        g.drivePitch=type==3?-.52:-.235;
+        g.orbit=type==3?-.56:-.85;
+        for(int i=0;i<46;i++)Step();
+        Shot("pilot");
+        string pref=Path.Combine(folder,"prefs","camera-"+id+".txt");
+        g.ReadCameraChoice(pref);
+        if(!g.preferCabin)g.Handle('V');
+        g.Handle('V');
+        var other=new Combat(scene,true);other.ReadCameraChoice(pref);
+        Test(!other.preferCabin,"new instance reads chase");
+        g.Handle('V');other.ReadCameraChoice(pref);
+        Test(other.preferCabin,"new instance reads seat");
+        File.WriteAllText(pref,"?");
+        other.ReadCameraChoice(pref);
+        Test(other.preferCabin,"invalid record defaults to seat");
+        b.Module=3;b.Lock=0;b.Seeker=null;b.LookUntil=0;
+        g.TrackAuto();
+        Test(g.sight.State==DriveTracking.Scan,"auto tracking idle");
+        b.Seeker=g.chase.Eye+direction*400;
+        g.TrackAuto();
+        Test(g.sight.State==DriveTracking.Flight&&g.sight.Point==b.Seeker,"auto effect marker");
+        b.Seeker=null;
+        if(type==3)
+        {
+            var enemy=g.rival;
+            enemy.Unit=3;enemy.Hull=HullCapacity(3);enemy.AirUntil=0;
+            enemy.Position=b.Position+new V(347,0,0);
+            b.NextAttack=0;b.Azimuth=Math.PI;g.orbit=0;g.drivePitch=-.12;g.SyncCamera();
+            bool acquired=false;
+            for(int i=0;i<100&&b.Seeker==null;i++)
+            {
+                g.Time+=.025;g.TurnHead(b,.025);g.SkyTick(b,enemy,.025);g.TrackAuto();
+                if(g.sight.State==DriveTracking.Locked&&g.sight.Point==UnitCenter(enemy))acquired=true;
+                if(i==1)Test(g.sight.State==DriveTracking.Turning&&b.Lock==0,"auto turn waits");
+            }
+            Test(acquired&&g.sight.State==DriveTracking.Flight&&b.Seeker!=null,"tracks airborne unit");
+            enemy.Unit=0;
+            g.SkyTick(b,enemy,.025);g.TrackAuto();
+            Test(g.sight.State==DriveTracking.Scan&&b.Seeker==null,"auto loses old contact");
+        }
+        if(type!=2)return;
+        if(!scene.Arena.Snow)
+        {
+            bool slope=false;
+            for(int i=0;i<200&&!slope;i++)
+            {
+                b.Position=g.Ride(type,new V(-1212+219*(i%20),-413+206*(i/20),64.03),0);
+                if(!g.ClearHull(b.Position,0))continue;
+                V ground=UnitCenter(b);
+                V up=WorldArt.GroundFrame(scene,type,b.Course,ref ground);
+                if(up.Z>.998)continue;
+                var sloped=g.FrameFor(b,east);
+                var target=sloped.World(Model(b,east).Pivot)+new V(221,152,34);
+                var angles=RelativeAim(b,east,sloped,target);
+                var mount=new Mount(type,east,b.Module,b.Course,angles.Yaw,angles.Pitch);
+                Test((sloped.Vector(mount.Along)-(target-sloped.World(mount.Pivot)).Unit).Length<1e-8,
+                     "slope follows visible mount");
+                slope=true;
+            }
+            Test(slope,"found hillside");
+        }
+        // Search actual scenery for a parapet visible beneath the chase camera.
+        b.Module=2;b.NextAttack=0;
+        g.preferCabin=false;g.drivePitch=-.185;
+        for(int i=0;i<160;i++)
+        {
+            b.Position=g.Ride(type,new V(-940+216*(i%16),-325+207*(i/16),64.03),0);
+            if(!g.ClearHull(b.Position,0))continue;
+            for(int turn=0;turn<16;turn++)
+            {
+                g.orbit=turn*Math.PI/8;g.SyncCamera();
+                if(g.cockpit)continue;
+                g.TrackView(default,2);
+                if(g.sight.State!=DriveTracking.Cover)continue;
+                int prior=g.trails.Count;
+                g.TrackView(input,.025);
+                Test(g.sight.State==DriveTracking.Cover&&g.trails.Count==prior&&b.NextAttack==0,"rear camera cannot bypass cover");
+                Shot("cover");return;
+            }
+        }
+        Test(false,"missing cover fixture");
+    }
+}

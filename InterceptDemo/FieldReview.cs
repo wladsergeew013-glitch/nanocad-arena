@@ -87,12 +87,41 @@ public sealed partial class Combat
             a[0].Eye=close;g.Time+=5;
             Check(!g.sectors[0].Contains(g.FlagApproach(a[1],flag)),"cover while taking flag");
             g.RestartRound(p,true);Check(g.Bots.Count==15,"reset");
-            var chassis=g.home;chassis.Azimuth=0;var spot=UnitCenter(chassis)+new V(0,290,0);
+            // Use an actual hull in the open. After a reset Unit is zero and
+            // the navigation anchor can lie inside the scenery.
+            var chassis=g.home;
+            chassis.Unit=2;chassis.Course=chassis.Azimuth=0;chassis.Position=new V(852,328,64.03);
+            V AimPoint()=>g.FrameFor(chassis,false).World(Model(chassis,false).Pivot)+new V(0,290,0);
+            var spot=AimPoint();
+            // A correctly aligned mount can still have a wall in its path.
+            if(!arena.Snow)
+            {
+                chassis.Azimuth=Math.PI/2;
+                Check(!g.Aligned(chassis,spot),"obstruction at port");
+                chassis.Azimuth=0;
+            }
+            bool open=false;
+            for(int i=0;i<80;i++)
+            {
+                var point=new V(-940+216*(i%16),-325+207*(i/16),64.03);
+                chassis.Position=g.Ride(2,point,0);
+                if(!g.ClearHull(chassis.Position,0))continue;
+                spot=AimPoint();
+                var line=g.FrameFor(chassis,false);
+                if(line.Vector(new V(0,0,1)).Z<.99999||scene.Trace(spot-new V(0,290,0),spot)<1)continue;
+                open=true;break;
+            }
+            Check(open,"level test lane");
             Check(!g.Aligned(chassis,spot),"no sideways flash");
             g.TurnHead(chassis,.025);
             Check(chassis.Azimuth>0&&chassis.Azimuth<.11,"bounded yaw");
-            for(int j=0;j<20;j++)g.TurnHead(chassis,.025);
-            Check(g.Aligned(chassis,spot),"alignment");
+            // This tank crosses a quarter turn in 26 ticks. Test the rate as
+            // well as the final orientation even when the frame overshoots.
+            for(int j=1;j<25;j++)g.TurnHead(chassis,.025);
+            Check(Math.Abs(chassis.Azimuth-25*.025*2.45)<.00001,"tank slew rate");
+            g.TurnHead(chassis,.025);
+            Check(Math.Abs(chassis.Azimuth-Math.PI/2)<.00001,"tank settles");
+            Check(g.Aligned(chassis,spot),$"alignment {arena.Snow} {chassis.Azimuth} {chassis.Elevation} {spot}");
             if(arena.Snow)continue;
             var state=g.Snapshot() with{Freeze=0,Hidden=true,Notice="",Actors=Array.Empty<ActorView>(),BoardingTarget=null,OtherVehicles=Array.Empty<BaseView>()};
             var cam=new CameraPose(new V(803,-480,188),.19,-.37);

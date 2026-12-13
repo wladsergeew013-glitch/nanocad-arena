@@ -69,7 +69,7 @@ internal static class PortHud
 #endif
     }
 
-    public static void Play(List<ScreenPolygon> shapes, List<ScreenLabel> labels, CombatSnapshot game)
+    public static void Play(List<ScreenPolygon> shapes, List<ScreenLabel> labels, CombatSnapshot game,CameraPose? view=null)
     {
         string L(string ru,string en) => game.Language.Pick(ru,en);
         var site = game.Terminal;
@@ -210,7 +210,7 @@ internal static class PortHud
                     Text(-83,206,L("ВЫ В ЗОНЕ ","IN ZONE ")+site.Key,18,Yellow);
                 }
             }
-            Dashboard.Draw(shapes,labels,game);
+            Dashboard.Draw(shapes,labels,game,view);
             if(!game.Drive.Active)
             {
             Rect(-766,-391,304,76,Panel);

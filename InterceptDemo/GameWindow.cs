@@ -30,7 +30,7 @@ internal sealed partial class GameWindow : Form
         shotNotice.Tick+=(_,_)=>{shotNotice.Stop();shotMessage=null;Invalidate();};
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
-        if(!verify){game.SetLevels(MixLevels.Read());audio.Levels=game.Levels;game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
+        if(!verify){game.SetLevels(MixLevels.Read());audio.Levels=game.Levels;game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.RecordMatches("EXE");}
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);

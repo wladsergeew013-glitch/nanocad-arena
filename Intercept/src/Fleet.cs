@@ -3,17 +3,18 @@ internal static partial class WorldArt
 {
     // Fit a support plane to four wheel or foot contacts. Rotate the 3D
     // primitives before lighting and projection, including the selected module.
-    internal static V GroundFrame(Scene scene,BaseView b,ref V center)
+    internal static V GroundFrame(Scene scene,BaseView b,ref V center)=>GroundFrame(scene,b.Unit,b.Course,ref center);
+    internal static V GroundFrame(Scene scene,int unit,double course,ref V center)
     {
-        V forward=new(Math.Cos(b.Course),Math.Sin(b.Course),0),side=Z.Cross(forward);
-        double length=b.Unit==1?42:73,width=b.Unit==1?35:46;
+        V forward=new(Math.Cos(course),Math.Sin(course),0),side=Z.Cross(forward);
+        double length=unit==1?42:73,width=unit==1?35:46;
         V a=forward*length,c=side*width;
         double fl=scene.RoadLevel(center+a+c),fr=scene.RoadLevel(center+a-c);
         double bl=scene.RoadLevel(center-a+c),br=scene.RoadLevel(center-a-c);
         double pitch=(fl+fr-bl-br)/(4*length),roll=(fl+bl-fr-br)/(4*width);
         V normal=(Z-forward*pitch-side*roll).Unit;
         double ground=Math.Max(scene.RoadLevel(center),(fl+fr+bl+br)*.25);
-        center=center with{Z=ground-64+26*Strongholds.Scale(b.Unit)/normal.Z};
+        center=center with{Z=ground-64+26*Strongholds.Scale(unit)/normal.Z};
         return normal;
     }
 

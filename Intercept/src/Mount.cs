@@ -26,42 +26,66 @@ internal readonly struct Mount
     internal V Local(double a,double b=0,double h=0)=>Pivot+(Along*a+Side*b+Up*h)*Width;
     internal V Tip(int module,int hand)=>Local(Span,module switch{0=>hand*6,1=>0,3=>hand*13,_=>0});
 }
+// Same support plane, bob and scale as the vehicle mesh. Convert in both
+// directions so slopes change the model and the sight together.
+internal readonly struct VehicleFrame
+{
+    private readonly V origin,x,y,z;
+    private readonly double scale;
+    internal VehicleFrame(Scene scene,int unit,bool east,V position,double course,double time)
+    {
+        scale=Strongholds.Scale(unit);
+        V center=position+new V(0,0,Strongholds.HullOffset(unit));
+        V up=unit==3?default:WorldArt.GroundFrame(scene,unit,course,ref center);
+        z=up.Z>0&&up.Z<=.99995?up:new V(0,0,1);
+        x=new V(z.Z,0,-z.X).Unit;y=z.Cross(x);
+        double wave=unit==3?2.5:unit==1&&east?1.9:0;
+        origin=center+z*(scale*wave*Math.Sin(time*2.7));
+    }
+    internal V Vector(V p)=>x*p.X+y*p.Y+z*p.Z;
+    internal V World(V p)=>origin+Vector(p)*scale;
+    internal V Local(V d)=>new(x.Dot(d),y.Dot(d),z.Dot(d));
+}
+
 public sealed partial class Combat
 {
-    private static double AngleTo(double from,double to)=>Math.IEEERemainder(to-from,2*Math.PI);
+    private static double AngleTo(double from,double to)=>Math.IEEERemainder(to-from,Math.Tau);
+    private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time);
+    private bool Machine(Base b)=>Allied(b)?Side<0:Side>0;
+    private static Mount Model(Base b,bool east)=>new(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation);
+    private static double LowerLimit(int unit)=>unit==3?-1.24:-.56;
+    private const double UpperLimit=1.13;
+    private static void Slew(Base b,double yaw,double pitch,double dt)
+    {
+        double step=dt*(b.Unit is 2 or 4?2.45:3.85);
+        b.Azimuth=Math.IEEERemainder(b.Azimuth+Math.Clamp(AngleTo(b.Azimuth,yaw),-step,step),Math.Tau);
+        b.Elevation+=Math.Clamp(Math.Clamp(pitch,LowerLimit(b.Unit),UpperLimit)-b.Elevation,-step,step);
+    }
+    private static (double Yaw,double Pitch) AimAt(V d)
+        =>(Math.Atan2(d.Y,d.X),Math.Atan2(d.Z,Math.Sqrt(d.X*d.X+d.Y*d.Y)));
+    private static (double Yaw,double Pitch) RelativeAim(Base b,bool east,VehicleFrame frame,V point)
+        =>AimAt(frame.Local(point-frame.World(Model(b,east).Pivot)));
     private void TurnHead(Base b,double dt)
     {
-        double yaw=b.Course,pitch=0;
-        if(b.LookUntil>Time)
-        {
-            var d=b.Look-UnitCenter(b);
-            yaw=Math.Atan2(d.Y,d.X);
-            pitch=Math.Clamp(Math.Atan2(d.Z,Math.Sqrt(d.X*d.X+d.Y*d.Y)),-.36,1.05);
-        }
-        double step=dt*(b.Unit is 2 or 4?2.45:3.85);
-        b.Azimuth+=Math.Clamp(AngleTo(b.Azimuth,yaw),-step,step);
-        b.Elevation+=Math.Clamp(pitch-b.Elevation,-step,step);
+        if(b.LookUntil<=Time){Slew(b,b.Course,0,dt);return;}
+        bool east=Machine(b);
+        var aim=RelativeAim(b,east,FrameFor(b,east),b.Look);
+        Slew(b,aim.Yaw,aim.Pitch,dt);
     }
     private bool Aligned(Base b,V point)
     {
         b.Look=point;b.LookUntil=Time+1.6;
-        var d=point-UnitCenter(b);
-        return Math.Abs(AngleTo(b.Azimuth,Math.Atan2(d.Y,d.X)))<.14;
+        bool east=Machine(b);
+        var frame=FrameFor(b,east);
+        var aim=RelativeAim(b,east,frame,point);
+        if(Math.Abs(AngleTo(b.Azimuth,aim.Yaw))>.085||Math.Abs(b.Elevation-aim.Pitch)>.085)return false;
+        var rig=Model(b,east);
+        V origin=frame.World(rig.Pivot),tip=frame.World(rig.Tip(b.Module,-b.Hand));
+        return scene.Trace(origin,tip)>=.999&&scene.Trace(tip,point)>=.999;
     }
     private V Emit(Base b,bool east)
     {
         b.Burst=Time;b.Hand=-b.Hand;
-        V center=UnitCenter(b),z=new(0,0,1),up=default;
-        if(b.Unit!=3)up=WorldArt.GroundFrame(scene,b.View(east,Time),ref center);
-        double wave=b.Unit==3?2.5:b.Unit==1&&east?1.9:0;
-        V p=new Mount(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation).Tip(b.Module,b.Hand)+z*(wave*Math.Sin(Time*2.7));
-        if(up.Z>0&&up.Z<=.99995)
-        {
-            V x=new V(up.Z,0,-up.X).Unit;
-            p=x*p.X+up.Cross(x)*p.Y+up*p.Z;
-        }
-        var end=center+p*Strongholds.Scale(b.Unit);
-        double clear=scene.Trace(center,end);
-        return clear>=.999?end:center+(end-center)*Math.Max(0,clear-.02);
+        return FrameFor(b,east).World(Model(b,east).Tip(b.Module,b.Hand));
     }
 }

@@ -46,7 +46,7 @@ internal sealed partial class GameWindow
         }
         game.EndRecording();game.Disconnect();game.MixChanged-=audio.UpdateLevels;game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
-        if(!verifying){if(audio.Levels!=game.Levels)audio.UpdateLevels(game.Levels);game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
+        if(!verifying){if(audio.Levels!=game.Levels)audio.UpdateLevels(game.Levels);game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.RecordMatches("EXE");}
         showFps=stagedFps;radioMode=stagedRadio;
         Text="Перехват   /   "+scene.Arena.Name(game.Language)+"     •     "+Application.ProductVersion.Split('+')[0];
         adviser.Clear();showRadio=false;radio.Silence();camera.Reset();briefing=false;hot=-1;

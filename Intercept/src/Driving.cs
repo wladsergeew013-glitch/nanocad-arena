@@ -6,6 +6,7 @@ public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
     double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
 {
+    public PilotSight Sight {get;init;}=default;
     public double Entry {get;init;}=default;
     public V[] CourseLine {get;init;}=Array.Empty<V>();
     public TravelState Progress {get;init;}=default;
@@ -67,7 +68,7 @@ public sealed partial class Combat
             Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
         {
-            Entry=EntryLeft,Progress=TravelStatus(),
+            Entry=EntryLeft,Progress=TravelStatus(),Sight=Driving?sight:default,
             CourseLine=CoursePreview(home)
         };
     private void ResetDrive()
@@ -132,7 +133,7 @@ public sealed partial class Combat
         home.CallCrew=false;
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
-        entryEnds=Time+EntryDuration;
+        sight=default;entryEnds=Time+EntryDuration;
         cabin=player;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
         lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
         patient=rescuer=0;aid=0;hold=0;
@@ -177,7 +178,8 @@ public sealed partial class Combat
     {
         if(!Driving)return;
         orbit=Math.IEEERemainder(orbit+input.Dx*MouseScale*.0024,Math.Tau);
-        drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024,-.79,.22);
+        bool airborneView=home.Unit==3;
+        drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024,airborneView?-1.35:-.88,.55);
         if(!CanFight){SyncCamera();return;}
         bool air=home.Unit==3;
         bool brake=braking||!air&&(input.SpaceHeld||input.Jump);
@@ -202,7 +204,7 @@ public sealed partial class Combat
         {
             if(lift!=0)
             {
-                V raised=home.Position with{Z=Math.Clamp(home.Position.Z+lift/steps,64.03,196)};
+                V raised=home.Position with{Z=Math.Clamp(home.Position.Z+lift/steps,64.03,FlightCeiling)};
                 if(ClearHull(raised,home.Course))home.Position=raised;
                 else stuckUntil=Time+.5;
             }
@@ -218,12 +220,7 @@ public sealed partial class Combat
             Cue(air?Sound.Turbine:Side<0?Sound.Hover:Sound.Motor);
         }
         SyncCamera();
-        if(home.Module!=3)
-        {
-            home.Look=UnitCenter(home)+Heading(Math.PI/2-chase.Yaw)*(1100*Math.Cos(chase.Pitch))+new V(0,0,1100*Math.Sin(chase.Pitch));
-            home.LookUntil=Time+.2;TurnHead(home,dt);
-            if(input.Fire&&Time>=home.NextAttack&&Aligned(home,home.Look))CabinPulse();
-        }
+        if(home.Module!=3)TrackView(input,dt);
     }
     private bool ClearHull(V center,double course)=>
         VehicleSpace(home.Unit,center,course)&&!TrafficAhead(home,center,out _,out _);
@@ -234,22 +231,28 @@ public sealed partial class Combat
         var center=UnitCenter(home);
         double yaw=Math.PI/2-home.Course+orbit;
         var anchor=center+new V(0,0,home.Unit==3?43:home.Unit is 2 or 4?65:48);
-        // Keep the rear camera inside a clear segment even when reversing into a wall.
-        double elevation=Math.Clamp(290*Math.Tan(.29-drivePitch)-(home.Unit==3?43:home.Unit is 2 or 4?65:48),-12,Math.Min(190,348-anchor.Z));
-        var arm=new V(-Math.Sin(yaw)*290,-Math.Cos(yaw)*290,elevation);
-        double clear=scene.Trace(anchor,anchor+arm);
-        // A ray to the roof alone can leave a low roof in front of the wheels.
-        // Bound both lower corners of the visible volume as well.
         var side=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
-        for(int k=-1;k<=1;k+=2)
+        V arm=default;
+        double distance=0;
+        if(preferCabin)cockpit=true;
+        else
         {
-            V low=anchor+side*(k*41)-new V(0,0,home.Unit==3?32:44);
-            clear=Math.Min(clear,scene.Trace(low,low+arm));
+            // Keep the rear camera inside a clear segment even when reversing into a wall.
+            double elevation=Math.Clamp(290*Math.Tan(.29-drivePitch)-(home.Unit==3?43:home.Unit is 2 or 4?65:48),-12,Math.Min(190,348-anchor.Z));
+            arm=new V(-Math.Sin(yaw)*290,-Math.Cos(yaw)*290,elevation);
+            double clear=scene.Trace(anchor,anchor+arm);
+            // A ray to the roof alone can leave a low roof in front of the wheels.
+            // Bound both lower corners of the visible volume as well.
+            for(int k=-1;k<=1;k+=2)
+            {
+                V low=anchor+side*(k*41)-new V(0,0,home.Unit==3?32:44);
+                clear=Math.Min(clear,scene.Trace(low,low+arm));
+            }
+            distance=Math.Max(0,clear-.034);
+            // Hysteresis prevents repeated switches at a doorway. Never push the
+            // camera through the factory ceiling just to keep the chase distance.
+            cockpit=distance<(cockpit?.76:.64);
         }
-        var distance=Math.Max(0,clear-.034);
-        // Hysteresis prevents repeated switches at a doorway. Never push the
-        // camera through the factory ceiling just to keep the chase distance.
-        cockpit=preferCabin||distance<(cockpit?.76:.64);
         // Ease the eye into the seat without freezing driving input. Bound the
         // short approach with a fresh trace, including when a door faces a wall.
         double left=EntryLeft;

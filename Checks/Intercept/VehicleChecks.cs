@@ -35,6 +35,10 @@ internal static class VehicleChecks
             var run=g.Snapshot();
             Check((bay-p.Eye).Length>55&&run.Drive.Speed>125&&run.Drive.Boost<1,
                 $"acceleration {east} {run.Drive} {p.Eye}");
+            var aim=run.Drive.Sight;
+            Check(aim.State==DriveTracking.Ready&&aim.Pitch>=aim.Low&&aim.Pitch<=aim.High&&
+                (aim.Point-g.RenderCamera(p).Eye).Length>1,"cockpit tracking and elevation");
+            Check(scene.Render(g.Time,g.RenderCamera(p),run).Labels.Any(t=>t.Text.StartsWith("БАШНЯ")),"mount orientation dial");
             Check(g.Ammo==ammo&&g.Shots==0&&!g.Scoped&&run.Drive.Ready>0,"independent energy cooldown");
             for(int i=0;i<22;i++)g.Advance(p,new GameInput(Forward:1,Walk:true),.025);
             Check(g.Snapshot().Drive.Cockpit,"default first person after leaving bay");

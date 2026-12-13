@@ -7,6 +7,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool cabin=args.Length==2&&args[0]=="--cabin-test";
         bool supplies=args.Length==2&&args[0]=="--supply-test";
         bool garage=args.Length==2&&args[0]=="--garage-test";
         bool dispatch=args.Length==2&&args[0]=="--dispatch-test";
@@ -19,7 +20,7 @@ internal static class Program
         bool traffic=args.Length==2&&args[0]=="--traffic-test";
         bool room = args.Length==3 && args[0]=="--room-test";
         bool timing = args.Length==2&&(args[0] is "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = supplies || garage || dispatch || foundry || field || crews || prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -32,7 +33,8 @@ internal static class Program
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test");return 0;}
             using var window = new GameWindow(verify);
-            if(supplies)window.SupplyReview(args[1]);
+            if(cabin)window.CockpitReview(args[1]);
+            else if(supplies)window.SupplyReview(args[1]);
             else if(garage)window.GarageReview(args[1]);
             else if(foundry)window.FoundryReview(args[1]);
             else if(field)window.FieldReview(args[1]);

@@ -58,7 +58,7 @@ public sealed partial class Combat
     private void SkyTick(Base b,Base opponent,double dt)
     {
         if(Chassis(opponent,3) is not {} air||!InFlight(air))
-        {b.Lock=0;b.Seeker=null;return;}
+        {b.LookUntil=0;b.Lock=0;b.Seeker=null;return;}
         opponent=air;
         var p=UnitCenter(b);
         var goal=UnitCenter(opponent);
@@ -74,7 +74,8 @@ public sealed partial class Combat
             b.Seeker=next;TraceLight(spark,next,0x9CFAFF);
             return;
         }
-        if((p-goal).Length>980||scene.Trace(p,goal)<.999||!Aligned(b,goal)||Time<b.NextAttack){b.Lock=0;return;}
+        if((p-goal).Length>980||scene.Trace(p,goal)<.999){b.LookUntil=0;b.Lock=0;return;}
+        if(!Aligned(b,goal)||Time<b.NextAttack){b.Lock=0;return;}
         b.Lock=Math.Min(1,b.Lock+dt/1.1);
         if(b.Lock>=1)
         {

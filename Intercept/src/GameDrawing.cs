@@ -4,7 +4,7 @@ namespace CadDustLab;
 // Table outlines carry the actual AutoCAD lineweight value 30 = 0.30 mm.
 public static class GameDrawing
 {
-    public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game,List<ScreenLabel> labels,List<ScreenStroke> strokes,ArenaDefinition? arena=null)
+    public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game,List<ScreenLabel> labels,List<ScreenStroke> strokes,ArenaDefinition? arena=null,CameraPose? view=null)
     {
         if(game.Paused)game=game with{Menu=-1,Score=false};
         string Pick(string ru,string en)=>game.Language.Pick(ru,en);
@@ -77,7 +77,7 @@ public static class GameDrawing
             Shape(hit,-16,-13,-13,-16,-4,-7,-7,-4);Shape(hit,16,-13,13,-16,4,-7,7,-4);
             Shape(hit,-16,13,-13,16,-4,7,-7,4);Shape(hit,16,13,13,16,4,7,7,4);
         }
-        if(!game.Score&&game.Menu<0)PortHud.Play(shapes,labels,game);
+        if(!game.Score&&game.Menu<0)PortHud.Play(shapes,labels,game,view);
         if(game.Menu==Combat.LanguageMenu&&!game.Score)
         {
             Table(-520,-90,1040,390);Text(-490,255,Pick("ЯЗЫК","LANGUAGE"),28);Line(-520,230,520,230);

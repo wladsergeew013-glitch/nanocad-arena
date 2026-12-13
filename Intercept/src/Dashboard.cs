@@ -15,7 +15,7 @@ internal static class Dashboard
 {
     private const int Ink=0xE7F5FF,Text=0xA6BCDA,Panel=0x0C1928,Track=0x273F56,
         Red=0xFF7056,Mint=0x60F6D4,Amber=0xFFBD6A,Blue=0x76BFFE;
-    internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
+    internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game,CameraPose? view)
     {
         var b=game.BoardingTarget??game.Economy.Home;var d=game.Drive;
         if(game.BoardingTarget!=null)d=d with{Nearby=true,Wait=0,Boarding=0};
@@ -43,17 +43,15 @@ internal static class Dashboard
             return;
         }
 
-        // Two low corner instruments leave the vehicle silhouette clear in chase view.
         if(d.Cockpit)
         {
-            foreach(int sign in new[]{-1,1})
+            for(int sign=-1;sign<=1;sign+=2)
             {
                 V P(int x,int y)=>new(x*sign,y,0);
-                shapes.Add(new(new[]{P(800,-450),P(800,-102),P(754,-160),P(689,-210),P(414,-247),P(260,-339),P(0,-354),P(0,-450)},0x0B1522));
-                shapes.Add(new(new[]{P(795,-160),P(694,-222),P(421,-257),P(245,-361),P(414,-286),P(704,-241)},0x30485A));
-                shapes.Add(new(new[]{P(680,-231),P(538,-249),P(529,-255),P(669,-238)},color));
-                shapes.Add(new(new[]{P(800,418),P(800,450),P(405,450),P(585,432)},0x0B1522));
+                shapes.Add(new(new[]{P(800,-450),P(800,b.Unit switch{1=>21,2=>92,3=>-59,_=>56}),P(716,b.Unit switch{1=>-129,2=>-51,3=>-187,_=>-79}),P(620,-209),P(424,-222),P(264,-308),P(0,-309),P(0,-450)},0x101F2C));
+                shapes.Add(new(new[]{P(800,393),P(800,450),P(b.Unit==3?676:595,450)},0x11212C));
             }
+            shapes.AddRange(WorldArt.Canopy(b.Unit,b.East));
         }
         if(d.Entry>0)
         {
@@ -76,45 +74,191 @@ internal static class Dashboard
         int max=Combat.HullCapacity(b.Unit);
         int health=b.Hull*100/max;
         int hullTone=health<30?Red:health<55?Amber:Mint;
-        R(-765,-404,338,148,Panel);R(-765,-260,338,4,color);
-        T(-742,-298,model,26,color);
-        T(-537,-296,L("ПИЛОТ","PILOT"),16,Text);
-        T(-742,-338,L("КОРПУС","HULL"),18,Text);
-        T(-606,-342,$"{b.Hull} / {max}",24,hullTone);
-        for(int i=0;i<16;i++)R(-741+18*i,-365,15,10,i*100<16*health?hullTone:Track);
-        T(-742,-391,L("F  Выход   V  Вид   M  Карта","F  Exit   V  View   M  Map"),16);
-        R(427,-404,338,148,Panel);R(427,-260,338,4,color);
-        T(450,-310,$"{(d.Speed<-.5?"−":"")}{Math.Abs(d.Speed)/10:000}",35);
-        T(545,-305,L("СКОРОСТЬ","SPEED"),16,Text);
-        T(670,-304,d.Brake?L("СТОП","STOP"):d.Speed<-.5?"R":d.Speed>.5?"D":"N",20,color);
-        T(450,-345,L("SHIFT  РАЗГОН","SHIFT  BOOST"),16,Blue);
-        T(665,-346,d.Boost.ToString("0%"),17,Ink);
-        R(450,-365,289,9,Track);R(450,-365,289*d.Boost,9,Blue);
-        T(450,-391,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
+        var sight=d.Sight;
+        bool auto=b.Module==3;
+        var locale=game.Language;
+        var heading=view?.Yaw??game.PlayerYaw;
+        var state=sight.State;
+        bool waiting=d.Ready>.001;
+        int tone=state switch
+        {
+            DriveTracking.Cover or DriveTracking.Limit=>Red,
+            DriveTracking.Ready=>waiting?Blue:Mint,
+            DriveTracking.Flight or DriveTracking.Locked=>Blue,
+            DriveTracking.Turning=>Amber,
+            _=>Text
+        };
+        // One dot follows the camera. The open brackets follow the actual module.
+        if(view is {} lens)PilotMarker(shapes,sight,lens,tone,b.Flash);
+
+        // Independent, low-contrast instrument faces, leaving the skyline and the road open.
+        const int recess=0x07121F;
+        for(int s=-1;s<=1;s+=2)
+        {
+            V P(double x,double y)=>new(x*s,y,0);
+            shapes.Add(new(new[]{P(773,-239),P(460,-239),P(412,-287),P(412,-417),P(744,-417),P(773,-388)},recess));
+            shapes.Add(new(new[]{P(761,-247),P(464,-247),P(423,-288),P(423,-407),P(741,-407),P(761,-387)},Panel));
+            shapes.Add(new(new[]{P(759,-246),P(465,-246),P(460,-251),P(759,-251)},color));
+            for(int i=0;i<3;i++)
+                shapes.Add(new(new[]{P(419,-276-i*12),P(453,-242-i*12),P(453,-248-i*12),P(419,-282-i*12)},i==0?color:Track));
+        }
+        T(-738,-289,model,26,color);
+        T(-559,-287,L("КОРПУС","HULL"),17,Text);
+        T(-738,-332,$"{b.Hull}",33,hullTone);
+        T(-658,-329,$"/ {max}",20,Text);
+        T(-562,-327,Rig.Name(4,b.Fitted.Armor.Kind,b.Unit,locale),15);
+        for(int i=0;i<16;i++)R(-738+18*i,-357,15,10,i*100<16*health?hullTone:Track);
+        T(-738,-389,L("F  Выход    V  Вид    M  Карта","F  Exit    V  View    M  Map"),15);
+        T(474,-302,$"{Math.Abs(d.Speed)/10:000}",35);
+        T(559,-295,L("СКОРОСТЬ","SPEED"),16,Text);
+        T(677,-295,d.Brake?L("СТОП","STOP"):d.Speed<-.5?"R":d.Speed>.5?"D":"N",20,color);
+        T(452,-332,L("SHIFT  РАЗГОН","SHIFT  BOOST"),16,Blue);
+        T(671,-332,d.Boost.ToString("0%"),17,Ink);
+        R(452,-357,282,10,Track);R(452,-357,282*d.Boost,10,Blue);
+        T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
             b.Unit==4&&!b.East?L("X   Удар","X   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
 
-        string module=Combat.Loadout(b.Module,b.Unit,game.Language).ToUpperInvariant();
-        R(-246,-403,492,42,Panel);T(-226,-389,module,17,color);
-        T(9,-389,b.Module==3?L("АВТО  ","AUTO  ")+b.Lock.ToString("0%"):L("ЛКМ  Импульс","LMB  Pulse"),17);
-        double ready=b.Module==3?b.Lock:Math.Clamp(1-d.Ready/b.Fitted.Cycle(b.Unit),0,1);
-        R(-246,-403,492*ready,3,Mint);
+        string status=state switch
+        {
+            DriveTracking.Turning=>L("ПОВОРОТ","ROTATING"),
+            DriveTracking.Limit=>L("ПРЕДЕЛ НАКЛОНА","TILT LIMIT"),
+            DriveTracking.Cover=>L("ПРЕПЯТСТВИЕ","OBSTRUCTED"),
+            DriveTracking.Scan=>L("ПОИСК","SCANNING"),
+            DriveTracking.Locked=>L("ЗАХВАТ ","LOCK ")+b.Lock.ToString("0%"),
+            DriveTracking.Flight=>L("В ПОЛЁТЕ","IN FLIGHT"),
+            DriveTracking.Ready when waiting=>L("ЗАРЯДКА","CHARGING"),
+            DriveTracking.Ready=>L("ГОТОВО","READY"),
+            _=>L("СВЯЗЬ","LINK")
+        };
+        if(d.Entry<=0&&state is (DriveTracking.Cover or DriveTracking.Limit or DriveTracking.Turning))
+        {
+            var mark=view is {} pose?Marker(sight.Point,pose):default;
+            double y=mark.Y is >-123 and <-53&&Math.Abs(mark.X)<116?62:-103;
+            R(-89,y,178,30,recess);
+            R(-89,y,178,2,tone);
+            T(-status.Length*5.2,y+10,status,16,tone);
+        }
+        R(-210,-416,420,102,recess);
+        R(-205,-410,410,91,Panel);
+        R(-205,-323,410,4,Track);
+        double ready=auto?b.Lock:Math.Clamp(1-d.Ready/b.Fitted.Cycle(b.Unit),0,1);
+        R(-205,-323,410*ready,4,tone);
+        var module=Combat.Loadout(b.Module,b.Unit,locale).ToUpperInvariant();
+        T(-181,-356,module+" "+Rig.Roman(b.Fitted.Main.Grade),19,color);
+        T(-181,-389,auto?L("АВТО","AUTO"):L("ЛКМ","LMB"),16,Text);
+        T(-107,-389,status,17,tone);
+        if(waiting)T(119,-390,$"{d.Ready:0.0}",18,Blue);
+        T(112,-355,L("R  Центр","R  Center"),15,Text);
+        if(!d.Cockpit)R(-185,-447,370,26,recess);
+        T(-166,-439,L("WASD   Руль     /     Мышь   Обзор","WASD   Steer    /    Mouse   Orbit"),15,Ink);
+        Instruments(shapes,labels,b,sight,heading,locale,tone);
         if(game.Notice.Length!=0||d.Blocked||health<30)
         {
             R(-323,157,646,42,Panel);
             T(-301,171,game.Notice.Length!=0?game.Notice:d.Blocked?L("Путь перекрыт","Route blocked"):L("Повреждение корпуса","Hull critical"),17,health<30?Red:Amber);
         }
-        // Ring segments show the vehicle's heading relative to the free camera.
-        double heading=Math.PI/2-d.Course-game.PlayerYaw;
-        var axis=new V(Math.Sin(heading),Math.Cos(heading),0);
-        var right=new V(axis.Y,-axis.X,0);
-        shapes.Add(new(new[]{axis*61,axis*51-right*7,axis*51+right*7},color));
+    }
+
+    // Camera space matches Scene.ProjectScene, including any presentation smoothing.
+    internal static (double X,double Y,bool Offscreen) Marker(V point,CameraPose view)
+    {
+        V forward=Hardpoint.Direction(Math.PI/2-view.Yaw,view.Pitch);
+        var right=new V(forward.Y,-forward.X,0).Unit;
+        var up=right.Cross(forward);
+        var d=point-view.Eye;
+        double depth=d.Dot(forward);
+        if(depth<.1)return (Math.CopySign(443,d.Dot(right)),0,true);
+        double x=720*d.Dot(right)/depth,y=720*d.Dot(up)/depth;
+        double edge=Math.Max(Math.Abs(x)/443,Math.Abs(y)/139);
+        return edge>1?(x/edge,y/edge,true):(x,y,false);
+    }
+
+    private static void PilotMarker(List<ScreenPolygon> shapes,PilotSight sight,CameraPose view,int tone,double flash)
+    {
+        void Line(V a,V b,double half,int c)
+        {
+            var n=new V(b.Y-a.Y,a.X-b.X,0).Unit*half;
+            shapes.Add(new(new[]{a+n,b+n,b-n,a-n},c));
+        }
+        const int shadow=0x081321;
+        PortHud.Box(shapes,-3.5,-3.5,7,7,shadow);
+        PortHud.Box(shapes,-2,-2,4,4,Ink);
+        if(sight.State is DriveTracking.Offline or DriveTracking.Scan)return;
+        var (x,y,outside)=Marker(sight.Point,view);
+        V center=new(x,y,0);
+        if(outside)
+        {
+            var axis=center.Unit;var side=new V(axis.Y,-axis.X,0);
+            shapes.Add(new(new[]{center+axis*16,center-axis*8-side*13,center-axis*8+side*13},shadow));
+            shapes.Add(new(new[]{center+axis*12,center-axis*6-side*10,center-axis*6+side*10},tone));
+            return;
+        }
+        double radius=15+flash*9;
         for(int i=0;i<4;i++)
         {
-            var a=new V(Math.Cos(i*Math.PI/2),Math.Sin(i*Math.PI/2),0);
-            var q=new V(-a.Y,a.X,0);
-            shapes.Add(new(new[]{a*14-q*2,a*26-q*2,a*26+q*2,a*14+q*2},ready>=.99?Mint:Text));
+            V a=new(i<2?1:-1,i%2==0?1:-1,0);
+            V start=center+a*radius;
+            V left=start-new V(a.X*10,0,0),bottom=start-new V(0,a.Y*10,0);
+            Line(start,left,2.4,shadow);Line(start,bottom,2.4,shadow);
+            Line(start,left,1.25,tone);Line(start,bottom,1.25,tone);
         }
-        R(-2,-2,4,4,Ink);
-        T(-218,-433,L("WASD    Руль    /    Мышь    Обзор    /    R    Центр","WASD    Steer    /    Mouse    Orbit    /    R    Center"),15,Ink);
+        if(sight.State==DriveTracking.Cover)
+        {
+            Line(center+new V(-7,-7,0),center+new V(7,7,0),1.6,Red);
+            Line(center+new V(-7,7,0),center+new V(7,-7,0),1.6,Red);
+        }
+    }
+
+    private static void Instruments(List<ScreenPolygon> shapes,List<ScreenLabel> labels,BaseView b,PilotSight sight,
+        double yaw,UiLanguage lang,int tone)
+    {
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
+        void T(double x,double y,string s,int c=Text)=>labels.Add(new(new(x,y,90),s,15,c));
+        V center=new(-305,-350,0);
+        V Axis(double a)=>new(Math.Sin(a),Math.Cos(a),0);
+        V Side(V d)=>new(d.Y,-d.X,0);
+        void Strip(V origin,V d,double start,double end,double width,int color)
+        {
+            V n=Side(d)*width,a=origin+d*start,e=origin+d*end;
+            shapes.Add(new(new[]{a+n,e+n,e-n,a-n},color));
+        }
+        // Glance down at the compass. Camera stays at twelve, hull in white, main mount in status color.
+        var hull=Axis(Math.PI/2-yaw-b.Course);
+        var head=Axis(Math.PI/2-yaw-(b.Azimuth??b.Course));
+        var ring=new V[16];
+        for(int i=0;i<16;i++)ring[i]=center+Axis(i*Math.Tau/16)*60;
+        shapes.Add(new(ring,Panel));
+        for(int i=0;i<16;i++)Strip(center,Axis(i*Math.Tau/16),i%4==0?44:49,53,i%4==0?2:1,i==0?Ink:0x537188);
+        Strip(center,hull,-23,18,11,Text);
+        for(int s=-1;s<=1;s+=2)Strip(center+Side(hull)*(s*16),hull,-24,18,3,Ink);
+        shapes.Add(new(new[]{center+hull*34,center+hull*20-Side(hull)*10,center+hull*20+Side(hull)*10},Ink));
+        Strip(center,head,-6,39,4,0x081321);
+        Strip(center,head,-5,40,2.4,tone);
+        shapes.Add(new(new[]{center+head*51,center+head*38-Side(head)*6,center+head*38+Side(head)*6},tone));
+        R(-312,-357,14,14,0x081321);R(-309,-354,8,8,tone);
+        R(-373,-441,136,25,Panel);
+        T(-360,-433,lang.Pick("БАШНЯ ","MOUNT ")+(-sight.Offset*180/Math.PI).ToString("+0;-0;0")+"°",tone);
+        // Current elevation and mechanical travel. The long notch is the horizon.
+        R(228,-411,152,112,Panel);
+        R(247,-391,4,74,Track);
+        double Level(double p)=>-391+74*Math.Clamp((p-sight.Low)/Math.Max(.001,sight.High-sight.Low),0,1);
+        R(242,Level(0),16,2,Text);
+        R(242,-392,13,2,Text);R(242,-317,13,2,Text);
+        R(239,Level(sight.Pitch)-2,21,5,tone);
+        T(274,-332,lang.Pick("НАКЛОН","PITCH"));
+        labels.Add(new(new(274,-359,90),(sight.Pitch*180/Math.PI).ToString("+0;-0;0")+"°",21,tone));
+        for(int i=1;i<=3;i++)
+        {
+            var part=b.Fitted.At(i);
+            if(part.Kind==0)continue;
+            var servo=b.Pods.At(i);
+            int glow=servo.Pulse>0?Amber:Blue;
+            double x=274+(i==2?2:i==3?1:0)*30;
+            R(x,-391,23,20,servo.Pulse>0?glow:Track);
+            T(x+7,-386,i==1?lang.Pick("Л","L"):i==2?lang.Pick("П","R"):lang.Pick("В","T"),servo.Pulse>0?Panel:Ink);
+            var axis=Axis(Math.PI/2-yaw-b.Course-servo.Yaw);
+            Strip(center+Side(hull)*(i==1?-17:i==2?17:0)+hull*(i==3?-18:0),axis,1,16,2,glow);
+        }
+        if(!b.Fitted.Armed)T(274,-388,lang.Pick("ОСНОВНОЙ","MAIN"));
     }
 }
