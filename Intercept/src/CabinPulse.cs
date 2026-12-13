@@ -59,6 +59,8 @@ public sealed partial class Combat
             int index=i;
             if(posts[i].Hull>0)Consider(HitBox(eye,end,posts[i].Position),_=>{HitPost(index,value);Confirm(value,false);});
         }
+        int station=TraceStation(eye,end,ref t);
+        if(station>=0)touched=_=>HitStation(station,value,true);
         var point=eye+(end-eye)*t;
         double stop=scene.Trace(origin,point,out var normal);
         if(stop<.998){point=origin+(point-origin)*stop;touched=null;}

@@ -172,6 +172,8 @@ public sealed partial class PlanDrawing
         V position=Map(game.PlayerEye);
         if(!game.Bomb.Enabled)
         {
+            foreach(var crate in game.Front.Crates??Array.Empty<CacheBox>())
+                if(crate.East==game.Economy.Home.East)MapIcons.Stock(output,Map(crate.Ground),crate,game.Time,5.3);
             void Icon(BaseView b,bool ours)
             {
                 if(b.Unit==0||!ours&&!game.Seen(b.Position))return;

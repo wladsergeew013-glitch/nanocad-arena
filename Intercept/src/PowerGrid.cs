@@ -119,7 +119,7 @@ public sealed partial class Combat
                     TraceLight(p,player.Eye,0xFFBB55,true);HurtPlayer(12,player,p);
                     if(Dead)Record(-1,0,false,"BASTION");
                 }
-                else if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION");}
+                else if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION",source:p);}
             }
             else
             {

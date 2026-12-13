@@ -43,7 +43,7 @@ internal static class Shop
         return WorldArt.Soldier(actor,camera,null)
             .Select(face=>new ScreenPolygon(face.Points.Select(Project).ToArray(),face.Color)).ToArray();
     })).ToArray();
-    private static void Pointer(List<ScreenPolygon> list,V p)
+    internal static void Pointer(List<ScreenPolygon> list,V p)
     {
         list.Add(new(new[]{p,p+new V(0,-29,0),p+new V(8,-21,0),p+new V(25,-21,0)},0x040D1B));
         list.Add(new(new[]{p+new V(2,-4,0),p+new V(2,-24,0),p+new V(8,-18,0),p+new V(19,-18,0)},0xEFFFFC));

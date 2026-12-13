@@ -113,6 +113,6 @@ public sealed partial class Combat
         TraceLight(origin,dest,east?0x5EFFE6:0xFF8A61,true);
         int cost=6+b.TowerTier*2;
         if(you){HurtPlayer(cost,player,origin);if(Dead)Record(-1,0,east,"NODE");}
-        else Damage(target!,cost,false,dest,item:"NODE");
+        else Damage(target!,cost,false,dest,item:"NODE",source:origin);
     }
 }

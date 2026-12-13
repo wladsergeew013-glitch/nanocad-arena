@@ -1,0 +1,115 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    // Each side keeps its own paid inventory across a command handover.
+    private const int ManualLimit=6, FlightLimit=4;
+    internal const int CrateLimit=2*ManualLimit+FlightLimit;
+    private const double FallTime=1.6, CrateLifetime=60;
+    private static readonly V BoxHeight=new(0,0,64);
+
+    private string Airspace(V caller,V spot)
+    {
+        string L(string ru,string en)=>Language.Pick(ru,en);
+        V floor=spot-BoxHeight;
+        if(!scene.CanOccupy(spot)||scene.Trace(caller,floor+new V(0,0,14))<.999)
+            return L("Цель за преградой","Blocked view");
+        if(scene.Trace(floor+new V(0,0,10),spot+new V(0,0,280))<.999)
+            return L("Под крышей","Roof overhead");
+        if(!Dead&&!Driving&&Across(lastEye,spot)<40&&Math.Abs(lastEye.Z-spot.Z)<94)
+            return L("Слишком близко","Too close");
+        foreach(var b in Bots)
+            if(b.Alive&&Across(b.Eye,spot)<40&&Math.Abs(b.Eye.Z-spot.Z)<94)
+                return L("Зона занята","Area occupied");
+        for(int i=0;i<2;i++)
+            foreach(var v in (i==0?home:rival).Vehicles)
+                if(v.Unit>0&&Across(v.Position,spot)<Clearance(v.Unit)+24)
+                    return L("Рядом техника","Vehicle nearby");
+        foreach(var s in sectors)if(Across(spot,s.Center)<86)return L("Зона башни","Tower site");
+        foreach(var c in grid)if(Across(spot,c.Point)<66)return L("Зона генератора","Generator site");
+        foreach(var p in postsInPlay)if(Across(spot,p.Eye)<66)return L("Рядом станция","Station nearby");
+        int count=0;
+        foreach(var box in crates)
+        {
+            if(Across(floor,box.Ground)<58)return L("Рядом ящик","Crate nearby");
+            if(box.Airlift)count++;
+        }
+        return count<FlightLimit?"":L("Уже 4 сброса","4 active drops");
+    }
+    private void SendCrate(V spot,bool health,int id)
+    {
+        var box=new CacheBox(spot-BoxHeight,health,4){Source=id,Ready=Time+FallTime};
+        crates.Add(box);
+        JournalEvent($"#{id}   /   {(health?"Аптечка":"Боезапас")}   /   {spot.X:0} {spot.Y:0}");
+    }
+    private void SupplyTick(double dt)
+    {
+        for(int i=crates.Count-1;i>=0;i--)
+        {
+            var c=crates[i];
+            if(!c.Airlift)continue;
+            double age=Time-c.Ready;
+            if(age>=CrateLifetime){crates.RemoveAt(i);continue;}
+            if(age>=0&&age<dt&&(c.Ground-lastEye).Length<430)Cue(Sound.Drop);
+        }
+    }
+    private void ConsumeCrate(int index,int id)
+    {
+        var box=crates[index];
+        if(box.Uses<=1)crates.RemoveAt(index);else crates[index]=box with{Uses=box.Uses-1};
+        JournalEvent($"#{id}   /   {(box.Health?"Лечение":"Пополнение")}   /   {(box.Airlift?$"#{box.Source}":"Штаб")}   /   {box.Uses-1}");
+    }
+
+    private static bool NeedsKit(Bot b,bool health)
+    {
+        if(health)return b.Health<=65;
+        var gear=Kits[b.WeaponId];
+        return gear.Shape!="knife"&&b.ReserveAmmo<=gear.Magazine&&b.ReserveAmmo<gear.Rule.Ammo.Limit;
+    }
+    private void FieldSupport(Bot b)
+    {
+        if(!b.Alive||b.IsCt||!CanFight||MatchComplete)return;
+        if(Time>=b.SupplyAfter)
+        {
+            for(int i=0;i<crates.Count;i++)
+            {
+                var c=crates[i];
+                // Paid stock remains under the player's control. Reserve the last
+                // charge of their own drop while they approach it on foot.
+                if(!c.Airlift||c.East||Time<c.Ready||(c.Ground-b.Eye).Length>136||!NeedsKit(b,c.Health)||
+                   c.Source==0&&c.Uses==1&&Time<c.Ready+8)continue;
+                V top=c.Ground+new V(0,0,12);
+                if((top-b.Eye).Length>116||scene.Trace(b.Eye,top)<.999)continue;
+                if(c.Health)b.Health=Math.Min(100,b.Health+50);
+                else
+                {
+                    var gear=Kits[b.WeaponId];
+                    b.ReserveAmmo=Math.Min(gear.Rule.Ammo.Limit,b.ReserveAmmo+gear.Magazine*2);
+                }
+                b.SupplyAfter=Time+6;ConsumeCrate(i,b.Id);return;
+            }
+        }
+        if((b.Rewards&12)==0||Time<b.RequestAfter)return;
+        b.RequestAfter=Time+1.5;
+        for(int slot=4;slot<=8;slot*=2)
+        {
+            if((b.Rewards&slot)==0)continue;
+            bool med=slot==4,needed=NeedsKit(b,med);
+            if(!needed)
+                foreach(var ally in Bots)
+                {
+                    if(!ally.Alive||ally.IsCt||!NeedsKit(ally,med)||(ally.Eye-b.Eye).Length>95||scene.Trace(b.Eye,ally.Eye)<.999)continue;
+                    needed=true;break;
+                }
+            if(!needed&&Side>0&&!Dead&&!Driving&&(lastEye-b.Eye).Length<95&&scene.Trace(b.Eye,lastEye)>.999)
+                needed=med?Health<=65:Weapon.Shape!="knife"&&Reserve<=Weapon.Magazine;
+            if(!needed||crates.Any(c=>c.Airlift&&c.Health==med&&Across(c.Ground,b.Eye)<190))continue;
+            for(int j=0;j<4;j++)
+            {
+                double a=b.Heading+j*Math.PI/2;
+                if(!scene.TryWalk(b.Eye,new V(Math.Sin(a)*64,Math.Cos(a)*64,0),out var spot,74)||
+                   Airspace(b.Eye,spot).Length!=0)continue;
+                SendCrate(spot,med,b.Id);b.Rewards&=~slot;return;
+            }
+        }
+    }
+}

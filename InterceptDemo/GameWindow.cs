@@ -204,7 +204,7 @@ internal sealed partial class GameWindow : Form
             case Keys.F11: ToggleFull(); return;
             case Keys.F6: SetPlaying(!playing); down.Add(Keys.F6); return;
             case Keys.Escape:
-                if (!game.MenuOpen) { SetPlaying(false); return; }
+                if (!game.MenuOpen&&!game.InSupport) { SetPlaying(false); return; }
                 escapeAt = clock.Elapsed.TotalSeconds;
                 break;
             case Keys.Space: jumpTap = playing; break;

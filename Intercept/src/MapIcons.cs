@@ -7,6 +7,27 @@ internal static class MapIcons
     private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
     private static readonly V[] Circle=Enumerable.Range(0,12)
         .Select(i=>new V(Math.Cos(Math.PI*i/6),Math.Sin(Math.PI*i/6),0)).ToArray();
+    internal static void Supplies(List<ScreenPolygon> list,V p,double s,bool med,int color)
+    {
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,p.X+x*s,p.Y+y*s,w*s,h*s,c);
+        R(-1.25,-1.25,2.5,2.5,Ink);
+        if(med)
+        {
+            R(-.28,-1,.56,2,color);
+            R(-1,-.28,2,.56,color);
+        }
+        else
+        {
+            for(int j=-1;j<=1;j++)R(j*.68-.2,-.48,.4,1.35,color);
+            R(-.94,-1,1.88,.27,color);
+        }
+    }
+    internal static void Stock(List<ScreenPolygon> list,V p,CacheBox box,double time,double size)
+    {
+        int c=box.Health?0xFF7667:Gold;
+        if(box.Ready>time)Signal(list,p,size*1.6,c,time);
+        Supplies(list,p,size,box.Health,c);
+    }
     internal static void Contact(List<ScreenPolygon> list,V p,Sighting sight,double time,double size)
     {
         int tint=sight.Visible?0xFF634D:time-sight.At<.9?0xCE8672:0x986F6C;

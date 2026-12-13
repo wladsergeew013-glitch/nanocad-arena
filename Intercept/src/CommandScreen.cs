@@ -132,12 +132,20 @@ internal static partial class CommandScreen
                         if(!field.Direct)T(icon.X+10,icon.Y+8,L("ИНЖ","ENG"),13,gold);
                     }
                 }
+            foreach(var crate in g.Front.Crates??Array.Empty<CacheBox>())
+                if(crate.East==h.East)
+                {
+                    var supplyPos=MapPoint(crate.Ground);
+                    MapIcons.Stock(shapes,supplyPos,crate,g.Time,8.5);
+                    Box(supplyPos.X-12,supplyPos.Y-17,24,5,bg);
+                    Box(supplyPos.X-11,supplyPos.Y-16,5.5*crate.Uses,3,crate.Health?0xFF7667:gold);
+                }
             foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
             {
-                if(post.East!=h.East&&!g.Seen(post.Eye))continue;
+                if(post.Fold>0||post.East!=h.East&&!g.Seen(post.Eye))continue;
                 var p=MapPoint(post.Eye)+new V(12,11,0);
                 Box(p.X-8,p.Y-8,16,16,gold);
-                T(p.X-4,p.Y-6,"T",14,bg);
+                T(p.X-4,p.Y-6,post.East?"A":"T",14,bg);
             }
             string? vehicleInfo=null;
             void Fleet(BaseView b,bool ours)

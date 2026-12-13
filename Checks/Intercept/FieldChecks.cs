@@ -190,6 +190,22 @@ internal static class FieldChecks
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
         Keys('6','5');Keys('E');
         Assert(g.Snapshot().Front.Crates.Single().Uses==3,"Ammo crate");
+        // Seed the streak without coupling the input test to the bot combat simulation.
+        g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
+        p.Place(scene,new V(852,328,64.03));p.Look(0,164);
+        var earn=typeof(Combat).GetMethod("Earn",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
+        earn.Invoke(g,new object?[]{null});earn.Invoke(g,new object?[]{null});
+        Keys('Q');Assert(g.Snapshot().Calls.Open&&g.Snapshot().Calls.Tickets==4,"DLL support ticket");
+        g.Advance(p,new GameInput(Dx:-120,Dy:100,Fire:true){PointerScale=1},.025);
+        var preview=g.Snapshot();
+        Assert(preview.Projection!=null&&preview.ClearPad&&preview.Calls.Selection==3&&preview.Front.Crates.Length==0,"DLL mouse preview");
+        Keys();g.Advance(p,new GameInput(Fire:true),.025);
+        var box=g.Snapshot().Front.Crates.Single();
+        Assert(box.Airlift&&box.Health&&box.Source==0&&box.Ready>g.Time&&g.Snapshot().Calls.Tickets==0,"DLL inbound medkit");
+        p.Place(scene,box.Ground+new V(0,-69,64));
+        Keys('E');Assert(g.Snapshot().Front.Crates.Single().Uses==4,"DLL sealed until landing");
+        Park(far,68);g.HurtPlayer(65,p);Keys('E');
+        Assert(g.Snapshot().Front.Crates.Single().Uses==3,"DLL landed medkit");
         g=new Combat(scene,true);g.RestartRound(p);g.SetBotCount(1,p);Keys('M','T','M');
         rival=g.Bots.Single();rival.Health=5000;rival.NextShot=double.PositiveInfinity;
         var bay=Strongholds.Bay(false);var enemyBay=Strongholds.Bay(true);

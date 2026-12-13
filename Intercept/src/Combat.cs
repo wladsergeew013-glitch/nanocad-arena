@@ -84,7 +84,7 @@ public sealed partial class Combat
     }
     public sealed class Bot
     {
-        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt;
+        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter;
         public int Lane,Role;
         internal bool ScoutFrame;
         public int Covering=-1,ApproachSite=-1;
@@ -366,12 +366,17 @@ public sealed partial class Combat
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
         Ambient();
-        if(Progression)StationTick();
+        if(Progression)
+        {
+            if(postsInPlay.Count!=0)StationTick();
+            if(crates.Count!=0)SupplyTick(dt);
+        }
         if(Infiltrator&&Weapon.Shape!="knife")Equip(Kits["knife"],false);
         bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen;
         extendOrder=input.Walk;modifyGroup=input.Duck;
         if(!input.Fire)latchFire=false;
-        if(MapOpen&&!Demolition)MovePointer(input,dt);
+        if(callsOpen)SupportPointer(input);
+        else if(MapOpen&&!Demolition)MovePointer(input,dt);
         else if(Menu is >=0 and <6)
         {
             double scale=Math.Max(.01,input.PointerScale);
@@ -398,7 +403,7 @@ public sealed partial class Combat
             inMenu=true;
             UpdateProjection(player.Camera);
             if(input.Aim)projecting=false;
-            else if(input.Fire&&!mouseHeld){latchFire=true;ConfirmPad();}
+            else if(input.Fire&&!mouseHeld&&!latchFire){latchFire=true;ConfirmPad();}
         }
         if(hadMapInput)MapButtons(input);
         extendOrder=modifyGroup=false;
@@ -406,7 +411,7 @@ public sealed partial class Combat
         if(requestedBotCount is { } count){requestedBotCount=null;SetBotCount(count,player);return;}
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         if(reloadEnds>0&&Time>=reloadEnds){int amount=Math.Min(Weapon.Magazine-Ammo,Reserve);magazines[Weapon.Id]+=amount;reserves[Weapon.Rule.Ammo.Id]-=amount;reloadEnds=0;}
-        if(!inMenu&&chair==null&&!singleReady)Interact(input,dt);else {hold=0;hint="";}
+        if(!inMenu&&chair==null&&!singleReady)Interact(player,input,dt);else {hold=0;hint="";}
         if(Driving)
         {
             if(MenuOpen||inMenu||!wasDriving||choosingLanguage)driveSpeed=0;
@@ -437,6 +442,7 @@ public sealed partial class Combat
         if(CanFight&&dt>0)
         {
             UpdateOrb();
+            if(Progression&&postsInPlay.Count>0)SentryTick(player);
             if(Rounds&&!Demolition){SupportTick(player,dt,input.UseHeld&&!input.Fire&&!choosingLanguage);EconomyTick(dt,player);FieldTick(dt,player);}
             UpdateBots(player,dt,think);
         }
@@ -509,6 +515,7 @@ public sealed partial class Combat
                 var t=HitBox(camera.Eye,end,posts[j].Position);
                 if(t<hit){postHit=j;hit=t;}
             }
+            int station=TraceStation(camera.Eye,end,ref hit);
             var point=camera.Eye+(end-camera.Eye)*Math.Max(0,hit-.0003);
             if(Weapon.Shape!="knife")
             {
@@ -525,7 +532,8 @@ public sealed partial class Combat
                     }
                 }
             }
-            if(postHit>=0){HitPost(postHit,Weapon.Id=="comet"?180:damage);Confirm(damage,false);}
+            if(station>=0)HitStation(station,Weapon.Id=="comet"?180:damage,true);
+            else if(postHit>=0){HitPost(postHit,Weapon.Id=="comet"?180:damage);Confirm(damage,false);}
             else if(factoryHit){HitFactory(Weapon.Id=="comet"?185:damage);Confirm(damage,factory==null);}
             else if(unitHit!=null)HitUnit(unitHit,(Weapon.Id=="comet"?100:damage)*Balance.Factor(Balance.Impact(Weapon),Balance.Chassis(unitHit.Unit)),true);
             else if(pointHit>=0){BreakTower(pointHit,Weapon.Id=="comet"?195:damage);Confirm(damage,false);}
@@ -567,9 +575,11 @@ public sealed partial class Combat
         if(eliminated)killUntil=Time+.52;
         Cue(eliminated?Sound.Down:Sound.Hit);
     }
-    private void Damage(Bot bot,double damage,bool player,V point,Bot? attacker=null,string? item=null,bool critical=false)
+    private void Damage(Bot bot,double damage,bool player,V point,Bot? attacker=null,string? item=null,bool critical=false,V? source=null)
     {
         if(!bot.Alive)return;
+        if(!Demolition&&postsInPlay.Count!=0&&(source??attacker?.Eye??(player?lastEye:null)) is V origin&&
+            Covered(bot.Id,origin,damage,player))return;
         if(!Demolition&&item==null&&(player||attacker!=null))
             damage*=Balance.Factor(Balance.Impact(player?Weapon:Kits[attacker!.WeaponId]),BotArmor(bot));
         if(Demolition&&bot.Vest>0&&!critical)
@@ -582,6 +592,8 @@ public sealed partial class Combat
         bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player)Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
+        for(int i=0;i<postsInPlay.Count;i++)if(postsInPlay[i].Driver==bot.Id)
+            postsInPlay[i]=postsInPlay[i] with{Driver=-1};
         StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
@@ -637,8 +649,9 @@ public sealed partial class Combat
                 if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
+                    if(think&&!bot.IsCt&&(crates.Count!=0||(bot.Rewards&12)!=0))FieldSupport(bot);
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
-                    if(!Scout(bot)&&(postsInPlay.Count!=0||think&&bot.Rewards!=0)&&BotCall(bot,player))continue;
+                    if(!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
                 }
                 if(BuildAsEngineer(bot,dt))continue;
                 if(Time>=bot.DecideAt)Decide(bot);
@@ -750,6 +763,7 @@ public sealed partial class Combat
             else
             {
                 bot.TargetId=0;
+                if(postsInPlay.Count!=0&&!Scout(bot)&&AttackStation(bot))continue;
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.

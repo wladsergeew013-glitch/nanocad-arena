@@ -136,6 +136,15 @@ internal static class InspectHud
               b.East!=g.Economy.Home.East?"":b.PilotId==0?L("Свободна    /    F рядом с машиной","Empty    /    F to enter nearby"):L("Пилот #","Pilot #")+b.PilotId,
               Balance.Chassis(b.Unit));
         }
+        foreach(var padView in g.Calls.Pads??Array.Empty<Emplacement>())
+        {
+            if(!padView.Active(g.Time))continue;
+            string detail=L("Зарядов   ","Charges   ")+padView.Charge+(padView.East?
+                "     /     "+Math.Ceiling(padView.Ends-g.Time)+L(" с"," s"):
+                padView.Driver>=0?L("     /     Занята","     /     In use"):L("     /     Свободна","     /     Free"));
+            Pick(padView.Intersect(eye,end),padView.Hull,Emplacement.Strength,padView.East,
+                padView.East?"АВТОТУРЕЛЬ":"СТАНЦИЯ",padView.East?"SENTRY":"STATION",detail);
+        }
         Vehicle(g.Economy.Home);Vehicle(g.Economy.Rival);
         foreach(var b in g.OtherVehicles)Vehicle(b);
         foreach(var a in g.Actors)

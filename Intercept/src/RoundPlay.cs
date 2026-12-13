@@ -106,7 +106,7 @@ public sealed partial class Combat
             if(spare!=null)
             {
                 for(int i=0;i<home.Groups.Length;i++)home.Groups[i]&=~Bit(spare);
-                spare.IsCt=!east;ClearTasks(spare);
+                spare.IsCt=!east;spare.Streak=spare.Rewards=0;ClearTasks(spare);
                 spare.Home=scene.GroundNear((east?scene.TerroristSpawns:scene.CounterSpawns)[4]);
                 spare.Eye=spare.Home;spare.Heading=-Side*Math.PI/2;
                 spare.Path.Clear();spare.Avoid.Clear();spare.Waypoint=0;spare.DecideAt=0;
@@ -212,7 +212,7 @@ public sealed partial class Combat
             bot.WeaponId=choice;
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
-            bot.Streak=bot.Rewards=0;bot.ScavengeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
+            bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=0;bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.VeilReady=bot.VeilEnd=0;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
@@ -242,6 +242,7 @@ public sealed partial class Combat
             HitUnit(home,damage*Balance.Factor(kind,Balance.Chassis(home.Unit)),false);
             return;
         }
+        if(chair!=null&&from is V origin&&Covered(0,origin,damage,false))return;
         damageUntil=Time+.84;
         damageSource=from;
         int previous=Health;

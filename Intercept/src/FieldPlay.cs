@@ -225,6 +225,12 @@ public sealed partial class Combat
                 visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250);
             }
         }
+        for(int j=0;j<postsInPlay.Count;j++)
+        {
+            var post=postsInPlay[j];
+            if(post.East!=(Side>0)||post.Driver>=0)continue;
+            if((post.Eye-p).Length<155&&scene.Trace(p,post.Eye)>.999)HitStation(j,150,true);
+        }
         var baseCenter=Strongholds.Beacon(Side>0);
         if(!Demolition&&(baseCenter-p).Length<175&&scene.Trace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
         if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&scene.Trace(p,plant)>.999)HitFactory(175);
@@ -235,7 +241,7 @@ public sealed partial class Combat
             var center=b.Eye-new V(0,0,24);
             double distance=(p-center).Length;
             if(distance<155 && scene.Trace(p,center)>.999)
-                Damage(b,120-distance*.64,true,center,item:"PULSE");
+                Damage(b,120-distance*.64,true,center,item:"PULSE",source:p);
         }
     }
 }

@@ -127,7 +127,7 @@ public sealed partial class Combat
             if(target!=null)
             {
                 TraceLight(source,target.Eye,0xFFC55C,true);
-                Damage(target,9,false,target.Eye,item:"POD");
+                Damage(target,9,false,target.Eye,item:"POD",source:source);
             }
             else if(!Dead&&Side<0&&(player.Eye-source).Length<395&&scene.Trace(source,player.Eye)>.999)
             {

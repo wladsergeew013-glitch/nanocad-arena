@@ -91,7 +91,7 @@ public sealed partial class Combat
             if(!you&&target==null)continue;
             var p=you?player.Eye:target!.Eye;
             TraceLight(origin,p,0xF5CE72,true);
-            if(you)HurtPlayer(8,player,origin);else Damage(target!,8,false,p,item:"NODE");
+            if(you)HurtPlayer(8,player,origin);else Damage(target!,8,false,p,item:"NODE",source:origin);
         }
     }
     private void BreakTower(int i,double damage)
@@ -122,14 +122,23 @@ public sealed partial class Combat
         }
         return false;
     }
-    private void Interact(GameInput input,double dt)
+    private void Interact(Player player,GameInput input,double dt)
     {
         hint="";
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
-        if(Progression&&AccessStation(input.Actions?.Contains((int)'E')==true))return;
+        if(Progression&&AccessStation(player,input.Actions?.Contains((int)'E')==true))return;
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;
+        int crate=Progression?NearbyBox():-1;
+        if(crate>=0)
+        {
+            hold=0;
+            var box=crates[crate];
+            hint=(box.Health?Language.Pick("E   АПТЕЧКА","E   MEDKIT"):Language.Pick("E   БОЕЗАПАС","E   AMMO"))+"   /   "+box.Uses;
+            if(input.Actions?.Contains((int)'E')==true)UseBox(crate);
+            return;
+        }
         if(!Demolition&&ServiceHint(input.Actions?.Contains((int)'E')==true))return;
         if(sector>=0)
         {
@@ -154,14 +163,6 @@ public sealed partial class Combat
         hold=0;
         if(Demolition&&BombSite.At(lastEye)>=0)return;
         bool tap=input.Actions?.Contains((int)'E')==true;
-        int crate=NearbyBox();
-        if(crate>=0)
-        {
-            var box=crates[crate];
-            hint=(box.Health?Language.Pick("E   АПТЕЧКА","E   MEDKIT"):Language.Pick("E   БОЕЗАПАС","E   AMMO"))+"   /   "+box.Uses;
-            if(tap)UseBox(crate);
-            return;
-        }
         var drop=FocusedDrop();
         if(drop==null)return;
         if(!Demolition&&Side<0){hint=Kits[drop.Weapon].Name+Language.Pick("   /   ЧУЖАЯ ПЛАТФОРМА","   /   INCOMPATIBLE");return;}

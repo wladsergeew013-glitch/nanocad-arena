@@ -93,7 +93,7 @@ public sealed partial class Combat
             int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
             TraceLight(tip,target,color,true,part.Kind==2?"pulse":"vapor");
             if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),false);
-            else if(infantry!=null)Damage(infantry,amount*Balance.Factor(type,BotArmor(infantry)),false,target,item:"POD");
+            else if(infantry!=null)Damage(infantry,amount*Balance.Factor(type,BotArmor(infantry)),false,target,item:"POD",source:tip);
             else HurtPlayer((int)Math.Round(amount),player,tip,type);
         }
     }

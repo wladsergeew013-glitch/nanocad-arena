@@ -82,7 +82,14 @@ internal sealed class Adviser
             if(prize!=0)
             {
                 bool station=(prize&2)!=0;
-                Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),station?L("Станция   Q  2","Station   Q  2"):L("Ледокол   Q  1","Icebreaker   Q  1"),
+                if((prize&3)==0)
+                {
+                    bool med=(prize&4)!=0;
+                    Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),med?L("Аптечка   Q  3","Medkit   Q  3"):L("Боезапас   Q  4","Ammo   Q  4"),
+                        med?L("Доступна аптечка.","Medkit ready."):L("Доступен боезапас.","Ammo ready."),1);
+                }
+                else
+                Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),station?(g.PlayerTeam==Team.CT?L("Автотурель   Q  2","Sentry   Q  2"):L("Станция   Q  2","Station   Q  2")):L("Ледокол   Q  1","Icebreaker   Q  1"),
                     station?L("Доступна турель.","Station available."):L("Доступен Ледокол.","Icebreaker ready."),2);
             }
             int changed=h.Mask&~was.Mask;

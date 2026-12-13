@@ -238,7 +238,7 @@ internal static class PortHud
             }
             if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
             }
-            if(game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
+            if(!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
                 Rect(-385,-381,770,44,Panel);
                 Text(-365,-367,game.Notice,17);
@@ -289,7 +289,7 @@ internal static class PortHud
         if(game.Network.Length>0)Text(338,421,game.Network,16,Mint);
         if(game.Fps>0)Text(664,420,$"{game.Fps} FPS",18,game.Fps<30?Coral:Mint);
         if(bomb.Enabled)Rect(-234,278,468*bomb.Progress,6,bomb.Defusing?Mint:Coral);
-        for(int i=0;i<game.Events.Length;i++)
+        for(int i=0;!game.Calls.Open&&i<game.Events.Length;i++)
         {
             var e=game.Events[game.Events.Length-1-i];
             int y=365-i*44;

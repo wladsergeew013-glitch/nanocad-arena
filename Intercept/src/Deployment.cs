@@ -1,5 +1,11 @@
 namespace CadDustLab;
-public readonly record struct CacheBox(V Ground,bool Health,int Uses);
+public readonly record struct CacheBox(V Ground,bool Health,int Uses)
+{
+    public bool East {get;init;}=default;
+    public int Source {get;init;}=-1;
+    public double Ready {get;init;}=default;
+    public bool Airlift=>Source>=0;
+}
 public readonly record struct FieldView(V Pointer,int Selected,int ClassId,int Available,CacheBox[] Crates,
     double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint)
 {
@@ -211,9 +217,10 @@ public sealed partial class Combat
         if(TeamCredits<150||home.Power<5){Show("Нужно 150 влияния и 5 энергии","Need 150 influence and 5 energy");return;}
         var p=scene.DropGround(lastEye,lastYaw);
         if((p-lastEye).Length>140)return;
-        if(crates.Count==6)crates.RemoveAt(0);
         if(!Pay(home,Purchase.Supply,150,5))return;
-        crates.Add(new(p,health,4));supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
+        if(crates.Count(b=>!b.Airlift&&b.East==(Side<0))>=ManualLimit)
+            crates.RemoveAt(crates.FindIndex(b=>!b.Airlift&&b.East==(Side<0)));
+        crates.Add(new(p,health,4){East=Side<0});supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
         Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
     }
     private int NearbyBox()
@@ -221,6 +228,7 @@ public sealed partial class Combat
         int result=-1;double distance=116;
         for(int i=0;i<crates.Count;i++)
         {
+            if(crates[i].East!=(Side<0)||Time<crates[i].Ready)continue;
             var p=crates[i].Ground+new V(0,0,10);
             if((p-lastEye).Length>=distance||scene.Trace(lastEye,p)<.999)continue;
             distance=(p-lastEye).Length;result=i;
@@ -247,7 +255,7 @@ public sealed partial class Combat
             }
             if(!any){Show("Запас полный","Ammo full");return;}
         }
-        if(box.Uses<=1)crates.RemoveAt(index);else crates[index]=box with{Uses=box.Uses-1};
+        ConsumeCrate(index,0);
         Cue(Sound.Buy);
     }
 }

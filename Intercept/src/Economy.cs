@@ -346,12 +346,12 @@ public sealed partial class Combat
         int cost=(int)Math.Round((b.Unit==1?12:b.Unit is 2 or 4?27:21)*b.GearSet.Main.Boost);
         var attack=tank?DamageType.Siege:b.Module==1?DamageType.Rapid:DamageType.Standard;
         if(you){HurtPlayer(cost,player,origin,attack);if(Dead)Record(-1,0,side<0,"AUTO");}
-        else Damage(target!,cost*Balance.Factor(attack,BotArmor(target!)),false,p,item:"AUTO");
+        else Damage(target!,cost*Balance.Factor(attack,BotArmor(target!)),false,p,item:"AUTO",source:origin);
         if(b.Module==1)
         {
             foreach(var other in Bots)
                 if(other!=target&&other.Alive&&other.Enemy==local&&(other.Eye-p).Length<80&&scene.Trace(p,other.Eye)>.999)
-                    Damage(other,cost*.45*Balance.Factor(attack,BotArmor(other)),false,other.Eye,item:"ECHO");
+                    Damage(other,cost*.45*Balance.Factor(attack,BotArmor(other)),false,other.Eye,item:"ECHO",source:origin);
         }
         // A vehicle can draw automatic return fire from nearby opposing bots.
         if(target!=null)HitUnit(b,12,false);
