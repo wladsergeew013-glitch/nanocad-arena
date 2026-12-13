@@ -80,6 +80,7 @@ internal static partial class CommandScreen
             plan.Terrain.Paint(shapes,g);
             plan.Terrain.Labels(labels,g);
             DrawCourse(g,shapes);
+            BuildPanel.Routes(g,shapes,labels);
             void Mark(V v,int color,int r){var p=Project(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
             foreach(var b in new[]{h,g.Economy.Rival})
             {
@@ -123,11 +124,18 @@ internal static partial class CommandScreen
                 {
                     var icon=Project(a.Eye);
                     MapIcons.Infantry(shapes,icon,6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
+                    if(a.Engineer&&a.IsCt==h.East)
+                    {
+                        // A gold chevron distinguishes the engineer even between jobs.
+                        var top=icon+new V(0,14,0);
+                        DraftGeometry.AddLine(shapes,top+new V(-6,-4,0),top,gold,3);
+                        DraftGeometry.AddLine(shapes,top,top+new V(6,-4,0),gold,3);
+                    }
                     if(a.ProjectPercent>=0&&a.IsCt==h.East)
                     {
                         Box(icon.X-15,icon.Y-16,30,6,bg);
                         Box(icon.X-14,icon.Y-15,Math.Max(2,28*a.ProjectPercent/100.0),4,gold);
-                        if(!field.Direct)T(icon.X+10,icon.Y+8,L("ИНЖ","ENG"),13,gold);
+                        if(!field.Direct&&field.Build==0&&view.Level==0)T(icon.X+10,icon.Y+8,L("ИНЖ","ENG"),13,gold);
                     }
                 }
             foreach(var crate in g.Front.Crates??Array.Empty<CacheBox>())
@@ -221,7 +229,9 @@ internal static partial class CommandScreen
             }
             if(!field.Direct)
             {
-                string hint=field.Build>0?L("Укажите место постройки","Mark a building location"):deployment?
+                string hint=field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
+                    field.Build==6?L("Башня на своей базе","Tower at allied base"):
+                    field.Build==3?L("Выберите энергоузел E","Select an E node"):L("Выберите свой флаг","Select an allied flag"):deployment?
                     L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
                 T(-740,218,hint,15,cold);
                 T(-353,218,view.Level==0?L("Колесо  Приблизить","Wheel  Zoom in"):L("Пробел + ЛКМ  Сдвиг","Space + LMB  Pan"),15,soft);
@@ -241,61 +251,12 @@ internal static partial class CommandScreen
                     T(-742,-308,g.Dead?!h.East&&front.Selected==5?
                         L("ЛКМ   Закрепить    ПКМ   Снять метку","LMB   Pin    RMB   Unpin"):L("ЛКМ   Выбрать место","LMB   Choose spawn"):L("1  Автономно    2  К метке и закрыть","1  Auto     2  Rally and close"),17,cold);
                     T(-742,-335,L("R   Отряд   /   Выделите рамкой ЛКМ","R   Squad   /   Drag with LMB"),16,gold);
-                    if(!g.Dead)T(-352,-335,L("N   Строительство","N   Construction"),16,gold);
+                    T(-352,-335,g.Dead?L("N   Инженер","N   Engineer"):L("N   Строительство","N   Construction"),16,gold);
                 }
-                else T(-742,-308,L("ЛКМ / Enter   Построить    M   Назад","LMB / Enter   Build    M   Back"),18,cold);
+                else BuildPanel.Footer(g,shapes,labels);
             }
             Box(58,-337,716,625,card);
-            if(field.Build>0)
-            {
-                string[] titles={L("Бункер","Bunker"),L("Укрытие","Cover"),L("Генератор","Generator"),h.East?L("Ремонтный узел","Repair relay"):L("Автобашня","Sentry")};
-                string[] detail={L("У своего флага. Вход с тыла","Friendly flag. Rear entrance"),
-                    L("Низкая стена у своего флага","Low wall near friendly flag"),
-                    L("На узле E. Повторно для улучшения","On E. Repeat to upgrade"),
-                    h.East?L("Бункер чинит ближайших союзников","Bunker repairs nearby allies"):L("Башня на крыше своего бункера","Upgrade an existing bunker")};
-                T(94,247,L("ПРОЕКТ","BLUEPRINT"),20);T(557,247,L("ВЛ    /    Э","INF    /    E"),17,gold);
-                for(int n=0;n<4;n++)
-                {
-                    int y=123-n*100;
-                    int c=n+1==field.Build?cold:soft;
-                    Box(82,y,667,90,n+1==field.Build?0x284E61:raised);Box(82,y,6,90,c);
-                    T(103,y+53,(n+1).ToString(),19,c);T(154,y+53,titles[n],21,ink);
-                    T(545,y+53,n==0?"700 / 10":n==1?"250 / 5":n==2?"600 / 0":"550 / 10",18,gold);
-                    T(154,y+18,detail[n],17,soft);
-                }
-                var flag=g.Sectors.OrderBy(s=>(s.Center-field.Cursor).Length).First();
-                var node=g.Grid.OrderBy(s=>(s.Point-field.Cursor).Length).First();
-                bool ok=field.Build==3?(node.Point-field.Cursor).Length<235&&g.Seen(node.Point)&&
-                    node.Owner!=(h.East?1:-1)&&(node.Tier>0||h.Generator<3)&&(node.Tier==0||h.Research>node.Tier)&&node.Tier<3:
-                    flag.Owner==(h.East?-1:1)&&!flag.Contested&&(flag.Center-field.Cursor).Length<=235;
-                if(field.Build==4)ok=ok&&(g.Shelters&(1<<flag.Id))!=0&&(g.Improved&(1<<flag.Id))==0;
-                if(field.Build<=2)ok=ok&&(g.Shelters&(1<<(flag.Id+4*(field.Build-1))))==0;
-                var focus=field.Build==3?node.Point:Combat.Facility(flag.Id,field.Build==2?1:0);
-                bool affordable=field.Build switch
-                {
-                    1=>field.Budget>=700&&h.Power>=10,
-                    2=>field.Budget>=250&&h.Power>=5,
-                    3=>field.Budget>=600,
-                    _=>field.Budget>=550&&h.Power>=10
-                };
-                if(ok)
-                {
-                    var p=Project(focus);
-                    int n=shapes.Count;
-                    Bracket(shapes,p,18,affordable?cold:hot);
-                    MapCrop.Apply(shapes,n,labels,labels.Count);
-                }
-                string prompt=ok?affordable?L("ЛКМ или Enter    /    Подтвердить","Click or Enter    /    Confirm"):
-                    L("Недостаточно ресурсов","Insufficient resources"):
-                    field.Build!=3?L("Выберите свой безопасный флаг","Select a secure friendly flag"):
-                    (node.Point-field.Cursor).Length>=235||!g.Seen(node.Point)?L("Выберите видимый узел E","Select a visible node E"):
-                    node.Owner==(h.East?1:-1)?L("Узел занят врагом","Enemy node"):
-                    node.Tier==3?L("Достигнут максимальный уровень","Maximum level reached"):
-                    node.Tier==0?L("Лимит в три генератора","Three generators maximum"):
-                    L("Нужен следующий уровень техники","Research the next vehicle tier");
-                T(94,-243,prompt,19,ok&&affordable?cold:gold);
-                T(94,-300,L("Генераторы   ","Generators   ")+h.Generator+" / 3      "+L("На уровень   +2,5 Э/с","Per level   +2.5 E/s"),17,soft);
-            }
+            if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
             else if(field.Direct)DrawSquad(g,shapes,labels);
             else if(g.Dead)
             {

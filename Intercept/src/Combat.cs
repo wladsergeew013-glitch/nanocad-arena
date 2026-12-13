@@ -17,6 +17,8 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public double Veil {get;init;}
  public int EdgeKit {get;init;}
  public bool Working {get;init;}
+ public bool Engineer {get;init;}
+ public double WorkPhase {get;init;}
  public int ProjectPercent {get;init;}=-1;
  public int Life {get;init;}
  public string Job {get;init;}="";
@@ -622,8 +624,20 @@ public sealed partial class Combat
         if(bot.Avoid.Count>12)bot.Avoid.Clear();
         var target=bot.Goal;
         var costs=Progression?MemoryFor(bot.IsCt).At(Time):null;
-        bot.Path=scene.Navigation.Path(bot.Eye,target,bot.Avoid,costs);
-        if(bot.Path.Count==0&&bot.Avoid.Count>0)
+        // The player can stand on a portal (notably at the eastern snow spawn).
+        // Avoid that cell for this trip only. Keep the original route as a fallback
+        // in a one-cell passage, where the worker has to wait for the player.
+        var avoid=bot.Avoid;
+        if(!bot.Enemy&&!Dead&&bot.Project!=null&&Across(bot.Eye,lastEye)<750&&
+           Math.Abs(bot.Eye.Z-lastEye.Z)<60&&Across(target,lastEye)>90)
+        {
+            var cell=scene.Navigation.Nearest(lastEye);
+            avoid=new HashSet<int>(avoid){cell.Id};
+            foreach(var link in cell.Links)
+                if(Across(scene.Navigation.Areas[link[0]].Center,lastEye)<58)avoid.Add(link[0]);
+        }
+        bot.Path=scene.Navigation.Path(bot.Eye,target,avoid,costs);
+        if(bot.Path.Count==0&&avoid.Count>0)
         {bot.Avoid.Clear();bot.Path=scene.Navigation.Path(bot.Eye,target,null,costs);}
         bot.Waypoint=0;bot.RepathAt=Time+3+random.NextDouble()*2;
     }
@@ -651,7 +665,7 @@ public sealed partial class Combat
                 {
                     if(think&&!bot.IsCt&&(crates.Count!=0||(bot.Rewards&12)!=0))FieldSupport(bot);
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
-                    if(!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
+                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
                 }
                 if(BuildAsEngineer(bot,dt))continue;
                 if(Time>=bot.DecideAt)Decide(bot);
@@ -793,7 +807,11 @@ public sealed partial class Combat
             bool nearPlayerFloor=!Dead&&Math.Abs(bot.Eye.Z-64-playerFloor)<60;
             var fromPlayer=new V(bot.Eye.X-player.Eye.X,bot.Eye.Y-player.Eye.Y,0);
             if(nearPlayerFloor&&fromPlayer.Length>1&&fromPlayer.Length<72)
+            {
+                if(!bot.Enemy&&bot.Project!=null&&bot.Waypoint<bot.Path.Count&&bot.RepathAt-Time<2.8&&
+                    Across(player.Eye,bot.Path[bot.Waypoint])<40)bot.RepathAt=0;
                 separation+=fromPlayer.Unit*(3*(72-fromPlayer.Length)/72);
+            }
             speed*=BotPace(bot);motion=(motion+separation*.7).Unit;
             if(shelterMask!=0)motion=ClearBarricade(bot,motion);
             if(scene.TowerMask!=0)motion=SkirtTower(bot,motion);
@@ -841,7 +859,7 @@ public sealed partial class Combat
             double age=b.Alive?0:Math.Max(.001,Time-b.DeadAt);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Working=OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
                 End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };
@@ -856,6 +874,7 @@ public sealed partial class Combat
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
         EdgeKit=edgeKit,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
+        Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
         Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,

@@ -17,7 +17,7 @@ public sealed partial class Combat
         if(local&&!planning&&classId==2&&!Dead&&!Driving&&(spot-lastEye).Length<83)builder=0;
         else
         {
-            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
+            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&b.Project?.Directed!=true&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
             if(bot==null){if(local)Show("Нужен инженер на площадке","Engineer required on site");return false;}
             StopWork(bot,"мини-завод");builder=bot.Id;
         }

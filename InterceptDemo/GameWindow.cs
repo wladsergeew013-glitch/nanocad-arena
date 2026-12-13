@@ -282,6 +282,7 @@ internal sealed partial class GameWindow : Form
             state=state with{Dead=true,Menu=-1,Score=false,Field=default,
                 Front=state.Front with{Flight=pod},Pods=new[]{pod}};
         }
+        if(worksTiming!=null)pose=worksTiming.Observe(state);
         if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
         frame = scene.Render(game.Time, pose, state);
     }

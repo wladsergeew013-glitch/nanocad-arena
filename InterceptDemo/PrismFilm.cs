@@ -42,7 +42,7 @@ public sealed partial class Combat
             g.DrawString(EdgeName(robot.EdgeKit,UiLanguage.Russian),mono,Brushes.White,84,374);
             g.DrawString(t<2?"Маскировка готова":t<8?"Маскировка   "+(8-t).ToString("0.0")+" с":"Восстановление",small,aqua,84,423);
             g.FillRectangle(rule,86,472,306,5);g.FillRectangle(aqua,86,472,(float)(306*(t<2?1:t<8?(8-t)/6:(t-8)/18)),5);
-            g.DrawString("ЗАВОЕВАНИЕ     /     0.23",mono,gray,84,507);
+            g.DrawString("ЗАВОЕВАНИЕ     /     0.24",mono,gray,84,507);
             bitmap.Save(Path.Combine(folder,$"frame-{i:000}.png"),System.Drawing.Imaging.ImageFormat.Png);
         }
     }

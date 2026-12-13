@@ -36,7 +36,7 @@ public sealed partial class Combat
     private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
-        mapView=default;mapPanning=miniHeld=false;
+        delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
@@ -65,12 +65,18 @@ public sealed partial class Combat
         if(buildMode>0)
         {
             if(key=='C'){CloseMenu();return;}
-            if(key=='N'||key==27||key=='0'){buildMode=0;return;}
-            if(key is >= '1' and <= '4'){buildMode=key-'0';return;}
+            if(key=='N'||key==27||key=='0'){buildMode=0;delegateWork=false;namedEngineer=0;return;}
+            if(key=='R'){SwitchBuilder();return;}
+            if(key=='X'){CancelAssignment();return;}
+            if(key is >= '1' and <= '6')
+            {
+                buildMode=key-'0';if(buildMode>4)delegateWork=true;
+                noticeUntil=0;return;
+            }
             if(key==13)BuildAtMark();
             return;
         }
-        if(!direct&&!Dead&&!treeOpen&&!garageOpen&&key=='N'){buildMode=1;return;}
+        if(!treeOpen&&!garageOpen&&key=='N'){OpenBuild(direct||Dead);return;}
         if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;ClearGroup();return;}
         if(direct){DispatchKey(key);return;}
         if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
@@ -134,7 +140,7 @@ public sealed partial class Combat
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {
-            if(EnRoute(b)||b.Priority.HasValue||b==seat||b.Id==builder)continue;
+            if(EnRoute(b)||b.Priority.HasValue||b==seat||b.Id==builder||b.Project is {Directed:true})continue;
             if(b.Pilot){DriveOrder(b,rally);continue;}
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }

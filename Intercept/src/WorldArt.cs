@@ -135,14 +135,7 @@ internal static partial class WorldArt
             glow=actor.IsCt?0x8DE4F0:0xFFBA74;
         }
         double bob=actor.Working?7:Math.Abs(stride)*2;
-        if(actor.Working)
-        {
-            var pack=foot-f*10+Z*32;
-            mesh.Part(pack,pack+Z*19,r,10,6,0xF9B149,.82);
-            mesh.Part(pack+Z*11,pack+Z*14,r,10.5,6.6,0xFFF9B2);
-            var focus=foot+f*20+Z*21;
-            for(int i=-1;i<=1;i++)mesh.Part(focus+r*i*5,focus+r*i*11+Z*(7+i),f,1,1,0x79F7FF,.28);
-        }
+        if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
         if(machine)return Machine(actor,eye,mesh,f,r,foot,shell,glow,stride,detail);
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
@@ -235,6 +228,11 @@ internal static partial class WorldArt
             V shoulder=chest+ax*s*(marine?12:machine?11:9.2);
             V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
             V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(48-bob);
+            if(actor.Working)
+            {
+                elbow=foot+r*s*14+f*7+Z*32;
+                wrist=foot+f*(s<0?21:15)+r*s*4.4+Z*29;
+            }
             V arm=elbow-shoulder;
             mesh.Round(shoulder,elbow+arm*.07,ax,3.92,4.2,shell,.7);
             mesh.Round(shoulder-arm*.23,shoulder+arm*.18,ax,2.98,3.27,shell,1.38,detail);
@@ -283,6 +281,7 @@ internal static partial class WorldArt
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
+        if(actor.Working)return mesh.Sorted();
         {
             V origin=foot+Z*(52-bob)+r*2;
             V At(double d,double z=0)=>origin+f*d+Z*z;
@@ -383,6 +382,11 @@ internal static partial class WorldArt
         {
             var d=center-eye;double z=d.Dot(forward);
             return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius;
+        }
+        foreach(var job in g.Projects)
+        {
+            if(job.Progress<=0||job.Kind==Purchase.Transit||Outside(job.Target,180)||(eye-job.Target).Length>950)continue;
+            foreach(var part in Assembly(job,g.Time,eye))yield return part;
         }
         foreach(var trace in g.Trails)
         {

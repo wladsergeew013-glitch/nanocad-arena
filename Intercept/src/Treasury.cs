@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Restrictions apply to the currently delegated HQ. Direct player actions can
 // draw on the reserve. A faction controlled entirely by the AI has no player veto.
-internal enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund }
+public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
     internal int Worker {get;init;}=default;
@@ -40,7 +40,7 @@ public sealed partial class Combat
         public readonly List<Payment> Entries=new(80);
         public bool Permits(Purchase kind)
         {
-            if(kind is Purchase.Flag or Purchase.Cover)kind=Purchase.Tower;
+            if(kind is Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade)kind=Purchase.Tower;
             return (Blocked&(1<<(int)kind))==0;
         }
     }
@@ -57,8 +57,9 @@ public sealed partial class Combat
     {
         if(!Allied(team))return true;
         var f=team.Funds;
-        return f.Permits(kind)&&(cash==0||TeamCredits-cash>=f.Cash)&&
-            (energy==0||team.Power-energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
+        var held=MaterialsHeld();
+        return f.Permits(kind)&&(cash==0||TeamCredits-cash-held.Cash>=f.Cash)&&
+            (energy==0||team.Power-energy-held.Energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
     }
     private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0)
     {
@@ -85,7 +86,20 @@ public sealed partial class Combat
     {
         bool staff=automatic??(planning||!Allied(team));
         if(cash<0||energy<0||research<0||(Allied(team)?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
+        if(Allied(team)&&kind is (Purchase.Grid or Purchase.Tower or Purchase.Cover or Purchase.Flag or Purchase.Bunker or Purchase.Upgrade)&&SiteReserved(kind,item))
+        {
+            if(!staff)Show("Заказ уже у инженера","Engineer already assigned");
+            return false;
+        }
         if(staff&&!WithinLimits(team,kind,cash,energy,research))return false;
+        if(!staff&&Allied(team))
+        {
+            var held=MaterialsHeld();
+            if(TeamCredits-cash<held.Cash||team.Power-energy<held.Energy)
+            {
+                Show("Ресурсы отложены инженеру. N → X для отмены","Reserved for construction. N then X to cancel");return false;
+            }
+        }
         if(Allied(team))TeamCredits-=cash;else enemyCredits-=cash;
         team.Power-=energy;team.Science-=research;
         EnterPayment(team,kind,cash,energy,research,staff,item,worker);

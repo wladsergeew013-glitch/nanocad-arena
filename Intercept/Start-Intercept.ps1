@@ -5,6 +5,7 @@ param(
     [switch]$Drive,
     [switch]$Falls,
     [switch]$CommandMap,
+    [switch]$Construction,
     [string]$InstallDir='C:\Program Files\Nanosoft AS\nanoCAD x64 26.0',
     [string]$Plugin=(Join-Path $PSScriptRoot 'Intercept.dll')
 )
@@ -16,6 +17,9 @@ function Assert-StandaloneBenchmark {
     }
 }
 Assert-StandaloneBenchmark
+if($Construction -and ($Mode -ne 'Benchmark' -or $Drive -or $Falls -or $CommandMap -or $Map -notin 'Snow','Port')){
+    throw 'Use -Construction with -Mode Benchmark -Map Snow or Port only.'
+}
 if($CommandMap -and ($Mode -ne 'Benchmark' -or $Drive -or $Falls -or $Map -notin 'Snow','Port')){
     throw 'Use -CommandMap with -Mode Benchmark -Map Snow or Port only.'
 }
@@ -68,6 +72,8 @@ if(($Falls -or $Drive) -and $Map -ne 'Port'){throw 'Drive / Falls need -Map Port
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DRIVE')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_FALL')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_TACTICS')
+$start.EnvironmentVariables.Remove('INTERCEPT_BENCH_WORKS')
+if($Construction){$start.EnvironmentVariables['INTERCEPT_BENCH_WORKS']='1'}
 if($CommandMap){$start.EnvironmentVariables['INTERCEPT_BENCH_TACTICS']='1'}
 if($Falls -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_FALL']='1'}
 if($Drive -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_DRIVE']='1'}

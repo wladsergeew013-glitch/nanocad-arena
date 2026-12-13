@@ -258,6 +258,7 @@ internal sealed class Walk:IDisposable
         doc.SendStringToExecute(changes==0?"_.QUIT\n":"_.QSAVE\n_.QUIT\n",true,false,false);
     }
     private readonly bool driveTrial,fallTrial,mapTrial;
+    private readonly WorksTrial? worksTrial;
     private int trialStep,drivenSteps,mapSteps,zoomSteps;
     private double lastSubmission;
     private readonly List<double> submissionIntervals=new();
@@ -274,6 +275,9 @@ internal sealed class Walk:IDisposable
             mapTrial=!driveTrial&&!fallTrial&&!prismTrial&&!scene.Arena.Demolition&&
                 Environment.GetEnvironmentVariable("INTERCEPT_BENCH_TACTICS")=="1";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_TACTICS",null);
+            if(!driveTrial&&!fallTrial&&!prismTrial&&!mapTrial&&!scene.Arena.Demolition&&
+                Environment.GetEnvironmentVariable("INTERCEPT_BENCH_WORKS")=="1")worksTrial=new();
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_WORKS",null);
             scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
         }
@@ -283,7 +287,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial,worksTrial!=null);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -444,6 +448,7 @@ internal sealed class Walk:IDisposable
             if(active||changed||refreshRequested)
             {
                 var state=combat is null?null:combat.ViewState() with{Paused=!active,Fps=showFps?fps:0};
+                if(worksTrial!=null&&state!=null)pose=worksTrial.Observe(state);
                 if(prismTrial&&state!=null){state=FrameTrial.Prisms(state,trialStep);pose=FrameTrial.PrismCamera;}
                 if(fallTrial&&state!=null){state=FrameTrial.Falls(state,trialStep);pose=FrameTrial.FallCamera;}
                 worker?.Submit(new(scene,generation,player is null?Math.Min(now,Scene.Duration):gameTime,
@@ -479,7 +484,9 @@ internal sealed class Walk:IDisposable
             if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
             {
                 double rate=1000/Mean(submissionIntervals);
-                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),mapSteps,zoomSteps,profile=mapTrial?"tactics":prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),mapSteps,zoomSteps,
+                    approach=worksTrial?.Moving,assembly=worksTrial?.Building,built=worksTrial?.Finished,
+                    profile=worksTrial!=null?"engineer":mapTrial?"tactics":prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};

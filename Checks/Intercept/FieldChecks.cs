@@ -39,6 +39,23 @@ internal static class FieldChecks
         var signal=scout.Snapshot().Field;
         Assert(!signal.Open&&signal.View.Level==0&&signal.Signal==RadioCall.Mark&&signal.Ping==zoomed.Cursor&&
             !signal.Rally.HasValue&&signal.Budget==startView.Budget,"CAD signal without purchase or order");
+        Action('M');Action('T');Action('N');Action('6');
+        Assert(scout.Snapshot().Field.Build==6,"CAD engineer selects HQ tower");
+        Action(13);
+        Assert(!scout.Snapshot().Actors.Any(b=>b.ProjectPercent>=0),"No construction during warmup");
+        for(int i=0;i<600&&!scout.CanFight;i++)scout.Advance(probe,default,.025);
+        int beforeOrder=scout.TeamCredits;
+        Action(13);Action('F');
+        var order=scout.Snapshot();
+        Assert(order.Field.View.Level>=2&&order.Actors.Any(b=>b.ProjectPercent>=0)&&
+            order.Field.Budget==beforeOrder,"CAD engineer assigned and located before payment");
+        Action('X');
+        Assert(scout.TeamCredits==beforeOrder&&!scout.Snapshot().Actors.Any(b=>b.ProjectPercent>=0),"CAD revocation");
+        Action(13);
+        for(int i=0;i<520&&scout.Snapshot().Economy.Home.Tower==0;i++)scout.Advance(probe,default,.025);
+        Assert(scout.Snapshot().Economy.Home.Tower>0,"CAD engineer completes HQ tower");
+        scout.RestartRound(probe,true);
+        Console.WriteLine("CAD construction passed: select, warmup, assign, locate, revoke, complete.");
         Keys('C','R','1','B');
         var unit=g.Snapshot().Field.Squad.First();
         Assert(unit.Manual&&unit.Hold,"Personal guard");

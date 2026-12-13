@@ -71,7 +71,7 @@ public sealed partial class Combat
     {
         if(!MapOpen)mapView=default;
         miniHeld=mapPanning=false;
-        bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
+        delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=mapView.Plot(cursor);
         if(!TacticalView.Contains(pointer))pointer=TacticalView.Mid;
         awaitDeployment=false;
@@ -81,13 +81,19 @@ public sealed partial class Combat
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251){Command('Y');return;}
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
         if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
-        if(!direct&&!treeOpen&&!garageOpen&&buildMode==0&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
+        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
         {Command('R');return;}
         if(buildMode>0)
         {
             if(CommandScreen.OnMap(pointer))BuildAtMark();
-            else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=215&&pointer.Y>=-185)
-                buildMode=1+(int)((215-pointer.Y)/100);
+            else if(BuildPanel.Hit(pointer) is int action&&action!=0)
+            {
+                if(action==BuildPanel.Direct||action==BuildPanel.Crew)
+                {
+                    if(delegateWork!=(action==BuildPanel.Crew))SwitchBuilder();
+                }
+                else Command(action);
+            }
             return;
         }
         if(direct){DispatchClick();return;}
@@ -129,7 +135,7 @@ public sealed partial class Combat
                 if(PickAtPointer())return;
                 foreach(var c in grid)if((cursor-c.Point).Length<Math.Max(90,13/mapView.Scale))
                 {
-                    buildMode=3;cursor=c.Point;pointer=mapView.Plot(c.Point);
+                    OpenBuild(false);buildMode=3;cursor=c.Point;pointer=mapView.Plot(c.Point);
                     Show("Генератор    /    ЛКМ или Enter для подтверждения","Generator    /    LMB or Enter to confirm");
                     return;
                 }
@@ -143,6 +149,7 @@ public sealed partial class Combat
         }
         if(Dead)
         {
+            if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314){Command('N');return;}
             if(pointer.X<70||pointer.X>755)return;
             if(pointer.Y>=-305&&pointer.Y<=-219){DeployKey(13);return;}
             if(Side>0&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}

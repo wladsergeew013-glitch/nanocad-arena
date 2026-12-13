@@ -123,7 +123,7 @@ public sealed partial class Combat
             }
             else foreach(int i in Development)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
-            if(b.Generator==0&&Allowed(Purchase.Grid))
+            if(b.Generator==0&&Allowed(Purchase.Grid)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Grid))
             {
                 Invest(4,local);
             }
@@ -136,7 +136,7 @@ public sealed partial class Combat
                     (wanted=ProductionChoice(b,east))>0&&before>=Prices[wanted+6]&&b.Power>=Energy[wanted+6]&&
                     WithinLimits(b,Purchase.Vehicle,Prices[wanted+6],Energy[wanted+6]))
                 Invest(6+wanted,local);
-            else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350&&Allowed(Purchase.Tower))
+            else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350&&Allowed(Purchase.Tower)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Tower))
             {
                 BuildDefense(local);
             }
@@ -146,7 +146,7 @@ public sealed partial class Combat
             }
             else if(b.Generator<3&&before>=1800&&Allowed(Purchase.Grid))
             {
-                Invest(4,local);
+                ExpandGrid(local);
             }
             if(goal==0&&Allowed(Purchase.Transit)&&before>=1600&&east&&factory==null&&buildSite==null&&Time>factoryReady)
                 Deploy(true,new V(1800,523,64.03),local);

@@ -5,10 +5,11 @@ internal static class FrameTrial
 {
     internal const int Warmup=30, Samples=300, Total=Warmup+Samples;
     internal const double Step=.025;
-    internal static void Prepare(Scene scene,Combat game,Player player,bool drive=false)
+    internal static void Prepare(Scene scene,Combat game,Player player,bool drive=false,bool works=false)
     {
         if(game.BotCount!=15)game.SetBotCount(15,player);
         else game.RestartRound(player,true);
+        if(works){game.StartWorksTrial(player);return;}
         if(drive)
         {
             if(game.PlayerTeam!=Team.CT)game.ChangeTeam(Team.CT,player);
@@ -75,4 +76,42 @@ internal static class FrameTrial
         Walk:n<48,Dx:n is >=90 and <228?7:n>=228?-6:0,
         Fire:n is >=60 and <144 or >=243 and <300,
         Actions:n is 240 or 275?new int[]{'V'}:null);
+}
+
+// An order from a stationary player at spawn. Use normal movement, site
+// validation, assembly and payment in both hosts. Only the camera is external.
+public sealed partial class Combat
+{
+    internal void StartWorksTrial(Player player)
+    {
+        Team side=scene.Arena.Snow?Team.CT:Team.T;
+        if(PlayerTeam!=side)ChangeTeam(side,player);
+        RestartRound(player,true);
+        Time=freezeEnds+1;autoEconomy=false;home.HQ.FieldWork=false;
+        OpenCommand();Command('N');Command('R');Command('3');
+        cursor=grid[Side<0?5:0].Point;Command(13);Command('C');
+        if(!Bots.Any(b=>!b.Enemy&&b.Project is {Directed:true,Kind:Purchase.Grid}))
+            throw new InvalidOperationException("Benchmark could not issue generator order");
+    }
+}
+internal sealed class WorksTrial
+{
+    internal int Moving,Building,Finished;
+    internal CameraPose Observe(CombatSnapshot g)
+    {
+        bool east=g.Economy.Home.East;
+        var cell=g.Grid[east?5:0];
+        V center=cell.Point;
+        if(cell.Tier>0)Finished++;
+        foreach(var job in g.Projects)
+        {
+            if(job.East!=east||!job.Directed||job.Kind!=Purchase.Grid)continue;
+            if(job.Progress>0)Building++;else Moving++;
+            center=job.Feet+(job.Target-job.Feet)*.40;
+        }
+        var look=center-new V(0,0,20);
+        var eye=center+new V(east?-202:202,east?-104:104,48);
+        var d=look-eye;
+        return new CameraPose(eye,Math.Atan2(d.X,d.Y),Math.Asin(d.Unit.Z));
+    }
 }

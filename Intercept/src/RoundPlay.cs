@@ -85,6 +85,7 @@ public sealed partial class Combat
         // Faction state outlives its commander. Never reseed the world or refill the
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
+        foreach(var engineer in Bots)if(engineer.Project?.Directed==true)StopWork(engineer,"смена команды");
         ClearOrder();ResetDelivery();
         EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
@@ -101,7 +102,7 @@ public sealed partial class Combat
         bool east=Side<0;
         if(Bots.Count(b=>b.IsCt==east)>Bots.Count(b=>b.IsCt!=east))
         {
-            var spare=Bots.LastOrDefault(b=>b.IsCt==east&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b!=seat&&
+            var spare=Bots.LastOrDefault(b=>b.IsCt==east&&b.Project==null&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b!=seat&&
                 !b.Taken&&!pods.Any(d=>d.Id==b.Id));
             if(spare!=null)
             {

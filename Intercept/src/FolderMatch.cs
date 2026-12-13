@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-023.room";
+    private const string Marker="Intercept-024.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -31,8 +31,8 @@ public sealed class FolderMatch : IDisposable
     public FolderMatch(string path,bool snow=false)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,snow?"Intercept-023-glacier.room":Marker);
-        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-023-glacier.room")))
+        string marker=Path.Combine(root,snow?"Intercept-024-glacier.room":Marker);
+        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-024-glacier.room")))
             throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
         Host=!File.Exists(marker);
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())
@@ -201,7 +201,7 @@ public sealed partial class Combat
         }
         if(seat==null||seat.Taken||seat.Pilot||seat.Enemy||!Bots.Contains(seat))
         {
-            seat=Bots.FirstOrDefault(b=>!b.Enemy&&!b.Taken&&!b.Pilot&&!EnRoute(b));
+            seat=Bots.FirstOrDefault(b=>!b.Enemy&&!b.Taken&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b.Project==null);
             if(seat==null)return;
             peerBody=null;
         }
@@ -248,7 +248,11 @@ public sealed partial class Combat
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
         if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Suit=suit,Veil=Veil,EdgeKit=edgeKit,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
-        var state=source with{Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        // The guest can see active construction, but has no orders panel and
+        // does not receive enemy plans, budgets, or ownership of an order.
+        var sites=source.Projects.Where(job=>job.East==b.IsCt||job.Progress>0)
+            .Select(job=>job.East==b.IsCt?job:job with{Cash=0,Energy=0,Directed=false}).ToArray();
+        var state=source with{Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Time-peerShot<.075,Recoil=Math.Max(0,1-(Time-peerShot)/.13),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=false,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),

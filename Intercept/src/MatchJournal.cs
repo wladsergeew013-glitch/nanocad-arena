@@ -110,7 +110,7 @@ public sealed partial class Combat
             Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0,b.Design,b.Serial};
         int[][] Others(Base selected)=>selected.Vehicles.Where(v=>v!=selected).Select(v=>Unit(v,false,false)).ToArray();
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
-            b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:b.Id==builder?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
+            b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:OnSite(b)?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template};
         var row=new{
             t=Math.Round(Time-startReview,3),round=RoundNumber,team=Side,auto=autoEconomy,
@@ -121,7 +121,11 @@ public sealed partial class Combat
                 seat=awaitingSeat?.Unit??0,queue=home.HQ.Queue.Select(b=>new{b.Unit,delivery=b.Seat.ToString()}).ToArray()},
             projects=Demolition?null:Bots.Where(b=>b.Alive&&(b.Id==builder||b.Project!=null)).Select(b=>new{
                 id=b.Id,side=b.IsCt?-1:1,site=b.Project?.Slot??-1,kind=b.Project?.Kind.ToString()??"Factory",
-                progress=b.Id==builder?Q(building*20):Q(b.WorkTime*100/3.2)}).ToArray(),
+                source=b.Id==builder?(autoPlant?"hq":"player"):b.Project?.Directed==true?"player":"auto",
+                level=b.Project?.Level??1,
+                x=Q(JobTarget(b.Project?.Kind??Purchase.Transit,b.Project?.Slot??0,b.IsCt).X),
+                y=Q(JobTarget(b.Project?.Kind??Purchase.Transit,b.Project?.Slot??0,b.IsCt).Y),
+                progress=b.Id==builder?Q(building*20):Q(b.WorkTime*100/AssemblyTime)}).ToArray(),
             tasks=Bots.Where(b=>b.Tasks.Count>0&&!b.Enemy).Select(b=>new{i=b.Id,
                 route=b.Tasks.Select(t=>new[]{Q(t.Point.X),Q(t.Point.Y),t.Hold?1:0}).ToArray()}).ToArray(),
             units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},

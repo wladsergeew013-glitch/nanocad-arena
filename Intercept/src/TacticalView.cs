@@ -86,6 +86,7 @@ public sealed partial class Combat
         }
         if(key is not (KeyActions.NextWeapon or KeyActions.PreviousWeapon or 8 or 'F'))return false;
         if(dragOrigin!=null||dragTask!=null||miniHeld||mapPanning)return true;
+        if(key=='F'&&buildMode>0){LocateJob();return true;}
         if(key==8)mapView=default;
         else if(key=='F')
         {

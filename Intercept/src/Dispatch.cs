@@ -181,7 +181,7 @@ public sealed partial class Combat
     private void GiveOrder(int key)
     {
         bool clear=key=='X',hold=key=='B',append=!clear&&extendOrder;
-        var group=Squad().Where(b=>selectedMask==0?b.Priority==null:Picked(b)).ToArray();
+        var group=Squad().Where(b=>selectedMask==0?b.Priority==null&&b.Project?.Directed!=true:Picked(b)).ToArray();
         if(group.Length==0&&(!clear||selectedMask!=0))
         {Show("Нет свободных бойцов","No available units");return;}
         if(append&&group.Any(b=>b.Tasks.Count>=MaxOrders))
@@ -207,6 +207,7 @@ public sealed partial class Combat
         int n=0;
         foreach(var b in group)
         {
+            if(b.Project is {Directed:true})StopWork(b,"личный приказ");
             bool busy=append&&b.Priority.HasValue;
             if(!append)ClearTasks(b);
             if(!clear&&selectedMask!=0)b.Tasks.Add(Destination(cursor,hold,n++,group.Length,b.Pilot) with{Batch=batch});

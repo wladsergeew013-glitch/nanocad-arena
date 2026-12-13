@@ -29,6 +29,9 @@ public sealed partial class Combat
     }
     private void BuildAtMark()
     {
+        if(delegateWork){AssignSite();return;}
+        var state=PreviewBuild(Language,out _,out _);
+        if(!state.Ready){Show(state.State,state.State);return;}
         if(Dead||!CanFight){Show("Дождитесь начала боя","Wait for deployment");return;}
         if(buildMode==3){BuildGrid(true,true);return;}
         if(buildMode==4)
@@ -81,12 +84,12 @@ public sealed partial class Combat
         scene.Shelters=pieces.ToArray();
         Note($"Генератор {level}   +{level*2.5:0.#} Э/с",$"Generator {level}   +{level*2.5:0.#} E/s");Cue(Sound.Order);
     }
-    private void UpgradeOutpost(int id)
+    private void UpgradeOutpost(int id,int worker=0)
     {
         if((improved&(1<<id))!=0){Show("Бункер улучшен","Upgraded");return;}
         if(!scene.Shelters.Any(w=>w.Slot==id&&w.Side==Side)){Show("Бункер противника","Enemy bunker");return;}
         if(TeamCredits<550||home.Power<10){Show("Нужно 550 ВЛ и 10 Э","Need 550 INF and 10 E");return;}
-        if(!Pay(home,Purchase.Upgrade,550,10,item:id))return;
+        if(!Pay(home,Purchase.Upgrade,550,10,item:id,worker:worker))return;
         endurance[id]+=170;improved|=1<<id;Cue(Sound.Order);
         V p=Pad(id);
         var pieces=scene.Shelters.ToList();

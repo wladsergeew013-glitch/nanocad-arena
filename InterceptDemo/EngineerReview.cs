@@ -1,0 +1,208 @@
+using System.Drawing.Imaging;
+
+namespace CadDustLab;
+internal sealed partial class GameWindow
+{
+    internal void EngineerReview(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using var bitmap=new Bitmap(1280,720);
+        using var painter=Graphics.FromImage(bitmap);
+        using var log=new StreamWriter(Path.Combine(folder,"engineer-check.txt"),false){AutoFlush=true};
+        foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
+        foreach(var team in new[]{Team.T,Team.CT})
+        {
+            var world=Scene.Load(map);
+            var game=new Combat(world,true,new CombatPreferences(15,1,4,10,team,UiLanguage.Russian,false));
+            game.ReviewSites(new Player(world),log,Path.Combine(folder,"work-log-"+(map.Snow?"snow":"port")+"-"+team),(name,frame)=>{
+                canvas.Paint(painter,frame,false,null);
+                bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+            });
+        }
+        log.WriteLine("ENGINEER CHECKS PASSED");
+    }
+}
+public sealed partial class Combat
+{
+    internal void ReviewSites(Player player,TextWriter log,string tapes,Action<string,Frame> save)
+    {
+        string id="engineer-"+(scene.Arena.Snow?"snow":"port")+(Side<0?"-east":"-west");
+        int count=0;
+        void Require(bool good,string description)
+        {
+            if(!good)throw new InvalidOperationException($"{id} / #{count+1} {description} / {Snapshot().Blueprint} / {Snapshot().Notice}");
+            count++;
+        }
+        void Step(GameInput input)=>Advance(player,input,.016);
+        void Key(int key)=>Step(new GameInput(Actions:new[]{key}));
+        void Point(V to,bool left=false)
+        {
+            V d=to-pointer;
+            Step(new GameInput(Dx:d.X,Dy:-d.Y,Fire:left));
+        }
+        void Tap(V pos){Point(pos,true);Point(pos);}
+        void Shot(string suffix)=>save(id+"-"+suffix,scene.Render(Time,player.Camera,Snapshot()));
+        void Begin()
+        {
+            RestartRound(player,true);
+            Time=freezeEnds+1;autoEconomy=false;home.HQ.FieldWork=false;
+            TeamCredits=5000;home.Power=200;
+        }
+        Begin();
+        RecordMatches("engineer-test",tapes);
+        int node=Side>0?0:5,flag=Side>0?0:3;
+        var worker=Squad().First(b=>b.Role==3);
+        Key('M');Key('N');
+        Require(MapOpen&&buildMode==1&&!delegateWork,"direct building from command map");
+        Tap(new(590,184,0));
+        Require(delegateWork&&Foreman()==worker,"switch to engineer by mouse");
+        Tap(new(212,48,0));
+        Require(buildMode==3,"select generator by mouse");
+        Point(mapView.Plot(grid[node].Point));
+        Require(Snapshot().Blueprint.Ready,"home node available");
+        Shot("choose");
+        var fees=TeamCredits;
+        Tap(new(257,-287,0));
+        Require(worker.Project is {Kind:Purchase.Grid,Directed:true}&&worker.Project.Slot==node,"issue by mouse");
+        Require(MaterialsHeld()==(600,0)&&fees==TeamCredits,"reserve only");
+        Require(!Pay(home,Purchase.Vehicle,fees-599,automatic:false)&&!Pay(home,Purchase.Gear,fees-599,automatic:true),"reserve blocks excess");
+        Require(!Pay(home,Purchase.Grid,600,item:node,automatic:false)&&!Pay(home,Purchase.Grid,600,item:node,automatic:true),"other controls respect site reservation");
+        Key('F');
+        Require(mapView.Level>=2&&TacticalView.Contains(mapView.Plot(grid[node].Point)),"locate job");
+        Shot("route");
+        Key('R');Point(mapView.Plot(grid[node].Point));
+        Require(!Snapshot().Blueprint.Ready,"no duplicates from HQ");
+        Key('R');Tap(new(605,-220,0));
+        Require(worker.Project==null&&MaterialsHeld()==default&&TeamCredits==fees,"revoke by mouse");
+        Point(mapView.Plot(grid[node].Point));Key(13);
+        Require(worker.Project?.Slot==node,"assign by keyboard");
+        Key('M');Key('M');
+        Require(!MapOpen,"close");
+        double start=Time;V initial=worker.Eye;
+        bool moving=false,working=false;
+        for(int i=0;i<630&&worker.Project!=null;i++)
+        {
+            Advance(player,default,.05);
+            if((worker.Eye-initial).Length>110)moving=true;
+            if(worker.WorkTime>0)working=true;
+        }
+        log.WriteLine($"{id} via simulation {Time-start:F2}s  worker #{worker.Id}  {initial} to {worker.Eye}  {worker.Project}");
+        Require(moving&&working&&grid[node].Owner==Side&&home.Generator==1,"walk from base and complete");
+        Require(home.Funds.Entries.Count(p=>p.Worker==worker.Id&&p.Kind==Purchase.Grid)==1,"one engineer receipt");
+
+        var pending=journal;EndRecording();reviewHost=null;
+        Require(pending!=null&&pending.WaitForWrite(10000),"construction journal written");
+        var tape=Directory.GetFiles(tapes,"*.html").MaxBy(File.GetLastWriteTimeUtc)!;
+        bool motion=false,assembly=false,recordedSite=true;
+        foreach(var line in File.ReadLines(tape).Where(l=>l.StartsWith("<script>frames.push(")))
+        {
+            using var record=System.Text.Json.JsonDocument.Parse(line["<script>frames.push(".Length..^")</script>".Length]);
+            foreach(var job in record.RootElement.GetProperty("projects").EnumerateArray())
+            {
+                if(job.GetProperty("id").GetInt32()!=worker.Id||job.GetProperty("source").GetString()!="player"||job.GetProperty("kind").GetString()!="Grid")continue;
+                recordedSite&=job.GetProperty("x").GetInt32()==grid[node].Point.X&&job.GetProperty("y").GetInt32()==grid[node].Point.Y;
+                if(job.GetProperty("progress").GetInt32()==0)motion=true;else assembly=true;
+            }
+        }
+        Require(motion&&assembly&&recordedSite,"travel, location and construction in recording");
+        Begin();
+        worker=Squad().First(b=>b.Role==3);
+        sectors[flag]=new(flag,Side,Side,false);
+        OpenCommand();Command('N');Command('R');cursor=sectors[flag].Center;
+        Command('2');Command(13);
+        Require(worker.Project?.Kind==Purchase.Cover,"safe flag order");
+        sectors[flag]=sectors[flag] with{Contested=true};
+        BuildAsEngineer(worker,.1);
+        Require(worker.Project==null&&MaterialsHeld()==default&&TeamCredits==5000&&!Snapshot().Blueprint.Ready,"cancel on contest");
+        sectors[flag]=sectors[flag] with{Contested=false};
+        Command(13);
+        Require(worker.Project?.Directed==true,"reissue");
+        Damage(worker,5000,false,worker.Eye);
+        Require(worker.Project==null&&MaterialsHeld()==default&&TeamCredits==5000,"death releases full reserve");
+        Begin();worker=Squad().First(b=>b.Role==3);
+        sectors[flag]=new(flag,Side,Side,false);
+        OpenCommand();Command('R');Command('N');
+        Require(delegateWork,"direct from squad");
+        cursor=sectors[flag].Center;
+        Command('4');Require(!Snapshot().Blueprint.Ready,"outpost requires bunker");
+        home.Funds.Blocked|=1<<(int)Purchase.Tower;
+        Command('5');Require(!Snapshot().Blueprint.Ready,"HQ veto");
+        home.Funds.Blocked=0;
+        var anchor=worker.Eye;
+        void WorldShot(JobView job,string name)
+        {
+            var target=job.Target;var from=job.Feet;
+            V dir=((target-from) with{Z=0}).Unit;
+            var right=new V(dir.Y,-dir.X,0);
+            V look=from+dir*56-new V(0,0,20);
+            V eye=look+right*(Side*158)-dir*68+new V(0,0,50);
+            var delta=look-eye;
+            double yaw=Math.Atan2(delta.X,delta.Y);
+            var camera=new CameraPose(eye,yaw,Math.Asin(delta.Unit.Z));
+            save(id+"-"+name,scene.Render(Time,camera,Snapshot() with{PlayerEye=eye,PlayerYaw=yaw}));
+        }
+        foreach(int type in new[]{3,1,4,2,5,6})
+        {
+            var kind=WorkSpecs.Items[type-1];var aim=kind==Purchase.Grid?grid[node].Point:sectors[flag].Center;
+            worker.Eye=anchor;
+            OpenCommand();Command('N');if(!delegateWork)Command('R');
+            cursor=aim;Command('0'+type);
+            var state=Snapshot().Blueprint;
+            Require(state.Ready,$"type {kind} available");
+            int credits=TeamCredits;var power=home.Power;
+            Command(13);
+            Require(worker.Project?.Kind==kind&&MaterialsHeld()==(state.Cash,state.Energy),$"{kind} reserve");
+            var task=worker.Project!;
+            worker.Eye=task.Site;worker.HitUntil=0;
+            Require(BuildAsEngineer(worker,1)&&TeamCredits==credits,"assembly");
+            worker.HitUntil=Time+.5;
+            Require(!BuildAsEngineer(worker,.1)&&worker.WorkTime==0&&Snapshot().Projects.Any(p=>p.Worker==worker.Id&&p.Paused),"pause on hit");
+            worker.HitUntil=0;
+            BuildAsEngineer(worker,AssemblyTime*.64);
+            var job=Snapshot().Projects.Single(p=>p.Worker==worker.Id);
+            Require(job.Progress==64&&job.Directed,"published progress");
+            if(type==3)
+            {
+                var json=new System.Text.Json.JsonSerializerOptions{IgnoreReadOnlyProperties=true,MaxDepth=20};
+                var snapshot=Snapshot();
+                var wire=System.Text.Json.JsonSerializer.Serialize(new FolderMatch.World(player.Camera,snapshot),json);
+                var peer=System.Text.Json.JsonSerializer.Deserialize<FolderMatch.World>(wire,json)!.Frame;
+                Require(peer.Projects.Contains(job)&&peer.Actors.Any(a=>a.Id==worker.Id&&a.Working&&a.Engineer),"co-op world carries engineer and site");
+            }
+            if(type==3||type==5)
+            {
+                Command('F');Shot(type==3?"progress":"post");Command('C');
+                WorldShot(job,type==3?"generator":"flag");
+            }
+            BuildAsEngineer(worker,AssemblyTime*.4);
+            Require(worker.Project==null&&credits-TeamCredits==state.Cash&&power-home.Power==state.Energy&&
+                MaterialsHeld()==default&&home.Funds.Entries[0].Worker==worker.Id&&home.Funds.Entries[0].Kind==kind,$"{kind} exact charge");
+        }
+        Require(endurance[flag]>0&&endurance[flag+4]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1,"six projects active");
+        Begin();worker=Squad().First(b=>b.Role==3);Health=0;OpenCommand();Command('N');
+        Require(delegateWork,"order while waiting");
+        Command('3');cursor=grid[node].Point;Command(13);
+        Require(worker.Project?.Directed==true,"order during deployment");
+        Command('R');Require(delegateWork,"no instant build while waiting");
+        Command('X');Require(worker.Project==null,"cancel while waiting");
+        Begin();worker=Squad().First(b=>b.Role==3);OpenCommand();
+        sectors[flag]=new(flag,Side,Side,false);
+        Command('N');Command('5');cursor=sectors[flag].Center;Command(13);
+        Require(worker.Project?.Kind==Purchase.Flag&&MaterialsHeld()==(800,15),"reserve energy and influence");
+        Require(!Pay(home,Purchase.Vehicle,500,186,automatic:false)&&!Pay(home,Purchase.Vehicle,500,186,automatic:true),"energy protected");
+        Command('R');Command('3');cursor=grid[node].Point;Command(13);
+        Require(worker.Project?.Kind==Purchase.Flag&&grid[node].Tier==1&&TeamCredits==4400,"independent HQ project remains possible");
+        Command('M');Command('2');
+        Require(worker.Project?.Directed==true,"squad rally preserves construction");
+        ChangeTeam(Side>0?Team.CT:Team.T,player);
+        Require(worker.Project==null&&MaterialsHeld()==default,"side switch withdraws order");
+        Begin();worker=Squad().First(b=>b.Role==3);
+        home.HQ.FieldWork=true;
+        ExpandGrid(true);
+        Require(worker.Project is {Kind:Purchase.Grid,Directed:false}&&MaterialsHeld()==default,"HQ sends engineer without commander reserve");
+        StopWork(worker,"проверка");
+        home.HQ.FieldWork=false;ExpandGrid(true);
+        Require(worker.Project==null,"independent field automation setting");
+        log.WriteLine($"{id}   {count} checks passed");
+    }
+}

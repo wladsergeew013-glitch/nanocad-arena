@@ -129,6 +129,17 @@ internal static partial class CommandScreen
                 route.Length>0&&route[0].Node>=0?L("Энергоузел","Power node"):Mode(unit.Hold);
             if(unit.ProjectPercent>=0)action=unit.ProjectPercent==0?L("В пути","En route"):L("Монтаж ","Build ")+unit.ProjectPercent+"%";
             string where=unit.OnWatch?L("Окно","Bay"):route.Length>0?Goal(route[0]):Place(unit.Target);
+            if(unit.ProjectPercent>=0)
+            {
+                foreach(var job in g.Projects)
+                    if(job.Worker==unit.Id&&job.East==g.Economy.Home.East)
+                    {
+                        action=job.State(g.Language);
+                        where=job.Kind==Purchase.Grid?"E"+(job.Slot+1):job.Kind==Purchase.Tower?L("База","HQ"):
+                            job.Kind==Purchase.Transit?Place(job.Target):((char)('A'+job.Slot)).ToString();
+                        break;
+                    }
+            }
             Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;
             V badge=unit.Pilot?field.View.Vehicle(ride,g.Sectors):field.View.Plot(unit.Eye);
@@ -216,7 +227,7 @@ internal static partial class CommandScreen
         T(550,-249,L("X   Отмена","X   Clear"),19);
         T(90,-309,L("G   Шаблон     V   Пилот     P   Сигнал     R   Назад","G   Kit     V   Pilot     P   Ping     R   Back"),17,gold);
     }
-    private static void Dash(List<ScreenPolygon> p,V a,V b,int color)
+    internal static void Dash(List<ScreenPolygon> p,V a,V b,int color)
     {
         var d=b-a;int n=(int)(d.Length/13);
         if(n<2)return;
@@ -227,7 +238,7 @@ internal static partial class CommandScreen
             p.Add(new(new[]{s-w,s+w,t+w,t-w},color));
         }
     }
-    private static void Bracket(List<ScreenPolygon> p,V center,int r,int color)
+    internal static void Bracket(List<ScreenPolygon> p,V center,int r,int color)
     {
         for(int x=-1;x<=1;x+=2)for(int y=-1;y<=1;y+=2)
         {

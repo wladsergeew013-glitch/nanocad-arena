@@ -517,7 +517,7 @@ public sealed partial class Scene
                 }
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
-                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:actor.Suit==3?640:470);
+                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:actor.Working?720:actor.Suit==3?640:470);
                 var body=mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled);
                 foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
@@ -603,6 +603,9 @@ public sealed partial class Scene
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Bomb.Enabled&&combat.Field.Ping is {} destination)
                     Waypoint.InWorld(polygons,labels,combat,destination,eye,forward,right,up,focal);
+                if(combat.Projects.Length>0&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
+                    !combat.Hidden&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Bomb.Enabled)
+                    CrewTags.Draw(this,combat,eye,forward,right,up,focal,polygons,labels);
                 if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
