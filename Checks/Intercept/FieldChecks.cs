@@ -26,6 +26,19 @@ internal static class FieldChecks
         Assert(Strongholds.Open(flags,true)&&!Strongholds.Open(flags,false),"D opens core only");
         flags[0]=flags[0] with{Owner=-1};flags[3]=flags[3] with{Owner=0};
         Assert(!Strongholds.Open(flags,true)&&Strongholds.Open(flags,false),"A opens HQ and neutral D restores core");
+        var scout=new Combat(scene,true);
+        var probe=new Player(scene);
+        scout.RestartRound(probe,true);
+        void Action(int key)=>scout.Advance(probe,new GameInput(Actions:new[]{key}),.025);
+        Action('M');
+        var startView=scout.Snapshot().Field;
+        Action(KeyActions.PreviousWeapon);Action(KeyActions.PreviousWeapon);
+        var zoomed=scout.Snapshot().Field;
+        Assert(startView.View.Level==0&&zoomed.View.Level==2&&(startView.Cursor-zoomed.Cursor).Length<.1,"CAD cursor zoom");
+        Action('P');Action(8);Action('C');
+        var signal=scout.Snapshot().Field;
+        Assert(!signal.Open&&signal.View.Level==0&&signal.Signal==RadioCall.Mark&&signal.Ping==zoomed.Cursor&&
+            !signal.Rally.HasValue&&signal.Budget==startView.Budget,"CAD signal without purchase or order");
         Keys('C','R','1','B');
         var unit=g.Snapshot().Field.Squad.First();
         Assert(unit.Manual&&unit.Hold,"Personal guard");

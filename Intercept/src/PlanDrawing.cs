@@ -24,6 +24,7 @@ public sealed partial class PlanDrawing
             ?? throw new InvalidOperationException($"В DLL отсутствует план карты «{arena.Name(UiLanguage.Russian)}».");
         using var json = JsonDocument.Parse(stream);
         var root = json.RootElement;
+        Terrain=new TacticalTerrain(root,arena.Snow);
         var min = V.Read(root.GetProperty("bounds")[0]);
         var max = V.Read(root.GetProperty("bounds")[1]);
         centerX = (min.X + max.X) / 2;
@@ -142,7 +143,6 @@ public sealed partial class PlanDrawing
         else
         {
             Recon.Shade(output,game.Sight,Map,25);
-            if(game.Field.Ping is {} ping)Square(output,Map(ping),9,0xFF774C);
             foreach(var cell in game.Grid)
                 Square(output,Map(cell.Point),5,cell.Owner==(game.PlayerTeam==Team.CT?-1:1)||cell.Owner!=0&&game.Seen(cell.Point)?Banner.Owner(cell.Owner):0xFFDA76);
             foreach(var sector in game.Sectors)
@@ -173,7 +173,7 @@ public sealed partial class PlanDrawing
         if(!game.Bomb.Enabled)
         {
             foreach(var crate in game.Front.Crates??Array.Empty<CacheBox>())
-                if(crate.East==game.Economy.Home.East)MapIcons.Stock(output,Map(crate.Ground),crate,game.Time,5.3);
+                if(crate.East==game.Economy.Home.East)MapIcons.Stock(output,MapIcons.StockPosition(output,crate.Ground,crate.Health,game.Sectors,Map,true),crate,game.Time,5.3);
             void Icon(BaseView b,bool ours)
             {
                 if(b.Unit==0||!ours&&!game.Seen(b.Position))return;
@@ -186,6 +186,7 @@ public sealed partial class PlanDrawing
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
         }
+        if(!game.Bomb.Enabled&&game.Field.Ping is {} pin)Waypoint.Draw(output,Map(pin),game,6);
         V forward=new(Math.Sin(game.PlayerYaw),Math.Cos(game.PlayerYaw),0);
         V right=new(forward.Y,-forward.X,0);
         if(game.Drive.Active)

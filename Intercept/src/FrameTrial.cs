@@ -24,6 +24,21 @@ internal static class FrameTrial
         game.Advance(player,new GameInput(Actions:new int[]{'F'}),Step);
         if(!game.Driving)throw new InvalidOperationException("Failed to board the Glint for benchmark");
     }
+    // Cycle navigation on the real command map, with the simulation still running.
+    // The animation deliberately uses the same keys as each host's input queue.
+    internal static GameInput MapControls(int frame,bool open)
+    {
+        static GameInput Key(int key)=>new(Actions:new[]{key});
+        if(!open)return Key('M');
+        int phase=frame%150;
+        return phase switch
+        {
+            1=>Key(8), 3=>Key('F'), 8 or 25=>Key(KeyActions.PreviousWeapon),
+            44=>Key('P'), 55 or 73 or 112=>Key(KeyActions.NextWeapon),
+            89=>Key('R'),132=>Key('M'),
+            _=>new GameInput(Strafe:phase<85?1:-1,Forward:phase<48||phase>114?1:-1)
+        };
+    }
     internal static readonly CameraPose PrismCamera=new(new V(850,-363,48),0,-.076);
     internal static CombatSnapshot Prisms(CombatSnapshot state,int step)
     {

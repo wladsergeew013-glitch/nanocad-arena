@@ -600,6 +600,9 @@ public sealed partial class Scene
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
                 GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
+                if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
+                    !combat.Hidden&&!combat.Calls.Open&&!combat.Bomb.Enabled&&combat.Field.Ping is {} destination)
+                    Waypoint.InWorld(polygons,labels,combat,destination,eye,forward,right,up,focal);
                 if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);

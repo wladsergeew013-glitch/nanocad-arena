@@ -69,15 +69,12 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
+        if(!MapOpen)mapView=default;
+        miniHeld=mapPanning=false;
         bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
-        pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
-    }
-    private void MovePointer(GameInput input,double dt)
-    {
-        double scale=input.PointerScale>0?input.PointerScale:1;
-        pointer=new(Math.Clamp(pointer.X+input.Dx*scale+input.Strafe*dt*450,-775,775),
-            Math.Clamp(pointer.Y-input.Dy*scale+input.Forward*dt*450,-420,420),0);
-        if(!fundOpen&&!treeOpen&&!garageOpen&&CommandScreen.OnMap(pointer))cursor=CommandScreen.WorldPoint(pointer);
+        pointer=mapView.Plot(cursor);
+        if(!TacticalView.Contains(pointer))pointer=TacticalView.Mid;
+        awaitDeployment=false;
     }
     private void MapClick()
     {
@@ -118,14 +115,25 @@ public sealed partial class Combat
         {
             if(!Dead)
             {
+                bool OverRide(BaseView vehicle)
+                {
+                    var icon=mapView.Vehicle(vehicle,sectors);
+                    return TacticalView.Contains(icon)&&(pointer-icon).Length<=18;
+                }
                 foreach(var chassis in home.Vehicles)
-                    if(chassis!=home&&chassis.Unit>0&&(pointer-CommandScreen.VehiclePoint(chassis.View(Side<0,Time),sectors)).Length<=18)
+                    if(chassis!=home&&chassis.Unit>0&&OverRide(chassis.View(Side<0,Time)))
                     {RequestVehicle(chassis.Unit+6);Command('V');return;}
                 if((cursor-Strongholds.Bay(Side<0)).Length<110||
-                    home.Unit!=0&&(pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
+                    home.Unit!=0&&OverRide(home.View(Side<0,Time)))
                 {Command('V');return;}
-                foreach(var c in grid)if((cursor-c.Point).Length<90){Command('G');return;}
-                Command('2');return;
+                if(PickAtPointer())return;
+                foreach(var c in grid)if((cursor-c.Point).Length<Math.Max(90,13/mapView.Scale))
+                {
+                    buildMode=3;cursor=c.Point;pointer=mapView.Plot(c.Point);
+                    Show("Генератор    /    ЛКМ или Enter для подтверждения","Generator    /    LMB or Enter to confirm");
+                    return;
+                }
+                Show("ПКМ   Отправить свободных бойцов","RMB   Send free units");return;
             }
             deployIndex=5;
             if((Strongholds.Position(Side<0)-cursor).Length<162)deployIndex=0;
@@ -143,12 +151,21 @@ public sealed partial class Combat
             if(choice>=0&&choice<=5&&(Side>0||choice is 0 or 5))deployIndex=choice;
         }
         else if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314)Command('N');
-        else if(pointer.X>=80&&pointer.X<=750)
+        else
         {
-            int row=(int)Math.Floor((225-pointer.Y)/64);
-            if(row>=0&&row<=6)Command('3'+row);
-            else if(pointer.Y<=-288)Command(pointer.X<395?'V':'X');
-            else if(pointer.Y<=-230)Command('0');
+            int hit=CommandScreen.PanelHit(pointer,Side<0);
+            if(hit>CommandScreen.Equipment)
+            {
+                garageOpen=true;
+                ViewVehicle(hit-CommandScreen.Equipment);
+            }
+            else if(hit>=CommandScreen.Region)
+            {
+                V flag=sectors[hit-CommandScreen.Region].Center;
+                mapView=new TacticalView(Math.Max(2,mapView.Level),0,0).CenterAt(flag);
+                cursor=flag;
+            }
+            else if(hit!=0)Command(hit);
         }
     }
     private bool Threat(V p,bool east,double radius)

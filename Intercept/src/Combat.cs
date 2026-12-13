@@ -166,7 +166,7 @@ public sealed partial class Combat
     }
     internal void SetSensitivity(int value)=>MouseSensitivity=Math.Clamp(value,1,MaximumSensitivity);
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){bench=0;fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -376,7 +376,7 @@ public sealed partial class Combat
         extendOrder=input.Walk;modifyGroup=input.Duck;
         if(!input.Fire)latchFire=false;
         if(callsOpen)SupportPointer(input);
-        else if(MapOpen&&!Demolition)MovePointer(input,dt);
+        else if(MapOpen&&!Demolition)NavigateMap(input,dt);
         else if(Menu is >=0 and <6)
         {
             double scale=Math.Max(.01,input.PointerScale);

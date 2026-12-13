@@ -16,11 +16,11 @@ internal static partial class CommandScreen
     {
         if(h.PilotId<=0||course is not {Length:>0}||g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
         int tone=state switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
-        var a=VehiclePoint(h,g.Sectors);
+        var a=g.Field.View.Vehicle(h,g.Sectors);
         double tick=(g.Time*29)%44;
         foreach(var point in course)
         {
-            var b=MapPoint(point);
+            var b=g.Field.View.Plot(point);
             V d=b-a,u=d.Unit,v=new(-u.Y,u.X,0);
             if(d.Length>.2)
             {
@@ -45,6 +45,7 @@ internal static partial class CommandScreen
     private static void DrawSquad(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         var field=g.Field;
+        var marks=new List<ScreenPolygon>();var names=new List<ScreenLabel>();
         BaseView ByPilot(int id)
         {
             var primary=g.Economy.Home;
@@ -130,14 +131,14 @@ internal static partial class CommandScreen
             string where=unit.OnWatch?L("Окно","Bay"):route.Length>0?Goal(route[0]):Place(unit.Target);
             Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;
-            V badge=unit.Pilot?VehiclePoint(ride,g.Sectors):MapPoint(unit.Eye);
+            V badge=unit.Pilot?field.View.Vehicle(ride,g.Sectors):field.View.Plot(unit.Eye);
             if(field.Chosen(unit.Id))
             {
-                var point=MapPoint(route.Length>0?route[0].Point:unit.Target);
-                if(!unit.Pilot)Dash(shapes,badge,point,cold);
-                if(lead.Id!=unit.Id||route.Length==0)Bracket(shapes,point,8,cold);
+                var point=field.View.Plot(route.Length>0?route[0].Point:unit.Target);
+                if(!unit.Pilot)Dash(marks,badge,point,cold);
+                if(lead.Id!=unit.Id||route.Length==0)Bracket(marks,point,8,cold);
             }
-            T(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),n.ToString(),14);
+            names.Add(new(new V(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),90),n.ToString(),14,ink));
         }
         if(chosen.Length>0&&lead.Route.Length>0)
         {
@@ -146,24 +147,25 @@ internal static partial class CommandScreen
             V previous=default;
             for(int i=0;i<lead.Route.Length;i++)
             {
-                var step=lead.Route[i];var target=MapPoint(step.Point);
+                var step=lead.Route[i];var target=field.View.Plot(step.Point);
                 bool moving=i+1==field.Moving,over=TaskAt(pointer)==i;
                 int tone=moving?cold:step.Hold?blue:gold;
-                if(i!=0)Dash(shapes,previous,target,tone);
+                if(i!=0)Dash(marks,previous,target,tone);
                 previous=target;
                 double x=-630+i*122;
                 Box(x,-290,114,37,moving?0x215263:over?0x315977:raised);
                 if(over)Box(x,-290,114,3,cold); Box(x,-290,4,37,tone);
                 T(x+11,-278,(i+1).ToString(),16,tone);T(x+36,-278,Goal(step),16);
-                Bracket(shapes,target,13,tone);
+                Bracket(marks,target,13,tone);
+                if(!OnMap(target))continue;
                 double l=Math.Clamp(target.X+11,-730,-25),b=Math.Clamp(target.Y+11,-243,181);
-                Box(l,b,19,19,tone);T(l+5,b+4,(i+1).ToString(),13,bg);
+                PortHud.Box(marks,l,b,19,19,tone);names.Add(new(new V(l+5,b+4,90),(i+1).ToString(),13,bg));
             }
         }
         else T(-742,-277,L("Укажите флаг, окно или узел E. ПКМ отдаёт приказ.","Choose a flag, bay or E node. RMB assigns the task."),17,gold);
         if(field.Moving>0)
         {
-            if(OnMap(pointer))Bracket(shapes,pointer,18,cold);
+            if(OnMap(pointer))Bracket(marks,pointer,18,cold);
             T(-742,-308,L("Перетащите на другую задачу или укажите новую цель на карте",
                 "Drop on another task to reorder or on the map to retarget"),16,cold);
             T(-742,-334,L("ПКМ   Отменить перенос","RMB   Cancel drag"),16,soft);
@@ -195,6 +197,8 @@ internal static partial class CommandScreen
                 T(x+140,-176,count.ToString(),17,tone);
             }
         }
+        MapCrop.Apply(marks,0,names,0);
+        shapes.AddRange(marks);labels.AddRange(names);
         int groupHover=GroupAt(pointer);
         T(90,-334,groupHover>=0?
             L("ЛКМ  Выбрать     +  Записать состав     ПКМ  Очистить",

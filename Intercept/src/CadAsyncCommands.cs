@@ -257,8 +257,8 @@ internal sealed class Walk:IDisposable
         if((changes & ~24)!=0)return;
         doc.SendStringToExecute(changes==0?"_.QUIT\n":"_.QSAVE\n_.QUIT\n",true,false,false);
     }
-    private readonly bool driveTrial,fallTrial;
-    private int trialStep,drivenSteps;
+    private readonly bool driveTrial,fallTrial,mapTrial;
+    private int trialStep,drivenSteps,mapSteps,zoomSteps;
     private double lastSubmission;
     private readonly List<double> submissionIntervals=new();
     internal Walk(Document document,Scene scene,CombatPreferences? preferences,bool interactive,bool posted,bool benchmark)
@@ -271,6 +271,9 @@ internal sealed class Walk:IDisposable
             fallTrial=!driveTrial&&Environment.GetEnvironmentVariable("INTERCEPT_BENCH_FALL")=="1";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DRIVE",null);
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_FALL",null);
+            mapTrial=!driveTrial&&!fallTrial&&!prismTrial&&!scene.Arena.Demolition&&
+                Environment.GetEnvironmentVariable("INTERCEPT_BENCH_TACTICS")=="1";
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_TACTICS",null);
             scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
         }
@@ -389,10 +392,12 @@ internal sealed class Walk:IDisposable
             CameraPose? pose=null;
             if(benchmark)
             {
-                var sample=driveTrial?FrameTrial.Controls(trialStep):default;
+                var sample=mapTrial?FrameTrial.MapControls(trialStep,combat!.MapOpen):
+                    driveTrial?FrameTrial.Controls(trialStep):default;
                 if(combat!.Advance(player!,sample,FrameTrial.Step))camera.Reset();
                 trialStep++;
                 if(combat.Driving)drivenSteps++;
+                if(mapTrial&&combat.MapOpen){mapSteps++;if(combat.MapScaleLevel>0)zoomSteps++;}
                 gameTime=combat.Time;
                 pose=camera.Follow(combat.ViewPose(player!),FrameTrial.Step);
             }
@@ -474,7 +479,7 @@ internal sealed class Walk:IDisposable
             if(benchmark&&submissionIntervals.Count>=FrameTrial.Samples)
             {
                 double rate=1000/Mean(submissionIntervals);
-                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),profile=prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
+                var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),mapSteps,zoomSteps,profile=mapTrial?"tactics":prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};

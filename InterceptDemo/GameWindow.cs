@@ -265,8 +265,10 @@ internal sealed partial class GameWindow : Form
             PointerScale = Math.Max(1600d/Math.Max(1,ClientSize.Width),900d/Math.Max(1,ClientSize.Height)) };
         fireTap = jumpTap = aimTap = false;
         if(driveTiming)input=FrameTrial.Controls(framesMs.Count-1);
+        if(mapTiming)input=FrameTrial.MapControls(framesMs.Count-1,game.MapOpen);
         if (game.Advance(player, input, dt)) camera.Reset();
         if(timing&&game.Driving)drivenSteps++;
+        if(mapTiming&&game.MapOpen){mapSteps++;if(game.MapScaleLevel>0)zoomSteps++;}
         var pose = camera.Follow(game.ViewPose(player), dt);
         var state=game.ViewState();
         Listen(state);

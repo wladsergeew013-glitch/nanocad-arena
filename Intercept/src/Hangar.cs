@@ -2,7 +2,7 @@ namespace CadDustLab;
 internal static class Hangar
 {
     // Geometry is shared by hit tests and pointer hover, in 1600x900 canvas units.
-    private static int Model(int i,bool east)=>i switch{0=>1,1=>east?2:4,2=>east?4:2,_=>3};
+    internal static int Model(int i,bool east)=>i switch{0=>1,1=>east?2:4,2=>east?4:2,_=>3};
     private static int Shortcut(int model)=>model==4?6:6+model;
     internal static int Action(V p,bool east=false)
     {

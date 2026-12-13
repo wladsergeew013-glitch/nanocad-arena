@@ -2,7 +2,9 @@ namespace CadDustLab;
 
 public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool Tree)
 {
+    public TacticalView View {get;init;}=default;
     public V? Ping {get;init;}=default;
+    public RadioCall Signal {get;init;}=default;
     public int Build {get;init;}=default;
     public int[] Groups {get;init;}=Array.Empty<int>();
     public int Moving {get;init;}=default;
@@ -31,9 +33,10 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
+        mapView=default;mapPanning=miniHeld=false;
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
@@ -47,6 +50,7 @@ public sealed partial class Combat
     }
     private void Command(int key)
     {
+        if(MapNavigation(key))return;
         if(fundOpen){FundKey(key,extendOrder);return;}
         if(key=='Y')
         {
@@ -135,6 +139,8 @@ public sealed partial class Combat
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }
         MapOpen=false;Cue(Sound.Order);
+        if(rally!=null)SendSignal(RadioCall.Move);
+        else pingUntil=0;
         if(rally!=null)Show("Отряд идёт к метке","Squad moving to waypoint");
         else Show("Отряд действует самостоятельно","Squad on autonomous orders");
     }

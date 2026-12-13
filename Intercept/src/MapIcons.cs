@@ -22,6 +22,27 @@ internal static class MapIcons
             R(-.94,-1,1.88,.27,color);
         }
     }
+    // A resupply box may be placed on the flag itself. Keep both symbols
+    // readable. The leader ends on the true ground location at all scales.
+    internal static V StockPosition(List<ScreenPolygon> list,V ground,bool medical,
+        Sector[] sectors,Func<V,V> plot,bool small)
+    {
+        V anchor=plot(ground);
+        if(!small&&!TacticalView.Contains(anchor))return anchor;
+        double radius=small?19:31;
+        foreach(var site in sectors)
+        {
+            V center=plot(site.Center),d=anchor-center;
+            if(Math.Abs(d.X)>=radius||Math.Abs(d.Y)>=radius)continue;
+            double sign=medical?-1:1;
+            var point=new V(center.X+sign*radius,anchor.Y,0);
+            if(!small&&(point.X<TacticalView.Left+13||point.X>TacticalView.Right-13))
+                point=new V(center.X-sign*radius,anchor.Y,0);
+            DraftGeometry.AddLine(list,anchor,point,0x8097A9,1.3);
+            return point;
+        }
+        return anchor;
+    }
     internal static void Stock(List<ScreenPolygon> list,V p,CacheBox box,double time,double size)
     {
         int c=box.Health?0xFF7667:Gold;

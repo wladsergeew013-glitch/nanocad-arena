@@ -7,11 +7,18 @@ public readonly record struct Recon(V Center,double Radius)
         return a*a+b*b<=Radius*Radius;
     }
     // Merge horizontal intervals of allied sight. Draw only the gaps, not a grid per pixel.
-    internal static void Shade(List<ScreenPolygon> shapes,Recon[] sight,Func<V,V> project,int rows)
+    internal static void Shade(List<ScreenPolygon> shapes,Recon[] sight,Func<V,V> project,int rows,TacticalView? view=null)
     {
         var spans=new (double l,double r)[sight.Length];
         double step=3264d/rows;
-        for(int i=0;i<rows;i++)
+        int first=0,last=rows;
+        if(view is {} window)
+        {
+            double half=TacticalView.Height/(2*window.Zoom);
+            first=Math.Max(0,(int)((window.Center.Y-half+960)/step)-1);
+            last=Math.Min(rows,(int)((window.Center.Y+half+960)/step)+2);
+        }
+        for(int i=first;i<last;i++)
         {
             double y=-960+i*step;
             int n=0;
@@ -27,6 +34,7 @@ public readonly record struct Recon(V Center,double Radius)
             {
                 if(left>=right)return;
                 V a=project(new(left,y,0)),b=project(new(right,y+step,0));
+                if(view!=null&&(a.X>TacticalView.Right||b.X<TacticalView.Left))return;
                 PortHud.Box(shapes,a.X,a.Y,b.X-a.X,b.Y-a.Y+.4,0x0F1D2B);
             }
             double x=-1728;

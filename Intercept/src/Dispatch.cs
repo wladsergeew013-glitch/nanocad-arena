@@ -29,7 +29,12 @@ public sealed partial class Combat
 
     private double pingUntil;
     private V pingPoint;
-    private void Ping(){pingUntil=Time+7;pingPoint=cursor;Cue(Sound.Order);}
+    private RadioCall signal;
+    private void SendSignal(RadioCall kind)
+    {
+        signal=kind;pingPoint=cursor;pingUntil=Time+(kind==RadioCall.Mark?7:4);
+    }
+    private void Ping(){SendSignal(RadioCall.Mark);Cue(Sound.Order);}
     private static int Bit(Bot b)=>1<<b.Id;
     private bool Picked(Bot b)=>(selectedMask&Bit(b))!=0;
     private void SelectGroup(int mask)
@@ -41,12 +46,13 @@ public sealed partial class Combat
     }
     private void ClearGroup(){dragTask=null;dragOrigin=null;selection=selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
-    private V Badge(Bot b)=>RideOf(b) is {} vehicle?CommandScreen.VehiclePoint(vehicle.View(Side<0,Time),sectors):CommandScreen.MapPoint(b.Eye);
+    private V Badge(Bot b)=>RideOf(b) is {} vehicle?mapView.Vehicle(vehicle.View(Side<0,Time),sectors):mapView.Plot(b.Eye);
     private void MapButtons(GameInput input)
     {
         bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
         if(!canSelect)dragOrigin=null;
         if(!MapOpen)return;
+        if(NavigationClick(input))return;
         if(fundOpen)
         {
             if(input.Fire&&!mouseHeld)
@@ -68,7 +74,7 @@ public sealed partial class Combat
         if(!canSelect)return;
         if(!direct&&Dead&&Side>0&&input.Aim&&CommandScreen.OnMap(pointer))
         {dragOrigin=null;dropPin=null;deployIndex=5;return;}
-        if(direct&&input.Aim&&CommandScreen.OnMap(pointer)){dragOrigin=null;DispatchKey('E');return;}
+        if((direct||!Dead)&&input.Aim&&CommandScreen.OnMap(pointer)){dragOrigin=null;GiveOrder('E');return;}
         if(input.Fire||dragOrigin is not {} start)return;
         dragOrigin=null;
         if((start-pointer).Length<7)
@@ -81,7 +87,7 @@ public sealed partial class Combat
         {
             if(!b.Alive&&!b.Pilot)continue;
             var point=Badge(b);
-            if(point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
+            if(TacticalView.Contains(point)&&point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
                 point.Y>=Math.Min(start.Y,pointer.Y)&&point.Y<=Math.Max(start.Y,pointer.Y))mask|=Bit(b);
         }
         // An empty box should never turn the next order into a squad-wide order.
@@ -110,13 +116,27 @@ public sealed partial class Combat
         }
         if(key is 'B' or 'E' or 'X')GiveOrder(key);
     }
+    private bool PickAtPointer()
+    {
+        // Vehicle clicks on the main screen still go to the factory.
+        Bot? nearest=null;
+        double distance=double.MaxValue;
+        foreach(var b in Squad())
+        {
+            if(b.Pilot?!direct:!b.Alive)continue;
+            var mark=Badge(b);
+            double separation=(mark-pointer).Length;
+            if(!TacticalView.Contains(mark)||separation>(b.Pilot?18:12)||separation>=distance)continue;
+            nearest=b;distance=separation;
+        }
+        if(nearest==null)return false;
+        direct=true;Pick(nearest);return true;
+    }
     private void DispatchClick()
     {
         if(CommandScreen.OnMap(pointer))
         {
-            var unit=Squad().Where(b=>b.Alive||b.Pilot).OrderBy(b=>(Badge(b)-pointer).Length).FirstOrDefault();
-            if(unit!=null&&(Badge(unit)-pointer).Length<=(unit.Pilot?18:12))Pick(unit);
-            else DispatchKey('E');
+            if(!PickAtPointer())Show("ПКМ   Приказ    /    B   Оборона","RMB   Order    /    B   Defend");
         }
         else if(CommandScreen.RowAt(pointer) is >=0 and var row)DispatchKey('0'+row);
         else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=-202&&pointer.Y>=-275)
@@ -192,7 +212,8 @@ public sealed partial class Combat
             if(!clear&&selectedMask!=0)b.Tasks.Add(Destination(cursor,hold,n++,group.Length,b.Pilot) with{Batch=batch});
             if(!busy)BeginTask(b);
         }
-        if(!clear){pingPoint=cursor;pingUntil=Time+4;}
+        if(!clear)SendSignal(hold?RadioCall.Guard:RadioCall.Move);
+        else if(signal!=RadioCall.Mark)pingUntil=0;
         JournalEvent($"Приказ   /   {(clear?"Снять":hold?"Оборона":"Атака")}   {string.Join(" ",group.Select(b=>"#"+b.Id))}"+(append?"   /   в очередь":""));
         Cue(Sound.Order);
         if(append)Show("Задача добавлена    /    "+group.Max(b=>b.Tasks.Count)+" из 5","Added task    /    "+group.Max(b=>b.Tasks.Count)+" of 5");

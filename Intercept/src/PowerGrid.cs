@@ -20,11 +20,11 @@ public sealed partial class Combat
             grid[i]=new(pos,0,0);grid[5-i]=new(new V(1728-pos.X,1344-pos.Y,64.03),0,0);
         }
     }
-    private double Generation(int side)
+    private double Generation(int side)=>PowerRate(grid,side,(side==Side?home:rival).Mask);
+    internal static double PowerRate(EnergyNode[] grid,int side,int mask)
     {
         double rate=0;
         foreach(var cell in grid)if(cell.Owner==side)rate+=cell.Tier*2.5;
-        var mask=(side==Side?home:rival).Mask;
         return rate*(Tech.Has(mask,12)?1.25:1)+(Tech.Has(mask,14)?3:0);
     }
     private void BuildAtMark()

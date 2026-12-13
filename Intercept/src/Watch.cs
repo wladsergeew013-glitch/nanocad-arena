@@ -5,9 +5,9 @@ public sealed partial class Combat
     // One observation position per real bay of the White Quarter mesh.
     // The pair of long walls face -Y and +Y. Never infer openings from wall colour.
     internal readonly record struct WindowSeat(int Id,V Eye,double Yaw);
-    private WindowSeat Window(int id)
+    private WindowSeat Window(int id)=>SeatAt(scene.Rooms[id/4],id);
+    internal static WindowSeat SeatAt(Winter.Room room,int id)
     {
-        var room=scene.Rooms[id/4];
         bool north=(id&2)!=0;
         return new(id,new V(room.X+((id&1)==0?124:324),north?room.Top-67:room.Y+67,64.03),north?0:Math.PI);
     }
