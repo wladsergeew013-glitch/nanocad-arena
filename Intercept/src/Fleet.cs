@@ -17,7 +17,7 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
@@ -145,11 +145,6 @@ internal static partial class WorldArt
                 }
                 Slab(0,0,-7,46,26,14,dark,.81);
                 Slab(0,0,7,36,22,4,bone,.86);
-                m.Round(P(-6,0,11),P(-7,0,25),x,28,23,steel,.73,near);
-                m.Round(P(10,0,18),P(66,0,19),y,5,5,carbon,.65);
-                m.Round(P(56,0,19),P(62,0,19),y,4.5,4.5,amber);
-                Slab(-12,0,25,11,10,5,carbon,.71);
-                Slab(-6,0,29,6,7,2,lamp);
                 Slab(30,0,8,6,18,3,amber);
             }
             else
@@ -283,7 +278,10 @@ internal static partial class WorldArt
                 Hull(21,27,13,12,bone,.7);
             }
         }
-        if(module!=0||type!=3)FitVisual(m,module,type,machine,type==4?v+Z*11:machine&&type==1?v-x*10:v,x,y);
+        var mount=new Mount(type,machine,module,course,yaw??course,elevation);
+        FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
+        if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)
+            Extras(m,v,type,machine,course,mount,equipment,poses,near);
         return m.Sorted();
     }
 }

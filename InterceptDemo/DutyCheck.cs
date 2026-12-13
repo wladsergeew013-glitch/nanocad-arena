@@ -22,9 +22,9 @@ public sealed partial class Combat
             foreach(var unit in team)unit.Eye=Strongholds.Approach(!east);
             next.Health=0;next.DeadAt=Time-10;
             next.Priority=Sector.Location(1);
-            Check(!NeedsCrewAtHome(next),"reserved soldier keeps order");
+            Check(!NeedsCrewAtHome(next,home),"reserved soldier keeps order");
             next.Priority=null;
-            Check(NeedsCrewAtHome(next),"empty garage can receive relief");
+            Check(NeedsCrewAtHome(next,home),"empty garage can receive relief");
             ReturnToDuty(next);
             Check(next.Alive&&home.Driver==null&&home.Pickup==next&&Across(next.Eye,next.Home)<66,"normal home deployment");
             var parked=home.Position;

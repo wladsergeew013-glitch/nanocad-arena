@@ -26,7 +26,7 @@ internal static class OperationChecks
         Check(State().Field.Garage,"open from parked icon");
         Keys('M');
         Check(State().Field.Open&&!State().Field.Garage,"back to map");
-        Keys('T','M');
+        Keys('T','V','P','M','M');
         Wait(530);
         var state=State();
         Check(!state.Automatic&&!state.Field.Open&&state.Economy.Home.Generator==0&&state.Pilot.XP>0,"manual budget, passive XP");
@@ -81,17 +81,18 @@ internal static class OperationChecks
             Check(order.Field.Garage&&order.ProductionGoal==2,"heavy order "+order.Notice);
             if(east)save?.Invoke("walker-order",Current());
             Keys('C');
-            bool parked=false;
+            bool activeCrew=false;
             for(int i=0;i<4000;i++)
             {
                 Keys();
                 if(i%8!=0)continue;
                 var b=State().Economy.Home;
-                if(b.Unit==1&&b.PilotId==0&&(b.Position-Strongholds.Bay(east)).Length<=90)parked=true;
+                if(b.Unit==1&&b.PilotId>0&&b.Travel>40)activeCrew=true;
                 if(b.Unit==2)break;
             }
             var h=State().Economy.Home;
-            Check(parked&&h.Unit==2&&State().ProductionGoal==0,$"automatic production east={east} parked={parked} {h} {State().Notice}");
+            Check(activeCrew&&h.Unit==2&&State().ProductionGoal==0,$"automatic production east={east} active={activeCrew} {h} {State().Notice}");
+            Check(!State().OtherVehicles.Any(v=>v.Unit==2&&v.East==east),"no duplicate chassis");
             Console.WriteLine($"Factory east={east}: heavy online at {g.Time:F1}s.");
         }
         // Order through the same command screen used by the desktop and CAD clients.

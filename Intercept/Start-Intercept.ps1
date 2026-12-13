@@ -8,6 +8,13 @@ param(
     [string]$Plugin=(Join-Path $PSScriptRoot 'Intercept.dll')
 )
 $ErrorActionPreference='Stop'
+function Assert-StandaloneBenchmark {
+    # The launcher may forward -g before the PID of a second instance is known.
+    if($Mode -eq 'Benchmark' -and [Diagnostics.Process]::GetProcessesByName('nCad').Length -gt 0){
+        throw 'Benchmark skipped. Another nanoCAD session is open. No commands were sent.'
+    }
+}
+Assert-StandaloneBenchmark
 if($Drive -and $Falls){throw 'Choose either -Drive or -Falls.'}
 $exe=Join-Path $InstallDir 'nCad.exe'
 $template=Join-Path $InstallDir 'UserDataCache\Templates\Default.dwt'
@@ -60,6 +67,7 @@ if($Falls -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BEN
 if($Drive -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_DRIVE']='1'}
 $autoClose=$Mode -eq 'Benchmark' -and !$KeepOpen
 if($autoClose){$start.EnvironmentVariables['INTERCEPT_BENCH_DWG']=$dwg}
+Assert-StandaloneBenchmark
 $process=[System.Diagnostics.Process]::Start($start)
 $logDir=Join-Path $env:LOCALAPPDATA 'Intercept\logs'
 $receipt=Join-Path $logDir "load-$($process.Id).txt"
@@ -81,6 +89,13 @@ do {
                     & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command {
                         param([int]$TestId,[string]$Scratch)
                         $ErrorActionPreference='Stop'
+function Assert-StandaloneBenchmark {
+    # The launcher may forward -g before the PID of a second instance is known.
+    if($Mode -eq 'Benchmark' -and [Diagnostics.Process]::GetProcessesByName('nCad').Length -gt 0){
+        throw 'Benchmark skipped. Another nanoCAD session is open. No commands were sent.'
+    }
+}
+Assert-StandaloneBenchmark
                         $instances=@(Get-Process nCad -ErrorAction SilentlyContinue)
                         if($instances.Count -ne 1 -or $instances[0].Id -ne $TestId){return}
                         $name=[IO.Path]::GetFileNameWithoutExtension($Scratch)

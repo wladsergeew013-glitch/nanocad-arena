@@ -191,7 +191,7 @@ internal sealed class Painter:DrawableOverrule
     }
 }
 internal sealed record RenderRequest(Scene World,int Generation,double Time,CameraPose? Camera,long Stamp,CombatSnapshot? Combat=null);
-internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,int Polygons,double BuildMs);
+internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,Frame View,int Polygons,double BuildMs);
 
 internal sealed class Walk:IDisposable
 {
@@ -210,6 +210,13 @@ internal sealed class Walk:IDisposable
     private MessagePulse? pulse;
     private Player? player;
     private ModelMenu? setup;
+    private Frame? displayed;
+    private Task<string>? pendingShot;
+    private void Shot()
+    {
+        if(displayed is not {} view||pendingShot!=null||benchmark)return;
+        pendingShot=Task.Run(()=>GameShot.TrySave(()=>GameShot.DrawModel(view)));
+    }
     private bool showFps=true;
     private bool menuLatch;
     private Combat? combat;
@@ -273,7 +280,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences){Diagnostics=diagnostics};if(!benchmark){combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -284,7 +291,7 @@ internal sealed class Walk:IDisposable
         using(diagnostics.Measure("scene_projection",false))frame=request.World.Render(request.Time,request.Camera,request.Combat);
         VectorBatch batch;using(diagnostics.Measure("vector_pack",false))batch=VectorBatch.Build(frame);
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
-        return new(request,batch,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
+        return new(request,batch,frame,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
     }
     internal void Room(){if(benchmark)return;if(scene.Arena.Demolition){doc.Editor.WriteMessage("\nICLAN доступна в режиме завоевания (ICPLAY).\n");return;}if(input?.Captured!=true){combat?.SelectRoom();refreshRequested=true;}}
     internal void Start()
@@ -333,8 +340,10 @@ internal sealed class Walk:IDisposable
     private void ApplySetup(MatchPlan draft)
     {
         var next=draft.Create();
-        if(combat!=null){combat.Played-=audio.Play;combat.Stepped-=audio.Enqueue;combat.EndRecording();combat.Disconnect();}
+        if(combat!=null){combat.MixChanged-=audio.UpdateLevels;combat.Played-=audio.Play;combat.Stepped-=audio.Enqueue;combat.EndRecording();combat.Disconnect();}
         scene=next.Scene;player=next.Player;combat=next.Game;showFps=draft.Fps;
+        if(combat.Levels!=audio.Levels)audio.UpdateLevels(combat.Levels);
+        combat.MixChanged+=audio.UpdateLevels;
         combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.RecordMatches("nanoCAD 26");
         gameTime=fps=0;fpsAt=activeWallSeconds;fpsStart=activeFrames;lastSubmission=0;
         last=clock.Elapsed.TotalSeconds;
@@ -358,6 +367,11 @@ internal sealed class Walk:IDisposable
         try
         {
             using(diagnostics.Measure("document_check"))if(Acad.DocumentManager.MdiActiveDocument!=doc){Dispose();return;}
+            if(pendingShot is {IsCompletedSuccessfully:true} finishedShot)
+            {
+                pendingShot=null;
+                doc.Editor.WriteMessage("\n"+finishedShot.Result+"\n");
+            }
             double now=clock.Elapsed.TotalSeconds,elapsed=now-last,dt=Compat.Clamp(elapsed,0,.08);last=now;
 #if NANOCAD26
             bool busy=!Acad.IsQuiescent;
@@ -386,6 +400,10 @@ internal sealed class Walk:IDisposable
             {
                 GameInput keys;
                 using(diagnostics.Measure("input_poll"))keys=input.Read();active=input.Captured;changed=lastCaptured!=active;
+                if(active&&keys.Actions!=null&&keys.Actions.Any(key=>key is 0x2C or 0x7B))
+                {
+                    Shot();keys=keys with{Actions=keys.Actions.Where(key=>key is not (0x2C or 0x7B)).ToArray()};
+                }
                 if(changed){generation++;camera.Reset();lastCaptured=active;player.StopMotion();if(active)ResetGameView();SetGameCursor(active);}
                 if(changed){lastSubmission=0;if(!active)saveAfterTick=true;}
                 if(setup!=null)
@@ -396,7 +414,7 @@ internal sealed class Walk:IDisposable
                     {
                         if(setup.Dirty)
                         {
-                            painter.Replace(VectorBatch.Build(setup.Draw(active)));
+                            displayed=setup.Draw(active);painter.Replace(VectorBatch.Build(displayed));
                             Present();
                         }
                         if(now-lastReport>=2){ReportInput(false);lastReport=now;}
@@ -430,7 +448,7 @@ internal sealed class Walk:IDisposable
             var ready=worker?.Take();bool presented=false;
             if(ready is not null&&ready.Request.Generation==generation)
             {
-                long stamp=Stopwatch.GetTimestamp();painter.Replace(ready.Batch);
+                long stamp=Stopwatch.GetTimestamp();painter.Replace(ready.Batch);displayed=ready.View;
                 Present();
                 if(active)
                 {

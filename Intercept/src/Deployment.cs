@@ -63,7 +63,7 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
-        MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
+        bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=CommandScreen.MapPoint(cursor);awaitDeployment=false;
     }
     private void MovePointer(GameInput input,double dt)
@@ -90,8 +90,16 @@ public sealed partial class Combat
         if(direct){DispatchClick();return;}
         if(garageOpen)
         {
+            if(bench>0)
+            {
+                int hit=WorkshopScreen.Hit(pointer,bench,fixture);
+                if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;}
+                else if(hit!=0)WorkshopKey(hit);
+                return;
+            }
             int action=Hangar.Action(pointer,Side<0);
-            if(action!=0)Command(action);
+            if(action is >= '6' and <= '9')ViewVehicle(action=='6'?4:action-'6');
+            else if(action!=0)Command(action);
             return;
         }
         if(treeOpen)
@@ -104,9 +112,9 @@ public sealed partial class Combat
         {
             if(!Dead)
             {
-                foreach(var chassis in home.Parked)
-                    if((pointer-CommandScreen.VehiclePoint(chassis.View,sectors)).Length<=18)
-                    {RequestVehicle(chassis.View.Unit+6);Command('V');return;}
+                foreach(var chassis in home.Vehicles)
+                    if(chassis!=home&&chassis.Unit>0&&(pointer-CommandScreen.VehiclePoint(chassis.View(Side<0,Time),sectors)).Length<=18)
+                    {RequestVehicle(chassis.Unit+6);Command('V');return;}
                 if((cursor-Strongholds.Bay(Side<0)).Length<110||
                     home.Unit!=0&&(pointer-CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors)).Length<=18)
                 {Command('V');return;}
@@ -167,7 +175,7 @@ public sealed partial class Combat
     {
         deployRequested=false;
         if(landingPlayer)return;
-        if(Time-deadAt<10){Show("Дождитесь готовности","Deployment not ready");return;}
+        if(Time-deadAt<playerWave){Show("Дождитесь готовности","Deployment not ready");return;}
         if(deployIndex==5&&Side>0)
         {
             Deploy(false,DropMark,true);

@@ -5,7 +5,7 @@ public sealed partial class Combat
     private void PayBot(Bot bot,int credits)
     {
         if(bot==seat||bot.Taken)return;
-        if(Demolition){bot.Wallet+=credits;return;}
+        if(Demolition){Credit(bot,credits,"устранение");return;}
         bot.Wallet+=credits>=280?35:credits>=200?50:8;
         int price=100*(1+bot.Rank);
         if(bot.Rank>=3||bot.Wallet<price)return;
@@ -15,13 +15,22 @@ public sealed partial class Combat
     private void Recruit(bool local)
     {
         // Keep solo practice and the explicit ceiling intact. Never rebalance a live match.
-        if(Demolition||BotCount<3||Bots.Count>=MaxBots)return;
+        if(!Progression||BotCount<3||Bots.Count>=BotCount+4)return;
         bool east=local?Side<0:Side>0;
         var spawns=east?scene.CounterSpawns:scene.TerroristSpawns;
         int n=Bots.Count(x=>x.IsCt==east);
-        if(n>=spawns.Length-(local?1:0))return;
-        if(local&&n>=4)n++;
-        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=scene.GroundNear(spawns[n]),Heading=east?-Math.PI/2:Math.PI/2};
+        // The extra slots are reinforcement exits, not part of the opening formation.
+        int slot=local&&n>=4?n+1:n;
+        V spawn=scene.GroundNear(spawns[slot%spawns.Length]);
+        if(slot>=spawns.Length||Bots.Any(x=>x.Alive&&Across(x.Eye,spawn)<38))
+        {
+            foreach(var origin in spawns)
+            {
+                if(FreeExit(origin) is not {} free||Bots.Any(x=>Across(x.Home,free)<38))continue;
+                spawn=free;break;
+            }
+        }
+        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=spawn,Heading=east?-Math.PI/2:Math.PI/2};
         Bots.Add(bot);ReturnBot(bot,bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
     }
@@ -49,13 +58,13 @@ public sealed partial class Combat
         vehicle.Returning=false;vehicle.Driver=null;pilot.Pilot=false;pilot.DecideAt=0;pilot.Path.Clear();
         if(wreck)
         {
-            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
+            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.WaveDelay=Wave(pilot.IsCt?-1:1);pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;
         pilot.NextShot=Time+.5;pilot.Speed=0;
         if(pilot.Template>0)pilot.WeaponId=KitFor(pilot,home.Mask);
-        waitUntil=Time+15;vehicle.Lock=0;vehicle.Seeker=null;
+        vehicle.ReservedUntil=Time+15;vehicle.Lock=0;vehicle.Seeker=null;
     }
     private void CancelPickup(Base b)
     {
@@ -66,6 +75,7 @@ public sealed partial class Combat
         }
         b.PickupLimit=0;b.ReassignAt=Time+(b.AutomaticCrew?1:6);b.AutomaticCrew=false;
     }
+    private bool CanSendCrew(Base vehicle)=>!Allied(vehicle)||vehicle.HQ.AutoCrew||vehicle.CallCrew;
     private void CrewRequest()
     {
         if(home.Driver is {} pilot){ToggleDriver(pilot);return;}
@@ -81,17 +91,18 @@ public sealed partial class Combat
         if(home.Driver==bot){LeaveVehicle(home,false);Cue(Sound.Order);return;}
         if(Driving||home.Driver!=null||approaching!=null)
         {Show("Место пилота занято","Driver seat occupied");return;}
-        if(!bot.Alive||bot.Enemy||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
+        if(!bot.Alive||bot.Enemy||EnRoute(bot)||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
         {Show("Нужны свободный боец и техника","Need available unit and vehicle");return;}
         if(!SendDriver(home,bot)){Show("Нет пути до машины","No route to vehicle");return;}
-        waitUntil=0;
+        if(awaitingSeat==home)CancelSeat();
+        home.CallCrew=false;waitUntil=0;
         Cue(Sound.Order);Show("Боец идёт к машине    R  Отмена в ангаре","Pilot en route    R  Cancel in garage");
     }
     private Bot? AvailableCrew(Base b,bool automatic)
     {
-        var faction=b==rival;
+        var faction=!Allied(b);
         return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&x.Project==null&&
-            (!automatic||x.Priority==null)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
+            (!automatic||x.Priority==null&&x.Role!=3)).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
     }
     private bool SendDriver(Base b,Bot bot,bool automatic=false)
     {
@@ -104,30 +115,32 @@ public sealed partial class Combat
     }
     // A replacement may enter at their existing home spawn on the next normal
     // wave. They still have to walk to the vehicle and find a clear door.
-    private bool NeedsCrewAtHome(Bot b)
+    private bool NeedsCrewAtHome(Bot b)=>BaseFor(b.IsCt).Vehicles.Any(v=>NeedsCrewAtHome(b,v));
+    private bool NeedsCrewAtHome(Bot b,Base vehicle)
     {
-        if(b==seat||b.Priority!=null||b.Taken)return false;
-        var vehicle=BaseFor(b.IsCt);
+        if(b==seat||b.Priority!=null||b.Taken||b.Role==3||b.Id==builder)return false;
         if(vehicle.Unit==0||vehicle.Driver!=null||vehicle.AirUntil>Time||
-            vehicle==home&&(Driving||!autoEconomy||waitUntil>Time||garageOpen||vehicle.Order!=0))return false;
+            Allied(vehicle)&&(vehicle==home&&Driving||!CanSendCrew(vehicle)||vehicle.ReservedUntil>Time))return false;
         if(vehicle.Pickup is {} held&&(!vehicle.AutomaticCrew||Across(held.Eye,vehicle.Position)<600))return false;
-        V bay=vehicle.Unit==3?Strongholds.FlightPad(b.IsCt):Strongholds.Bay(b.IsCt);
-        if(Across(vehicle.Position,bay)>85||Threat(b.Home,b.IsCt,225))return false;
+        V bay=Strongholds.Bay(b.IsCt);
+        if(Across(vehicle.Launch,bay)>730||Across(vehicle.Position,vehicle.Launch)>85||Threat(b.Home,b.IsCt,225))return false;
         bool others=false;
         foreach(var member in Bots)
         {
             if(member==b||member.IsCt!=b.IsCt||!member.Alive||member==seat)continue;
             others=true;
-            if(member.Priority==null&&Across(member.Eye,vehicle.Position)<460&&member.Id!=builder)return false;
+            if(member.Role!=3&&member.Project==null&&!EnRoute(member)&&member.Priority==null&&Across(member.Eye,vehicle.Position)<460&&member.Id!=builder)return false;
         }
         return others;
     }
     private void ReturnToDuty(Bot b)
     {
-        if(!NeedsCrewAtHome(b)||FreeExit(b.Home) is not {} spot)
+        Base? vehicle=null;
+        foreach(var v in BaseFor(b.IsCt).Vehicles)
+            if(NeedsCrewAtHome(b,v)){vehicle=v;break;}
+        if(vehicle==null||FreeExit(b.Home) is not {} spot)
         {ReturnBot(b,ExitFor(b.IsCt,b.Home),false);return;}
         ReturnBot(b,spot,false);
-        var vehicle=BaseFor(b.IsCt);
         var previous=vehicle.Pickup;
         if(!SendDriver(vehicle,b,true))return;
         if(previous!=null)
@@ -141,23 +154,23 @@ public sealed partial class Combat
         if(vehicle.Unit==0||vehicle.AirUntil>Time||vehicle.Driver!=null||vehicle==home&&Driving)return;
         if(vehicle.Pickup==null)
         {
-            if(Time<vehicle.ReassignAt||vehicle==home&&(!autoEconomy||waitUntil>Time||(home.Order>0?CanExchange:garageOpen)))return;
+            if(Time<vehicle.ReassignAt||Allied(vehicle)&&(!CanSendCrew(vehicle)||vehicle.ReservedUntil>Time))return;
             vehicle.ReassignAt=Time+1;
             // Keep at least one foot soldier for flags in a small training match.
-            if(Bots.Count(x=>x.Enemy==(vehicle==rival)&&x.Alive&&x!=seat)<2)return;
+            if(Bots.Count(x=>x.Enemy==(!Allied(vehicle))&&x.Alive&&x!=seat&&!EnRoute(x))<2)return;
             if(AvailableCrew(vehicle,true) is {} crew)SendDriver(vehicle,crew,true);
             return;
         }
         var bot=vehicle.Pickup;
-        if(!bot.Alive||bot==seat||bot.Id==builder||Time>=vehicle.PickupLimit||bot.Enemy!=(vehicle==rival))
+        if(!bot.Alive||bot==seat||bot.Id==builder||Time>=vehicle.PickupLimit||bot.Enemy!=(!Allied(vehicle)))
         {CancelPickup(vehicle);return;}
         if((vehicle.Position-bot.Eye).Length<=76&&scene.Trace(bot.Eye,vehicle.Position)>.999)
         {
             CancelPickup(vehicle);
-            bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
+            vehicle.CallCrew=false;bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
             vehicle.Assignment=-1;vehicle.Consider=0;
             bot.Goal=vehicle.Destination;
-            if(vehicle==home)
+            if(Allied(vehicle))
             {
                 if((bot.Priority??rally) is {} goal)DriveOrder(bot,goal);
                 Cue(Sound.Shift);
@@ -166,7 +179,7 @@ public sealed partial class Combat
         }
         // A newly deployed ally near the factory can relieve a distant volunteer.
         // Never replace an assigned driver or override an individual order.
-        if(vehicle.AutomaticCrew&&Time>=vehicle.CrewCheck&&(vehicle==rival||autoEconomy))
+        if(vehicle.AutomaticCrew&&Time>=vehicle.CrewCheck&&CanSendCrew(vehicle))
         {
             vehicle.CrewCheck=Time+1;
             double remaining=Across(bot.Eye,vehicle.Position);
@@ -205,13 +218,14 @@ public sealed partial class Combat
             bot.Eye=p;
         }
         double moved=(bot.Eye-start).Length;
+        StepSound(start,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
         bot.WalkPhase+=moved/100;bot.Travel+=moved;bot.Speed=moved/dt;
         bot.StuckTime=moved<dt*35?bot.StuckTime+dt:0;
     }
     private void DriveOrder(Bot driver,V? goal)
     {
         V target=goal??Strongholds.Approach(Side>0);
-        if(home.Returning)return;
-        home.SetTrip(target);driver.Goal=target;
+        if(RideOf(driver) is not {} vehicle||vehicle.Returning)return;
+        vehicle.SetTrip(target);driver.Goal=target;
     }
 }

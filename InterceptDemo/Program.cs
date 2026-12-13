@@ -7,24 +7,34 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool garage=args.Length==2&&args[0]=="--garage-test";
+        bool dispatch=args.Length==2&&args[0]=="--dispatch-test";
+        bool foundry=args.Length==2&&args[0]=="--foundry-test";
+        bool field=args.Length==2&&args[0]=="--field-test";
+        bool crews=args.Length==2&&args[0]=="--crews-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
         bool probe=args.Length==2&&args[0]=="--render-test";
         bool strategy=args.Length==2&&(args[0] is "--strategy-test" or "--strategy-flat-test" or "--duel-test");
         bool traffic=args.Length==2&&args[0]=="--traffic-test";
         bool room = args.Length==3 && args[0]=="--room-test";
         bool timing = args.Length==2&&(args[0] is "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = garage || dispatch || foundry || field || crews || prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
+            if(dispatch){Combat.DispatchTrial(args[1]);return 0;}
+            if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}
             if(probe){RenderProbe.Run(args[1]);return 0;}
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test");return 0;}
             using var window = new GameWindow(verify);
-            if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test",args[0]=="--drop-test",args[0] is "--fullhd-test" or "--fine-test",args[0]=="--fine-test");
+            if(garage)window.GarageReview(args[1]);
+            else if(foundry)window.FoundryReview(args[1]);
+            else if(field)window.FieldReview(args[1]);
+            else if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test",args[0]=="--drop-test",args[0] is "--fullhd-test" or "--fine-test",args[0]=="--fine-test");
             else if(room)window.RoomTest(args[1],args[2]);
             else if (verify) window.Verify(args[1]);
             else Application.Run(window);

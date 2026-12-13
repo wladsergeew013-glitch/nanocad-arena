@@ -11,7 +11,7 @@ public sealed class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-016.room";
+    private const string Marker="Intercept-020.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -31,8 +31,8 @@ public sealed class FolderMatch : IDisposable
     public FolderMatch(string path,bool snow=false)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,snow?"Intercept-016-glacier.room":Marker);
-        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-016-glacier.room")))
+        string marker=Path.Combine(root,snow?"Intercept-020-glacier.room":Marker);
+        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-020-glacier.room")))
             throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
         Host=!File.Exists(marker);
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())
@@ -126,7 +126,7 @@ public sealed class FolderMatch : IDisposable
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
                            f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:4}&&f.Front.Crates is {Length:<=6}&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=17}&&f.Scores.All(a=>a!=null)&&
-                           f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&f.ParkedUnits is {Length:<=6})
+                           f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&f.OtherVehicles is {Length:<=6})
                             world=view;
                     }
                 }
@@ -223,7 +223,7 @@ public sealed partial class Combat
         {
             int amount=Math.Min(Kits[b.WeaponId].Magazine-b.Magazine,b.ReserveAmmo);b.Magazine+=amount;b.ReserveAmmo-=amount;b.ReloadUntil=0;
         }
-        if((input.Reload!=old.Reload||b.Magazine==0)&&b.Magazine<Kits[b.WeaponId].Magazine&&b.ReserveAmmo>0&&b.ReloadUntil==0)b.ReloadUntil=Time+2;
+        if((input.Reload!=old.Reload||b.Magazine==0)&&b.Magazine<Kits[b.WeaponId].Magazine&&b.ReserveAmmo>0&&b.ReloadUntil==0)b.ReloadUntil=Time+Kits[b.WeaponId].Reload*Tech.ReloadScale(BaseFor(b.IsCt).Mask);
         if((!input.Fire&&input.Taps==old.Taps)||Time<b.NextShot||b.Magazine==0||b.ReloadUntil>0)return;
         b.Magazine--;b.NextShot=Time+.115;peerShot=Time;
         var cam=body.Camera;

@@ -97,6 +97,7 @@ public static class GameDrawing
         {
             Table(-520,-145,1040,455);
             string title=game.Menu switch{
+                Combat.VolumeMenu=>Pick("ГРОМКОСТЬ","VOLUME"),
                 Combat.DifficultyMenu=>Pick("СЛОЖНОСТЬ БОТОВ","BOT DIFFICULTY"),
                 Combat.BotCountMenu=>Pick("КОЛИЧЕСТВО БОТОВ","BOT COUNT"),
                 Combat.InterfaceMenu=>Pick("РАЗМЕР ИНТЕРФЕЙСА","INTERFACE SIZE"),
@@ -114,7 +115,22 @@ public static class GameDrawing
                     Pick("Русский","English"),24);
                 Text(-490,-18,Pick("6  Чувствительность мыши","6  Mouse sensitivity")+$": {game.MouseSensitivity}",24);
                 Text(56,-66,Pick("8  Выбор команды","8  Choose team"),23);
-                Text(-490,-66,Pick("7  Звук    ","7  Sound    ")+(game.SoundOn?Pick("ВКЛ.","ON"):Pick("ВЫКЛ.","OFF")),24);
+                Text(-490,-66,Pick("7  Громкость    ","7  Volume    ")+(game.SoundOn?game.Levels.Master+"%":Pick("ВЫКЛ.","OFF")),24);
+            }
+            else if(game.Menu==Combat.VolumeMenu)
+            {
+                string[] titles={Pick("Общая","Master"),Pick("Шаги","Footsteps"),Pick("Эффекты","Effects"),Pick("Окружение","Ambience"),Pick("Голос","Voice")};
+                for(int i=0;i<Combat.VolumeCount;i++)
+                {
+                    int y=208-45*i,level=game.Levels.Value(i),color=game.VolumeRow==i?0x73F4DA:0xA6BFCF;
+                    if(i==game.VolumeRow)Rect(-508,y-10,1014,39,0x203D52);
+                    Text(-488,y,(i+1)+"   "+titles[i],22,color);
+                    Rect(-152,y+4,508,9,0x405463);
+                    if(level>0)Rect(-152,y+4,5.08*level,9,game.SoundOn?color:0x72818B);
+                    Text(385,y,level+"%",22,color);
+                }
+                Text(-490,-22,Pick($"1-{Combat.VolumeCount}   Выбор      6 / 7   Тише / громче",$"1-{Combat.VolumeCount}   Select      6 / 7   Lower / raise"),20);
+                Text(-490,-66,(game.SoundOn?Pick("8   Выключить звук","8   Mute"):Pick("8   Включить звук","8   Unmute"))+Pick("       9   Сброс","       9   Reset"),20);
             }
             else if(game.Menu==Combat.DifficultyMenu)
             {
@@ -177,7 +193,7 @@ public static class GameDrawing
         {
             Table(-620,-310,1240,670);
             if(game.Freeze<=0||!game.Rounds)Text(-590,321,(arena??ArenaDefinition.Port).Title(game.Language)+Pick(" / СЧЁТ"," / SCOREBOARD"),28);
-            Text(-590,275,Pick("Игрок","Player"),22);Text(-388,275,Pick("Класс","Class"),20);Text(-194,275,Pick("Модель","Model"),20);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
+            Text(-590,275,Pick("Игрок","Player"),22);Text(-388,275,game.Bomb.Enabled?Pick("Задача","Task"):Pick("Класс","Class"),20);Text(-194,275,Pick("Модель","Model"),20);Text(-18,275,game.Bomb.Enabled?Pick("КР","CR"):"XP",21,0xFFDA76);Text(129,275,Pick("Убито","Kills"),20);Text(260,275,Pick("Смерти","Deaths"),20);Text(435,275,Pick("Статус","Status"),20);Line(-620,261,620,261);
             double y=226,rowStep=Math.Min(32,378.0/Math.Max(1,game.Scores.Length)),rowFont=game.Scores.Length<=10?20:Math.Min(20,rowStep*.74);
             foreach(bool isCt in new[]{false,true})
             {
@@ -186,7 +202,7 @@ public static class GameDrawing
                 foreach(var row in game.Scores.Where(r=>r.IsCt==isCt).OrderByDescending(r=>r.Kills))
                 {
                     int rowColor=game.TeamColorOutlines?Banner.Color(row.IsCt):ink;
-                    Text(-583,y,row.Name,Math.Min(17,rowFont),rowColor);Text(-388,y,row.Job,Math.Min(17,rowFont),row.Working?0xFFDA76:ink);Text(-194,y,row.Kit,Math.Min(16,rowFont));Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):row.Working?Pick("Строит","Building"):Pick("В игре","Alive"),rowFont);
+                    Text(-583,y,row.Name,Math.Min(17,rowFont),rowColor);Text(-388,y,row.Job,Math.Min(17,rowFont),row.Working?0xFFDA76:ink);Text(-194,y,row.Kit,Math.Min(16,rowFont));Text(-18,y,row.Credits.ToString(),rowFont,0xFFDA76);Text(145,y,row.Kills.ToString(),rowFont);Text(290,y,row.Deaths.ToString(),rowFont);Text(435,y,row.Dead?Pick("Убит","Dead"):row.ProjectPercent>0?Pick("Монтаж ","Build ")+row.ProjectPercent+"%":row.ProjectPercent==0?Pick("В пути","En route"):Pick("В игре","Alive"),rowFont);
                     Line(-620,y-7,620,y-7);y-=rowStep;
                 }
                 y-=24;

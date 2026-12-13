@@ -7,6 +7,29 @@ internal static class MapIcons
     private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
     private static readonly V[] Circle=Enumerable.Range(0,12)
         .Select(i=>new V(Math.Cos(Math.PI*i/6),Math.Sin(Math.PI*i/6),0)).ToArray();
+    internal static void Contact(List<ScreenPolygon> list,V p,Sighting sight,double time,double size)
+    {
+        int tint=sight.Visible?0xFF634D:time-sight.At<.9?0xCE8672:0x986F6C;
+        void Diamond(double r,int c)=>list.Add(new(new V[]{p+new V(0,r,0),p+new V(r,0,0),p-new V(0,r,0),p-new V(r,0,0)},c));
+        Diamond(size+1.6,Ink);Diamond(size,tint);
+        if(!sight.Visible)Diamond(size*.59,Ink);
+    }
+    internal static void Charge(List<ScreenPolygon> list,V spot,ChargeState state,double time,double scale)
+    {
+        bool live=state==ChargeState.Planted,lost=state==ChargeState.LastSeen,down=state==ChargeState.Dropped;
+        int light=live?0xFF7051:down?0x70F4DA:lost?0xB1A28B:Gold;
+        V p=spot+new V(16*scale,9*scale,0);
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,p.X+x*scale,p.Y+y*scale,w*scale,h*scale,c);
+        DraftGeometry.AddLine(list,spot,p,light,2*scale);
+        if(live)Signal(list,p,12*scale,light,time);
+        Disc(list,p,11*scale,Ink);Disc(list,p,8*scale,light);Disc(list,p,5*scale,Ink);
+        R(-4,7,8,4,light);R(-1,11,3,4,light);R(1,13,6,2,light);
+        R(6,12,4,4,lost?light:live&&Math.Sin(time*14)<0?light:White);
+        if(lost){R(-3,2,5,2,light);R(1,0,2,3,light);R(-1,-1,3,2,light);R(-1,-4,2,2,light);}
+        else if(down){R(-1,-1,2,5,White);R(-3,-1,6,2,White);R(-1,-3,2,2,White);R(-9,-14,18,3,light);}
+        else if(live){R(-1,-1,2,5,White);R(-1,-1,4,2,White);}
+        else Disc(list,p,2.4*scale,White);
+    }
     private static void Disc(List<ScreenPolygon> list,V p,double r,int color)
     {
         var rim=new V[Circle.Length];

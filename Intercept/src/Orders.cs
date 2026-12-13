@@ -42,7 +42,7 @@ public sealed partial class Combat
         ResetSectors();ResetSupport();
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
-        garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
+        bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);incomeAt=Time+WarmupDuration+5;
     }
     private void Command(int key)
@@ -72,9 +72,33 @@ public sealed partial class Combat
         if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
         if(garageOpen)
         {
+            if(bench!=0){WorkshopKey(key);return;}
             if(key=='C'){CloseMenu();return;}
+            if(key=='I'){ViewVehicle(home.Unit>0?home.Unit:1);return;}
+            if(key=='E'){ChooseSeat((Delivery)(((int)nextSeat+1)%3));return;}
+            if(key=='Z'){ChooseSeat(Delivery.Crew);return;}
+            if(key=='Q'){ChooseSeat(Delivery.Player);return;}
+            if(key=='G'){ChooseSeat(Delivery.Reserve);return;}
             if(key=='F'){HoldVehicle();return;}
             if(key=='R'){CrewRequest();return;}
+            if(key=='P')
+            {
+                home.HQ.AutoCrew=!home.HQ.AutoCrew;
+                if(nextSeat!=Delivery.Player)nextSeat=home.HQ.AutoCrew?Delivery.Crew:Delivery.Reserve;
+                foreach(var v in home.Vehicles)
+                {
+                    if(!home.HQ.AutoCrew){v.CallCrew=false;if(v.AutomaticCrew)CancelPickup(v);}
+                    if(home.HQ.AutoCrew)v.ReassignAt=Time;
+                }
+                JournalEvent(home.HQ.AutoCrew?"Набор пилотов включён":"Набор пилотов отключён");
+                Cue(Sound.Order);return;
+            }
+            if(key=='N')
+            {
+                home.HQ.FieldWork=!home.HQ.Engineers;
+                JournalEvent(home.HQ.Engineers?"Инженеры · Авто":"Инженеры · Стройка отключена");
+                Cue(Sound.Order);return;
+            }
             if(key=='6'){RequestVehicle(10);return;}
             if(key=='5'){garageOpen=false;treeOpen=true;return;}
             if(key is 'V' or '0' or 27){garageOpen=false;return;}
@@ -106,7 +130,7 @@ public sealed partial class Combat
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {
-            if(b==approaching||b.Priority.HasValue||b==seat||b.Id==builder)continue;
+            if(EnRoute(b)||b.Priority.HasValue||b==seat||b.Id==builder)continue;
             if(b.Pilot){DriveOrder(b,rally);continue;}
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }

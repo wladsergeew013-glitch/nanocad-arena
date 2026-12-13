@@ -57,7 +57,8 @@ public sealed partial class Combat
         foreach(var b in Bots)if(b.Alive&&b.IsCt==east)yield return new(b.Eye,545);
         foreach(var s in sectors)if(s.Owner==(east?-1:1))yield return new(s.Center,s.Hull>0?485:330);
         var team=BaseFor(east);
-        if(team.Unit!=0&&team.AirUntil<=Time)yield return new(team.Position,540);
+        foreach(var v in team.Vehicles)
+            if(v.Unit!=0&&v.AirUntil<=Time&&(v.Driver!=null||v==home&&Driving))yield return new(v.Position,540);
         if(east&&factory is {} plant)yield return new(plant,350);
         if(!east)foreach(var post in posts)if(post.Hull>0)yield return new(post.Position,375);
     }

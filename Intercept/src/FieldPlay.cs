@@ -63,13 +63,13 @@ public sealed partial class Combat
     }
     public bool Sprinting {get;private set;}
     public bool WeaponHidden {get;private set;}
-    public bool SoundOn {get;private set;}=true;
+    public bool SoundOn {get=>Levels.Audible;private set{if(value!=Levels.Audible)SetLevels(Levels.Toggle());}}
     internal void EnableSound(bool on)=>SoundOn=on;
     public bool HasOrb {get;private set;}=true;
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife";
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
-    public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1);
+    public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1)*(Progression?Tech.ReloadScale(home.Mask):1);
     public event Action<Sound>? Played;
     private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
     public static readonly int[] Costs={750,650,450,900,800,1100};
@@ -89,15 +89,15 @@ public sealed partial class Combat
             Cue(Sound.Order);return;
         }
         if(Progression&&!Attained(ModuleXP(slot-1)))return;
-        if(!Spend(Costs[slot-1]))return;
+        if(!Spend(Costs[slot-1],"модуль "+mod))return;
         upgrades[Weapon.Id]=Purchased|mod;
         Show("Модуль установлен","Module installed");
     }
-    private void Award(int amount)
+    private void Award(int amount,string reason="объект")
     {
         if(Progression)return;
         int added=amount;
-        Money+=added;change=added;changeUntil=Time+3.6;
+        Credit(null,added,reason);change=added;changeUntil=Time+3.6;
     }
     private void ResetEquipment(bool manual)
     {
@@ -106,8 +106,7 @@ public sealed partial class Combat
         {
             if(!Owns(item.Id)||item.Shape=="knife")continue;
             magazines[item.Id]=item.Magazine;
-            var pool=item.Rule.Ammo;
-            reserves[pool.Id]=Math.Max(reserves[pool.Id],Math.Min(pool.Limit,item.Magazine*2));
+            Supply(item);
         }
         arcMode=Sprinting=WeaponHidden=modulesOpen=false;shiftStart=-100;arcReady=0;
         HasOrb=true;Pulse=null;damageSource=null;damageTaken=dealt=0;
@@ -129,8 +128,8 @@ public sealed partial class Combat
         if(Demolition&&ally.Id==carrier)carrier=0;
         ally.Taken=true;
         player.Place(scene,ally.Eye,ally.Heading);
-        lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
-        Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=0;
+        lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;
+        Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=Demolition?ally.Vest:0;
         var item=Catalog.First(w=>w.Id==ally.WeaponId);
         if(!Demolition)
         {
@@ -229,7 +228,7 @@ public sealed partial class Combat
         var baseCenter=Strongholds.Beacon(Side>0);
         if(!Demolition&&(baseCenter-p).Length<175&&scene.Trace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
         if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&scene.Trace(p,plant)>.999)HitFactory(175);
-        if(rival.Unit!=0&&rival.AirUntil<=Time&&(UnitCenter(rival)-p).Length<155&&scene.Trace(p,UnitCenter(rival))>.999)HitUnit(rival,140,true);
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&(UnitCenter(v)-p).Length<155&&scene.Trace(p,UnitCenter(v))>.999)HitUnit(v,140,true);
         foreach(var b in Bots)
         {
             if(!b.Alive||!b.Enemy)continue;

@@ -9,7 +9,7 @@ public sealed partial class Combat
         V a=UnitCenter(home)+new V(0,0,9),axis=Heading(home.Course);
         bool Within(V p)=>(p-a).Length<176&&(p-a).Dot(axis)>0&&scene.Trace(a,p)>.999;
         foreach(var b in Bots)if(b.Enemy&&b.Alive&&Within(b.Eye))Damage(b,112,true,b.Eye,item:"BASTION");
-        if(rival.Unit!=0&&Within(UnitCenter(rival)))HitUnit(rival,72,true);
+        foreach(var unit in rival.Vehicles)if(unit.Unit!=0&&unit.AirUntil<=Time&&Within(UnitCenter(unit)))HitUnit(unit,72,true);
         for(int i=0;i<5;i++)
         {
             V target=a+Heading(home.Course+(i-2)*.46)*128;
@@ -20,7 +20,7 @@ public sealed partial class Combat
     private void CabinPulse()
     {
         bool heavy=home.Module==2,echo=home.Module==1;
-        var origin=UnitCenter(home)+new V(0,0,home.Unit==3?24:37);
+        var origin=Emit(home,Side<0);
         var dir=new V(Math.Sin(chase.Yaw)*Math.Cos(chase.Pitch),
             Math.Cos(chase.Yaw)*Math.Cos(chase.Pitch),Math.Sin(chase.Pitch));
         V eye=chase.Eye,end=eye+dir*1640;
@@ -31,11 +31,12 @@ public sealed partial class Combat
             if(at>=1||at>t+.000001)return;
             t=at;touched=apply;
         }
-        double value=(home.Unit is 2 or 4?63:home.Unit==3?45:33)*(heavy?1.57:echo?.78:1);
+        double value=home.GearSet.Impact(home.Unit);
         var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
-        if(rival.Unit!=0&&rival.AirUntil<=Time)
-            Consider(HitBox(eye,end,UnitCenter(rival)+new V(0,0,21)),
-                _=>HitUnit(rival,value*Balance.Factor(flavor,Balance.Chassis(rival.Unit)),true));
+        foreach(var unit in rival.Vehicles)
+            if(unit.Unit!=0&&unit.AirUntil<=Time)
+                Consider(VehicleHit(eye,end,unit),
+                    _=>HitUnit(unit,value*Balance.Factor(flavor,Balance.Chassis(unit.Unit)),true));
         foreach(var b in Bots)
         {
             if(!b.Enemy||!b.Alive)continue;
@@ -69,6 +70,6 @@ public sealed partial class Combat
         }
         VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
         Cue(heavy?Sound.Pulse:Sound.Arc);
-        home.NextAttack=Time+(heavy?1.1:echo?.19:home.Unit is 2 or 4?.59:.31);
+        home.NextAttack=Time+home.GearSet.Cycle(home.Unit);
     }
 }

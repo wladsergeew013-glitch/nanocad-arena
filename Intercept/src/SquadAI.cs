@@ -9,7 +9,8 @@ public sealed partial class Combat
         foreach(var b in Bots)if(b.IsCt==bot.IsCt){count++;if(b.Id<bot.Id)index++;}
         bot.Role=count>=4&&index==count-1?1:index%4==1?2:index==2?3:0;
         bot.ScoutFrame=count>=4&&index==0;
-        bot.Project=null;bot.WorkTime=0;bot.WorkAfter=Time+5;
+        bot.Covering=bot.ApproachSite=-1;
+        StopWork(bot,"смена роли");bot.WorkTime=0;bot.WorkAfter=Time+5;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
         bot.Watch=-1;bot.StableSince=-1;bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
@@ -82,6 +83,7 @@ public sealed partial class Combat
                 _=>opposite+new V(-sign*74,offset*4,0)};
             if(Time-b.LastSeen<1.6&&b.TargetId==0&&(b.LastKnown-b.Eye).Length<390)target=b.LastKnown;
         }
+        target=FlagApproach(b,target);
         if((target-b.Goal).Length<10)return;
         b.Goal=target;b.RepathAt=0;b.Avoid.Clear();b.Path.Clear();b.Waypoint=0;
     }
@@ -120,6 +122,6 @@ public sealed partial class Combat
                 (s.Owner!=(b.IsCt?-1:1)||s.Contested))return true;
         return false;
     }
-    private bool AtGoal(Bot b)=>Demolition?(BombGoal(b)-b.Eye).Length<42:
+    private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
         (b.Goal-b.Eye).Length<(b.Watch>=0?21:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

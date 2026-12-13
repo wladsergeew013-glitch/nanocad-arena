@@ -22,14 +22,14 @@ public sealed partial class Combat
         }
     }
     private V? factory;
-    private double aid;
+    private double aid,playerWave=10;
     private int factoryHull,patient,rescuer;
     private const int FactoryCost=1000;
     private Reinforcements SupportView()
     {
         if(Demolition)return default;
         DropPod? pod=pods.Count>0?pods[0]:null;
-        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,10-Time+deadAt):0);
+        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,playerWave-Time+deadAt):0);
     }
     private void ResetSupport()
     {
@@ -75,9 +75,10 @@ public sealed partial class Combat
     }
     private V? FreeExit(V origin,bool forPod=false)
     {
+        double radius=scene.InTower(origin)?112:49;
         for(int i=0;i<8;i++)
         {
-            var d=new V(49*Math.Cos(i*Math.PI/4),49*Math.Sin(i*Math.PI/4),0);
+            var d=new V(radius*Math.Cos(i*Math.PI/4),radius*Math.Sin(i*Math.PI/4),0);
             if(!scene.TryWalk(origin,d,out var p,40)||scene.Trace(origin,p)<.999||
                (!Dead&&(lastEye-p).Length<38))continue;
             bool free=true;
@@ -115,8 +116,9 @@ public sealed partial class Combat
         AssignTask(b);
         if(b==seat)peerBody=null;
     }
-    private void ReturnPlayer(Player player,V spot,bool help)
+    private void ReturnPlayer(Player player,V spot,bool help,bool inCabin=false)
     {
+        if(!inCabin)CancelSeat();
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
@@ -131,7 +133,7 @@ public sealed partial class Combat
         }
         veilEnd=0;Equip(Kits[Infiltrator?"knife":primary.Length>0?primary:secondary],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
-        patient=rescuer=0;aid=0;if(!help)Materialize(player.Eye,Side<0,true);else Cue(Sound.Order);
+        patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");
     }
     private void SupportTick(Player player,double dt,bool held)

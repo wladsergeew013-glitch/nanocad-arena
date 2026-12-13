@@ -8,7 +8,7 @@ public sealed partial class Combat
     private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
     private bool StartFactory(V spot,bool local)
     {
-        if(planning&&!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20))return false;
+        if(planning&&(local&&!home.HQ.Engineers||!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20)))return false;
         if(buildSite!=null||Time<factoryReady||!ValidFactory(spot)||BaseFor(true).Power<20)
         {
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
@@ -18,8 +18,8 @@ public sealed partial class Combat
         else
         {
             var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
-            if(bot==null){if(local)Show("Нужен механик на площадке","Mechanic required on site");return false;}
-            builder=bot.Id;
+            if(bot==null){if(local)Show("Нужен инженер на площадке","Engineer required on site");return false;}
+            StopWork(bot,"мини-завод");builder=bot.Id;
         }
         autoPlant=planning;buildSite=spot;building=0;constructionUntil=Time+35;
         return true;
@@ -31,7 +31,7 @@ public sealed partial class Combat
         var team=BaseFor(true);
         bool local=Side<0;
         bool lost=builder==0?Dead||Driving||classId!=2:bot==null||!bot.Alive||bot==seat||bot.Pilot;
-        if(lost||autoPlant&&!WithinLimits(team,Purchase.Transit,FactoryCost,20)||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
+        if(lost||autoPlant&&(local&&!team.HQ.Engineers||!WithinLimits(team,Purchase.Transit,FactoryCost,20))||Time>constructionUntil||!ValidFactory(spot)||team.Power<20||(local?TeamCredits:enemyCredits)<FactoryCost)
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
             if(local)Show("Сборка прервана. Ресурсы сохранены","Build interrupted. No charge");
@@ -41,7 +41,7 @@ public sealed partial class Combat
         if((pos-spot).Length>84||scene.Trace(pos,spot)<.999){building=0;return;}
         building+=dt;
         if(building<5)return;
-        if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant))return;
+        if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant,worker:builder))return;
         factory=spot;factoryHull=260;
         buildSite=null;building=0;builder=-1;Cue(Sound.Order);
         if(local)Show("Мини-завод запущен","Assembly plant online");
@@ -65,16 +65,20 @@ public sealed partial class Combat
             var mask=BaseFor(s.Owner<0).Mask;
             pointZap[i]=Time+(Tech.Has(mask,11)?.33:.46);
             var origin=s.Center+new V(0,0,24);
-            var vehicle=BaseFor(s.Owner>0);
-            if(vehicle.Unit>0&&vehicle.AirUntil<=Time)
+            Base? targetVehicle=null;
+            double distance=680;
+            foreach(var v in BaseFor(s.Owner>0).Vehicles)
+            {
+                if(v.Unit==0||v.AirUntil>Time||v.Unit==3&&!Tech.Has(mask,10))continue;
+                var point=UnitCenter(v);var range=(point-origin).Length;
+                if(range>=distance||v.Unit!=3&&range>=380||scene.Trace(origin,point)<.999)continue;
+                targetVehicle=v;distance=range;
+            }
+            if(targetVehicle is {} vehicle)
             {
                 bool air=vehicle.Unit==3;
-                var center=UnitCenter(vehicle);
-                if((!air||Tech.Has(mask,10))&&(center-origin).Length<(air?680:380)&&scene.Trace(origin,center)>.999)
-                {
-                    VehicleTrail(vehicle,origin,center,air?0x8DE4FF:0xFFAF4C);
-                    HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
-                }
+                VehicleTrail(vehicle,origin,UnitCenter(vehicle),air?0x8DE4FF:0xFFAF4C);
+                HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
             }
             Bot? target=null;double nearest=Tech.Has(mask,9)?490:390;
             foreach(var b in Bots)
@@ -96,6 +100,7 @@ public sealed partial class Combat
         sectors[i]=s with{Hull=hp,Rebuild=hp==0?Time+20:0};
         if(hp==0)
         {
+            TowerState(i,false);
             Rubble(s.Center-new V(0,0,64),14+i);
             foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
             Cue(Sound.Pulse);
@@ -132,6 +137,8 @@ public sealed partial class Combat
             if(s.Hull>0)return;
             if(s.Contested||s.Rebuild>Time){hold=0;hint=s.Contested?Language.Pick("ТОЧКА ОСПАРИВАЕТСЯ","CONTESTED"):
                 Language.Pick("ВОССТАНОВЛЕНИЕ ","REBUILD ")+Math.Ceiling(s.Rebuild-Time);return;}
+            if(!FoundationClear(sector))
+            {hold=0;hint=Language.Pick("ОСВОБОДИТЕ ОСНОВАНИЕ БАШНИ","CLEAR THE TOWER PAD");return;}
             bool can=TeamCredits>=800&&home.Power>=15;
             hint=Language.Pick("E   УДЕРЖАТЬ   /   БАШНЯ ","HOLD E   /   TOWER ")+s.Name+
                 Language.Pick("   800 ВЛ   15 Э","   800 INF   15 E")+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
@@ -140,7 +147,7 @@ public sealed partial class Combat
             {
                 if(!Pay(home,Purchase.Flag,800,15,item:sector))return;
                 hold=0;
-                sectors[sector]=s with{Hull=320};Cue(Sound.Order);hint="";
+                TowerState(sector,true);Cue(Sound.Order);hint="";
             }
             return;
         }

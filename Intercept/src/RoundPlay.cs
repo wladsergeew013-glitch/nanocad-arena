@@ -31,6 +31,25 @@ public sealed partial class Combat
     public int RoundLimit {get;internal set;}=7;
     public bool SwitchSides {get;internal set;}=true;
     private int WinsToFinish=>RoundLimit/2+1;
+    internal const int VestPrice=650,EliminationPay=550;
+    private void Credit(Bot? b,int change,string reason)
+    {
+        if(b==null)Money+=change;
+        else b.Wallet+=change;
+        if(Demolition&&reviewHost!=null)JournalEvent($"#{b?.Id??0}   {reason}   {change:+0;-0;0}   /   {b?.Wallet??Money}");
+    }
+    private static int Stock(WeaponSpec item)=>Math.Min(item.Rule.Ammo.Limit,item.Magazine*2);
+    private void Supply(WeaponSpec item)
+    {
+        string pool=item.Rule.Ammo.Id;
+        reserves[pool]=Math.Max(reserves[pool],Stock(item));
+    }
+    private static int Absorb(int damage,DamageType kind,ref int vest)
+    {
+        if(vest<=0)return damage;
+        vest=Math.Max(0,vest-(kind==DamageType.Plasma?damage:damage/2));
+        return (damage+1)/2;
+    }
     private string BuyForRound(Bot actor,bool clear)
     {
         if(!Demolition)return KitFor(actor,0);
@@ -41,12 +60,12 @@ public sealed partial class Combat
         var pick=Kits[SquadKits[(actor.Id-1)%SquadKits.Length]];
         if(pick.Price>actor.Wallet)
         {
-            if(actor.Id%3==0)return basic;
+            if(actor.Id%3==0)return actor.Alive?actor.WeaponId:basic;
             pick=Catalog.Where(w=>w.Category is >=2 and <=4&&w.Price>0&&w.Price<=actor.Wallet-150)
                 .OrderByDescending(w=>w.Price).FirstOrDefault();
         }
-        if(pick==null)return basic;
-        actor.Wallet-=pick.Price;
+        if(pick==null||actor.Alive&&pick.Id==actor.WeaponId)return actor.Alive?actor.WeaponId:basic;
+        Credit(actor,-pick.Price,pick.Name);
         return pick.Id;
     }
     public bool MatchComplete=>Demolition?TWins>=WinsToFinish||CtWins>=WinsToFinish:roundResult!=UiMessage.Empty;
@@ -66,11 +85,13 @@ public sealed partial class Combat
         // Faction state outlives its commander. Never reseed the world or refill the
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
-        ClearOrder();
+        ClearOrder();ResetDelivery();
         EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
+        foreach(var v in rival.Vehicles){v.ReservedUntil=0;v.CallCrew=false;}
+        if(!home.HQ.AutoCrew)nextSeat=Delivery.Reserve;
         patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;
         cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);
@@ -101,13 +122,13 @@ public sealed partial class Combat
         {
             var spawns=east?scene.CounterSpawns:scene.TerroristSpawns;
             player.Place(scene,spawns[Math.Min(4,spawns.Length-1)],east?scene.Arena.East.SpawnYaw:scene.Arena.West.SpawnYaw);
-            lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;
+            lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;
             Scoped=false;handling.Reset();Sprinting=false;
             if(FreezeRemaining<=0&&!Demolition)Materialize(lastEye,east,true);
         }
         else if(!Demolition){DeathScene.Reset();OpenCommand();}
         else Observer.Begin(player.Camera,Bots);
-        if(Demolition&&armed<0)ResetBomb();
+        if(Demolition){if(armed<0)ResetBomb();else ResetSight();StartOrders();}
         Show("Команда изменена. Матч продолжается","Team changed. Match in progress");
     }
     private V lastEye;
@@ -156,7 +177,11 @@ public sealed partial class Combat
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
             magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
-        if(fresh)Money=Progression?0:Demolition&&Rounds?OpeningBudget:StartMoney;
+        if(fresh)
+        {
+            if(Demolition&&Rounds)Credit(null,OpeningBudget-Money,swap?"смена сторон":"старт");
+            else Money=Progression?0:StartMoney;
+        }
         if(Progression&&!survived)
         {
             primary="galil";Weapon=Kits[primary];suit=1;licenses=3;Armor=SuitArmor(suit);
@@ -175,19 +200,28 @@ public sealed partial class Combat
         var playerSpawns=PlayerTeam==Team.CT?scene.CounterSpawns:scene.TerroristSpawns;
         double yaw=PlayerTeam==Team.CT?scene.Arena.East.SpawnYaw:scene.Arena.West.SpawnYaw;
         player.Place(scene,playerSpawns[Math.Min(4,playerSpawns.Length-1)],yaw);
-        lastEye=player.Eye;lastYaw=player.Yaw;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
+        lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;shotSpeed=0;shotGrounded=true;shotCrouched=false;
         foreach(var bot in Bots)
         {
-            if(fresh||!Demolition)bot.Wallet=Demolition?Money:0;
-            bot.WeaponId=BuyForRound(bot,fresh);
+            if(fresh&&Demolition)Credit(bot,Money-bot.Wallet,swap?"смена сторон":"старт");
+            if(!Demolition)bot.Wallet=0;
+            bool keep=Demolition&&!fresh&&bot.Alive;
+            if(!keep)bot.Vest=0;
+            string choice=BuyForRound(bot,fresh);
+            int spare=keep&&choice==bot.WeaponId?bot.ReserveAmmo:0;
+            bot.WeaponId=choice;
+            if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
+            {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
             bot.Streak=bot.Rewards=0;bot.ScavengeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.VeilReady=bot.VeilEnd=0;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
             Restock(bot);
+            if(Demolition)bot.ReserveAmmo=Math.Max(spare,Stock(Kits[choice]));
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
         }
+        StartOrders();
         if(swap)Show("Смена сторон   /   "+(Side>0?"Атака":"Защита"),"Sides switched   /   "+(Side>0?"Attack":"Defense"));
         else if(Demolition)Show(Side>0?"Заложите бомбу на A или B":"Защитите A и B",Side>0?"Plant at A or B":"Defend A and B");
         else Show("M   Карта    /    B • V   Техника    /    H   Настройки","M   Map   /   B • V   Vehicles   /   H   Settings");
@@ -212,12 +246,22 @@ public sealed partial class Combat
         damageSource=from;
         int previous=Health;
         Cue(Sound.Hurt);
-        double factor=Demolition?(Armor>0?.5:1):Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
-        int taken=(int)Math.Ceiling(damage*factor);Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
+        int taken;
+        if(Demolition)
+        {
+            int vest=Armor;taken=Absorb(damage,kind,ref vest);Armor=vest;
+        }
+        else
+        {
+            double factor=Balance.Factor(kind,Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
+            taken=(int)Math.Ceiling(damage*factor);
+            Armor=Math.Max(0,Armor-(kind==DamageType.Plasma?damage:damage/2));
+        }
+        Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
         veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
-        dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
+        dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;playerWave=Wave(Side);Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);
         if(Demolition||PlayerTeam==Team.T)
         {
@@ -264,23 +308,25 @@ public sealed partial class Combat
     internal void Scavenge(Bot b)
     {
         b.ScavengeAt=Time+.45;
-        if(b.IsCt||!b.Alive||b.Pilot||b==seat||!Progression)return;
+        if(!b.Alive||b.Pilot||b==seat||!Demolition&&(b.IsCt||!Progression))return;
         var foot=b.Eye-new V(0,0,64);
-        int score=b.Magazine+b.ReserveAmmo==0?-1:UnlockXP(b.WeaponId);
+        int Worth(string id)=>Demolition?Kits[id].Price:UnlockXP(id);
+        int score=b.Magazine+b.ReserveAmmo==0?-1:Worth(b.WeaponId);
         DropView? pick=null;
         foreach(var item in drops)
         {
             if(item.PickupAt>Time||item.Expires<=Time||item.Magazine+item.Reserve==0||
-                (item.Position-foot).Length>78||Kits[item.Weapon].Category==5&&BotArmor(b)!=Plating.Heavy)continue;
-            int value=UnlockXP(item.Weapon);
+                (item.Position-foot).Length>78||!Demolition&&Kits[item.Weapon].Category==5&&BotArmor(b)!=Plating.Heavy)continue;
+            int value=Worth(item.Weapon);
             if(value<=score||scene.Trace(b.Eye,item.Position+new V(0,0,8))<.999)continue;
             pick=item;score=value;
         }
         if(pick==null)return;
         JournalEvent($"#{b.Id}   Подбор   /   {Kits[pick.Weapon].Name}");
-        b.WeaponId=pick.Weapon;b.Magazine=pick.Magazine;b.ReserveAmmo=pick.Reserve;
-        b.ReloadUntil=0;b.NextShot=Math.Max(Time+.4,b.NextShot);
         drops.Remove(pick);ownDropsUnderfoot.Remove(pick.Id);
+        if(Demolition&&b.WeaponId!=pick.Weapon)AddDrop(b.WeaponId,b.Eye,b.Heading,b.Magazine,b.ReserveAmmo,.6);
+        b.WeaponId=pick.Weapon;b.Magazine=pick.Magazine;b.ReserveAmmo=pick.Reserve;
+        b.ReloadUntil=0;b.NextShot=Math.Max(Time+(Demolition?SwitchDelay:.4),b.NextShot);
     }
     public bool PickupNearby(bool replace,bool autoEquip=true,DropView? focused=null)
     {

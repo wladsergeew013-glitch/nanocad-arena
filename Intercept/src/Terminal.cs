@@ -52,8 +52,8 @@ public sealed partial class Combat
         if(Demolition)
         {
             int Pay(bool defending)=>result==0?1550:(result<0)==defending?2250:1450;
-            Award(Pay(PlayerTeam==Team.CT));
-            foreach(var b in Bots)b.Wallet+=Pay(b.IsCt);
+            Award(Pay(PlayerTeam==Team.CT),"раунд");
+            foreach(var b in Bots)Credit(b,Pay(b.IsCt),"раунд");
         }
         Cue(won && result!=0 ? Sound.Win : Sound.End);
         roundResult = result == 0 ? new("НИЧЬЯ", "DRAW")

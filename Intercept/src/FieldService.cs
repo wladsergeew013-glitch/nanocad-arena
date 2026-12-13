@@ -137,13 +137,13 @@ internal static class InspectHud
               Balance.Chassis(b.Unit));
         }
         Vehicle(g.Economy.Home);Vehicle(g.Economy.Rival);
-        foreach(var b in g.ParkedUnits)Vehicle(b);
+        foreach(var b in g.OtherVehicles)Vehicle(b);
         foreach(var a in g.Actors)
         {
             if(a.Fall>0||a.Life<=0||a.Veil>.6&&a.IsCt!=g.Economy.Home.East&&(eye-a.Eye).Length>155)continue;
             var name=g.Language.BotName(a.IsCt,a.Id)+"   /   "+a.Job;
             Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(100,a.Life),a.IsCt,name,name,
-                a.IsCt==g.Economy.Home.East?(a.Working?L("Строит укрепление","Building"):L("Союзник","Friendly")):"",
+                a.IsCt==g.Economy.Home.East?(a.ProjectPercent>0?L("Строительство   ","Construction   ")+a.ProjectPercent+"%":a.ProjectPercent==0?L("Идёт к площадке","En route to site"):L("Союзник","Friendly")):"",
                 (Plating)Math.Clamp(a.Suit,0,2));
         }
         if(hp==0)return;

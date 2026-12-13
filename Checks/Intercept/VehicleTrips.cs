@@ -39,11 +39,12 @@ internal static class VehicleTrips
             Keys('0','V','6'+tier,'F','C');
             Check(g.Snapshot().Economy.Home.Unit==tier,"build from hangar");
             var built=g.Snapshot().Economy.Home;
-            Check(g.Snapshot().ParkedUnits.Any(v=>v.Unit==1&&v.Position==bay&&v.Hull>0),"original buggy stays parked");
+            Check(g.Snapshot().OtherVehicles.Any(v=>v.Unit==1&&v.Position==bay&&v.Hull>0),"original buggy stays parked");
             if(tier==2)p.Place(scene,built.Position+new V(0,east?-67:67,0));
             if(tier==3)
             {
                 Check((Strongholds.FlightPad(east)-g.Snapshot().Economy.Home.Position).Length<1,"flight pad");
+                p.Place(scene,built.Position+new V(0,east?-210:210,0),east?0:Math.PI);
                 for(int i=0;i<60&&g.Snapshot().BoardingTarget?.Unit!=3;i++)Step(new GameInput(Forward:1));
             }
             Keys('F');

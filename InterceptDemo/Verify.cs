@@ -30,12 +30,25 @@ internal sealed partial class GameWindow
         Check(!typeof(GameWindow).Assembly.GetReferencedAssemblies().Any(a => a.Name is "hostmgd" or "hostdbmgd"), "CAD dependency");
         void Click(int x,int y)=>OnMouseDown(new(MouseButtons.Left,1,(int)(x*.8),(int)(y*.8),0));
         Save("start");
+        GameAudio.CheckMix(folder);
+        testShotFolder=Path.Combine(folder,"shots");Tap(Keys.PrintScreen);
+        string firstShot=pendingShot!.GetAwaiter().GetResult();
+        Check(firstShot.StartsWith("Снимок")&&Directory.GetFiles(testShotFolder,"*.png").Length==1,"PrintScreen saves one PNG");
+        Click(1075,412);Check(volumeEdit!=null,"Lobby sound panel");
+        Click(903,270);OnMouseUp(new(MouseButtons.Left,1,0,0,0));
+        Check(volumeEdit!.Master==50,"Volume slider");
+        Tap(Keys.Down);Tap(Keys.Left);Check(volumeEdit.Steps==95,"Volume keyboard");
+        Click(819,430);OnMouseUp(new(MouseButtons.Left,1,0,0,0));Save("volume");
+        Tap(Keys.Escape);Check(plan.Levels==MixLevels.Default&&volumeEdit==null,"Cancel audio edit");
         Click(280,532);Click(724,726);Click(1500,209);Click(1500,277);Click(1500,344);Click(1500,420);
         Check(stagedBomb&&draft.Side==Team.CT&&draft.Difficulty==2&&!stagedSound&&draft.BotCount==10,"Foundry settings");
         Save("foundry");Tap(Keys.Enter);Step();
         Check(scene.Arena.Demolition&&game.Snapshot().Bomb.Enabled&&game.Difficulty==2&&game.PlayerTeam==Team.CT&&
               game.MouseSensitivity==11&&!game.SoundOn&&game.BotCount==10,"Apply settings");
-        Save("foundry-play");Tap(Keys.F6);var held=game;double paused=game.Time;
+        Save("foundry-play");Tap(Keys.F12);Check(pendingShot!.GetAwaiter().GetResult().StartsWith("Снимок"),"F12 shot");
+        Check(Directory.GetFiles(testShotFolder,"*.png").Length==2,"Screenshot no duplicates");
+        foreach(var file in Directory.GetFiles(testShotFolder,"*.png")){using var image=new Bitmap(file);Check(image.Size==ClientSize,"Shot size");}
+        testShotFolder=null;Tap(Keys.F6);var held=game;double paused=game.Time;
         Tap(Keys.F4);Check(briefing&&!stagedBomb,"Pause to lobby");Tap(Keys.Escape);
         Check(!briefing&&held==game&&paused==game.Time,"Cancel without losing a match");
         Tap(Keys.F4);Click(240,380);Click(210,730);Click(1245,209);Click(1245,277);Click(1245,344);Click(1500,420);
@@ -123,7 +136,10 @@ internal sealed partial class GameWindow
         Save("autopause");
         Click(300,425);Check(!playing&&pauseTab==1,"Pause settings");
         Click(1430,244);Check(game.MouseSensitivity==11,"Mouse sensitivity");Click(1190,244);
-        Save("pause-options");Click(274,508);Save("controls");
+        Save("pause-options");Click(989,372);Tap(Keys.Down);Tap(Keys.Left);Tap(Keys.Enter);
+        Check(game.Levels.Steps==95&&!playing&&pauseTab==1&&game.Time==frozen,"Pause volume apply");
+        Click(989,372);Tap(Keys.R);Tap(Keys.Enter);Check(game.Levels==MixLevels.Default,"Restore audio");
+        Click(274,508);Save("controls");
         Click(268,681);Check(pauseTab==4,"Confirm quit");Click(808,662);Check(pauseTab==0,"Cancel quit");
         Tap(Keys.Escape);Check(playing&&!autoPaused&&!fireTap,"Resume without firing");
         Tap(Keys.F5); Step();
@@ -156,13 +172,15 @@ internal sealed partial class GameWindow
             OnKeyDown(new(Keys.W));OnKeyDown(new(Keys.ShiftKey));
             for(int i=0;i<48;i++)Step();
             OnKeyUp(new(Keys.ShiftKey));OnKeyUp(new(Keys.W));
-            Check(game.Driving&&!game.Snapshot().Drive.Cockpit,"Clear view after leaving the bay");
+            Check(game.Driving&&game.Snapshot().Drive.Cockpit,"First person after leaving the bay");
+            Tap(Keys.V);Step();
+            Check(!game.Snapshot().Drive.Cockpit,"Rear camera after leaving the bay");
             Save(machine?"glint-drive":"buggy-drive");
             TickGame(.025,295,26);
             Save(machine?"glint-turn":"buggy-turn");
             Tap(Keys.V);Step();
             Check(game.Snapshot().Drive.Cockpit,"Manual camera");
-            Tap(Keys.V);Tap(Keys.R);Step();
+            Tap(Keys.R);Step();
             Tap(Keys.F);Step();
             for(int i=0;i<20;i++)Step();
             // An obstacle may have already stopped the vehicle before the first F.
@@ -172,6 +190,7 @@ internal sealed partial class GameWindow
         Tap(Keys.H);Tap(Keys.D8);Tap(Keys.D1);Step();
         Check(game.PlayerTeam==Team.T,"Return to human team");
         Tap(Keys.Escape); Check(!playing, "Pause");Save("pause");Click(215,330);Check(playing,"Continue by mouse");
+        Combat.PlatoonCheck(folder,(name,shot)=>{frame=shot;Save(name);});
         Combat.SteelCheck((name,shot)=>{frame=shot;Save(name);});
         var ms=new List<double>();
         game.SetBotCount(15,player);

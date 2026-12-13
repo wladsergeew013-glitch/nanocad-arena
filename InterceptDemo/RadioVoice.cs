@@ -17,16 +17,16 @@ internal sealed class RadioVoice : IDisposable
             int k=(int)(t*50);return float.Lerp(Levels[k],Levels[k+1],(float)(t*50-k));
         }
     }
-    private sealed record Speech(string Line,bool East,UiLanguage Language,long Issued);
+    private sealed record Speech(string Line,bool East,UiLanguage Language,long Issued,float Gain);
     private sealed record Playing(Clip Audio,long Start);
     private volatile Playing? playing;
     private volatile Speech? request;
     private volatile bool closed;
     private readonly AutoResetEvent changed=new(false);
     private Thread? thread;
-    public void Say(string text,bool east,UiLanguage language)
+    public void Say(string text,bool east,UiLanguage language,float gain=1)
     {
-        request=new(text,east,language,Stopwatch.GetTimestamp());
+        request=new(text,east,language,Stopwatch.GetTimestamp(),gain);
         if(thread==null)
         {
             thread=new Thread(Stream){Name="Intercept radio",IsBackground=true};
@@ -50,7 +50,7 @@ internal sealed class RadioVoice : IDisposable
         using var source=resource.Open();
         var data=new byte[checked((int)resource.Length)];source.ReadExactly(data);return data;
     }
-    public static Clip Synthesize(string text,bool east,UiLanguage language)
+    public static Clip Synthesize(string text,bool east,UiLanguage language,float gain=1)
     {
         static dynamic Create(string key)=>Activator.CreateInstance(Type.GetTypeFromProgID("SAPI."+key,true)!)!;
         static void Free(object? value){if(value!=null&&Marshal.IsComObject(value))Marshal.FinalReleaseComObject(value);}
@@ -90,6 +90,7 @@ internal sealed class RadioVoice : IDisposable
             float mouth=(float)Math.Min(1,Math.Sqrt((.65*levels[i]+.35*levels[i+1])/peak)*1.75);
             levels[i]=Math.Max(mouth,i==0?0:levels[i-1]*.70f);
         }
+        if(gain!=1)for(int i=0;i<samples.Length;i++)samples[i]=(short)(samples[i]*Math.Clamp(gain,0,1));
         using var buffer=new MemoryStream();
         using var w=new BinaryWriter(buffer,Encoding.ASCII,true);
         w.Write("RIFF"u8);w.Write(pcm.Length+36);w.Write("WAVEfmt "u8);w.Write(16);w.Write((short)1);
@@ -107,7 +108,7 @@ internal sealed class RadioVoice : IDisposable
             {
                 speaker.Stop();playing=null;
                 if(request is not {} item||closed)continue;
-                var clip=Synthesize(item.Line,item.East,item.Language);
+                var clip=Synthesize(item.Line,item.East,item.Language,item.Gain);
                 if(item!=request||closed||Stopwatch.GetElapsedTime(item.Issued).TotalSeconds>1.3)continue;
                 speaker.Stream=new MemoryStream(clip.Wave,false);speaker.Load();speaker.Play();
                 playing=new(clip,Stopwatch.GetTimestamp());

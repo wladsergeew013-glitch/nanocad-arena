@@ -38,7 +38,7 @@ public sealed partial class Combat
             Damage(b,ambush?kit.Power*2.15:kit.Power,true,b.Eye,item:EdgeName(edgeKit,Language));
             Hits++;if(edgeKit!=2)break;
         }
-        if(rival.Unit!=0&&Visible(UnitCenter(rival)))HitUnit(rival,kit.Power*.48,true);
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v)))HitUnit(v,kit.Power*.48,true);
         foreach(var s in sectors)if(s.Owner==-Side&&s.Hull>0&&Visible(s.Center))BreakTower(s.Id,kit.Power*.6);
         if(Visible(Strongholds.Approach(false)))StrikeBase(false,kit.Power*.5,true);
         return true;

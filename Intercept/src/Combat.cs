@@ -17,6 +17,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public double Veil {get;init;}
  public int EdgeKit {get;init;}
  public bool Working {get;init;}
+ public int ProjectPercent {get;init;}=-1;
  public int Life {get;init;}
  public string Job {get;init;}="";
  public int Suit {get;init;}
@@ -24,7 +25,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
 }
 public sealed record Impact(V Position,double Time,bool Blood)
 {public V Normal {get;init;}public bool Spark {get;init;}}
-public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="",int Credits=0,string Job="",bool Working=false);
+public sealed record ScoreRow(string Name,bool IsCt,int Kills,int Deaths,bool Dead,string Kit="",int Credits=0,string Job="",bool Working=false,int ProjectPercent=-1);
 public sealed partial record CombatSnapshot(double Time,ActorView[] Actors,Impact[] Effects,WeaponSpec Weapon,int Ammo,double Reload,double Recoil,bool Flash,bool HitMarker,int Health,int Armor,int Kills,int Menu,bool Dead,bool Scoped,string Notice,string[] Feed)
 {
  public TerminalState Terminal {get;init;}
@@ -86,7 +87,16 @@ public sealed partial class Combat
         public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt;
         public int Lane,Role;
         internal bool ScoutFrame;
+        public int Covering=-1,ApproachSite=-1;
+        public double ApproachAt;
         public int Wallet,Rank,Template;
+        internal int Vest;
+        public bool RunningBlade;
+        internal int Post,AssignedSite;
+        internal Assignment Duty;
+        internal double LastOrder,WaitedAtSite;
+        internal bool Crossed;
+        public double WaveDelay=10;
         public bool Pilot;
         public EndEffect End;
         public V? Priority;
@@ -104,7 +114,8 @@ public sealed partial class Combat
         public bool Taken,Fragment;public bool Alive=>Health>0&&!Taken&&!Pilot;
     }
     private readonly Scene scene;
-    private readonly Random random=new(16044);
+    private readonly Random random;
+    private readonly int matchSeed;
     private readonly WeaponHandling handling=new();
     private double shotSpeed;
     private bool shotGrounded=true,shotCrouched;
@@ -122,7 +133,7 @@ public sealed partial class Combat
     public int Money {get;private set;}=StartMoney;
     public int Reserve=>ReserveFor(Weapon);
     public int Deaths {get;private set;}
-    public double MaxSpeed=>(Scoped&&Weapon.Rule.ZoomSpeed>0?Weapon.Rule.ZoomSpeed:Weapon.Rule.Speed)*Mobility;
+    public double MaxSpeed=>Demolition&&Weapon.Id=="knife"?BladeSpeed:(Scoped&&Weapon.Rule.ZoomSpeed>0?Weapon.Rule.ZoomSpeed:Weapon.Rule.Speed)*Mobility;
     private bool score;
     private double walkPhase,moveSpeed;
     public int Kills {get;private set;}
@@ -142,8 +153,9 @@ public sealed partial class Combat
     private UiMessage notice=new("B / И — покупка. Деньги и боезапас конечные.","B — buy. Money and ammo are limited.");
     private double noticeUntil=8;
     public Combat(Scene scene,bool rounds=false):this(scene,rounds,null){}
-    internal Combat(Scene scene,bool rounds,CombatPreferences? preferences)
+    internal Combat(Scene scene,bool rounds,CombatPreferences? preferences,int seed=16044)
     {
+        matchSeed=seed;random=new Random(seed);
         this.scene=scene;Rounds=rounds;Difficulty=rounds?1:0;lastEye=scene.Position(0);foreach(var w in Catalog){magazines[w.Id]=0;reserves[w.Rule.Ammo.Id]=0;}magazines["glock"]=20;magazines["knife"]=1;reserves["9mm"]=40;
         if(preferences is { } saved)
         {
@@ -154,11 +166,18 @@ public sealed partial class Combat
     }
     internal void SetSensitivity(int value)=>MouseSensitivity=Math.Clamp(value,1,MaximumSensitivity);
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){bench=0;fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
-    private bool Spend(int amount)
-    {if(Progression){Cue(Sound.Buy);return true;}if(Money<amount){Show("Недостаточно денег","Not enough money");return false;}Money-=amount;change=-amount;changeUntil=Time+2;Cue(Sound.Buy);return true;}
+    private bool Spend(int amount,string reason)
+    {
+        if(!Progression)
+        {
+            if(Money<amount){Show("Недостаточно денег","Not enough money");return false;}
+            Credit(null,-amount,reason);change=-amount;changeUntil=Time+2;
+        }
+        Cue(Sound.Buy);return true;
+    }
     private bool CanBuy=>!Dead&&(!Rounds||RoundResult.Length==0);
     private bool CheckBuy()
     {
@@ -172,7 +191,7 @@ public sealed partial class Combat
         string id=forPrimary?primary:secondary;if(id.Length==0){Show("Сначала купите оружие","Buy a weapon first");return false;}
         var spec=Catalog.First(w=>w.Id==id).Rule.Ammo;int current=reserves[spec.Id];
         if(current>=spec.Limit){Show("Запас патронов полный","Ammo reserve is full");return false;}
-        if(!Spend(spec.Price))return false;
+        if(!Spend(spec.Price,"запас "+spec.Id))return false;
         int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;if(Progression)Show("Запас пополнен","Reserve replenished");else Show($"Куплено {amount} патронов за {spec.Price} кр.",$"Bought {amount} rounds for {spec.Price} CR");return true;
     }
     public const int KitPrice=2700;
@@ -195,7 +214,7 @@ public sealed partial class Combat
             Show("Сначала освободите основной слот","Free your primary slot first");
             return;
         }
-        if(!Spend(KitPrice))return;
+        if(!Spend(KitPrice,"набор"))return;
         var item=Catalog.First(w=>w.Id=="galil");
         Equip(item,true);
         reserves[item.Rule.Ammo.Id]=Math.Max(70,reserves[item.Rule.Ammo.Id]);
@@ -224,7 +243,8 @@ public sealed partial class Combat
             if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
             if(key=='E'&&!MenuOpen&&!Dead&&!Driving&&AtGarage&&NearbyBox()<0){OpenCommand();garageOpen=true;return;}
         }
-        if(Menu==SettingsMenu&&key=='7'){SoundOn=!SoundOn;Cue(Sound.Buy);return;}
+        if(Menu==SettingsMenu&&key=='7'){Menu=VolumeMenu;volumeRow=0;return;}
+        if(Menu==VolumeMenu){VolumeKey(key);return;}
         if(Menu==SensitivityMenu){HandleSettings(key);return;}
         if(key==KeyActions.LanguageKey){modulesOpen=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
         if(Menu==LanguageMenu)
@@ -266,7 +286,7 @@ public sealed partial class Combat
             if(Menu==0&&digit==8&&!Demolition){suitOpen=true;return;}
             if(Menu==0&&digit==9){BuyKit();return;}
             if(digit==0){Menu=Menu==0?-1:0;return;}
-            if(Menu==0){if(digit<=5)Menu=digit;else if(digit is 6 or 7)BuyAmmo(digit==6);else if(digit==8){if(Armor==100)Show("Броня уже полная","Armor is already full");else if(CheckBuy()&&Spend(650)){Armor=100;Show("Куплен бронежилет за 650 кр.","Bought body armor for 650 CR");Menu=-1;}}return;}
+            if(Menu==0){if(digit<=5)Menu=digit;else if(digit is 6 or 7)BuyAmmo(digit==6);else if(digit==8){if(Armor==100)Show("Броня уже полная","Armor is already full");else if(CheckBuy()&&Spend(VestPrice,"броня")){Armor=100;Show("Куплен бронежилет за 650 кр.","Bought body armor for 650 CR");Menu=-1;}}return;}
             var choice=Catalog.FirstOrDefault(w=>w.Category==Menu&&w.MenuSlot==digit);
             if(choice is not null){if(Buy(choice))Menu=-1;}else Show("Такого пункта нет. 0 — назад, B — закрыть","Invalid choice. 0 — back, B — close");return;
         }
@@ -318,14 +338,16 @@ public sealed partial class Combat
         {Show($"Сначала исследуйте модель   C / 5 / {gate+1}",$"Research this model first   C / 5 / {gate+1}");return false;}
         if(Owns(weapon.Id)){Show("Это оружие уже есть","You already own this weapon");return false;}
         if(Progression&&!Attained(UnlockXP(weapon.Id)))return false;
-        if(!Spend(weapon.Price))return false;
+        if(!Spend(weapon.Price,weapon.Name))return false;
         StowOrDrop(weapon);
         Equip(weapon,true);return true;
     }
     private void Equip(WeaponSpec weapon,bool buy)
     {
-        arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+.12;
-        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;if(Progression){var pool=weapon.Rule.Ammo;reserves[pool.Id]=Math.Max(reserves[pool.Id],Math.Min(pool.Limit,weapon.Magazine*2));Show("Выбрано   "+weapon.Name,"Equipped   "+weapon.Name);}
+        arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+(Demolition?SwitchDelay:.12);
+        if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;
+            if(Progression||Demolition&&Rounds)Supply(weapon);
+            if(Progression){Show("Выбрано   "+weapon.Name,"Equipped   "+weapon.Name);}
             else Show($"Куплено: {weapon.Name} за {weapon.Price} кр.",$"Bought {weapon.Name} for {weapon.Price} CR");}
     }
     private void Show(string russian,string english){if(planning)return;notice=new(russian,english);noticeUntil=Time+3;}
@@ -339,7 +361,7 @@ public sealed partial class Combat
     private bool latchFire;
     public void Step(double dt,Player player,GameInput input)
     {
-        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score&&!landingPlayer;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;
+        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score&&!landingPlayer;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
@@ -467,17 +489,18 @@ public sealed partial class Combat
                     double t=HitBox(camera.Eye,end,s.Center+new V(0,0,29));
                     if(t<hit){pointHit=s.Id;hit=t;baseHit=false;victim=null;}
                 }
-            bool unitHit=false;
-            if(rival.Unit!=0&&rival.AirUntil<=Time)
+            Base? unitHit=null;
+            foreach(var chassis in rival.Vehicles)
+            if(chassis.Unit!=0&&chassis.AirUntil<=Time)
             {
-                double unit=HitBox(camera.Eye,end,UnitCenter(rival)+new V(0,0,14));
-                if(unit<hit){unitHit=true;baseHit=false;hit=unit;victim=null;}
+                double unit=VehicleHit(camera.Eye,end,chassis);
+                if(unit<hit){unitHit=chassis;baseHit=false;hit=unit;victim=null;}
             }
             bool factoryHit=false;
             if(Side>0&&factory is {} spot)
             {
                 double t=HitBox(camera.Eye,end,spot);
-                if(t<hit){factoryHit=true;unitHit=baseHit=false;hit=t;victim=null;}
+                if(t<hit){factoryHit=true;unitHit=null;baseHit=false;hit=t;victim=null;}
             }
             int postHit=-1;
             if(!Demolition&&Side<0)for(int j=0;j<posts.Count;j++)
@@ -504,7 +527,7 @@ public sealed partial class Combat
             }
             if(postHit>=0){HitPost(postHit,Weapon.Id=="comet"?180:damage);Confirm(damage,false);}
             else if(factoryHit){HitFactory(Weapon.Id=="comet"?185:damage);Confirm(damage,factory==null);}
-            else if(unitHit)HitUnit(rival,(Weapon.Id=="comet"?100:damage)*Balance.Factor(Balance.Impact(Weapon),Balance.Chassis(rival.Unit)),true);
+            else if(unitHit!=null)HitUnit(unitHit,(Weapon.Id=="comet"?100:damage)*Balance.Factor(Balance.Impact(Weapon),Balance.Chassis(unitHit.Unit)),true);
             else if(pointHit>=0){BreakTower(pointHit,Weapon.Id=="comet"?195:damage);Confirm(damage,false);}
             else if(baseHit)StrikeBase(Side>0,Weapon.Id=="comet"?275:damage,true);
             else if(victim is not null)
@@ -549,12 +572,18 @@ public sealed partial class Combat
         if(!bot.Alive)return;
         if(!Demolition&&item==null&&(player||attacker!=null))
             damage*=Balance.Factor(Balance.Impact(player?Weapon:Kits[attacker!.WeaponId]),BotArmor(bot));
+        if(Demolition&&bot.Vest>0&&!critical)
+        {
+            var hit=item!=null?DamageType.Siege:player?Balance.Impact(Weapon):attacker!=null?Balance.Impact(Kits[attacker.WeaponId]):DamageType.Standard;
+            damage=Absorb((int)Math.Ceiling(damage),hit,ref bot.Vest);
+        }
         if(critical)damage=bot.Health;
         double amount=Math.Min(bot.Health,damage);
         bot.Health-=damage;bot.HitUntil=Time+.18;AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player)Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
-        bot.DeadAt=Time;bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
+        StopWork(bot,"потеря инженера");
+        bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?(player?Weapon.Shape:attacker==null?null:Kits[attacker.WeaponId].Shape):null;
         bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
         bot.Fragment=bot.End==EndEffect.Burst||bot.End==EndEffect.None&&damage>65;
@@ -569,7 +598,7 @@ public sealed partial class Combat
         if(player&&bot.Enemy)Earn(null);
         if(player)
         {
-            Kills++;Train(Installed.HasFlag(Module.Bounty)?50:35);Award(Installed.HasFlag(Module.Bounty)?900:550);
+            Kills++;Train(Installed.HasFlag(Module.Bounty)?50:35);Award(Installed.HasFlag(Module.Bounty)?900:EliminationPay,Installed.HasFlag(Module.Bounty)?"награда с модулем":"устранение");
             if(Installed.HasFlag(Module.Medic)||(skills&2)!=0)Health=Math.Min(100,Health+(Installed.HasFlag(Module.Medic)?15:0)+((skills&2)!=0?10:0));
             if(Installed.HasFlag(Module.Recycle)&&Weapon.Shape!="knife")
                 reserves[Weapon.Rule.Ammo.Id]=Math.Min(Weapon.Rule.Ammo.Limit,Reserve+Weapon.Magazine);
@@ -579,7 +608,7 @@ public sealed partial class Combat
     private void Plan(Bot bot)
     {
         if(bot.Avoid.Count>12)bot.Avoid.Clear();
-        var target=Demolition?BombGoal(bot):bot.Goal;
+        var target=bot.Goal;
         var costs=Progression?MemoryFor(bot.IsCt).At(Time):null;
         bot.Path=scene.Navigation.Path(bot.Eye,target,bot.Avoid,costs);
         if(bot.Path.Count==0&&bot.Avoid.Count>0)
@@ -602,9 +631,10 @@ public sealed partial class Combat
                 continue;
             }
             if(bot.Id==rescuer)continue;
+            if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
             if(!Demolition)
             {
-                if(bot.Id!=builder&&(GiveWay(bot,home,dt)||GiveWay(bot,rival,dt)))continue;
+                if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
@@ -624,13 +654,19 @@ public sealed partial class Combat
                     bot.WeaponId=KitFor(bot,BaseFor(bot.IsCt).Mask);Restock(bot);bot.NextShot=Time+2;
                 }
             }
+            // Stay committed to a timed interaction. Do not strafe off the pad
+            // or fight while the action is in progress.
+            if(Demolition&&operatorId==bot.Id&&progress>0&&workingSite>=0&&BombSite.Area(workingSite).Contains(bot.Eye))
+            {
+                bot.TargetId=0;bot.RunningBlade=false;continue;
+            }
             var skill=BotSkills[Difficulty];
             V? target=null;Bot? other=null;double nearest=skill.Sight;int targetId=0;
             bool Sees(V point)
             {
                 var d=point-bot.Eye;double length=d.Length;
                 if(length>=nearest||length<1)return false;
-                if((Math.Sin(bot.Heading)*d.X+Math.Cos(bot.Heading)*d.Y)/length<-.15)return false;
+                if((Math.Sin(bot.Heading)*d.X+Math.Cos(bot.Heading)*d.Y)/length<(Demolition?.45:-.15))return false;
                 return scene.Trace(bot.Eye,point)>.999;
             }
             if(think)
@@ -651,9 +687,19 @@ public sealed partial class Combat
                     other=Bots.FirstOrDefault(b=>b.Id==bot.TargetId&&b.Alive&&b.Enemy!=bot.Enemy);
                     if(other is not null&&SpotBot(other,bot.Eye)){target=other.Eye;targetId=other.Id;}
                 }
+                if(Demolition&&target is {} remembered&&!Sees(remembered)){target=null;other=null;targetId=0;}
                 if(target is not null)nearest=(target.Value-bot.Eye).Length;
             }
             V motion=new();double speed=!Demolition&&bot.IsCt?230:221;
+            if(Demolition)
+            {
+                bool hurry=target==null&&Time-bot.LastSeen>3&&Time>bot.ReloadUntil&&
+                    (bot.Goal-bot.Eye).Length>(bot.RunningBlade?735:900)&&Time>freezeEnds&&
+                    (!bot.IsCt||reportedCharge is not {} p||(p-bot.Eye).Length>880||armed>=0);
+                if(bot.RunningBlade!=hurry)bot.NextShot=Math.Max(bot.NextShot,Time+SwitchDelay);
+                bot.RunningBlade=hurry;
+                if(hurry)speed=BladeSpeed;
+            }
             if(target is not null)
             {
                 if(bot.TargetId!=targetId){bot.TargetId=targetId;bot.ReactAt=Time+skill.Reaction+random.NextDouble()*skill.Reaction*.65;bot.Burst=0;}
@@ -662,7 +708,7 @@ public sealed partial class Combat
                 double turn=Compat.Clamp(Math.IEEERemainder(desired-bot.Heading,2*Math.PI),-skill.Turn*dt,skill.Turn*dt);bot.Heading+=turn;
                 if(!Scout(bot)&&Rounds&&bot.Magazine<=0&&bot.ReserveAmmo>0)
                 {
-                    if(bot.ReloadUntil==0)bot.ReloadUntil=Time+Catalog.First(w=>w.Id==bot.WeaponId).Reload;
+                    if(bot.ReloadUntil==0)bot.ReloadUntil=Time+Catalog.First(w=>w.Id==bot.WeaponId).Reload*(Progression?Tech.ReloadScale(BaseFor(bot.IsCt).Mask):1);
                     else if(Time>=bot.ReloadUntil){int amount=Math.Min(Catalog.First(w=>w.Id==bot.WeaponId).Magazine,bot.ReserveAmmo);bot.Magazine=amount;bot.ReserveAmmo-=amount;bot.ReloadUntil=0;}
                 }
                 if(Scout(bot))
@@ -680,16 +726,17 @@ public sealed partial class Combat
                     int power=skill.Damage+BaseFor(bot.IsCt).Gear*2+bot.Rank*2;
                     if(canShoot&&random.NextDouble()<chance)
                     {
-                        if(other is not null){bool alive=other.Alive;Damage(other,power,false,other.Eye-new V(0,0,20),bot);if(alive&&!other.Alive){bot.Kills++;PayBot(bot,280);}}
+                        if(other is not null){bool alive=other.Alive;Damage(other,power,false,other.Eye-new V(0,0,20),bot);if(alive&&!other.Alive){bot.Kills++;PayBot(bot,Demolition?EliminationPay:280);}}
                         else
                         {
                             bool alive=!Dead;HurtPlayer(power,player,bot.Eye,Balance.Impact(Kits[bot.WeaponId]),FinishEffect(Kits[bot.WeaponId].Shape));
-                            if(alive&&Dead){Earn(bot);bot.Kills++;PayBot(bot,280);Record(bot.Id,0,bot.IsCt,Kits[bot.WeaponId].Name);}
+                            if(alive&&Dead){Earn(bot);bot.Kills++;PayBot(bot,Demolition?EliminationPay:280);Record(bot.Id,0,bot.IsCt,Kits[bot.WeaponId].Name);}
                         }
                     }
                 }
                 if(!Scout(bot)&&!Demolition&&Posted(bot))continue;
-                if(!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&(Demolition||bot.Role==1||nearest<245||Time-bot.ReactAt<1.35))
+                bool reposition=Demolition?EvadeAtPost(bot):bot.Role==1||nearest<245||Time-bot.ReactAt<1.35;
+                if(!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
                 {
                     // Imperfect intermittent strafing, not a stationary turret.
                     double side=Math.Sin(Time*.9+bot.Id)>0?1:-1;
@@ -706,7 +753,7 @@ public sealed partial class Combat
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.
-                    double heading=(bot.Watch>=0?Window(bot.Watch).Yaw:(bot.IsCt?-1:1)*Math.PI/2)+Math.Sin(Time*1.6+bot.Id)*.75;
+                    double heading=Demolition?WatchDirection(bot):(bot.Covering>=0?Math.Atan2(sectors[bot.Covering].Center.X-bot.Eye.X,sectors[bot.Covering].Center.Y-bot.Eye.Y):bot.Watch>=0?Window(bot.Watch).Yaw:(bot.IsCt?-1:1)*Math.PI/2)+Math.Sin(Time*1.6+bot.Id)*.75;
                     bot.Heading+=Compat.Clamp(Math.IEEERemainder(heading-bot.Heading,2*Math.PI),-3*dt,3*dt);
                     continue;
                 }
@@ -735,6 +782,7 @@ public sealed partial class Combat
                 separation+=fromPlayer.Unit*(3*(72-fromPlayer.Length)/72);
             speed*=BotPace(bot);motion=(motion+separation*.7).Unit;
             if(shelterMask!=0)motion=ClearBarricade(bot,motion);
+            if(scene.TowerMask!=0)motion=SkirtTower(bot,motion);
             var offset=motion*(speed*dt);
             int steps=Math.Max(1,(int)Math.Ceiling(offset.Length/3));var before=bot.Eye;
             for(int i=0;i<steps;i++)
@@ -779,7 +827,7 @@ public sealed partial class Combat
             double age=b.Alive?0:Math.Max(.001,Time-b.DeadAt);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Working=OnSite(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)?"knife":b.WeaponId,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Working=OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
                 End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };
@@ -792,18 +840,18 @@ public sealed partial class Combat
         Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,PlayerEye=lastEye,PlayerYaw=lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
-        EdgeKit=edgeKit,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
+        EdgeKit=edgeKit,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),ParkedUnits=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
+        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        Fund=Ledger(),Automatic=autoEconomy,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        Workshop=WorkshopState(),Plan=DeliveryView(),Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=DeathScene.Active,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
-        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(BaseFor(b.IsCt).Unit,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b)))).ToArray()
+        Scores=new[]{new ScoreRow(Language.Pick("Вы","You"),PlayerTeam==Team.CT,Kills,Deaths,Dead,Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))}.Concat(Bots.Select(b=>new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),b.IsCt,b.Kills,b.Deaths,!b.Alive&&!b.Pilot,b.Pilot?ChassisName(RideOf(b)?.Unit??0,b.IsCt,Language):Scout(b)?EdgeName(0,Language):Kits[b.RunningBlade?"knife":b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b),WorkProgress(b)))).ToArray()
     };
 }

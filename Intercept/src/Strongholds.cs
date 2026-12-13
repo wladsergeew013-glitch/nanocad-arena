@@ -11,8 +11,8 @@ public static class Strongholds
     public static V Bay(bool east)=>new(east?3182:-1454,east?879:465,64.03);
     internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
-    // Flight line outside the low roof. Ground vehicles start inside the bay.
-    public static V FlightPad(bool east)=>Bay(east)+new V(east?-207:207,0,0);
+    // A separate apron keeps landings clear of the main vehicle exit.
+    public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-412:412,0);
     public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
     public static V Beacon(bool east)=>Position(east)+new V(0,0,125);
     public static V Defense(bool east)=>Position(east)+new V(0,0,213);
@@ -77,7 +77,7 @@ public sealed partial class Combat
         }
         return true;
     }
-    private void BuildDefense(bool local)
+    private void BuildDefense(bool local,int worker=0)
     {
         var b=local?home:rival;
         int cost=b.Tower==0?Orders.Price:800;
@@ -86,7 +86,7 @@ public sealed partial class Combat
             if(local)Show("Проверьте фонд, защиту и таймер башни","Check funds, defense and tower timer");
             return;
         }
-        if(!Pay(b,Purchase.Tower,cost,10))return;
+        if(!Pay(b,Purchase.Tower,cost,10,worker:worker))return;
         b.Tower+=b.TowerTier==0?Orders.MaxHealth:170;
         b.TowerTier++;b.NextZap=Time+.5;
         if(local){Cue(Sound.Order);Show("Башня прикрывает базу","Base tower online");}

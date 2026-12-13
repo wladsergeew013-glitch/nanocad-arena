@@ -44,9 +44,9 @@ internal sealed partial class GameWindow
             match.SelectRoom();down.Clear();
             if(match.ViewState().Network.Length==0)return;
         }
-        game.EndRecording();game.Disconnect();game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
+        game.EndRecording();game.Disconnect();game.MixChanged-=audio.UpdateLevels;game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
-        if(!verifying){game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
+        if(!verifying){if(audio.Levels!=game.Levels)audio.UpdateLevels(game.Levels);game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.RecordMatches("EXE");}
         showFps=stagedFps;radioMode=stagedRadio;
         Text="Перехват   /   "+scene.Arena.Name(game.Language)+"     •     "+Application.ProductVersion.Split('+')[0];
         adviser.Clear();showRadio=false;radio.Silence();camera.Reset();briefing=false;hot=-1;
@@ -86,9 +86,10 @@ internal sealed partial class GameWindow
                 break;
             case 2:case 3:plan=plan.WithSide(id==2?Team.T:Team.CT);break;
             case 8:stagedRadio=Step(stagedRadio,stagedSound?3:2);break;
-            case 4:case 5:case 6:case 7:case 9:case 10:
+            case 7:plan=plan with{Levels=plan.Levels.Toggle()};break;
+            case 4:case 5:case 6:case 9:case 10:
                 var option=id switch{4=>MatchOption.Skill,5=>MatchOption.Bots,6=>MatchOption.Sensitivity,
-                    7=>MatchOption.Sound,9=>MatchOption.Detail,_=>MatchOption.Fps};
+                    9=>MatchOption.Detail,_=>MatchOption.Fps};
                 plan=plan.Step(option,dir,game.MaxBots);break;
             case 17:case 18:plan=plan.Step(id==17?MatchOption.Rounds:MatchOption.Switch,dir,game.MaxBots);break;
             case 11:BeginMatch(false);return;
@@ -101,6 +102,8 @@ internal sealed partial class GameWindow
     }
     private void LobbyKey(Keys key,bool shift)
     {
+        if(focus==7&&key==Keys.Space){OpenVolume();return;}
+        if(focus==7&&key is Keys.Left or Keys.Right){plan=plan.Step(MatchOption.Sound,key==Keys.Left?-1:1,game.MaxBots);Invalidate();return;}
         switch(key)
         {
             case Keys.F6:case Keys.Enter:Adjust(11,1);break;
@@ -230,13 +233,21 @@ internal sealed partial class GameWindow
             Border(i+2,chosen,c);
         }
         string Yes(bool on)=>on?"Вкл":"Выкл";
-        string[] names={"Сложность","Ботов в матче","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
-        string[] values={Combat.BotSkills[draft.Difficulty].Name,draft.BotCount.ToString(),draft.MouseSensitivity.ToString(),
+        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":"Старт / предел","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
+        string[] values={Combat.BotSkills[draft.Difficulty].Name,Tech.RosterSize(draft.BotCount,plan.Map.Demolition),draft.MouseSensitivity.ToString(),
             Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
         for(int i=0;i<names.Length;i++)
         {
             var a=Buttons[4+i];
             R(a.X,a.Y,a.Width,a.Height,Over(4+i)?0x20384A:0x122332);
+            if(i==3)
+            {
+                T(a.X+20,a.Y+30,"Громкость",23,0xC6D9E5);
+                T(1212,a.Y+31,"Настроить",20,mint,true);
+                T(1384,a.Y+31,plan.Levels.Master+"%",22,white,true,false,true);
+                R(1450,a.Y+6,76,52,stagedSound?0x194643:0x49322F);
+                T(1488,a.Y+31,Yes(stagedSound),19,stagedSound?mint:fire,true,false,true);continue;
+            }
             T(a.X+20,a.Y+30,names[i],23,0xC6D9E5);
             T(1251,a.Y+29,"‹",36,mint,true,false,true);
             T(1378,a.Y+30,values[i],23,white,true,false,true);

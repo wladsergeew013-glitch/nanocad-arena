@@ -12,13 +12,19 @@ public sealed partial class Combat
     };
     private void FitVehicle(int type)
     {
+        if(home.Unit==0)return;
         if((home.Blueprints&(1<<type))==0)
         {
             if(TeamCredits<VehicleFees[type]){Show("Недостаточно влияния","Need more influence");return;}
             if(!Pay(home,Purchase.Module,VehicleFees[type],item:type))return;
             home.Blueprints|=1<<type;
         }
-        home.CustomModule=true;home.Module=type;home.Lock=0;home.Seeker=null;
+        var gear=home.HQ.Equipment[home.Unit];
+        gear.Configured=true;
+        var main=new Part(type,gear.Grade(0,type,home.Blueprints));
+        gear.Spec=gear.Spec with{Main=main};
+        home.GearSet=home.GearSet with{Main=main};
+        home.CustomModule=true;home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
         Cue(Sound.Order);
         Show("Модуль   /   "+Loadout(type,home.Unit,UiLanguage.Russian),"Module   /   "+Loadout(type,home.Unit,UiLanguage.English));
@@ -27,7 +33,10 @@ public sealed partial class Combat
     private void ChooseModule(Base b,Base other)
     {
         b.EvaluateModuleAt=Time+2;
-        bool detected=other.Unit!=0&&Intel(other.Position,b==BaseFor(true));
+        bool east=b.HQ==BaseFor(true).HQ;
+        other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&Intel(flyer.Position,east)&&Across(flyer.Position,b.Position)<980
+            ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
+        bool detected=other.Unit!=0&&Intel(other.Position,east);
         bool committed=b.Assignment==4;
         int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
             3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
@@ -35,7 +44,7 @@ public sealed partial class Combat
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
         if(fee!=0)
         {
-            if(b.Order>0||(b==home?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
+            if(b.Order>0||(Allied(b)?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
             {
                 // A failed purchase must not leave the pilot with an air-only
                 // profile when no aircraft is present. The basic profile is free.
@@ -48,8 +57,9 @@ public sealed partial class Combat
     }
     private void SkyTick(Base b,Base opponent,double dt)
     {
-        if(!InFlight(opponent))
+        if(Chassis(opponent,3) is not {} air||!InFlight(air))
         {b.Lock=0;b.Seeker=null;return;}
+        opponent=air;
         var p=UnitCenter(b);
         var goal=UnitCenter(opponent);
         if(b.Seeker is {} spark)
@@ -58,68 +68,133 @@ public sealed partial class Combat
             if(scene.Trace(spark,next)<.999){b.Seeker=null;return;}
             if((goal-spark).Length<Math.Max(12,dt*620))
             {
-                b.Seeker=null;HitUnit(opponent,37*Balance.Factor(DamageType.Air,Plating.Flyer),false);
+                b.Seeker=null;HitUnit(opponent,b.GearSet.Impact(b.Unit)*Balance.Factor(DamageType.Air,Plating.Flyer),false);
                 Cue(Sound.Pulse);return;
             }
             b.Seeker=next;TraceLight(spark,next,0x9CFAFF);
             return;
         }
-        if(Time<b.NextAttack||(p-goal).Length>980||scene.Trace(p,goal)<.999){b.Lock=0;return;}
+        if((p-goal).Length>980||scene.Trace(p,goal)<.999||!Aligned(b,goal)||Time<b.NextAttack){b.Lock=0;return;}
         b.Lock=Math.Min(1,b.Lock+dt/1.1);
         if(b.Lock>=1)
         {
-            b.Lock=0;b.Seeker=p;b.NextAttack=Time+1.6;
-            if(b==home)Cue(Sound.Arc);
+            b.Lock=0;b.Seeker=Emit(b,Allied(b)?Side<0:Side>0);b.NextAttack=Time+1.6;
+            if(Allied(b))Cue(Sound.Arc);
         }
     }
 }
 internal static partial class WorldArt
 {
-    private static void FitVisual(Mesh m,int type,int unit,bool east,V center,V x,V y)
+    private static void FitVisual(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near,double flash,int hand)
     {
-        V p=center+Z*(unit is 2 or 4?29:unit==3?16:21);
-        if(!east&&unit==1)p-=x*4;
-        int trim=east?0x65F4D6:0xFF9953;
-        if(unit==3)
+        const int carbon=0x101A2C,joint=0x344962,alloy=0x9AB1C4;
+        int plate=east?0x2F858B:0x637E9B,top=east?0x78CCC0:0xCBD9DA;
+        int band=east?0x42F5C4:0xF47E38;
+        double s=rig.Width;
+        var y=rig.Side;
+        V P(double a,double b=0,double h=0)=>center+rig.Local(a,b,h);
+        void Tile(double a,double end,double offset,double z,double w,double h,int color,double taper=1)=>
+            m.Part(P(a,offset,z),P(end,offset,z),y,w*s,h*s,color,taper);
+        void Drum(double a,double end,double offset,double z,double r,int color,double taper=1)=>
+            m.Round(P(a,offset,z),P(end,offset,z),y,r*s,r*s,color,taper);
+        // Low bearing, segmented cheeks and a recessed, faction-coloured visor.
+        var collar=P(0,0,unit==3?11:-11);
+        m.Round(collar,P(-1),y,17*s,17*s,carbon,.88);
+        if(east)m.Round(P(-19),P(12),y,16*s,11*s,plate,.72,near);
+        else Tile(-20,11,0,0,16,10,joint,.82);
+        if(near)
         {
-            foreach(int sign in new[]{-1,1})
+            Tile(-19,4,0,9,10,2,top,.71);
+            Tile(-13,6,0,11,3,1,band,.65);
+            Tile(-21,-20,0,0,10,5,carbon);
+            Tile(-22,-21,0,1,6,1.65,band);
+        }
+        for(int k=-1;k<=1;k+=2)
+        {
+            if(east)m.Round(P(-17,14*k),P(18,14*k,-1),y,7*s,10*s,top,.36,near);
+            else Tile(-14,14,15*k,0,6,10,plate,.57);
+            Tile(-13,-8,15*k,0,6.4,10.4,band,.95);
+            if(near)
             {
-                var node=center+y*(sign*31)-Z*6;
-                m.Part(node+Z*9,node,x,10,4,0x30435B);
-                for(int j=0;j<(type==3?2:1);j++)
+                // Inset side panels, a recessed turntable and two lights, mirrored on both cheeks.
+                m.Round(P(-3,19*k,0),P(-3,21.8*k,0),rig.Along,7.5*s,7.5*s,carbon,.91,true);
+                m.Round(P(-3,21.7*k,0),P(-3,22.4*k,0),rig.Along,5.6*s,5.6*s,alloy,.78,true);
+                m.Round(P(-3,22.4*k,0),P(-3,22.9*k,0),rig.Along,3.8*s,3.8*s,joint,.87,true);
+                Tile(-5,0,23*k,.3,.45,1.1,band);
+                Tile(4,11,19*k,.5,1.35,4,carbon,.86);
+                Tile(6,10,20.4*k,1.5,.4,.85,band);
+                Tile(-11,7,10*k,8.5,2.1,1.4,top,.64);
+                Tile(-17,-15,21*k,1,1,6.5,carbon);
+            }
+        }
+        switch(type)
+        {
+            case 0:
+                for(int k=-1;k<=1;k+=2)
                 {
-                    var q=node+y*(j*sign*7);
-                    m.Round(q-x*11,q+x*16,y,4,4,type==3?0xB9CBD5:0x39435B,.85);
-                    m.Round(q+x*16,q+x*23,y,3.8,3.8,type==3?0x70F1FF:trim,.35);
+                    Tile(5,27,k*6,0,5,5,alloy,.78);
+                    Drum(25,49,k*6,0,3.8,carbon,.81);
+                    Tile(45,54,k*6,0,4.6,4.6,plate,.8);
+                    if(near){Tile(44,46,k*6,0,4.9,4.9,band);Drum(53.8,54.3,k*6,0,2.4,carbon);}
                 }
-            }
-            return;
+                break;
+            case 1:
+                // Compact rotary cluster with paired side drums.
+                Drum(6,23,0,0,10,carbon,.9);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Drum(-13,7,21*k,0,10,alloy,.89);
+                    Drum(7,9,21*k,0,9,carbon);
+                    Drum(9,10,21*k,0,5.6,band);
+                    for(int j=-1;j<=1;j+=2)Drum(19,40,k*3.3,j*3.3,2.8,joint);
+                }
+                Drum(30,34,0,0,8,band);break;
+            case 2:
+                // A long split projector with a violet centre strip.
+                Tile(4,37,0,0,11,8,carbon,.66);
+                Tile(30,72,0,0,5,4,0xBB9DFF,.5);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Tile(13,40,9*k,0,5,8,top,.68);
+                    Tile(38,74,7*k,0,4,5,plate,.64);
+                    if(near)
+                    {
+                        Tile(39,66,10.3*k,0,.95,2.6,carbon,.75);
+                        Tile(41,63,11.3*k,0,.4,.85,0xBD99FF);
+                        Tile(69,75,7*k,0,3.7,4.6,joint,.79);
+                    }
+                    if(near)for(int j=0;j<3;j++)Tile(20+j*6,23+j*6,9*k,0,5,8,0xA48CFF,.9);
+                    Tile(65,69,7*k,0,3.9,5,0xD6BFFF);
+                }
+                break;
+            case 3:
+                for(int k=-1;k<=1;k+=2)
+                {
+                    Tile(-12,23,k*15,1,10,13,top,.87);
+                    Tile(-9,-5,k*15,1,10.2,13.3,band);
+                    Tile(21,27,k*15,1,9.3,11.8,carbon,.89);
+                    if(near)
+                    {
+                        Tile(-2,17,24.5*k,1,1.2,8,joint,.86);
+                        for(int j=0;j<3;j++)Tile(j*5,3+j*5,25.9*k,1,.6,5,j==0?band:alloy,.87);
+                        Tile(-6,13,15*k,13,5,1.5,plate,.86);
+                    }
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        Drum(26,28,15*k,1+j*5,4.6,alloy,.92);
+                        Drum(28,28.5,15*k,1+j*5,3.4,0x59D4FF);
+                    }
+                }
+                Tile(-3,4,0,11,2,7,joint);
+                Tile(-3,1,0,18,14,4,plate,.91);
+                Tile(1,2,0,18,10,1.6,0x63EEFF);break;
         }
-        m.Round(p,p+Z*5,x,10,8,0x263646,.84);
-        if(type==3)
+        if(flash>0)
         {
-            foreach(int k in new[]{-1,1})
-            {
-                V q=p+y*(6*k);
-                m.Part(q,q+x*5+Z*15,y,4,4,0x688190,.94);
-                m.Part(q+x*5+Z*15,q+x*6+Z*17,y,3.8,3.8,0x6CE8FC);
-            }
-        }
-        else if(type==2)
-        {
-            m.Round(p+Z*5,p+x*29+Z*8,y,5,5,0x615B93,.7);
-            m.Round(p+x*20+Z*7,p+x*25+Z*7.5,y,4.7,4.7,0xCDBBFF);
-        }
-        else if(type==1)
-        {
-            m.Round(p+Z*4,p+Z*12,x,9,8,trim,.72);
-            m.Round(p+Z*8,p+x*16+Z*8,y,4,4,0x213246);
-        }
-        else foreach(int k in new[]{-1,1})
-        {
-            V q=p+y*(k*4)+Z*5;
-            m.Part(q-x*3,q+x*18,y,2,2,0x435564);
-            m.Part(q+x*15,q+x*19,y,2.1,2.1,trim);
+            V tip=center+rig.Tip(type,hand);
+            double j=s*(.55+.45*flash);
+            m.Round(tip,tip+rig.Along*(22*j),y,10*j,10*j,type==2?0xD9B6FF:band,.06);
+            m.Part(tip-rig.Up*(3*j),tip+rig.Along*(15*j),y,4*j,14*j,0xFFF6CA,.06);
         }
     }
 }

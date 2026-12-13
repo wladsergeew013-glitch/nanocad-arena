@@ -129,7 +129,8 @@ internal static class PortHud
             string status=!defense&&!live?(bomb.Carrier==0?L("БОМБА У ВАС","YOU CARRY"):bomb.Carrier<0?L("НА ЗЕМЛЕ","DROPPED"):L("НОСИТЕЛЬ   Т ","CARRIER   T ")+bomb.Carrier.ToString("00")):"";
             Rect(-234,254,468,32,0x132C3F);
             Text(-221,265,L("РАУНД  ","ROUND  ")+game.Round+" / "+bomb.Limit,15);
-            Text(8,265,status,15,Yellow);
+            if(defense&&!live&&bomb.Marker.HasValue)status=bomb.Report(game.Language);
+            Text(-4,265,status,15,bomb.State==ChargeState.LastSeen?Muted:Yellow);
             if(bomb.Progress>0)Rect(-234,250,468*bomb.Progress,5,Mint);
         }
         else

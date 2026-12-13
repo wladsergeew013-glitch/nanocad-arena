@@ -3,6 +3,8 @@ namespace CadDustLab;
 public readonly record struct SquadMember(int Id,V Eye,V Target,int Job,bool Alive,bool Manual,bool Hold,bool Pilot,int Template,int Rank,int Budget,string Gear)
 {
     public OrderStop[] Route {get;init;}=Array.Empty<OrderStop>();
+    public int ProjectPercent {get;init;}=-1;
+    public string TaskName {get;init;}="";
     public bool OnWatch {get;init;}=default;
     public int Health {get;init;}=default;
 }
@@ -23,7 +25,7 @@ public sealed partial class Combat
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
            b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name)
-           {Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
+           {ProjectPercent=WorkProgress(b),TaskName=JobName(b),Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
 
     private double pingUntil;
     private V pingPoint;
@@ -39,7 +41,7 @@ public sealed partial class Combat
     }
     private void ClearGroup(){dragTask=null;dragOrigin=null;selection=selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
-    private V Badge(Bot b)=>b.Pilot?CommandScreen.VehiclePoint(home.View(Side<0,Time),sectors):CommandScreen.MapPoint(b.Eye);
+    private V Badge(Bot b)=>RideOf(b) is {} vehicle?CommandScreen.VehiclePoint(vehicle.View(Side<0,Time),sectors):CommandScreen.MapPoint(b.Eye);
     private void MapButtons(GameInput input)
     {
         bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
@@ -147,7 +149,7 @@ public sealed partial class Combat
         b.StableSince=-1;b.Watch=-1;b.Claim=-1;
         b.Priority=b.Tasks.Count>0?b.Tasks[0].Point:null;
         b.Defend=b.Tasks.Count>0&&b.Tasks[0].Hold;
-        if(b==approaching||b==seat)return;
+        if(EnRoute(b)||b==seat)return;
         if(b.Id==builder&&autoPlant&&b.Priority.HasValue)
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
@@ -199,12 +201,13 @@ public sealed partial class Combat
     }
     private void StepTasks(Bot b)
     {
-        if(b.Tasks.Count<2||b.Enemy||b==seat||b==approaching||b.Id==builder||!b.Alive&&!b.Pilot)return;
+        if(b.Tasks.Count<2||b.Enemy||b==seat||EnRoute(b)||b.Id==builder||!b.Alive&&!b.Pilot)return;
         var task=b.Tasks[0];
-        V diff=(b.Pilot?home.Position:b.Eye)-task.Point;
+        var vehicle=RideOf(b);
+        V diff=(vehicle?.Position??b.Eye)-task.Point;
         bool arrived=diff.X*diff.X+diff.Y*diff.Y<=(b.Pilot?10000:6400);
-        if(b.Pilot&&!home.Returning&&home.Route.Count>0&&home.Waypoint==home.Route.Count-1&&
-            Across(home.Position,home.Route[^1])<2)arrived=true;
+        if(vehicle!=null&&!vehicle.Returning&&vehicle.Route.Count>0&&vehicle.Waypoint==vehicle.Route.Count-1&&
+            Across(vehicle.Position,vehicle.Route[^1])<2)arrived=true;
         if(!b.Pilot&&task.Node>=0)arrived=diff.Length<36;
         if(!b.Pilot&&task.Window>=0)arrived=Posted(b);
         if(!b.Pilot&&task.Flag>=0)

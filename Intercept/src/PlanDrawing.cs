@@ -131,9 +131,12 @@ public sealed partial class PlanDrawing
             for(int i=0;i<2;i++)
             {
                 var point=Map(BombSite.Area(i).Center);
-                Square(output,point,Math.Max(11,TerminalState.Radius*scale*.365),
-                    game.Bomb.Site==i?0xFF6950:i==0?0xFFBF62:0x75CDED);
-                labels.Add(new(point+new V(-5,-6,90),BombSite.Key(i),15,0x081423));
+                int color=game.Bomb.Site==i?0xFF6950:i==0?0xFFBF62:0x75CDED;
+                var badge=point+new V(-27,0,0);
+                DraftGeometry.AddLine(output,badge,point,color,1.5);
+                Square(output,badge,10,color);
+                MapIcons.Signal(output,point,8,color,0);
+                labels.Add(new(badge+new V(-5,-6,90),BombSite.Key(i),15,0x081423));
             }
         }
         else
@@ -159,17 +162,13 @@ public sealed partial class PlanDrawing
             }
         }
         foreach (var actor in game.Actors)
-            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||!game.Bomb.Enabled&&actor.Veil<.6&&game.Seen(actor.Eye)))
+            if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||(!game.Bomb.Enabled&&actor.Veil<.6&&game.Seen(actor.Eye))))
             {
                 var point=Map(actor.Eye);
                 MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
             }
-        if(game.Bomb.Marker is {} charge)
-        {
-            var c=Map(charge);
-            MapIcons.Signal(output,c,10,0xFFD05E,game.Time);
-            Square(output,c+new V(0,8,0),4,0xFFD05E);
-        }
+        if(game.Bomb.Enabled)foreach(var sight in game.Bomb.Sightings)
+            MapIcons.Contact(output,Map(sight.Position),sight,game.Time,6);
         V position=Map(game.PlayerEye);
         if(!game.Bomb.Enabled)
         {
@@ -181,7 +180,7 @@ public sealed partial class PlanDrawing
                 MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.PilotId==0,driving);
                 if(driving)position=point;
             }
-            foreach(var unit in game.ParkedUnits)Icon(unit,unit.East==game.Economy.Home.East);
+            foreach(var unit in game.OtherVehicles)Icon(unit,unit.East==game.Economy.Home.East);
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
         }
@@ -193,6 +192,7 @@ public sealed partial class PlanDrawing
             return;
         }
         output.Add(new(new[] { position+forward*11,position-forward*6+right*6,position-forward*6-right*6 },0xFFFFFF));
+        if(game.Bomb.Marker is {} charge)MapIcons.Charge(output,Map(charge),game.Bomb.State,game.Time,1);
     }
 
     public void AddTo(List<ScreenPolygon> output, List<ScreenLabel> text, List<ScreenStroke> lines, UiLanguage language = UiLanguage.Russian)

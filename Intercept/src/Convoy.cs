@@ -46,15 +46,14 @@ public sealed partial class Combat
 
     private bool TrafficAhead(Base b,V next,out V point,out double radius)
     {
-        var other=b==home?rival:home;
-        point=other.Position;radius=Clearance(b.Unit)+Clearance(other.Unit);
-        if(other.Unit>0&&other.AirUntil<=Time&&Math.Abs(UnitCenter(b).Z-UnitCenter(other).Z)<92&&
-            Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
-        foreach(var group in new[]{b,other})
-        foreach(var parked in group.Parked)
+        point=default;radius=0;
+        // Test a pair exactly once per candidate displacement. No arrays on the hot path.
+        for(int i=0;i<2;i++)
+        foreach(var v in (i==0?home:rival).Vehicles)
         {
-            var v=parked.View;point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
-            if(Math.Abs(next.Z-point.Z)<90&&Closing(b.Position,next,point,radius))return true;
+            if(v==b||v.Unit==0||v.AirUntil>Time||Math.Abs(UnitCenter(b).Z-UnitCenter(v).Z)>=92)continue;
+            point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
+            if(Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
         }
         if(b.Unit==3)return false;
         radius=Clearance(b.Unit);
@@ -68,6 +67,12 @@ public sealed partial class Combat
         return false;
     }
 
+    private bool GiveWay(Bot bot,double dt)
+    {
+        foreach(var v in home.Vehicles)if(GiveWay(bot,v,dt))return true;
+        foreach(var v in rival.Vehicles)if(GiveWay(bot,v,dt))return true;
+        return false;
+    }
     private bool GiveWay(Bot bot,Base b,double dt)
     {
         if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
@@ -103,7 +108,8 @@ public sealed partial class Combat
     }
     private void RouteAround(Base b,V? obstacle=null,double radius=0)
     {
-        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius);
+        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius,scene.TowerMask);
+        b.TowerLayout=scene.TowerMask;
         b.Waypoint=0;b.Walls=scene.Shelters;b.RerouteAt=Time+.85;
         b.Stalled=b.Route.Count==0;
         b.Retry=b.Stalled?Time+1.6:0;
@@ -114,7 +120,7 @@ public sealed partial class Combat
     private void FollowRoute(Base b,double dt)
     {
         b.Encounter=false;
-        if(b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
+        if(b.TowerLayout!=scene.TowerMask||b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
         {
             if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;
             RouteAround(b);
@@ -169,13 +175,28 @@ public sealed partial class Combat
         var turned=Ride(b.Unit,b.Position,course);
         if(!VehicleSpace(b.Unit,turned,course))
         {
+            // A corner can leave the chassis clear but without room for the
+            // next few degrees of rotation. Ease toward the lane at the current
+            // angle, checking the same footprint and traffic as normal travel.
+            if(!air&&b.YieldSince>=0&&Time-b.YieldSince>=.24)
+            {
+                double stepOut=Math.Min(Math.Min(5,dt*56),gap);
+                for(int attempt=0;attempt<3;attempt++)
+                {
+                    var dir=attempt switch{0=>flat.Unit,1=>Heading(b.Course)*-1,_=>Heading(b.Course)};
+                    var nudge=Ride(b.Unit,b.Position+dir*stepOut,b.Course);
+                    if(!VehicleSpace(b.Unit,nudge,b.Course)||TrafficAhead(b,nudge,out _,out _))continue;
+                    if(attempt>0&&!VehicleSpace(b.Unit,Ride(b.Unit,nudge,course),course))continue;
+                    b.Travel+=Across(b.Position,nudge);b.Position=nudge;return;
+                }
+            }
             WaitForLane(b,b.Position+flat.Unit*118,60);
             return;
         }
         b.Course=course;b.Position=turned;
         if(Math.Abs(turn)>(crab?.01:.85))return;
         double speed=air?174:crab?54:b.Unit is 2 or 4?98.56:207.2;
-        double length=Math.Min(gap,dt*speed*Math.Cos(turn));
+        double length=Math.Min(gap,dt*speed*b.GearSet.Speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
         V step=flat.Unit*(length/pieces);
         for(int i=0;i<pieces;i++)

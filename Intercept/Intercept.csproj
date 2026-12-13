@@ -15,7 +15,7 @@
   </PropertyGroup>
   <Import Project="Gameplay.props" />
   <ItemGroup>
-    <Compile Include="src/CadAsyncCommands.cs;src/HostCompatibility.cs" />
+    <Compile Include="src/CadAsyncCommands.cs;src/HostCompatibility.cs;../InterceptDemo/Canvas.cs;../InterceptDemo/BandRaster.cs" />
     <Compile Include="$(EngineRoot)CadSettings.cs;$(EngineRoot)FrameDiagnostics.cs;$(EngineRoot)BestEffort.cs;$(EngineRoot)InputCapture.cs;$(EngineRoot)InputFocus.cs;$(EngineRoot)LatestWorker.cs;$(EngineRoot)PhysicalInput.cs" />
     <Reference Include="hostmgd" HintPath="$(NanoCadRefs)\hostmgd.dll" Private="false" />
     <Reference Include="hostdbmgd" HintPath="$(NanoCadRefs)\hostdbmgd.dll" Private="false" />

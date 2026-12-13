@@ -40,6 +40,7 @@ body.vehicle #fleetTotal{line-height:1.55}
 <button id="fleet" aria-pressed="false" hidden>Техника</button><div id="detail"></div></section>
 <section class="summary" id="fleetBar" hidden aria-label="Работа экипажей">
 <div id="fleetTotal"></div><button id="fleetSide" aria-label="Сменить фракцию"></button>
+<select id="chassis" aria-label="Следить за машиной"></select>
 <small>Самый долгий эпизод</small><button id="crewJump"></button><button id="waitJump"></button><button id="gateJump"></button>
 </section>
 <section class="controls"><canvas id="seek" width="1440" height="52"></canvas><div class="bar">
@@ -60,37 +61,52 @@ let losses=false,bins=[],totals=new Map(),dead=[0,0];
 const bounds=(v,r)=>v[2]>r.X+18&&v[2]<r.Right-18&&v[3]>r.Y+18&&v[3]<r.Top-18&&v[4]<134;
 // Time-weighted samples. Ignore preparation, vehicles, respawns and jumps across missing samples.
 let fleet=false,faction=0,stops=[[],[]];
+const designs=[1,1],records=[new Map(),new Map()],empty=Array(27).fill(0);
+const garage=(f,k)=>[f.units[k],...(f.other?.[k]||[])];
+const slot=(f,k,id=designs[k])=>garage(f,k).find(u=>(u[25]||1)===id)||empty;
+function follow(k,id=designs[k]){
+ faction=k;designs[k]=id;stops[k]=records[k].get(id);
+ q('chassis').replaceChildren(...Array.from(records[k].keys(),model=>new Option(models[k][model],model,false,model===id)));
+}
+
 // Counters are cumulative centiseconds. Identify a contiguous episode from
 // adjacent samples only, never glue together gaps or separate vehicle lives.
 function fleetAnalysis(){
  q('fleet').hidden=!world.port;
  if(!world.port||!frames.length)return;
  for(let k=0;k<2;k++){
-  for(const field of [15,16,19]){
-   let run=0,start=0,best=0,at=0;
-   for(let i=1;i<frames.length;i++){
-    const f=frames[i],b=frames[i-1],u=f.units[k],v=b.units[k];
-    const part=u[field]-v[field],dt=f.t-b.t;
-    if(!u[0]||u[0]!==v[0]||f.round!==b.round||dt<=0||dt>.7||part<=0||part>dt*100+2){run=0;continue}
-    if(!run)start=i;
-    run+=part;
-    if(run>best){at=start;best=run}
-    if(part<dt*100-2)run=0;
+  for(const last of garage(frames.at(-1),k)){
+   const id=last[25]||1,summary=[];
+   for(const field of [15,16,19]){
+    let run=0,start=0,best=0,at=0;
+    for(let i=1;i<frames.length;i++){
+     const f=frames[i],b=frames[i-1],u=slot(f,k,id),v=slot(b,k,id);
+     const part=u[field]-v[field],dt=f.t-b.t;
+     if(!u[0]||u[0]!==v[0]||u[26]!==v[26]||f.round!==b.round||dt<=0||dt>.7||part<=0||part>dt*100+2){run=0;continue}
+     if(!run)start=i;
+     run+=part;
+     if(run>best){at=start;best=run}
+     if(part<dt*100-2)run=0;
+    }
+    summary.push({i:at,seconds:best/100});
    }
-   stops[k].push({i:at,seconds:best/100});
+   records[k].set(id,summary);
   }
+  stops[k]=records[k].get(1);
  }
- q('fleetSide').onclick=()=>{faction=1-faction;draw()};
+ follow(0);
+ q('fleetSide').onclick=()=>{follow(1-faction);draw()};
+ q('chassis').onchange=e=>{follow(faction,+e.target.value);draw()};
  ['crewJump','waitJump','gateJump'].forEach((id,n)=>q(id).onclick=()=>jump(stops[faction][n].i));
 }
 function fleetDetails(){
- const u=frames[pos].units[faction],last=frames.at(-1).units[faction];
+ const u=slot(frames[pos],faction),last=slot(frames.at(-1),faction);
  const amount=n=>(last[n]/100).toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
  const label=u[5]<0?'Игрок':u[5]?'Пилот #'+u[5]:u[14]?'Идёт #'+u[14]:'Нет пилота';
  const state=['','В пути','Уступает','Объезд','Нет пути','На завод','На месте'][u[13]];
- q('detail').textContent=teams[faction]+'    /    '+(!u[0]?'Техники нет':models[faction][u[0]]+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
+ q('detail').textContent=teams[faction]+'    /    '+(!u[0]?models[faction][designs[faction]]+(u[26]?'   ·   Потеряна':'   ·   Ещё не выпущена'):models[faction][u[0]]+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
  q('fleetSide').textContent=teams[faction]+'  ⇄';q('fleetSide').style.color=faction?cold:warm;
- q('fleetTotal').textContent='За матч     /     С пилотом '+duration(last[21]/100)+'   ·   Без пилота '+duration(last[15]/100)+
+ q('fleetTotal').textContent='За матч · '+models[faction][designs[faction]]+'     /     С пилотом '+duration(last[21]/100)+'   ·   Без пилота '+duration(last[15]/100)+
     '   ·   В зоне точек '+duration(last[20]/100)+'   ·   Объездов '+last[18]+'   ·   Задержки '+amount(16)+'   ·   Из них встречных '+amount(17)+'   ·   У щита '+amount(19);
  ['crewJump','waitJump','gateJump'].forEach((id,n)=>{
    const s=stops[faction][n],btn=q(id);
@@ -98,12 +114,12 @@ function fleetDetails(){
  });
 }
 function fleetTrace(){
- const u=frames[pos].units[faction];if(!u[0])return;
+ const u=slot(frames[pos],faction);if(!u[0])return;
  const color=faction?cold:warm;
  c.save();c.lineWidth=5;c.strokeStyle=color;c.beginPath();c.moveTo(X(u[1]),Y(u[2]));
  for(let i=pos-1;i>=0&&frames[pos].t-frames[i].t<=30;i--){
-   let prev=frames[i].units[faction],next=frames[i+1].units[faction];
-   if(prev[0]!=u[0]||Math.hypot(prev[1]-next[1],prev[2]-next[2])>220||frames[i+1].t-frames[i].t>.7)break;
+   let prev=slot(frames[i],faction),next=slot(frames[i+1],faction);
+   if(prev[0]!=u[0]||prev[26]!==u[26]||Math.hypot(prev[1]-next[1],prev[2]-next[2])>220||frames[i+1].t-frames[i].t>.7)break;
    c.lineTo(X(prev[1]),Y(prev[2]));
  }
  c.stroke();c.lineWidth=3;
@@ -190,8 +206,11 @@ function load(){
   if(f.late&&f.slow>=45)event(i,'Кадр '+f.slow+' мс');
   if(b)for(let k=0;k<2;k++){
    let u=f.units[k],v=b.units[k];
-   if(u[0]!=v[0])event(i,teams[k]+' · '+(u[0]?models[k][u[0]]+' готов':'Потеря техники'));
-   if(u[5]&&u[5]!=v[5])event(i,models[k][u[0]]+' · '+(u[5]==-1?'Игрок':'Пилот #'+u[5]));
+   for(const s of garage(f,k)){
+    const old=slot(b,k,s[25]||1),title=teams[k]+' · '+models[k][s[25]||s[0]];
+    if(s[0]!==old[0]||s[26]!==old[26])event(i,title+(s[0]?' · На поле':' · Потеря'));
+    if(s[5]&&s[5]!==old[5])event(i,title+' · '+(s[5]===-1?'Игрок':'Пилот #'+s[5]));
+   }
    if(u[8]!=v[8]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Наука ·')))event(i,teams[k]+' · Исследование');
    if(u[9]!=v[9]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Генератор E')))event(i,teams[k]+' · Генераторы ×'+u[9]);
   }
@@ -212,8 +231,12 @@ function load(){
  cv.onclick=e=>{
   if(fleet){
    const f=frames[pos],x=1350*e.offsetX/cv.clientWidth,y=850*e.offsetY/cv.clientHeight;
-   const hit=f.units.findIndex(u=>u[0]&&Math.hypot(X(u[1])-x,Y(u[2])-y)<36);
-   if(hit>=0){faction=hit;draw()}
+   let hit=null,best=36;
+   for(let k=0;k<2;k++)for(const u of garage(f,k)){
+    const distance=Math.hypot(X(u[1])-x,Y(u[2])-y);
+    if(u[0]&&distance<best){best=distance;hit=[k,u[25]||1]}
+   }
+   if(hit){follow(...hit);draw()}
    return;
   }
   if(losses){
@@ -263,15 +286,21 @@ function draw(){
  f.units.forEach((u,k)=>{
   let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);el.innerHTML='<b>'+teams[k]+'　'+squad.filter(a=>a[5]>0||a[9]==6).length+'/'+squad.length+'</b>';
   el.append(document.createTextNode(world.port?u[6]+' HP　'+f.funds[k]+' ВЛ　'+u[10]+' Э':squad.reduce((n,a)=>n+a[6],0)+' устранений'));
-  if(!u[0])return;let x=X(u[1]),y=Y(u[2]);vehicle(x,y,u[0],tone(side),u[5]);
-  text(x,y-26,models[k][u[0]]+(u[5]>0?' #'+u[5]:u[5]<0?' · Я':' · пусто'),tone(side));
+  for(const v of garage(f,k)){
+   if(!v[0])continue;
+   const x=X(v[1]),y=Y(v[2]),tracked=fleet&&k===faction&&designs[k]===(v[25]||1);
+   c.save();if(fleet&&!tracked)c.globalAlpha=.62;
+   vehicle(x,y,v[0],tone(side),v[5]);
+   if(!fleet||tracked)text(x,y-26,models[k][v[0]]+(v[5]>0?' #'+v[5]:v[5]<0?' · Я':' · пусто'),tone(side));
+   c.restore();
+  }
  });
  if(fleet){
-  const u=f.units[faction];
+  const u=slot(f,faction);
   selected=u[5]?Math.max(0,u[5]):u[14]||-1;
   q('subject').value=selected;
  }
- let a=each.find(a=>a[0]==selected);q('person').textContent=fleet?(f.units[faction][0]?'Пилот пока не назначен':'Техники на поле нет'):'Ещё не в отряде';
+ let a=each.find(a=>a[0]==selected);q('person').textContent=fleet?(slot(f,faction)[0]?'Пилот пока не назначен':'Техники на поле нет'):'Ещё не в отряде';
  if(a){
   if(!fleet){
   c.beginPath();let previous=null;

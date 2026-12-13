@@ -33,12 +33,8 @@ public sealed partial class Combat
                 b.Integrity=Math.Min(b.MaxIntegrity,b.Integrity+8);
             if(!Tech.Has(b.Mask,16))return;
             bool Serviced(V p)=>(Strongholds.Bay(side<0)-p).Length<370||NearFlag(p,side);
-            if(b.Unit>0&&Serviced(b.Position))b.Hull=Math.Min(Combat.HullCapacity(b.Unit),b.Hull+5);
-            for(int i=0;i<b.Parked.Count;i++)
-            {
-                var old=b.Parked[i];var v=old.View;
-                if(Serviced(v.Position))b.Parked[i]=old with{View=v with{Hull=Math.Min(Combat.HullCapacity(v.Unit),v.Hull+5)}};
-            }
+            foreach(var v in b.Vehicles)
+                if(v.Unit>0&&Serviced(v.Position))v.Hull=Math.Min(Combat.HullCapacity(v.Unit),v.Hull+5);
         }
         Heal(home,Side);Heal(rival,-Side);
     }

@@ -124,7 +124,7 @@ public sealed partial class GameAudio : IDisposable
                     if(voices.Count==16)voices.RemoveAt(0);
                     voices.Add(new(sound,clips[(int)sound.Kind]));
                 }
-                RenderBlock(voices,pcm,stereo);
+                RenderBlock(voices,pcm,stereo,Levels);
                 Marshal.Copy(pcm,0,p+size,length);
                 if(waveOutWrite(h,p,size)!=0)return;
             }
