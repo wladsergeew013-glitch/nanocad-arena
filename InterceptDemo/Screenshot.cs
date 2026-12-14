@@ -19,6 +19,7 @@ internal sealed partial class GameWindow
             {
                 using var gfx=Graphics.FromImage(bitmap);
                 DrawScene(new PaintEventArgs(gfx,ClientRectangle));
+                PaintUpdate(gfx);
             }
             catch{bitmap.Dispose();throw;}
             string? folder=testShotFolder;

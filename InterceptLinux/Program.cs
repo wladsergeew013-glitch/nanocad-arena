@@ -9,6 +9,7 @@ internal sealed class Program : IDisposable
     private readonly GameAudio audio=new();
     private readonly CameraSmoother camera=new();
     private readonly Input input=new();
+    private readonly UpdatePanel updates=new(Updates.Feed);
     private readonly Adviser adviser=new();
     private readonly bool testing, sound;
     private Scene scene=Scene.Load(ArenaDefinition.Port);
@@ -24,7 +25,7 @@ internal sealed class Program : IDisposable
         {
             bool verify=args is ["--verify",_];
             if(!verify&&!Access.Launch(args))return 0;
-            if(!verify&&args.Length!=0){Console.Error.WriteLine("Intercept [--verify DIRECTORY]");return 2;}
+            if(!verify&&args.Length!=0&&!Updates.OpenAtStartup){Console.Error.WriteLine("Intercept [--verify DIRECTORY]");return 2;}
             using var app=new Program(verify);
             if(verify)app.Verify(args[1]);
             else app.Run();
@@ -36,6 +37,7 @@ internal sealed class Program : IDisposable
     private Program(bool verify)
     {
         testing=verify;
+        if(!verify&&Updates.OpenAtStartup)updates.Toggle();
         player=new Player(scene);
         game=new Combat(scene,true);
         if(!testing)game.SetLevels(MixLevels.Read());
@@ -89,12 +91,31 @@ internal sealed class Program : IDisposable
             input.Clear();
             return;
         }
+        if(updates.Open)
+        {
+            if(e.Type==KeyDown&&e.Repeat==0)
+            {
+                int code=Input.Key(e.ScanCode);
+                if(code==0x73&&(e.Modifiers&0x300)!=0)running=false;
+                else if(code==0x7a)display.Fullscreen();
+                else if(code is 0x7b or 0x2c)saveShot=true;
+                else updates.Key(code);
+            }
+            if(e.Type==Motion)updates.Move(e.X/Display.Scale,e.Y/Display.Scale);
+            if(e.Type==ButtonDown&&e.Button==1)updates.Click(e.X/Display.Scale,e.Y/Display.Scale);
+            return;
+        }
+        if(!playing&&e.Type==ButtonDown&&e.Button==1&&
+            updates.BadgeHit(e.X/Display.Scale,e.Y/Display.Scale,menu!=null))
+        {
+            input.Clear();updates.Toggle();return;
+        }
         if(e.Type==KeyDown)
         {
             if(e.Repeat!=0)return;
             int key=Input.Key(e.ScanCode);
             if(key==0x73&&(e.Modifiers&0x300)!=0){running=false;return;}
-            if(key==0x78){if(playing)Play(false);Updates.Settings();return;}
+            if(key==0x78){if(playing)Play(false);input.Clear();updates.Toggle();return;}
             if(key==0x7a){display.Fullscreen();return;}
             if(key is 0x7b or 0x2c){saveShot=true;return;}
             if(key==0x70)
@@ -154,6 +175,7 @@ internal sealed class Program : IDisposable
         }
         if(playing&&game.Advance(player,keys,dt))camera.Reset();
         var state=game.ViewState() with {Paused=!playing,AutoPaused=autoPaused};
+        if(!testing&&playing)updates.Match(state.MatchComplete);
         var pose=game.ViewPose(player);
         var frame=scene.Render(game.Time,playing?camera.Follow(pose,dt):pose,state);
         if(!playing)return frame;
@@ -174,6 +196,12 @@ internal sealed class Program : IDisposable
         return frame;
     }
 
+    private void Paint(Frame frame)
+    {
+        updates.Compact=menu?.Draft.Map.Demolition==true;
+        display.Draw(frame,playing&&scene.DetailedLinework,updates,menu!=null,!playing||updates.Ended);
+    }
+
     private void Run()
     {
         var clock=Stopwatch.StartNew();
@@ -187,7 +215,7 @@ internal sealed class Program : IDisposable
             if(playing)game.Presented(now-last);
             var frame=Step(Math.Min(.08,now-last));
             last=now;
-            display.Draw(frame,playing&&scene.DetailedLinework);
+            Paint(frame);
             frames++;
             if(saveShot)
             {
@@ -206,7 +234,7 @@ internal sealed class Program : IDisposable
     {
         void Capture(string name)
         {
-            display.Draw(Step(.025),false);
+            Paint(Step(.025));
             display.Save(Path.Combine(folder,name+".png"));
         }
         void Press(int scan)
@@ -215,6 +243,22 @@ internal sealed class Program : IDisposable
             Handle(new Event{Type=KeyUp,ScanCode=scan});
         }
         Capture("menu");
+        Press(66);
+        if(!updates.Open)throw new InvalidOperationException("F9 did not open the panel");
+        var sample=new Updates.Release(Updates.Current+1,"","","","","");
+        foreach(var phase in new[]{UpdatePhase.Available,UpdatePhase.Downloading,UpdatePhase.Current,UpdatePhase.Offline})
+        {
+            updates.Preview=new(phase,sample,37,100);
+            Capture("update-"+phase);
+        }
+        updates.Preview=null;
+        Press(41);
+        if(updates.Open||menu==null||!running)throw new InvalidOperationException("Escape left the lobby");
+        Handle(new Event{Type=ButtonDown,Button=1,X=1090,Y=47});
+        if(!updates.Open)throw new InvalidOperationException("Update badge click");
+        Handle(new Event{Type=ButtonDown,Button=1,X=984,Y=176});
+        if(updates.Open)throw new InvalidOperationException("Close updates");
+
         Handle(new Event{Type=ButtonDown,Button=1,X=150,Y=310});
         Handle(new Event{Type=ButtonUp,Button=1,X=150,Y=310});
         Step(.025);

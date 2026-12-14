@@ -258,7 +258,6 @@ internal sealed partial class GameWindow
         T(1375,742,"ENTER",21,0x22585A,true,true);
         T(1460,737,"→",42,ink,true);
         T(68,846,"F1   Как играть",21,Over(14)?mint:dim,true);
-        T(353,846,"F9   Обновления",20,dim,true);
         if(game.Time>0)T(1081,846,"Esc   Вернуться к текущему матчу",21,Over(15)?mint:dim,true);
         else T(971,846,"В бою     M   Карта      B   Магазин      H   Настройки",20,dim);
         g.Restore(saved);

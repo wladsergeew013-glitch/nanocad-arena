@@ -38,6 +38,59 @@ try
     mock.Files["comments"]=Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new[]{new{body="Approved: `"+license+"`"}}));
     Require(await Access.FromIssue(23,id,client)==license,"license response");
     mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(token);
+    var panelDir=Path.Combine(test.FullName,"profile");
+    var feed=new UpdateFeed(client,panelDir);
+    var panel=new UpdatePanel(feed);
+    mock.Files["Intercept"]=bytes;
+    mock.Requests.Clear();
+    feed.Check();
+    await feed.Pending;
+    Require(feed.State.Phase==UpdatePhase.Available&&mock.Requests.SequenceEqual(["desktop.txt"]),"check only metadata at startup");
+    panel.Match(false);
+    panel.Match(true);
+    await feed.Pending;
+    panel.Match(true);
+    await feed.Pending;
+    Require(mock.Requests.SequenceEqual(["desktop.txt","desktop.txt"]),"one check per match");
+    panel.Toggle();
+    panel.Click(1140,669);
+    panel.Click(920,351);
+    Require(feed.Build,"source build switch");
+    panel.Click(920,351);
+    panel.Key(27);
+    Require(panel.Open&&!feed.Build,"Escape returns from options");
+    panel.Click(390,668);
+    Require(!feed.Automatic,"switch off");
+    panel.Match(false);panel.Match(true);
+    await feed.Pending;
+    Require(mock.Requests.Count==2&&!new UpdateFeed(client,panelDir).Automatic,"respect saved offline mode");
+    panel.Click(785,555);
+    await feed.Pending;
+    Require(mock.Requests.Count(x=>x=="Intercept")==1&&feed.State.Phase==UpdatePhase.Installed,"one click install");
+    Require(Access.Read(Path.Combine(panelDir,"active.txt"))==token,"signed version selected");
+    panel.Match(false);panel.Match(true);
+    Require(feed.State.Phase==UpdatePhase.Installed,"pending restart survives a match");
+    panel.Click(1229,217);
+    Require(!panel.Open,"close panel");
+    panel.Toggle();panel.Click(1150,660);panel.Click(700,430);panel.Key(13);
+    Require(!File.Exists(Path.Combine(panelDir,"active.txt"))&&feed.State.Phase==UpdatePhase.Reset,"reset installed release");
+    var manual=new UpdateFeed(client,panelDir);
+    var manualPanel=new UpdatePanel(manual);
+    manualPanel.Toggle();
+    mock.Offline=true;
+    manualPanel.Key(13);
+    await manual.Pending;
+    Require(manual.State.Phase==UpdatePhase.Offline,"offline status");
+    mock.Offline=false;
+    manualPanel.Key(13);
+    await manual.Pending;
+    Require(manual.State.Phase==UpdatePhase.Available,"manual retry");
+    mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(Sign("update",row.Replace(".42.",".43.")));
+    int fetched=mock.Requests.Count(x=>x=="Intercept");
+    manualPanel.Key(13);
+    await manual.Pending;
+    Require(manual.State.Phase==UpdatePhase.Failed&&mock.Requests.Count(x=>x=="Intercept")==fetched,"release changed before confirmation");
+    mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(token);
     mock.Files["Intercept"]="damaged"u8.ToArray();
     string active=Path.Combine(test.FullName,"active.txt");
     try{await Updates.Install(false,default,client,test.FullName);throw new Exception("accepted corrupt file");}
@@ -61,6 +114,13 @@ finally{test.Delete(true);}
 sealed class FakeHandler:HttpMessageHandler
 {
     internal readonly Dictionary<string,byte[]> Files=new();
+    internal readonly List<string> Requests=new();
+    internal bool Offline;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken cancel)
-        =>Task.FromResult(new HttpResponseMessage{Content=new ByteArrayContent(Files[req.RequestUri!.Segments.Last()])});
+    {
+        if(Offline)throw new HttpRequestException("offline");
+        string file=req.RequestUri!.Segments.Last();
+        Requests.Add(file);
+        return Task.FromResult(new HttpResponseMessage{Content=new ByteArrayContent(Files[file])});
+    }
 }

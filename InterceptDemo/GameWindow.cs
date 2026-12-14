@@ -45,7 +45,13 @@ internal sealed partial class GameWindow : Form
         canvas.Resize(ClientSize);
         Render();
         plan=MatchPlan.From(scene,game,showFps);
-        if (!verify) Application.Idle += OnIdle;
+        if (!verify)
+        {
+            if(Updates.OpenAtStartup)updates.Toggle();
+            updateTimer.Tick+=(_,_)=>RefreshUpdates();
+            updateTimer.Start();
+            Application.Idle+=OnIdle;
+        }
     }
 
     private void Render()
@@ -56,7 +62,7 @@ internal sealed partial class GameWindow : Form
 
     protected override void OnPaint(PaintEventArgs e)
     {
-        DrawScene(e);PaintShotMessage(e.Graphics);
+        DrawScene(e);PaintUpdate(e.Graphics);PaintShotMessage(e.Graphics);
     }
     private void DrawScene(PaintEventArgs e)
     {
@@ -183,7 +189,19 @@ internal sealed partial class GameWindow : Form
     {
         if (e.Alt) { base.OnKeyDown(e); return; }
         e.SuppressKeyPress = true;
-        if(e.KeyCode==Keys.F9){SetPlaying(false);Updates.Settings();down.Clear();return;}
+        if(updates.Open)
+        {
+            if(!down.Add(e.KeyCode))return;
+            if(e.KeyCode==Keys.F11)ToggleFull();
+            else if(e.KeyCode is Keys.F12 or Keys.PrintScreen)TakeShot();
+            else updates.Key((int)e.KeyCode);
+            Invalidate();return;
+        }
+        if(e.KeyCode==Keys.F9)
+        {
+            if(down.Contains(Keys.F9))return;
+            SetPlaying(false);down.Add(Keys.F9);updates.Toggle();Invalidate();return;
+        }
         if(e.KeyCode is Keys.PrintScreen or Keys.F12){if(down.Add(e.KeyCode))TakeShot();return;}
         if(volumeEdit!=null){if(down.Add(e.KeyCode)||e.KeyCode is Keys.Left or Keys.Right)MixKey(e.KeyCode);return;}
         if (!down.Add(e.KeyCode)) return;
@@ -221,6 +239,10 @@ internal sealed partial class GameWindow : Form
     protected override void OnMouseMove(MouseEventArgs e)
     {
         if(playing)return;
+        if(updates.Open)
+        {
+            var p=canvas.Local(e.Location);updates.Move(p.X,p.Y);Invalidate();return;
+        }
         if(volumeEdit!=null){MoveVolume(e.Location);return;}
         if(!briefing)
         {
@@ -233,6 +255,7 @@ internal sealed partial class GameWindow : Form
     }
     protected override void OnMouseWheel(MouseEventArgs e)
     {
+        if(updates.Open)return;
         if(volumeEdit!=null){WheelVolume(e.Location,Math.Sign(e.Delta));return;}
         if(playing)actions.Wheel(e.Delta);
         else if(briefing&&LobbyButton(e.Location,out _) is >=4 and <=10 and int id)Adjust(id,Math.Sign(e.Delta));
@@ -243,6 +266,9 @@ internal sealed partial class GameWindow : Form
         if (!playing)
         {
             if(e.Button!=MouseButtons.Left)return;
+            var p=canvas.Local(e.Location);
+            if(updates.Open){updates.Click(p.X,p.Y);Invalidate();return;}
+            if(volumeEdit==null&&updates.BadgeHit(p.X,p.Y,briefing)){updates.Toggle();Invalidate();return;}
             if(volumeEdit!=null){ClickVolume(e.Location);return;}
             if(briefing&&LobbyButton(e.Location,out _)==7&&canvas.Local(e.Location).X<1450){OpenVolume();return;}
             if(briefing)Adjust(LobbyButton(e.Location,out int dir),dir);
@@ -272,6 +298,7 @@ internal sealed partial class GameWindow : Form
         if(mapTiming&&game.MapOpen){mapSteps++;if(game.MapScaleLevel>0)zoomSteps++;}
         var pose = camera.Follow(game.ViewPose(player), dt);
         var state=game.ViewState();
+        if(!verifying)updates.Match(state.MatchComplete);
         Listen(state);
         if(dropTiming)
         {
@@ -329,6 +356,7 @@ internal sealed partial class GameWindow : Form
             Application.Idle -= OnIdle;
             SetPlaying(false);
             game.EndRecording();game.Disconnect();
+            updateTimer.Dispose();
             shotNotice.Dispose();radio.Dispose();portraits.Dispose();maps.Dispose();harbor.Dispose();audio.Dispose();
             canvas.Dispose();
         }

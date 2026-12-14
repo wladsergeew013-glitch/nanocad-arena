@@ -140,7 +140,6 @@ internal static class Access
             Console.WriteLine(Updates.CheckNow(args[0]=="--rebuild-update"));
             return false;
         }
-        if(args is ["--settings"]){Updates.Settings();return false;}
-        return !Updates.Start();
+        return !Updates.Start(args is ["--settings"]);
     }
 }

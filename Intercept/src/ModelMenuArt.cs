@@ -56,6 +56,9 @@ internal sealed partial class ModelMenu
             g.Poly(i==2?Heat:Sea,u,82,u+15,82,u+36,33,u+21,33);
         }
         g.Text(161,82,L("ПЕРЕХВАТ","INTERCEPT"),52);
+#if LINUX
+        if(!Draft.Map.Demolition)
+#endif
         g.Text(502,74,L("/   НОВЫЙ МАТЧ","/   NEW MATCH"),23,Dim);
         if(Draft.Map.Demolition)
         {
@@ -71,7 +74,6 @@ internal sealed partial class ModelMenu
         {
 #if LINUX
             g.Text(975,70,"LINUX x64",21,Sea);
-            g.Text(1190,70,L("F9   Обновления","F9   Updates"),21,Ink);
 #else
             g.Text(1032,70,L("В МОДЕЛИ","MODEL SPACE"),21,Sea);
             g.Box(1248,38,2,45,0x263B50);

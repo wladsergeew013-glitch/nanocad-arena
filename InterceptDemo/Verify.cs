@@ -30,6 +30,13 @@ internal sealed partial class GameWindow
         Check(!typeof(GameWindow).Assembly.GetReferencedAssemblies().Any(a => a.Name is "hostmgd" or "hostdbmgd"), "CAD dependency");
         void Click(int x,int y)=>OnMouseDown(new(MouseButtons.Left,1,(int)(x*.8),(int)(y*.8),0));
         Save("start");
+        Tap(Keys.F9);Check(updates.Open,"Update panel");
+        updates.Preview=new(UpdatePhase.Available,new Updates.Release(Updates.Current+1,"","","","",""));
+        Save("update-Available");
+        updates.Preview=null;
+        Tap(Keys.Escape);Check(!updates.Open&&briefing,"Close updates");
+        Click(440,840);Check(updates.Open,"Update badge");
+        Click(1230,220);Check(!updates.Open&&briefing,"Close updates with mouse");
         GameAudio.CheckMix(folder);
         testShotFolder=Path.Combine(folder,"shots");Tap(Keys.PrintScreen);
         string firstShot=pendingShot!.GetAwaiter().GetResult();

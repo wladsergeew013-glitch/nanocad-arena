@@ -5,7 +5,7 @@ namespace CadDustLab;
 
 // BandRaster fills the pinned ARGB buffer. Cairo draws outlines and UTF-8 labels
 // directly into the same surface before the single upload to SDL.
-internal sealed class Display : IDisposable
+internal sealed partial class Display : IDisposable
 {
     const string Cairo = "libcairo.so.2";
     [DllImport(Cairo)] static extern nint cairo_image_surface_create_for_data(nint data,int format,int w,int h,int pitch);
@@ -59,7 +59,7 @@ internal sealed class Display : IDisposable
     internal void Message(string text)=>SDL_ShowSimpleMessageBox(0x40,"Перехват",text,window);
     private void Ink(int rgb)=>cairo_set_source_rgb(g,((rgb>>16)&255)/255d,((rgb>>8)&255)/255d,(rgb&255)/255d);
 
-    internal void Draw(Frame frame,bool fine)
+    internal void Draw(Frame frame,bool fine,UpdatePanel panel,bool lobby,bool badge)
     {
         cairo_surface_flush(surface);
         raster.Draw(frame,pixels,Width,Height,0,0,Scale,fine);
@@ -83,6 +83,7 @@ internal sealed class Display : IDisposable
             cairo_move_to(g,(800+label.Position.X)*Scale,(450-label.Position.Y)*Scale);
             cairo_show_text(g,label.Text);
         }
+        if(panel.Open||badge)PaintUpdate(panel,lobby,badge);
         if(cairo_status(g)!=0)throw new InvalidOperationException("Cairo drawing failed");
         cairo_surface_flush(surface);
         Check(SDL_UpdateTexture(texture,0,data,Width*4));

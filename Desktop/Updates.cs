@@ -16,12 +16,15 @@ internal static class Updates
     private static readonly string Exe=OperatingSystem.IsWindows()?"InterceptDemo.exe":"Intercept";
     private static readonly string Dir=Path.Combine(Access.Root,"updates",OperatingSystem.IsWindows()?"win-x64":"linux-x64");
     private static readonly string Active=Path.Combine(Dir,"active.txt");
-    private static readonly string Mode=Path.Combine(Dir,"mode.txt");
     private static readonly string Status=Path.Combine(Dir,"status.txt");
     internal static readonly long Current=long.Parse(Assembly.GetExecutingAssembly()
         .GetCustomAttributes<AssemblyMetadataAttribute>().Single(x=>x.Key=="DesktopBuild").Value!);
-    private static Task? checking;
-    private static CancellationTokenSource? cancel;
+    internal static readonly string Version=Assembly.GetExecutingAssembly().GetName().Version!.ToString(3);
+    private static readonly string? Revision=Assembly.GetExecutingAssembly()
+        .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?.InformationalVersion.Split('+').Last();
+    internal static bool IsCurrent(Release release)=>release.Number<=Current||release.Commit==Revision;
+    internal static readonly UpdateFeed Feed=new(Access.Http,Dir);
+    internal static bool OpenAtStartup {get;private set;}
     private static string Binary(Release r)=>Path.Combine(Dir,r.Digest,Exe);
     private static bool Hex(string value,int length)=>value.Length==length&&value.All(char.IsAsciiHexDigit);
 
@@ -47,84 +50,53 @@ internal static class Updates
         catch(Exception e) when(e is IOException or UnauthorizedAccessException){Console.Error.WriteLine(e.Message);}
     }
 
-    internal static bool Start()
+    internal static bool Start(bool showPanel)
     {
         // The original executable stays usable even if an update is interrupted.
         var installed=Parse(Access.Read(Active));
         try
         {
-            if(installed!=null&&installed.Number>Current)
+            if(installed!=null&&!IsCurrent(installed))
             {
                 string path=Binary(installed);
                 if(Matches(path,installed.Digest))
                 {
-                    using var child=Process.Start(new ProcessStartInfo(path){UseShellExecute=false});
+                    var start=new ProcessStartInfo(path){UseShellExecute=false};
+                    if(showPanel)start.ArgumentList.Add("--settings");
+                    using var child=Process.Start(start);
                     if(child!=null)return true;
                 }
                 Log("Установленное обновление повреждено. Запущена исходная версия.");
             }
         }
         catch(Exception e){Log("Ошибка запуска обновления. "+e.Message);}
-        string mode=Access.Read(Mode);
-        if(mode is "auto" or "build")Begin(mode);
+        OpenAtStartup=showPanel;
+        Feed.Check();
         return false;
-    }
-
-    private static void Begin(string mode)
-    {
-        if(checking is {IsCompleted:false})return;
-        cancel?.Dispose();
-        cancel=new CancellationTokenSource(TimeSpan.FromMinutes(8));
-        var token=cancel.Token;
-        checking=Task.Run(async ()=>{
-            try { Log("Проверяю GitHub…"); Log(await Install(mode=="build",token,Access.Http,Dir)); }
-            catch(OperationCanceledException){Log("Проверка отменена или истекло время ожидания.");}
-            catch(Exception e){Log("Обновление не применено. "+e.Message);}
-        });
     }
 
     internal static string CheckNow(bool build)
     {
-        using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(8));
-        return Task.Run(()=>Install(build,limit.Token,Access.Http,Dir)).GetAwaiter().GetResult();
-    }
-
-    internal static void Settings()
-    {
-        while(true)
+        if(!build)
         {
-            string mode=Access.Read(Mode);
-            string label=mode switch{"auto"=>"готовая сборка","build"=>"пересборка",_=>"выключены"};
-            var status=Access.Read(Status);
-            if(status.Length>120)status=status[..120]+"…";
-            int choice=Dialog.Pick("Перехват • Обновления",
-                $"Лицензия активна. Сборка {Current}. Обновления: {label}.\n"+
-                "Проверка идёт в фоне через GitHub. Новая версия запустится при следующем открытии.\n"+status,
-                "Проверить сейчас","Автоматически • готовая версия","Автоматически • собрать через .NET SDK 10",
-                "Отключить проверку","Вернуться к исходной версии","Закрыть");
-            if(choice<0||choice==5)return;
-            if(choice==0){Begin(mode);return;}
-            if(choice==1||choice==2)
-            {
-                string setting=choice==1?"auto":"build";
-                Access.Save(Mode,setting);
-                Begin(setting);
-                return;
-            }
-            cancel?.Cancel();
-            Access.Save(Mode,"off");
-            if(choice==4)
-            {
-                if(checking is {IsCompleted:false})checking.Wait();
-                File.Delete(Active);
-                Log("При следующем открытии запустится исходная версия.");
-            }
-            return;
+            var remote=Task.Run(()=>Probe(Access.Http,CancellationToken.None)).GetAwaiter().GetResult();
+            return IsCurrent(remote)?"Версия актуальна":$"Доступна сборка {remote.Number}";
         }
+        using var limit=new CancellationTokenSource(TimeSpan.FromMinutes(8));
+        return Task.Run(()=>Install(true,limit.Token,Access.Http,Dir)).GetAwaiter().GetResult();
     }
 
-    private static async Task Fetch(HttpClient client,string name,string path,string hash,CancellationToken stop)
+    internal static async Task<Release> Probe(HttpClient client,CancellationToken stop)
     {
+        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(stop);
+        deadline.CancelAfter(TimeSpan.FromSeconds(15));
+        string text=await client.GetStringAsync(Channel+"desktop.txt",deadline.Token);
+        return Parse(text.Trim())??throw new InvalidDataException("Неверная подпись выпуска.");
+    }
+
+    private static async Task Fetch(HttpClient client,string name,string path,string hash,CancellationToken stop,Action<long,long>? progress)
+    {
+        progress?.Invoke(0,0);
         using var response=await client.GetAsync(Channel+name,System.Net.Http.HttpCompletionOption.ResponseHeadersRead,stop);
         response.EnsureSuccessStatusCode();
         await using var source=await response.Content.ReadAsStreamAsync(stop);
@@ -136,15 +108,17 @@ internal static class Updates
             {
                 if(target.Length+n>150_000_000)throw new InvalidDataException("Слишком большой файл.");
                 await target.WriteAsync(buf.AsMemory(0,n),stop);
+                progress?.Invoke(target.Length,response.Content.Headers.ContentLength??0);
             }
         }
         if(!Matches(path,hash))throw new InvalidDataException("Не совпадает SHA-256. Повторите проверку позже.");
     }
 
-    private static async Task Build(HttpClient client,Release release,string temp,string target,CancellationToken stop)
+    private static async Task Build(HttpClient client,Release release,string temp,string target,CancellationToken stop,Action<long,long>? progress)
     {
         string archive=Path.Combine(temp,"source.zip");
-        await Fetch(client,"source.zip",archive,release.Source,stop);
+        await Fetch(client,"source.zip",archive,release.Source,stop,progress);
+        progress?.Invoke(-1,0);
         string src=Path.Combine(temp,"src");
         ZipFile.ExtractToDirectory(archive,src);
         File.WriteAllText(Path.Combine(src,"global.json"),"""{"sdk":{"version":"10.0.203","rollForward":"disable"}}""");
@@ -168,18 +142,16 @@ internal static class Updates
         File.Move(binary,target);
     }
 
-    internal static async Task<string> Install(bool build,CancellationToken stop,HttpClient client,string dir)
+    internal static async Task<string> Install(bool build,CancellationToken stop,HttpClient client,string dir,Release? offer=null,Action<long,long>? progress=null)
     {
         string active=Path.Combine(dir,"active.txt");
         string PathFor(Release r)=>Path.Combine(dir,r.Digest,Exe);
         Directory.CreateDirectory(dir);
         using var gate=new FileStream(Path.Combine(dir,"update.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None);
-        using var deadline=CancellationTokenSource.CreateLinkedTokenSource(stop);
-        deadline.CancelAfter(TimeSpan.FromSeconds(15));
-        string text=await client.GetStringAsync(Channel+"desktop.txt",deadline.Token);
-        var release=Parse(text.Trim())??throw new InvalidDataException("Неверная подпись выпуска.");
+        var release=await Probe(client,stop);
+        if(offer!=null&&release!=offer)throw new InvalidDataException("Состав выпуска изменился.");
         var installed=Parse(Access.Read(active));
-        if(release.Number<=Current||installed!=null&&(installed.Number>release.Number||
+        if(IsCurrent(release)||installed!=null&&(installed.Number>release.Number||
             installed.Number==release.Number&&Matches(PathFor(installed),installed.Digest)))return "Установлена актуальная версия.";
         string temp=Directory.CreateTempSubdirectory("Intercept-").FullName;
         string folder=Path.GetDirectoryName(PathFor(release))!;
@@ -190,8 +162,7 @@ internal static class Updates
         {
             if(build)
             {
-                Log("Собираю исходники…");
-                try{await Build(client,release,temp,stage,stop);result="Локальная сборка";}
+                try{await Build(client,release,temp,stage,stop,progress);result="Локальная сборка";}
                 catch(Exception ex) when(ex is not OperationCanceledException)
                 {
                     stop.ThrowIfCancellationRequested();
@@ -199,7 +170,7 @@ internal static class Updates
                     File.Delete(stage);
                 }
             }
-            if(!File.Exists(stage))await Fetch(client,Exe,stage,release.Digest,stop);
+            if(!File.Exists(stage))await Fetch(client,Exe,stage,release.Digest,stop,progress);
             stop.ThrowIfCancellationRequested();
             if(!OperatingSystem.IsWindows())File.SetUnixFileMode(stage,UnixFileMode.UserRead|UnixFileMode.UserWrite|UnixFileMode.UserExecute);
             File.Move(stage,PathFor(release),true);
