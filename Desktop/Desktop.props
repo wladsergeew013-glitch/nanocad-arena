@@ -1,0 +1,11 @@
+<Project>
+  <PropertyGroup>
+    <DesktopBuild Condition="'$(DesktopBuild)' == ''">0</DesktopBuild>
+    <ContinuousIntegrationBuild Condition="'$(DesktopBuild)' != '0'">true</ContinuousIntegrationBuild>
+  </PropertyGroup>
+  <ItemGroup>
+    <Compile Include="$(MSBuildThisFileDirectory)*.cs" />
+    <EmbeddedResource Include="$(MSBuildThisFileDirectory)*.pub" LogicalName="Desktop.%(Filename).pub" />
+    <AssemblyMetadata Include="DesktopBuild" Value="$(DesktopBuild)" />
+  </ItemGroup>
+</Project>

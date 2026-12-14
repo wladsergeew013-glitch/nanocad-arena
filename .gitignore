@@ -8,3 +8,7 @@ __pycache__/
 *.zip
 sdk/
 artifacts/
+
+# Owner signing keys and device licenses
+*.pem
+*.license

@@ -1,0 +1,21 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+  </PropertyGroup>
+  <Import Project="../../Desktop/Desktop.props" />
+  <ItemGroup>
+    <EmbeddedResource Remove="../../Desktop/*.pub" />
+    <EmbeddedResource Include="obj/test-license.pub" LogicalName="Desktop.license.pub" />
+    <EmbeddedResource Include="obj/test-update.pub" LogicalName="Desktop.update.pub" />
+  </ItemGroup>
+  <Target Name="TestKeys" BeforeTargets="PrepareForBuild">
+    <Exec Command="openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out obj/test-license.pem" />
+    <Exec Command="openssl genpkey -algorithm EC -pkeyopt ec_paramgen_curve:prime256v1 -out obj/test-update.pem" />
+    <Exec Command="openssl pkey -in obj/test-license.pem -pubout -out obj/test-license.pub" />
+    <Exec Command="openssl pkey -in obj/test-update.pem -pubout -out obj/test-update.pub" />
+  </Target>
+</Project>

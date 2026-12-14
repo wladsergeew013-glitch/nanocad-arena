@@ -1,0 +1,61 @@
+name: Desktop updates
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: desktop-current
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main' && github.repository == 'wladsergeew013-glitch/nanocad-arena'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+      NUMBER: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@26b0ec14cb23fa6904739307f278c14f94c95bf1
+        with:
+          dotnet-version: '10.0.203'
+      - name: Build both versions from the exact published source archive
+        run: |
+          set -eu
+          mkdir upload
+          git archive --format=zip -o upload/source.zip HEAD
+          unzip -q upload/source.zip -d src
+          cd src
+          echo '{"sdk":{"version":"10.0.203","rollForward":"disable"}}' > global.json
+          for p in InterceptDemo InterceptLinux; do
+            dotnet publish "$p/$p.csproj" -c Release -o "../$p-out" -p:DesktopBuild="$NUMBER" -p:EnableWindowsTargeting=true -p:UseSharedCompilation=false -p:EnableSourceControlManagerQueries=false -p:IncludeSourceRevisionInInformationalVersion=false
+          done
+          cp ../InterceptDemo-out/InterceptDemo.exe ../InterceptLinux-out/Intercept ../upload/
+      - name: Check gameplay, license verification and updater
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y --no-install-recommends libsdl2-2.0-0 libcairo2 fonts-dejavu-core
+          SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy upload/Intercept --verify checks
+          dotnet run --project Checks/Desktop -c Release
+          python3 tools/test_approval.py
+      - name: Sign release metadata
+        env:
+          INTERCEPT_UPDATE_KEY: ${{ secrets.INTERCEPT_UPDATE_KEY }}
+        run: python3 tools/desktop_sign.py manifest upload "$NUMBER" "$GITHUB_SHA"
+      - name: Publish binaries and source before the signed manifest
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -eu
+          test "$(gh api "repos/$GITHUB_REPOSITORY/commits/main" --jq .sha)" = "$GITHUB_SHA" || exit 0
+          if ! gh release view desktop-current >/dev/null 2>&1; then
+            gh release create desktop-current --target "$GITHUB_SHA" --prerelease --title "Перехват • Desktop" --notes "Windows x64 и Linux x64. Инструкции по активации и обновлению в Desktop/README.md в ветке main."
+          fi
+          gh release upload desktop-current upload/InterceptDemo.exe upload/Intercept upload/source.zip --clobber
+          gh release upload desktop-current upload/desktop.txt --clobber
+          gh release edit desktop-current --title "Перехват • Desktop №$NUMBER" --notes "Сборка $NUMBER из $GITHUB_SHA. Для Linux выполните chmod +x Intercept. [Активация и обновления](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/Desktop/README.md). Исходники этой сборки в source.zip."

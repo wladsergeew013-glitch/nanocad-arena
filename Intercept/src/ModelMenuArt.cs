@@ -70,8 +70,8 @@ internal sealed partial class ModelMenu
         else
         {
 #if LINUX
-            g.Text(1100,70,"LINUX    /    x64",21,Sea);
-            g.Text(1380,70,"F11   [ ]",21,Ink);
+            g.Text(975,70,"LINUX x64",21,Sea);
+            g.Text(1190,70,L("F9   Обновления","F9   Updates"),21,Ink);
 #else
             g.Text(1032,70,L("В МОДЕЛИ","MODEL SPACE"),21,Sea);
             g.Box(1248,38,2,45,0x263B50);

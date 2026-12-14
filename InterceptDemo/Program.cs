@@ -28,6 +28,7 @@ internal static class Program
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
+            if(!verify&&!Access.Launch(args))return 0;
             if(dispatch){Combat.DispatchTrial(args[1]);return 0;}
             if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}

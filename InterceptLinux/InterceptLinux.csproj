@@ -15,6 +15,7 @@
     <DebugType>none</DebugType>
   </PropertyGroup>
   <Import Project="../Intercept/Gameplay.props" />
+  <Import Project="../Desktop/Desktop.props" />
   <ItemGroup>
     <Using Include="System.Drawing" />
     <Compile Remove="../Intercept/src/GameShot.cs" />

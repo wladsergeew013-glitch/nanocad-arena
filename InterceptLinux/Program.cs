@@ -23,6 +23,7 @@ internal sealed class Program : IDisposable
         try
         {
             bool verify=args is ["--verify",_];
+            if(!verify&&!Access.Launch(args))return 0;
             if(!verify&&args.Length!=0){Console.Error.WriteLine("Intercept [--verify DIRECTORY]");return 2;}
             using var app=new Program(verify);
             if(verify)app.Verify(args[1]);
@@ -93,12 +94,13 @@ internal sealed class Program : IDisposable
             if(e.Repeat!=0)return;
             int key=Input.Key(e.ScanCode);
             if(key==0x73&&(e.Modifiers&0x300)!=0){running=false;return;}
+            if(key==0x78){if(playing)Play(false);Updates.Settings();return;}
             if(key==0x7a){display.Fullscreen();return;}
             if(key is 0x7b or 0x2c){saveShot=true;return;}
             if(key==0x70)
             {
                 if(playing)Play(false);
-                display.Message("1–3   Карта     4–5   Сторона     Enter   Начать\nWASD   Движение     M   Карта     H   Настройки\nF4   Новый матч     Esc / F6   Пауза или продолжение\nF11   Полный экран     F12   Снимок     Alt+F4   Выход");
+                display.Message("1–3   Карта     4–5   Сторона     Enter   Начать\nWASD   Движение     M   Карта     H   Настройки\nF4   Новый матч     Esc / F6   Пауза или продолжение\nF9   Обновления     F11   Полный экран     F12   Снимок     Alt+F4   Выход");
                 return;
             }
             if(menu!=null)

@@ -19,6 +19,7 @@
     <Copyright>Original additions (c) 2026 wladsergeew013-glitch. Based on AutoCAD-CS. Copyright (c) 2026 mihonder. https://github.com/mihonder/AutoCAD-CS</Copyright>
   </PropertyGroup>
   <Import Project="../Intercept/Gameplay.props" />
+  <Import Project="../Desktop/Desktop.props" />
   <ItemGroup>
     <Compile Include="../Checks/Intercept/Replay.cs" />
     <EmbeddedResource Include="../Intercept/assets/voices-ru.bin" LogicalName="Radio.Russian" />

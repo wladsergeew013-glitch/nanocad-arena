@@ -183,6 +183,7 @@ internal sealed partial class GameWindow : Form
     {
         if (e.Alt) { base.OnKeyDown(e); return; }
         e.SuppressKeyPress = true;
+        if(e.KeyCode==Keys.F9){SetPlaying(false);Updates.Settings();down.Clear();return;}
         if(e.KeyCode is Keys.PrintScreen or Keys.F12){if(down.Add(e.KeyCode))TakeShot();return;}
         if(volumeEdit!=null){if(down.Add(e.KeyCode)||e.KeyCode is Keys.Left or Keys.Right)MixKey(e.KeyCode);return;}
         if (!down.Add(e.KeyCode)) return;
