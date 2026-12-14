@@ -1,6 +1,8 @@
 using System.IO;
 using System.Text.Json;
+#if !LINUX
 using System.Windows.Forms;
+#endif
 
 namespace CadDustLab;
 
@@ -166,6 +168,7 @@ public sealed partial class Combat
         link?.Dispose();link=null;seat=null;peerBody=null;lastPeer=null;peerAim=false;
         if(guest)Time=localTime;
     }
+#if !LINUX
     internal void SelectRoom()
     {
         if(link!=null){Disconnect();return;}
@@ -174,6 +177,7 @@ public sealed partial class Combat
         try{Connect(picker.SelectedPath);}
         catch(Exception e){Disconnect();MessageBox.Show(e.Message,"Перехват");}
     }
+#endif
     private void SendControls(GameInput input)
     {
         mouseX+=input.Dx;mouseY+=input.Dy;

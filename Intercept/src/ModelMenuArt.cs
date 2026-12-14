@@ -69,9 +69,14 @@ internal sealed partial class ModelMenu
         }
         else
         {
+#if LINUX
+            g.Text(1100,70,"LINUX    /    x64",21,Sea);
+            g.Text(1380,70,"F11   [ ]",21,Ink);
+#else
             g.Text(1032,70,L("В МОДЕЛИ","MODEL SPACE"),21,Sea);
             g.Box(1248,38,2,45,0x263B50);
             g.Text(1285,70,"nanoCAD    /    26",21,Ink);
+#endif
         }
         g.Box(60,106,1480,2,0x284058);
 
@@ -150,9 +155,13 @@ internal sealed partial class ModelMenu
         g.Line(1474,725,1510,725,4,Dark);g.Line(1495,709,1510,725,4,Dark);g.Line(1495,741,1510,725,4,Dark);
         g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     Стрелки или мышь","1-3  Map     4-5  Team     Arrows or mouse"):
             L("F6   Включить управление          ICSTOP   Закрыть","F6   Enable controls          ICSTOP   Close"),21,active?Dim:Sea);
+#if LINUX
+        if(!started)g.Text(991,850,L("Esc   Выйти","Esc   Exit"),21,over==Back?Ink:Dim);
+        else
+#endif
         g.Text(991,850,active?L("Esc   Вернуться без изменений","Esc   Back without changes"):L("ICGO   Включить управление","ICGO   Enable controls"),21,over==Back?Ink:Dim);
         if(active&&over==Back)g.Box(990,862,415,2,Ink);
-        if(active&&mouse)
+        if(active&&mouse&&!OperatingSystem.IsLinux())
         {
             int a=(int)x,b=(int)y;
             g.Poly(Dark,a-2,b-3,a+23,b+19,a+11,b+19,a,b+29);

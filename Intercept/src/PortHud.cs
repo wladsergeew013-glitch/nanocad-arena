@@ -33,7 +33,9 @@ internal static class PortHud
         else
         {
         if(game.Network.Length>0)Text(336,356,game.Network,20,Mint);
-#if STANDALONE
+#if LINUX
+        Text(-704,-270,L("F4  Новый матч и настройки","F4  New match and options"),16,Mint);
+#elif STANDALONE
         Text(-704,-270,L("F4  Новый матч и настройки      F8  Сеть","F4  New match and options    F8  Co-op"),16,Mint);
 #else
         Text(-704,-270,L("ICMENU  Новый матч    ICLAN  Сеть","ICMENU  New match    ICLAN  Co-op"),16,Mint);
@@ -46,7 +48,7 @@ internal static class PortHud
         }
         if(game.Bomb.Enabled)
         {
-#if STANDALONE
+#if STANDALONE || LINUX
             Text(-704,-270,L("F4  Новый матч и настройки","F4  New match and options"),16,Mint);
 #else
             Text(-704,-270,L("ICMENU  Новый матч и настройки","ICMENU  New match and options"),16,Mint);
@@ -62,7 +64,7 @@ internal static class PortHud
             Text(-264,-115,L("АВТОПАУЗА","AUTO PAUSE"),17,Mint);
         }
         Text(-701,-194,L("H   Настройки    H / 8   Команда    B   Магазин","H   Settings    H / 8   Team    B   Shop"),19,Muted);
-#if STANDALONE
+#if STANDALONE || LINUX
         Text(-701,-242,L("F1  Помощь   F2  Детали   F3  FPS   F11  Во весь экран","F1  Help   F2  Details   F3  FPS   F11  Full screen"),17,Muted);
 #else
         Text(-701,-242,L("ICSTOP  Вернуться в чертёж","ICSTOP  Back to drawing"),17,Muted);

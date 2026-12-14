@@ -71,6 +71,7 @@ public sealed partial class GameAudio : IDisposable
         }
         return samples;
     }
+#if !LINUX
     [StructLayout(LayoutKind.Sequential,Pack=2)]
     struct Format {public ushort Tag,Channels;public uint Rate,Bytes;public ushort Align,Bits,Extra;}
     [StructLayout(LayoutKind.Sequential)]
@@ -81,14 +82,20 @@ public sealed partial class GameAudio : IDisposable
     [DllImport("winmm.dll")]static extern int waveOutUnprepareHeader(IntPtr h,IntPtr p,int size);
     [DllImport("winmm.dll")]static extern int waveOutReset(IntPtr h);
     [DllImport("winmm.dll")]static extern int waveOutClose(IntPtr h);
+#endif
     private readonly System.Collections.Concurrent.BlockingCollection<Voice> queue=new(24);
     private Thread? worker;
     public void Play(Sound sound)=>Enqueue(new(sound));
     internal void Enqueue(Voice sound)
     {
-        if(worker==null){worker=new Thread(Mix){IsBackground=true,Name="Port 17 audio"};worker.Start();}
+        EnsureWorker();
         if(!queue.IsAddingCompleted)queue.TryAdd(sound);
     }
+    private void EnsureWorker()
+    {
+        if(worker==null){worker=new Thread(Mix){IsBackground=true,Name="Port 17 audio"};worker.Start();}
+    }
+#if !LINUX
     private void Mix()
     {
         var format=new Format{Tag=1,Channels=2,Rate=Rate,Bytes=Rate*4,Align=4,Bits=16};
@@ -136,5 +143,14 @@ public sealed partial class GameAudio : IDisposable
             waveOutClose(h);
         }
     }
-    public void Dispose(){queue.CompleteAdding();worker?.Join(250);}
+#endif
+    public void Dispose()
+    {
+        queue.CompleteAdding();
+#if LINUX
+        worker?.Join(); // SDL_Quit must run after SDL_CloseAudioDevice.
+#else
+        worker?.Join(250);
+#endif
+    }
 }

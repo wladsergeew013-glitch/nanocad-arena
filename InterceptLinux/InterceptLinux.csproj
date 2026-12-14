@@ -1,0 +1,35 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <RuntimeIdentifier>linux-x64</RuntimeIdentifier>
+    <AssemblyName>Intercept</AssemblyName>
+    <DefineConstants>$(DefineConstants);LINUX</DefineConstants>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>true</PublishSingleFile>
+    <IncludeNativeLibrariesForSelfExtract>true</IncludeNativeLibrariesForSelfExtract>
+    <EnableCompressionInSingleFile>true</EnableCompressionInSingleFile>
+    <EnableSingleFileAnalyzer>false</EnableSingleFileAnalyzer>
+    <DebugType>none</DebugType>
+  </PropertyGroup>
+  <Import Project="../Intercept/Gameplay.props" />
+  <ItemGroup>
+    <Using Include="System.Drawing" />
+    <Compile Remove="../Intercept/src/GameShot.cs" />
+    <Compile Include="../InterceptDemo/BandRaster.cs;../InterceptDemo/Adviser.cs;../Checks/Intercept/Replay.cs" />
+    <EmbeddedResource Include="../Intercept/assets/voices-ru.bin" LogicalName="Radio.Russian" />
+    <None Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Include="../InterceptDemo/Intercept.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+    <None Update="Linux.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
+  </ItemGroup>
+  <Target Name="RuntimeNotices" AfterTargets="Publish">
+    <ItemGroup>
+      <CorePack Include="@(ResolvedRuntimePack)" Condition="'%(ResolvedRuntimePack.FrameworkName)' == 'Microsoft.NETCore.App'" />
+      <Notices Include="@(CorePack->'%(PackageDirectory)/LICENSE.TXT')" />
+      <Notices Include="@(CorePack->'%(PackageDirectory)/THIRD-PARTY-NOTICES.TXT')" />
+    </ItemGroup>
+    <Copy SourceFiles="@(Notices)" DestinationFolder="$(PublishDir)/dotnet" />
+  </Target>
+</Project>

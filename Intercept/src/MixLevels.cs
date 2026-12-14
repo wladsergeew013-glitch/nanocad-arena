@@ -93,7 +93,7 @@ public sealed partial class Combat
             SetLevels(Levels.Set(volumeRow,Levels.Value(volumeRow)+5*dir));
         }
     }
-#if STANDALONE
+#if STANDALONE || LINUX
     internal const int VolumeCount=5;
 #else
     internal const int VolumeCount=4;

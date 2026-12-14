@@ -1,0 +1,257 @@
+using System.Diagnostics;
+using static CadDustLab.Sdl;
+
+namespace CadDustLab;
+
+internal sealed class Program : IDisposable
+{
+    private readonly Display display;
+    private readonly GameAudio audio=new();
+    private readonly CameraSmoother camera=new();
+    private readonly Input input=new();
+    private readonly Adviser adviser=new();
+    private readonly bool testing, sound;
+    private Scene scene=Scene.Load(ArenaDefinition.Port);
+    private Player player;
+    private Combat game;
+    private ModelMenu? menu;
+    private bool running=true,playing,started,showFps=true,saveShot,autoPaused;
+    private int fps,frames;
+
+    static int Main(string[] args)
+    {
+        try
+        {
+            bool verify=args is ["--verify",_];
+            if(!verify&&args.Length!=0){Console.Error.WriteLine("Intercept [--verify DIRECTORY]");return 2;}
+            using var app=new Program(verify);
+            if(verify)app.Verify(args[1]);
+            else app.Run();
+            return 0;
+        }
+        catch(Exception ex){Console.Error.WriteLine(ex);return 1;}
+    }
+
+    private Program(bool verify)
+    {
+        testing=verify;
+        player=new Player(scene);
+        game=new Combat(scene,true);
+        if(!testing)game.SetLevels(MixLevels.Read());
+        menu=new ModelMenu(MatchPlan.From(scene,game,showFps),game.MaxBots,false);
+        display=new Display(verify);
+        sound=SDL_InitSubSystem(Audio)==0;
+        if(!sound)Console.Error.WriteLine(Error);
+    }
+
+    private void Start(MatchPlan draft)
+    {
+        game.EndRecording();
+        game.Disconnect();
+        (scene,player,game)=draft.Create();
+        showFps=draft.Fps;
+        if(!testing)
+        {
+            game.ReadCameraChoice();
+            game.RecordMatches("Linux x64");
+            audio.UpdateLevels(game.Levels);
+            game.MixChanged+=audio.UpdateLevels;
+        }
+        if(sound)
+        {
+            game.Played+=audio.Play;
+            game.Stepped+=audio.Enqueue;
+        }
+        adviser.Clear();
+        camera.Reset();
+        menu=null;
+        started=true;
+        Play(true);
+    }
+
+    private void Play(bool active,bool automatic=false)
+    {
+        playing=active;
+        autoPaused=automatic;
+        input.Clear();
+        player.StopMotion();
+        if(!active)audio.SilenceRadio();
+        if(!testing)Check(SDL_SetRelativeMouseMode(active?1:0));
+    }
+
+    private void Handle(Event e)
+    {
+        if(e.Type==Quit){running=false;return;}
+        if(e.Type==Window&&e.WindowEvent==FocusLost)
+        {
+            if(playing)Play(false,true);
+            input.Clear();
+            return;
+        }
+        if(e.Type==KeyDown)
+        {
+            if(e.Repeat!=0)return;
+            int key=Input.Key(e.ScanCode);
+            if(key==0x73&&(e.Modifiers&0x300)!=0){running=false;return;}
+            if(key==0x7a){display.Fullscreen();return;}
+            if(key is 0x7b or 0x2c){saveShot=true;return;}
+            if(key==0x70)
+            {
+                if(playing)Play(false);
+                display.Message("1–3   Карта     4–5   Сторона     Enter   Начать\nWASD   Движение     M   Карта     H   Настройки\nF4   Новый матч     Esc / F6   Пауза или продолжение\nF11   Полный экран     F12   Снимок     Alt+F4   Выход");
+                return;
+            }
+            if(menu!=null)
+            {
+                if(key==0x75){Start(menu.Draft);return;}
+            }
+            else
+            {
+                if(key==0x71){scene.DetailedLinework=!scene.DetailedLinework;return;}
+                if(key==0x72){showFps=!showFps;return;}
+                if(key==0x73)
+                {
+                    Play(false);
+                    menu=new ModelMenu(MatchPlan.From(scene,game,showFps),game.MaxBots,true);
+                    return;
+                }
+                if(key==0x75||(!playing&&key is 13 or 27)||
+                    (key==27&&!game.MenuOpen&&!game.InSupport)){Play(!playing);return;}
+            }
+        }
+        if(menu!=null)
+        {
+            if(e.Type is Motion or ButtonDown)menu.Hover(e.X,e.Y);
+            if(e.Type==Motion)return;
+        }
+        else if(!playing)
+        {
+            if(e.Type==ButtonDown&&e.Button==1&&e.X/Display.Scale is >=99 and <=678
+                &&e.Y/Display.Scale is >=521 and <=596)Play(true);
+            return;
+        }
+        input.Read(e);
+    }
+
+    private Frame Step(double dt)
+    {
+        var keys=input.Take();
+        if(menu!=null)
+        {
+            switch(menu.Read(keys))
+            {
+                case MenuChoice.Cancel:
+                    if(!started){running=false;return menu.Draw(true);}
+                    menu=null;
+                    input.Clear();
+                    break;
+                case MenuChoice.Start: Start(menu.Draft);break;
+                default: return menu.Draw(true);
+            }
+            keys=default;
+        }
+        if(playing&&game.Advance(player,keys,dt))camera.Reset();
+        var state=game.ViewState() with {Paused=!playing,AutoPaused=autoPaused};
+        var pose=game.ViewPose(player);
+        var frame=scene.Render(game.Time,playing?camera.Follow(pose,dt):pose,state);
+        if(!playing)return frame;
+        var line=adviser.Read(state);
+        if(sound&&state.SoundOn&&state.Levels.Radio>0&&state.Language==UiLanguage.Russian&&line!=null)
+            audio.Say(line,adviser.East);
+        if(adviser.Current is {} note&&state.Menu<0&&!state.Score&&!state.Field.Open&&!state.Front.Flight.HasValue)
+        {
+            PortHud.Box(frame.Polygons,-760,25,440,76,0x081522);
+            frame.Labels.Add(new(new V(-745,73,90),note.Head,18,0x65F4D6));
+            frame.Labels.Add(new(new V(-745,44,90),note.Text,20,0xFFFFFF));
+        }
+        if(showFps&&fps>0)
+        {
+            PortHud.Box(frame.Polygons,640,416,152,30,0x101C2B);
+            frame.Labels.Add(new(new V(650,422,90),$"{fps} FPS",20,0x64EACD));
+        }
+        return frame;
+    }
+
+    private void Run()
+    {
+        var clock=Stopwatch.StartNew();
+        double last=0,start=0;
+        while(running)
+        {
+            while(SDL_PollEvent(out var e)!=0)Handle(e);
+            if(!running)break;
+            double now=clock.Elapsed.TotalSeconds;
+            if(now-start>=1){fps=(int)Math.Round(frames/(now-start));frames=0;start=now;}
+            if(playing)game.Presented(now-last);
+            var frame=Step(Math.Min(.08,now-last));
+            last=now;
+            display.Draw(frame,playing&&scene.DetailedLinework);
+            frames++;
+            if(saveShot)
+            {
+                saveShot=false;
+                string dir=Environment.GetFolderPath(Environment.SpecialFolder.MyPictures);
+                if(dir.Length==0)dir=Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.UserProfile),"Pictures");
+                try{display.Save(Path.Combine(dir,"Перехват",$"Intercept-{DateTime.Now:yyyyMMdd-HHmmss-fff}.png"));}
+                catch(IOException ex){Console.Error.WriteLine(ex.Message);}
+            }
+            int delay=(playing?8:33)-(int)((clock.Elapsed.TotalSeconds-now)*1000);
+            if(delay>0)Thread.Sleep(delay);
+        }
+    }
+
+    private void Verify(string folder)
+    {
+        void Capture(string name)
+        {
+            display.Draw(Step(.025),false);
+            display.Save(Path.Combine(folder,name+".png"));
+        }
+        void Press(int scan)
+        {
+            Handle(new Event{Type=KeyDown,ScanCode=scan});
+            Handle(new Event{Type=KeyUp,ScanCode=scan});
+        }
+        Capture("menu");
+        Handle(new Event{Type=ButtonDown,Button=1,X=150,Y=310});
+        Handle(new Event{Type=ButtonUp,Button=1,X=150,Y=310});
+        Step(.025);
+        if(menu?.Draft.Map!=ArenaDefinition.Glacier)throw new InvalidOperationException("Menu click failed");
+        int index=0;
+        foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier,ArenaDefinition.Foundry})
+        {
+            if(started)Press(61); // F4
+            Press(30+index);
+            Press(40);
+            Capture($"start-{index}");
+            if(!playing||scene.Arena!=map)throw new InvalidOperationException("Map selection failed");
+            FrameTrial.Prepare(scene,game,player);
+            camera.Reset();
+            Capture($"play-{index}");
+            if(index==0)
+            {
+                Press(16); // M
+                Capture("command");
+                if(!game.MapOpen)throw new InvalidOperationException("Command map failed");
+                Press(16);
+                Step(.025);
+            }
+            Press(63); // F6
+            Capture($"pause-{index}");
+            if(playing)throw new InvalidOperationException("Pause failed");
+            index++;
+        }
+        Console.WriteLine("PASS 3 maps, input, pause, rendering");
+        string digest=Replay.Digest();
+        File.WriteAllText(Path.Combine(folder,"replay.txt"),digest);
+        Console.WriteLine("Linux "+digest);
+    }
+
+    public void Dispose()
+    {
+        game.EndRecording();
+        game.Disconnect();
+        audio.Dispose();
+        display.Dispose();
+    }
+}
