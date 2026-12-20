@@ -1,0 +1,96 @@
+namespace CadDustLab;
+
+public sealed partial class Combat
+{
+    // One world query for travelling drops and the visible edge of a stream.
+    // Fraction=1 is clear. Vehicles are interpolated only for swept queries.
+    private readonly record struct SolidContact(double Fraction,MossTarget Kind,int Id,Base? Vehicle);
+    private SolidContact FirstSolid(V a,V b,int side,double u=1,double v=1)
+    {
+        double first=scene.Trace(a,b);
+        var kind=MossTarget.Surface;
+        int id=-1;
+        Base? vehicle=null;
+        bool east=side>0;
+        bool Select(double f,MossTarget what,int index=-1,bool tie=false)
+        {
+            if(f>=1||f<0||f>first||(!tie&&f==first))return false;
+            first=f;kind=what;id=index;return true;
+        }
+        if(!Demolition)
+        {
+            if(first<1)
+                foreach(var wall in scene.Shelters)
+                    if((wall.Side!=side||wall.Slot>=Sector.GridStart)&&endurance[wall.Slot]>0)
+                        Select(wall.Fraction(a,b,out _),MossTarget.Facility,wall.Slot,true);
+            Select(Strongholds.Intersect(a,b,east),Strongholds.Open(sectors,east)?MossTarget.Base:MossTarget.Shield,east?1:0,true);
+            foreach(var s in sectors)
+            {
+                if(s.Hull<=0||s.Owner==side)continue;
+                var tower=new ShelterWall(s.Center-new V(54,54,64),s.Center+new V(54,54,60),0);
+                Select(tower.Fraction(a,b,out _),MossTarget.Flag,s.Id);
+            }
+            for(int sideIndex=0;sideIndex<2;sideIndex++)
+            {
+                var fleet=BaseFor(sideIndex==0?east:!east).Vehicles;
+                for(int i=0;i<fleet.Count;i++)
+                {
+                    var unit=fleet[i];
+                    if(unit.Unit==0||unit.AirUntil>Time)continue;
+                    V c=UnitCenter(unit),move=u==1?default:c-mossCenters.GetValueOrDefault(unit,c);
+                    if(move.Length>110)move=default;
+                    if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,i))vehicle=unit;
+                }
+            }
+            if(east&&factory is {} spot)Select(HitBox(a,b,spot),MossTarget.Factory,0);
+            if(!east)for(int j=0;j<posts.Count;j++)
+                if(posts[j].Hull>0)Select(HitBox(a,b,posts[j].Position),MossTarget.Post,j);
+            for(int j=0;j<postsInPlay.Count;j++)
+            {
+                var station=postsInPlay[j];
+                if(station.East!=east||!station.Active(Time))continue;
+                Select(station.Intersect(a,b),MossTarget.Station,j);
+            }
+        }
+        return new(first,kind,id,vehicle);
+    }
+    private int CoveringStation(int driver,V origin)
+    {
+        for(int i=0;i<postsInPlay.Count;i++)
+        {
+            var p=postsInPlay[i];
+            if(p.Driver==driver&&p.Active(Time)&&p.Covers(origin))return i;
+        }
+        return -1;
+    }
+    private readonly record struct StructureChange(int Before,int After,int Guard,int Remaining);
+    private StructureChange StrikeSolid(MossTarget kind,int id,Base? vehicle,int side,WeaponSpec model,double damage,bool personal)
+    {
+        bool east=side>0;
+        int before=0,after=0,guard=0,remaining=0;
+        switch(kind)
+        {
+            case MossTarget.Hull:
+                before=vehicle!.Hull;
+                HitUnit(vehicle,damage*Balance.Factor(Balance.Impact(model),Balance.Chassis(vehicle.Unit)),personal,model);
+                after=vehicle.Hull;break;
+            case MossTarget.Shield:
+            case MossTarget.Base:
+                var team=BaseFor(east);
+                before=team.Integrity;guard=team.Tower;
+                StrikeBase(east,damage,personal&&model.Shape!="flare");
+                after=team.Integrity;remaining=team.Tower;break;
+            case MossTarget.Flag:
+                before=sectors[id].Hull;BreakTower(id,damage);after=sectors[id].Hull;break;
+            case MossTarget.Station:
+                before=postsInPlay[id].Hull;HitStation(id,damage,personal&&model.Shape!="flare");after=postsInPlay[id].Hull;break;
+            case MossTarget.Facility:
+                before=endurance[id];DamageFacility(id,side,damage);after=endurance[id];break;
+            case MossTarget.Factory:
+                before=factoryHull;HitFactory(damage);after=factoryHull;break;
+            case MossTarget.Post:
+                before=posts[id].Hull;HitPost(id,damage);after=posts[id].Hull;break;
+        }
+        return new(before,after,guard,remaining);
+    }
+}

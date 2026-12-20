@@ -5,18 +5,18 @@ namespace CadDustLab;
 public readonly record struct TacticalView(int Level,double OffsetX,double OffsetY)
 {
     internal const int MaxLevel=4;
-    internal const double Width=5184,Height=3264;
+    internal const double Width=7296,Height=4608;
     internal const double Left=-733,Right=-7,Bottom=-247,Top=211;
     internal static readonly V Mid=new(-370,-18,0),WorldMid=new(864,672,0);
     private static readonly double[] Levels={1,1.5,2.25,3.5,5};
     internal double Zoom=>Levels[Math.Clamp(Level,0,MaxLevel)];
-    internal double Scale=>.14*Zoom;
+    internal double Scale=>Sector.MapScale*Zoom;
     internal V Center=>WorldMid+new V(OffsetX,OffsetY,0);
     internal static bool Contains(V p)=>p.X>=Left&&p.X<=Right&&p.Y>=Bottom&&p.Y<=Top;
     internal V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
-    internal V Vehicle(BaseView b,Sector[] flags)=>Plot(b.Position)+MapIcons.Offset(b,flags)*(1/Zoom);
-    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,-1690,3418),
-                              Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,-922,2266),64.03);
+    public V Vehicle(BaseView b,Sector[] flags)=>Plot(b.Position)+MapIcons.Offset(b,flags)*(1/Zoom);
+    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,-2746,4474),
+                              Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,-1594,2938),64.03);
     internal TacticalView CenterAt(V point)
     {
         double shift=(1-1/Zoom)*.5;
@@ -34,7 +34,7 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         return view.CenterAt(Center+(anchor-Mid)*(1/Scale-1/view.Scale));
     }
     internal static readonly V OverviewCenter=new(-375,367,0);
-    internal const double SmallScale=.025;
+    internal const double SmallScale=.01775;
     internal static V Small(V point)=>new(OverviewCenter.X+(point.X-864)*SmallScale,OverviewCenter.Y+(point.Y-672)*SmallScale,0);
     internal static bool OverMini(V p)=>Math.Abs(p.X-OverviewCenter.X)<=65&&Math.Abs(p.Y-OverviewCenter.Y)<=41;
     internal static V MiniWorld(V p)=>WorldMid+(p-OverviewCenter)*(1/SmallScale);

@@ -59,7 +59,7 @@ public sealed partial class Combat
         if(key=='T'){ToggleEconomy();return;}
         if(key=='M')
         {
-            if(Dead||direct||treeOpen||garageOpen||buildMode!=0){OpenCommand();return;}
+            if(direct||treeOpen||garageOpen||buildMode!=0){OpenCommand();return;}
             CloseMenu();return;
         }
         if(buildMode>0)
@@ -97,10 +97,15 @@ public sealed partial class Combat
                 if(nextSeat!=Delivery.Player)nextSeat=home.HQ.AutoCrew?Delivery.Crew:Delivery.Reserve;
                 foreach(var v in home.Vehicles)
                 {
-                    if(!home.HQ.AutoCrew){v.CallCrew=false;if(v.AutomaticCrew)CancelPickup(v);}
+                    if(!home.HQ.AutoCrew)
+                    {
+                        v.CallCrew=false;
+                        if(v.AutomaticCrew)CancelPickup(v);
+                        if(v.Autonomous&&v.Unit==3&&v.Position.Z>65&&!v.Returning)ReturnToFactory(v);
+                    }
                     if(home.HQ.AutoCrew)v.ReassignAt=Time;
                 }
-                JournalEvent(home.HQ.AutoCrew?"Набор пилотов включён":"Набор пилотов отключён");
+                JournalEvent(Equipped(home)?home.HQ.AutoCrew?"Автовыезд включён":"Автовыезд отключён":home.HQ.AutoCrew?"Набор пилотов включён":"Набор пилотов отключён");
                 Cue(Sound.Order);return;
             }
             if(key=='N')

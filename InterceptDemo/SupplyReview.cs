@@ -40,7 +40,7 @@ public sealed partial class Combat
             void Picture(string name)=>save(name+"-"+id,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
 
             g.RestartRound(p);g.Time=g.freezeEnds+.5;g.planAt=g.aiAt=g.Time+100;
-            if(!map.Demolition){p.Place(scene,new V(852,328,64.03));p.Look(0,164);}
+            if(!map.Demolition){p.Place(scene,new V(852,116,64.03));p.Look(0,164);}
             Keys();
             g.Earn(null);g.Earn(null);
             Test(g.tickets==(!map.Demolition&&team==Team.T?4:0),"first logistics ticket");

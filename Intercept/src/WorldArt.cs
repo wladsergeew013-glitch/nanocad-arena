@@ -33,6 +33,14 @@ internal static partial class WorldArt
                 surfaces.Add(new(new[]{a,points[face.B],points[face.C]},color,FaceId:id));
             }
         }
+        public void Turret(V center,Mount rig,int kind,int sample,double flash,int hand)
+        {
+            V Direction(V p)=>basisZ.Z==0?p:Rotate(p);
+            V anchor=pivot+Direction(center+rig.Pivot-pivot)*scale;
+            GalleryMesh.Model(sample).Mounted(surfaces,eye,id,anchor,Direction(rig.Side.Cross(Z)),
+                Direction(rig.Side),Direction(Z),Direction(rig.Along),Direction(rig.Up),scale*rig.Width,
+                kind,rig.Span,flash,hand);
+        }
         public void Tilt(V up)
         {
             if(up.Z>.99995||up.Z<=0)return;
@@ -54,6 +62,8 @@ internal static partial class WorldArt
         {
             foreach(var p in surfaces){var d=p.Center-eye;p.SortKey=d.Dot(d);}
             surfaces.Sort(static (a,b)=>b.SortKey.CompareTo(a.SortKey));
+            if(id is -5010 or -5011&&(eye-pivot).Length<1000*scale)
+                ResolvePlates(surfaces,eye,pivot);
             return surfaces;
         }
         // Elliptical sections for cloth and anatomy. Reject the hidden half before
@@ -134,8 +144,10 @@ internal static partial class WorldArt
             cloth=actor.IsCt?0x243849:0x675342;
             glow=actor.IsCt?0x8DE4F0:0xFFBA74;
         }
-        double bob=actor.Working?7:Math.Abs(stride)*2;
-        if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
+        double bend=actor.CareGoal!=null?Math.Min(1,actor.CareProgress*6):0;
+        double bob=actor.CareGoal!=null?bend*13:actor.Working?7:Math.Abs(stride)*2;
+        if(actor.CareGoal is {} target)AidDevice(mesh,actor,target,foot,f,r,detail);
+        else if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
         if(machine)return Machine(actor,eye,mesh,f,r,foot,shell,glow,stride,detail);
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
@@ -143,6 +155,11 @@ internal static partial class WorldArt
         V chest=foot+Z*(53-bob)+f*(machine?3:2);
         V neck=foot+Z*(58.5-bob)+f*(machine?4:3.3);
         V head=foot+Z*(69.5-bob)+f*(machine?5:4.7);
+        if(bend>0)
+        {
+            hip-=f*(2*bend);chest+=f*(4*bend);neck+=f*(5*bend);
+            head+=(f*8-Z*2)*bend;
+        }
         V ax=r,face=f;
         V up=(head-neck).Unit;
         V spine=chest-hip;
@@ -212,13 +229,17 @@ internal static partial class WorldArt
             }
         }
         var kit=actor.Model;
-        bool compact=kit.Shape=="pistol", heavy=kit.Category==5;
         double reach=kit.Shape switch{"pistol"=>16,"smg"=>20,"sniper"=>25,_=>23};
         for(int s=-1;s<=1;s+=2)
         {
             double lift=Math.Max(0,s*Math.Cos(phase))*Math.Min(1,actor.Speed/85)*6;
             V knee=foot+r*s*4.7+Z*(18+lift)+f*(3.4+stride*7*s+1.9*s);
             V ankle=foot+r*s*5.7+Z*(4.4+lift)+f*(stride*12*s-1+3*s);
+            if(bend>0)
+            {
+                knee+=(s<0?f*9-Z*2:f*2-Z*12)*bend;
+                ankle+=f*((s<0?11:-17)*bend);
+            }
             var thigh=hip+ax*s*3.8;
             mesh.Round(thigh,knee+(knee-thigh)*.08,ax,4.55,5,cloth,.75);
             mesh.Round(knee+(knee-ankle)*.08,ankle,ax,3.55,3.82,cloth,.68);
@@ -232,6 +253,11 @@ internal static partial class WorldArt
             {
                 elbow=foot+r*s*14+f*7+Z*32;
                 wrist=foot+f*(s<0?21:15)+r*s*4.4+Z*29;
+            }
+            if(actor.CareGoal!=null)
+            {
+                elbow=foot+r*s*14+f*10+Z*(38-9*bend);
+                wrist=DeviceAnchor(actor,foot,f)+r*(s*5.2);
             }
             V arm=elbow-shoulder;
             mesh.Round(shoulder,elbow+arm*.07,ax,3.92,4.2,shell,.7);
@@ -282,57 +308,118 @@ internal static partial class WorldArt
             }
         }
         if(actor.Working)return mesh.Sorted();
+        HandWeapon(mesh,kit,foot+Z*(52-bob)+r*2,f,r,phase,detail);
+        return mesh.Sorted();
+    }
+
+    internal static IEnumerable<Patch> DisplayWeapon(WeaponSpec kit,V eye,double t)
+    {
+        var mesh=new Mesh(eye,-2100);
+        double center=kit.Shape switch{"pistol"=>19.5,"sniper"=>28,"rotor"=>28,"smg"=>18,"knife"=>22,_=>23};
+        HandWeapon(mesh,kit,new(0,-center,1),new(0,1,0),new(1,0,0),t*6,true);
+        return mesh.Sorted();
+    }
+    private static void HandWeapon(Mesh mesh,WeaponSpec kit,V origin,V f,V r,double phase,bool detail)
+    {
+        const int matte=0x1D2838;
+        bool compact=kit.Shape=="pistol",heavy=kit.Category==5;
+        if(kit.Shape=="knife")
         {
-            V origin=foot+Z*(52-bob)+r*2;
-            V At(double d,double z=0)=>origin+f*d+Z*z;
-            int c=kit.Color;
-            double length=kit.Shape switch{"sniper"=>51,"smg"=>31,"pistol"=>25,"machinegun"=>44,"shotgun"=>40,_=>39};
-            mesh.Part(At(compact?13:6),At(length-5),r,heavy?4:2.5,heavy?4.7:2.7,0x132030,.78);
-            mesh.Part(At(14),At(15,-7),r,1.8,2,matte);
-            mesh.Round(At(length-6),At(length),r,heavy?4:2,heavy?4:2,0x364B61);
-            switch(kit.Shape)
+            mesh.Round(origin+f*10,origin+f*19,r,1.35,1.35,matte);
+            mesh.Part(origin+f*18.6,origin+f*19.7,r,2.1,3.8,0xF5A053);
+            mesh.Part(origin+f*19.7,origin+f*28,r,.42,2,0x8FAABA,.83);
+            mesh.Part(origin+f*28,origin+f*33+Z*1.1,r,.34,1.66,0xCEDFEE,.045);
+            return;
+        }
+        V At(double d,double z=0)=>origin+f*d+Z*z;
+        int c=kit.Color;
+        double length=kit.Shape switch{"sniper"=>51,"smg"=>31,"pistol"=>25,"machinegun"=>44,"shotgun"=>40,_=>39};
+        mesh.Part(At(compact?13:6),At(length-5),r,heavy?4:2.5,heavy?4.7:2.7,0x132030,.78);
+        mesh.Part(At(14),At(15,-7),r,1.8,2,matte);
+        mesh.Round(At(length-6),At(length),r,heavy?4:2,heavy?4:2,0x364B61);
+        if(detail)
+        {
+            int paint=KitArt.Enamel(kit);
+            if(!compact)
             {
-                case "sniper":
-                    mesh.Part(At(12),At(33,1),r,2.9,2.6,c,.58);
-                    mesh.Round(At(13,5),At(25,5),r,2.2,2.2,matte,1.34);
-                    mesh.Round(At(24,5),At(26,5),r,2.8,2.8,c);
-                    mesh.Round(At(44),At(47),r,2.6,2.6,c);
-                    break;
-                case "rotor":
-                    mesh.Round(At(14),At(26),r,6,6,c);
-                    for(int j=0;j<4;j++)
-                    {
-                        double a=j*Math.PI/2+phase;
-                        V d=(r*Math.Cos(a)+Z*Math.Sin(a))*3.6;
-                        mesh.Round(At(26)+d,At(49)+d,r,1.8,1.8,0x778698);
-                    }
-                    mesh.Round(At(42),At(45),r,5.6,5.6,c);
-                    break;
-                case "pulse":
-                    mesh.Round(At(8),At(38),r,6,6,0x484966,1.22);
-                    mesh.Round(At(31),At(35),r,7.5,7.5,c);
-                    break;
-                case "machinegun":
-                    mesh.Round(At(21,-3)-r*5,At(21,-3)+r*5,f,6,6,c);
-                    mesh.Part(At(13,4),At(32,4),r,4,1.6,0xECB45A);
-                    break;
-                case "smg":
-                    mesh.Round(At(14),At(27),r,3.3,4.1,c,.77);
-                    mesh.Part(At(17,-2),At(20,-9),r,2.4,2.5,0x284456,.7);
-                    break;
-                case "shotgun":
-                    mesh.Round(At(21),At(39),r,3.6,3.6,0xA76A45,.77);
-                    for(int i=23;i<36;i+=5)mesh.Round(At(i),At(i+1.6),r,3.7,3.7,0xFFD676);
-                    break;
-                case "pistol":mesh.Part(At(14,1),At(24,1),r,2.65,2.35,c,.7);break;
-                default:
-                    mesh.Part(At(12,1),At(30,1),r,2.9,2.6,c,.77);
-                    mesh.Part(At(18,-2),At(21,-10),r,1.8,2.5,matte,.84);
-                    mesh.Part(At(14,4),At(20,4),r,2,1.7,0x48677C);
-                    break;
+                mesh.Part(At(6,-.6),At(11),r,2.7,3.8,0x41586B,.82);
+                mesh.Part(At(10),At(11.5),r,2.7,3.1,paint);
+                mesh.Part(At(12,2.85),At(24,2.85),r,1.6,.57,KitArt.Crown(kit));
+                int ports=KitArt.Windows(kit);
+                for(int j=0;j<ports;j++)
+                {
+                    V rib=At(24+j*1.35);
+                    mesh.Part(rib,rib+f*.75,r,2.92,1.4,matte);
+                }
+            }
+            else
+            {
+                mesh.Part(At(12,2),At(14,2),r,1.55,1.45,0x7C91AB);
+                mesh.Part(At(13,-6),At(16,-6),r,2.1,1.1,paint);
+                mesh.Part(At(22.5,3),At(23.7,3),r,.6,.6,KitArt.Signal(kit));
             }
         }
-        return mesh.Sorted();
+        switch(kit.Shape)
+        {
+            case "sniper":
+                mesh.Part(At(12),At(33,1),r,2.9,2.6,c,.58);
+                mesh.Round(At(13,5),At(25,5),r,2.2,2.2,matte,1.34);
+                mesh.Round(At(24,5),At(26,5),r,2.8,2.8,c);
+                mesh.Round(At(44),At(47),r,2.6,2.6,c);
+                break;
+            case "rotor":
+                mesh.Round(At(14),At(26),r,6,6,c);
+                mesh.Round(At(16),At(23),r,6.3,6.3,0x3B5166);
+                if(detail)
+                {
+                    mesh.Round(At(22.5),At(23.3),r,6.45,6.45,0xC0D4D4);
+                    mesh.Part(At(15,4),At(16,9),r,1.2,.95,matte);
+                    mesh.Part(At(24,4),At(23,9),r,1.2,.95,matte);
+                    mesh.Part(At(15,9),At(24,9),r,1.2,.85,0x7292A1);
+                    mesh.Round(At(28),At(29.6),r,5.6,5.6,0x41566B);
+                }
+                for(int j=0;j<4;j++)
+                {
+                    double a=j*Math.PI/2+phase;
+                    V d=(r*Math.Cos(a)+Z*Math.Sin(a))*3.6;
+                    mesh.Round(At(26)+d,At(49)+d,r,1.8,1.8,0x778698);
+                    if(detail)mesh.Round(At(49)+d,At(49.2)+d,r,1.22,1.22,0x111C27);
+                }
+                mesh.Round(At(42),At(45),r,5.6,5.6,c);
+                break;
+            case "acid":
+            case "flare":
+            case "vapor":
+                int core=kit.Shape=="acid"?0xB8F746:kit.Shape=="flare"?0xFF8F40:0x68E2FF;
+                mesh.Round(At(15),At(32),r,5.2,5.2,0x365364,.72);
+                mesh.Round(At(16,-5.7),At(25,-5.7),r,3.1,3.1,core);
+                for(int j=18;j<31;j+=5)mesh.Round(At(j),At(j+1),r,5.2,5.2,core,.98);
+                mesh.Round(At(33),At(39),r,3.7,3.7,0x496074,kit.Shape=="flare"?1.46:.75);
+                mesh.Round(At(39),At(39.8),r,2.6,2.6,core);
+                break;
+            case "pulse":
+                mesh.Round(At(8),At(38),r,6,6,0x484966,1.22);
+                mesh.Round(At(31),At(35),r,7.5,7.5,c);
+                break;
+            case "machinegun":
+                mesh.Round(At(21,-3)-r*5,At(21,-3)+r*5,f,6,6,c);
+                mesh.Part(At(13,4),At(32,4),r,4,1.6,0xECB45A);
+                break;
+            case "smg":
+                mesh.Round(At(14),At(27),r,3.3,4.1,c,.77);
+                mesh.Part(At(17,-2),At(20,-9),r,2.4,2.5,0x284456,.7);
+                break;
+            case "shotgun":
+                mesh.Round(At(21),At(39),r,3.6,3.6,0xA76A45,.77);
+                for(int i=23;i<36;i+=5)mesh.Round(At(i),At(i+1.6),r,3.7,3.7,0xFFD676);
+                break;
+            case "pistol":mesh.Part(At(14,1),At(24,1),r,2.65,2.35,c,.7);break;
+            default:
+                mesh.Part(At(12,1),At(30,1),r,2.9,2.6,c,.77);
+                mesh.Part(At(18,-2),At(21,-10),r,1.8,2.5,matte,.84);
+                mesh.Part(At(14,4),At(20,4),r,2,1.7,0x48677C);
+                break;
+        }
     }
 
     private static void DrawKit(Mesh m,V p,bool med,int uses,int glow,bool near,bool preview)
@@ -388,6 +475,15 @@ internal static partial class WorldArt
             if(job.Progress<=0||job.Kind==Purchase.Transit||Outside(job.Target,180)||(eye-job.Target).Length>950)continue;
             foreach(var part in Assembly(job,g.Time,eye))yield return part;
         }
+        foreach(var jet in g.Streams)
+            if(!Outside(jet.Origin+jet.Axis*.5,246))
+                foreach(var fx in AuroraField(jet,g.Time,eye,right,up,jet.Source==g.Viewer))yield return fx;
+        foreach(var drop in g.MossFlights)
+            if(!Outside(drop.Center,68))
+                foreach(var fx in MossFlight(drop,eye,right,up,g.Time))yield return fx;
+        foreach(var mark in g.MossSplashes)
+            if(!Outside(mark.Point,42))
+                foreach(var fx in MossSplash(mark,eye,right,up,g.Time))yield return fx;
         foreach(var trace in g.Trails)
         {
             double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
@@ -397,7 +493,7 @@ internal static partial class WorldArt
             var normal=line.Cross(eye-a).Unit;if(normal.Length<.5)normal=right;
             if(trace.Kind!=TrailKind.Spark)
                 foreach(var fx in Emission(trace,u,normal,right,up))yield return fx;
-            if(trace.Kind is TrailKind.Fire or TrailKind.Laser)continue;
+            if(trace.Kind==TrailKind.Laser)continue;
             if(trace.Size>1)
             {
                 b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);
@@ -972,7 +1068,7 @@ internal static partial class WorldArt
                 V roadNormal=default;
                 if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,b.PilotId!=0||index==-2&&g.Drive.Active?g.Time:0,b.Module,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods))yield return p;
+                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods))yield return p;
             }
         }
         if(g.Pulse is {} orb)

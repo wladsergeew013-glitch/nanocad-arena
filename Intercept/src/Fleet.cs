@@ -18,14 +18,14 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,int module=0,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
         var m=new Mesh(eye,machine?-5010:-5011,scale,v);
         m.Tilt(up);
         V x=new(Math.Cos(course),Math.Sin(course),0),y=Z.Cross(x);
-        bool near=(eye-v).Length<640;
+        bool near=(eye-v).Length<(type==2?540*scale:640);
         if(type==3)v+=Z*(2.5*Math.Sin(time*2.7));
         V P(double a,double b,double h)=>v+x*a+y*b+Z*h;
         void Hull(double a,double b,double width,double depth,int color,double tip=1)=>
@@ -147,6 +147,19 @@ internal static partial class WorldArt
                 Slab(0,0,-7,46,26,14,dark,.81);
                 Slab(0,0,7,36,22,4,bone,.86);
                 Slab(30,0,8,6,18,3,amber);
+                // Split glacis and illuminated corner guards remain visible
+                // over the road wheels at oblique angles.
+                Slab(45,0,-8,3,17,9,steel,.8);
+                Slab(47,0,-6,2,11,4,carbon,.93);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    m.Part(P(34,s*21,2),P(45,s*21,-5),y,9,3,steel,.79);
+                    m.Part(P(43,s*20,-4),P(46,s*20,-4),y,6,2.4,carbon,.9);
+                    m.Part(P(46,s*20,-4),P(47,s*20,-4),y,4.4,1,lamp);
+                    m.Part(P(-46,s*21,-8),P(-48,s*21,-8),y,6,2,amber);
+                    Slab(-24,s*13,10.94,5,4,1.3,carbon);
+                    if(near)for(int j=0;j<4;j++)Slab(-27+2*j,s*13,12.19,.52,3,.6,steel);
+                }
             }
             else
             {
@@ -244,41 +257,66 @@ internal static partial class WorldArt
         }
         else
         {
-            Hull(-13,6,32,28,dark,1.12);
-            m.Round(P(-21,0,8),P(16,0,9),y,22,19,steel,1.12,near);
-            m.Round(P(16,0,9),P(29,0,6),y,24,21,sea,.55,near);
-            Slab(27,0,4,3,11,10,carbon,.8);
-            Slab(30,0,7,1.2,7,3,glow);
+            // Hive. The central optic is a sensor. Only purchased pods have barrels.
+            Hull(-13,6,31,26,carbon,1.1);
+            Hull(2,7,33,27,sea,.86);
+            Hull(7,9,29,25,glow,.92);
+            Hull(9,21,29,24,0x245664,.69);
+            m.Round(P(-21,0,9),P(16,0,9),y,20,15,steel,.95,near);
+            m.Round(P(13,0,9),P(26,0,9),y,20,14,sea,.64,near);
+            m.Round(P(25,0,9),P(30,0,9),y,12,9,carbon,.81,near);
+            m.Round(P(30,0,9),P(31,0,9),y,7.8,5.5,glow,.86,near);
             for(int sign=-1;sign<=1;sign+=2)
             {
-                m.Part(P(-16,20*sign,8),P(-10,26*sign,28),x,10,7,steel,.77);
-                m.Round(P(-18,26*sign,28),P(10,26*sign,28),y,7,7,dark,1,near);
-                m.Round(P(10,26*sign,28),P(14,26*sign,28),y,6.1,6.1,glow,.58);
+                V pad=P(9,sign*25,19);
+                m.Part(P(-13,17*sign,10),pad,x,10,6,steel,.78);
+                // Closed hardpoint covers disappear independently, including in the hangar.
+                if((sign>0?equipment.Left:equipment.Right).Kind==0)
+                {
+                    m.Part(P(-6,sign*23,17),P(14,sign*23,17),y,4,6,bone,.62);
+                    m.Part(P(-6,sign*27,17),P(10,sign*27,17),y,1,3,carbon,.68);
+                    m.Part(P(-2,sign*28,17),P(7,sign*28,17),y,.7,.85,glow,.7);
+                }
+                else m.Round(pad,pad+y*(6*sign),x,6,6,carbon,1,near);
+                m.Part(P(-19,12*sign,13),P(-26,18*sign,24),x,6,5,0x83ADB3,.68);
+                m.Part(P(-25,17*sign,22),P(-27,19*sign,26),x,4.2,3,sea,.64);
             }
-            Hull(6,10,36,31,glow,.93);
-            Hull(10,21,34,29,sea,.37);
-            m.Round(P(15,0,2),P(26,0,2),y,12,10,carbon,.73);
-            m.Round(P(26,0,2),P(27,0,2),y,7,6,glow);
             {
                 // Hive. Six articulated legs with alternating support tripods.
                 for(int i=0;i<6;i++)
                 {
                     double a=(i+.5)*Math.Tau/6;
                     V d=x*Math.Cos(a)+y*Math.Sin(a),u=Z.Cross(d);
-                    double turn=travel/12+i*Math.PI;
-                    V knee=v+d*44+Z*12+x*(4*Math.Sin(turn));
-                    V toe=v+d*57-Z*(26-7*Math.Max(0,Math.Cos(turn)))+x*(9*Math.Sin(turn));
+                    // The foot stays planted during the stance half. A smooth
+                    // return arc advances the other tripod by one stride.
+                    double phase=travel/(36*scale)+i*.5;
+                    phase-=Math.Floor(phase);
+                    double t=Math.Max(0,phase*2-1);
+                    double lift=8*Math.Pow(Math.Sin(Math.PI*t),2);
+                    double stride=9-36*phase+36*t*t*(3-2*t);
+                    V knee=v+d*44+Z*(12+lift*.54)+x*(stride*.46);
+                    V toe=v+d*57-Z*(23-lift)+x*stride;
                     m.Round(v+d*18-Z*3,knee,u,8,8,steel,.74);
                     m.Round(knee-u*7,knee+u*7,d,8,8,carbon);
                     m.Round(knee,toe,u,7,7,sea,.32);
                     m.Round(knee+u*7,knee+u*9,d,5,5,glow,.83);
                     m.Part(knee+d*3,knee+(toe-knee)*.66+d*3,u,7,6,steel,.51);
                     m.Round(knee,knee+(toe-knee)*.16,u,7.6,7.6,glow,.93);
-                    m.Part(toe,toe+Z*6,d,5,4,dark,.75);
+                    m.Part(toe-Z*3,toe+Z*4,d,6,4.5,carbon,.72);
+                    m.Part(toe+Z*3,toe+Z*5,d,4,3.8,sea,.77);
+                    if(near)
+                    {
+                        m.Round(knee+d*6-Z*3,toe+d*3+Z*4,u,2.1,2.1,steel,.74);
+                        m.Part(knee+d*6-Z*4,knee+d*5-Z*10,u,5,2.8,bone,.68);
+                        m.Part(toe+d*4,toe+d*9-Z*2,u,3,1.7,bone,.56);
+                    }
                 }
-                Hull(21,27,13,12,bone,.7);
+                m.Round(P(-4,0,19),P(-4,0,28),x,16,15,carbon,.85,near);
+                m.Round(P(-4,0,25),P(-4,0,27),x,14.7,14,glow,.95,near);
             }
         }
+        // The same fitted rig drives the world, workshop, hangar and gallery.
+        int module=equipment.Main.Kind;
         var mount=new Mount(type,machine,module,course,yaw??course,elevation);
         FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
         if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)

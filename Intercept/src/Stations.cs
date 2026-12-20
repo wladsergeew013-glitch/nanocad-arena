@@ -80,7 +80,7 @@ public sealed partial class Combat
             void Spot(V pos,Bot? b)
             {
                 double d=(pos-origin).Length;
-                if(d>=best||scene.Trace(origin,pos)<.999)return;
+                if(d>=best||FireTrace(origin,pos)<.999)return;
                 best=d;goal=pos;victim=b;found=true;
             }
             if(Side>0&&!Dead&&!Driving&&!landingPlayer)Spot(player.Eye,null);
@@ -115,7 +115,7 @@ public sealed partial class Combat
             var p=postsInPlay[i];
             if(!p.Active(Time)||p.East==b.IsCt||p.Driver>=0)continue;
             V d=p.Eye-b.Eye;
-            if(d.Length>=best||scene.Trace(b.Eye,p.Eye)<.999)continue;
+            if(d.Length>=best||FireTrace(b.Eye,p.Eye)<.999)continue;
             best=d.Length;index=i;
         }
         if(index<0)return false;

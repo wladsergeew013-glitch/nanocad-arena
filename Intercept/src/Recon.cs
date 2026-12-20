@@ -10,17 +10,17 @@ public readonly record struct Recon(V Center,double Radius)
     internal static void Shade(List<ScreenPolygon> shapes,Recon[] sight,Func<V,V> project,int rows,TacticalView? view=null)
     {
         var spans=new (double l,double r)[sight.Length];
-        double step=3264d/rows;
+        double step=TacticalView.Height/rows;
         int first=0,last=rows;
         if(view is {} window)
         {
             double half=TacticalView.Height/(2*window.Zoom);
-            first=Math.Max(0,(int)((window.Center.Y-half+960)/step)-1);
-            last=Math.Min(rows,(int)((window.Center.Y+half+960)/step)+2);
+            first=Math.Max(0,(int)((window.Center.Y-half+1632)/step)-1);
+            last=Math.Min(rows,(int)((window.Center.Y+half+1632)/step)+2);
         }
         for(int i=first;i<last;i++)
         {
-            double y=-960+i*step;
+            double y=-1632+i*step;
             int n=0;
             foreach(var s in sight)
             {
@@ -37,13 +37,13 @@ public readonly record struct Recon(V Center,double Radius)
                 if(view!=null&&(a.X>TacticalView.Right||b.X<TacticalView.Left))return;
                 PortHud.Box(shapes,a.X,a.Y,b.X-a.X,b.Y-a.Y+.4,0x0F1D2B);
             }
-            double x=-1728;
+            double x=-2784;
             for(int j=0;j<n;j++)
             {
-                Gap(x,Math.Min(3456,spans[j].l));
+                Gap(x,Math.Min(4512,spans[j].l));
                 x=Math.Max(x,spans[j].r);
             }
-            Gap(x,3456);
+            Gap(x,4512);
         }
     }
 }
@@ -66,7 +66,7 @@ public sealed partial class Combat
         foreach(var s in sectors)if(s.Owner==(east?-1:1))yield return new(s.Center,s.Hull>0?485:330);
         var team=BaseFor(east);
         foreach(var v in team.Vehicles)
-            if(v.Unit!=0&&v.AirUntil<=Time&&(v.Driver!=null||v==home&&Driving))yield return new(v.Position,540);
+            if(v.Unit!=0&&v.AirUntil<=Time&&(v.Autonomous||v.Driver!=null||v==home&&Driving))yield return new(v.Position,540);
         if(east&&factory is {} plant)yield return new(plant,350);
         if(!east)foreach(var post in posts)if(post.Hull>0)yield return new(post.Position,375);
     }

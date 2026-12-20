@@ -28,12 +28,27 @@ public sealed partial class Combat
     private sealed class Servo
     {
         public double Yaw,Pitch,Next,Scan,Burst=-100,GoalYaw,GoalPitch;
-        public void Reset(double time){Yaw=Pitch=GoalYaw=GoalPitch=0;Scan=Next=time;Burst=-100;}
+        public readonly Gunner Tracker=new();
+        public double TapUntil;
+        public DriveTracking State;
+        public void Reset(double time)
+        {
+            Tracker.Clear();Yaw=Pitch=GoalYaw=GoalPitch=TapUntil=0;Scan=Next=time;Burst=-100;State=default;
+        }
+        public void Turn(double dt)
+        {
+            double step=dt*4.4;
+            Yaw+=Math.Clamp(AngleTo(Yaw,GoalYaw),-step,step);
+            Pitch+=Math.Clamp(GoalPitch-Pitch,-step,step);
+        }
         public ServoPose Pose(double time)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)*8,0,1));
     }
+    private static double PodReach(int kind)=>kind switch{1=>350,2=>545,_=>805};
+    private static bool InArc(int slot,double angle)=>
+        slot==3||Math.Abs(angle)<=2.04&&(slot==1?angle:-angle)>=-.4;
     private void PodTick(Base v,bool east,Player player,double dt)
     {
-        if(!v.GearSet.Armed||v.Unit==0||v.AirUntil>0||v.Driver is not {Pilot:true,Health:>0}&&!(v==home&&Driving))return;
+        if(!v.GearSet.Armed||v.Unit==0||v.AirUntil>0||!v.Autonomous&&v.Driver is not {Pilot:true,Health:>0}&&!(v==home&&Driving))return;
         var frame=FrameFor(v,east);
         V ToWorld(V p)=>frame.World(p);
         bool local=Allied(v);
@@ -42,26 +57,25 @@ public sealed partial class Combat
             Part part=v.GearSet.At(i);
             if(part.Kind==0)continue;
             var servo=v.Servos[i-1];
-            double step=dt*4.4;
-            servo.Yaw+=Math.Clamp(AngleTo(servo.Yaw,servo.GoalYaw),-step,step);
-            servo.Pitch+=Math.Clamp(servo.GoalPitch-servo.Pitch,-step,step);
+            if(v==home&&Driving&&(EntryLeft>0||PilotConfig.Manual||ActiveGroup==i||
+                (pilotTriggers&(1<<i))!=0||servo.TapUntil>Time))continue;
+            servo.State=default;
+            servo.Turn(dt);
             if(Time<servo.Scan)continue;
             servo.Scan=Time+.17;
             V socket=Hardpoint.Turn(Hardpoint.Center(v.Unit,east,i),v.Course),origin=ToWorld(socket);
             V target=default;
             Bot? infantry=null;Base? hull=null;bool commander=false;
-            double range=part.Kind switch{1=>350,2=>545,_=>805};
-            double yaw=0,pitch=0;
+            double range=PodReach(part.Kind);
             void Pick(V p,Bot? bot,Base? vehicle)
             {
                 V d=frame.Local(p-origin);
                 double length=d.Length;if(length>=range||length<1)return;
                 double angle=AngleTo(v.Course,Math.Atan2(d.Y,d.X));
-                if(i!=3&&(Math.Abs(angle)>2.04||(i==1?angle:-angle)<-.4))return;
-                if(scene.Trace(origin,p)<.999)return;
+                if(!InArc(i,angle))return;
+                if(FireTrace(origin,p,v,vehicle)<.999)return;
                 infantry=bot;hull=vehicle;target=p;range=length;
                 commander=bot==null&&vehicle==null;
-                yaw=angle;pitch=Math.Asin(Math.Clamp(d.Z/length,-1,1));
             }
             if(part.Kind==1)
             {
@@ -71,19 +85,45 @@ public sealed partial class Combat
             }
             else foreach(var other in BaseFor(!east).Vehicles)
                 if(other.Unit>0&&other.AirUntil<=0&&InFlight(other)==(part.Kind==3))Pick(UnitCenter(other),null,other);
-            servo.GoalYaw=yaw;servo.GoalPitch=pitch;
-            if(hull==null&&infantry==null&&!commander||Time<servo.Next)continue;
-            if(Math.Abs(AngleTo(servo.Yaw,yaw))>.16||Math.Abs(servo.Pitch-pitch)>.16)
-            {servo.Scan=Time+.05;continue;}
+            if(hull==null&&infantry==null&&!commander)
+            {
+                servo.Tracker.Clear();servo.GoalYaw=servo.GoalPitch=0;continue;
+            }
+            bool ready=servo.Tracker.Observe(hull!=null?hull:commander?player:infantry!,target,Time,
+                BotSkills[Difficulty],i+13*v.Serial,out var aim);
+            var requested=AimAt(frame.Local(aim-origin));
+            // Pick already rejected contacts outside the physical sector. A noisy
+            // observation at its edge should stop at the limit, not freeze the servo.
+            double yaw=AngleTo(v.Course,requested.Yaw);
+            if(i!=3)yaw=Math.Clamp(yaw,i==1?-.4:-2.04,i==1?2.04:.4);
+            servo.Scan=Time+.055;
+            servo.GoalYaw=yaw;servo.GoalPitch=requested.Pitch;
+            if(!ready||Time<servo.Next)continue;
+            V axis=frame.Vector(Hardpoint.Direction(v.Course+servo.Yaw,servo.Pitch));
             V tip=ToWorld(socket+Hardpoint.Direction(v.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
-            if(scene.Trace(origin,tip)<.999||scene.Trace(tip,target)<.999)continue;
-            servo.Burst=Time;servo.Next=Time+Rig.Interval(part);servo.Scan=servo.Next;
-            var type=Rig.Effect(part.Kind);double amount=Rig.Pulse(part);
-            int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
-            TraceLight(tip,target,color,true,part.Kind==2?"pulse":"vapor");
-            if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),false);
-            else if(infantry!=null)Damage(infantry,amount*Balance.Factor(type,BotArmor(infantry)),false,target,item:"POD",source:tip);
-            else HurtPlayer((int)Math.Round(amount),player,tip,type);
+            if(Math.Abs(AngleTo(servo.Yaw,yaw))>.035||Math.Abs(servo.Pitch-requested.Pitch)>.035||
+                axis.Dot(aim-tip)<=0||!ClearBore(v,origin,tip,player))continue;
+            var hit=GunRay(v,tip,axis,PodReach(part.Kind),player);
+            bool antiPerson=part.Kind==1;
+            Base? struck=hit.Vehicle is {} unit&&!antiPerson&&InFlight(unit)==(part.Kind==3)?unit:null;
+            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false);
         }
+    }
+
+    // One timing and damage path for AI, automatic support and the pilot.
+    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal)
+    {
+        servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part);servo.Scan=Time+.07;
+        var type=Rig.Effect(part.Kind);double amount=Rig.Pulse(part);
+        int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
+        TraceLight(tip,target,color,true,part.Kind==2?"pulse":"vapor");
+        if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
+        else if(infantry!=null)
+        {
+            if(personal)Hits++;
+            Damage(infantry,amount*Balance.Factor(type,BotArmor(infantry)),personal,target,item:"POD",source:tip);
+        }
+        else if(commander!=null)HurtPlayer((int)Math.Round(amount),commander,tip,type);
+        if(personal)Cue(part.Kind==2?Sound.Pulse:Sound.Arc);
     }
 }

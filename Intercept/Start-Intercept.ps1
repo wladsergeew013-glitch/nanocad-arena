@@ -6,6 +6,7 @@ param(
     [switch]$Falls,
     [switch]$CommandMap,
     [switch]$Construction,
+    [switch]$Workshop,
     [string]$InstallDir='C:\Program Files\Nanosoft AS\nanoCAD x64 26.0',
     [string]$Plugin=(Join-Path $PSScriptRoot 'Intercept.dll')
 )
@@ -17,6 +18,9 @@ function Assert-StandaloneBenchmark {
     }
 }
 Assert-StandaloneBenchmark
+if($Workshop -and ($Mode -ne 'Benchmark' -or $Drive -or $Falls -or $CommandMap -or $Construction -or $Map -notin 'Snow','Port')){
+    throw 'Use -Workshop with -Mode Benchmark -Map Snow or Port only.'
+}
 if($Construction -and ($Mode -ne 'Benchmark' -or $Drive -or $Falls -or $CommandMap -or $Map -notin 'Snow','Port')){
     throw 'Use -Construction with -Mode Benchmark -Map Snow or Port only.'
 }
@@ -68,11 +72,14 @@ $start.UseShellExecute=$false
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DWG')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_MAP')
 if($Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_MAP']=$Map}
-if(($Falls -or $Drive) -and $Map -ne 'Port'){throw 'Drive / Falls need -Map Port.'}
+if($Falls -and $Map -ne 'Port'){throw 'Falls needs -Map Port.'}
+if($Drive -and ($Mode -ne 'Benchmark' -or $Map -notin 'Snow','Port')){throw 'Use -Drive with -Mode Benchmark -Map Snow or Port.'}
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_DRIVE')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_FALL')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_TACTICS')
 $start.EnvironmentVariables.Remove('INTERCEPT_BENCH_WORKS')
+$start.EnvironmentVariables.Remove('INTERCEPT_BENCH_WORKSHOP')
+if($Workshop){$start.EnvironmentVariables['INTERCEPT_BENCH_WORKSHOP']='1'}
 if($Construction){$start.EnvironmentVariables['INTERCEPT_BENCH_WORKS']='1'}
 if($CommandMap){$start.EnvironmentVariables['INTERCEPT_BENCH_TACTICS']='1'}
 if($Falls -and $Mode -eq 'Benchmark'){$start.EnvironmentVariables['INTERCEPT_BENCH_FALL']='1'}
@@ -84,10 +91,17 @@ $process=[System.Diagnostics.Process]::Start($start)
 $logDir=Join-Path $env:LOCALAPPDATA 'Intercept\logs'
 $receipt=Join-Path $logDir "load-$($process.Id).txt"
 $target=if($Mode -eq 'Benchmark'){'benchmark.json'}else{'input-state.json'}
-$limit=(Get-Date).AddSeconds(100)
+# The editor may spend more than a minute starting before NETLOAD.
+# Give only this process's fresh DLL receipt its own benchmark deadline.
+$waitingForLoad=$true
+$limit=$started.AddSeconds(180)
 do {
     Start-Sleep -Milliseconds 500
     $loaded=Get-Item -LiteralPath $receipt -ErrorAction SilentlyContinue
+    if($waitingForLoad -and $loaded -and $loaded.LastWriteTime -ge $started){
+        $waitingForLoad=$false
+        $limit=(Get-Date).AddSeconds(100)
+    }
     $report=Get-Item -LiteralPath (Join-Path $logDir $target) -ErrorAction SilentlyContinue
     if($loaded -and $loaded.LastWriteTime -ge $started -and $report -and $report.LastWriteTime -ge $loaded.LastWriteTime){
         try {$data=Get-Content -LiteralPath $report.FullName -Raw | ConvertFrom-Json -ErrorAction Stop}
@@ -101,13 +115,6 @@ do {
                     & "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -NonInteractive -Command {
                         param([int]$TestId,[string]$Scratch)
                         $ErrorActionPreference='Stop'
-function Assert-StandaloneBenchmark {
-    # The launcher may forward -g before the PID of a second instance is known.
-    if($Mode -eq 'Benchmark' -and [Diagnostics.Process]::GetProcessesByName('nCad').Length -gt 0){
-        throw 'Benchmark skipped. Another nanoCAD session is open. No commands were sent.'
-    }
-}
-Assert-StandaloneBenchmark
                         $instances=@(Get-Process nCad -ErrorAction SilentlyContinue)
                         if($instances.Count -ne 1 -or $instances[0].Id -ne $TestId){return}
                         $name=[IO.Path]::GetFileNameWithoutExtension($Scratch)
@@ -130,9 +137,14 @@ Assert-StandaloneBenchmark
             elseif($process.ExitCode -ne 0){throw "Benchmark saved but nanoCAD exited with code $($process.ExitCode)"}
             else {Write-Host "Benchmark instance $($process.Id) closed."}
         }
+        if($Workshop -and ($data.profile -ne 'workshop' -or $data.fleetFrames -lt 1 -or $data.workshopFrames -lt 1 -or
+            $data.reservedFrames -lt 1 -or $data.cockpitFrames -lt 1)){
+            throw "Workshop trial did not cover all four phases. Check $($report.FullName)"
+        }
         if($Mode -eq 'Benchmark'){$data}else{"$cmd ready in $name.dwg. F6 to start, Esc for pause, ICSTOP to exit."}
         return
     }
     if($process.HasExited){throw "nanoCAD exited: $($process.ExitCode)"}
 } while((Get-Date) -lt $limit)
+if($waitingForLoad){throw "No fresh load receipt for pid $($process.Id). Check $logDir and the nanoCAD command line."}
 throw "No fresh $target for pid $($process.Id). Check $logDir and the nanoCAD command line."

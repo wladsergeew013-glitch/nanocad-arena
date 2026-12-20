@@ -1,0 +1,306 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Перехват • Приёмка 0.26.0</title>
+<style>
+*{box-sizing:border-box}
+:root{--ink:#f2f7fb;--bg:#08121b;--panel:#101f2c;--panel2:#142737;--edge:#263c4b;--muted:#a3b8c6;--mint:#72f1cf;--fire:#ff9c74;--cold:#95bbff;--mono:Consolas,"Courier New",monospace}
+body{margin:0;color:var(--ink);background:var(--bg);font:16px/1.48 "Segoe UI",Arial,sans-serif}
+main,header{width:min(1264px,94%);margin:auto}header,.row,.brand,.controls,.markrow,.choice,.score,.links{display:flex;align-items:center;gap:12px}
+header,.row,.markrow{justify-content:space-between}header{min-height:84px;gap:12px;flex-wrap:wrap;padding:16px 0}
+.brand{font-size:23px;font-weight:800;letter-spacing:.045em}.brand small{font:14px var(--mono);letter-spacing:0;border-left:1px solid var(--edge);padding:3px 13px;color:var(--muted)}
+.logo{width:37px;height:26px;transform:skewX(-23deg);margin:0 6px;background:linear-gradient(to right,var(--mint) 26%,transparent 26% 36%,var(--mint) 36% 62%,transparent 62% 72%,var(--fire) 72%)}
+button,input,select,textarea{font:inherit;color:inherit;border:1px solid var(--edge);border-radius:8px;background:var(--panel2)}
+button,select{cursor:pointer}button{font-weight:600;line-height:1.24;font-size:14px;padding:11px 15px;transition:background .12s,border-color .12s}
+button:hover{border-color:var(--mint);background:#193749}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,a:focus-visible{outline:2px solid var(--cold);outline-offset:3px}
+.primary{display:inline-flex;align-items:center;justify-content:center;gap:9px;color:#05251f;background:var(--mint);border-color:var(--mint);font-weight:700}
+.primary:hover{background:#a2ffe4}.ghost{color:var(--muted);background:transparent;border-color:transparent}.ghost:hover{color:white;border-color:transparent}
+.hero{position:relative;overflow:hidden;padding:28px 32px;background:linear-gradient(109deg,#142c3c,#0f2330 55%,#123444);border:1px solid #2c4756;border-radius:14px}
+.hero>svg{position:absolute;height:100%;width:41%;top:0;right:0;pointer-events:none}
+.hero>div{position:relative;max-width:63%}
+.label,.code{font:700 12px/1.3 var(--mono);letter-spacing:.12em;text-transform:uppercase;color:var(--mint)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,3vw,40px);line-height:1.2;letter-spacing:-.03em;margin:7px 0 10px}
+h2{font-size:24px;letter-spacing:-.02em}h3{font-size:18px;line-height:1.35;margin:5px 0 9px}
+.sub,.hint,small,.score{color:var(--muted);font-size:14px}.sub{color:#c3d6e1;font-size:16px}
+.controls{flex-wrap:wrap}.save{font:13px var(--mono);color:var(--muted)}.save.bad{color:var(--fire)}
+.fields{display:grid;grid-template-columns:1fr 1.15fr 1fr 1.65fr;gap:16px;margin:20px 0 28px}
+label{display:block;color:var(--muted);font-size:14px;font-weight:500}
+input,select,textarea{width:100%;margin-top:5px;padding:10px 12px;background:#0e1c28;font-size:15px;color:var(--ink);font-weight:400}
+input,select{height:44px}::placeholder{color:#839eaf}textarea{resize:vertical;min-height:78px;display:block}
+.body{display:grid;grid-template-columns:295px minmax(0,1fr);gap:30px;align-items:start}
+aside{position:sticky;top:15px}.summary,article,.final{background:var(--panel);border:1px solid var(--edge);border-radius:12px;padding:20px}
+.total{font-size:27px;font-weight:700;font-variant-numeric:tabular-nums}.total i{font-style:normal;color:var(--muted);font-size:18px;font-weight:400}
+.meter{height:7px;margin:12px 0 16px;display:flex;background:#29414f;border-radius:9px;overflow:hidden}
+.meter span{transition:width .18s}.meter span:nth-child(1){background:var(--mint)}.meter span:nth-child(2){background:var(--fire)}.meter span:nth-child(3){background:var(--cold)}
+.score{display:grid;gap:6px;grid-template-columns:1fr auto}.score b{font:600 16px var(--mono)}
+.pass{color:var(--mint)}.fail{color:var(--fire)}.skip{color:var(--cold)}
+nav{display:grid;gap:4px;margin:14px 0}
+nav button{display:grid;grid-template-columns:24px 1fr auto;align-items:center;text-align:left;background:transparent;gap:7px;padding:13px 10px;border:1px solid transparent;color:#bfd0de}
+nav .num,nav .count{font:13px var(--mono);color:#89a3b6}nav .count{padding-left:6px}
+nav button[aria-pressed=true]{background:#12333a;color:var(--mint);border-color:#25554f}
+nav button[aria-pressed=true] span{color:inherit}.links{flex-wrap:wrap;gap:4px}.links button{font-size:13px;padding:8px 11px;color:var(--muted);background:transparent;border-color:transparent}
+.links button[aria-pressed=true]{background:#254151;color:white}
+.links button:hover{border-color:var(--edge)}
+#work{scroll-margin-top:16px;min-width:0}#work>.row{flex-wrap:wrap;margin:0 0 7px}
+#instructions{color:#bacdda;font-size:15px;max-width:82ch;margin:5px 0 18px}
+article{margin-bottom:13px;padding:20px 23px}article[data-state=pass]{border-left:3px solid var(--mint)}article[data-state=fail]{border-left:3px solid var(--fire)}article[data-state=skip]{border-left:3px solid var(--cold)}
+.articleMeta{display:flex;align-items:center;gap:10px}.code{color:#91abbd;letter-spacing:.05em}.tag{color:#b4cfdf;font:12px var(--mono);padding:3px 8px;background:#20384a;border-radius:5px}
+article p{font-size:15px;color:#d4e4ee;margin-top:6px}article .expect{color:#b1c8d6}article .expect strong{color:var(--mint);font:700 12px var(--mono);letter-spacing:.035em;text-transform:uppercase;display:inline-block;padding:3px 7px;background:#153636;border-radius:4px;margin-right:8px}
+.markrow{padding-top:15px;gap:7px;flex-wrap:wrap}.choice{gap:7px;flex-wrap:wrap}
+.choice button{padding:9px 14px;background:#102231;color:#b9cddd;display:flex;align-items:center;gap:7px}.choice svg{width:16px;height:16px}
+.choice .pass[aria-pressed=true]{color:var(--mint);background:#163d39;border-color:#358675}
+.choice .fail[aria-pressed=true]{color:var(--fire);background:#402921;border-color:#a95a40}
+.choice .skip[aria-pressed=true]{color:var(--cold);background:#192e4e;border-color:#426fa9}
+.markrow .ghost{padding:9px 4px;color:#a6bfd0;font-size:14px}
+.note{margin-top:10px}.note[hidden]{display:none}
+.final{margin:16px 0 12px}.final textarea{min-height:90px}#next{margin-left:auto}
+footer{padding:18px 0 40px;color:var(--muted);font-size:13px;display:flex;gap:16px;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#notice{position:fixed;bottom:15px;left:50%;transform:translateX(-50%);background:var(--mint);color:#092820;border-radius:10px;box-shadow:0 4px 26px #02070b88;z-index:4;padding:12px 16px;font-weight:600;min-width:min(95%,390px);text-align:center}
+@media(max-width:980px){.body{grid-template-columns:230px minmax(0,1fr);gap:16px}.fields{grid-template-columns:1fr 1fr}nav button{font-size:13px;padding:11px 6px}.hero>div{max-width:72%}.hero>svg{opacity:.52}article{padding:16px}.summary{padding:14px}.save{display:block}}
+@media(max-width:760px){.hero{padding:22px}.hero>div{max-width:none}.hero>svg{display:none}.body{display:block}.fields{gap:9px;margin:14px 0}.summary{padding:12px 15px}.score{display:flex;gap:4px 7px;flex-wrap:wrap;font-size:13px}.score b{margin-right:8px}.meter{margin:6px 0 10px}aside{position:static}nav{grid-template-columns:1fr 1fr;gap:3px;margin:12px 0 19px}nav button{grid-template-columns:1fr auto;background:var(--panel);padding:10px}nav .num,aside .hint{display:none}.controls{gap:6px}header{gap:10px}.controls .primary{padding:10px}.controls .save{order:4;flex-basis:100%}.choice button{padding:10px;font-size:13px}article{padding:14px}.choice{gap:5px}.markrow{padding-top:12px}h2{font-size:21px}.links button{padding:8px}.fields input,.fields select{font-size:14px;padding:8px}main,header{width:93%}.row{flex-wrap:wrap}.brand{font-size:19px}}
+@media(max-width:430px){.choice button{padding:9px 8px;gap:4px}.choice svg{width:13px}.markrow .ghost{padding:5px 0}nav .count{font-size:11px}nav button{font-size:12px}.hero h1{font-size:26px}.hero{padding:18px}.sub{font-size:14px}}
+</style>
+</head>
+<body>
+<header>
+ <div class="brand"><div class="logo"></div>ПЕРЕХВАТ <small>0.26.0</small></div>
+ <div class="controls"><div class="save" id="saved" role="status">Локальный черновик</div>
+ <button id="text">Отчёт TXT</button>
+ <button class="primary" data-save><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v5h16v-5"/></svg>Сохранить HTML</button></div>
+</header>
+<main>
+ <section class="hero">
+  <svg viewBox="0 0 480 185" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+   <defs>
+    <pattern id="grid" width="46" height="26" patternUnits="userSpaceOnUse"><path d="M0 13 23 0 46 13 23 26Z" fill="none" stroke="#77cfce" stroke-opacity=".13"/></pattern>
+    <linearGradient id="fade"><stop stop-color="#000"/><stop offset=".34" stop-color="#fff"/></linearGradient><mask id="crop"><rect width="480" height="185" fill="url(#fade)"/></mask>
+    <g id="tower"><path d="m-40 0 40-23 40 23v12L0 35l-40-23Z" fill="#132535" stroke="currentColor"/><path d="M-40 0 0 23 40 0M0 23v12" fill="none" stroke="currentColor"/>
+    <path d="m-21 -31 21-12 21 12v30L0 11-21-1Z" fill="#163544" stroke="currentColor"/><path d="m-21 -31 21 12 21-12M0-19v30" fill="none" stroke="currentColor"/><path d="m-13-31 13-7 13 7-13 7Z" fill="currentColor"/>
+    <path d="m-16-18 12 7m-12-1 12 7m8 0 12-7" opacity=".8" stroke="currentColor" stroke-width="2"/><path d="M0-31v-29" stroke="currentColor" stroke-dasharray="3 3"/><circle cy="-60" r="4" fill="currentColor"/></g>
+   </defs>
+   <g mask="url(#crop)"><rect width="480" height="185" fill="url(#grid)"/>
+   <path d="m162 127 69-39 49 27 68-39" fill="none" stroke-dasharray="6 4" stroke-width="2" stroke="#83efd3"/><circle cx="231" cy="88" r="4" fill="#83efd3"/><circle cx="280" cy="115" r="4" fill="#ff956e"/>
+   <use href="#tower" x="162" y="127" color="#69f0d0"/><use href="#tower" x="348" y="76" color="#ff9c74"/>
+   </g>
+  </svg>
+  <div><div class="label">Приёмка сборки &nbsp; / &nbsp; 02</div><h1>Техника и высадка</h1><p class="sub">Отмечай результат каждого шага и оставляй комментарии. Когда закончишь, нажми «Сохранить HTML» и пришли скачанный файл в чат.</p></div>
+ </section>
+ <div class="fields">
+  <label>Где проверяешь<select id="platform"><option>Windows EXE</option><option>nanoCAD DLL</option><option>EXE + DLL</option><option>Два EXE</option><option>Две DLL</option><option>Linux</option><option>Несколько платформ</option></select></label>
+  <label>Карта<select id="map"><option>Порт 17</option><option>Белый квартал</option><option>Обе карты завоевания</option><option>Литейная</option><option>Все карты</option></select></label>
+  <label>Дата проверки<input type="date" id="date"></label>
+  <label>Условия <span class="hint">· по желанию</span><input id="setup" placeholder="Доминион, 9 ботов, 1080p" maxlength="300"></label>
+ </div>
+ <div class="body">
+ <aside>
+  <div class="summary">
+   <div class="row"><div><div class="label">Отмечено</div><div class="total" id="total"></div></div><b id="percent"></b></div>
+   <div class="meter" aria-hidden="true"><span></span><span></span><span></span></div>
+   <div class="score" aria-live="polite"><span>Всё работает</span><b id="pass" class="pass">0</b><span>Есть проблема</span><b id="fail" class="fail">0</b><span>Пропущено</span><b id="skip" class="skip">0</b></div>
+  </div>
+  <nav aria-label="Разделы проверки" id="nav"></nav>
+  <p class="hint">Повторное нажатие снимает отметку. Можно отправить частично заполненный чек-лист. Открывай сохранённый HTML, чтобы продолжить на другом ПК.</p>
+ </aside>
+ <section id="work">
+  <div class="row"><h2 id="heading"></h2><div class="links" id="filter" role="group" aria-label="Фильтр раздела"></div></div>
+  <p id="instructions"></p>
+  <div id="list"></div>
+  <div class="row"><button id="next"></button></div>
+  <div class="final"><label for="review">Общий комментарий</label><textarea id="review" placeholder="Что мешало играть? Какую доработку сделать первой?"></textarea></div>
+  <div class="row"><small>Файл хранится у тебя. Ничего не отправляется автоматически.</small><button class="primary" data-save>Сохранить HTML</button></div>
+ </section>
+ </div>
+ <footer><span>Не указывай ключи лицензии, коды устройства или адреса сетевых папок.</span><button class="ghost" id="clear">Начать заново</button></footer>
+</main>
+<div id="notice" hidden role="status"></div>
+<script id="answers" type="application/json">{}</script>
+<script>
+'use strict';
+const original='<!doctype html>\n'+document.documentElement.outerHTML;
+const sections=[
+["Завод и посадка","Для быстрой проверки хватит первых трёх пунктов. Начни одиночное «Завоевание». Выбери Доминион или Коллектив и укажи фракцию в поле «Условия».",[
+["CAB-01","Занять свободную машину","Старт матча","В начале партии нажми M → V. Щёлкни по первой карточке. Пока место свободно, нажми «Сесть самому». Если к машине уже идёт бот от штаба, нажми «Отозвать бота и сесть».","Карточка открывает мастерскую. Когда закончится подготовка, ты окажешься в кабине. Стоимость машины повторно не списывается. Выйди по F."],
+["CAB-02","Заказать личную машину","Мышь","В ангаре щёлкни по ещё не выпущенной модели. Оставь «Мне». Нажми «Создать и сесть» или «В очередь с посадкой», если штаб ещё копит ресурсы.","На кнопке видна цена в энергии и влиянии. Для очереди показаны номер и получатель. Можно закрыть карту и воевать. После выпуска ты в кабине, запас здоровья сохраняется."],
+["CAB-03","Посадка после гибели","Высадка","Дождись карты высадки. Нажми на свободную свою машину у завода и выбери посадку или оформи новый личный заказ. Вернись на карту по M. Дождись конца отсчёта.","Если машина готова, видны её название и время ожидания. Бот не забирает место. В кабину переносит автоматически, когда разрешена высадка и машина на земле."],
+["CAB-04","Выбрать базу на карте","Обе фракции","При следующей высадке выбери другой выход. Щёлкни по цветному квадрату штаба или ядра, в том числе по краю. Приблизь карту колёсиком и повтори.","Справа выбирается «База», как при нажатии 0. Щелчок по значку своей техники рядом открывает именно её мастерскую."],
+["CAB-05","Отменить заказ или посадку","F в мастерской","Пока машина в очереди, ещё раз нажми B. Затем нажми «Отменить». Повтори отмену на уже выпущенной машине до своей высадки.","Повторное B не снимает заказ. Отмена в очереди не списывает цену корпуса. После выпуска освобождается только место, машина остаётся на поле."],
+["CAB-06","Дождаться сброса с воздуха","Доминион","Наведи указатель на открытую видимую площадку. Нажми V, затем X для сброса. Когда есть ресурсы, оформи личный заказ. Наблюдай за таймером.","Во время снижения место закреплено, управление включается только после приземления. Если площадка недоступна, перед оплатой появляется объяснение."]]],
+["Оснащение и экипаж","Для этих проверок пригодятся несколько партий. Заказы, которые не успел проверить, можно оставить без отметки.",[
+["RIG-01","Сравнить модуль и установить","Мастерская","Нажми на место под моделью. Наведи указатель на нижнюю часть карточки варианта и щёлкни. Проверь цену и характеристики. Подтверди по Enter.","Клик по карточке показывает выбранную деталь без оплаты. После подтверждения меняется подпись под моделью. Влияние списывается за указанную деталь один раз."],
+["RIG-02","Проверить, чего не хватает","Бюджет","В начале новой партии открой ангар и переключи штаб в ручной режим по T. Открой карточку авиации. Попробуй заказать её до готовности.","Видны цена, недостающие ресурсы и ближайшее исследование. Пока выпуск недоступен, деньги за корпус не списываются."],
+["RIG-03","Назначить бота","Экипаж","В ангаре отключи автоподбор по P. Когда есть свободные бойцы, в мастерской выбери «Пилот-бот», затем закажи машину.","Штаб всё равно вызывает одного бойца. Видно, кто идёт к машине. После его посадки просмотр карточки не высаживает пилота."],
+["RIG-04","Выпустить в резерв","30 секунд","В мастерской выбери «Резерв 30 с». После выпуска перейди на карту и нажми на значок машины у завода. Займи свободное место.","До конца резерва штаб не назначает бота автоматически. Из мастерской можно сесть без повторной оплаты."],
+["RIG-05","Проверить потерю машины","По ситуации","Если машина с твоим местом уничтожена до посадки, посмотри на сообщение и открой мастерскую.","Появляется сообщение о потере, место освобождается. Можно сделать новый заказ. Если этого не случилось, пропусти пункт."]]],
+["Сетевая игра","Для «Завоевания» выбери «Порт 17» или «Белый квартал». Нужны одинаковая версия у обоих игроков, от трёх ботов у ведущего и общая папка с правом записи. Первые три пункта можно проверить одному.",[
+["NET-01","Выбор роли до выбора папки","EXE / DLL","Открой «Сетевая игра» кнопкой в меню. Закрой без выбора. Повтори через F8 в EXE или команду ICLAN на паузе в nanoCAD.","Сразу видны «Создать матч» и «Присоединиться к матчу». Отмена сохраняет текущую игру и не создаёт файлов."],
+["NET-02","Поиск в пустой папке","Один ПК","Нажми «Присоединиться к матчу», выбери пустую папку. Проверь её в Проводнике.","Понятно, почему матча нет и как выбрать другую папку. Папка осталась пустой."],
+["NET-03","Создание и приглашение","Ведущий","Создай матч в отдельной пустой папке на общем диске. Скопируй путь и вставь в Блокнот.","Видны название карты и ожидание второго игрока. Скопирован путь к нужной комнате. Для чужой непустой папки игра предлагает другое место и сохраняет файлы."],
+["NET-04","Вход по приглашению","Гость","На втором компьютере выбери ту же карту. Открой «Присоединиться к матчу», укажи папку ведущего или его файл .room. Подтверди вход.","До входа видно имя матча и карту. После начала игры у обоих есть статус связи и обозначение роли."],
+["NET-05","Два игрока в одном мире","Два ПК","Начните игру. Если на экране пауза, нажмите F6. Пусть гость двигается и прыгает, а ведущий наблюдает. Затем поменяйтесь ролями в новой комнате.","Ведущий видит движения союзника. У гостя меняются обзор и позиция, управление отвечает. Запиши задержки, если заметишь."],
+["NET-06","Возврат к одиночной игре","EXE / DLL","Открой сетевое меню ещё раз и выйди из комнаты. Вернись в игру.","Статус сети исчезает, управление возвращается. В nanoCAD продолжают работать команды."]]],
+["Проверки сети","Дополнительные случаи. Если нет второго ПК, третьего участника или общей папки, можно отметить пропуск.",[
+["LAN-01","Поиск и обновление списка","Гость","Открой общую папку на уровень выше двух комнат. Попроси ведущего закрыть одну из них и обнови список по F5.","Отображаются названия, карты и доступность. Закрытая комната отмечена как завершённая. Вложенные папки глубже первого уровня не сканируются."],
+["LAN-02","Ведущий на другой карте","Гость","Открой «Порт 17» и выбери комнату «Белого квартала». Сначала отмени переход, потом согласись.","Игра предупреждает о смене карты. Отмена сохраняет исходную партию. После подтверждения гость видит ту же карту, что ведущий."],
+["LAN-03","Занятая комната","Третий вход","Попробуй войти в матч с двумя активными игроками из третьего окна.","Есть понятное сообщение о занятом месте. Первые два игрока остаются в матче."],
+["LAN-04","Ведущий вышел","Два ПК","Найди комнату. До нажатия кнопки входа попроси ведущего покинуть её. Теперь попробуй подключиться.","Игра сообщает о завершении матча, даёт повторить поиск и не создаёт новую игру."],
+["LAN-05","Оба игрока в EXE","Windows","Запусти один матч в двух EXE на разных компьютерах через общую папку.","Видны движения напарника и корректные роли. Оба участника могут штатно выйти."],
+["LAN-06","Оба игрока в nanoCAD","DLL","Открой у каждого игрока отдельный пустой чертёж. Загрузи DLL и используй ICLAN у обоих.","Две игры обмениваются кадрами. После ICSTOP редактор остаётся доступен, игровые объекты не сохраняются в чертеже."],
+["LAN-07","Совместная игра EXE и DLL","Смешанный","Проведи партию между EXE и nanoCAD. Для второй партии смени ведущего и создай новую комнату.","Обе комбинации работают на одной карте. В комментарии укажи, какая сторона была ведущей."]]],
+["Запуск и обновления","Если версия уже активирована, проверяй обычный повторный запуск. Не удаляй лицензию и не публикуй заявки ради проверки.",[
+["APP-01","Запуск игры","Windows","Запусти InterceptDemo.exe. Если активация уже пройдена, открой игру повторно.","У новой установки появляется окно активации. У активированной копии открывается меню игры без повторного ввода ключа."],
+["APP-02","Панель обновлений","EXE / Linux","Открой F9, нажми «Проверить сейчас», закрой панель по Esc. Для проверки достаточно увидеть результат.","Показана версия или понятная причина недоступности обновлений. Клавиши в меню продолжают работать."],
+["APP-03","Запуск из чертежа","nanoCAD 26","В пустом чертеже выполни NETLOAD, укажи Intercept.dll, затем ICPLAY или ICSNOW. Нажми F6 для управления.","Игра появляется внутри модели без запроса настольной лицензии. Ввод не дублируется в командной строке."],
+["APP-04","Выход из модели","nanoCAD 26","Нажми Esc, выполни ICSTOP, проверь вид и работу курсора. Запусти игру ещё раз.","Чертёж и управление восстановились. Игра открывается повторно без перезапуска nanoCAD."],
+["APP-05","Проверка отдельной сборки","Linux","Если доступен Linux x64, открой игру, выбери карту и вернись из настроек обновлений по Esc.","Отображаются русские надписи, работают мышь, звук и возврат из настроек."]]],
+["Игра и FPS","Эти проверки помогают найти старые ошибки после обновления. В комментарии укажи карту и момент, когда заметил проблему.",[
+["PLAY-01","Одиночный матч","Обе стороны","Начни «Завоевание». По M открой карту, вернись в бой, открой магазин по B. Проверь паузу и возврат в игру после Alt+Tab.","Интерфейс и персонаж отвечают на управление. Масштаб, фокус и курсор ведут себя предсказуемо."],
+["PLAY-02","Точки и пополнение отряда","Завоевание","Сравни скорость исследований до и после удержания флага. Посмотри состав отряда после «Логистики» и «Резерва».","За каждый неоспариваемый флаг прирост увеличивается на 0,15 ОИ/с. При старте от трёх ботов каждый из двух узлов добавляет бойца своей стороне."],
+["PLAY-03","Личная машина","Завоевание","В мастерской выбери шасси, установи деталь кнопкой под характеристиками или клавишей Enter. Оставь «Мне» и нажми B. Дождись выпуска.","Место остаётся за игроком. Если его занял бот, запиши время и модель техники."],
+["PLAY-04","Длительная партия","FPS","Включи счётчик FPS. В одном и том же месте запиши FPS в начале, через 10 и 20 минут, затем в новой партии.","Ориентир от 30 FPS. В комментарий внеси все четыре замера и укажи, если появились рывки или мерцание."],
+["PLAY-05","Одиночная «Литейная»","Закладка","Начни матч на «Литейной», проверь игровое меню и переход к следующему раунду.","Раунд начинается штатно. Сетевая игра доступна только в «Завоевании»."]]]];
+const $=id=>document.getElementById(id);
+const embedded=JSON.parse($('answers').textContent);
+const key='intercept.review.026.1.'+(embedded.copy||'draft');
+const fields=['platform','map','date','setup','review'];
+const items=sections.flatMap(g=>g[2]);
+const titles={pass:'Работает',fail:'Проблема',skip:'Пропуск'};
+const icons={pass:'M4 12l5 5L20 6',fail:'M12 3 2 21h20ZM12 9v5m0 2v2',skip:'M4 12h15m-6-6 6 6-6 6'};
+const filters={all:'Все',todo:'Остались',fail:'Проблемы'};
+let state,filter='all',timer;
+try{state=JSON.parse(localStorage.getItem(key))}catch{}
+state=state||embedded;
+const answers=state.answers||{};
+let section=state.section||0;
+const day=new Date();
+$('date').value=new Date(day-day.getTimezoneOffset()*60000).toISOString().slice(0,10);
+for(const id of fields){
+ if(typeof state[id]==='string')$(id).value=state[id];
+ $(id).addEventListener('input',save);
+}
+function payload(){
+ const out={version:'0.26.0',section,answers};
+ for(const id of fields)out[id]=$(id).value;
+ return out;
+}
+function save(){
+ try{
+  localStorage.setItem(key,JSON.stringify(payload()));
+  $('saved').textContent='Черновик сохранён';
+ }catch{$('saved').classList.add('bad');$('saved').textContent='Сохрани HTML перед выходом'}
+}
+function toast(text){
+ clearTimeout(timer);$('notice').hidden=false;$('notice').textContent=text;
+ timer=setTimeout(()=>$('notice').hidden=true,3600);
+}
+function el(tag,css='',content=''){
+ const e=document.createElement(tag);e.className=css;e.textContent=content;return e;
+}
+function btn(css,title,action){
+ const b=el('button',css,title);b.type='button';b.onclick=action;return b;
+}
+const statusOf=q=>answers[q[0]]?.result||'';
+function metrics(){
+ let count=0;
+ for(const t of Object.keys(titles)){
+  const n=items.filter(q=>statusOf(q)===t).length;
+  $(t).textContent=n;count+=n;document.querySelectorAll('.meter span')[Object.keys(titles).indexOf(t)].style.width=(n*100/items.length)+'%';
+ }
+ $('total').replaceChildren(String(count),el('i','',' / '+items.length));
+ $('percent').textContent=Math.round(count/items.length*100)+'%';
+ sections.forEach(([name,desc,qs],i)=>{
+  const n=$('nav').children[i];
+  n.lastChild.textContent=qs.filter(statusOf).length+'/'+qs.length;
+  n.setAttribute('aria-pressed',String(i===section));
+ });
+}
+function go(i){
+ section=i;filter='all';save();render();$('work').scrollIntoView();
+}
+sections.forEach(([name],i)=>{
+ const b=btn('','',()=>go(i));
+ b.append(el('span','num','0'+(i+1)),el('span','',name),el('span','count'));
+ $('nav').append(b);
+});
+for(const [key,name] of Object.entries(filters)){
+ const b=btn('',name,()=>{filter=key;render()});b.dataset.f=key;$('filter').append(b);
+}
+function showNote(wrap,b,open){
+ wrap.hidden=!open;b.textContent=open?'Скрыть комментарий':wrap.lastChild.value?'Мой комментарий':'+ Комментарий';
+ b.setAttribute('aria-expanded',String(open));
+}
+function question([id,name,tag,how,expect]){
+ const data=answers[id]||{result:'',note:''};
+ const a=el('article');a.id=id;
+ const meta=el('div','articleMeta');meta.append(el('span','code',id),el('span','tag',tag));
+ const expected=el('p','expect');expected.append(el('strong','','Результат'),expect);
+ a.append(meta,el('h3','',name),el('p','',how),expected);
+ const marks=el('div','markrow'),choice=el('div','choice'),note=el('label','note','Комментарий к '+id);
+ const field=el('textarea');field.placeholder='Что произошло? Как повторить? Можно указать имя скриншота.';field.value=data.note||'';note.append(field);
+ field.oninput=()=>{data.note=field.value;answers[id]=data;save()};
+ const plus=btn('ghost','',()=>{showNote(note,plus,note.hidden);if(!note.hidden)field.focus()});
+ function display(){
+  a.dataset.state=data.result;
+  for(const b of choice.children)b.setAttribute('aria-pressed',String(b.className===data.result));
+ }
+ for(const [t,name] of Object.entries(titles)){
+  const b=btn(t,name,()=>{
+   data.result=data.result===t?'':t;answers[id]=data;
+   if(data.result==='fail')showNote(note,plus,true);
+   display();save();metrics();
+   if(filter!=='all'&&!matches([id])&&data.result!=='fail')render();
+  });
+  const svg=document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');
+  const path=document.createElementNS(svg.namespaceURI,'path');path.setAttribute('d',icons[t]);path.setAttribute('stroke','currentColor');path.setAttribute('stroke-width','2.3');path.setAttribute('fill','none');svg.append(path);b.prepend(svg);
+  choice.append(b);
+ }
+ showNote(note,plus,!!data.note||data.result==='fail');display();marks.append(choice,plus);a.append(marks,note);
+ return a;
+}
+function matches(q){return filter==='all'||(filter==='todo'?!statusOf(q):statusOf(q)===filter)}
+function render(){
+ const [name,instructions,questions]=sections[section];$('heading').textContent=name;$('instructions').textContent=instructions;
+ for(const b of $('filter').children)b.setAttribute('aria-pressed',String(filter===b.dataset.f));
+ const rows=questions.filter(matches).map(question);
+ $('list').replaceChildren(...rows);
+ if(!rows.length)$('list').append(el('article','hint',filter==='fail'?'В разделе пока нет отмеченных проблем.':'Все пункты раздела отмечены.'));
+ $('next').textContent=section+1<sections.length?'Далее   /   '+sections[section+1][0]+'   →':'К началу проверки   ↑';
+ $('next').onclick=()=>go((section+1)%sections.length);
+ metrics();
+}
+function download(ext,content,type){
+ const url=URL.createObjectURL(new Blob([content],{type:type+';charset=utf-8'}));
+ const a=el('a');a.href=url;a.download='Intercept-0.26.0-'+($('date').value||'review')+'-'+Date.now().toString().slice(-6)+'.'+ext;
+ document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),20000);
+ toast(ext==='html'?'Пришли скачанный HTML в чат вместе с замечаниями.':'В TXT вошли отметки и комментарии ко всем пунктам.');
+}
+for(const b of document.querySelectorAll('[data-save]'))b.onclick=()=>{
+ const json=JSON.stringify({...payload(),copy:String(Date.now())}).replace(/</g,'\\u003c').replace(/>/g,'\\u003e').replace(/&/g,'\\u0026');
+ const marker='<script id="answers" type="application/json">';
+ const p=original.indexOf(marker)+marker.length,close=original.indexOf('</scr'+'ipt>',p);
+ download('html',original.slice(0,p)+json+original.slice(close),'text/html');
+};
+$('text').onclick=()=>{
+ const d=payload();
+ const lines=['Перехват   /   0.26.0',d.date+'   •   '+d.platform+'   •   '+d.map,d.setup,'','Общий комментарий',d.review,''];
+ for(const [name,desc,qs] of sections){
+  lines.push(name.toUpperCase());
+  for(const q of qs){const a=answers[q[0]];lines.push(q[0]+'   ['+(titles[a?.result]||'Без отметки')+']   '+q[1]);if(a?.note)lines.push('    '+a.note)}
+  lines.push('');
+ }
+ download('txt','\uFEFF'+lines.join('\r\n'),'text/plain');
+};
+$('clear').onclick=()=>{
+ if(!confirm('Очистить текущий черновик? Чтобы оставить копию, сначала сохрани HTML.'))return;
+ for(const id of Object.keys(answers))delete answers[id];
+ for(const id of fields){const e=$(id);if(e.tagName==='SELECT')e.selectedIndex=0;else e.value=''}
+ $('date').value=new Date(day-day.getTimezoneOffset()*60000).toISOString().slice(0,10);go(0);window.scrollTo(0,0);
+};
+render();save();
+</script>
+</body>
+</html>

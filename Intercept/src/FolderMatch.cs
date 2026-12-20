@@ -1,19 +1,16 @@
 using System.IO;
 using System.Text.Json;
-#if !LINUX
-using System.Windows.Forms;
-#endif
 
 namespace CadDustLab;
 
 // Two fixed mailboxes, one writer each. A room is a new, empty, trusted folder.
 // All recurring file access and JSON work stays off the game and CAD threads.
-public sealed class FolderMatch : IDisposable
+public sealed partial class FolderMatch : IDisposable
 {
-    internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump);
+    internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump,bool Shoulder=false);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-024.room";
+    private const string Marker="Intercept-041.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;
@@ -30,19 +27,19 @@ public sealed class FolderMatch : IDisposable
     internal void Submit(World frame){pending=frame;Interlocked.Exchange(ref submitted,Environment.TickCount64);}
     internal void Send(Input keys){outgoing=keys;Interlocked.Exchange(ref submitted,Environment.TickCount64);}
     public string Name=>Path.GetFileName(Path.TrimEndingDirectorySeparator(root));
-    public FolderMatch(string path,bool snow=false)
+    private FolderMatch(string path,bool snow,Guid? expected)
     {
         root=Path.GetFullPath(path);
-        string marker=Path.Combine(root,snow?"Intercept-024-glacier.room":Marker);
-        if(File.Exists(Path.Combine(root,snow?Marker:"Intercept-024-glacier.room")))
-            throw new IOException("Хост выбрал другую карту. Выберите ту же карту перед подключением.");
-        Host=!File.Exists(marker);
+        CheckFolder(root);
+        Snow=snow;
+        Host=!expected.HasValue;
+        string marker=Path.Combine(root,Stamp(snow));
         if(Host&&Directory.EnumerateFileSystemEntries(root).Any())
-            throw new IOException("Для нового матча выберите отдельную пустую папку.");
-        room=Host?Guid.NewGuid():Guid.ParseExact(ReadText(marker,64),"N");
+            throw new IOException("Папка занята. Создайте отдельную подпапку или выберите пустую.");
+        room=Host?Guid.NewGuid():VerifyHost(root,snow,expected!.Value);
         string file=Path.Combine(root,Host?"owner.lock":"guest.lock");
-        if(File.Exists(file)&&File.GetAttributes(file).HasFlag(FileAttributes.ReparsePoint))throw new IOException("Недоступная папка");
-        lease=new FileStream(file,FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
+        if(!Host)Exists(file); // Reject redirected lock files.
+        lease=new FileStream(file,Host?FileMode.CreateNew:FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
         try
         {
             if(Host)
@@ -52,11 +49,9 @@ public sealed class FolderMatch : IDisposable
             }
             else
             {
-                // A stale marker is not a running match. A real host excludes a writer.
-                bool live=false;
-                try{using var probe=new FileStream(Path.Combine(root,"owner.lock"),FileMode.Open,FileAccess.Write,FileShare.ReadWrite);}
-                catch(IOException ex) when((ex.HResult&65535) is 32 or 33){live=true;}
-                if(!live)throw new IOException("Матч завершён. Создайте новую пустую папку.");
+                // The host may have left after the scan or during reservation.
+                if(!Busy(Path.Combine(root,"owner.lock"))||ReadText(marker,64)!=room.ToString("N"))
+                    throw new IOException("Ведущий вышел или матч изменился. Обновите список.");
             }
             thread=new Thread(Pump){IsBackground=true,Name="Port 17 room"};
             thread.Start();
@@ -96,7 +91,6 @@ public sealed class FolderMatch : IDisposable
         var packet=JsonSerializer.Deserialize<Packet<T>>(ReadText(Path.Combine(root,name),max),json);
         if(packet==null||packet.Room!=room||packet.Sequence<=seen||packet.Value==null)return null;
         seen=packet.Sequence;
-        Interlocked.Exchange(ref received,Environment.TickCount64);
         return packet.Value;
     }
     private void Pump()
@@ -116,20 +110,22 @@ public sealed class FolderMatch : IDisposable
                     catch(IOException){ /* The other process may still be reading the last frame. */ }
                     if(Host)
                     {
-                        if(Read<Input>("input.json",2048) is {} next)incoming=next;
+                        if(Read<Input>("input.json",2048) is {} next){incoming=next;Interlocked.Exchange(ref received,Environment.TickCount64);}
                     }
                     else
                     {
 
-                        if(Read<World>("world.json",131072) is {Frame:{} f} view &&
+                        if(Read<World>("world.json",262144) is {Frame:{} f} view &&
                            f.Weapon!=null&&Combat.Catalog.Contains(f.Weapon)&&f.Menu==-1&&!f.Field.Open&&
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
-                           f.Actors is {Length:<=17}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
+                           f.Actors is {Length:<=19}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
-                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:4}&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1)&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
-                           f.Scores is {Length:<=17}&&f.Scores.All(a=>a!=null)&&
-                           f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&f.OtherVehicles is {Length:<=6})
-                            world=view;
+                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1)&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
+                           f.Scores is {Length:<=20}&&f.Scores.All(a=>a!=null)&&
+                           f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&
+                           f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
+                           f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32}&&f.OtherVehicles is {Length:<=6})
+                        {world=view;Interlocked.Exchange(ref received,Environment.TickCount64);}
                     }
                 }
                 catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or InvalidDataException)
@@ -152,48 +148,48 @@ public sealed partial class Combat
     private double localTime;
     private double mouseX,mouseY,peerShot,lastSent;
     private int taps,aims,reloads,jumps;
-    private bool peerAim;
+    private bool peerAim,guestShoulder;
     private string NetworkLabel=>link==null?"":(link.Host?"HOST":"P2")+"  /  "+
         (link.Connected?"ONLINE":Language.Pick("ОЖИДАНИЕ","WAITING"))+"  "+new string(link.Name.Where(char.IsLetterOrDigit).Take(12).ToArray());
     public bool IsGuest=>link?.Host==false;
-    public void Connect(string directory)
+    internal FolderMatch? RoomLink=>link;
+    public void Attach(FolderMatch session)
     {
+        if(scene.Arena.Demolition||scene.Arena.Snow!=session.Snow)
+            throw new InvalidOperationException("Карта комнаты не совпадает с текущей картой.");
         Disconnect();
-        localTime=Time;link=new FolderMatch(directory,scene.Arena.Snow);
-        if(link.Host&&BotCount<3){Disconnect();throw new InvalidOperationException("Для игры вдвоём нужны минимум 3 бота.");}
+        localTime=Time;lastSent=-1;link=session;
     }
     public void Disconnect()
     {
         bool guest=IsGuest;
         link?.Dispose();link=null;seat=null;peerBody=null;lastPeer=null;peerAim=false;
-        if(guest)Time=localTime;
+        if(guest){Time=localTime;score=false;}
+        guestShoulder=false;serial=taps=aims=reloads=jumps=0;mouseX=mouseY=peerShot=0;peerAim=false;
     }
-#if !LINUX
-    internal void SelectRoom()
-    {
-        if(link!=null){Disconnect();return;}
-        using var picker=new FolderBrowserDialog{Description="Перехват • Новая пустая папка — создать матч, папка ведущего — присоединиться",UseDescriptionForTitle=true,ShowNewFolderButton=true};
-        if(picker.ShowDialog()!=DialogResult.OK)return;
-        try{Connect(picker.SelectedPath);}
-        catch(Exception e){Disconnect();MessageBox.Show(e.Message,"Перехват");}
-    }
-#endif
     private void SendControls(GameInput input)
     {
+        score=input.Score;
         mouseX+=input.Dx;mouseY+=input.Dy;
+        if(input.Actions?.Contains((int)'J')==true)guestShoulder=!guestShoulder;
         if(input.Aim)aims++;if(input.Actions?.Contains((int)'R')==true)reloads++;
         if(input.Jump)jumps++;if(input.Fire)taps++;
-        link!.Send(new(++serial,mouseX,mouseY,input.Forward,input.Strafe,input.Walk,input.Duck,input.Fire,taps,aims,reloads,jumps));
+        link!.Send(new(++serial,mouseX,mouseY,input.Forward,input.Strafe,input.Walk,input.Duck,input.Fire,taps,aims,reloads,jumps,guestShoulder));
         if(link.Latest is {} frame)
         {
-            if(frame.Frame.Time>Time&&frame.Frame.Flash&&Time>=peerShot){Cue(Sound.Shot);peerShot=frame.Frame.Time+.085;}
+            if(frame.Frame.Time>Time&&Time>=peerShot)
+            {
+                if(frame.Frame.Streams.Any(s=>s.Source==frame.Frame.Viewer))
+                {Cue(Sound.Torch);peerShot=frame.Frame.Time+.145;}
+                else if(frame.Frame.Flash){Cue(frame.Frame.Weapon.Shape=="acid"?Sound.Fizz:Sound.Shot);peerShot=frame.Frame.Time+.085;}
+            }
             Time=frame.Frame.Time;
         }
     }
-    internal CameraPose ViewPose(Player player)=>IsGuest&&link!.Latest is {} w?w.Camera:RenderCamera(player);
-    internal CombatSnapshot ViewState()
+    public CameraPose ViewPose(Player player)=>IsGuest&&link!.Latest is {} w?w.Camera:RenderCamera(player);
+    public CombatSnapshot ViewState()
     {
-        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel};
+        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score};
         return Snapshot() with{Network=NetworkLabel};
     }
     private void PeerTick(double dt)
@@ -207,7 +203,7 @@ public sealed partial class Combat
         {
             seat=Bots.FirstOrDefault(b=>!b.Enemy&&!b.Taken&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b.Project==null);
             if(seat==null)return;
-            peerBody=null;
+            peerBody=null;peerMossNotice=null;peerHeatResult=null;
         }
         var b=seat;
         if(peerBody==null||(b.Eye-peerBody.Eye).Length>12)
@@ -221,19 +217,38 @@ public sealed partial class Combat
         body.Look(Math.Clamp(input.X-old.X,-800,800)*scale,Math.Clamp(input.Y-old.Y,-800,800)*scale);
         if(!b.Alive||!CanFight)return;
         body.Move(scene,Math.Clamp(input.Forward,-1,1),Math.Clamp(input.Strafe,-1,1),false,dt,
-            BotPace(b)<1?230*BotPace(b):input.Run&&!peerAim?345:230,input.Jump!=old.Jump,input.Duck);
+            BotPace(b)<1?230*BotPace(b):input.Run&&!peerAim?345:230,input.Jump!=old.Jump,input.Duck,this);
         b.Eye=body.Eye;b.Heading=body.Yaw;b.Speed=body.Speed;b.WalkPhase=body.WalkPhase;
         if(b.ReloadUntil>0&&Time>=b.ReloadUntil)
         {
             int amount=Math.Min(Kits[b.WeaponId].Magazine-b.Magazine,b.ReserveAmmo);b.Magazine+=amount;b.ReserveAmmo-=amount;b.ReloadUntil=0;
         }
         if((input.Reload!=old.Reload||b.Magazine==0)&&b.Magazine<Kits[b.WeaponId].Magazine&&b.ReserveAmmo>0&&b.ReloadUntil==0)b.ReloadUntil=Time+Kits[b.WeaponId].Reload*Tech.ReloadScale(BaseFor(b.IsCt).Mask);
-        if((!input.Fire&&input.Taps==old.Taps)||Time<b.NextShot||b.Magazine==0||b.ReloadUntil>0)return;
-        b.Magazine--;b.NextShot=Time+.115;peerShot=Time;
+        bool trigger=input.Fire||input.Taps!=old.Taps;
+        if(!trigger||b.Magazine==0||b.ReloadUntil>0)return;
         var cam=body.Camera;
-        var direction=new V(Math.Sin(cam.Yaw)*Math.Cos(cam.Pitch),Math.Cos(cam.Yaw)*Math.Cos(cam.Pitch),Math.Sin(cam.Pitch));
+        var direction=HeatDirection(cam);
+        if(b.WeaponId=="aurora")
+        {
+            if(Time+1e-9>=b.NextShot)
+            {
+                var kit=Kits[b.WeaponId];
+                b.Magazine--;b.NextShot=HeatNext(b.NextShot,kit.Interval);
+                CastAurora(b,null,b.Eye,direction,peerAim,kit.Damage);
+            }
+            else if(StreamIndex(b.Id)>=0)CastAurora(b,null,b.Eye,direction,peerAim,0);
+            return;
+        }
+        if(Time<b.NextShot)return;
+        b.Magazine--;b.NextShot=Time+.115;peerShot=Time;
+        if(b.WeaponId=="moss")
+        {
+            var spec=Kits[b.WeaponId];
+            b.NextShot=Time+spec.Interval;
+            LaunchMoss(b,b.Eye,direction,spec.Damage);return;
+        }
         var end=b.Eye+direction*2500;
-        double hit=scene.Trace(b.Eye,end);Bot? victim=null;
+        double hit=scene.Trace(b.Eye,end);var hull=FirstHull(b.Eye,end,ref hit);Bot? victim=null;
         foreach(var other in Bots.Where(e=>e.Alive&&e.Enemy))
         {double t=HitBox(b.Eye,end,other.Eye);if(t<hit){hit=t;victim=other;}}
         double nodeDistance=Strongholds.Intersect(b.Eye,end,Side>0);
@@ -242,6 +257,7 @@ public sealed partial class Combat
         var p=b.Eye+(end-b.Eye)*hit;
         TraceLight(b.Eye+direction*24-new V(0,0,5),p,0x82FFE2,true);
         if(node)StrikeBase(Side>0,32,false);
+        else if(victim==null&&hull!=null&&!Allied(hull))HitUnit(hull,32*Balance.Factor(Balance.Impact(Kits[b.WeaponId]),Balance.Chassis(hull.Unit)),false);
         if(victim!=null){Damage(victim,32,false,p,b);if(!victim.Alive)b.Kills++;}
     }
     private void PublishPeer(Player host)
@@ -250,22 +266,24 @@ public sealed partial class Combat
         lastSent=Time;
         var source=Snapshot();
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
-        if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Suit=suit,Veil=Veil,EdgeKit=edgeKit,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
+        if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Class=Infiltrator?Specialty.Prism:Specialty.Commander,Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
         // The guest can see active construction, but has no orders panel and
         // does not receive enemy plans, budgets, or ownership of an order.
         var sites=source.Projects.Where(job=>job.East==b.IsCt||job.Progress>0)
             .Select(job=>job.East==b.IsCt?job:job with{Cash=0,Energy=0,Directed=false}).ToArray();
-        var state=source with{Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var camera=lastPeer?.Shoulder==true&&b.Alive&&!peerAim&&!peerBody.Crouched?ShoulderPose(peerBody.Camera,b):null;
+        var state=source with{ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Time-peerShot<.075,Recoil=Math.Max(0,1-(Time-peerShot)/.13),
-            WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=false,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
+            Viewer=b.Id,HeatResult=peerHeatResult,
+            WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=peerMossNotice is {Loss:>0}||peerHeatResult is {Loss:>0},MossNotice=peerMossNotice,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
             Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=false,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",
             Front=source.Front with{Flight=null,Target=null,Pinned=false,Issue="",Hint="",Hold=0,Paint=0},ArcMode=false,Shift=1,ArcWait=0,ModulesOpen=false,
             Arrivals=source.Arrivals.Select(w=>w with{Local=false}).ToArray(),
             Modules=Module.None,Money=0,Change=0,AllyAvailable=false,RestartProgress=0,Reload=b.ReloadUntil>0?1-(b.ReloadUntil-Time)/2:0,
             Notice=b.Alive?"P2    /    "+Language.Pick("Управление отрядом у ведущего","Host commands the squad"):""};
-        link.Submit(new(peerBody.Camera,state));
+        link.Submit(new(camera??peerBody.Camera,state));
     }
 }

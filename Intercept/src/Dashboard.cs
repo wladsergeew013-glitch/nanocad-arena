@@ -75,21 +75,22 @@ internal static class Dashboard
         int health=b.Hull*100/max;
         int hullTone=health<30?Red:health<55?Amber:Mint;
         var sight=d.Sight;
-        bool auto=b.Module==3;
+        var groups=d.Groups;
+        int selected=groups.Selected;
         var locale=game.Language;
         var heading=view?.Yaw??game.PlayerYaw;
         var state=sight.State;
-        bool waiting=d.Ready>.001;
+        bool waiting=(selected==0?d.Ready:groups.At(selected).Wait)>.001;
         int tone=state switch
         {
-            DriveTracking.Cover or DriveTracking.Limit=>Red,
+            DriveTracking.Cover or DriveTracking.Limit or DriveTracking.WrongTarget or DriveTracking.Range=>Red,
             DriveTracking.Ready=>waiting?Blue:Mint,
             DriveTracking.Flight or DriveTracking.Locked=>Blue,
             DriveTracking.Turning=>Amber,
             _=>Text
         };
         // One dot follows the camera. The open brackets follow the actual module.
-        if(view is {} lens)PilotMarker(shapes,sight,lens,tone,b.Flash);
+        if(view is {} lens)PilotMarker(shapes,sight,lens,tone,selected==0?b.Flash:b.Pods.At(selected).Pulse);
 
         // Independent, low-contrast instrument faces, leaving the skyline and the road open.
         const int recess=0x07121F;
@@ -116,14 +117,19 @@ internal static class Dashboard
         T(671,-332,d.Boost.ToString("0%"),17,Ink);
         R(452,-357,282,10,Track);R(452,-357,282*d.Boost,10,Blue);
         T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
-            b.Unit==4&&!b.East?L("X   Удар","X   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
+            b.Unit==4&&!b.East?L("G   Удар","G   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
 
         string status=state switch
         {
             DriveTracking.Turning=>L("ПОВОРОТ","ROTATING"),
-            DriveTracking.Limit=>L("ПРЕДЕЛ НАКЛОНА","TILT LIMIT"),
+            DriveTracking.Limit=>selected==0?L("ПРЕДЕЛ НАКЛОНА","TILT LIMIT"):L("ВНЕ СЕКТОРА","OUT OF ARC"),
+            DriveTracking.Range=>L("ДАЛЕКО","TOO FAR"),
+            DriveTracking.WrongTarget=>b.Fitted.At(selected).Kind switch{
+                1=>L("ТОЛЬКО ПЕХОТА","INFANTRY ONLY"),2=>L("ТОЛЬКО ТЕХНИКА","GROUND ONLY"),
+                _=>L("ТОЛЬКО АВИАЦИЯ","AIR ONLY")},
             DriveTracking.Cover=>L("ПРЕПЯТСТВИЕ","OBSTRUCTED"),
             DriveTracking.Scan=>L("ПОИСК","SCANNING"),
+            DriveTracking.Locked when b.Lock>=1&&groups.Manual=>L("ЛКМ  ПУСК","LMB  RELEASE"),
             DriveTracking.Locked=>L("ЗАХВАТ ","LOCK ")+b.Lock.ToString("0%"),
             DriveTracking.Flight=>L("В ПОЛЁТЕ","IN FLIGHT"),
             DriveTracking.Ready when waiting=>L("ЗАРЯДКА","CHARGING"),
@@ -138,19 +144,43 @@ internal static class Dashboard
             R(-89,y,178,2,tone);
             T(-status.Length*5.2,y+10,status,16,tone);
         }
-        R(-210,-416,420,102,recess);
-        R(-205,-410,410,91,Panel);
-        R(-205,-323,410,4,Track);
-        double ready=auto?b.Lock:Math.Clamp(1-d.Ready/b.Fitted.Cycle(b.Unit),0,1);
-        R(-205,-323,410*ready,4,tone);
-        var module=Combat.Loadout(b.Module,b.Unit,locale).ToUpperInvariant();
-        T(-181,-356,module+" "+Rig.Roman(b.Fitted.Main.Grade),19,color);
-        T(-181,-389,auto?L("АВТО","AUTO"):L("ЛКМ","LMB"),16,Text);
-        T(-107,-389,status,17,tone);
-        if(waiting)T(119,-390,$"{d.Ready:0.0}",18,Blue);
-        T(112,-355,L("R  Центр","R  Center"),15,Text);
-        if(!d.Cockpit)R(-185,-447,370,26,recess);
-        T(-166,-439,L("WASD   Руль     /     Мышь   Обзор","WASD   Steer    /    Mouse   Orbit"),15,Ink);
+        int count=1+(b.Fitted.Left.Kind>0?1:0)+(b.Fitted.Right.Kind>0?1:0)+(b.Fitted.Crown.Kind>0?1:0);
+        int yRow=-409+33*(count-1);
+        R(-216,-416,432,43+33*count,recess);
+        T(-201,yRow+40,count>1?L("X  ГРУППА","X  GROUP"):L("ОСНОВНОЙ","PRIMARY"),16,Mint);
+        if(count>1||b.Module==3)
+            T(-82,yRow+40,groups.Manual?L("Z  РУЧНОЙ","Z  MANUAL"):L("Z  АВТО","Z  AUTO"),16,groups.Manual?Amber:Blue);
+        T(200-status.Length*10,yRow+40,status,16,tone);
+        for(int i=0;i<4;i++)
+        {
+            Part part=b.Fitted.At(i);
+            if(i!=0&&part.Kind==0)continue;
+            bool active=i==selected;
+            bool triggered=(groups.Triggers&(1<<i))!=0;
+            bool auto=!groups.Manual&&(i==0?b.Module==3:!active&&!triggered);
+            var side=groups.At(i);
+            double wait=i==0?d.Ready:side.Wait;
+            double period=i==0?b.Fitted.Cycle(b.Unit):Rig.Interval(part);
+            double ready=i==0&&b.Module==3&&wait<=0?b.Lock:Math.Clamp(1-wait/period,0,1);
+            bool pulse=i==0?b.Flash>0:b.Pods.At(i).Pulse>0;
+            int accent=pulse?Amber:active?Mint:triggered?Ink:Text;
+            R(-210,yRow,420,30,active?0x1B424C:Panel);
+            R(-210,yRow,4,30,accent);
+            T(-197,yRow+9,(i+1).ToString(),15,accent);
+            string key=active?L("ЛКМ","LMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
+            T(-170,yRow+9,key,15,accent);
+            string label=Rig.Name(i,part.Kind,b.Unit,locale);
+            T(-121,yRow+9,label+" "+Rig.Roman(part.Grade),label.Length>12?14:16,active?Ink:Text);
+            bool problem=i!=0&&side.State is DriveTracking.WrongTarget or DriveTracking.Range or DriveTracking.Limit or DriveTracking.Cover;
+            string info=problem?L("НЕТ","N/A"):wait>.001?$"{wait:0.0}":auto?L("АВТО","AUTO"):"";
+            T(65,yRow+9,info,14,problem?Red:wait>.001?Blue:accent);
+            R(118,yRow+11,77,7,Track);
+            R(118,yRow+11,77*ready,7,problem?Red:wait>.001?Blue:accent);
+            yRow-=33;
+        }
+        R(-216,-446,432,27,recess);
+        T(-199,-438,count==1?L("M / V  Мастерская         R  Центр","M / V  Workshop          R  Center"):
+            L("1–4  Выбор    ЛКМ  Огонь    R  Центр","1–4  Select    LMB  Fire   R  Center"),15,Ink);
         Instruments(shapes,labels,b,sight,heading,locale,tone);
         if(game.Notice.Length!=0||d.Blocked||health<30)
         {
@@ -224,7 +254,7 @@ internal static class Dashboard
         }
         // Glance down at the compass. Camera stays at twelve, hull in white, main mount in status color.
         var hull=Axis(Math.PI/2-yaw-b.Course);
-        var head=Axis(Math.PI/2-yaw-(b.Azimuth??b.Course));
+        var head=Axis(Math.PI/2-yaw-b.Course-sight.Offset);
         var ring=new V[16];
         for(int i=0;i<16;i++)ring[i]=center+Axis(i*Math.Tau/16)*60;
         shapes.Add(new(ring,Panel));
@@ -237,7 +267,7 @@ internal static class Dashboard
         shapes.Add(new(new[]{center+head*51,center+head*38-Side(head)*6,center+head*38+Side(head)*6},tone));
         R(-312,-357,14,14,0x081321);R(-309,-354,8,8,tone);
         R(-373,-441,136,25,Panel);
-        T(-360,-433,lang.Pick("БАШНЯ ","MOUNT ")+(-sight.Offset*180/Math.PI).ToString("+0;-0;0")+"°",tone);
+        T(-360,-433,lang.Pick("УГОЛ ","ANGLE ")+(-sight.Offset*180/Math.PI).ToString("+0;-0;0")+"°",tone);
         // Current elevation and mechanical travel. The long notch is the horizon.
         R(228,-411,152,112,Panel);
         R(247,-391,4,74,Track);

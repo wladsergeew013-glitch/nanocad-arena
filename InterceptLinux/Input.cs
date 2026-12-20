@@ -27,13 +27,13 @@ internal sealed class Input
     private readonly HashSet<int> held=new();
     private readonly KeyActions actions=new();
     private int dx,dy;
-    private bool fire,tap,aim,jump;
+    private bool fire,tap,aim,jump,right,middle,middleTap;
     internal void Clear()
     {
         held.Clear();
         actions.Clear();
         dx=dy=0;
-        fire=tap=aim=jump=false;
+        fire=tap=aim=jump=right=middle=middleTap=false;
     }
 
     internal void Read(Event e)
@@ -50,9 +50,14 @@ internal sealed class Input
             case Motion: dx+=e.Dx;dy+=e.Dy;break;
             case ButtonDown:
                 if(e.Button==1)fire=tap=true;
-                if(e.Button==3)aim=true;
+                if(e.Button==2)middle=middleTap=true;
+                if(e.Button==3)right=aim=true;
                 break;
-            case ButtonUp: if(e.Button==1)fire=false;break;
+            case ButtonUp:
+                if(e.Button==1)fire=false;
+                if(e.Button==2)middle=false;
+                if(e.Button==3)right=false;
+                break;
             case Wheel: actions.Wheel(e.WheelY*120);break;
         }
     }
@@ -63,9 +68,9 @@ internal sealed class Input
         var keys=new GameInput(Axis(26,22),Axis(7,4),held.Contains(225)||held.Contains(229),
             dx,dy,fire||tap,aim,actions.Drain(),held.Contains(44)||jump,
             held.Contains(224)||held.Contains(228),held.Contains(43))
-            {UseHeld=held.Contains(8),SpaceHeld=held.Contains(44),PointerScale=1/Display.Scale};
+            {RightHeld=right,Middle=middle||middleTap,UseHeld=held.Contains(8),SpaceHeld=held.Contains(44),PointerScale=1/Display.Scale};
         dx=dy=0;
-        tap=aim=jump=false;
+        tap=aim=jump=middleTap=false;
         return keys;
     }
 }

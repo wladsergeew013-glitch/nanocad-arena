@@ -22,10 +22,11 @@ public sealed partial class Combat
         if(debris.Count>=32)debris.RemoveAt(0);
         debris.Add(r);
     }
+    private bool VisibleRemnant(Remnant x)=>x.Ends>Time&&(x.Slot<0||x.Slot>=Sector.Facilities||(shelterMask&(1<<x.Slot))==0);
     private Remnant[] DebrisView()
     {
         if(debris.Count==0)return Array.Empty<Remnant>();
-        return debris.Where(x=>x.Ends>Time&&(x.Slot<0||x.Slot>=14||(shelterMask&(1<<x.Slot))==0)).ToArray();
+        return debris.Where(VisibleRemnant).ToArray();
     }
 }
 

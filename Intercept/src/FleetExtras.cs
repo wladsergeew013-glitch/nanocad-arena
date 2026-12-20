@@ -7,7 +7,15 @@ internal static partial class WorldArt
         int plate=east?0x32898B:0x52769D,stripe=east?0x51F6DC:0xFF883E;
         V f=Hardpoint.Direction(course,0),side=Z.Cross(f);
         V At(int slot)=>center+Hardpoint.Turn(Hardpoint.Center(unit,east,slot),course);
-        if(equipment.Main.Grade>1)
+        if(equipment.Main.Grade>1&&unit==2&&east)
+        {
+            for(int j=0;j<equipment.Main.Grade;j++)
+            {
+                V q=center+f*29+Z*3+side*(4*(j-(equipment.Main.Grade-1)*.5));
+                m.Part(q,q+f*2,side,1.1,1.1,stripe);
+            }
+        }
+        else if(equipment.Main.Grade>1)
         {
             for(int k=0;k<equipment.Main.Grade;k++)
             {
@@ -21,7 +29,8 @@ internal static partial class WorldArt
             bool light=equipment.Armor.Kind==1;
             double width=unit switch{1=>east?26:19,2=>east?25:25,3=>12,_=>east?28:16};
             double height=unit switch{1=>1,2=>east?9:0,3=>0,_=>east?5:12};
-            int n=light?2:near?4:2;
+            // Preserve the armor silhouette at the detail threshold. Only trim paint.
+            int n=light?2:4;
             for(int k=-1;k<=1;k+=2)
             {
                 V outward=side*k;
@@ -59,6 +68,13 @@ internal static partial class WorldArt
             int c=p.Kind==1?0xFFB756:p.Kind==2?0xBA8BFF:0x5DDFFF;
             V brace=i==3?pivot-Z*10+f*7:pivot-side*(i==1?8:-8)+(unit==3?Z*7:Z*(-4));
             m.Part(brace,pivot,f,7,5,carbon,.7);
+            if(unit==2&&east)
+            {
+                m.Round(pivot-y*6,pivot+y*6,d,8,7,carbon,1,near);
+                var outer=y*(i==1?1:-1);
+                m.Round(pivot+outer*6,pivot+outer*7,d,6,6,ceramic,.88);
+                m.Round(pivot+outer*7,pivot+outer*7.5,d,3,3,c,.85);
+            }
             m.Round(P(-9),P(6),y,8,7,plate,.83);
             m.Part(P(-7,0,4),P(4,0,5),y,6,3,ceramic,.68);
             m.Part(P(4),P(7),y,7,6,shadow,.87);

@@ -1,6 +1,6 @@
 namespace CadDustLab;
 
-internal enum MenuChoice { Edit, Start, Cancel }
+internal enum MenuChoice { Edit, Start, Cancel, Network }
 
 // Model-space UI. Cursor coordinates are in the same 1600 x 900 artwork
 // plane as the transient. Layout drives both drawing and hit testing.
@@ -10,7 +10,13 @@ internal sealed partial class ModelMenu
     {
         internal bool Has(double x,double y)=>x>=X&&x<X+Width&&y>=Y&&y<Y+Height;
     }
-    private const int Start=12,Back=13;
+    private const int Start=12,Back=13,Network=14;
+    private int CardCount=>Draft.Map.Demolition?Cards.Length:
+#if LINUX
+        14;
+#else
+        15;
+#endif
     private static readonly Rect[] Cards={
         new(60,154,866,142),new(60,308,866,142),new(60,462,866,142),
         new(60,669,427,112),new(499,669,427,112),
@@ -26,14 +32,17 @@ internal sealed partial class ModelMenu
     private double x=942,y=450;
     internal MatchPlan Draft {get;private set;}
     internal int Focus=>focus;
-    internal bool Dirty {get;private set;}=true;
+    private ModelGallery? gallery;
+    private bool pending=true;
+    private bool visible;
+    internal bool Dirty {get=>pending||visible&&gallery?.Due==true;private set=>pending=value;}
     internal ModelMenu(MatchPlan draft,int botLimit,bool started)
     {
         Draft=draft;limit=botLimit;this.started=started;focus=Array.IndexOf(Arenas,Draft.Map);
     }
     private int Hit()
     {
-        for(int i=0;i<(Draft.Map.Demolition?Cards.Length:14);i++)if(Cards[i].Has(x,y))return i;
+        for(int i=0;i<CardCount;i++)if(Cards[i].Has(x,y))return i;
         return -1;
     }
     internal void Refresh(){firing=false;Dirty=true;}
@@ -42,6 +51,7 @@ internal sealed partial class ModelMenu
         if(index<0)return MenuChoice.Edit;
         Dirty=true;
         focus=index;
+        if(index==Network&&!Draft.Map.Demolition)return MenuChoice.Network;
         if(index>=14)
         {
             if(Draft.Map.Demolition)Draft=Draft.Step(index==14?MatchOption.Rounds:MatchOption.Switch,direction,limit);
@@ -64,10 +74,27 @@ internal sealed partial class ModelMenu
             y=Math.Clamp(y+input.Dy*scale,2,896);
             mouse=Dirty=true;
         }
+        if(gallery!=null)
+        {
+            if(input.Fire&&!click)
+            {
+                int target=gallery.Hit(x,y);
+                if(target>=0x3000)gallery.Press(target);else gallery.Drag(input.Dx,input.Dy);
+            }
+            if(input.Actions!=null)foreach(int k in input.Actions)
+                if(!gallery.Press(k)){gallery=null;Dirty=true;return MenuChoice.Edit;}
+            if(click&&!gallery.Press(gallery.Hit(x,y))){gallery=null;Dirty=true;}
+            return MenuChoice.Edit;
+        }
+        if(input.Actions?.Contains((int)'G')==true||click&&x>=675&&x<951&&y>=812&&y<=875)
+        {
+            gallery=new(Draft.TeamSettings.Language);Dirty=true;return MenuChoice.Edit;
+        }
         if(input.Actions!=null)foreach(int key in input.Actions)
         {
             if(key==27)return MenuChoice.Cancel;
-            if(key==13)return !mouse&&focus==Back?MenuChoice.Cancel:MenuChoice.Start;
+            if(key==13)return !mouse&&focus==Back?MenuChoice.Cancel:
+                !mouse&&focus==Network&&!Draft.Map.Demolition?MenuChoice.Network:MenuChoice.Start;
             if(key is KeyActions.NextWeapon or KeyActions.PreviousWeapon)
             {
                 int row=mouse?Hit():focus;
@@ -86,9 +113,9 @@ internal sealed partial class ModelMenu
             {
                 mouse=false;Dirty=true;
                 int dir=key is 0x25 or 0x26?-1:1;
-                int size=Draft.Map.Demolition?Cards.Length:14;
+                int size=CardCount;
                 if(key is 0x26 or 0x28)focus=(focus+dir+size)%size;
-                else if(focus<Start||focus>=14)Change(focus,dir);
+                else if(focus<Start||Draft.Map.Demolition&&focus>=14)Change(focus,dir);
             }
         }
         if(click)

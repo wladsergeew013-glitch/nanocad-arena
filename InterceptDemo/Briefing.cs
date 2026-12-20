@@ -37,17 +37,40 @@ internal sealed partial class GameWindow
 
     private void BeginMatch(bool online)
     {
-        if(online&&(stagedBomb||verifying))return;
-        var (level,pilot,match)=plan.Create();
-        if(online)
+        if(online){if(!stagedBomb&&!verifying)OpenRoom(true);return;}
+        StartPlan(plan,null);
+    }
+
+    private void OpenRoom(bool fromLobby)
+    {
+        SetPlaying(false);
+        var draft=fromLobby?plan:MatchPlan.From(scene,game,showFps);
+        using var picker=new RoomPicker(draft.Map.Snow,draft.TeamSettings.BotCount,game.RoomLink,!fromLobby);
+        try
         {
-            match.SelectRoom();down.Clear();
-            if(match.ViewState().Network.Length==0)return;
+            if(picker.ShowDialog(this)!=DialogResult.OK)return;
+            if(picker.ExitRequested){game.Disconnect();return;}
+            var session=picker.Take();
+            if(session==null)return;
+            try
+            {
+                if(!fromLobby&&session.Snow==scene.Arena.Snow)game.Attach(session);
+                else StartPlan(draft with{Map=session.Snow?ArenaDefinition.Glacier:ArenaDefinition.Port},session);
+            }
+            catch{session.Dispose();throw;}
         }
+        finally{down.Clear();if(!playing)Render();}
+    }
+
+    private void StartPlan(MatchPlan next,FolderMatch? session)
+    {
+        var (level,pilot,match)=next.Create();
+        if(session!=null)match.Attach(session);
+        plan=next;
         game.EndRecording();game.Disconnect();game.MixChanged-=audio.UpdateLevels;game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
         if(!verifying){if(audio.Levels!=game.Levels)audio.UpdateLevels(game.Levels);game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.RecordMatches("EXE");}
-        showFps=stagedFps;radioMode=stagedRadio;
+        showFps=stagedFps;if(briefing)radioMode=stagedRadio;
         Text="Перехват   /   "+scene.Arena.Name(game.Language)+"     •     "+Application.ProductVersion.Split('+')[0];
         adviser.Clear();showRadio=false;radio.Silence();camera.Reset();briefing=false;hot=-1;
         SetPlaying(true);
@@ -197,7 +220,7 @@ internal sealed partial class GameWindow
             Border(i,chosen,c);
             T(99,y+27,bomb?"03   /   ЗАКЛАДКА":ice?"02   /   ЗАВОЕВАНИЕ":"01   /   ЗАВОЕВАНИЕ",20,c,true,true);
             T(97,y+68,bomb?"Литейная":ice?"Белый квартал":"Порт 17",39,white,true);
-            T(99,y+111,bomb?"Две точки. До "+(plan.RoundLimit/2+1)+" побед.":ice?"Руины города и замёрзший канал.":"Холмы и доки. Разрушьте базу врага.",21);
+            T(99,y+111,bomb?"Две точки. До "+(plan.RoundLimit/2+1)+" побед.":ice?"Виадук, ледяной канал и карьер.":"Сухой док, холмы и крытый склад.",21);
             if(chosen){R(857,y+20,32,32,c);T(873,y+35,"✓",23,ink,true,false,true);}
         }
         T(68,650,"02   СТОРОНА",20,dim,true,true);
@@ -233,7 +256,7 @@ internal sealed partial class GameWindow
             Border(i+2,chosen,c);
         }
         string Yes(bool on)=>on?"Вкл":"Выкл";
-        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":"Старт / предел","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
+        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":"На сторону","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
         string[] values={Combat.BotSkills[draft.Difficulty].Name,Tech.RosterSize(draft.BotCount,plan.Map.Demolition),draft.MouseSensitivity.ToString(),
             Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
         for(int i=0;i<names.Length;i++)
@@ -258,8 +281,9 @@ internal sealed partial class GameWindow
         T(1375,742,"ENTER",21,0x22585A,true,true);
         T(1460,737,"→",42,ink,true);
         T(68,846,"F1   Как играть",21,Over(14)?mint:dim,true);
+        T(750,846,"G   Галерея",22,mint,true);
         if(game.Time>0)T(1081,846,"Esc   Вернуться к текущему матчу",21,Over(15)?mint:dim,true);
-        else T(971,846,"В бою     M   Карта      B   Магазин      H   Настройки",20,dim);
+        else T(971,846,"J  Камера     M  Карта     B  Магазин     H  Настройки",20,dim);
         g.Restore(saved);
     }
     private void DrawPortrait(Graphics g,Rectangle dest,bool east)

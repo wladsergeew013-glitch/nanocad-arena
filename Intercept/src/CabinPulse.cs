@@ -7,13 +7,13 @@ public sealed partial class Combat
     {
         if(home.Unit!=4||Side<0||Time<home.NextAttack||!CanFight)return;
         V a=UnitCenter(home)+new V(0,0,9),axis=Heading(home.Course);
-        bool Within(V p)=>(p-a).Length<176&&(p-a).Dot(axis)>0&&scene.Trace(a,p)>.999;
+        bool Within(V p,Base? victim=null)=>(p-a).Length<176&&(p-a).Dot(axis)>0&&FireTrace(a,p,home,victim)>.999;
         foreach(var b in Bots)if(b.Enemy&&b.Alive&&Within(b.Eye))Damage(b,112,true,b.Eye,item:"BASTION");
-        foreach(var unit in rival.Vehicles)if(unit.Unit!=0&&unit.AirUntil<=Time&&Within(UnitCenter(unit)))HitUnit(unit,72,true);
+        foreach(var unit in rival.Vehicles)if(unit.Unit!=0&&unit.AirUntil<=Time&&Within(UnitCenter(unit),unit))HitUnit(unit,72,true);
         for(int i=0;i<5;i++)
         {
             V target=a+Heading(home.Course+(i-2)*.46)*128;
-            VehicleTrail(home,a,a+(target-a)*scene.Trace(a,target),0xFFAA51);
+            VehicleTrail(home,a,a+(target-a)*FireTrace(a,target,home),0xFFAA51);
         }
         home.NextAttack=Time+1.65;Cue(Sound.Pulse);
     }
@@ -33,7 +33,7 @@ public sealed partial class Combat
                 var b=target.Actor!;
                 Hits++;Damage(b,value*Balance.Factor(flavor,BotArmor(b)),true,point,item:"DRIVE",source:origin);
                 if(echo)foreach(var other in Bots)
-                    if(other!=b&&other.Enemy&&other.Alive&&(other.Eye-point).Length<87&&scene.Trace(point,other.Eye)>.999)
+                    if(other!=b&&other.Enemy&&other.Alive&&(other.Eye-point).Length<87&&FireTrace(point,other.Eye,home)>.999)
                         Damage(other,.45*value*Balance.Factor(flavor,BotArmor(other)),true,other.Eye,item:"ECHO",source:point);
                 break;
             case ContactKind.Base:StrikeBase(Side>0,value,true);break;

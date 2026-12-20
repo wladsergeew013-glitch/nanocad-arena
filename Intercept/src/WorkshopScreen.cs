@@ -2,21 +2,22 @@ namespace CadDustLab;
 internal static class WorkshopScreen
 {
     private const int bg=0x08131F,card=0x112637,ink=0xF2F9FF,soft=0xA6BBD0,mint=0x62F1D4,gold=0xFFCE76,red=0xFF8869,blue=0x86C8FF;
-    internal static int Hit(V p,int unit,int slot)
+    internal static int Hit(V p,int unit,int slot,bool built,bool pending)
     {
         bool At(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(At(-754,347,158,62))return 'V';
         if(At(-749,44,55,80))return 37;
-        if(At(40,44,55,80))return 39;
+        if(At(37,44,54,80))return 39;
         var slots=Rig.Slots[unit];
         double w=847.0/slots.Length;
         for(int i=0;i<slots.Length;i++)if(At(-749+i*w,-222,w-8,84))return '1'+i;
-        for(int i=0;i<Rig.Count(slot);i++)if(At(145,174-80*i,607,73))return 100+i;
+        for(int i=0;i<Rig.Count(slot);i++)if(At(145,164-84*i,607,73))return 100+i;
         if(At(145,-413,607,70))return 13;
-        if(At(-749,-414,840,71))return 'B';
-        if(At(-749,-316,251,52))return 'Z';
-        if(At(-487,-316,298,52))return 'Q';
-        if(At(-178,-316,269,52))return 'G';
+        if(At(-749,-413,840,70))return pending?0:'B';
+        if(pending||built)return At(-178,-288,269,49)?pending?'F':'R':0;
+        if(At(-749,-288,251,49))return 'Q';
+        if(At(-487,-288,298,49))return 'Z';
+        if(At(-178,-288,269,49))return 'G';
         return 0;
     }
     internal static Frame Draw(CombatSnapshot g,WorkshopView w)
@@ -41,13 +42,15 @@ internal static class WorkshopScreen
         var plan=g.Plan!;
         var head=g.Economy.Home;
         var lang=g.Language;
-        bool east=head.East;
+        bool east=head.East,auto=Tech.Uncrewed(east,head.Mask);
         int unit=w.Unit,slot=w.Slot,accent=Banner.Color(east);
         var deployed=head.Unit==unit?head:g.OtherVehicles.FirstOrDefault(b=>b.Unit==unit&&b.East==east);
         bool built=deployed.Unit!=0;
         var slots=Rig.Slots[unit];
         var tip=g.Front.Pointer;
-        int hover=Hit(tip,unit,slot);
+        var offer=w.Offer;
+        bool pending=offer.Action==WorkshopAction.Pending;
+        int hover=Hit(tip,unit,slot,built,pending);
         var next=w.Current.With(slot,w.Preview);
         int selected=Array.IndexOf(slots,slot);
         string title=Combat.ChassisName(unit,east,lang).ToUpperInvariant();
@@ -79,7 +82,7 @@ internal static class WorkshopScreen
         double tilt=unit==3&&slot is 0 or 1 or 2?-.37:slot==3?.56:unit==4&&!east?.24:.35;
         V eye=new(Math.Sin(angle)*Math.Cos(tilt),-Math.Cos(angle)*Math.Cos(tilt),Math.Sin(tilt));
         V side=new(Math.Cos(angle),Math.Sin(angle),0),up=eye.Cross(side);
-        var mesh=WorldArt.Vehicle(eye*450,east,unit,default,0,0,0,next.Main.Kind,equipment:next);
+        var mesh=WorldArt.Vehicle(eye*450,east,unit,default,0,0,0,equipment:next);
         double minX=double.MaxValue,maxX=double.MinValue,minY=double.MaxValue,maxY=double.MinValue;
         foreach(var face in mesh)foreach(var p in face.Points)
         {
@@ -119,50 +122,63 @@ internal static class WorkshopScreen
             if(on)R(x,-141,step-8,4,mint);
             T(x+11,-173,(i+1)+"  "+Rig.Socket(s,unit,east,lang),16,on?mint:ink);
             string label=Rig.Name(s,part.Kind,unit,lang);
-            if(s==0&&part.Kind is 1 or 2)label=part.Kind==1?L("Поддержка","Support"):L("Импульс","Pulse");
-            if(s==4&&part.Kind==2)label=L("Тяжёлая","Layered");
-            T(x+11,-205,label+(part.Grade>1?" "+Rig.Roman(part.Grade):""),14,soft);
+            if(part.Grade>1)label+=" "+Rig.Roman(part.Grade);
+            double size=Math.Min(14,(step-26)/(.68*label.Length));
+            T(x+11,-205,label,size,soft);
         }
-        int order=Array.FindIndex(plan.Queue,t=>t.Unit==unit);
-        if(built)
+        bool blocked=offer.Action==WorkshopAction.Blocked;
+        bool queued=offer.Action==WorkshopAction.Queue;
+        if(pending||built)
         {
-            R(-749,-316,840,52,card);
-            string crew=deployed.PilotId<0?L("Вы в кабине","You're driving"):deployed.PilotId>0?L("Пилот #","Pilot #")+deployed.PilotId:
+            string crew=pending?offer.Detail:deployed.Autonomous?deployed.Recalled?L("Отозвана на завод","Recalled to factory"):L("Автопилот   /   без экипажа","Autopilot   /   unmanned"):deployed.PilotId<0?L("Вы в кабине","You're driving"):
+                deployed.PilotId>0?L("Пилот #","Pilot #")+deployed.PilotId:
                 deployed.BoardingId>0?L("Идёт боец #","Boarding #")+deployed.BoardingId:
-                deployed.Reserve>0?L("Резерв  ","Hold  ")+Math.Ceiling(deployed.Reserve)+L(" с"," s"):L("Без пилота","Uncrewed");
-            T(-728,-296,crew,17,mint);
-            if(head.Unit==unit&&deployed.PilotId>=0)T(-420,-296,L("R  Пилот      F  Резерв","R  Pilot      F  Hold"),17,soft);
+                deployed.Reserve>0?L("Резерв  ","Hold  ")+Math.Ceiling(deployed.Reserve)+L(" с"," s"):L("Свободное место","Empty seat");
+            R(-749,-288,560,49,card);
+            T(-732,-271,crew,17,pending?gold:mint);
+            if(pending||head.Unit==unit&&deployed.PilotId>=0)
+            {
+                bool release=deployed.PilotId>0||deployed.BoardingId>0;
+                R(-178,-288,269,49,hover is 'F' or 'R'?0x394659:card);
+                T(-160,-271,pending?L("F   Отменить","F   Cancel"):auto?deployed.Recalled?L("R   В бой","R   Resume"):L("R   На завод","R   Recall"):release?L("R   Снять пилота","R   Release pilot"):L("R   Назначить бота","R   Call pilot"),17,pending?red:soft);
+            }
         }
         else
         {
             void Seat(int x,int width,char key,string caption,Delivery d)
             {
                 bool on=plan.Next==d;
-                R(x,-316,width,52,on?0x1B494A:hover==key?0x29495F:card);
-                T(x+16,-297,key+"   "+caption,17,on?mint:soft);
+                R(x,-288,width,49,on?0x1B494A:hover==key?0x29495F:card);
+                if(on)R(x,-288,width,3,mint);
+                T(x+16,-271,key+"   "+caption,17,on?mint:soft);
             }
-            Seat(-749,251,'Z',L("Пилот-бот","Bot pilot"),Delivery.Crew);
-            Seat(-487,298,'Q',L("Сесть самому","Board myself"),Delivery.Player);
+            Seat(-749,251,'Q',L("Мне","Me"),Delivery.Player);
+            Seat(-487,298,'Z',auto?L("Автопилот","Autopilot"):L("Пилот-бот","Bot pilot"),Delivery.Crew);
             Seat(-178,269,'G',L("Резерв 30 с","Hold 30 s"),Delivery.Reserve);
         }
-        bool pending=order>=0||plan.Seat==unit;
-        R(-749,-413,840,70,hover=='B'?0x294960:card);
-        string bottom=plan.Seat==unit?L("Отменить посадку","Cancel boarding"):
-            order>=0?L("Снять заказ №","Cancel order #")+(order+1)+"   /   "+Combat.Recipient(plan.Queue[order].Seat,lang):
-            built?L("Вернуться в парк","Back to fleet"):
-            L("Заказать корпус","Order chassis")+"   /   "+Combat.Prices[unit+6]+L(" ВЛ    "," INF    ")+Combat.Energy[unit+6]+L(" Э"," E");
-        T(-726,-385,"B    "+bottom,19,pending?gold:ink);
-        if(!built&&order<0)
-        {
-            string req=head.Generator==0?L("Нужен генератор","Generator required"):
-                head.Research<Combat.MinimumTech(unit)?L("Технология ","Research ")+Combat.MinimumTech(unit):
-                !g.CanExchange?L("Выйдите из кабины","Leave vehicle"):L("Завод","Factory");
-            T(-155,-383,req,15,soft);
-        }
+        string why=pending?built?L("Отмена освободит место. Машина останется на поле","Cancellation releases the seat and keeps the vehicle"):
+                offer.QueueHint:
+            built&&!blocked?L("На заводе   /   Без повторной оплаты","At the factory   /   No extra charge"):
+            offer.Detail.Length>0?offer.Detail:g.Field.Airdrop?L("Сброс по метке   /   3 с","Drop at marker   /   3 s"):
+            L("Завод готов   /   Установленные модули включены","Factory ready   /   Includes fitted modules");
+        T(-747,-322,why,16,blocked?red:queued?gold:soft);
+        string bottom=pending?built?L("Посадка назначена","Boarding scheduled"):L("Оплата при выпуске","Pay on production"):
+            blocked?built?L("Посадка недоступна","Cannot board"):L("Выпуск недоступен","Cannot build"):
+            built?offer.Detail:queued?plan.Next==Delivery.Player?L("В очередь с посадкой","Queue and board"):
+                plan.Next==Delivery.Crew?auto?L("В очередь с автопилотом","Queue with autopilot"):L("В очередь для бота","Queue for bot"):L("В очередь в резерв","Queue for reserve"):
+            plan.Next==Delivery.Player?L("Создать и сесть","Build and board"):
+                plan.Next==Delivery.Crew?auto?L("Создать с автопилотом","Build with autopilot"):L("Создать для бота","Build for bot"):L("Создать в резерв","Build for reserve");
+        int paint=pending?gold:blocked?soft:bg;
+        R(-749,-413,840,70,pending||blocked?card:hover=='B'?0xA1FFED:queued?gold:mint);
+        T(-729,-386,(pending||blocked?"":"B   ")+bottom,21,paint);
+        if(!built)T(-214,-384,Combat.Prices[unit+6]+L(" ВЛ    /    "," INF    /    ")+Combat.Energy[unit+6]+L(" Э"," E"),18,paint);
         // Choices are previews. Only the separate confirmation debits influence.
         R(145,260,607,57,0x183246);
         T(163,280,"0"+(selected+1)+"   /   "+Rig.Socket(slot,unit,east,lang).ToUpperInvariant(),20,mint);
-        T(541,280,slot==0?L("ОСНОВНОЙ","MAIN"):slot==4?L("ЗАЩИТА","DEFENSE"):L("АВТОМАТИКА","AUTOMATIC"),15,soft);
+        T(541,280,slot switch{
+            0=>L("1   /   ЛКМ","1   /   LMB"),1=>L("2   /   СКМ","2   /   MMB"),
+            2=>L("3   /   ПКМ","3   /   RMB"),3=>L("4   /   X + ЛКМ","4   /   X + LMB"),
+            _=>L("ЗАЩИТА","DEFENSE")},15,soft);
         void Icon(int kind,double x,double y,int c)
         {
             void B(int a,int b,int ww,int hh,int color)=>R(x+a,y+b,ww,hh,color);
@@ -197,6 +213,8 @@ internal static class WorkshopScreen
             string hint=slot==4?i switch{1=>L("Манёвренность ценой защиты","Faster, less protection"),2=>L("Поглощение урона","Damage absorption"),_=>L("Штатная скорость","Base speed")}:
                 i switch{1=>L("Против пехоты","Light targets"),2=>L("Против техники","Armor"),3=>L("Только воздушные цели","Air targets only"),
                     _=>slot==0?L("Универсальный","General purpose"):L("Отключить установку","Remove module")};
+            int sample=slot==0?GalleryMesh.Sample(unit,east,i):-1;
+            if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
             T(255,y+15,hint,15,soft);
             T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):w.Prices[i]==0?L("ОТКРЫТО","OWNED"):w.Prices[i]+L(" ВЛ"," INF"),16,installed?mint:w.Prices[i]==0?soft:gold);
         }
@@ -249,12 +267,13 @@ internal static class WorkshopScreen
             poor?L("Не хватает ","Need ")+(w.Fee-g.Field.Budget)+L(" ВЛ"," INF"):
             w.Upgrade?L("Улучшить до ","Upgrade to ")+Rig.Roman(w.Preview.Grade):
             w.Fee==0?L("Установить","Equip"):L("Купить и установить","Buy and fit");
-        string feedback=g.Notice.Length>0?g.Notice:built?L("Изменения применятся к машине на поле","Also applies to the deployed vehicle"):
+        string feedback=g.Notice.Length>0?g.Notice:w.Current.At(slot).Kind!=w.Choice?
+            L("Предпросмотр. Нажмите Enter для установки","Preview only. Press Enter to fit this part"):built?L("Изменения применятся к машине на поле","Also applies to the deployed vehicle"):
             L("Оснащение сохранится до конца матча","Saved for this chassis until the end of the match");
         if(feedback.Length>55)feedback=feedback[..52]+"...";
         T(145,-321,feedback,15,g.Notice.Length>0?gold:soft);
-        int start=w.Locked||poor?card:hover==13?0xA1FFED:mint;
-        int color=w.Locked?soft:poor?gold:bg;
+        int start=w.Locked||poor?card:hover==13?0x466579:0x203D51;
+        int color=w.Locked?soft:poor?gold:ink;
         R(145,-413,607,70,start);
         T(164,-385,caption,20,color);
         if(!w.Locked&&w.Fee>0)T(503,-385,w.Fee+L(" ВЛ"," INF"),19,color);

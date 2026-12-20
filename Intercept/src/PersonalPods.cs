@@ -123,7 +123,7 @@ public sealed partial class Combat
             if(Time<post.Next)continue;
             posts[i]=post with{Next=Time+.5};
             V source=post.Position-new V(0,0,4);
-            var target=Bots.FirstOrDefault(t=>t.Alive&&t.IsCt&&(t.Eye-source).Length<395&&scene.Trace(source,t.Eye)>.999);
+            var target=Bots.FirstOrDefault(t=>t.Alive&&t.IsCt&&(t.Eye-source).Length<395&&FireTrace(source,t.Eye)>.999);
             if(target!=null)
             {
                 TraceLight(source,target.Eye,0xFFC55C,true);
@@ -149,7 +149,7 @@ public sealed partial class Combat
         for(int i=0;i<posts.Count;i++)
         {
             var p=posts[i];var d=p.Position-b.Eye;
-            if(p.Hull<=0||d.Length>460||scene.Trace(b.Eye,p.Position)<.999)continue;
+            if(p.Hull<=0||d.Length>460||FireTrace(b.Eye,p.Position)<.999)continue;
             b.Heading=Math.Atan2(d.X,d.Y);
             if(Time>=b.NextShot){b.NextShot=Time+.5;TraceLight(b.Eye,p.Position,0x70DCCC,true);HitPost(i,16);}
             return true;

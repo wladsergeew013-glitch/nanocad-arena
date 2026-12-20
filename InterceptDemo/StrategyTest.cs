@@ -6,13 +6,120 @@ public sealed partial class Combat
     // One idle player, same seed and tick as --verify. Record a censored match at
     // the time limit rather than invent a winner. This does not measure paint FPS.
     private bool controlRoute;
-    internal static void StrategyTest(string folder,bool equal,bool control)
+    private sealed class ArmySurvey
+    {
+        private readonly bool east;
+        private int steps,live,foot,pilots,held,near,stations,starved,gaps,quick,previous;
+        private double began=-1,delay,auto=-1,heavy=-1;
+        public ArmySurvey(bool east)=>this.east=east;
+        public void Step(Combat sim)
+        {
+            var b=sim.BaseFor(east);
+            int side=east?-1:1;
+            steps++;
+            stations+=b.Generator;
+            held+=Held(sim.sectors,side);
+            foreach(var unit in sim.Bots)
+            {
+                if(unit.IsCt!=east)continue;
+                if(unit.Pilot)pilots++;
+                if(!unit.Alive)continue;
+                foot++;
+                foreach(var post in sim.sectors)
+                    if(Across(unit.Eye,post.Center)<=300){near++;break;}
+            }
+            int deployed=0;
+            foreach(var v in b.Vehicles)
+            {
+                if(v.Unit==0)continue;
+                deployed++;
+                if(v.Unit is 2 or 4&&heavy<0)heavy=sim.Remaining;
+            }
+            live+=deployed;
+            if(auto<0&&sim.Equipped(b))auto=sim.Remaining;
+            // Time from losing the last chassis until the next paid rollout.
+            if(deployed==0&&previous>0)began=sim.Remaining;
+            if(began>=0&&deployed>0)
+            {
+                double d=sim.Remaining-began;
+                delay+=d;gaps++;
+                if(d<10)quick++;
+                began=-1;
+            }
+            previous=deployed;
+            if(deployed==0&&b.Generator!=0&&b.Power<Energy[7])starved++;
+        }
+        public string Row(Combat g,string period)
+        {
+            var b=g.BaseFor(east);
+            var f=b.HQ.GridAccount;
+            if(Math.Abs(30+f.Produced+f.Battery+f.Refunded-f.Spent-b.Power)>.001||
+                f.Built+1-f.Destroyed!=previous)throw new InvalidOperationException("Faction ledger imbalance");
+            double Mean(int n)=>n/(double)Math.Max(steps,1);
+            return FormattableString.Invariant($"{(east?"E":"W")}\t{period}\t{g.Remaining:F2}\t{f.Produced:F2}\t{f.Battery:F2}\t{f.Spent:F2}\t{f.Factory:F2}\t{f.Modules:F2}\t{f.Refunded:F2}\t{b.Power:F2}\t{f.Built}\t{f.Destroyed}\t{Mean(live):F3}\t{Mean(foot):F3}\t{Mean(held):F3}\t{Mean(pilots):F3}\t{Mean(near):F3}\t{Mean(stations):F3}\t{starved*.08:F2}\t{delay:F2}\t{gaps}\t{quick}\t{auto:F2}\t{heavy:F2}");
+        }
+    }
+    // Observational counters only. Don't sample the random stream, change
+    // decisions or include individual player data in synthetic duel reports.
+    private sealed class FrontSurvey
+    {
+        private readonly bool east;
+        private int steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
+            attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts;
+        private int previousKills,previousDeaths,previousPrism;
+        public FrontSurvey(bool east)=>this.east=east;
+        public void Step(Combat sim)
+        {
+            steps++;
+            int side=east?-1:1;
+            var gate=sim.sectors[Strongholds.Gate(east)];
+            var other=sim.sectors[Strongholds.Gate(!east)];
+            held+=Held(sim.sectors,side);
+            bool unsafeGate=gate.Contested||gate.Owner==-side;
+            if(unsafeGate)contested++;
+            if(gate.Owner==-side)open++;
+            int near=0,nowKills=0,nowDeaths=0,nowPrism=0;
+            foreach(var b in sim.Bots)
+            {
+                if(b.IsCt!=east)continue;
+                roster++;nowKills+=b.Kills;nowDeaths+=b.Deaths;
+                if(sim.SpecialtyOf(b)==Specialty.Prism){nowPrism+=b.Kills;if(b.Alive)scouts++;}
+                if(!b.Alive){if(!b.Pilot)dead++;if(b.Role==1){if(b.Pilot)guardCrew++;else guardDown++;}continue;}
+                foot++;
+                if(other.Contains(b.Eye))enemyZone++;
+                if(other.Contains(b.Goal)||b.Covering==other.Id)attacking++;
+                if(!unsafeGate)continue;
+                if(gate.Contains(b.Goal)||b.Covering==gate.Id)reinforcing++;
+                if(gate.Contains(b.Eye))inZone++;
+                if(Across(gate.Center,b.Eye)>340)continue;
+                near++;if(b.Role==1)guardNear++;
+            }
+            if(unsafeGate&&near==0)exposed++;
+            kills+=nowKills-previousKills;losses+=nowDeaths-previousDeaths;prism+=nowPrism-previousPrism;
+            previousKills=nowKills;previousDeaths=nowDeaths;previousPrism=nowPrism;
+        }
+        public void Write(StreamWriter output,string prefix,int phase)
+        {
+            if(steps==0)return;
+            output.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+string.Join("\t",new[]{
+                steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
+                attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts}));
+            steps=open=contested=exposed=guardDown=guardCrew=guardNear=reinforcing=inZone=
+                attacking=enemyZone=held=roster=foot=dead=kills=losses=prism=scouts=0;
+        }
+    }
+
+    internal static void StrategyTest(string folder,bool equal,bool control,int seed=16044)
     {
         Directory.CreateDirectory(folder);
         using var report=new StreamWriter(Path.Combine(folder,"strategy.tsv"),false);
         report.AutoFlush=true;
+        using var power=new StreamWriter(Path.Combine(folder,"economy.tsv"),false){AutoFlush=true};
+        power.WriteLine("map\tstart\tfaction\tseed\tside\tperiod\tseconds\tproduced\tbattery\tspent\tvehicles\tmodules\trefund\tbalance\tbuilt\tlost\tlive_avg\tfoot_avg\tflag_avg\tpilot_avg\tinfantry_at_flags\tgrid_avg\tpower_starved_s\tproduction_gap_s\tgaps\tquick_refits\tautopilot_at_s\tfirst_heavy_s");
+        using var front=new StreamWriter(Path.Combine(folder,"front.tsv"),false){AutoFlush=true};
+        front.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\topen\tunsafe\tno_response\tguard_down\tguard_crew\tguard_near\tresponding\tinside\tattacking\tat_enemy\theld\troster\tfoot\tdead\tkills\tlosses\tprism_kills\tscouts");
         using var traffic=new StreamWriter(Path.Combine(folder,"fleets.tsv"),false){AutoFlush=true};
-        traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s");
+        traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s\tautopilot_s");
         report.WriteLine("map\tstart\tfaction\ttime_s\tfinal\tflags\tkills\tdeaths\trepeats\tmove_pct\tsite_pct\thouse_pct\twatch_pct\twest_hp\teast_hp\twall_ms");
         foreach(var map in new[]{ArenaDefinition.Glacier,ArenaDefinition.Port})
         {
@@ -20,7 +127,7 @@ public sealed partial class Combat
             foreach(int count in equal?new[]{4,6,8}:new[]{5,9,15})
             foreach(var side in new[]{Team.T,Team.CT})
             {
-                var sim=new Combat(scene,true,new CombatPreferences(equal?count+1:count,1,4,10,side,UiLanguage.English,false));
+                var sim=new Combat(scene,true,new CombatPreferences(equal?count+1:count,1,4,10,side,UiLanguage.English,false),seed);
                 sim.controlRoute=control;
                 var player=new Player(scene);
                 if(equal)
@@ -38,11 +145,31 @@ public sealed partial class Combat
                 var recent=new List<(double time,V p,bool ct)>();
                 int captures=0,dead=0,repeat=0,move=0,samples=0,site=0,inside=0,watch=0;
                 var deaths=new int[32];
-                var previous=new int[4];
+                var previous=new int[Sector.Count];
+                var west=new ArmySurvey(false);
+                var eastArmy=new ArmySurvey(true);
+                void Summary(string period)
+                {
+                    foreach(var army in new[]{west,eastArmy})
+                        power.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}\t"+army.Row(sim,period));
+                }
+                int phase=0;
+                var sentries=new[]{new FrontSurvey(false),new FrontSurvey(true)};
+                void FlushFront()
+                {
+                    foreach(var army in sentries)
+                        army.Write(front,$"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}",phase);
+                }
+                bool sampled=false;
                 for(int i=0;i<22500&&!sim.MatchComplete;i++)
                 {
                     sim.Advance(player,default,.08);
                     if(!sim.CanFight&&!sim.MatchComplete)continue;
+                    int window=sim.Remaining>=690?690:sim.Remaining>=180?180:0;
+                    if(window!=phase){FlushFront();phase=window;}
+                    foreach(var army in sentries)army.Step(sim);
+                    west.Step(sim);eastArmy.Step(sim);
+                    if(!sampled&&sim.Remaining>=180){Summary("180");sampled=true;}
                     foreach(var s in sim.sectors)
                     {
                         if(s.Owner!=0&&s.Owner!=previous[s.Id])captures++;
@@ -66,6 +193,8 @@ public sealed partial class Combat
                         if(sim.Posted(b))watch++;
                     }
                 }
+                FlushFront();
+                Summary("end");
                 if(equal&&!sim.Dead)throw new InvalidOperationException("Observer entered the match");
                 foreach(bool east in new[]{false,true})
                     traffic.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{(east?"E":"W")}\t"+sim.BaseFor(east).Log.Row());

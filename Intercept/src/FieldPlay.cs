@@ -7,7 +7,7 @@ public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
     public TrailKind Kind {get;init;}=default;
     public double Size {get;init;}=1;
-    public double Duration=>Kind is TrailKind.Acid or TrailKind.Fire?.31:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
+    public double Duration=>Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
 }
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
 public readonly record struct Orb(V Position,double Age,bool Burst);
@@ -180,8 +180,8 @@ public sealed partial class Combat
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {
         if(trails.Count>=32)trails.RemoveAt(0);
-        var kind=style switch{"shotgun"=>TrailKind.Scatter,"flare"=>TrailKind.Fire,"acid"=>TrailKind.Acid,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,_=>TrailKind.Spark};
-        trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,TrailKind.Acid=>3,_=>1}});
+        var kind=style switch{"shotgun"=>TrailKind.Scatter,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,_=>TrailKind.Spark};
+        trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,_=>1}});
         if(remote)RemoteAudio(origin,end,false);
     }
     private void ThrowOrb(Player player)
@@ -205,24 +205,24 @@ public sealed partial class Combat
         if(orb.Burst){Pulse=age>.46?null:orb with {Age=age};return;}
         double u=Math.Min(1,age/.72);
         var target=orbOrigin+(orbEnd-orbOrigin)*u+new V(0,0,248*u*(1-u));
-        double t=scene.Trace(orb.Position,target);
+        double t=FireTrace(orb.Position,target);
         if(t>=.999 && u<1){Pulse=new(target,age,false);return;}
         var p=orb.Position+(target-orb.Position)*Math.Max(0,t-.05);
         Pulse=new(p,0,true);orbAt=Time;Cue(Sound.Pulse);
         if(!Demolition)
             foreach(var s in sectors)
-                if(s.Hull>0&&s.Owner!=Side&&(s.Center-p).Length<155&&scene.Trace(p,s.Center)>.999)BreakTower(s.Id,240);
+                if(s.Hull>0&&s.Owner!=Side&&(s.Center-p).Length<155&&FireTrace(p,s.Center)>.999)BreakTower(s.Id,240);
         if(!Demolition&&Side<0)
             for(int j=0;j<posts.Count;j++)
-                if(posts[j].Hull>0&&(posts[j].Position-p).Length<155&&scene.Trace(p,posts[j].Position)>.999)HitPost(j,200);
+                if(posts[j].Hull>0&&(posts[j].Position-p).Length<155&&FireTrace(p,posts[j].Position)>.999)HitPost(j,200);
         if(!Demolition&&shelterMask!=0)
         {
             int visited=0;
             foreach(var wall in scene.Shelters)
             {
-                if((visited&(1<<wall.Slot))!=0||wall.Slot<8&&wall.Side==Side)continue;
+                if((visited&(1<<wall.Slot))!=0||wall.Slot<Sector.GridStart&&wall.Side==Side)continue;
                 var center=(wall.Low+wall.High)*.5;
-                if((p-center).Length>155||scene.Trace(p,center)+.001<wall.Fraction(p,center,out _))continue;
+                if((p-center).Length>155||FireTrace(p,center)+.001<wall.Fraction(p,center,out _))continue;
                 visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250);
             }
         }
@@ -230,18 +230,18 @@ public sealed partial class Combat
         {
             var post=postsInPlay[j];
             if(post.East!=(Side>0)||post.Driver>=0)continue;
-            if((post.Eye-p).Length<155&&scene.Trace(p,post.Eye)>.999)HitStation(j,150,true);
+            if((post.Eye-p).Length<155&&FireTrace(p,post.Eye)>.999)HitStation(j,150,true);
         }
         var baseCenter=Strongholds.Beacon(Side>0);
-        if(!Demolition&&(baseCenter-p).Length<175&&scene.Trace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
-        if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&scene.Trace(p,plant)>.999)HitFactory(175);
-        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&(UnitCenter(v)-p).Length<155&&scene.Trace(p,UnitCenter(v))>.999)HitUnit(v,140,true);
+        if(!Demolition&&(baseCenter-p).Length<175&&FireTrace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
+        if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&FireTrace(p,plant)>.999)HitFactory(175);
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&(UnitCenter(v)-p).Length<155&&FireTrace(p,UnitCenter(v),target:v)>.999)HitUnit(v,140,true);
         foreach(var b in Bots)
         {
             if(!b.Alive||!b.Enemy)continue;
             var center=b.Eye-new V(0,0,24);
             double distance=(p-center).Length;
-            if(distance<155 && scene.Trace(p,center)>.999)
+            if(distance<155 && FireTrace(p,center)>.999)
                 Damage(b,120-distance*.64,true,center,item:"PULSE",source:p);
         }
     }

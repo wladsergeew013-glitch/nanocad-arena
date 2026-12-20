@@ -11,6 +11,8 @@ public sealed partial class Combat
     public bool Advance(Player player, GameInput keys, double dt)
     {
         if(IsGuest){SendControls(keys);return false;}
+        // Tab covers the whole tactical map. Ignore orders and purchases under it.
+        if(Progression&&MapOpen&&keys.Score)keys=new GameInput(Score:true);
         dt = Compat.Clamp(dt, 0, .08);
         bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
         bool language = LanguageMenuInput(keys);
@@ -23,18 +25,20 @@ public sealed partial class Combat
         double distanceBefore=player.DistanceMoved;
         bool airborne=!player.Grounded;
         if (!language && CanMove)
-            player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck);
+            player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck,this);
         else player.StopMotion();
 
         if(player.Grounded&&CanMove)
             StepSound(startEye,player.Eye,0,PlayerTeam==Team.CT,distanceBefore,dt,player.Crouched,airborne);
         int round = RoundNumber;
-        bool dead = Dead, deathCamera = DeathScene.Active;
+        bool dead = Dead, deathCamera = ShowingFall;
 #if NANOCAD26
         using var measure = Diagnostics?.Measure("combat_simulation");
 #endif
+        bool hadShoulder=UseShoulder;
         Step(dt, player, keys);
+        ShoulderTick(player);
         PublishPeer(player);
-        return inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != DeathScene.Active;
+        return hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;
     }
 }

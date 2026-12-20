@@ -119,6 +119,13 @@ public sealed partial class Combat
         Require(worker.Project?.Directed==true,"reissue");
         Damage(worker,5000,false,worker.Eye);
         Require(worker.Project==null&&MaterialsHeld()==default&&TeamCredits==5000,"death releases full reserve");
+        worker.Eye=Facility(flag,1)+new V(-8,19,74);
+        cursor=sectors[flag].Center;
+        BuildShelter(1);
+        Require(TeamCredits==5000&&endurance[flag+Sector.Count]==0&&scene.CanOccupy(worker.Eye),"cover cannot seal in a casualty");
+        worker.Eye=worker.Home;
+        BuildShelter(1);
+        Require(TeamCredits==4750&&endurance[flag+Sector.Count]>0,"cover allowed after the casualty leaves");
         Begin();worker=Squad().First(b=>b.Role==3);
         sectors[flag]=new(flag,Side,Side,false);
         OpenCommand();Command('R');Command('N');
@@ -178,7 +185,7 @@ public sealed partial class Combat
             Require(worker.Project==null&&credits-TeamCredits==state.Cash&&power-home.Power==state.Energy&&
                 MaterialsHeld()==default&&home.Funds.Entries[0].Worker==worker.Id&&home.Funds.Entries[0].Kind==kind,$"{kind} exact charge");
         }
-        Require(endurance[flag]>0&&endurance[flag+4]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1,"six projects active");
+        Require(endurance[flag]>0&&endurance[flag+Sector.Count]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1,"six projects active");
         Begin();worker=Squad().First(b=>b.Role==3);Health=0;OpenCommand();Command('N');
         Require(delegateWork,"order while waiting");
         Command('3');cursor=grid[node].Point;Command(13);

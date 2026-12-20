@@ -17,12 +17,15 @@ internal sealed class Canvas : IDisposable
     private float scale, left, top;
     private Size surface;
     private Bitmap? layer;
+    private Graphics? inkSurface;
+    public bool CanCompose=>surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000;
     private int[] pixels=Array.Empty<int>();
 
     public void Resize(Size size)
     {
         if(surface!=size)
         {
+            inkSurface?.Dispose();inkSurface=null;
             layer?.Dispose();layer=null;
             surface=size;pixels=Array.Empty<int>();
         }
@@ -66,7 +69,7 @@ internal sealed class Canvas : IDisposable
 
     private readonly BandRaster raster=new();
     internal long RasterEnd,CopyEnd;
-    private void PaintSolid(Graphics g,Frame frame,bool fine)
+    private void Rasterize(Frame frame,bool fine)
     {
         int width=surface.Width,height=surface.Height;
         if(layer==null)
@@ -79,11 +82,15 @@ internal sealed class Canvas : IDisposable
         }
         raster.Draw(frame,pixels,width,height,left,top,scale,fine);
         RasterEnd=System.Diagnostics.Stopwatch.GetTimestamp();
+    }
+
+    private void CopyImage(Graphics g)
+    {
         var saved=g.CompositingMode;
         g.CompositingMode=CompositingMode.SourceCopy;
         g.SmoothingMode=SmoothingMode.None;
         g.InterpolationMode=InterpolationMode.NearestNeighbor;
-        g.DrawImageUnscaled(layer,0,0);
+        g.DrawImageUnscaled(layer!,0,0);
         g.CompositingMode=saved;
         GC.KeepAlive(pixels);
         CopyEnd=System.Diagnostics.Stopwatch.GetTimestamp();
@@ -91,12 +98,15 @@ internal sealed class Canvas : IDisposable
 
     public void Paint(Graphics g, Frame frame, bool detail, string? fps)
     {
-        bool fast=surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000;
+        bool fast=CanCompose;
         bool bars=left!=0||top!=0;
         if(!fast||bars)g.Clear(Ink(0x0C161D));
         if(bars)g.SetClip(new RectangleF(left, top, 1600 * scale, 900 * scale));
         if(fast)
-            PaintSolid(g,frame,detail);
+        {
+            Rasterize(frame,detail);
+            CopyImage(g);
+        }
         else
         {
             g.SmoothingMode = detail ? SmoothingMode.AntiAlias : SmoothingMode.None;
@@ -107,6 +117,11 @@ internal sealed class Canvas : IDisposable
                 g.FillPolygon(brush, Project(poly.Points));
             }
         }
+        InkFrame(g,frame,fps);
+    }
+
+    private void InkFrame(Graphics g, Frame frame, string? fps)
+    {
         g.SmoothingMode = SmoothingMode.AntiAlias;
         foreach (var stroke in frame.Strokes)
         {
@@ -129,6 +144,78 @@ internal sealed class Canvas : IDisposable
         g.ResetClip();
     }
 
+    // The rasterizer and GDI+ own the same pinned DIB in succession. Keep the
+    // normal window clip on the destination. Letterbox edges belong to the DIB.
+    internal void Compose(Frame frame,bool detail,string? fps,Action<Graphics>? extras)
+    {
+        Rasterize(frame,detail);
+        var ink=inkSurface??=Graphics.FromImage(layer!);
+        var state=ink.Save();
+        try
+        {
+            if(left!=0||top!=0)
+            {
+                int w=surface.Width,h=surface.Height;
+                // The old unscaled GDI+ copy clips at integer coordinates
+                // inside [left,right) and [top,bottom), not at pixel centres.
+                int x0=Math.Clamp((int)MathF.Ceiling(left),0,w);
+                int y0=Math.Clamp((int)MathF.Ceiling(top),0,h);
+                int x1=Math.Clamp((int)MathF.Ceiling(left+1600*scale),x0,w);
+                int y1=Math.Clamp((int)MathF.Ceiling(top+900*scale),y0,h);
+                const int bar=unchecked((int)0xFF0C161D);
+                pixels.AsSpan(0,y0*w).Fill(bar);pixels.AsSpan(y1*w).Fill(bar);
+                if(x0>0||x1<w)for(int y=y0;y<y1;y++)
+                {
+                    pixels.AsSpan(y*w,x0).Fill(bar);
+                    pixels.AsSpan(y*w+x1,w-x1).Fill(bar);
+                }
+                ink.SetClip(new RectangleF(left,top,1600*scale,900*scale));
+            }
+            InkFrame(ink,frame,fps);
+            extras?.Invoke(ink);
+        }
+        finally
+        {
+            ink.Restore(state);
+            ink.Flush(FlushIntention.Sync);
+        }
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct Header
+    {
+        internal uint Size;
+        internal int Width,Height;
+        internal ushort Planes,Bits;
+        internal uint Compression,ImageSize;
+        internal int Xppm,Yppm;
+        internal uint Colors,Important;
+    }
+
+    [DllImport("gdi32.dll",ExactSpelling=true)]
+    private static extern int StretchDIBits(nint dc,int x,int y,int width,int height,
+        int sx,int sy,int sw,int sh,nint bits,in Header info,uint usage,uint op);
+
+    internal bool Present(Graphics g,bool dib=true)
+    {
+        int w=surface.Width,h=surface.Height;
+        if(dib)
+        {
+            var info=new Header{Size=40,Width=w,Height=-h,Planes=1,Bits=32};
+            nint dc=g.GetHdc();
+            int rows;
+            try
+            {
+                rows=StretchDIBits(dc,0,0,w,h,0,0,w,h,
+                    Marshal.UnsafeAddrOfPinnedArrayElement(pixels,0),in info,0,0x00CC0020);
+            }
+            finally{g.ReleaseHdc(dc);GC.KeepAlive(pixels);}
+            if(rows>0){CopyEnd=System.Diagnostics.Stopwatch.GetTimestamp();return true;}
+        }
+        CopyImage(g);
+        return false;
+    }
+
     private void ClearFonts()
     {
         foreach (var font in fonts.Values) font.Dispose();
@@ -138,6 +225,7 @@ internal sealed class Canvas : IDisposable
     public void Dispose()
     {
         ClearFonts();
+        inkSurface?.Dispose();
         layer?.Dispose();
         pen.Dispose();
         brush.Dispose();

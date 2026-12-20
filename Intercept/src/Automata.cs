@@ -124,10 +124,18 @@ internal static partial class WorldArt
             var pivot=cage+side*(actor.Suit==0?10:actor.Suit==2?17:13)+Z*2;
             var hinge=pivot+side*3-Z*12-f*3;
             var tip=actor.Working?foot+f*17+side*4+Z*20:cage+side*10+f*14-Z*(s>0?2:6);
+            if(actor.CareGoal!=null)
+            {
+                hinge+=f*8;
+                tip=DeviceAnchor(actor,foot,f)+side*4;
+            }
             if(actor.Suit==3)
             {
                 hinge+=side*2+f*(2-swing*4);
                 tip+=side*5+f*(2-swing*6)-Z*(3+swing*3);
+                double beat=actor.EdgeMotion*(s<0&&actor.EdgeKit!=0?.2:1);
+                hinge+=f*(6*beat)-side*(2*beat);
+                tip+=f*((actor.EdgeKit==1?14:10)*beat)-side*((actor.EdgeKit==2?16:6)*beat)+Z*(beat*6);
             }
             m.Round(pivot-side*3,pivot+side*4,Z,5.6*tier,5.6*tier,black);
             m.Round(pivot+side*4,pivot+side*5,Z,4.5*tier,4.5*tier,paint);
@@ -137,17 +145,7 @@ internal static partial class WorldArt
             if(fine)m.Round(pivot+side*5,pivot+side*5.5,Z,2.2,2.2,light);
             if(actor.Suit==3)
             {
-                if(actor.EdgeKit>0)
-                {
-                    if(s<0){m.Part(tip,tip+f*5,r,3,3,paint,.56);continue;}
-                    var reach=actor.EdgeKit==1?f*32+Z*14:f*17+Z*11;
-                    m.Round(tip,tip+reach,r,1.9,1.9,metal);
-                    m.Part(tip+reach*.67,tip+reach*1.14,r,2.4,actor.EdgeKit==1?3:7,light,actor.EdgeKit==1?.04:.67);
-                    continue;
-                }
-                m.Part(tip,tip+f*10+Z*2,r,3,3,black,.7);
-                m.Part(tip+f*9,tip+f*25+Z*10-side*4,r,1.8,3,light,.04);
-                m.Part(tip+f*9-Z*2,tip+f*23+Z*6-side*4,r,1.95,3,metal,.08);
+                EdgeMount(m,actor.EdgeKit,s,tip,f,r,light,fine);
                 continue;
             }
             if(actor.Working||s<0)

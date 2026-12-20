@@ -32,7 +32,11 @@ public sealed class Player
     }
 #endif
     public void StopMotion(){velocity=new();Speed=0;wasJump=false;}
-    public void Move(Scene scene,double forward,double strafe,bool walk,double dt,double maxSpeed=250,bool jump=false,bool duck=false)
+    public void Move(Scene scene,double forward,double strafe,bool walk,double dt,double maxSpeed=250,bool jump=false,bool duck=false
+#if INTERCEPT
+        ,Combat? traffic=null
+#endif
+    )
     {
         dt=Compat.Clamp(dt,0,.08);if(dt<=0)return;
         if(duck&&!Crouched)
@@ -70,8 +74,14 @@ public sealed class Player
                 var old=Eye;
                 bool Try(V d,out V next)
                 {
-                    if(Grounded&&scene.TryWalk(Eye,d,out next,20,Crouched))return true;
-                    next=Eye+d;return scene.CanOccupy(next,duck:Crouched);
+                    if(!Grounded||!scene.TryWalk(Eye,d,out next,20,Crouched))
+                    {
+                        next=Eye+d;if(!scene.CanOccupy(next,duck:Crouched))return false;
+                    }
+#if INTERCEPT
+                    if(traffic!=null&&traffic.FootBlocked(Eye,next,Crouched))return false;
+#endif
+                    return true;
                 }
                 if(Try(delta,out var next))Eye=next;
                 else

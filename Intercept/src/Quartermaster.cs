@@ -50,15 +50,17 @@ public sealed partial class Combat
     {
         autoEconomy=!autoEconomy;
         JournalEvent(autoEconomy?"Штаб · Авторежим":"Штаб · Ручной режим");
+        bool removed=!autoEconomy&&home.Order>0;
         if(!autoEconomy)
         {
             home.HQ.FieldWork=null;
             ClearOrder();
+            if(removed)Show("Ручной режим. Очередь завода снята","Manual mode. Factory queue cancelled");
             if(autoPlant&&Side<0){builder=-1;buildSite=null;building=0;autoPlant=false;}
         }
         planAt=Time;
         Cue(Sound.Order);
-        Show(autoEconomy?"Штаб распределяет ресурсы":"Ресурсы под вашим управлением",autoEconomy?"Automatic spending enabled":"You control spending");
+        if(!removed)Show(autoEconomy?"Штаб распределяет ресурсы":"Ресурсы под вашим управлением",autoEconomy?"Automatic spending enabled":"You control spending");
     }
     internal static int HullCapacity(int type)=>type==4?275:type==2?245:135;
     internal static int MinimumTech(int type)=>type==4?2:type;
@@ -68,25 +70,27 @@ public sealed partial class Combat
         if(awaitingSeat?.Unit==wanted){CancelSeat();return;}
         if(home.Unit!=wanted&&Chassis(home,wanted)!=null)
         {
-            if(SelectChassis(wanted)){Show(home.Driver!=null?"Выбран пилот #"+home.Driver.Id+"    R  Освободить":"Машина выбрана. Подойдите и нажмите F",
+            if(SelectChassis(wanted)){if(Equipped(home))Show("Автопилот   /   R   На завод","Autopilot   /   R   Recall");else Show(home.Driver!=null?"Выбран пилот #"+home.Driver.Id+"    R  Освободить":"Машина выбрана. Подойдите и нажмите F",
                 home.Driver!=null?"Selected pilot #"+home.Driver.Id+"    R  Release":"Selected. Approach and press F");}
             else Show("Сначала остановитесь и освободите место","Land and dismount first");
             return;
         }
         if(home.Unit==wanted)
         {
-            Show("Уже на поле. R   Назначить или снять пилота","In service. R   Assign or release pilot");return;
+            if(Equipped(home))Show("Автопилот   /   R   На завод","Autopilot   /   R   Recall");else Show("Уже на поле. R   Назначить или снять пилота","In service. R   Assign or release pilot");return;
         }
         if(home.HQ.Queue.RemoveAll(ticket=>ticket.Unit==wanted)>0)
         {
             planAt=Time;Show("Заказ снят","Order cancelled");
             JournalEvent("Завод · Снят заказ · "+ChassisName(wanted,Side<0,Language));return;
         }
-        if(nextSeat==Delivery.Player&&SeatPending)
+        if(RecipientChoice==Delivery.Player&&SeatPending)
         {Show("Уже есть заказ с посадкой. Отмените его или смените получателя","Another seat is booked. Cancel it or choose a different delivery mode");return;}
+        if(RecipientChoice==Delivery.Player&&Infiltrator)
+        {Show("Смените «Призму» для пилотирования","Change out of Prism to pilot");return;}
         // Direct purchases stay explicit. A standing HQ queue has FIFO priority.
         if(!autoEconomy||airdrop||home.Order==0&&home.Research>=MinimumTech(wanted)&&home.Generator>0&&
-            home.Power>=Energy[key]&&TeamCredits>=Prices[key]&&CanExchange)
+            AffordableChassis(key)&&CanExchange)
         {
             Invest(key,true);return;
         }
@@ -95,7 +99,12 @@ public sealed partial class Combat
             Show("Автозаказ ограничен. Y открывает бюджет","Queue restricted. Open the budget with Y");
             return;
         }
-        QueueVehicle(wanted);
+        QueueVehicle(wanted,RecipientChoice);
+    }
+    private bool AffordableChassis(int key)
+    {
+        var held=MaterialsHeld();
+        return home.Power-held.Energy>=Energy[key]&&TeamCredits-held.Cash>=Prices[key];
     }
     private bool RestrictedOrder(int goal)
     {
@@ -121,7 +130,7 @@ public sealed partial class Combat
             {
                 for(int i=6;i<6+MinimumTech(goal);i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             }
-            else foreach(int i in Development)if(!Tech.Has(b.Mask,i)){topic=i;break;}
+            else foreach(int i in Development)if(!(i==Tech.Autopilot&&east)&&!Tech.Has(b.Mask,i)){topic=i;break;}
             if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
             if(b.Generator==0&&Allowed(Purchase.Grid)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Grid))
             {

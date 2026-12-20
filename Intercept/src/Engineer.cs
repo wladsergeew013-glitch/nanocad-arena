@@ -25,6 +25,8 @@ public sealed partial class Combat
     private string JobName(Bot bot)
     {
         string L(string a,string b)=>Language.Pick(a,b);
+        if(bot.Alive&&!bot.Enemy&&bot.Helping>=0)
+            return (bot.IsCt?L("Мех. ","Mech. "):L("Мед. ","Med. "))+(bot.Helping==0?L("к вам","to you"):"#"+bot.Helping);
         if(Scout(bot))return L("Призма","Prism");
         if(bot.Pilot)return L("Пилот","Pilot");
         if(bot.Alive&&!bot.Enemy&&bot.Id==builder)return L("Инж. завод","Eng. factory");
@@ -104,7 +106,7 @@ public sealed partial class Combat
         if(work.Kind==Purchase.Tower)
             return (b.Tower>0||work.Directed)&&Time>=b.Rebuild&&b.TowerTier<1+Math.Min(2,Tech.Level(b.Mask,0));
         if(work.Kind==Purchase.Grid)
-            return Time>=damagedUntil[8+n]&&(grid[n].Tier==0?b.Generator<3&&Intel(grid[n].Point,bot.IsCt):
+            return Time>=damagedUntil[Sector.GridStart+n]&&(grid[n].Tier==0?b.Generator<3&&Intel(grid[n].Point,bot.IsCt):
                 grid[n].Owner==side&&grid[n].Tier<3&&grid[n].Tier<b.Research);
         if(sectors[n].Owner!=side||sectors[n].Contested)return false;
         return work.Kind switch
@@ -112,7 +114,7 @@ public sealed partial class Combat
             Purchase.Flag=>sectors[n].Hull==0&&sectors[n].Rebuild<=Time,
             Purchase.Bunker=>endurance[n]==0&&damagedUntil[n]<=Time,
             Purchase.Upgrade=>endurance[n]>0&&(improved&(1<<n))==0&&scene.Shelters.Any(w=>w.Slot==n&&w.Side==side),
-            Purchase.Cover=>endurance[n+4]==0&&damagedUntil[n+4]<=Time,
+            Purchase.Cover=>endurance[n+Sector.Count]==0&&damagedUntil[n+Sector.Count]<=Time,
             _=>false
         };
     }
@@ -137,7 +139,7 @@ public sealed partial class Combat
         for(int i=0;i<grid.Length;i++)
         {
             var node=grid[i];double d=Across(worker.Eye,node.Point);
-            if(d>=distance||node.Owner!=0||Time<damagedUntil[8+i]||!Intel(node.Point,east))continue;
+            if(d>=distance||node.Owner!=0||Time<damagedUntil[Sector.GridStart+i]||!Intel(node.Point,east))continue;
             if(NewSite(worker,Purchase.Grid,i,false) is not {} site)continue;
             best=site;distance=d;
         }

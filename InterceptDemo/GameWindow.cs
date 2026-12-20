@@ -10,16 +10,34 @@ internal sealed partial class GameWindow : Form
     private Combat game;
     private readonly CameraSmoother camera = new();
     private readonly Canvas canvas = new();
+    private readonly Action<Graphics> decorate;
+    private bool singleBuffer;
     private readonly GameAudio audio=new();
     private readonly KeyActions actions = new();
     private readonly HashSet<Keys> down = new();
     private readonly Stopwatch clock = Stopwatch.StartNew();
     private readonly bool verifying;
     private Frame? frame;
+    private ModelGallery? gallery;
+    private Point? orbitFrom;
+    private readonly System.Windows.Forms.Timer galleryTimer=new(){Interval=33};
+    private void GalleryKey(int key)
+    {
+        if(gallery==null)
+        {
+            gallery=new(plan.TeamSettings.Language,scene);galleryTimer.Start();
+        }
+        else if(!gallery.Press(key))
+        {
+            galleryTimer.Stop();gallery=null;orbitFrom=null;
+        }
+        Invalidate();
+    }
+    private readonly DisplayProjection projection=new();
     private double last, fpsStart, escapeAt;
     private int frames;
     private string fps = "— FPS";
-    private bool autoPaused, playing, fire, fireTap, aimTap, jumpTap, showFps=true, full, fineTimer;
+    private bool autoPaused, playing, fire, fireTap, aimTap, rightHeld, middleHeld, middleTap, jumpTap, showFps=true, full, fineTimer;
     private Rectangle windowBounds, oldClip;
     private FormWindowState windowState;
     private Point center, oldCursor;
@@ -27,6 +45,7 @@ internal sealed partial class GameWindow : Form
     public GameWindow(bool verify)
     {
         verifying = verify;
+        decorate=Decorate;
         shotNotice.Tick+=(_,_)=>{shotNotice.Stop();shotMessage=null;Invalidate();};
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
@@ -41,6 +60,7 @@ internal sealed partial class GameWindow : Form
         int unit = verify ? 80 : Math.Min(90, Math.Min((area.Width - 48) / 16, (area.Height - 96) / 9));
         ClientSize = new Size(16 * unit, 9 * unit);
         DoubleBuffered = true;
+        SetStyle(ControlStyles.AllPaintingInWmPaint,true);
         ResizeRedraw = true;
         canvas.Resize(ClientSize);
         Render();
@@ -48,6 +68,7 @@ internal sealed partial class GameWindow : Form
         if (!verify)
         {
             if(Updates.OpenAtStartup)updates.Toggle();
+            galleryTimer.Tick+=(_,_)=>{if(gallery?.Due==true&&ContainsFocus)Invalidate();};
             updateTimer.Tick+=(_,_)=>RefreshUpdates();
             updateTimer.Start();
             Application.Idle+=OnIdle;
@@ -60,25 +81,55 @@ internal sealed partial class GameWindow : Form
         Invalidate();
     }
 
+    private void SelectBuffer()
+    {
+        bool direct=playing&&canvas.CanCompose&&(!timing||!referenceWindow);
+        if(singleBuffer==direct)return;
+        singleBuffer=direct;
+        SetStyle(ControlStyles.OptimizedDoubleBuffer,!direct);
+        SetStyle(ControlStyles.Opaque,direct);
+    }
+
     protected override void OnPaint(PaintEventArgs e)
     {
+        if(singleBuffer&&frame!=null&&volumeEdit==null&&canvas.CanCompose)
+        {
+            if(timing)painted++;
+            canvas.Compose(frame,scene.DetailedLinework,showFps?fps:null,decorate);
+            if(flyerTiming!=null)copyStart=Stopwatch.GetTimestamp();
+            bool native=canvas.Present(e.Graphics,!testImageCopy&&(!verifying||timing));
+            if(timing&&native)nativeCopies++;
+            return;
+        }
         DrawScene(e);PaintUpdate(e.Graphics);PaintShotMessage(e.Graphics);
+    }
+    private void Decorate(Graphics g)
+    {
+        RadioOverlay(g);
+        PaintUpdate(g);
+        PaintShotMessage(g);
     }
     private void DrawScene(PaintEventArgs e)
     {
         if(timing)painted++;
         if(volumeEdit!=null){if(briefing)DrawBriefing(e.Graphics);else DrawPause(e.Graphics);DrawVolume(e.Graphics);return;}
+        if(gallery!=null){canvas.Paint(e.Graphics,gallery.Draw(),false,null);return;}
         if(briefing&&!playing){DrawBriefing(e.Graphics);return;}
         if(!playing&&!timing){DrawPause(e.Graphics);return;}
         if (frame != null) canvas.Paint(e.Graphics, frame, scene.DetailedLinework, showFps && playing ? fps : null);
+        RadioOverlay(e.Graphics);
+    }
+    private void RadioOverlay(Graphics g)
+    {
         if(playing&&showRadio&&adviser.Current is {} note)
-            DrawTransmission(e.Graphics,note,adviser.East,radioTime,radio.Level,mapRadio);
+            DrawTransmission(g,note,adviser.East,radioTime,radio.Level,mapRadio);
     }
 
     protected override void OnResize(EventArgs e)
     {
         base.OnResize(e);
         canvas?.Resize(ClientSize);
+        if(canvas!=null)SelectBuffer();
         if (!playing) return;
         if (WindowState == FormWindowState.Minimized) SetPlaying(false,automatic:true);
         else Recenter();
@@ -117,12 +168,13 @@ internal sealed partial class GameWindow : Form
     {
         if (playing == active) return;
         playing = active;pauseTab=0;pauseHover=-1;
+        SelectBuffer();
         autoPaused = !active&&automatic;
         if(active)briefing=false;
         else radio.Silence();
         actions.Clear();
         down.Clear();
-        fire = fireTap = aimTap = jumpTap = false;
+        fire = fireTap = aimTap = rightHeld = middleHeld = middleTap = jumpTap = false;
         player.StopMotion();
         camera.Reset();
         if (active)
@@ -197,6 +249,12 @@ internal sealed partial class GameWindow : Form
             else updates.Key((int)e.KeyCode);
             Invalidate();return;
         }
+        if((gallery!=null||briefing&&e.KeyCode==Keys.G)&&e.KeyCode is not(Keys.F11 or Keys.PrintScreen or Keys.F12))
+        {
+            if(down.Add(e.KeyCode)||e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
+                GalleryKey((int)e.KeyCode);
+            return;
+        }
         if(e.KeyCode==Keys.F9)
         {
             if(down.Contains(Keys.F9))return;
@@ -216,7 +274,7 @@ internal sealed partial class GameWindow : Form
                 return;
             case Keys.F8:
                 if(scene.Arena.Demolition)return;
-                if(!verifying){SetPlaying(false);game.SelectRoom();Render();down.Clear();}
+                if(!verifying)OpenRoom(false);
                 return;
             case Keys.F2: scene.DetailedLinework = !scene.DetailedLinework; Render(); return;
             case Keys.F3: showFps = !showFps; Invalidate(); return;
@@ -243,6 +301,16 @@ internal sealed partial class GameWindow : Form
         {
             var p=canvas.Local(e.Location);updates.Move(p.X,p.Y);Invalidate();return;
         }
+        if(gallery!=null)
+        {
+            var hover=canvas.Local(e.Location);gallery.Hover=new V(hover.X,hover.Y,0);
+            if(!orbitFrom.HasValue)Invalidate();
+            if(e.Button==MouseButtons.Left&&orbitFrom==null&&gallery.Hit(hover.X,hover.Y) is var seek&&seek>=0x3000)
+            {GalleryKey(seek);return;}
+            if(orbitFrom is {} start&&e.Button==MouseButtons.Left)
+            {gallery.Drag(e.X-start.X,e.Y-start.Y);orbitFrom=e.Location;Invalidate();}
+            return;
+        }
         if(volumeEdit!=null){MoveVolume(e.Location);return;}
         if(!briefing)
         {
@@ -256,6 +324,7 @@ internal sealed partial class GameWindow : Form
     protected override void OnMouseWheel(MouseEventArgs e)
     {
         if(updates.Open)return;
+        if(gallery!=null){GalleryKey(e.Delta>0?KeyActions.PreviousWeapon:KeyActions.NextWeapon);return;}
         if(volumeEdit!=null){WheelVolume(e.Location,Math.Sign(e.Delta));return;}
         if(playing)actions.Wheel(e.Delta);
         else if(briefing&&LobbyButton(e.Location,out _) is >=4 and <=10 and int id)Adjust(id,Math.Sign(e.Delta));
@@ -268,6 +337,13 @@ internal sealed partial class GameWindow : Form
             if(e.Button!=MouseButtons.Left)return;
             var p=canvas.Local(e.Location);
             if(updates.Open){updates.Click(p.X,p.Y);Invalidate();return;}
+            if(gallery!=null)
+            {
+                int k=gallery.Hit(p.X,p.Y);
+                if(k!=0)GalleryKey(k);else orbitFrom=e.Location;
+                return;
+            }
+            if(briefing&&volumeEdit==null&&p.X>=736&&p.X<=943&&p.Y>=814&&p.Y<878){GalleryKey('G');return;}
             if(volumeEdit==null&&updates.BadgeHit(p.X,p.Y,briefing)){updates.Toggle();Invalidate();return;}
             if(volumeEdit!=null){ClickVolume(e.Location);return;}
             if(briefing&&LobbyButton(e.Location,out _)==7&&canvas.Local(e.Location).X<1450){OpenVolume();return;}
@@ -276,10 +352,16 @@ internal sealed partial class GameWindow : Form
             return;
         }
         if (e.Button == MouseButtons.Left) fire = fireTap = true;
-        if (e.Button == MouseButtons.Right) aimTap = true;
+        if (e.Button == MouseButtons.Right) rightHeld = aimTap = true;
+        if (e.Button == MouseButtons.Middle) middleHeld = middleTap = true;
     }
 
-    protected override void OnMouseUp(MouseEventArgs e) { if (e.Button == MouseButtons.Left){fire=false;volumeDrag=-1;} }
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        if (e.Button == MouseButtons.Left){fire=false;volumeDrag=-1;orbitFrom=null;}
+        if (e.Button == MouseButtons.Right) rightHeld=false;
+        if (e.Button == MouseButtons.Middle) middleHeld=false;
+    }
 
     private void TickGame(double dt, int dx, int dy)
     {
@@ -289,15 +371,17 @@ internal sealed partial class GameWindow : Form
         var input = new GameInput(Axis(Keys.W, Keys.S), Axis(Keys.D, Keys.A), Held(Keys.ShiftKey),
             dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
             Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space),
+            RightHeld = rightHeld, Middle = middleHeld || middleTap,
             PointerScale = Math.Max(1600d/Math.Max(1,ClientSize.Width),900d/Math.Max(1,ClientSize.Height)) };
-        fireTap = jumpTap = aimTap = false;
-        if(driveTiming)input=FrameTrial.Controls(framesMs.Count-1);
+        fireTap = jumpTap = aimTap = middleTap = false;
+        if(driveTiming)input=flyerTiming!=null?FlyerTrial.Controls(framesMs.Count-1):FrameTrial.Controls(framesMs.Count-1);
         if(mapTiming)input=FrameTrial.MapControls(framesMs.Count-1,game.MapOpen);
         if (game.Advance(player, input, dt)) camera.Reset();
         if(timing&&game.Driving)drivenSteps++;
         if(mapTiming&&game.MapOpen){mapSteps++;if(game.MapScaleLevel>0)zoomSteps++;}
         var pose = camera.Follow(game.ViewPose(player), dt);
         var state=game.ViewState();
+        flyerTiming?.Presented(state);
         if(!verifying)updates.Match(state.MatchComplete);
         Listen(state);
         if(dropTiming)
@@ -312,7 +396,8 @@ internal sealed partial class GameWindow : Form
         }
         if(worksTiming!=null)pose=worksTiming.Observe(state);
         if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
-        frame = scene.Render(game.Time, pose, state);
+        if(flyerTiming!=null)projectStart=Stopwatch.GetTimestamp();
+        frame = projection.Draw(scene,game.Time,pose,state);
     }
 
     // Only draw when the window queue is empty. Yield between frames and stop
@@ -335,9 +420,12 @@ internal sealed partial class GameWindow : Form
             if (!timing && p != center) Cursor.Position = center;
             if(timing)framesMs.Add((now-last)*1000);
             game.Presented(now-last);
+            long start=flyerTiming==null?0:Stopwatch.GetTimestamp();
             TickGame(timing?FrameTrial.Step:Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
             last = now;
+            long paint=flyerTiming==null?0:Stopwatch.GetTimestamp();
             Refresh();
+            if(flyerTiming!=null)MeasureFlyer(start,paint,Stopwatch.GetTimestamp());
             if(timing&&framesMs.Count>=FrameTrial.Total){Close();return;}
             frames++;
             if (now - fpsStart >= .5)
@@ -356,7 +444,7 @@ internal sealed partial class GameWindow : Form
             Application.Idle -= OnIdle;
             SetPlaying(false);
             game.EndRecording();game.Disconnect();
-            updateTimer.Dispose();
+            galleryTimer.Dispose();updateTimer.Dispose();
             shotNotice.Dispose();radio.Dispose();portraits.Dispose();maps.Dispose();harbor.Dispose();audio.Dispose();
             canvas.Dispose();
         }

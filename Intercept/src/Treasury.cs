@@ -63,6 +63,7 @@ public sealed partial class Combat
     }
     private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0)
     {
+        team.HQ.GridAccount.Record(kind,energy);
         var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff){Worker=worker};
         var rows=team.Funds.Entries;
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);

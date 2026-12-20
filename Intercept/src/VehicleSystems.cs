@@ -24,7 +24,7 @@ public sealed partial class Combat
         var main=new Part(type,gear.Grade(0,type,home.Blueprints));
         gear.Spec=gear.Spec with{Main=main};
         home.GearSet=home.GearSet with{Main=main};
-        home.CustomModule=true;home.Lock=0;home.Seeker=null;
+        home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
         Cue(Sound.Order);
         Show("Модуль   /   "+Loadout(type,home.Unit,UiLanguage.Russian),"Module   /   "+Loadout(type,home.Unit,UiLanguage.English));
@@ -32,12 +32,11 @@ public sealed partial class Combat
     private static bool InFlight(Base b)=>b.Unit==3&&b.AirUntil==0&&b.Position.Z>76;
     private void ChooseModule(Base b,Base other)
     {
-        b.EvaluateModuleAt=Time+2;
         bool east=b.HQ==BaseFor(true).HQ;
         other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&Intel(flyer.Position,east)&&Across(flyer.Position,b.Position)<980
             ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
         bool detected=other.Unit!=0&&Intel(other.Position,east);
-        bool committed=b.Assignment==4;
+        bool committed=b.Assignment==Sector.Count;
         int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
             3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
         if(choice==b.Module)return;
@@ -55,7 +54,7 @@ public sealed partial class Combat
         }
         b.Module=choice;b.Lock=0;b.Seeker=null;
     }
-    private void SkyTick(Base b,Base opponent,double dt)
+    private void SkyTick(Base b,Base opponent,double dt,bool release=true)
     {
         if(Chassis(opponent,3) is not {} air||!InFlight(air))
         {b.LookUntil=0;b.Lock=0;b.Seeker=null;return;}
@@ -65,7 +64,7 @@ public sealed partial class Combat
         if(b.Seeker is {} spark)
         {
             V next=spark+(goal-spark).Unit*(dt*620);
-            if(scene.Trace(spark,next)<.999){b.Seeker=null;return;}
+            if(FireTrace(spark,next,b,opponent)<.999){b.Seeker=null;return;}
             if((goal-spark).Length<Math.Max(12,dt*620))
             {
                 b.Seeker=null;HitUnit(opponent,b.GearSet.Impact(b.Unit)*Balance.Factor(DamageType.Air,Plating.Flyer),false);
@@ -74,10 +73,10 @@ public sealed partial class Combat
             b.Seeker=next;TraceLight(spark,next,0x9CFAFF);
             return;
         }
-        if((p-goal).Length>980||scene.Trace(p,goal)<.999){b.LookUntil=0;b.Lock=0;return;}
+        if((p-goal).Length>980||FireTrace(p,goal,b,opponent)<.999){b.LookUntil=0;b.Lock=0;return;}
         if(!Aligned(b,goal)||Time<b.NextAttack){b.Lock=0;return;}
         b.Lock=Math.Min(1,b.Lock+dt/1.1);
-        if(b.Lock>=1)
+        if(b.Lock>=1&&release)
         {
             b.Lock=0;b.Seeker=Emit(b,Allied(b)?Side<0:Side>0);b.NextAttack=Time+1.6;
             if(Allied(b))Cue(Sound.Arc);
@@ -88,12 +87,29 @@ internal static partial class WorldArt
 {
     private static void FitVisual(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near,double flash,int hand)
     {
+        int band=east?0x42F5C4:0xF47E38;
+        int sample=GalleryMesh.Sample(unit,east,type);
+        if(sample>=0)m.Turret(center,rig,type,sample,flash,hand);
+        else StandardHead(m,type,unit,east,center,rig,near);
+        if(flash>0)
+        {
+            V tip=center+rig.Tip(type,hand);
+            double j=rig.Width*(.55+.45*flash);
+            m.Round(tip,tip+rig.Along*(22*j),rig.Side,10*j,10*j,type==2?0xD9B6FF:band,.06);
+            m.Part(tip-rig.Up*(3*j),tip+rig.Along*(15*j),rig.Side,4*j,14*j,0xFFF6CA,.06);
+        }
+    }
+    private static void StandardHead(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near)
+    {
         const int carbon=0x101A2C,joint=0x344962,alloy=0x9AB1C4;
         int plate=east?0x2F858B:0x637E9B,top=east?0x78CCC0:0xCBD9DA;
         int band=east?0x42F5C4:0xF47E38;
         double s=rig.Width;
         var y=rig.Side;
-        V P(double a,double b=0,double h=0)=>center+rig.Local(a,b,h);
+        bool head=true;
+        V flat=y.Cross(Z);
+        V P(double a,double b=0,double h=0)=>center+(head?
+            rig.Pivot+(flat*a+y*b+Z*h)*s:rig.Local(a,b,h));
         void Tile(double a,double end,double offset,double z,double w,double h,int color,double taper=1)=>
             m.Part(P(a,offset,z),P(end,offset,z),y,w*s,h*s,color,taper);
         void Drum(double a,double end,double offset,double z,double r,int color,double taper=1)=>
@@ -128,6 +144,7 @@ internal static partial class WorldArt
                 Tile(-17,-15,21*k,1,1,6.5,carbon);
             }
         }
+        head=false;
         switch(type)
         {
             case 0:
@@ -136,7 +153,8 @@ internal static partial class WorldArt
                     Tile(5,27,k*6,0,5,5,alloy,.78);
                     Drum(25,49,k*6,0,3.8,carbon,.81);
                     Tile(45,54,k*6,0,4.6,4.6,plate,.8);
-                    if(near){Tile(44,46,k*6,0,4.9,4.9,band);Drum(53.8,54.3,k*6,0,2.4,carbon);}
+                    Tile(44,46,k*6,0,4.9,4.9,band);
+                    if(near)Drum(53.8,54.3,k*6,0,2.4,carbon);
                 }
                 break;
             case 1:
@@ -162,8 +180,8 @@ internal static partial class WorldArt
                     {
                         Tile(39,66,10.3*k,0,.95,2.6,carbon,.75);
                         Tile(41,63,11.3*k,0,.4,.85,0xBD99FF);
-                        Tile(69,75,7*k,0,3.7,4.6,joint,.79);
                     }
+                    Tile(69,75,7*k,0,3.7,4.6,joint,.79);
                     if(near)for(int j=0;j<3;j++)Tile(20+j*6,23+j*6,9*k,0,5,8,0xA48CFF,.9);
                     Tile(65,69,7*k,0,3.9,5,0xD6BFFF);
                 }
@@ -189,13 +207,6 @@ internal static partial class WorldArt
                 Tile(-3,4,0,11,2,7,joint);
                 Tile(-3,1,0,18,14,4,plate,.91);
                 Tile(1,2,0,18,10,1.6,0x63EEFF);break;
-        }
-        if(flash>0)
-        {
-            V tip=center+rig.Tip(type,hand);
-            double j=s*(.55+.45*flash);
-            m.Round(tip,tip+rig.Along*(22*j),y,10*j,10*j,type==2?0xD9B6FF:band,.06);
-            m.Part(tip-rig.Up*(3*j),tip+rig.Along*(15*j),y,4*j,14*j,0xFFF6CA,.06);
         }
     }
 }

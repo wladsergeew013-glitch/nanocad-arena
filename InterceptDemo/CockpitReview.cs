@@ -8,6 +8,26 @@ internal sealed partial class GameWindow
         using var bitmap=new Bitmap(1280,720);
         using var painter=Graphics.FromImage(bitmap);
         using var report=new StreamWriter(Path.Combine(folder,"cabin-check.txt"),false){AutoFlush=true};
+        PreviewChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+        AutopilotChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+        SquadChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+        AidChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+        GroupChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var world=Scene.Load(map);
@@ -148,6 +168,33 @@ public sealed partial class Combat
             Test(g.sight.State==DriveTracking.Scan&&b.Seeker==null,"auto loses old contact");
         }
         if(type!=2)return;
+        if(!scene.Arena.Snow)
+        {
+            // Compare the actual front rim vertices to both firing sockets.
+            // A changed art asset must still match emission in every direction.
+            for(int sample=east?3:0;sample<(east?7:3);sample++)
+            {
+                int kind=GalleryMesh.Kind(sample);
+                for(int turn=0;turn<12;turn++)
+                {
+                    double yaw=turn*Math.PI/6, pitch=-.16+.085*turn;
+                    var mount=new Mount(2,east,kind,.31,yaw,pitch);
+                    var parts=new List<Patch>();
+                    var model=GalleryMesh.Model(sample);
+                    V flat=mount.Side.Cross(new(0,0,1));
+                    model.Mounted(parts,mount.Pivot+mount.Along*400,0,mount.Pivot,flat,mount.Side,new(0,0,1),
+                        mount.Along,mount.Up,mount.Width,kind,mount.Span,0,1);
+                    var rim=parts.SelectMany(q=>q.Points).Where(q=>(q-mount.Pivot).Dot(mount.Along)>mount.Span*mount.Width-.001).Distinct().ToArray();
+                    foreach(int h in new[]{-1,1})
+                    {
+                        var pts=rim.Where(q=>kind is 1 or 2||(q-mount.Pivot).Dot(mount.Side)*h>0).ToArray();
+                        var centroid=pts.Aggregate(default(V),(a,q)=>a+q)*(1.0/pts.Length);
+                        Test(pts.Length>=6&&(centroid-mount.Tip(kind,h)).Length<.01,
+                            GalleryMesh.Name(sample)+" muzzle "+turn+" / "+h);
+                    }
+                }
+            }
+        }
         if(!scene.Arena.Snow)
         {
             bool slope=false;

@@ -5,8 +5,85 @@ namespace CadDustLab;
 internal static class Freight
 {
     internal readonly record struct Layer(V[] Points,int Color,double Range);
+    // Global coordinates keep a continuous paint scheme across BSP splits.
+    // These are static material layers, prepared once when the level loads.
+    private static Layer[] Landmark(V[] points,V normal,string mat)
+    {
+        if(points.Length!=4||Math.Abs(normal.Z)>.1)return Array.Empty<Layer>();
+        var u=new V(-normal.Y,normal.X,0);
+        double lo=points.Min(p=>p.Dot(u)),hi=points.Max(p=>p.Dot(u));
+        double bottom=points.Min(p=>p.Z),top=points.Max(p=>p.Z);
+        var origin=normal*points[0].Dot(normal);
+        var art=new List<Layer>();
+        V Point(double x,double y)=>origin+u*x+new V(0,0,y);
+        void Paint(double x,double y,double w,double h,int c,int range=1560)
+        {
+            double l=Math.Max(lo,x),r=Math.Min(hi,x+w),b=Math.Max(bottom,y),t=Math.Min(top,y+h);
+            if(r-l<.2||t-b<.2)return;
+            art.Add(new(new[]{Point(l,b),Point(r,b),Point(r,t),Point(l,t)},c,range));
+        }
+        void Band(double z,double h,int color)=>Paint(lo,z,hi-lo,h,color,3200);
+        const int navy=0x152636,glass=0x38687B,amber=0xFFC26B,ivory=0xEDE6D1;
+        switch(mat)
+        {
+            case "tram":
+                Band(242,7,navy);Band(263,6,ivory);Band(274,50,0xF8DEC0);
+                Band(324,8,0x953728);
+                for(double x=Math.Floor(lo/48)*48;x<hi;x+=48)
+                {
+                    Paint(x,277,43,43,navy,2900);Paint(x+3,280,37,34,glass,2400);
+                    Paint(x+3,301,37,13,0x6C99AB);Paint(x+4,312,35,3,amber);
+                    Paint(x+28,280,2,34,navy);Paint(x+3,282,37,4,0x244458);
+                }
+                break;
+            case "pier":
+                Band(0,20,navy);Band(20,6,0x8095A6);Band(83,27,0xB44A37);
+                Band(89,4,ivory);Band(123,6,0x395260);
+                Paint(lo,23,6,114,0x3D5A71);Paint(hi-8,23,7,114,0x7490A4);
+                break;
+            case "viaduct":
+                Band(190,6,navy);Band(210,5,0x91ACBD);Band(218,4,0xE5F6F7);
+                for(double x=Math.Floor(lo/65)*65;x<hi;x+=65)
+                {
+                    Paint(x,193,6,27,0x556F81);Paint(x+9,202,18,4,amber,1900);
+                }
+                break;
+            case "keel":
+                Band(0,29,0xA23D30);Band(29,4,0xE77445);
+                Band(92,7,ivory);Band(108,6,navy);
+                for(double x=Math.Floor(lo/62)*62;x<hi;x+=62)
+                {
+                    Paint(x,35,2,56,0x1B3546);Paint(x+14,63,34,19,navy);
+                    Paint(x+16,69,30,11,glass);Paint(x+17,77,29,3,0x89C4C9);
+                    Paint(x+36,63,3,19,navy);
+                }
+                break;
+            case "bridge":
+                if(top-bottom<10)break;
+                double z=bottom>=300?309:bottom>=190?199:139;
+                Band(z-5,34,navy);Band(z+31,5,0xE5703B);
+                for(double x=Math.Floor(lo/39)*39;x<hi;x+=39)
+                {
+                    Paint(x,z,34,24,glass,2100);Paint(x+1,z+14,33,10,0x75A6B4);
+                    Paint(x,z+22,34,2,ivory);
+                }
+                break;
+            case "gantry":
+                Band(267,5,navy);Band(295,7,0xA45125);Band(55,14,navy);Band(75,7,ivory);
+                for(double x=Math.Floor(lo/35)*35;x<hi;x+=35)
+                {
+                    Paint(x,273,5,20,0xBD6521);Paint(x+6,274,18,3,0xFFF1B2);
+                    if(top<268)Paint(x,90,4,176,0xB56321);
+                }
+                break;
+        }
+        return art.ToArray();
+    }
+
     internal static Layer[] Bake(V[] points,V normal,string material,bool demolition,int id)
     {
+        if(material is "pier" or "tram" or "viaduct" or "bridge" or "keel" or "gantry")
+            return Landmark(points,normal,material);
         if(points.Length!=4||normal.Z<-.1||
             material is not ("crate" or "cargo" or "slate" or "frost" or "hangar" or "signal" or "tower"))
             return Array.Empty<Layer>();

@@ -18,10 +18,10 @@ public sealed class ArenaDefinition
     internal ArenaSide East => new(Demolition?2820:1408, -Math.PI*.5);
     internal WallSign[] Signs { get; } =
     {
-        new(new(837, 549, 129), new(0, -1, 0), new(1, 0, 0), "17", 0xFFE9B1),
-        new(new(891, 795, 129), new(0, 1, 0), new(-1, 0, 0), "17", 0xFFE9B1),
-        new(new(775, 705, 128), new(-1, 0, 0), new(0, -1, 0), "17", 0xFFE9B1),
-        new(new(953, 639, 128), new(1, 0, 0), new(0, 1, 0), "17", 0xFFE9B1)
+        new(new(1685, 1270, 40), new(0, -1, 0), new(1, 0, 0), "17", 0xFFE9B1),
+        new(new(1738, 1450, 40), new(0, 1, 0), new(-1, 0, 0), "17", 0xFFE9B1),
+        new(new(1294, 1387, 42), new(-1, 0, 0), new(0, -1, 0), "17", 0xFFE9B1),
+        new(new(2040, 1334, 42), new(1, 0, 0), new(0, 1, 0), "17", 0xFFE9B1)
     };
 
     private ArenaDefinition(bool demolition=false,bool glacier=false)

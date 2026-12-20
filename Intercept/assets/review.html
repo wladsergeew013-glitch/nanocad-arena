@@ -12,6 +12,26 @@ aside{display:flex;flex-direction:column;min-height:0;min-width:0;contain:size}a
 canvas{width:100%;display:block}#map{width:auto;max-width:100%;max-height:max(350px,calc(100vh - 357px));margin:10px auto;aspect-ratio:1350/850}article{display:flex;flex-direction:column;justify-content:space-between;min-height:455px}button,select{background:#243e55;border:1px solid #42627c;border-radius:5px;padding:8px 12px;color:#f5fbff;font:600 14px 'Segoe UI';cursor:pointer}
 button:hover,select:hover{border-color:var(--mint)}#play{background:var(--mint);color:#071420;min-width:104px}#scrub{flex:1;min-width:130px;accent-color:var(--mint)}#seek{cursor:pointer;margin-bottom:8px}
 #feed{flex:1 1 0;height:0;min-height:158px;overflow:auto;scrollbar-color:#46647c #112434}#feed button{display:block;width:100%;background:#102131;text-align:left;border:0;border-bottom:1px solid #2b4358;font-weight:400;border-radius:0;font-size:13px}
+#feed .acid{box-shadow:inset 3px 0 #b5ed54}#feed .acid[data-kind="Shield"]{box-shadow:inset 3px 0 #54ceff}
+#feed .torch{box-shadow:inset 3px 0 #ff9250}
+#joinBar{background:#242934;border-left:3px solid #ffc878;padding:8px 10px;font-size:13px;border-radius:4px}
+#joinBar:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#joinSlice{flex:1;min-width:132px}#joinTitle{color:var(--gold,#ffd46d)}
+#joinNext{font-size:13px;padding:5px 10px;background:#423225;border-color:#805940;color:#ffddac}
+.score small{display:block;color:#aac0d5;font-size:12px;line-height:1.55}
+#aidBar{padding:9px 10px;background:#102732;border-left:3px solid #61eaca;border-radius:4px;font-size:13px;line-height:1.55}
+#aidBar:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#aidTitle{color:#86efda}#aidSlice{flex:1;min-width:132px}
+#aidNext{background:#21444a;border-color:#457874;color:#a6f7e9;padding:5px 10px;font-size:13px}
+#aidNext:hover{background:#2b6061}
+#heatBar{padding:9px 10px;background:#1f242d;border-left:3px solid #ff9250;border-radius:4px;line-height:1.55;font-size:13px}
+#heatBar:not([hidden]){display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+#heatBar b{color:#ffb579}#heatSlice{flex:1;min-width:125px}
+#heatPeak{padding:5px 10px;color:#ffdbaf;background:#47352d;border-color:#805440;font-size:13px}
+#heatPeak:hover{background:#634534}
+#moss{padding:9px 10px;background:#102331;border-left:3px solid #bae969;line-height:1.55;border-radius:4px}
+#moss:not([hidden]){display:flex;align-items:center;gap:8px}#moss b{font-size:13px;color:#cefa80;white-space:nowrap}#moss span{flex:1;font-size:13px}
+#moss button{background:#1b3d4c;color:#eef6fa;border:1px solid #3a647a;padding:4px 10px}#moss button:hover{background:#356779}
 #feed button:hover{background:#22425b}#feed button.sel{background:#25495d}time{color:var(--mint);font:13px Consolas;margin-right:8px}
 #person{line-height:1.65;min-height:117px;margin:10px 0;border-bottom:1px solid #34516a}#person b{font-size:18px}#subject{width:100%}#state{margin-left:auto;color:#f7d58e}.footer{margin-top:10px}.score{flex:1;min-width:160px;padding:0 6px}
 .score b{display:block;font-size:18px}.score+div.score{text-align:right}#west{color:var(--amber)}#east{color:var(--mint)}#pick{margin-left:auto}
@@ -27,12 +47,26 @@ body.vehicle #map{max-height:max(304px,calc(100vh - 546px))}
 body.vehicle #subject:disabled{opacity:.88;cursor:default}
 body.vehicle #fleetBar{gap:7px}
 body.vehicle #fleetTotal{line-height:1.55}
+#perf{background:#102131;border:1px solid #264259;border-radius:9px;margin:9px 0;padding:13px 16px}
+#perf summary{cursor:pointer;color:var(--mint);font-weight:600}#perf summary span{color:#d5e6f4;font-weight:400;margin-left:12px}
+#perf .bar{margin:14px 0}#perf #savePerf{margin-left:auto}#perf small{display:block;line-height:1.55}
+#parts{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-bottom:12px}
+#parts button{padding:14px;text-align:left;background:#162f43;line-height:1.6;font-weight:400}
+#parts button:disabled{opacity:.58;cursor:default}
+#parts b{font-size:23px;display:block;margin:6px 0;color:var(--mint)}
+#parts .warn b{color:#ffad7b}#parts strong{color:#e2f1ff}
+#instant{color:#f9d697;padding:8px 0 4px;font-variant-numeric:tabular-nums}
+@media(max-width:850px){#parts{grid-template-columns:1fr}#perf #savePerf{margin-left:0}#perf summary span{display:block;margin:5px 0 0}}
 </style><body><main>
 <div class="tag">ПЕРЕХВАТ　 /　 РАЗБОР МАТЧА</div><header><h1 id="arena">Запись матча</h1>
 <div class="v"><small id="metric">FPS</small><b id="rate">—</b></div><div class="v"><small>Пик кадра</small><b id="peak">—</b></div>
-<div class="v"><small>Кадры &gt; 33 мс</small><b id="late">—</b></div></header>
+<div class="v"><small>Кадры &gt; 33,3 мс</small><b id="late">—</b></div></header>
 <div class="layout"><article>
 <div class="bar"><div id="west" class="score"></div><div id="east" class="score"></div></div>
+<div id="moss" hidden><b id="mossIndex">MOSS IX</b><span id="mossText"></span><button id="mossPrev" aria-label="Предыдущий контакт MOSS IX">‹</button><button id="mossNext" aria-label="Следующий контакт MOSS IX">›</button></div>
+<div id="joinBar" hidden><b id="joinTitle">Пополнения</b><span id="joinSlice"></span><button id="joinNext">К пополнению</button></div>
+<div id="aidBar" hidden><b id="aidTitle">Помощь</b><span id="aidSlice"></span><button id="aidNext">К спасению</button></div>
+<div id="heatBar" hidden><b id="heatTitle">AURORA</b><span id="heatSlice"></span><button id="heatPeak">К пику</button></div>
 <canvas id="map" width="1350" height="850"></canvas><div class="bar small"><span>● Пехота　▥ Техника　✈ Авиация　◇ Энергия　＋ Место гибели</span><span id="state"></span></div>
 </article><aside><h2>НАБЛЮДЕНИЕ</h2><select id="subject"></select><div id="person"></div><h2 id="logtitle">СОБЫТИЯ</h2><div id="feed"></div></aside></div>
 <section class="summary" aria-label="Разбор действий"><button id="trail" aria-pressed="true">Маршрут</button>
@@ -47,6 +81,15 @@ body.vehicle #fleetTotal{line-height:1.55}
 <button id="play">▶ Смотреть</button><button id="prev" title="Предыдущий кадр">‹</button><button id="next" title="Следующий кадр">›</button>
 <output id="clock"></output><input type="range" min="0" step="1" value="0" id="scrub" aria-label="Время матча"><select id="speed"><option value=".5">0,5×</option><option selected>1×</option><option>2</option><option>4</option><option>8</option><option>16</option></select>
 <button id="pick">Найти просадку</button></div></section>
+<details id="perf" hidden>
+<summary>Производительность <span id="headline"></span></summary>
+<div class="bar"><label for="viewMode">Показать</label><select id="viewMode"></select>
+<small>Выбери отрезок, чтобы перейти к самому долгому кадру.</small>
+<button id="savePerf">Скачать отчёт о FPS</button></div>
+<div id="parts"></div><div id="instant" aria-live="off"></div>
+<small id="context"></small>
+<small>p95 показывает время, за которое готовы 95% кадров. Свыше 33,3 мс кадр не укладывается в 30 FPS. Режим и объекты указаны на конец каждого замера. В отчёт входят сводка FPS, статистика помощи, счётчики AURORA и MOSS IX игрока. Координаты и события остаются в повторе.</small>
+</details>
 <div class="footer small" id="note">Выбери бойца на карте, чтобы увидеть его маршрут и цель. Пробел для паузы, стрелки для перемотки.</div>
 </main><script>
 const world=/*WORLD*/,frames=[],q=s=>document.getElementById(s),ink='#e8f3ff',dim='#8fa9bd',warm='#ff925e',cold='#52f1cf',gold='#ffd46d';
@@ -57,6 +100,171 @@ tone=n=>n>0?warm:n<0?cold:'#afbdd0',all=f=>[f.player,...f.bots],
 duration=t=>String(Math.floor(t/60)).padStart(2,'0')+':'+String(Math.floor(t%60)).padStart(2,'0'),
 teams=world.port?['Доминион','Коллектив']:['Атака','Защита'],models=[['','Багги','Танк','Летун','Бастион'],['','Блик','Сота','Свод','Монолит']];
 function event(i,text){log.push({i,text})}
+const contacts=[];
+function strength(f){
+ if(!f.sites?.length)return null;
+ const roster=[f.player,...f.bots];
+ return [1,-1].map(side=>{
+  const team=roster.filter(a=>a[1]===side);
+  let crew=0,foot=0,down=0;
+  for(const a of team){
+   if(a[9]===6)crew++;
+   else if(a[5]>0)foot++;
+   else if(f.care?.some(r=>r[0]===a[0]))down++;
+  }
+  return [team.length,foot,crew,down,team.length-foot-crew-down];
+ });
+}
+function squadSummary(first,last){
+ if(!first||!last||first.some((r,i)=>!r[0]||!last[i][0]))return null;
+ return last.map((r,i)=>[first[i][0],...r]);
+}
+const arrivals=[];
+let currentJoin=-1;
+function toJoin(n){
+ currentJoin=n%arrivals.length;
+ const r=arrivals[currentJoin];
+ if(fleet||losses)q('trail').click();
+ selected=r.id;q('subject').value=selected;
+ jump(r.i,-1,r.eventIndex);
+ q('joinNext').textContent='Следующий · '+(currentJoin+1)+' / '+arrivals.length;
+ q('joinSlice').textContent=r.name;
+}
+const emptyAid=()=>({down:0,final:0,saved:0,secondsMs:0,player:0});
+function addAid(tally,f){
+ for(const [id,side,helper,ms] of f.aidLog||[]){
+  if(![id,helper,ms].every(Number.isSafeInteger)||id<0||id>64||helper< -2||helper>64||![1,-1].includes(side)||ms<0||ms>60000)throw Error();
+  if(helper===-2)tally.final++;
+  else if(helper===-1)tally.down++;
+  else{tally.saved++;tally.secondsMs+=ms;if(id===0)tally.player++}
+ }
+}
+const aidTotal=emptyAid(),rescues=[];
+let aidIndex=-1;
+function aidInit(){
+ frames.forEach((f,i)=>{
+  addAid(aidTotal,f);
+  for(const [id,side,helper,ms] of f.aidLog||[])if(helper>=0)rescues.push({i,id,side,helper,ms});
+ });
+ if(!aidTotal.down&&!aidTotal.saved)return;
+ q('aidBar').hidden=false;
+ q('aidTitle').textContent='Спасено '+aidTotal.saved+' / '+aidTotal.down;
+ q('aidNext').hidden=!rescues.length;
+ q('aidNext').onclick=()=>{
+  aidIndex=(aidIndex+1)%rescues.length;
+  const r=rescues[aidIndex];
+  if(fleet||losses)q('trail').click();
+  selected=r.id;q('subject').value=selected;
+  jump(Math.max(0,r.i-2));
+  if(rescues.length>1)q('aidNext').textContent='Дальше · '+(aidIndex+1)+' / '+rescues.length;
+ };
+}
+function displayAid(f,each){
+ if(q('aidBar').hidden)return;
+ const r=rescues[aidIndex],name=id=>id?'#'+id:'Игрок';
+ q('aidSlice').textContent=r&&pos>=r.i-2&&pos<=r.i?
+  name(r.helper)+' → '+name(r.id)+' · '+(r.ms/1000).toFixed(1)+' с от падения':
+  'Сейчас ждут '+(f.care?.length||0)+' · только высадка за матч '+aidTotal.final+
+  (aidTotal.saved?' · до подъёма в среднем '+(aidTotal.secondsMs/aidTotal.saved/1000).toFixed(1)+' с':'');
+ if(fleet||losses)return;
+ for(const [id,helper,seconds,progress] of f.care||[]){
+  const fallen=each.find(a=>a[0]===id),medic=each.find(a=>a[0]===helper);
+  if(!fallen)continue;
+  const x=X(fallen[2]),y=Y(fallen[3]),tint=progress?'#66f8d3':medic?'#95dbff':'#ffce73';
+  c.save();
+  if(medic){
+   c.beginPath();c.moveTo(X(medic[2]),Y(medic[3]));c.lineTo(x,y);
+   c.strokeStyle=tint;c.setLineDash([6,4]);c.lineWidth=3;c.stroke();c.setLineDash([]);
+  }
+  circle(x,y,15,'#081622');text(x,y+7,fallen[1]>0?'+':'◇',tint,25);
+  c.fillStyle='#081622';c.fillRect(x+12,y-11,40,22);
+  text(x+30,y+6,(seconds/10).toFixed(1),tint,15);
+  if(progress){c.fillStyle=tint;c.fillRect(x-13,y+15,.65*progress,4)}
+  c.restore();
+ }
+}
+const newHeat=()=>({samples:0,hits:0,groups:0,peak:0,loss:0,shields:0});
+function addHeat(total,s){
+ for(const key of Object.keys(total)){
+  const value=s[key];
+  if(!Number.isSafeInteger(value)||value<0||value>1e9)throw Error();
+  total[key]=key==='peak'?Math.max(total[key],value):total[key]+value;
+ }
+ return total;
+}
+const heatTotal=newHeat();
+let heatBest=-1;
+function heatEvents(i,f,b){
+ const s=f.heat;if(!s)return;
+ addHeat(heatTotal,s);
+ const best=frames[heatBest]?.heat;
+ if(!best||s.peak>best.peak||s.peak===best.peak&&s.groups>best.groups)heatBest=i;
+ // One event for a continuous run of each outcome, even at high sample rates.
+ const type=o=>!o?'':o.groups?'группа':o.hits?'контакт':o.shields?'щит':'начало потока';
+ if(type(s)!==type(b?.heat)||s.peak>b?.heat?.peak||b?.round!==f.round)
+  log.push({i,torch:true,text:'AURORA · '+type(s)+(s.peak?' · целей '+s.peak:'')});
+}
+function displayHeat(f){
+ if(heatBest<0)return;
+ const s=f.heat;
+ q('heatSlice').textContent=s?'За отрезок · зарядов '+s.samples+' · целей за раз '+s.peak+' · урон '+s.loss+(s.shields?' · щит '+s.shields:''):
+  'За матч · зарядов '+heatTotal.samples+' · по группе '+heatTotal.groups+' · урон '+heatTotal.loss;
+ if(!s?.paths)return;
+ const [x,y,...ends]=s.paths;
+ c.save();
+ c.lineCap='round';
+ for(let i=0;i<ends.length;i+=2){
+  c.beginPath();c.moveTo(X(x),Y(y));c.lineTo(X(ends[i]),Y(ends[i+1]));
+  c.lineWidth=5;c.strokeStyle='#381c18b3';c.stroke();
+  c.lineWidth=2.5;c.strokeStyle=i===4?'#ffe169':'#ff884c';c.stroke();
+ }
+ for(const [a,b] of s.contacts){
+  c.beginPath();c.arc(X(a),Y(b),11,0,Math.PI*2);
+  c.lineWidth=6;c.strokeStyle='#391b19';c.stroke();
+  c.lineWidth=3;c.strokeStyle='#ffcd62';c.stroke();
+ }
+ c.restore();
+}
+function mossTotals(){
+ const out={hits:0,shield:0,stopped:0,range:0};
+ for(const f of frames)for(const m of f.moss||[])if(m.src===0){
+  out[m.kind==='Range'?'range':m.kind==='Shield'?'shield':m.hp>m.left?'hits':'stopped']++;
+ }
+ return out;
+}
+let pickedMoss=-1;
+function mossName(m){
+ const name={Surface:'Поверхность',Ally:'Союзник',Hull:'Техника',Base:'База',Shield:'Щит базы',Flag:'Башня',Station:'Станция',Facility:'Постройка',Post:'Капсула',Factory:'Мини-завод',Range:'Рассеялось'}[m.kind];
+ return m.kind==='Actor'?(m.target?'Боец #'+m.target:'Игрок'):m.kind==='Flag'?name+' '+'ABCDEFG'[m.target]:name;
+}
+function mossChange(m){
+ const fmt=n=>Math.ceil(n);
+ if(m.kind==='Shield')return 'Щит поглотил удар · урон 0';
+ if(!m.hp)return m.kind==='Range'?'Контакта нет':'Без урона';
+ const guard=m.guard!==m.rest?(m.kind==='Base'?' · Башня ':' · Защита ')+m.guard+' → '+m.rest:'';
+ return (m.kind==='Actor'?'HP ':'Прочность ')+fmt(m.hp)+' → '+fmt(m.left)+' (−'+fmt(m.hp-m.left)+')'+guard;
+}
+function focusMoss(j){
+ if(!contacts.length)return;
+ const e=contacts[(j+contacts.length)%contacts.length];
+ jump(e.i,e.k);
+}
+function displayMoss(f){
+ if(!contacts.length)return -1;
+ if(contacts[pickedMoss]?.i!==pos)pickedMoss=f.moss?.length?contacts.findIndex(e=>e.i===pos):-1;
+ const e=contacts[pickedMoss];
+ q('mossIndex').textContent='MOSS IX · '+(e?(pickedMoss+1)+' / ':'')+contacts.length;
+ if(!e){q('mossText').textContent='Стрелки покажут исход каждого выстрела';return -1}
+ const m=e.m,origin=m.src?'Боец #'+m.src:'Игрок';
+ q('mossText').textContent=origin+' → '+mossName(m)+'　'+mossChange(m)+'　·　'+m.ms+' мс';
+ if(m.kind!=='Range'){
+  const x=X(m.x),y=Y(m.y),color=m.kind==='Shield'?'#65d3ff':'#cfff65';
+  c.save();c.beginPath();c.arc(x,y,21,0,Math.PI*2);c.strokeStyle='#061825';c.lineWidth=7;c.stroke();
+  c.strokeStyle=color;c.lineWidth=3;c.stroke();circle(x,y,4,color);
+  text(x,y<48?y+42:y-30,'IX / '+m.id,color,17);c.restore();
+ }
+ return e.idx;
+}
 let losses=false,bins=[],totals=new Map(),dead=[0,0];
 const bounds=(v,r)=>v[2]>r.X+18&&v[2]<r.Right-18&&v[3]>r.Y+18&&v[3]<r.Top-18&&v[4]<134;
 // Time-weighted samples. Ignore preparation, vehicles, respawns and jumps across missing samples.
@@ -102,15 +310,15 @@ function fleetAnalysis(){
 function fleetDetails(){
  const u=slot(frames[pos],faction),last=slot(frames.at(-1),faction);
  const amount=n=>(last[n]/100).toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
- const label=u[5]<0?'Игрок':u[5]?'Пилот #'+u[5]:u[14]?'Идёт #'+u[14]:'Нет пилота';
+ const label=u[27]?'Автопилот':u[5]<0?'Игрок':u[5]?'Пилот #'+u[5]:u[14]?'Идёт #'+u[14]:'Нет пилота';
  const state=['','В пути','Уступает','Объезд','Нет пути','На завод','На месте'][u[13]];
  q('detail').textContent=teams[faction]+'    /    '+(!u[0]?models[faction][designs[faction]]+(u[26]?'   ·   Потеряна':'   ·   Ещё не выпущена'):models[faction][u[0]]+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
  q('fleetSide').textContent=teams[faction]+'  ⇄';q('fleetSide').style.color=faction?cold:warm;
- q('fleetTotal').textContent='За матч · '+models[faction][designs[faction]]+'     /     С пилотом '+duration(last[21]/100)+'   ·   Без пилота '+duration(last[15]/100)+
+ q('fleetTotal').textContent='За матч · '+models[faction][designs[faction]]+'     /     С пилотом '+duration(Math.max(0,last[21]-(last[28]||0))/100)+'   ·   Автопилот '+duration((last[28]||0)/100)+'   ·   Без управления '+duration(last[15]/100)+
     '   ·   В зоне точек '+duration(last[20]/100)+'   ·   Объездов '+last[18]+'   ·   Задержки '+amount(16)+'   ·   Из них встречных '+amount(17)+'   ·   У щита '+amount(19);
  ['crewJump','waitJump','gateJump'].forEach((id,n)=>{
    const s=stops[faction][n],btn=q(id);
-   btn.disabled=!s.seconds;btn.textContent=['Без пилота','Задержка','У щита'][n]+(s.seconds?'    ▶ '+s.seconds.toFixed(1)+' с':'    —');
+   btn.disabled=!s.seconds;btn.textContent=['Без управления','Задержка','У щита'][n]+(s.seconds?'    ▶ '+s.seconds.toFixed(1)+' с':'    —');
  });
 }
 function fleetTrace(){
@@ -123,7 +331,7 @@ function fleetTrace(){
    c.lineTo(X(prev[1]),Y(prev[2]));
  }
  c.stroke();c.lineWidth=3;
- if(u[5]>0){
+ if(u[5]>0||u[27]){
    const x=X(u[22]),y=Y(u[23]);
    c.beginPath();c.setLineDash([10,8]);c.moveTo(X(u[1]),Y(u[2]));c.lineTo(x,y);c.stroke();
    c.setLineDash([]);c.strokeRect(x-9,y-9,18,18);
@@ -190,10 +398,77 @@ function heat(){
   c.lineWidth=1;text(bin.x,bin.y+6,String(n),ink,17);
  }
 }
+const modes={all:'Весь матч',foot:'Пехота',drive:'Техника',map:'Карта',menu:'Меню',down:'Ожидание',bench:'Стенд'};
+const unitsAt=f=>garage(f,0).concat(garage(f,1)).filter(v=>v[0]>0).length;
+const rounded=n=>Math.round(n*10)/10;
+const fmt=n=>n==null?'—':String(n).replace('.',',');
+function measure(ids){
+ if(!ids.length)return null;
+ let count=0,time=0,late=0,peak=ids[0],ticks=[],bots=0,units=0,heap=0,fx=0,remnants=0,wrecks=0,trails=0,drops=0;
+ for(const i of ids){
+  const f=frames[i],p=f.perf;count+=f.frames;time+=p.ms;late+=f.late;
+  if(f.slow>frames[peak].slow)peak=i;
+  if(p.ticks)ticks.push(...p.ticks);
+  bots=Math.max(bots,f.bots.length);units=Math.max(units,unitsAt(f));heap=Math.max(heap,p.heap);
+  fx=Math.max(fx,p.effects);remnants=Math.max(remnants,p.remnants);wrecks=Math.max(wrecks,p.wrecks);
+  trails=Math.max(trails,p.trails);drops=Math.max(drops,f.items);
+ }
+ ticks.sort((a,b)=>a-b);
+ return {count,fps:rounded(1000*count/time),p95ms:ticks.length===count?ticks[Math.ceil(.95*count)-1]/10:null,
+  late,latePercent:rounded(100*late/count),peakMs:frames[peak].slow,peakSec:frames[peak].t,index:peak,
+  max:{bots,units,heapMiB:heap,fx,remnants,wrecks,trails,drops}};
+}
+function initPerf(){
+ const ids=frames.map((_,i)=>i).filter(i=>frames[i].frames>0&&frames[i].perf?.ms>0);
+ if(!ids.length)return;
+ const end=frames.at(-1).t,summary=measure(ids),metric=world.host.includes('nanoCAD')?'кадр/с в CAD':'FPS';
+ const select=q('viewMode'),present=new Set(ids.map(i=>frames[i].perf.view));
+ for(const [id,title] of Object.entries(modes))if(id==='all'||present.has(id))select.add(new Option(title,id));
+ q('perf').hidden=false;
+ q('headline').textContent=fmt(summary.fps)+' '+metric+'　·　p95 '+fmt(summary.p95ms)+' мс　·　долгих кадров '+fmt(summary.latePercent)+'%';
+ q('context').textContent='Версия '+world.version+' · '+world.host+' · '+duration(end)+' · '+summary.count+' кадров'+(lost?' · пропущено замеров '+lost:'')+
+  (world.host==='Benchmark'?' · Стенд измеряет только контрольные отрезки.':world.host.includes('nanoCAD')?' · Учитываются отправки кадров в редактор.':'');
+ const report={version:world.version,arena:world.arena,host:world.host,durationSeconds:end,lost,metric,groups:{},moss:mossTotals(),heat:heatTotal,aid:aidTotal,squads:squadSummary(strength(frames[0]),strength(frames.at(-1)))};
+ const labels=['Начало','Середина','Конец'];
+ for(const {value} of select.options){
+  let group=value==='all'?ids:ids.filter(i=>frames[i].perf.view===value);
+  let parts=[[],[],[]];
+  for(const i of group)parts[Math.min(2,Math.floor(frames[i].t*3/(end||1)))].push(i);
+  report.groups[value]={total:value==='all'?summary:measure(group),thirds:parts.map(measure)};
+ }
+ function render(){
+  const target=q('parts');target.replaceChildren();
+  report.groups[select.value].thirds.forEach((s,i)=>{
+   const b=document.createElement('button');target.append(b);
+   function add(tag,txt){let el=document.createElement(tag);el.textContent=txt;b.append(el)}
+   add('strong',labels[i]+'　'+duration(end*i/3)+' – '+duration(end*(i+1)/3));
+   if(!s){add('small','Нет кадров в этом режиме');b.disabled=true;return}
+   if(s.p95ms>1000/30||s.fps<30)b.className='warn';
+   add('b',fmt(s.fps)+' '+metric);
+   add('small','p95 '+fmt(s.p95ms)+' мс　·　> 33,3 мс　'+fmt(s.latePercent)+'%');
+   add('small','До '+s.max.bots+' ботов, техники до '+s.max.units+'　·　'+s.count+' кадров');
+   add('small','Пик '+s.peakMs+' мс　→　'+duration(s.peakSec));
+   b.onclick=()=>{jump(s.index);q('seek').scrollIntoView({block:'center'})};
+  });
+ }
+ select.onchange=render;render();
+ q('savePerf').onclick=()=>{
+  const data=new Blob([JSON.stringify(report,null,2)],{type:'application/json'});
+  const link=document.createElement('a');link.download='Intercept-FPS-'+world.version+'.json';
+  link.href=URL.createObjectURL(data);link.click();setTimeout(()=>URL.revokeObjectURL(link.href),30000);
+ };
+}
+function showPerf(f){
+ if(!f.perf||q('perf').hidden)return;
+ const p=f.perf;
+ q('instant').textContent=duration(f.t)+'　'+modes[p.view]+'　·　Боты '+f.bots.length+'　Техника '+unitsAt(f)+'　Следы '+p.trails+
+  '　Эффекты '+p.effects+'　Остовы '+p.wrecks+'　Обломки '+p.remnants+'　Предметы '+f.items+'　Куча .NET '+fmt(p.heap)+' МиБ';
+}
 function load(){
  analyse();
  if(!frames.length){q('state').textContent='Нет данных';return}
  q('arena').textContent=world.arena+'  /  '+world.host;q('scrub').max=frames.length-1;
+ aidInit();initPerf();
  if(world.host.includes('nanoCAD'))q('metric').textContent='Кадров в CAD / с';
  let late=0,count=0;
  for(let i=0;i<frames.length;i++){
@@ -203,25 +478,54 @@ function load(){
   if(b&&f.team!=b.team)event(i,'Смена команды');
   if(b&&f.auto!=b.auto)event(i,f.auto?'Управляет штаб':'Ручное управление');
   for(const s of f.events)event(i,s);
+  for(const [id,side,topic] of f.joins||[]){
+   const members=all(f).filter(a=>a[1]===side);
+   const name=teams[side<0?1:0]+'  ·  #'+id+'  ·  '+(topic===3?'Логистика':'Резерв')+'  ·  в отряде '+members.length;
+   log.push({i,join:arrivals.length,text:'+1  '+name});arrivals.push({i,id,name,eventIndex:log.length-1});
+  }
+  heatEvents(i,f,b);
+  for(const m of f.moss||[]){
+   const e={i,m,k:contacts.length,idx:log.length,text:'MOSS IX · '+mossName(m)+' · '+(m.hp>m.left?'−'+Number((m.hp-m.left).toFixed(2)):m.kind==='Shield'?'урон 0':m.ms+' мс')};
+   contacts.push(e);log.push(e);
+  }
   if(f.late&&f.slow>=45)event(i,'Кадр '+f.slow+' мс');
   if(b)for(let k=0;k<2;k++){
    let u=f.units[k],v=b.units[k];
    for(const s of garage(f,k)){
     const old=slot(b,k,s[25]||1),title=teams[k]+' · '+models[k][s[25]||s[0]];
     if(s[0]!==old[0]||s[26]!==old[26])event(i,title+(s[0]?' · На поле':' · Потеря'));
+    if(s[27]&&!old[27])event(i,title+' · Автопилот');
     if(s[5]&&s[5]!==old[5])event(i,title+' · '+(s[5]===-1?'Игрок':'Пилот #'+s[5]));
    }
    if(u[8]!=v[8]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Наука ·')))event(i,teams[k]+' · Исследование');
    if(u[9]!=v[9]&&!f.events.some(s=>s.startsWith(teams[k])&&s.includes('Генератор E')))event(i,teams[k]+' · Генераторы ×'+u[9]);
   }
-  if(b)f.sites.forEach((s,j)=>{if(s[2]!=b.sites[j][2])event(i,'ABCD'[j]+' · '+(s[2]?teams[s[2]<0?1:0]:'Нейтральна'))});
+  if(b)f.sites.forEach((s,j)=>{if(s[2]!=b.sites[j][2])event(i,'ABCDEFG'[j]+' · '+(s[2]?teams[s[2]<0?1:0]:'Нейтральна'))});
   if(b&&f.objective!=b.objective&&f.objective>=0)event(i,'Закладка · '+'AB'[f.objective]);
   if(f.result&&f.result!==b?.result)event(i,f.result);
  }
  if(!count){q('pick').disabled=true;q('pick').textContent='Нет замеров FPS';q('pick').style.opacity='.6'}
  q('late').textContent=count?late+' / '+count:'—';
  for(const id of actorIds){let op=new Option(id?'Боец #'+id:'Игрок',id);q('subject').add(op)}
- for(const e of log){const button=document.createElement('button'),t=document.createElement('time');t.textContent=duration(frames[e.i].t);button.append(t,document.createTextNode(e.text));button.onclick=()=>jump(e.i);q('feed').append(button)}
+ if(arrivals.length){
+  q('joinBar').hidden=false;
+  q('joinTitle').textContent='Пополнения · '+arrivals.length;
+  q('joinSlice').textContent='Выбери бойца в момент зачисления';
+  q('joinNext').onclick=()=>toJoin(currentJoin+1);
+ }
+ if(heatBest>=0){
+  q('heatBar').hidden=false;
+  q('heatTitle').textContent='AURORA · по группе '+heatTotal.groups+' / '+heatTotal.samples;
+  q('heatPeak').textContent='К пику · '+heatTotal.peak;
+  q('heatPeak').onclick=()=>jump(heatBest);
+  q('heatSlice').title='Пять линий показывают срез потока для самого массового контакта отрезка. Кольца отмечают бойцов.';
+ }
+ if(contacts.length){
+  q('moss').hidden=false;
+  q('mossPrev').onclick=()=>focusMoss(pickedMoss<0?contacts.findLastIndex(e=>e.i<pos):pickedMoss-1);
+  q('mossNext').onclick=()=>focusMoss(pickedMoss<0?Math.max(0,contacts.findIndex(e=>e.i>pos)):pickedMoss+1);
+ }
+ for(const e of log){const button=document.createElement('button'),t=document.createElement('time');t.textContent=duration(frames[e.i].t);button.append(t,document.createTextNode(e.text));if(e.m){button.className='acid';button.dataset.kind=e.m.kind;button.title=mossChange(e.m)+' · '+e.m.at+' с'}if(e.torch)button.className='torch';button.onclick=()=>e.join!=null?toJoin(e.join):jump(e.i,e.k);q('feed').append(button)}
  if(lost)q('note').textContent+=' Пропущено срезов при записи — '+lost;
  q('scrub').oninput=e=>jump(+e.target.value);q('subject').onchange=e=>{selected=+e.target.value;draw()};
  q('speed').onchange=()=>stamp=performance.now();q('play').onclick=toggle;
@@ -246,10 +550,10 @@ function load(){
    return;
   }
   let best=32;for(const a of all(frames[pos])){let d=Math.hypot(X(a[2])-1350*e.offsetX/cv.clientWidth,Y(a[3])-850*e.offsetY/cv.clientHeight);if(d<best){best=d;selected=a[0]}}q('subject').value=selected;draw()};
- document.onkeydown=e=>{if(e.target.tagName=='SELECT')return;if(e.code=='Space'){e.preventDefault();toggle()}if(e.key=='ArrowLeft')jump(pos-4);if(e.key=='ArrowRight')jump(pos+4)};
+ document.onkeydown=e=>{if(['SELECT','SUMMARY','BUTTON','INPUT'].includes(e.target.tagName))return;if(e.code=='Space'){e.preventDefault();toggle()}if(e.key=='ArrowLeft')jump(pos-4);if(e.key=='ArrowRight')jump(pos+4)};
  draw();
 }
-function jump(i){playing=false;pos=Math.max(0,Math.min(frames.length-1,i));draw()}
+function jump(i,k=-1,eventIndex=-1){playing=false;pickedMoss=k;pos=Math.max(0,Math.min(frames.length-1,i));draw(eventIndex)}
 function toggle(){if(playing){jump(pos);return}if(pos>=frames.length-1)pos=0;playing=true;elapsed=frames[pos].t;stamp=performance.now();draw();requestAnimationFrame(step)}
 function step(now){if(!playing)return;elapsed+=(now-stamp)*Number(q('speed').value);stamp=now;let n=pos;while(n+1<frames.length&&frames[n+1].t<=elapsed)n++;if(n!=pos){pos=n;draw()}if(n==frames.length-1)jump(n);else requestAnimationFrame(step)}
 function circle(x,y,r,color){c.beginPath();c.arc(x,y,r,0,Math.PI*2);c.fillStyle=color;c.fill()}
@@ -259,7 +563,7 @@ function projectStatus(job){
  const name={Grid:'Генератор',Bunker:'Бункер',Cover:'Укрытие',Upgrade:'Модуль',Tower:'Башня базы',Flag:'Редут',Factory:'Мини-завод'}[job.kind];
  if(typeof name!=='string')return '';
  const n=Number(job.site),level=Number(job.level),pct=Math.min(100,Math.max(0,Number(job.progress)||0));
- const site=job.kind==='Grid'&&n>=0&&n<6?' E'+(n+1):['Cover','Bunker','Upgrade','Flag'].includes(job.kind)&&'ABCD'[n]?' '+'ABCD'[n]:'';
+ const site=job.kind==='Grid'&&n>=0&&n<6?' E'+(n+1):['Cover','Bunker','Upgrade','Flag'].includes(job.kind)&&'ABCDEFG'[n]?' '+'ABCDEFG'[n]:'';
  const who=job.source==='player'?' · Приказ':job.source==='auto'||job.source==='hq'?' · Авто':'';
  return name+site+(level>1?' · ур. '+level:'')+who+(pct>0?' · '+pct+'%':' · В пути');
 }
@@ -282,8 +586,8 @@ function vehicle(x,y,type,color,pilot){
  if(pilot===selected&&pilot){c.beginPath();c.arc(0,0,22,0,Math.PI*2);c.strokeStyle=gold;c.lineWidth=3;c.stroke()}
  c.restore();
 }
-function draw(){
- const f=frames[pos],each=all(f);q('scrub').value=pos;q('clock').value=duration(f.t)+' / '+duration(frames.at(-1).t);
+function draw(eventIndex=-1){
+ const f=frames[pos],each=all(f),counts=strength(f);showPerf(f);q('scrub').value=pos;q('clock').value=duration(f.t)+' / '+duration(frames.at(-1).t);
  q('play').textContent=playing?'Ⅱ Пауза':'▶ Смотреть';q('rate').textContent=f.fps||'—';q('peak').textContent=f.slow?f.slow+' мс':'—';
  q('state').textContent=f.result||(world.port?(f.auto?'Авто':'Вручную')+' · На земле '+f.items:'Раунд '+f.round);
  c.fillStyle='#0a1826';c.fillRect(0,0,1350,850);c.fillStyle='#182a39';for(let i=0;i<1350;i+=54)c.fillRect(i,0,1,850);for(let i=0;i<850;i+=54)c.fillRect(0,i,1350,1);
@@ -291,26 +595,32 @@ function draw(){
  for(const r of world.rooms){c.fillStyle='#214947';c.fillRect(X(r.X),Y(r.Top),X(r.Right)-X(r.X),Y(r.Y)-Y(r.Top))}
  for(const w of world.walls){c.beginPath();for(const p of w)c.lineTo(X(p[0]),Y(p[1]));c.closePath();c.fillStyle='#2e4355';c.fill();c.strokeStyle='#526e80';c.stroke()}
  f.nodes.forEach(s=>text(X(s[0]),Y(s[1])+7,s[3]?'◆':'◇',s[2]?tone(s[2]):gold,25));
- f.sites.forEach((s,k)=>{let x=X(s[0]),y=Y(s[1]);circle(x,y,36,s[4]?'#e4b54e':'#254154');circle(x,y,31,'#09131e');text(x,y+8,'ABCD'[k],tone(s[2]),26);if(s[3])text(x,y+57,s[3]+' HP',ink)});
+ f.sites.forEach((s,k)=>{let x=X(s[0]),y=Y(s[1]);circle(x,y,36,s[4]?'#e4b54e':'#254154');circle(x,y,31,'#09131e');text(x,y+8,'ABCDEFG'[k],tone(s[2]),26);if(s[3])text(x,y+57,s[3]+' HP',ink)});
  if(fleet)fleetTrace();
  f.units.forEach((u,k)=>{
-  let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);el.innerHTML='<b>'+teams[k]+'　'+squad.filter(a=>a[5]>0||a[9]==6).length+'/'+squad.length+'</b>';
+  let side=k?-1:1,el=q(k?'east':'west'),squad=each.filter(a=>a[1]==side);const active=squad.filter(a=>a[5]>0||a[9]==6).length;
+  el.innerHTML='<b>'+teams[k]+'　'+(counts?'в строю ':'')+active+' / '+squad.length+'</b>';
   el.append(document.createTextNode(world.port?u[6]+' HP　'+f.funds[k]+' ВЛ　'+u[10]+' Э':squad.reduce((n,a)=>n+a[6],0)+' устранений'));
+  if(counts){
+   const [total,foot,crew,injured,waiting]=counts[k],line=document.createElement('small');
+   line.textContent='Пешком '+foot+' · пилоты '+crew+' · помощь '+injured+' · высадка '+waiting;
+   el.append(line);
+  }
   for(const v of garage(f,k)){
    if(!v[0])continue;
    const x=X(v[1]),y=Y(v[2]),tracked=fleet&&k===faction&&designs[k]===(v[25]||1);
    c.save();if(fleet&&!tracked)c.globalAlpha=.62;
-   vehicle(x,y,v[0],tone(side),v[5]);
-   if(!fleet||tracked)text(x,y-26,models[k][v[0]]+(v[5]>0?' #'+v[5]:v[5]<0?' · Я':' · пусто'),tone(side));
+   vehicle(x,y,v[0],tone(side),v[5]||v[27]);
+   if(!fleet||tracked)text(x,y-26,models[k][v[0]]+(v[27]?' · Авто':v[5]>0?' #'+v[5]:v[5]<0?' · Я':' · пусто'),tone(side));
    c.restore();
   }
  });
  if(fleet){
   const u=slot(f,faction);
-  selected=u[5]?Math.max(0,u[5]):u[14]||-1;
+  selected=u[27]?-1:u[5]?Math.max(0,u[5]):u[14]||-1;
   q('subject').value=selected;
  }
- let a=each.find(a=>a[0]==selected);q('person').textContent=fleet?(slot(f,faction)[0]?'Пилот пока не назначен':'Техники на поле нет'):'Ещё не в отряде';
+ let a=each.find(a=>a[0]==selected);q('person').textContent=fleet?(slot(f,faction)[27]?'Автопилот · Экипаж не требуется':slot(f,faction)[0]?'Пилот пока не назначен':'Техники на поле нет'):'Ещё не в отряде';
  if(a){
   if(!fleet){
   c.beginPath();let previous=null;
@@ -341,19 +651,28 @@ function draw(){
   }
   let action=a[5]||a[9]==6?['В пути','В бою','Приказ','Охрана','Строит','К технике','Пилот','','Игрок','Дозор у окна'][a[9]]:'Выбыл';
   if(label)action=label;
+  const wounded=f.care?.find(r=>r[0]===a[0]),assists=f.care?.find(r=>r[1]===a[0]);
+  if(wounded)action=wounded[2]/10+' с · '+(wounded[3]?'Помощь '+wounded[3]+'%':wounded[1]>=0?'Помощь в пути':'Ждёт помощи');
+  if(assists)action=assists[3]?'Помогает · '+assists[3]+'%':'Идёт на помощь';
   if(tasks.length)action+=' · Задач '+tasks.length;
-  q('person').innerHTML='<b>'+action+(!label&&a[14]>=0?' · '+'ABCD'[a[14]]:'')+'</b><br>'+a[5]+' HP　'+a[8]+(world.port?' XP':' КР')+'<br>Устранения '+a[6]+'　Гибели '+a[7]+'<br>Высота '+a[4]+'　Цель '+(a[12]===-1?'Игрок':a[12]?'#'+a[12]:'—');
+  const specialty=['','Командир','Штурмовик','Защитник','Медик','Механик','Инженер','Призма','Напарник'][a[17]];
+  if(world.port&&specialty)action=specialty+' · '+action;
+  q('person').innerHTML='<b>'+action+(!label&&a[14]>=0?' · '+'ABCDEFG'[a[14]]:'')+'</b><br>'+a[5]+' HP　'+a[8]+(world.port?' XP':' КР')+'<br>Устранения '+a[6]+'　Гибели '+a[7]+'<br>Высота '+a[4]+'　Цель '+(a[12]===-1?'Игрок':a[12]?'#'+a[12]:'—');
  }
  for(const a of each){
   const x=X(a[2]),y=Y(a[3]);if(!fleet&&a[0]==selected&&a[9]!=6){circle(x,y,17,gold);circle(x,y,14,'#071522')}
   if(a[9]==6)continue;if(!a[5]){text(x,y+6,'+',dim);continue}
   circle(x,y,12,'#08101a');circle(x,y,9,tone(a[1]));circle(x,y-3,3,'#08101a');c.fillStyle='#08101a';c.fillRect(x-5,y+2,10,3);if(a[0]===0)circle(x,y,4,'white');else text(x,y-13,a[0],ink,14)
  }
+ displayAid(f,each);displayHeat(f);
  if(losses)heat();
  g.fillStyle='#0c1928';g.fillRect(0,0,1440,52);let w=1440/frames.length;
  frames.forEach((r,i)=>{g.fillStyle=r.late?'#ff7858':r.fps?'#55c8b7':'#394f61';let h=Math.min(50,r.slow||3);g.fillRect(i*w,52-h,Math.max(1,w),h)});
  g.fillStyle=gold;g.fillRect(1436*pos/Math.max(1,frames.length-1),0,4,52);
- let e=log.findLastIndex(e=>e.i<=pos);if(e!==lastEvent){let items=q('feed').children;items[lastEvent]?.classList.remove('sel');items[e]?.classList.add('sel');if(items[e])q('feed').scrollTop=items[e].offsetTop-items[0].offsetTop-60;lastEvent=e}
+ let e=displayMoss(f);
+ if(eventIndex>=0&&log[eventIndex]?.i===pos)e=eventIndex;
+ if(e<0)e=log.findLastIndex(e=>e.i<=pos);
+ if(e!==lastEvent){let items=q('feed').children;items[lastEvent]?.classList.remove('sel');items[e]?.classList.add('sel');if(items[e])q('feed').scrollTop=items[e].offsetTop-items[0].offsetTop-60;lastEvent=e}
 }
 addEventListener('DOMContentLoaded',load);
 </script>

@@ -25,7 +25,7 @@ public sealed partial class Combat
     // the confirmation button must not silently move a player's drop.
     private V? dropPin;
     private V DropMark=>dropPin??cursor;
-    private V BaseSpawn=>(Side>0?scene.TerroristSpawns:scene.CounterSpawns)[4];
+    private V BaseSpawn=>Strongholds.Rear(Side<0);
     private int deployIndex,classId;
     private readonly List<CacheBox> crates=new();
     private readonly double[] toolReady=new double[4];
@@ -44,7 +44,11 @@ public sealed partial class Combat
         {
             if(Side>0)
             {
-                for(int i=0;i<4;i++)if(SafeSector(i,false)&&FreeExit(sectors[i].Center)!=null)available|=1<<(i+1);
+                for(int key=1;key<=4;key++)
+                {
+                    int i=Sector.SpawnSite(key);
+                    if(SafeSector(i,false)&&FreeExit(sectors[i].Center)!=null)available|=1<<key;
+                }
                 int cost=Fare+(armored?GuardFee:0);
                 var site=CheckPad(DropMark,out _);
                 if(site==PadStatus.Open&&Ready(0)<=Time&&TeamCredits>=cost&&(!armored||home.Power>=GuardPower))available|=32;
@@ -57,11 +61,11 @@ public sealed partial class Combat
                 }
             }
             else if(factory is {} p&&!Threat(p,true,190)&&FreeExit(p)!=null)available|=32;
-            target=deployIndex switch{0=>BaseSpawn,5=>Side>0?DropMark:factory,_=>sectors[deployIndex-1].Center};
+            target=deployIndex switch{0=>BaseSpawn,5=>Side>0?DropMark:factory,_=>sectors[Sector.SpawnSite(deployIndex)].Center};
             if(deployIndex==5&&Side<0&&(available&32)==0)issue=factory==null?
                 Language.Pick("Постройте мини-завод","Build an assembly plant"):Language.Pick("Завод под атакой или выход занят","Plant under attack or exit occupied");
             if(deployIndex is >=1 and <=4&&(available&(1<<deployIndex))==0)
-                issue=sectors[deployIndex-1].Owner!=Side?Language.Pick("Нужна своя точка","Capture this point first"):
+                issue=sectors[Sector.SpawnSite(deployIndex)].Owner!=Side?Language.Pick("Нужна своя точка","Capture this point first"):
                     Language.Pick("Точка под атакой или выход занят","Point under attack or exit occupied");
         }
         return new(pointer,deployIndex,classId,available,crates.ToArray(),Math.Max(0,supplyAt-Time),
@@ -69,7 +73,7 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
-        if(!MapOpen)mapView=default;
+        if(!MapOpen&&(!Dead||awaitDeployment))mapView=default;
         miniHeld=mapPanning=false;
         delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=mapView.Plot(cursor);
@@ -101,7 +105,8 @@ public sealed partial class Combat
         {
             if(bench>0)
             {
-                int hit=WorkshopScreen.Hit(pointer,bench,fixture);
+                bool pending=awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench);
+                int hit=WorkshopScreen.Hit(pointer,bench,fixture,Chassis(home,bench)!=null,pending);
                 if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;}
                 else if(hit!=0)WorkshopKey(hit);
                 return;
@@ -119,19 +124,27 @@ public sealed partial class Combat
         }
         if(CommandScreen.OnMap(pointer))
         {
+            // Hit the same projected symbols the map draws, including their
+            // screen-space offsets. A click on a vehicle never places an order.
+            V headquarters=mapView.Plot(Strongholds.Position(Side<0));
+            V delta=pointer-headquarters;
+            if(Dead&&Math.Abs(delta.X)<=15&&Math.Abs(delta.Y)<=15)
+            {deployIndex=0;dropPin=null;noticeUntil=0;return;}
+            Base? closest=null;
+            double distance=18;
+            foreach(var chassis in home.Vehicles)
+            {
+                if(chassis.Unit==0)continue;
+                V icon=mapView.Vehicle(chassis.View(Side<0,Time),sectors);
+                double gap=(pointer-icon).Length;
+                if(TacticalView.Contains(icon)&&gap<=distance){closest=chassis;distance=gap;}
+            }
+            if(closest!=null)
+            {garageOpen=true;ViewVehicle(closest.Unit);return;}
+            if((pointer-mapView.Plot(Strongholds.Bay(Side<0))).Length<=14)
+            {Command('V');return;}
             if(!Dead)
             {
-                bool OverRide(BaseView vehicle)
-                {
-                    var icon=mapView.Vehicle(vehicle,sectors);
-                    return TacticalView.Contains(icon)&&(pointer-icon).Length<=18;
-                }
-                foreach(var chassis in home.Vehicles)
-                    if(chassis!=home&&chassis.Unit>0&&OverRide(chassis.View(Side<0,Time)))
-                    {RequestVehicle(chassis.Unit+6);Command('V');return;}
-                if((cursor-Strongholds.Bay(Side<0)).Length<110||
-                    home.Unit!=0&&OverRide(home.View(Side<0,Time)))
-                {Command('V');return;}
                 if(PickAtPointer())return;
                 foreach(var c in grid)if((cursor-c.Point).Length<Math.Max(90,13/mapView.Scale))
                 {
@@ -142,8 +155,13 @@ public sealed partial class Combat
                 Show("ПКМ   Отправить свободных бойцов","RMB   Send free units");return;
             }
             deployIndex=5;
-            if((Strongholds.Position(Side<0)-cursor).Length<162)deployIndex=0;
-            if(Side>0)for(int i=0;i<4;i++)if(sectors[i].Contains(cursor))deployIndex=i+1;
+            if(Across(Strongholds.Position(Side<0),cursor)<162)deployIndex=0;
+            if(Across(BaseSpawn,cursor)<162)deployIndex=0;
+            if(Side>0)foreach(var s in sectors)if(s.Contains(cursor))
+            {
+                if(!Sector.IncomePoint(s.Id)){deployIndex=0;Show("Высадка у флагов B, C, F, G","Deploy at B, C, F, G");return;}
+                deployIndex=Sector.SpawnKey(s.Id);
+            }
             if(deployIndex==5&&Side>0)dropPin=cursor;
             return;
         }
@@ -205,6 +223,7 @@ public sealed partial class Combat
     {
         deployRequested=false;
         if(landingPlayer)return;
+        if(awaitingSeat!=null){Show("Место за вами. Отмена в мастерской","Seat reserved. Cancel in the workshop");return;}
         if(Time-deadAt<playerWave){Show("Дождитесь готовности","Deployment not ready");return;}
         if(deployIndex==5&&Side>0)
         {
@@ -214,7 +233,7 @@ public sealed partial class Combat
         V? spot=deployIndex switch {
             0=>BaseSpawn,
             5=>factory is {} p&&!Threat(p,true,190)?FreeExit(p):null,
-            _=>Side>0&&SafeSector(deployIndex-1,false)?FreeExit(sectors[deployIndex-1].Center):null
+            _=>Side>0&&SafeSector(Sector.SpawnSite(deployIndex),false)?FreeExit(sectors[Sector.SpawnSite(deployIndex)].Center):null
         };
         if(spot==null){Show("Выход заблокирован. Выберите базу","Unavailable. Choose the base");return;}
         ReturnPlayer(player,spot.Value,false);

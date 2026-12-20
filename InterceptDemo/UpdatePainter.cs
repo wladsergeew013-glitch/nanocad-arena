@@ -51,6 +51,7 @@ internal sealed partial class GameWindow
     }
     private void PaintUpdate(Graphics g)
     {
+        if(gallery!=null)return;
         if(!updates.Open&&(volumeEdit!=null||playing&&!updates.Ended))return;
         var saved=g.Save();
         canvas.Logical(g);

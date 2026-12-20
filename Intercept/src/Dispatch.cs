@@ -19,6 +19,7 @@ public sealed partial class Combat
 {
     private bool direct,holdRally,extendOrder,modifyGroup,dragAdd;
     private int selection,selectedMask;
+    private Bot? pressedMember;
     private V? dragOrigin;
     private const int MaxOrders=5;
     private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat).Take(9);
@@ -68,6 +69,7 @@ public sealed partial class Combat
             if(canSelect&&CommandScreen.OnMap(pointer))
             {
                 dragOrigin=pointer;dragAdd=modifyGroup;
+                pressedMember=direct?MemberAtPointer():null;
             }
             else MapClick();
         }
@@ -79,7 +81,14 @@ public sealed partial class Combat
         dragOrigin=null;
         if((start-pointer).Length<7)
         {
-            if(CommandScreen.OnMap(pointer))MapClick();
+            if(CommandScreen.OnMap(pointer))
+            {
+                // Capture the badge at mouse-down. A vehicle can cross a flag's
+                // label and change its offset before the button is released.
+                if(direct&&pressedMember is {} hit&&(hit.Pilot||hit.Alive)&&Squad().Contains(hit))
+                {Pick(hit);Cue(Sound.Order);}
+                else MapClick();
+            }
             return;
         }
         int mask=dragAdd?selectedMask:0;
@@ -116,7 +125,7 @@ public sealed partial class Combat
         }
         if(key is 'B' or 'E' or 'X')GiveOrder(key);
     }
-    private bool PickAtPointer()
+    private Bot? MemberAtPointer()
     {
         // Vehicle clicks on the main screen still go to the factory.
         Bot? nearest=null;
@@ -129,7 +138,11 @@ public sealed partial class Combat
             if(!TacticalView.Contains(mark)||separation>(b.Pilot?18:12)||separation>=distance)continue;
             nearest=b;distance=separation;
         }
-        if(nearest==null)return false;
+        return nearest;
+    }
+    private bool PickAtPointer()
+    {
+        if(MemberAtPointer() is not {} nearest)return false;
         direct=true;Pick(nearest);return true;
     }
     private void DispatchClick()

@@ -46,7 +46,7 @@ public sealed partial class Combat
         return d+.001<x*x+y*y;
     }
 
-    private bool TrafficAhead(Base b,V next,out V point,out double radius)
+    private bool TrafficAhead(Base b,V next,out V point,out double radius,Player? driver=null,V velocity=default,double? yaw=null)
     {
         point=default;radius=0;
         // Test a pair exactly once per candidate displacement. No arrays on the hot path.
@@ -57,14 +57,39 @@ public sealed partial class Combat
             point=v.Position;radius=Clearance(b.Unit)+Clearance(v.Unit);
             if(Closing(b.Position,next,point,radius)){b.Encounter=true;return true;}
         }
-        if(b.Unit==3)return false;
-        radius=Clearance(b.Unit);
-        if(!Dead&&!Driving&&Math.Abs(lastEye.Z-next.Z)<75&&Closing(b.Position,next,lastEye,radius))
-        {point=lastEye;return true;}
+        return MeetsInfantry(b,next,yaw??b.Course,driver,velocity,out point,out radius);
+    }
+    private bool MeetsInfantry(Base b,V next,double yaw,Player? driver,V velocity,out V point,out double radius)
+    {
+        point=default;radius=Clearance(b.Unit);
+        if(b.Unit==3&&next.Z>100)return false;
+        var before=new Bounds3(b.Unit,b.Position,b.Course);
+        var box=new Bounds3(b.Unit,next,yaw);
+        bool Blocked(V eye,Bot? bot,bool duck)
+        {
+            if(Math.Abs(eye.X-next.X)>136||Math.Abs(eye.Y-next.Y)>136)return false;
+            double overlap=box.Depth(eye,duck);
+            if(overlap<=0)
+                return (b!=home||!Driving)&&b.Unit!=3&&Math.Abs(eye.Z-next.Z)<75&&Closing(b.Position,next,eye,Clearance(b.Unit));
+            if(overlap<=before.Depth(eye,duck)+.00001)return false;
+            Ram(b,bot,driver,eye,velocity,before);
+            return true;
+        }
+        if(!Dead&&!Driving&&Blocked(lastEye,null,lastCrouched)){point=lastEye;return true;}
         foreach(var bot in Bots)
         {
-            if(!bot.Alive||Math.Abs(bot.Eye.Z-next.Z)>=75||!Closing(b.Position,next,bot.Eye,radius))continue;
-            point=bot.Eye;return true;
+            if(!bot.Alive)continue;
+            if(Blocked(bot.Eye,bot,bot==seat&&peerBody?.Crouched==true)){point=bot.Eye;return true;}
+            // A medic cannot step aside during a rescue. Yield before entering
+            // the last stretch of a friendly rescue route, not on contact.
+            if(bot.Helping<0||driver!=null||b==home&&Driving||b.Unit==3||bot.Enemy==Allied(b))continue;
+            double gap=Clearance(b.Unit)+42;
+            for(int i=Math.Max(bot.Waypoint,bot.Path.Count-8);i<bot.Path.Count;i++)
+            {
+                var cell=bot.Path[i];
+                if(Math.Abs(cell.Z-next.Z)>=75||!Closing(b.Position,next,cell,gap))continue;
+                point=cell;radius=gap;return true;
+            }
         }
         return false;
     }
@@ -79,7 +104,7 @@ public sealed partial class Combat
     {
         if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
         bool driver=b==home&&Driving;
-        if(!driver&&(b.Driver==null||b.Stalled||b.Waypoint>=b.Route.Count))return false;
+        if(!driver&&(b.Driver==null&&!b.Autonomous||b.Stalled||b.Waypoint>=b.Route.Count))return false;
         var delta=bot.Eye-b.Position;
         double safe=Clearance(b.Unit);
         if(delta.X*delta.X+delta.Y*delta.Y>(safe+120)*(safe+120))return false;
@@ -99,7 +124,7 @@ public sealed partial class Combat
         {
             var step=(i==0?across:i==1?(dir+across).Unit:dir)*length;
             if(!scene.TryWalk(before,step,out var next,32)||scene.Trace(before,next)<.999||
-                !Dead&&!Driving&&Closing(before,next,lastEye,40))continue;
+                FootBlocked(before,next)||!Dead&&!Driving&&Closing(before,next,lastEye,40))continue;
             bool busy=false;
             foreach(var peer in Bots)if(peer.Alive&&peer!=bot&&Closing(before,next,peer.Eye,28)){busy=true;break;}
             if(busy)continue;
@@ -119,7 +144,7 @@ public sealed partial class Combat
         if(!b.Stalled&&obstacle.HasValue){b.Adjusted=Time+4;b.Log.Bypasses++;}
     }
 
-    private void FollowRoute(Base b,double dt)
+    private void FollowRoute(Base b,double dt,Player? driver=null)
     {
         b.Encounter=false;
         if(b.TowerLayout!=scene.TowerMask||b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
@@ -145,7 +170,7 @@ public sealed partial class Combat
                 if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=FlightCeiling;
             }
             V lift=b.Position with{Z=ApproachSpeed(b.Position.Z,level,dt*88)};
-            if(VehicleSpace(3,lift,b.Course))b.Position=lift;
+            if(VehicleSpace(3,lift,b.Course)&&!MeetsInfantry(b,lift,b.Course,null,default,out _,out _))b.Position=lift;
         }
         if(gap<.1){b.YieldSince=-1;return;}
         double heading=Math.Atan2(d.Y,d.X);
@@ -175,7 +200,7 @@ public sealed partial class Combat
         double rate=dt*(b.Unit is 2 or 4?2.45:3.85);
         double course=b.Course+Math.Clamp(turn,-rate,rate);
         var turned=Ride(b.Unit,b.Position,course);
-        if(!VehicleSpace(b.Unit,turned,course))
+        if(!VehicleSpace(b.Unit,turned,course)||MeetsInfantry(b,turned,course,null,default,out _,out _))
         {
             // A corner can leave the chassis clear but without room for the
             // next few degrees of rotation. Ease toward the lane at the current
@@ -209,7 +234,7 @@ public sealed partial class Combat
                 WaitForLane(b,next+flat.Unit*115,68);
                 return;
             }
-            if(TrafficAhead(b,next,out var point,out double safe))
+            if(TrafficAhead(b,next,out var point,out double safe,driver,flat.Unit*(length/Math.Max(.001,dt)*Math.Min(1,b.RunUp/.42))))
             {
                 WaitForLane(b,point,safe+10);return;
             }

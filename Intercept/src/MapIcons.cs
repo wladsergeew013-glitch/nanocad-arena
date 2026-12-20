@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Icons stay upright at both scales. Small notches use cutouts in the same
 // colour as the background, so they also survive the CAD polygon batching.
-internal static class MapIcons
+internal static partial class MapIcons
 {
     private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
     private static readonly V[] Circle=Enumerable.Range(0,12)
@@ -77,6 +77,23 @@ internal static class MapIcons
         var rim=new V[Circle.Length];
         for(int i=0;i<rim.Length;i++)rim[i]=p+Circle[i]*r;
         list.Add(new(rim,color));
+    }
+    internal static void Care(List<ScreenPolygon> list,V p,double r,bool east,int color)
+    {
+        Disc(list,p,r+2,Ink);
+        Disc(list,p,r,color);
+        if(!east)
+        {
+            PortHud.Box(list,p.X-.65*r,p.Y-.18*r,1.30*r,.36*r,Ink);
+            PortHud.Box(list,p.X-.18*r,p.Y-.65*r,.36*r,1.30*r,Ink);
+            return;
+        }
+        // Open jaw and offset shaft distinguish the Collective at radar scale.
+        void Line(double x,double y,double u,double v)=>
+            DraftGeometry.AddLine(list,p+new V(x*r,y*r,0),p+new V(u*r,v*r,0),Ink,.32*r);
+        Line(-.53,-.52,.25,.26);
+        Line(.17,.13,.69,.22);
+        Line(.13,.17,.22,.69);
     }
     internal static void Signal(List<ScreenPolygon> list,V p,double r,int c,double time)
     {

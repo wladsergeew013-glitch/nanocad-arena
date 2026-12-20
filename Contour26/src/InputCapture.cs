@@ -166,15 +166,15 @@ internal sealed class InputCapture:IDisposable
         };
         KeyboardHook mouse=(code,message,data)=>
         {
-            if(code>=0&&message is 0x201 or 0x202 or 0x204 or 0x205 or 0x20a&&Active())
+            if(code>=0&&(message==0x20a||PhysicalInput.MouseKey(message,false)!=0)&&Active())
             {
                 var e=Marshal.PtrToStructure<MouseEvent>(data);double time=KeyActions.NowMs-unchecked(GetTickCount()-e.Time);
                 Interlocked.Increment(ref physicalEvents);
                 if(message==0x20a)physical.Wheel(unchecked((short)(e.Data>>16)),time);
                 else
                 {
-                    int key=message is 0x201 or 0x202?1:2;if(GetSystemMetrics(23)!=0)key=3-key;
-                    state[key]=message is 0x201 or 0x204;physical.Sample(state,time);
+                    int key=PhysicalInput.MouseKey(message,GetSystemMetrics(23)!=0);
+                    state[key]=PhysicalInput.MousePressed(message);physical.Sample(state,time);
                 }
             }
             return CallNextHookEx(mouseHook,code,message,data);
@@ -295,6 +295,7 @@ internal sealed class InputCapture:IDisposable
         return new((keys[0x57]?1:0)-(keys[0x53]?1:0),(keys[0x44]?1:0)-(keys[0x41]?1:0),keys[16],dx,dy,
             keys[1]||sample.FireTap,sample.AimTap,sample.Actions,keys[32]||sample.JumpTap,keys[17],keys[9]){
 #if INTERCEPT
+            RightHeld=keys[2], Middle=keys[4]||sample.MiddleTap,
             UseHeld=keys[0x45], PointerScale=Math.Max(1620d/Math.Max(1,bounds.Right-bounds.Left),912d/Math.Max(1,bounds.Bottom-bounds.Top)),
 #endif
             SpaceHeld=keys[32]};

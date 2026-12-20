@@ -47,7 +47,7 @@ public sealed partial class Combat
                 c.Tier==0&&distance<65?Language.Pick("ОТОЙДИТЕ С ПЛОЩАДКИ ЭНЕРГОУЗЛА","STEP OFF THE ENERGY PAD"):
                 c.Tier==0&&home.Generator>=3?Language.Pick("ЛИМИТ   /   3 ГЕНЕРАТОРА","LIMIT   /   3 GENERATORS"):
                 c.Tier>0&&home.Research<=c.Tier?Language.Pick("НУЖЕН УРОВЕНЬ ТЕХНИКИ ","NEED VEHICLE TIER ")+(c.Tier+1):
-                Time<damagedUntil[8+i]?Language.Pick("УЗЕЛ ВОССТАНАВЛИВАЕТСЯ","NODE REBUILDING"):
+                Time<damagedUntil[Sector.GridStart+i]?Language.Pick("УЗЕЛ ВОССТАНАВЛИВАЕТСЯ","NODE REBUILDING"):
                 TeamCredits<600?Language.Pick("ГЕНЕРАТОР   /   НУЖНО 600 ВЛ","GENERATOR   /   NEED 600 INF"):
                 c.Tier>0?Language.Pick("E   УЛУЧШИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   UPGRADE GENERATOR   /   600 INF"):
                 Language.Pick("E   ПОСТРОИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   BUILD GENERATOR   /   600 INF");
@@ -94,7 +94,7 @@ internal static class InspectHud
         if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
         V end=eye+ray*1300;
         double best=Math.Min(1,scene.Trace(eye,end)+.002);
-        int hp=0,max=1;bool machine=false;string label="",info="";
+        int hp=0,max=1;bool machine=false;string label="",info="";Specialty badge=Specialty.None;
         string L(string a,string b)=>g.Language.Pick(a,b);
         void Pick(double t,int health,int capacity,bool east,string ru,string en,string description="",Plating? armor=null)
         {
@@ -111,7 +111,7 @@ internal static class InspectHud
         {
             bool e=b.East;
             Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,e?"СИЛОВОЕ ЯДРО":"ШТАБ",e?"CORE":"HQ",
-                !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(e?"D":"A"):"");
+                !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(Strongholds.Objective(g.Sectors,!e)==Sector.Control?"E":e?"D":"A"):"");
             if(b.Tower>0)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
         }
         Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
@@ -121,9 +121,9 @@ internal static class InspectHud
         {
             if(w.Slot>=g.FacilityHealth.Length)continue;
             int k=w.Slot;
-            int limit=k<4?520+(((g.Improved>>k)&1)*170):k<8?215:160+80*g.Grid[k-8].Tier;
+            int limit=k<Sector.Count?520+(((g.Improved>>k)&1)*170):k<Sector.GridStart?215:160+80*g.Grid[k-Sector.GridStart].Tier;
             Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],limit,w.Side<0,
-                k<4?"БУНКЕР":k<8?"УКРЫТИЕ":"ГЕНЕРАТОР",k<4?"BUNKER":k<8?"COVER":"GENERATOR");
+                k<Sector.Count?"БУНКЕР":k<Sector.GridStart?"УКРЫТИЕ":"ГЕНЕРАТОР",k<Sector.Count?"BUNKER":k<Sector.GridStart?"COVER":"GENERATOR");
         }
         if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
         foreach(var pod in g.Posts)if(pod.Hull>0)Pick(Box(pod.Position-new V(0,0,64),26,84),pod.Hull,265,false,"КАПСУЛА","POD");
@@ -133,7 +133,7 @@ internal static class InspectHud
             var center=b.Position+new V(0,0,Strongholds.HullOffset(b.Unit));
             var name=Combat.ChassisName(b.Unit,b.East,g.Language);
             Pick(Box(center-new V(0,0,38),b.Unit==1?49:67,93),b.Hull,Combat.HullCapacity(b.Unit),b.East,name,name,
-              b.East!=g.Economy.Home.East?"":b.PilotId==0?L("Свободна    /    F рядом с машиной","Empty    /    F to enter nearby"):L("Пилот #","Pilot #")+b.PilotId,
+              b.East!=g.Economy.Home.East?"":b.Autonomous?L("Автопилот   /   F   Взять управление","Autopilot   /   F   Take control"):b.PilotId==0?L("Свободна    /    F рядом с машиной","Empty    /    F to enter nearby"):L("Пилот #","Pilot #")+b.PilotId,
               Balance.Chassis(b.Unit));
         }
         foreach(var padView in g.Calls.Pads??Array.Empty<Emplacement>())
@@ -151,14 +151,17 @@ internal static class InspectHud
         {
             if(a.Fall>0||a.Life<=0||a.Veil>.6&&a.IsCt!=g.Economy.Home.East&&(eye-a.Eye).Length>155)continue;
             var name=g.Language.BotName(a.IsCt,a.Id)+"   /   "+a.Job;
+            double prior=best;
             Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(100,a.Life),a.IsCt,name,name,
                 a.IsCt==g.Economy.Home.East?(a.ProjectPercent>0?L("Строительство   ","Construction   ")+a.ProjectPercent+"%":a.ProjectPercent==0?L("Идёт к площадке","En route to site"):L("Союзник","Friendly")):"",
                 (Plating)Math.Clamp(a.Suit,0,2));
+            if(best<prior)badge=a.IsCt==g.Economy.Home.East?a.Class:Specialty.None;
         }
         if(hp==0)return;
         int accent=Banner.Color(machine);
         PortHud.Box(shapes,-231,266,462,68,0x101C2B);PortHud.Box(shapes,-231,266,462d*hp/Math.Max(1,max),4,accent);
-        labels.Add(new(new V(-215,307,90),label,16,accent));
+        if(badge!=Specialty.None)MapIcons.Badge(shapes,new V(-207,314,0),11,badge);
+        labels.Add(new(new V(badge==Specialty.None?-215:-185,307,90),label,Math.Min(16,392d/Math.Max(1,label.Length)),accent));
         labels.Add(new(new V(72,307,90),hp+" / "+max+" HP",15,0xEFF7FF));
         labels.Add(new(new V(-215,281,90),info,15,0xBCD3DD));
     }

@@ -92,14 +92,17 @@ public sealed partial class Combat
         foreach(var edge in new[]{new V(-1,-1,0),new V(1,1,0)})
         {
             var bound=mapView.CenterAt(edge*999999);
-            var corner=bound.Center+new V(2592*edge.X,1632*edge.Y,0)*(1/bound.Zoom);
-            Require(DeltaXY(corner,TacticalView.WorldMid+new V(2592*edge.X,1632*edge.Y,0))<.01,"bounds");
+            var corner=bound.Center+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0)*(1/bound.Zoom);
+            Require(DeltaXY(corner,TacticalView.WorldMid+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0))<.01,"bounds");
         }
         Tap(new(-245,342,0));Require(mapView==default,"overview button");
+        for(int i=0;i<Sector.Count;i++)
+        {
+            Tap(new(127+96*i,203,0));
+            Require(mapView.Level>=2&&TacticalView.Contains(mapView.Plot(Sector.Location(i)))&&DeltaXY(cursor,Sector.Location(i))<.01,"locate sector "+i);
+        }
         for(int i=0;i<4;i++)
         {
-            Tap(new(130+169*i,203,0));
-            Require(mapView.Level>=2&&TacticalView.Contains(mapView.Plot(Sector.Location(i)))&&DeltaXY(cursor,Sector.Location(i))<.01,"locate sector "+i);
             Tap(new(130+169*i,-131,0));
             Require(garageOpen&&bench==Hangar.Model(i,Side<0)&&TeamCredits==budget,"chassis "+i);
             Key('M');

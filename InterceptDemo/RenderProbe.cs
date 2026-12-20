@@ -22,6 +22,7 @@ internal static class RenderProbe
         var raster=new BandRaster();
         using var small=new Target(1280,720);
         using var large=new Target(1920,1080);
+        var display=new DisplayProjection();
         foreach(var name in new[]{"port","snow","falls","foundry"})
         {
             var def=name=="foundry"?ArenaDefinition.Foundry:name=="snow"?ArenaDefinition.Glacier:ArenaDefinition.Port;
@@ -45,7 +46,7 @@ internal static class RenderProbe
                     var pose=new CameraPose(start.Eye,start.Yaw+1.12*Math.Sin(t),-.07+.18*Math.Sin(t*2));
                     if(name=="falls"){pose=FrameTrial.FallCamera;snap=FrameTrial.Falls(snap,frame+24);}
                     long b=Now(),m1=Bytes();
-                    var raw=scene.ProjectScene(game.Time,pose,snap);
+                    var raw=display.Project(scene,game.Time,pose,snap);
                     long classified=Now();
                     var view=OpaqueTiles.Cull(raw);
                     long c=Now(),m2=Bytes();
@@ -75,6 +76,11 @@ internal static class RenderProbe
                     golden.WriteLine($"{key}\t{Raw(raw)}\t{Signature(full)}\t{pixel720}\t{pixel1080}");
                     if(sample)
                     {
+                        var owned=scene.ProjectScene(game.Time,pose,snap);
+                        if(Raw(raw)!=Raw(owned))throw new InvalidOperationException($"Desktop/CAD geometry mismatch at {key}");
+                        small.Paint(owned,quality);large.Paint(owned,quality);
+                        if(pixel720!=small.Hash()||pixel1080!=large.Hash())throw new InvalidOperationException($"Owned vs reused pixels at {key}");
+                        if(frame==0&&name=="foundry")large.Save(Path.Combine(folder,$"foundry-1080-{(quality?1:0)}.png"));
                         raster.Draw(view,serial,probeWidth,probeHeight,0,3.594f,probeWidth/1600f,quality,true);
                         raster.Draw(view,split,probeWidth,probeHeight,0,3.594f,probeWidth/1600f,quality);
                         if(!serial.AsSpan().SequenceEqual(split))throw new InvalidOperationException($"Band mismatch at {key}");
@@ -113,7 +119,7 @@ internal static class RenderProbe
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }
-    private sealed class Target(int width,int height):IDisposable
+    internal sealed class Target(int width,int height):IDisposable
     {
         private readonly Bitmap buffer=new(width,height,PixelFormat.Format32bppPArgb);
         private readonly Canvas canvas=new();

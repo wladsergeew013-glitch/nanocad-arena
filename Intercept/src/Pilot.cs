@@ -1,5 +1,5 @@
 namespace CadDustLab;
-public enum DamageType { Standard, Rapid, Plasma, Siege, Air }
+public enum DamageType { Standard, Rapid, Plasma, Siege, Air, Heat, Acid, Collision }
 public enum Plating { Light, Medium, Heavy, Scout, Tank, Flyer }
 public readonly record struct Pilot(int Suit,int Licenses,int Points,int Skills,int XP,int Capacity,string[] Stored,bool Open);
 public sealed partial record CombatSnapshot { public Pilot Pilot {get;init;} }
@@ -11,12 +11,20 @@ public static class Balance
         {1.24,.53,.24,.46,.12,.43},
         {.79,.85,.96,1.18,1.30,1},
         {.62,.69,.79,1.33,1.54,.56},
-        {0,0,0,0,0,1.72}
+        {0,0,0,0,0,1.72},
+        {1.31,.68,.30,.32,.07,.29},
+        {.79,.90,1.12,1.16,1.38,.83},
+        {1,.62,.32,0,0,0}
     };
     public static double Factor(DamageType type,Plating armor)=>impact[(int)type,(int)armor];
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
         "rotor" or "machinegun" or "smg"=>DamageType.Rapid,
-        "flare"=>DamageType.Rapid,"pulse" or "acid" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
+        "flare"=>DamageType.Heat,"acid"=>DamageType.Acid,"pulse" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
+    internal static int GuardLoss(DamageType type,int value)=>type switch
+    {
+        DamageType.Heat=>(value+3)/4,DamageType.Acid=>value+(value+3)/4,
+        DamageType.Plasma=>value,_=>value/2
+    };
     internal static Plating Chassis(int unit)=>unit is 2 or 4?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
 }
 public sealed partial class Combat

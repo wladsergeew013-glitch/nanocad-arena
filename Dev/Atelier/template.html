@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; connect-src data: blob:">
+<title>ПЕРЕХВАТ  /  Мастерская</title>
+<style>
+*{box-sizing:border-box}body{margin:0;color:#e3edf5;background:#0d141e;font:14px 'Segoe UI',sans-serif;--line:#263340;--green:#73ead2;--grey:#93a9bc;--blue:#101c29}
+header,footer,.row,.toolbar,.foot,.strip,.tabs{display:flex;align-items:center;gap:12px}
+header{height:76px;padding:0 28px;border-bottom:1px solid var(--line);background:#0b141f}
+.logo{margin:0;font:800 21px 'Segoe UI';letter-spacing:.025em;display:flex;align-items:center;gap:14px}
+.logo:before{content:"";display:inline-block;width:36px;height:24px;transform:skewX(-22deg);background:linear-gradient(to right,#73ead2 25%,transparent 25% 35%,#73ead2 35% 60%,transparent 60% 70%,#fa8843 70%)}
+header span{font-size:15px;color:#a6bbc9}header span:before{content:"/";margin:0 22px 0 6px;color:#526373}
+h2,h3,p{margin:0}h2{font-size:26px;letter-spacing:-.7px}small,.tag,.mono,output,footer,b.counter{font:12px Consolas,monospace;letter-spacing:.07em;color:var(--grey)}
+button,select{cursor:pointer;font:600 14px 'Segoe UI';background:#172737;color:#dbeaf2;border:1px solid #2c4052;border-radius:6px;min-height:36px;padding:7px 13px;transition:background .13s}
+button:hover,select:hover{background:#254258}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid #88ffe0}button.active{background:#1b3c43;border-color:#427f81;color:var(--green)}button.primary{background:var(--green);color:#082328;border-color:transparent;padding-inline:20px}button.primary:hover{background:#a4f9e7}button:disabled{opacity:.42;cursor:default}
+.push{margin-left:auto}main{display:grid;grid-template-columns:235px minmax(0,1fr) 309px;min-height:546px;height:calc(100dvh - 119px)}
+aside{padding:24px 18px;overflow:auto;background:var(--blue)}.left{border-right:1px solid var(--line)}.right{border-left:1px solid var(--line)}
+.label{font-size:11px;font-weight:650;letter-spacing:1.55px;color:var(--grey);text-transform:uppercase}
+section{position:relative;overflow:hidden;background:radial-gradient(ellipse at 50% 32%,#24384b 0%,#152432 55%,#0e1b28 93%)}
+canvas{display:block;width:100%;height:100%;touch-action:none}
+.hero{position:absolute;top:24px;left:25px;pointer-events:none}
+#code{color:var(--green);margin-bottom:5px;font-weight:bold}
+#metrics{display:flex;gap:18px;margin:12px 0}
+#metrics b{font:600 14px Consolas;color:#e5f1f8}
+.toolbar{position:absolute;right:20px;top:22px;gap:6px}
+.toolbar button,.strip button{font-size:13px;font-weight:500;min-height:34px;padding:6px 12px}
+#tips{position:absolute;bottom:94px;left:0;right:0;text-align:center;color:#95adc1;pointer-events:none;font-size:13px}
+.strip{position:absolute;left:16px;right:16px;bottom:16px;background:#0b1723eb;border:1px solid #324457;min-height:60px;padding:10px 14px;border-radius:9px}
+.strip input{flex:1;min-width:40px}.strip output{color:#cbdae9;font-size:13px}#play{min-width:93px}
+input[type=range]{width:100%;accent-color:var(--green);height:5px;cursor:pointer;margin:8px 0}
+#factions{display:flex;gap:4px;margin-top:12px}
+#factions button{flex:1;font-size:12px;min-width:0;padding:8px 3px}
+#library [hidden]{display:none}
+#library{display:grid;gap:8px;margin:15px 0 20px}
+.model{display:flex;align-items:center;text-align:left;gap:9px;padding:12px 10px;overflow:hidden;min-height:70px}
+.model svg{width:53px;flex-shrink:0}.model span{display:grid;gap:4px}.model small{font-size:11px}
+.divider{height:1px;background:var(--line);margin:22px 0}
+#parts{display:grid;margin-top:12px;gap:2px}
+#parts button{border:0;min-height:31px;text-align:left;background:none;padding:6px;font-size:13px;font-weight:400;color:#aec2d3}
+#parts button:nth-child(n+3){padding-left:22px}#parts button:nth-child(n+4){padding-left:36px}
+#parts button:hover,#parts .active{color:var(--green);background:#192f3b}
+#parts button:before{content:'◇';display:inline-block;margin-right:8px;color:#7998a8}
+.right label{display:block;margin:17px 0 5px}
+output{float:right;color:var(--green)}
+.swatch{padding:0;min-height:34px;width:34px;border-radius:50%;border:3px solid #142333;box-shadow:0 0 0 1px #33465a}
+.swatch.active{box-shadow:0 0 0 2px var(--green)}
+#swatches{justify-content:space-between;margin:16px 3px}
+#tint{width:42px;height:34px;padding:0;cursor:pointer;background:none;border:0}
+#tone{font:14px Consolas;color:#c9dbe6}#mat{font-size:14px;font-weight:400}
+footer{padding:0 24px;height:43px;border-top:1px solid var(--line);font-size:11px}
+#state{color:var(--green)}#state:before{content:"●";margin-right:9px}
+#msg{display:none;position:absolute;z-index:3;top:46%;left:10%;width:80%;background:#102131;border:1px solid #ffad68;padding:16px;border-radius:6px}
+.note{font-size:12px;color:#91aac0;line-height:1.5;margin:12px 0 0}
+@media(max-width:1190px){main{grid-template-columns:194px minmax(0,1fr) 260px}aside{padding:17px 12px}.toolbar{top:128px;left:22px;right:auto}header{gap:7px;padding:0 14px}.model svg{width:40px}.model{padding:8px}header span{display:none}}
+@media(max-width:850px){main{grid-template-columns:1fr;height:auto}header{height:auto;flex-wrap:wrap;padding:14px}header .logo{width:100%;font-size:18px}header button{font-size:12px;min-height:30px;padding:6px 10px}section{height:62vh;min-height:480px;grid-row:1}.toolbar{top:107px;left:14px}.hero{top:12px;left:16px}h2{font-size:21px}#metrics{margin:6px 0}.strip{left:6px;right:6px;padding:6px;gap:6px}#tips{font-size:11px}.left,.right{border:0;padding:16px}#library{display:flex;flex-wrap:wrap}.model{flex:1;min-width:122px}.model svg,footer span.push{display:none}.right{grid-row:3}#parts{display:flex;flex-wrap:wrap}#parts button{padding:5px!important}.left .divider{display:none}footer{height:auto;padding:15px}.push{margin-left:0}}
+</style></head>
+<body><header><h1 class="logo">ПЕРЕХВАТ</h1><span>Мастерская</span>
+<button id="undo" class="push" title="Отменить последнее изменение">↶ Отменить</button>
+<button id="reset">Сбросить</button><button id="open">Открыть</button><input id="file" type="file" accept=".json,.glb" hidden>
+<button id="save">Проект</button><button id="export" class="primary">Экспорт GLB ↓</button></header>
+<main><aside class="left"><div class="label">Модули техники</div><div id="factions"><button id="west">Доминион</button><button id="east">Коллектив</button></div><div id="library"></div>
+<div class="divider"></div><div class="label">Подвижные узлы</div><div id="parts"></div>
+<p class="note">Выбери узел, чтобы подсветить его. Повторный клик снимает выделение.</p>
+</aside>
+<section id="view"><canvas id="canvas" aria-label="Объёмная модель"></canvas>
+<div class="hero"><div id="code" class="mono"></div><h2 id="title"></h2><div id="metrics"><small><b id="tris">—</b> треуг.</small><small><b id="count">—</b> дет.</small></div></div>
+<div class="toolbar"><button id="cam">Ракурс</button><button id="quad">4 вида</button><button id="wire">Сетка</button></div>
+<div id="msg" role="alert"></div><p id="tips">Тяни мышью, чтобы повернуть · Колесо меняет масштаб</p>
+<div class="strip"><button id="play" class="active">Ⅱ Пауза</button><input id="seek" aria-label="Время анимации" type="range" min="0" max="4" step=".001" value="0"><output id="sec">0.00 / 4 с</output></div>
+</section>
+<aside class="right"><div class="label">Положение</div>
+<label>Поворот башни <output id="yawVal"></output></label><input id="yaw" aria-label="Поворот" type="range" min="-150" max="150" step="1">
+<label>Подъём орудия <output id="pitchVal"></output></label><input id="pitch" aria-label="Подъём" type="range" min="0" max="32">
+<label>Ход отката <output id="travelVal"></output></label><input id="travel" aria-label="Откат" type="range" min="0" max="16">
+<div class="divider"></div><div class="label">Материалы</div><div id="swatches" class="row"></div>
+<div class="row"><input type="color" id="tint" aria-label="Цвет материала"><span id="mat"></span><span class="push" id="tone"></span></div>
+<div class="divider"></div><div class="label">Проверка</div>
+<p class="note">Кнопка «Проект» сохраняет параметры в JSON. В GLB войдут модель, цвета и четырёхсекундный цикл движения.</p>
+<p class="note">«Открыть» читает проект или однофайловую модель GLB. Для внешней модели используется её собственная анимация.</p>
+</aside></main>
+<footer><span id="state">ОТКРЫВАЕМ МОДЕЛЬ</span><span class="push">DEVELOPER   /   ASSET LAB 01</span></footer>
+<script>/*CODE*/</script></body></html>

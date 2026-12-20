@@ -1,14 +1,16 @@
-# Игровые ресурсы 0.24.0
+# Игровые ресурсы 0.41.0
 
 Обычная [сборка](../../README.md#как-перенести-игру-на-другой-пк) использует готовые ресурсы из Git. Все файлы доступны после одного клонирования. Редакторы графики и голосовые модели нужны только для изменения исходных материалов.
 
+[Мастерская](../../Dev/README.md) хранит исходные .sculta и .glb семи модулей. Для игры уже подготовлены сетки и анимации в `Intercept/assets/gallery.mesh` и профили падений в `Intercept/assets/fall-profiles.json`.
+
 ## Как проверить копию
 
-В корне исходников этой версии выполните блок в PowerShell. Он сверит 19 файлов со [списком SHA-256](../../resources-0.24.0.sha256). Для всей истории Git дополнительно выполните `git fsck --full`. Если вы уже изменили ресурсы, контрольные суммы этих файлов будут отличаться.
+В корне исходников этой версии выполните блок в PowerShell. Он сверит 35 файлов со [списком SHA-256](../../resources-0.41.0.sha256). Для всей истории Git дополнительно выполните `git fsck --full`. Если вы уже изменили ресурсы, контрольные суммы этих файлов будут отличаться.
 
 ```powershell
-$items = Get-Content -LiteralPath .\resources-0.24.0.sha256
-if ($items.Count -ne 19) { throw "Incomplete resource list" }
+$items = Get-Content -LiteralPath .\resources-0.41.0.sha256
+if ($items.Count -ne 35) { throw "Incomplete resource list" }
 foreach ($row in $items) {
     $expected, $file = $row -split '  ', 2
     $actual = Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop

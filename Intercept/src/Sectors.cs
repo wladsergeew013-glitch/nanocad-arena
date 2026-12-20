@@ -5,11 +5,21 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public int Hull {get;init;}=default;
     public double Rebuild {get;init;}=default;
     public const double Radius=148;
+    public const int RelayHold=45;
+    public double SecuredUntil {get;init;}=default;
     public V Center=>Location(Id);
     public string Name=>((char)('A'+Id)).ToString();
     public bool Contains(V p)=>Math.Abs(p.X-Center.X)<=Radius&&Math.Abs(p.Y-Center.Y)<=Radius;
+    public const int Count=7,Control=4,GridStart=Count*2,Facilities=GridStart+6;
+    public const double MapScale=.0993;
+    public static bool IncomePoint(int id)=>id is 1 or 2 or 5 or 6;
+    public static int SpawnSite(int key)=>key switch{1=>1,2=>2,3=>5,4=>6,_=>-1};
+    public static int SpawnKey(int id)=>id switch{1=>1,2=>2,5=>3,6=>4,_=>-1};
     public static V Location(int id)=>id switch{
-        0=>new(-504,672,64.03),1=>new(904,-544,64.03),2=>new(824,1888,64.03),_=>new(2232,672,64.03)};
+        0=>new(-1030,660,64.03),1=>new(1614,-1120,64.03),2=>new(410,2496,64.03),
+        3=>new(2744,660,64.03),Control=>new(857,503,64.03),
+        5=>new(-1940,-747,64.03),6=>new(3216,2268,64.03),
+        _=>throw new ArgumentOutOfRangeException(nameof(id))};
 }
 public sealed partial record CombatSnapshot
 {
@@ -18,14 +28,16 @@ public sealed partial record CombatSnapshot
 }
 public sealed partial class Combat
 {
-    private readonly Sector[] sectors=new Sector[4];
+    private readonly Sector[] sectors=new Sector[Sector.Count];
     private void ResetSectors()
     {
         scene.TowerMask=0;
-        for(int i=0;i<4;i++)sectors[i]=new(i,0,0,false);
+        for(int i=0;i<sectors.Length;i++)sectors[i]=new(i,0,0,false);
     }
     private void SectorTick(double dt,Player player)
     {
+        // Freeze the control owner for the tick. Both gates follow the same rule.
+        int relay=sectors[Sector.Control].Owner;
         for(int i=0;i<sectors.Length;i++)
         {
             var s=sectors[i];int teams=0,advantage=0;
@@ -39,20 +51,31 @@ public sealed partial class Combat
                 if(b.Pilot&&b.Health>0&&RideOf(b) is {Unit:1 or 2 or 4} vehicle&&
                     vehicle.Driver==b&&vehicle.AirUntil<=Time&&s.Contains(vehicle.Position))Present(b.IsCt);
             }
+            // An autonomous chassis provides fire support. Only personnel
+            // on foot or aboard a ground vehicle can operate the flag.
             // During a prolonged siege the gate can change hands under a
             // numerical advantage. It remains disputed for deployment and income.
-            bool siege=Remaining>=720&&i is 0 or 3;
+            bool siege=Remaining>=720&&i is 0 or 3 or Sector.Control;
             int side=teams==1?1:teams==2?-1:siege&&Math.Abs(advantage)>=2?Math.Sign(advantage):0;
             int control=s.Owner;double lift=s.Lift;
             if(side!=0&&side!=control&&s.Hull<=0)
             {
                 bool attacking=i==Strongholds.Gate(side>0);
+                if(attacking&&relay!=side||i==Sector.Control&&Time<s.SecuredUntil)
+                {
+                    // A locked approach can still be contested. Never advance an
+                    // unauthorised capture. Keep a completed breach until recapture.
+                    sectors[i]=s with{Capturing=0,Contested=true};
+                    continue;
+                }
                 double speed=siege&&attacking?(Remaining>=1200?2.5:1.75):1;
                 lift=Math.Clamp(lift+dt*side*speed/5,-1,1);
                 if(lift*side>=0)control=0;
                 if(lift*side>=.9999)
                 {
                     control=side;lift=side;Cue(Sound.Zone);
+                    // One window for infantry to reach the gate before E can change hands.
+                    if(i==Sector.Control)s=s with{SecuredUntil=Time+Sector.RelayHold};
                     foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
                     if(side==Side&&!Dead&&s.Contains(player.Eye)){Award(400);Train(50);}
                 }
@@ -72,7 +95,7 @@ public sealed partial class Combat
     internal static int Revenue(Sector[] flags,int side)
     {
         int amount=240;
-        foreach(var s in flags)if(s.Owner==side)amount+=120+(s.Hull>0?40:0);
+        foreach(var s in flags)if(s.Owner==side)amount+=(Sector.IncomePoint(s.Id)?180:120)+(s.Hull>0?40:0);
         return amount;
     }
     private int Income(int side)=>Revenue(sectors,side);

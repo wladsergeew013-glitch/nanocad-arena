@@ -18,6 +18,86 @@ public sealed partial class Combat
     internal static void CheckField(Action<string,Frame> save)
     {
         static void Check(bool ok,string context){if(!ok)throw new InvalidOperationException("Field review / "+context);}
+        foreach(var map in new[]{ArenaDefinition.Glacier,ArenaDefinition.Port})
+        {
+            var s=Scene.Load(map);
+            var view=new Player(s);
+            var game=new Combat(s,true);game.RestartRound(view);
+            var state=game.Snapshot() with{Time=16,Freeze=0,Notice=""};
+            void Shot(string name,V eye,double yaw,double pitch)
+            {
+                V ground=s.GroundNear(eye);
+                Check(s.CanOccupy(ground),name+" camera");
+                save(name,s.Render(16,new CameraPose(ground,yaw,pitch),state with{PlayerEye=ground,PlayerYaw=yaw}));
+            }
+            if(map.Snow)
+            {
+                Shot("viaduct",new V(823,112,64),.05,.17);
+                Shot("tracks",new V(575,287,64),.5,.21);
+                Shot("escarpment",new V(2160,-460,210),-1.11,0);
+            }
+            else
+            {
+                Shot("ship",new V(1989,667,64),-.48,.11);
+                Shot("dock",new V(2313,1050,64),-1.06,.1);
+                Shot("crane",new V(1080,745,64),.76,.18);
+            }
+            Check(state.Sectors.Length==7,"seven flags");
+            foreach(bool east in new[]{false,true})
+            {
+                var sim=new Combat(s,true);sim.RestartRound(view);
+                if(east)sim.ChangeTeam(Team.CT,view);
+                foreach(var bot in sim.Bots)bot.Health=0;
+                var side=sim.Side;int gate=Strongholds.Gate(!east);
+                sim.sectors[gate]=new(gate,-side,-side,false);
+                view.Place(s,Sector.Location(gate),0);
+                sim.SectorTick(12,view);
+                Check(sim.sectors[gate].Owner==-side&&sim.sectors[gate].Lift==-side,"no breach without E");
+                view.Place(s,Sector.Location(Sector.Control),0);
+                sim.SectorTick(6,view);
+                Check(sim.sectors[Sector.Control].Owner==side,"capture E");
+                var relay=sim.sectors[Sector.Control];
+                Check(relay.SecuredUntil==sim.Time+Sector.RelayHold,"one assault window");
+                sim.sectors[Sector.Control]=relay with{Owner=-side,Lift=-side};
+                sim.SectorTick(12,view);
+                Check(sim.sectors[Sector.Control].Owner==-side,"no instant E recapture");
+                sim.Time+=Sector.RelayHold;sim.SectorTick(12,view);
+                Check(sim.sectors[Sector.Control].Owner==side,"E can be retaken after the timer");
+                view.Place(s,Sector.Location(gate),0);sim.SectorTick(12,view);
+                Check(Strongholds.Open(sim.sectors,!east),"breach through E");
+                sim.sectors[Sector.Control]=new(Sector.Control,-side,-side,false);
+                sim.SectorTick(.1,view);
+                Check(Strongholds.Open(sim.sectors,!east),"E does not restore shield");
+                var income=sim.Income(side);
+                for(int key=1;key<=4;key++)
+                {
+                    int i=Sector.SpawnSite(key);
+                    Check(Sector.SpawnKey(i)==key&&Sector.IncomePoint(i),"deployment on economic flag");
+                    sim.sectors[i]=new(i,side,side,false);
+                }
+                Check(sim.Income(side)==income+720,"four income flags");
+            }
+            view=new Player(s);game.RestartRound(view);
+            var plan=s.Render(16,view.Camera,state with{Field=state.Field with{Open=true}});
+            Check(plan.Labels.Any(t=>t.Text==(map.Snow?"ВИАДУК":"СУДНО")),"landmark on tactical map");
+            save(map.Snow?"ice-plan":"port-plan",plan);
+            foreach(var at in s.TerroristSpawns.Concat(s.CounterSpawns).Append(Strongholds.Rear(false)).Append(Strongholds.Rear(true)).Concat(state.Sectors.Select(f=>f.Center)).Concat(state.Grid.Select(n=>n.Point)))
+            {
+                Check(s.CanOccupy(at)&&s.TryWalk(at,default,out var floor)&&Math.Abs(at.Z-floor.Z)<1,map.Name(UiLanguage.English)+" socket "+at);
+                foreach(var f in state.Sectors)
+                    if(Across(f.Center,at)>100)Check(s.Navigation.Path(at,f.Center).Count>0,"blocked route "+at+" to "+f.Name);
+            }
+            if(map.Snow)
+            {
+                Check(s.Trace(new V(860,600,64),new V(860,1190,64))>.999,"canal underpass");
+                Check(s.Trace(new V(860,850,64),new V(860,850,340))<.6,"viaduct deck");
+            }
+            else
+            {
+                Check(s.Trace(new V(1690,1110,64),new V(1690,1600,64))<.5,"ship blocks fire");
+                Check(s.Trace(new V(1510,1100,64),new V(1510,1100,370))>.999,"open gantry");
+            }
+        }
         {
             var level=Scene.Load(ArenaDefinition.Foundry);
             var view=new Player(level);
@@ -58,7 +138,7 @@ public sealed partial class Combat
             Check(g.Bots.Count==19&&g.Bots.Count(b=>b.Enemy)==10,"recruit past initial limit");
             Check(g.Bots.Select(b=>b.Home).Distinct().Count()==19,"unique homes");
             Check(Math.Abs(g.ReloadTime-basic*.75)<.0001,"reload tier two");
-            for(int i=0;i<4;i++)
+            for(int i=0;i<Sector.Count;i++)
             {
                 var c=Sector.Location(i);Check(scene.CanOccupy(c),"clear site");
                 g.sectors[i]=new(i,-1,-1,false);g.TowerState(i,true);
@@ -69,9 +149,9 @@ public sealed partial class Combat
                 g.BreakTower(i,500);
                 Check(scene.CanOccupy(c)&&scene.TowerMask==0,"open after removal");
             }
-            Check(g.Wave(-1)==8&&g.Wave(1)==10&&Math.Abs(ScienceRate(0,Held(g.sectors,-1))-1.6)<.00001,"flag income");
+            Check(g.Wave(-1)==6.5&&g.Wave(1)==10&&Math.Abs(ScienceRate(0,Held(g.sectors,-1))-2.05)<.00001,"flag income");
             g.sectors[0]=g.sectors[0] with{Contested=true};
-            Check(g.Wave(-1)==8.5,"disputed flags do not accelerate deployment");
+            Check(g.Wave(-1)==7,"disputed flags do not accelerate deployment");
             g.sectors[0]=g.sectors[0] with{Contested=false};
             var a=g.Bots.Where(b=>!b.Enemy).Take(2).ToArray();
             var flag=Sector.Location(0);g.Time=30;
@@ -90,7 +170,7 @@ public sealed partial class Combat
             // Use an actual hull in the open. After a reset Unit is zero and
             // the navigation anchor can lie inside the scenery.
             var chassis=g.home;
-            chassis.Unit=2;chassis.Course=chassis.Azimuth=0;chassis.Position=new V(852,328,64.03);
+            chassis.Unit=2;chassis.Course=chassis.Azimuth=0;chassis.Position=new V(1880,1115,64.03);
             V AimPoint()=>g.FrameFor(chassis,false).World(Model(chassis,false).Pivot)+new V(0,290,0);
             var spot=AimPoint();
             // A correctly aligned mount can still have a wall in its path.
@@ -129,7 +209,7 @@ public sealed partial class Combat
             for(int module=0;module<4;module++)
             {
                 var v=state.Economy.Home with{East=team==1,Position=scene.GroundNear(new V(863,-173,64)),
-                    Unit=2,Hull=HullCapacity(2),Course=-1.24,Azimuth=-.88,Elevation=module==3?.39:.085,Module=module};
+                    Unit=2,Hull=HullCapacity(2),Course=-1.24,Azimuth=-.88,Elevation=module==3?.39:.085,Module=module,Fitted=new Rig(new Part(module,1),default,default,default,default)};
                 save("head-"+team+"-"+module,scene.Render(0,cam,state with{PlayerEye=cam.Eye,PlayerYaw=0,Economy=state.Economy with{Home=v}}));
             }
         }

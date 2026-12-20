@@ -47,7 +47,7 @@ public static class GameDrawing
             DropDisplay.Draw(shapes,labels,game,capsule);
             return;
         }
-        if(!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)
+        if(!game.ShoulderView&&!game.Drive.Active&&!game.Calls.Seated&&!game.Calls.Single)
         {
             int start=shapes.Count;
             ViewModels.Draw(shapes,game);
@@ -70,7 +70,43 @@ public static class GameDrawing
             Line(-310,0,310,0);Line(0,-310,0,310);
             foreach(int x in new[]{-120,-60,60,120}){Line(x,-5,x,5);Line(-5,x,5,x);}
         }
-        if(!game.Calls.Open&&game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
+        if(!game.Calls.Open&&game.HeatResult is {} heat&&!game.Score&&game.Menu<0&&!game.Dead)
+        {
+            int color=heat.Loss==0?0x78E6FF:heat.Knockout?0xFF9771:0xFFCF70;
+            string label=heat.Loss==0?Pick("ЩИТ 0","SHIELD 0"):
+                (heat.Count>1?Pick("ЦЕЛЕЙ ","TARGETS ")+heat.Count+"   ":"")+"-"+heat.Loss;
+            Rect(29,22,18+12*label.Length,30,0x0B1926);
+            Rect(29,22,4,30,color);Text(38,28,label,18,color);
+            if(heat.Loss>0)for(int i=-1;i<=1;i+=2)
+            {
+                Shape(0x0B1926,i*23,0,i*12,12,i*12,3,i*16,0,i*12,-3,i*12,-12);
+                Shape(color,i*21,0,i*13,8,i*17,0,i*13,-8);
+            }
+        }
+        else if(!game.Calls.Open&&game.MossNotice is {} moss&&!game.Score&&game.Menu<0&&!game.Dead)
+        {
+            int color=moss.Blocked?0x72DEFF:moss.Finished?0xFF956B:0xCDFF6C;
+            string label=moss.Blocked?Pick("ЩИТ  0","SHIELD  0"):
+                (moss.Finished?Pick("ВЫБЫЛ  ","OUT  "):moss.Kind==MossTarget.Actor?"":Pick("КОРПУС  ","HULL  "))+moss.Loss;
+            Rect(27,12,16+13*label.Length,30,0x0C2030);Rect(27,12,3,30,color);
+            Text(35,19,label,18,color);
+            if(moss.Blocked)
+            {
+                Shape(0x0C2030,-18,12,0,19,18,12,15,-9,0,-21,-15,-9);
+                Shape(color,-16,11,0,17,16,11,13,9,0,13,-13,9);
+                Shape(color,-16,11,-12,9,-10,-6,0,-15,0,-19,-14,-8);
+                Shape(color,16,11,12,9,10,-6,0,-15,0,-19,14,-8);
+                Shape(color,0,7,3,0,0,-7,-3,0);
+            }
+            else
+            {
+                Shape(color,-19,0,-10,8,-14,0,-10,-8);
+                Shape(color,19,0,10,8,14,0,10,-8);
+                Shape(color,0,19,-8,10,0,14,8,10);
+                Shape(color,0,-19,-8,-10,0,-14,8,-10);
+            }
+        }
+        else if(!game.Calls.Open&&game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
         {
             int hit=game.Elimination?0xFF704B:0xFFEFAC;
             if(game.Menu<0&&!game.Score)Text(26,21,(game.Elimination?Pick("ВЫБЫЛ ","OUT "):"")+game.Dealt,20,hit);

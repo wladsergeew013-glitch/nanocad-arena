@@ -10,6 +10,7 @@
     <InterceptAssembly Condition="'$(InterceptAssembly)' == ''">../../Intercept/bin/Release/net6.0-windows/Intercept.dll</InterceptAssembly>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../../InterceptDemo/RoomTest.cs" />
     <Reference Include="Intercept" HintPath="$(InterceptAssembly)" />
   </ItemGroup>
 </Project>

@@ -119,7 +119,7 @@ internal sealed partial class GameWindow
         result.Add("drop pin, fog, guarded flight, refund, restart and faction checks OK");
         var duty=new Combat(scene,true);
         duty.CheckDuty(body,()=>{frame=scene.Render(duty.Time,body.Camera,duty.Snapshot());save("late-match");});
-        result.Add("both pilot factions, crew relief, priorities, shield and ground capture OK");
+        result.Add("Collective autopilot, Dominion crew relief, priorities, shield and ground capture OK");
         var finance=new Combat(scene,true);
         finance.CheckFunds(body,name=>{frame=scene.Render(finance.Time,body.Camera,finance.Snapshot());save(name);});
         result.Add("HQ permissions, reserves, debit log, delayed plant, queue and faction budgets OK");

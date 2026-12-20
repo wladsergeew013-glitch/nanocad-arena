@@ -5,6 +5,7 @@ internal readonly struct Mount
 {
     internal readonly V Pivot,Along,Side,Up;
     internal readonly double Width,Span;
+    private readonly int sample;
     internal Mount(int unit,bool east,int module,double course,double yaw,double pitch)
     {
         V z=new(0,0,1),forward=new(Math.Cos(course),Math.Sin(course),0);
@@ -21,10 +22,14 @@ internal readonly struct Mount
         Along=flat*Math.Cos(pitch)+z*Math.Sin(pitch);
         Up=Along.Cross(Side);
         Span=module switch{2=>74,3=>28,1=>40,_=>54};
-        Pivot+=z*(unit==3?-8:11)*Width;
+        sample=GalleryMesh.Sample(unit,east,module);
+        if(sample>=0)
+            Pivot+=z*(.594*GalleryMesh.Size*Width+.06);
+        else Pivot+=z*(unit==3?-8:11)*Width;
     }
     internal V Local(double a,double b=0,double h=0)=>Pivot+(Along*a+Side*b+Up*h)*Width;
-    internal V Tip(int module,int hand)=>Local(Span,module switch{0=>hand*6,1=>0,3=>hand*13,_=>0});
+    internal V Tip(int module,int hand)=>Local(Span,sample>=0?hand*GalleryMesh.Offset(sample)*GalleryMesh.Size:
+        module switch{0=>hand*6,1=>0,3=>hand*13,_=>0});
 }
 // Same support plane, bob and scale as the vehicle mesh. Convert in both
 // directions so slopes change the model and the sight together.

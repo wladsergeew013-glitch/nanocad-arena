@@ -1,0 +1,26 @@
+# Intercept / C-9. Parametric turret mock-up. metres, Z up, +X forward
+units("m")
+L = 1.47
+track = 0.255
+base = cyl(.58,.12,segs=16,z0=0) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38)
+ring = cyl(.52,.095,segs=16,z0=.12) | mat("copper",color=(.97,.34,.075),metallic=.4) | group("yaw",pivot=(0,0,.12))
+mantle = box(1.09,1.22,.34,at=(-.10,0,.352)) | bevel(vertical,.19) | mat("ocean",color=(.16,.27,.39),metallic=.44) | group("yaw")
+back = box(.42,1.02,.42,at=(-.44,0,.52)) | bevel(vertical,.095) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38) | group("yaw")
+lid = box(.49,.92,.07,at=(-.40,0,.76)) | bevel(vertical,.09) | mat("ice",color=(.69,.81,.82),metallic=.34) | group("yaw")
+bearing = cyl(.215,.98,axis=y,segs=12,at=(.16,0,.594)) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38) | group("yaw/elevation",pivot=(.16,0,.594))
+optic = box(.25,.24,.14,at=(.025,0,.828)) | bevel(vertical,.036) | mat("ocean",color=(.16,.27,.39),metallic=.44) | group("yaw/elevation")
+lens = box(.016,.16,.065,at=(.155,0,.832)) | mat("sensor",color=(.15,.89,.86),emissive=(.08,.72,.68)) | group("yaw/elevation")
+# starboard
+side0 = box(1.14,.28,.42,at=(-.02,-1*.56,.565)) | bevel(vertical,.108) | mat("ocean",color=(.16,.27,.39),metallic=.44) | group("yaw")
+shield0 = box(1.04,.286,.105,at=(-.045,-1*.56,.778)) | bevel(vertical,.103) | mat("ice",color=(.69,.81,.82),metallic=.34) | group("yaw")
+cap0 = cyl(.151,.073,axis=y,segs=10,at=(.16,-1*.706,.594)) | mat("copper",color=(.97,.34,.075),metallic=.4) | group("yaw")
+pin0 = cyl(.103,.081,axis=y,segs=10,at=(.16,-1*.725,.594)) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38) | group("yaw")
+# port
+side1 = box(1.14,.28,.42,at=(-.02,1*.56,.565)) | bevel(vertical,.108) | mat("ocean",color=(.16,.27,.39),metallic=.44) | group("yaw")
+shield1 = box(1.04,.286,.105,at=(-.045,1*.56,.778)) | bevel(vertical,.103) | mat("ice",color=(.69,.81,.82),metallic=.34) | group("yaw")
+cap1 = cyl(.151,.073,axis=y,segs=10,at=(.16,1*.706,.594)) | mat("copper",color=(.97,.34,.075),metallic=.4) | group("yaw")
+pin1 = cyl(.103,.081,axis=y,segs=10,at=(.16,1*.725,.594)) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38) | group("yaw")
+slide0 = box(.72,.52,.33,at=(.449,0,.594)) | bevel(vertical,.063) | mat("ice",color=(.69,.81,.82),metallic=.34) | group("yaw/elevation")
+tube0 = cyl(.132,L,axis=x,segs=10,at=(.603+L*.5,0,.594)) | mat("iron",color=(.10,.14,.19),metallic=.72,roughness=.38) | group("yaw/elevation/recoil0",pivot=(.603,0,.594))
+sleeve0 = cyl(.18,.28,axis=x,segs=10,at=(.639+L,0,.594)) | cut(cyl(.086,.34,axis=x,segs=10,at=(.639+L,0,.594))) | mat("ocean",color=(.16,.27,.39),metallic=.44) | group("yaw/elevation/recoil0")
+band0 = cyl(.186,.064,axis=x,segs=10,at=(.563+L,0,.594)) | mat("copper",color=(.97,.34,.075),metallic=.4) | group("yaw/elevation/recoil0")

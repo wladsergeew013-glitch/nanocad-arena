@@ -7,10 +7,12 @@ internal static partial class CommandScreen
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         for(int i=0;i<4;i++)
         {
-            if(In(82+i*169,176,160,52))return Region+i;
+
             if(In(82+i%2*338,63-i/2*80,329,72))return '3'+i;
             if(In(82+i*169,-188,160,112))return Equipment+Hangar.Model(i,east);
         }
+        for(int i=0;i<Sector.Count;i++)
+            if(In(82+i*96,176,90,52))return Region+i;
         if(In(82,-263,667,57))return '0';
         if(In(82,-322,318,46))return 'V';
         if(!east&&In(412,-322,337,46))return 'X';
@@ -25,20 +27,27 @@ internal static partial class CommandScreen
         int hover=PanelHit(g.Front.Pointer,east);
         int Face(int n)=>hover==n?0x30506A:raised;
         const int muted=0x456582;
-        T(84,250,L("ЛИНИЯ ФРОНТА","FRONT LINE"),19);
-        T(419,250,L("ЛКМ по точке   /   Приблизить","Click a sector to zoom"),16,soft);
+        bool open=Strongholds.Open(g.Sectors,!east);
+        int next=Strongholds.Objective(g.Sectors,east);
+        string attack=open?(east?L("УНИЧТОЖЬТЕ ШТАБ","DESTROY HQ"):L("УНИЧТОЖЬТЕ ЯДРО","DESTROY CORE")):
+            next==Sector.Control?L("ЦЕНТР E","CENTRAL E"):L("ШТУРМ ","ASSAULT ")+(east?"A":"D");
+        T(84,250,attack,18,gold);
+        T(351,251,L("B C F G   +180 ВЛ   /   5 с","B C F G   +180 INF   /   5 s"),16,soft);
         for(int i=0;i<g.Sectors.Length;i++)
         {
             var f=g.Sectors[i];int tone=SectorColor(f,g);
-            int x=82+i*169;
-            R(x,176,160,52,Face(Region+i));
-            R(x+8,185,34,34,tone);
-            T(x+18,194,f.Name,21,bg);
-            T(x+52,196,ControlText(f,g),16,f.Contested?gold:ink);
+            int x=82+i*96;
+            bool locked=i==Strongholds.Gate(!east)&&next==Sector.Control;
+            R(x,176,90,52,Face(Region+i));
+            R(x+6,186,30,32,tone);
+            T(x+14,194,f.Name,20,bg);
             bool visible=g.Seen(f.Center)||f.Capturing==(east?-1:1);
             double fill=visible?Math.Abs(f.Lift):f.Owner!=0?1:0;
-            R(x,176,160,4,muted);
-            R(x,176,160*fill,4,f.Owner==0&&visible?Banner.Owner(f.Capturing):tone);
+            string detail=f.SecuredUntil>g.Time?Math.Ceiling(f.SecuredUntil-g.Time)+L("с","s"):locked?L("ЩИТ","LOCK"):f.Contested?L("БОЙ","HOT"):
+                f.Hull>0?"+"+f.Hull:fill>0?fill.ToString("0%"):i==Sector.Control?L("ЦЕЛЬ","GOAL"):"–";
+            T(x+40,196,detail,14,f.Contested||i==next?gold:ink);
+            R(x,176,90,4,muted);
+            if(fill>0)R(x,176,90*fill,4,f.Owner==0&&visible?Banner.Owner(f.Capturing):tone);
         }
         T(84,146,L("ШТАБ","OPERATIONS"),17,soft);
         T(282,146,L("Доход энергии","Power income"),16,soft);
@@ -67,14 +76,14 @@ internal static partial class CommandScreen
             bool built=slot.Unit!=0,ready=h.Generator>0&&h.Research>=level&&h.Power>=energy&&field.Budget>=price;
             int color=built?cold:ready?gold:soft;
             R(x,-188,160,112,Face(id));R(x,-78,160,3,color);
-            MapIcons.Vehicle(shapes,new V(x+26,-102,0),16,model,color,built&&slot.PilotId==0);
+            MapIcons.Vehicle(shapes,new V(x+26,-102,0),16,model,color,built&&slot.Vacant);
             T(x+49,-108,Combat.ChassisName(model,east,g.Language),16,color);
             string state=built?slot.Hull+" HP":h.Generator==0?L("Нужен узел","Generator"):
                 h.Research<level?L("Нужен ур. ","Needs LV ")+level:h.Power<energy?L("Мало энергии","Low power"):
                 field.Budget<price?L("Нужны ВЛ","Need INF"):L("Готово","Ready");
             T(x+13,-141,state,16,built||ready?ink:soft);
-            T(x+13,-170,built?slot.PilotId<0?L("Вы","You"):slot.PilotId>0?L("Пилот #","Pilot #")+slot.PilotId:
-                slot.BoardingId!=0?L("Идёт #","On way #")+slot.BoardingId:L("Без пилота","Idle"):
+            T(x+13,-170,built?slot.Autonomous?slot.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):g.BoardingUnit==slot.Unit?L("Ваше место","Your seat"):slot.PilotId<0?L("Вы","You"):slot.PilotId>0?L("Пилот #","Pilot #")+slot.PilotId:
+                slot.BoardingId!=0?L("Идёт #","On way #")+slot.BoardingId:Tech.Uncrewed(east,h.Mask)?L("Ожидание","On hold"):L("Без пилота","Idle"):
                 price+L(" ВЛ "," INF ")+energy+L(" Э"," E"),15,built?color:gold);
         }
         R(82,-263,667,57,Face('0'));

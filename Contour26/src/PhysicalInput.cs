@@ -6,9 +6,19 @@ internal sealed class PhysicalInput
 {
     internal static readonly int[] Keys=new[]{0x75,27,0x42,0x48,0x4d,KeyActions.LanguageKey,1,2,8,9,13,16,17,18,32,0x57,0x41,0x53,0x44,0x52,0x47,0x45,0x74,0xbc,0xbe,0x5b,0x5c}
         #if INTERCEPT
-        .Append(0x2C).Append(0x7B).Append(0x56).Append(0x43).Append(0x58).Append(0x46).Append(0x54).Append(0x4E).Append(0x50).Append(0x51).Append(0x59).Append(0x5A).Concat(Enumerable.Range(0x25,4))
+        .Append(4).Append(0x2C).Append(0x7B).Append(0x4A).Append(0x56).Append(0x43).Append(0x58).Append(0x46).Append(0x54).Append(0x4E).Append(0x50).Append(0x51).Append(0x59).Append(0x5A).Concat(Enumerable.Range(0x25,4))
 #endif
         .Concat(Enumerable.Range(0x30,10)).Concat(Enumerable.Range(0x60,10)).ToArray();
+    internal static int MouseKey(nuint message,bool swapped)=>message switch
+    {
+        0x201 or 0x202=>swapped?2:1,
+        0x204 or 0x205=>swapped?1:2,
+#if INTERCEPT
+        0x207 or 0x208=>4,
+#endif
+        _=>0
+    };
+    internal static bool MousePressed(nuint message)=>message is 0x201 or 0x204 or 0x207;
     private readonly object gate=new();
     private readonly bool[] down=new bool[256],blocked=new bool[256];
     private readonly double[] taps=Enumerable.Repeat(double.NegativeInfinity,256).ToArray();
@@ -19,7 +29,7 @@ internal sealed class PhysicalInput
     internal double MaxSampleGapMs {get;private set;}
     internal int MovementPresses {get;private set;}
     internal int ScorePresses {get;private set;}
-    internal readonly record struct Snapshot(bool[] Held,int[] Actions,bool FireTap,bool AimTap,bool JumpTap,double EscapeHeldMs,double AgeMs);
+    internal readonly record struct Snapshot(bool[] Held,int[] Actions,bool FireTap,bool AimTap,bool MiddleTap,bool JumpTap,double EscapeHeldMs,double AgeMs);
     internal bool FocusReady {get{lock(gate)return focusReady;}}
     internal void LoseFocus()
     {
@@ -76,7 +86,7 @@ internal sealed class PhysicalInput
         {
             var held=new bool[256];foreach(int key in Keys)held[key]=down[key]&&!blocked[key];
             bool Tap(int key)=>now-taps[key]<=80;
-            var result=new Snapshot(held,actions.Drain(now),Tap(1),Tap(2),Tap(32),held[27]?now-escapeAt:0,actions.LastAgeMs);
+            var result=new Snapshot(held,actions.Drain(now),Tap(1),Tap(2),Tap(4),Tap(32),held[27]?now-escapeAt:0,actions.LastAgeMs);
             foreach(int key in Keys)taps[key]=double.NegativeInfinity;
             return result;
         }

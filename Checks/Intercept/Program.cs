@@ -7,6 +7,37 @@ using System.Drawing.Imaging;
 
 const double dt = .025;
 var scene = Scene.Load(ArenaDefinition.Port);
+if(args.Length==3&&args[0]=="--room-test")
+{
+    var pilot=new Player(scene);
+    var session=new Combat(scene,true);
+    session.RestartRound(pilot);
+    RoomTrial.Run(scene,session,pilot,args[1],args[2]);
+    return;
+}
+if(args.Length==2&&args[0]=="--field")
+{
+    FieldChecks.Run(scene);
+    VehicleChecks.Run(scene);
+    PreviewChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
+    AutopilotChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
+    return;
+}
+if(args.Length==2&&args[0]=="--squad")
+{
+    SquadChecks.Run(args[1],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[1],name+".png"));
+    });
+    return;
+}
+if(args.Length==2&&args[0]=="--aid-matches"){AidChecks.Matches(args[1]);return;}
+if(args.Length==2&&args[0]=="--aid")
+{
+    AidChecks.Run(args[1],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[1],name+".png"));
+    });
+    return;
+}
 if(args.Length==1&&args[0]=="--field"){FieldChecks.Run(scene);VehicleChecks.Run(scene);return;}
 if(args.Length==1&&args[0]=="--drivers"){VehicleChecks.Run(scene);return;}
 if(args.Length==2&&args[0]=="--art")
@@ -23,7 +54,33 @@ if(args.Length==2&&args[0]=="--art")
 }
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'Z','C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'J','Z','C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+Require(sampled.Contains(4)&&!KeyActions.IsAction(4),"nanoCAD middle button independent of hotkeys");
+{
+    var t=assembly.GetType("CadDustLab.PhysicalInput")!;
+    var capture=Activator.CreateInstance(t,true)!;
+    object CallInput(string method,params object[] values)=>t.GetMethod(method,
+        System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic)!.Invoke(capture,values)!;
+    var keys=new bool[256];
+    CallInput("GainFocus",keys,0d);CallInput("Capture",true);
+    var methods=System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static;
+    int Button(nuint code,bool swapped)=>(int)t.GetMethod("MouseKey",methods)!.Invoke(null,new object[]{code,swapped})!;
+    bool Pressed(nuint code)=>(bool)t.GetMethod("MousePressed",methods)!.Invoke(null,new object[]{code})!;
+    Require(Button(0x207,false)==4&&Button(0x208,true)==4&&Pressed(0x207)&&!Pressed(0x208)&&
+        Button(0x201,true)==2&&Button(0x205,true)==1&&Button(0x20a,false)==0,"nanoCAD mouse message mapping");
+    keys[Button(0x207,false)]=Pressed(0x207);CallInput("Sample",keys,2d);
+    keys[Button(0x208,false)]=Pressed(0x208);CallInput("Sample",keys,4d);
+    bool Middle(double now)
+    {
+        object state=CallInput("Read",now);
+        return (bool)state.GetType().GetProperty("MiddleTap")!.GetValue(state)!;
+    }
+    Require(Middle(10)&&!Middle(11),"single middle tap between samples");
+    keys[4]=true;CallInput("LoseFocus");CallInput("GainFocus",keys,12d);CallInput("Capture",true);
+    CallInput("Sample",keys,13d);
+    var middleSnapshot=CallInput("Read",14d);
+    Require(!((bool[])middleSnapshot.GetType().GetProperty("Held")!.GetValue(middleSnapshot)!)[4],"held middle blocked on resume");
+}
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {
     var md = pe.GetMetadataReader();
@@ -31,7 +88,7 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh" }),
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh", "Intercept.gallery.mesh", "Intercept.falls.json" }),
     "Self-contained maps and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
@@ -194,7 +251,7 @@ Require(spawns.Length == 16 && spawns.Distinct().Count() == 16, "Both teams have
 foreach (var spawn in spawns)
 {
     Require(scene.CanOccupy(spawn), "Spawn clearance");
-    foreach(var destination in Enumerable.Range(0,4).Select(Sector.Location).Concat(new[]{Strongholds.Approach(spawn.X<864)}))
+    foreach(var destination in Enumerable.Range(0,Sector.Count).Select(Sector.Location).Concat(new[]{Strongholds.Approach(spawn.X<864)}))
     {
         var path = scene.Navigation.Path(spawn,destination);
         Require(path.Count > 1, $"Path from {spawn} to {destination}");
@@ -206,12 +263,12 @@ foreach (var spawn in spawns)
         }
     }
 }
-Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 80 spawn / sector and base routes");
+Console.WriteLine($"Port 17: {scene.FaceCount} faces, {scene.Navigation.Areas.Count} areas, 128 spawn / sector and base routes");
 var player = new Player(scene);
 var game = new Combat(scene,true);
 game.RestartRound(player);
 var lobby = game.Snapshot();
-Require(game.Bots.Count == 9 && game.Snapshot().Sectors.Length==4 && game.Money==0 && game.Armor==100 && game.Weapon.Id=="galil" && lobby.Automatic, "Starter loadout and AI economy");
+Require(game.Bots.Count == 9 && game.Snapshot().Sectors.Length==Sector.Count && game.Money==0 && game.Armor==100 && game.Weapon.Id=="galil" && lobby.Automatic, "Starter loadout and AI economy");
 var origin = player.Camera;
 var training=Scene.Load(ArenaDefinition.Foundry);
 foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
@@ -286,7 +343,7 @@ Require(game.MatchComplete && Math.Min(final.Economy.Home.Integrity,final.Econom
 Require(Strongholds.Open(final.Sectors,final.Economy.Home.Integrity==0?final.Economy.Home.East:final.Economy.Rival.East),
     "Destroyed base requires the opposing side to hold its gate");
 game.RestartRound(player,true);
-Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Snapshot().Sectors.Length==4,"New series");
+Require(game.RoundNumber==1 && game.TWins+game.CtWins==0 && game.Snapshot().Sectors.Length==Sector.Count,"New series");
 var cameraPreview = new CameraPose(new V(630,427,64.03),2.06,.115);
 var snapshot = lobby with
 {
@@ -375,6 +432,27 @@ foreach(bool detailed in new[]{false,true})
 }
 FieldChecks.Run(scene);
 VehicleChecks.Run(scene);
+if(args.Length==1)MossChecks.Run(args[0],(name,frame)=>{
+    CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+});
+if(args.Length==1)PreviewChecks.Run(args[0],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+    });
+if(args.Length==1)AutopilotChecks.Run(args[0],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+    });
+if(args.Length==1)SquadChecks.Run(args[0],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+    });
+if(args.Length==1)AidChecks.Run(args[0],(name,frame)=>{
+    CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+});
+if(args.Length==1)GroupChecks.Run(args[0],(name,frame)=>{
+    CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+});
+if(args.Length==1)AuroraChecks.Run(args[0],(name,frame)=>{
+    CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+});
 var digest = Replay.Digest();
 if (args.Length == 1) File.WriteAllText(Path.Combine(args[0], "replay.txt"), digest);
 Console.WriteLine($"DLL replay: {digest}");

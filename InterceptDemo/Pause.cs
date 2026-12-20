@@ -8,6 +8,7 @@ internal sealed partial class GameWindow
     private static Rectangle PauseRect(int n)=>n switch
     {
         <5=>new(80,302+n*89,473,73),
+        16=>new(689,463,481,73),
         14=>new(694,628,367,74),
         15=>new(1078,628,367,74),
         _=>new(683,217+(n-5)*67,780,57)
@@ -15,6 +16,7 @@ internal sealed partial class GameWindow
     private int PauseHit(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=q.X<1315?-1:1;
+        if(pauseTab==0&&!game.Demolition&&PauseRect(16).Contains((int)q.X,(int)q.Y))return 16;
         for(int i=0;i<16;i++)
             if((i<5||pauseTab==1&&i is >=5 and <14||pauseTab==4&&i>=14)&&
                 PauseRect(i).Contains((int)q.X,(int)q.Y))return i;
@@ -40,6 +42,7 @@ internal sealed partial class GameWindow
                 break;
             case 14:pauseTab=0;break;
             case 15:Close();return;
+            case 16:if(!verifying&&!game.Demolition)OpenRoom(false);return;
         }
         Invalidate();
     }
@@ -95,6 +98,13 @@ internal sealed partial class GameWindow
         string team=bomb?(east?"Защита":"Атака"):UiLanguage.Russian.Faction(east);
         if(pauseTab==0)
         {
+            if(!bomb)
+            {
+                var a=PauseRect(16);
+                R(a,pauseHover==16?0x285062:0x102436,245);
+                T(a.X+25,a.Y+35,"F8",21,mint,true,true);
+                T(a.X+90,a.Y+35,game.RoomLink==null?"Сетевая игра":game.IsGuest?"Комната   /   Второй игрок":"Комната   /   Ведущий",24,white,true);
+            }
             R(new(689,558,835,244),0x071624,222);
             R(new(689,558,103,5),east?mint:fire);
             T(730,606,bomb?"ЗАКЛАДКА    /    РАУНД "+game.RoundNumber+" ИЗ "+game.RoundLimit:"ЗАВОЕВАНИЕ    /    "+team.ToUpperInvariant(),23,east?mint:fire,true,true);

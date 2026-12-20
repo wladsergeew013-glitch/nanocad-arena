@@ -1,0 +1,7 @@
+{
+  "name":"intercept-atelier",
+  "private":true,
+  "type":"module",
+  "scripts":{"cook":"node cook.mjs","build":"node build.mjs"},
+  "devDependencies":{"esbuild":"0.25.12","three":"0.181.2"}
+}

@@ -7,10 +7,33 @@ internal sealed partial class GameWindow
 {
     // Exercise the shipped input handlers and frame painter without taking the
     // desktop cursor or sending keyboard events to other applications.
+    internal void AuroraReview(string folder)
+    {
+        using var bitmap=new Bitmap(1280,720);
+        using var graphics=Graphics.FromImage(bitmap);
+        void PaintFrame(Frame shot)=>canvas.Paint(graphics,shot,false,null);
+        AuroraChecks.Run(folder,(name,shot)=>{
+            PaintFrame(shot);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        },PaintFrame);
+    }
+    internal void MossReview(string folder)
+    {
+        using var bitmap=new Bitmap(1280,720);
+        using var graphics=Graphics.FromImage(bitmap);
+        MossChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(graphics,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+    }
     internal void Verify(string folder)
     {
         Directory.CreateDirectory(folder);
+        PresentationCheck.Verify(folder,frame!);
         Combat.FootCheck(folder);
+        Endurance.CheckJournal(folder);
+        MossReview(folder);
+        AuroraReview(folder);
         static void Check(bool ok, string step)
         {
             if (!ok) throw new InvalidOperationException(step);
@@ -30,6 +53,11 @@ internal sealed partial class GameWindow
         Check(!typeof(GameWindow).Assembly.GetReferencedAssemblies().Any(a => a.Name is "hostmgd" or "hostdbmgd"), "CAD dependency");
         void Click(int x,int y)=>OnMouseDown(new(MouseButtons.Left,1,(int)(x*.8),(int)(y*.8),0));
         Save("start");
+        Click(799,840);Check(gallery!=null&&briefing&&!playing,"Gallery opens from lobby");
+        Save("menu-gallery");Tap(Keys.D2);Tap(Keys.Right);Tap(Keys.Escape);
+        Check(gallery!=null,"Back one branch");Tap(Keys.G);
+        Check(gallery==null&&briefing&&!playing,"Gallery closes to lobby");
+        RoomPicker.CheckFlow(folder);
         Tap(Keys.F9);Check(updates.Open,"Update panel");
         updates.Preview=new(UpdatePhase.Available,new Updates.Release(Updates.Current+1,"","","","",""));
         Save("update-Available");
@@ -52,10 +80,12 @@ internal sealed partial class GameWindow
         Save("foundry");Tap(Keys.Enter);Step();
         Check(scene.Arena.Demolition&&game.Snapshot().Bomb.Enabled&&game.Difficulty==2&&game.PlayerTeam==Team.CT&&
               game.MouseSensitivity==11&&!game.SoundOn&&game.BotCount==10,"Apply settings");
+        Check(singleBuffer&&!DoubleBuffered,"Gameplay uses one output buffer");
         Save("foundry-play");Tap(Keys.F12);Check(pendingShot!.GetAwaiter().GetResult().StartsWith("Снимок"),"F12 shot");
         Check(Directory.GetFiles(testShotFolder,"*.png").Length==2,"Screenshot no duplicates");
         foreach(var file in Directory.GetFiles(testShotFolder,"*.png")){using var image=new Bitmap(file);Check(image.Size==ClientSize,"Shot size");}
         testShotFolder=null;Tap(Keys.F6);var held=game;double paused=game.Time;
+        Check(!singleBuffer&&DoubleBuffered,"Restore menu buffering on pause");
         Tap(Keys.F4);Check(briefing&&!stagedBomb,"Pause to lobby");Tap(Keys.Escape);
         Check(!briefing&&held==game&&paused==game.Time,"Cancel without losing a match");
         Tap(Keys.F4);Click(240,380);Click(210,730);Click(1245,209);Click(1245,277);Click(1245,344);Click(1500,420);
@@ -130,6 +160,15 @@ internal sealed partial class GameWindow
         for(int i=0;i<65;i++)Step();
         Check(game.MapOpen&&game.Dead,"Deployment screen");
         Save("deploy");
+        Check(game.Snapshot().Support.Self.Stage is CareStage.Coming or CareStage.Treating,"Medic on duty");
+        Tap(Keys.M);Step();Check(game.Dead&&!game.MapOpen,"M to casualty");
+        Tap(Keys.M);Step();Check(game.Dead&&game.MapOpen,"M to deployment");
+        for(int i=0;i<300&&game.Dead;i++)Step();
+        Check(!game.Dead&&game.Health==50&&game.Armor==0&&!game.MapOpen,"Medic arrived in WinForms");
+        game.HurtPlayer(500,player,ending:EndEffect.Helmet);
+        for(int i=0;i<65;i++)Step();
+        Check(game.MapOpen&&game.Dead&&game.Snapshot().Support.Self.Stage==CareStage.Deploy,"Final casualty cannot be revived");
+        Save("deploy-final");
         for(int i=0;i<355;i++)Step();
         Check(game.Dead&&game.MapOpen,"No automatic respawn");
         Tap(Keys.Enter);Step();
@@ -245,7 +284,7 @@ internal sealed partial class GameWindow
             var watch=Stopwatch.StartNew();
             game.Advance(player,default,.025);
             for(int j=0;j<actors.Length;j++)actors[j]=actors[j] with{WalkPhase=i*.012+1};
-            frame=scene.Render(0,view,trial with{Time=i*.025});
+            frame=projection.Draw(scene,0,view,trial with{Time=i*.025});
             OnPaint(paint);
             if(i>=0)ms.Add(watch.Elapsed.TotalMilliseconds);
             if(i==2)Save("stress");

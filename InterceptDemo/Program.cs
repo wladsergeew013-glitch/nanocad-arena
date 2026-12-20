@@ -18,11 +18,18 @@ internal static class Program
         bool crews=args.Length==2&&args[0]=="--crews-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
         bool probe=args.Length==2&&args[0]=="--render-test";
-        bool strategy=args.Length==2&&(args[0] is "--strategy-test" or "--strategy-flat-test" or "--duel-test");
+        bool aurora=args.Length==2&&args[0]=="--aurora-test";
+        bool moss=args.Length==2&&args[0]=="--moss-test";
+        bool endurance=args.Length==2&&args[0]=="--endurance-test";
+        int seed=16044;
+        bool seeded=args.Length==3&&args[0]=="--duel-test"&&int.TryParse(args[2],out seed);
+        bool strategy=seeded||args.Length==2&&(args[0] is "--strategy-test" or "--strategy-flat-test" or "--duel-test");
         bool traffic=args.Length==2&&args[0]=="--traffic-test";
         bool room = args.Length==3 && args[0]=="--room-test";
-        bool timing = args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool snowHd=args.Length==2&&args[0]=="--snow-fullhd-test";
+        bool flyer=args.Length==2&&args[0]=="--flyer-test";
+        bool timing = flyer||snowHd||args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
+        bool verify = engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -33,17 +40,20 @@ internal static class Program
             if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}
             if(probe){RenderProbe.Run(args[1]);return 0;}
+            if(endurance){Endurance.Run(args[1]);return 0;}
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
-            if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test");return 0;}
+            if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test",seed);return 0;}
             using var window = new GameWindow(verify);
-            if(engineers)window.EngineerReview(args[1]);
+            if(aurora)window.AuroraReview(args[1]);
+            else if(moss)window.MossReview(args[1]);
+            else if(engineers)window.EngineerReview(args[1]);
             else if(tactics)window.TacticsReview(args[1]);
             else if(cabin)window.CockpitReview(args[1]);
             else if(supplies)window.SupplyReview(args[1]);
             else if(garage)window.GarageReview(args[1]);
             else if(foundry)window.FoundryReview(args[1]);
             else if(field)window.FieldReview(args[1]);
-            else if(timing)window.TimeWindow(args[1],args[0]=="--drive-test",args[0]=="--fall-test",args[0]=="--snow-test",args[0]=="--drop-test",args[0] is "--fullhd-test" or "--fine-test",args[0]=="--fine-test",args[0]=="--map-test",args[0]=="--construction-test");
+            else if(timing)window.TimeWindow(args[1],flyer||args[0]=="--drive-test",args[0]=="--fall-test",flyer||snowHd||args[0]=="--snow-test",args[0]=="--drop-test",flyer||snowHd||args[0] is "--fullhd-test" or "--fine-test",args[0]=="--fine-test",args[0]=="--map-test",args[0]=="--construction-test");
             else if(room)window.RoomTest(args[1],args[2]);
             else if (verify) window.Verify(args[1]);
             else Application.Run(window);

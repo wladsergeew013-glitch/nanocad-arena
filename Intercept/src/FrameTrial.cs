@@ -5,11 +5,13 @@ internal static class FrameTrial
 {
     internal const int Warmup=30, Samples=300, Total=Warmup+Samples;
     internal const double Step=.025;
-    internal static void Prepare(Scene scene,Combat game,Player player,bool drive=false,bool works=false)
+    internal static void Prepare(Scene scene,Combat game,Player player,bool drive=false,bool works=false,bool workshop=false)
     {
         if(game.BotCount!=15)game.SetBotCount(15,player);
         else game.RestartRound(player,true);
         if(works){game.StartWorksTrial(player);return;}
+        if(workshop){game.StartWorkshopTrial(player);return;}
+        if(drive&&scene.Arena.Snow){game.StartFlyerTrial(player);return;}
         if(drive)
         {
             if(game.PlayerTeam!=Team.CT)game.ChangeTeam(Team.CT,player);
@@ -76,6 +78,98 @@ internal static class FrameTrial
         Walk:n<48,Dx:n is >=90 and <228?7:n>=228?-6:0,
         Fire:n is >=60 and <144 or >=243 and <300,
         Actions:n is 240 or 275?new int[]{'V'}:null);
+}
+
+// Fixed setup, ordinary GameInput after boarding. The same 330 steps exercise
+// both cameras, the three sockets and their cooldowns in both renderers.
+internal sealed class FlyerTrial
+{
+    internal static readonly Rig Loadout=new(new(2,3),new(1,2),new(2,1),default,new(2,1));
+    internal static GameInput Controls(int n)=>new(
+        Forward:n is >=32 and <87?.45:0,
+        Dx:n is >=82 and <108?3:n is >=131 and <157?-3:0,
+        Fire:n is >=35 and <188 or >=200 and <224,
+        Actions:n switch{28 or 296=>new int[]{'Z'},64 or 126 or 190=>new int[]{'X'},
+            229 or 276=>new int[]{'V'},_=>null})
+        {Middle=n is >=35 and <54,RightHeld=n is >=36 and <58};
+
+    public int Slots {get;private set;}
+    public int Cockpit {get;private set;}
+    public int Chase {get;private set;}
+    public int Changed {get;private set;}
+    public int Manual {get;private set;}
+    public int Pulses {get;private set;}
+    internal void Presented(CombatSnapshot? state)
+    {
+        if(state==null||!state.Drive.Active||state.Economy.Home.Unit!=3||
+            state.Economy.Home.Fitted!=Loadout){Changed++;return;}
+        if(state.Drive.Cockpit)Cockpit++;else Chase++;
+        Slots|=1<<state.Drive.Groups.Selected;
+        if(state.Drive.Groups.Manual)Manual++;
+        var craft=state.Economy.Home;
+        if(craft.Flash>0)Pulses|=1;
+        if(craft.Pods.Left.Pulse>0)Pulses|=2;
+        if(craft.Pods.Right.Pulse>0)Pulses|=4;
+    }
+    public bool Complete=>Slots==7&&Pulses==7&&Changed==0&&Cockpit>0&&Chase>0&&Manual>0&&Manual<Cockpit+Chase;
+}
+public sealed partial class Combat
+{
+    internal void StartFlyerTrial(Player player)
+    {
+        if(PlayerTeam!=Team.T)ChangeTeam(Team.T,player);
+        RestartRound(player,true);
+        Time=freezeEnds+1;
+        home=new Base(home.HQ){Design=3,Unit=3,Hull=HullCapacity(3),GearSet=FlyerTrial.Loadout,
+            Position=Strongholds.Approach(false) with{Z=192},Serial=1};
+        var config=home.HQ.Equipment[3];
+        config.Configured=true;config.Spec=home.GearSet;
+        BeginDrive(player);drivePitch=-.38;
+    }
+}
+
+// The factory trial drives the regular map and workshop through GameInput.
+// It never captures the desktop pointer. Record what the host actually presented.
+internal sealed class WorkshopTrial
+{
+    internal int Fleet,Workshop,Reserved,Cockpit;
+    internal void Presented(CombatSnapshot? state)
+    {
+        if(state==null)return;
+        if(state.Field.Garage&&state.Workshop==null)Fleet++;
+        if(state.Workshop is {Unit:2})Workshop++;
+        if(state.Dead&&state.BoardingUnit==2&&state.Economy.Home.PilotId==0&&state.Economy.Home.BoardingId==0)Reserved++;
+        if(!state.Dead&&state.Drive is {Active:true,Cockpit:true}&&state.Economy.Home is {Unit:2,PilotId:-1,Module:2})Cockpit++;
+    }
+}
+public sealed partial class Combat
+{
+    internal void StartWorkshopTrial(Player player)
+    {
+        Team side=scene.Arena.Snow?Team.CT:Team.T;
+        if(PlayerTeam!=side)ChangeTeam(side,player);
+        RestartRound(player,true);
+        Time=freezeEnds+1;autoEconomy=false;home.HQ.FieldWork=false;
+        home.Generator=1;home.Mask|=(1<<6)|(1<<7);home.Power=100;
+        // Exercise the full deployment menu. A nearby medic may end a normal injury during warmup.
+        HurtPlayer(10000,player,ending:EndEffect.Helmet);
+        int warmup=(int)Math.Max(0,(playerWave-5)/FrameTrial.Step);
+        for(int i=0;i<warmup;i++)Advance(player,default,FrameTrial.Step);
+    }
+    internal GameInput WorkshopControls(int step)
+    {
+        GameInput Click(double x,double y)=>new(Dx:x-pointer.X,Dy:pointer.Y-y,Fire:true){PointerScale=1};
+        return step switch
+        {
+            0=>new(Actions:new int[]{'V'}),
+            38=>Click(Side>0?187:-187,74),
+            66=>Click(365,24),
+            89=>Click(420,-380),
+            110=>Click(-410,-380),
+            153=>new(Actions:new int[]{'M'}),
+            _=>default
+        };
+    }
 }
 
 // An order from a stationary player at spawn. Use normal movement, site

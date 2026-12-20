@@ -1,8 +1,17 @@
 namespace CadDustLab;
-public sealed partial record CombatSnapshot { public int EdgeKit {get;init;} }
+public sealed partial record CombatSnapshot { public int EdgeKit {get;init;} public double EdgeMotion {get;init;} }
 public sealed partial class Combat
 {
     private int edgeKit;
+    internal static (int Reach,int Power,double Delay) EdgeStats(int edge)=>Edges[edge];
+    internal static double SweepPose(double sinceContact,int edge)
+    {
+        double age=sinceContact/Math.Min(.37,Edges[edge].Delay*.89);
+        if(age>=1||sinceContact<=-Windup)return 0;
+        if(age>=0)return .5+.5*Math.Cos(Math.PI*age);
+        double t=1+sinceContact/Windup;
+        return t<.58?-Math.Sin(t/.58*Math.PI*.5):-Math.Cos((t-.58)/.42*Math.PI);
+    }
 
     private bool Infiltrator=>Progression&&Side<0&&suit==3;
     private static readonly (int Reach,int Power,double Delay)[] Edges={(87,52,.29),(127,68,.59),(94,113,.91)};
@@ -26,21 +35,67 @@ public sealed partial class Combat
         var kit=Edges[edgeKit];var front=new V(Math.Sin(camera.Yaw),Math.Cos(camera.Yaw),0);
         nextShot=Time+kit.Delay;lastShot=Time;Shots++;veilEnd=0;
         Cue(Sound.Shift);
-        bool Visible(V p)
+        bool Visible(V p,Base? victim=null)
         {
             var d=p-camera.Eye;
-            return d.Length<=kit.Reach&&d.Unit.Dot(front)>(edgeKit==1?.83:.44)&&scene.Trace(camera.Eye,p)>.999;
+            return d.Length<=kit.Reach&&d.Unit.Dot(front)>(edgeKit==1?.83:.44)&&FireTrace(camera.Eye,p,target:victim)>.999;
         }
         foreach(var b in Bots.Where(b=>b.Alive&&b.Enemy).OrderBy(b=>(b.Eye-camera.Eye).Length))
         {
             if(!Visible(b.Eye))continue;
             bool ambush=(camera.Eye-b.Eye).Unit.Dot(new V(Math.Sin(b.Heading),Math.Cos(b.Heading),0))<-.6;
-            Damage(b,ambush?kit.Power*2.15:kit.Power,true,b.Eye,item:EdgeName(edgeKit,Language));
+            Damage(b,BladeHit(ambush?kit.Power*2.15:kit.Power,BotArmor(b),ambush),true,b.Eye,item:EdgeName(edgeKit,Language));
             Hits++;if(edgeKit!=2)break;
         }
-        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v)))HitUnit(v,kit.Power*.48,true);
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v))HitUnit(v,kit.Power*.48,true);
         foreach(var s in sectors)if(s.Owner==-Side&&s.Hull>0&&Visible(s.Center))BreakTower(s.Id,kit.Power*.6);
-        if(Visible(Strongholds.Approach(false)))StrikeBase(false,kit.Power*.5,true);
+        if(Visible(BaseContact(camera.Eye)))StrikeBase(false,kit.Power*.5,true);
+        return true;
+    }
+    // Contact the actual plinth on the accessible side. The distant routing
+    // waypoint is not a damageable part of the building.
+    private static V BaseContact(V eye)
+    {
+        V origin=Strongholds.Position(false);
+        var offset=eye-origin;
+        return origin+new V(Math.Clamp(offset.X,-63,63),Math.Clamp(offset.Y,-63,63),Math.Clamp(offset.Z,6,71));
+    }
+    private bool StrikeSite(Bot b,double dt)
+    {
+        if(b.Covering>=0||b.Priority!=null&&b.Defend||!b.Enemy&&b.Priority==null&&holdRally&&rally!=null)return false;
+        int site=-1;
+        V contact=BaseContact(b.Eye);
+        if(!Strongholds.Open(sectors,false)||Across(b.Goal,Strongholds.Position(false))>330)
+        {
+            foreach(var s in sectors)
+                if(s.Hull>0&&s.Owner==1&&s.Contains(b.Goal))
+                {
+                    site=s.Id;
+                    contact=s.Center+(b.Eye-s.Center).Unit*54;
+                    break;
+                }
+            if(site<0)return false;
+        }
+        V delta=contact-b.Eye;
+        if(delta.Length>Edges[0].Reach||FireTrace(b.Eye,contact)<.999)return false;
+        double turn=BotSkills[Difficulty].Turn*dt;
+        double error=Math.IEEERemainder(Math.Atan2(delta.X,delta.Y)-b.Heading,Math.Tau);
+        b.Heading+=Math.Clamp(error,-turn,turn);
+        int target=-10-site;
+        if(b.SlashTarget==0)
+        {
+            if(Math.Abs(error)>.48||b.NextShot>Time)return true;
+            b.VeilEnd=0;b.SlashTarget=target;b.SlashAt=Time+Windup;b.NextShot=b.SlashAt+.36;
+        }
+        else if(b.SlashTarget!=target||Time-b.SlashAt>.19)b.SlashTarget=0;
+        else if(Time>=b.SlashAt)
+        {
+            b.SlashTarget=0;
+            if(Math.Abs(error)>.48)return true;
+            if(site<0)StrikeBase(false,Edges[0].Power*.5,false);
+            else BreakTower(site,Edges[0].Power*.6);
+            RemoteAudio(b.Eye,contact,false);
+        }
         return true;
     }
     private bool Scout(Bot bot)=>Progression&&bot.IsCt&&bot.ScoutFrame&&bot.Role==0&&bot!=seat&&!bot.Pilot;
@@ -59,15 +114,34 @@ public sealed partial class Combat
         var step=waypoint-bot.Eye;
         return new V(step.X,step.Y,0).Unit;
     }
+    // Frontal cuts must clear the armour. A successful ambush bypasses the plate.
+    internal static double BladeHit(double power,Plating armor,bool rear)=>
+        rear?power:power*(armor switch{Plating.Heavy=>.52,Plating.Medium=>.76,_=>1});
+    private const double Windup=.22;
     private void CloseFighter(Bot b,Player p,V target,Bot? victim)
     {
-        if(Time<b.NextShot||Time<b.ReactAt||(target-b.Eye).Length>86||scene.Trace(b.Eye,target)<.999)return;
+        int id=victim?.Id??-1;
+        V delta=target-b.Eye;
+        bool reachable=delta.Length<=86&&delta.Unit.Dot(new V(Math.Sin(b.Heading),Math.Cos(b.Heading),0))>.57&&
+            FireTrace(b.Eye,target)>.999;
+        if(b.SlashTarget==0)
+        {
+            if(!reachable||Time<b.NextShot||Time<b.ReactAt)return;
+            b.VeilEnd=0;b.SlashTarget=id;b.SlashAt=Time+Windup;
+            b.NextShot=b.SlashAt+.36;
+            return;
+        }
+        // The intended victim must still be in the arc at contact. Neither
+        // a turn nor a new target can redirect an already committed swing.
+        if(b.SlashTarget!=id||Time-b.SlashAt>.19){b.SlashTarget=0;return;}
+        if(Time<b.SlashAt)return;
+        b.SlashTarget=0;
+        if(!reachable)return;
         double heading=victim?.Heading??p.Yaw;
         bool rear=(b.Eye-target).Unit.Dot(new V(Math.Sin(heading),Math.Cos(heading),0))<-.6;
-        b.VeilEnd=0;b.NextShot=Time+.47;
         if(victim!=null)
         {
-            Damage(victim,rear?113:46,false,target,b,"PRISM");
+            Damage(victim,BladeHit(rear?113:46,BotArmor(victim),rear),false,target,b,"PRISM");
             if(!victim.Alive){b.Kills++;PayBot(b,280);}
         }
         else
@@ -76,48 +150,5 @@ public sealed partial class Combat
             if(Dead){Earn(b);b.Kills++;PayBot(b,280);Record(b.Id,0,b.IsCt,"PRISM");}
         }
         RemoteAudio(b.Eye,target,false);
-    }
-}
-internal static class EdgeArt
-{
-    internal static void Draw(List<ScreenPolygon> list,int model,double hit,double x,double y,double scale,double bob=0)
-    {
-        for(int s=-1;s<=1;s+=2)
-        {
-            if(s==-1&&model>0)continue;
-            double sway=s*bob;
-            void Shape(int color,params (int X,int Y)[] points)
-            {
-                list.Add(new(points.Select(q=>new V(x+s*scale*(q.X-hit*q.Y*(model==0?.48:model==1?.23:.63)+sway),y+scale*(q.Y+hit*(model==1?95:52)-sway),0)).ToArray(),color));
-            }
-            Shape(0x152436,(425,-60),(269,57),(283,121),(332,117),(562,-55));
-            Shape(0x296B7E,(426,-39),(309,83),(353,99),(525,-44));
-            Shape(0xA6DDE8,(393,2),(325,72),(340,77),(421,-3));
-            Shape(0x132331,(281,65),(246,104),(271,146),(335,117),(320,76));
-            Shape(0x42DBCF,(280,88),(263,106),(273,123),(298,116));
-            Shape(0x50627A,(481,-63),(423,13),(406,19),(373,-55));
-            Shape(0x102536,(393,-27),(387,14),(408,25),(415,-35));
-            Shape(0x112A3F,(360,22),(328,54),(333,70),(369,51));
-            Shape(0x559BB3,(314,74),(282,91),(290,99),(334,86));
-            Shape(0xACEAF4,(318,94),(303,103),(309,109),(325,104));
-            if(model==0)
-            {
-                Shape(0x9CCFE4,(270,117),(167,234),(251,177),(298,117));
-                Shape(0x7BFFF4,(270,118),(167,234),(219,187));
-                Shape(0x4FAFBF,(315,110),(255,196),(301,158),(330,116));
-            }
-            else if(model==1)
-            {
-                Shape(0x4B657C,(362,18),(156,219),(159,228),(384,23));
-                Shape(0x65FEEB,(215,174),(138,198),(69,294),(183,234));
-                Shape(0x348BA2,(215,174),(69,294),(183,234));
-            }
-            else
-            {
-                Shape(0x294158,(295,63),(141,195),(176,235),(255,229),(339,93));
-                Shape(0x7BFFF4,(141,195),(117,196),(169,269),(255,229),(170,228));
-                Shape(0x508E9C,(180,205),(206,211),(301,102),(267,116));
-            }
-        }
     }
 }

@@ -1,0 +1,12 @@
+import fs from 'node:fs';
+import {ids} from './rig.js';
+import {build} from 'esbuild';
+import {fileURLToPath} from 'node:url';
+process.chdir(fileURLToPath(new URL('.',import.meta.url)));
+const read=p=>fs.readFileSync(p,'utf8');
+const models=Object.fromEntries(ids.map(n=>[n,fs.readFileSync('models/'+n+'.glb').toString('base64')]));
+const projects=Object.fromEntries(ids.filter(n=>fs.existsSync('models/'+n+'.json')).map(n=>[n,JSON.parse(read('models/'+n+'.json'))]));
+const result=await build({absWorkingDir:process.cwd(),entryPoints:['app.js'],bundle:true,format:'iife',target:'es2022',write:false,minify:true,legalComments:'inline',plugins:[{name:'catalog',setup(p){p.onResolve({filter:/catalog\.json$/},()=>({path:'catalog',namespace:'assets'}));p.onLoad({filter:/.*/,namespace:'assets'},()=>({contents:JSON.stringify({models,projects}),loader:'json'}))}}]});
+const script=result.outputFiles[0].text.replaceAll('</script','<\\/script');
+const html=read('template.html').replace('/*CODE*/',()=>script).replace('</body>',()=>'<!--\n'+read('node_modules/three/LICENSE')+'\n-->\n</body>');
+fs.writeFileSync('Atelier.html',html);

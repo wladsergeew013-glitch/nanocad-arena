@@ -30,6 +30,8 @@ internal static class Shop
         }
         return 0;
     }
+    private static readonly Lazy<ScreenPolygon[]>[] BladeIcons=Enumerable.Range(0,3)
+        .Select(index=>new Lazy<ScreenPolygon[]>(()=>WorldArt.EdgeCard(index))).ToArray();
     private static readonly Lazy<ScreenPolygon[]>[] Portraits=Enumerable.Range(0,3).Select(index=>new Lazy<ScreenPolygon[]>(()=>
     {
         var actor=new ActorView(1,new V(0,0,64),true,.115,0,false)
@@ -69,7 +71,7 @@ internal static class Shop
                 int x=-748+i*349;
                 Box(x,65,335,167,key=='1'+i?0x2F5166:card);Box(x,222,335,9,game.EdgeKit==i?mint:soft);
                 T(x+19,183,(i+1)+"   "+Combat.EdgeName(i,game.Language),22);
-                EdgeArt.Draw(shapes,i,0,x+(i==0?165:112),114,.25);
+                shapes.AddRange(BladeIcons[i].Value);
                 T(x+17,80,traits[i],16,soft);
             }
             Box(323,-301,425,533,0x132A3D);
@@ -83,8 +85,11 @@ internal static class Shop
                 L("Медленный взмах по нескольким целям.","Slow sweep hitting multiple targets.")};
             Box(-748,-109,1033,156,0x102234);
             T(-725,-4,Combat.EdgeName(focus,game.Language),24,mint);
+            var stats=Combat.EdgeStats(focus);
+            T(-381,-4,L("Урон  ","Damage  ")+stats.Power,20,ink);
+            T(-102,-4,L("Цикл  ","Cycle  ")+stats.Delay.ToString("F2")+L(" с"," s"),20,mint);
             T(-725,-55,info[focus],21,ink);
-            T(-725,-89,L("Удар со спины усиливает атаку.","Bonus damage from behind."),18,soft);
+            T(-725,-89,L("Удар со спины обходит броню пехоты.","Rear strikes bypass infantry plating."),18,soft);
             Box(-748,-301,334,167,card);
             T(-725,-190,L("Z   МАСКИРОВКА","Z   CLOAK"),21,mint);
             T(-725,-236,L("6 с   /   Откат 18 с","6 s   /   Recharge 18 s"),17);
@@ -116,8 +121,8 @@ internal static class Shop
         {
             string note=w.Shape switch{
                 "shotgun"=>L("Веер дроби   /   "+w.Pellets+" следов","Spread   /   "+w.Pellets+" trails"),
-                "acid"=>L("Кислота   /   Разъедает броню","Acid   /   Corrosive impact"),
-                "flare"=>L("Пламя по группе вблизи","Short-range flame cone"),
+                "acid"=>L("Кислота   /   Урон при контакте","Acid   /   Damage on contact"),
+                "flare"=>L("Поток огня   /   По группе","Fire stream   /   Area"),
                 "pulse"=>L("Плазма против тяжёлой брони","Plasma against armor"),
                 "vapor"=>L("Луч   /   Дезинтеграция","Beam   /   Disintegration"),
                 "smg"=>L("Быстрые очереди   /   Лёгкие цели","Rapid bursts   /   Light targets"),

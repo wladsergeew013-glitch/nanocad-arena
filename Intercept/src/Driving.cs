@@ -6,6 +6,7 @@ public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
     double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
 {
+    public PilotGroups Groups {get;init;}=default;
     public PilotSight Sight {get;init;}=default;
     public double Entry {get;init;}=default;
     public V[] CourseLine {get;init;}=Array.Empty<V>();
@@ -49,16 +50,16 @@ public sealed partial class Combat
     private TravelState TravelStatus()=>TravelStatus(home);
     private TravelState TravelStatus(Base b)
     {
-        if(b.Driver==null||b.Unit==0)return TravelState.Off;
+        if(b.Driver==null&&!b.Autonomous||b.Unit==0)return TravelState.Off;
         if(b.Stalled)return TravelState.Blocked;
         if(b.YieldSince>=0)return TravelState.Wait;
-        if(b.Returning)return TravelState.Returning;
+        if(b.Returning&&(!AtStop(b)||b.Unit==3&&b.Position.Z>65))return TravelState.Returning;
         if(AtStop(b))return TravelState.Parked;
         return b.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
     }
     private V[] CoursePreview(Base vehicle)
     {
-        if(!MapOpen||garageOpen||treeOpen||vehicle.Driver==null||vehicle.Route.Count<=vehicle.Waypoint)return Array.Empty<V>();
+        if(!MapOpen||garageOpen||treeOpen||vehicle.Driver==null&&!vehicle.Autonomous||vehicle.Route.Count<=vehicle.Waypoint)return Array.Empty<V>();
         var line=new V[vehicle.Route.Count-vehicle.Waypoint];
         vehicle.Route.CopyTo(vehicle.Waypoint,line,0,line.Length);
         return line;
@@ -69,6 +70,7 @@ public sealed partial class Combat
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
         {
             Entry=EntryLeft,Progress=TravelStatus(),Sight=Driving?sight:default,
+            Groups=Driving?GroupState():default,
             CourseLine=CoursePreview(home)
         };
     private void ResetDrive()
@@ -84,9 +86,17 @@ public sealed partial class Combat
         {Show("Нет свободной техники на поле","No deployed vehicle");return;}
         if(home.Driver!=null||approaching!=null)
         {Show("Сначала освободите пилота    M / V / R","Release the pilot first    M / V / R");return;}
+        if(home.Autonomous&&home.Unit==3&&home.Position.Z>65)
+        {
+            if(!home.Returning)RecallMachine();
+            else Show("Подождите посадки на заводе","Wait for landing at factory");
+            return;
+        }
         waitUntil=waitUntil>Time?0:Math.Max(Time,freezeEnds)+25;
         Cue(Sound.Order);
+        if(waitUntil>0)home.Autonomous=false;
         if(waitUntil>0)Show("Машина ждёт. Подойдите и нажмите F","Vehicle waiting. Approach and press F");
+        else if(Equipped(home))Show("Резерв снят","Hold released");
         else Show("Резерв снят. Нужен пилот","Hold released. Pilot needed");
     }
     private void BoardOrExit(Player player)
@@ -103,15 +113,16 @@ public sealed partial class Combat
                     Show("Под вами препятствие. Сместитесь к открытой площадке","Move over open ground to exit");return;
                 }
             }
-            if(ExitPoint(deck,home.Course) is not {} spot)
+            if(ExitPoint(deck,home.Course,home.Unit) is not {} spot)
             {Show("Выход закрыт. Смените место","Exit blocked. Move to open ground");return;}
             cabin=null;cockpit=false;home.Position=deck;
             player.Place(scene,spot,Math.PI/2-home.Course);
             lastEye=player.Eye;lastYaw=player.Yaw;
-            driveSpeed=0;braking=false;waitUntil=Time+60;home.Lock=0;home.Seeker=null;
+            driveSpeed=0;braking=false;waitUntil=Equipped(home)?0:Time+60;home.Lock=0;home.Seeker=null;
             home.SetTrip(Strongholds.Approach(Side>0));
             nextShot=Time+.2;Cue(Sound.Order);
-            Show("Машина оставлена   /   M • V   Ангар","Parked   /   M • V   Garage");
+            if(Equipped(home)&&home.HQ.AutoCrew)Show("Автопилот принял управление","Autopilot engaged");
+            else Show("Машина оставлена   /   M • V   Ангар","Parked   /   M • V   Garage");
             return;
         }
         if(NearbyChassis(player.Eye) is not {} target)
@@ -125,15 +136,16 @@ public sealed partial class Combat
         {Show("Дождитесь посадки пилота","Wait for the pilot to land");return;}
         if(approaching!=null)CancelPickup(home);
         if(home.Driver!=null){LeaveVehicle(home,false);if(home.Driver!=null)return;}
-        CancelSeat();
+        // A temporary ride in a different vehicle only postpones delivery.
+        if(awaitingSeat==home)awaitingSeat=null;
         BeginDrive(player);
     }
     private void BeginDrive(Player player)
     {
-        home.CallCrew=false;
+        home.Autonomous=home.Returning=home.CallCrew=false;
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
-        sight=default;entryEnds=Time+EntryDuration;
+        sight=default;blockedButtons=0;CancelGroupInput();entryEnds=Time+EntryDuration;
         cabin=player;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
         lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
         patient=rescuer=0;aid=0;hold=0;
@@ -149,16 +161,16 @@ public sealed partial class Combat
             return false;
         deck=ground;return true;
     }
-    private V? ExitPoint(V origin,double course)
+    private V? ExitPoint(V origin,double course,int unit)
     {
         // Test both doors, then the open arcs around the vehicle. No remote fallback.
         for(int i=0;i<12;i++)
         {
             int k=i%2==0?1:-1;
             var d=Heading(course+k*(Math.PI/2+(i/2%2==0?1:-1)*((i/2+1)/2)*Math.PI/6));
-            if(!scene.TryWalk(origin,d*(home.Unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
+            if(!scene.TryWalk(origin,d*(unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
                Bots.Any(b=>b.Alive&&(b.Eye-p).Length<38)||(!Dead&&!Driving&&(lastEye-p).Length<38)||
-               NearestVehicle(rival,p,65,false)!=null)continue;
+               NearestVehicle(rival,p,65,false)!=null||NearestVehicle(home,p,65,false)!=null)continue;
             return p;
         }
         return null;
@@ -172,7 +184,7 @@ public sealed partial class Combat
         player.Place(scene,spot,Math.PI/2-home.Course);
         lastEye=player.Eye;lastYaw=player.Yaw;
         HurtPlayer(1000,player,home.Wreck,ending:EndEffect.Burst);
-        DeathScene.Reset();
+        playerLoss=LossKind.Cabin;DeathScene.Reset();
     }
     private void UpdateCabin(Player player,GameInput input,double dt)
     {
@@ -180,7 +192,7 @@ public sealed partial class Combat
         orbit=Math.IEEERemainder(orbit+input.Dx*MouseScale*.0024,Math.Tau);
         bool airborneView=home.Unit==3;
         drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024,airborneView?-1.35:-.88,.55);
-        if(!CanFight){SyncCamera();return;}
+        if(!CanFight){BlockPilotButtons(input);SyncCamera();return;}
         bool air=home.Unit==3;
         bool brake=braking||!air&&(input.SpaceHeld||input.Jump);
         double throttle=brake?0:Math.Clamp(input.Forward,-1,1);
@@ -210,7 +222,7 @@ public sealed partial class Combat
             }
             if(travel.Length<.001)continue;
             V part=travel*(1.0/steps),next=Ride(home.Unit,home.Position+part,home.Course);
-            if(!ClearHull(next,home.Course))
+            if(!ClearHull(next,home.Course,player,Heading(home.Course)*driveSpeed))
             {driveSpeed=0;stuckUntil=Time+.5;break;}
             home.Travel+=(next-home.Position).Length;home.Position=next;
         }
@@ -220,10 +232,10 @@ public sealed partial class Combat
             Cue(air?Sound.Turbine:Side<0?Sound.Hover:Sound.Motor);
         }
         SyncCamera();
-        if(home.Module!=3)TrackView(input,dt);
+        TrackView(input,dt);
     }
-    private bool ClearHull(V center,double course)=>
-        VehicleSpace(home.Unit,center,course)&&!TrafficAhead(home,center,out _,out _);
+    private bool ClearHull(V center,double course,Player? driver=null,V velocity=default)=>
+        VehicleSpace(home.Unit,center,course)&&!TrafficAhead(home,center,out _,out _,driver,velocity,course);
 
     private void SyncCamera()
     {

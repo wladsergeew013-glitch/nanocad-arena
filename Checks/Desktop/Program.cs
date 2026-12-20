@@ -26,6 +26,7 @@ Require(Access.RequestUrl(id).Contains("issues/new?title="),"request URL");
 var test=Directory.CreateTempSubdirectory("desktop-tests-");
 try
 {
+    string binary=OperatingSystem.IsWindows()?"InterceptDemo.exe":"Intercept";
     var bytes=Encoding.UTF8.GetBytes("mock binary, never executed");
     string sha=Convert.ToHexString(SHA256.HashData(bytes));
     string row=$"ICU1.42.{new string('a',40)}.{sha}.{sha}.{sha}";
@@ -41,7 +42,7 @@ try
     var panelDir=Path.Combine(test.FullName,"profile");
     var feed=new UpdateFeed(client,panelDir);
     var panel=new UpdatePanel(feed);
-    mock.Files["Intercept"]=bytes;
+    mock.Files[binary]=bytes;
     mock.Requests.Clear();
     feed.Check();
     await feed.Pending;
@@ -66,7 +67,7 @@ try
     Require(mock.Requests.Count==2&&!new UpdateFeed(client,panelDir).Automatic,"respect saved offline mode");
     panel.Click(785,555);
     await feed.Pending;
-    Require(mock.Requests.Count(x=>x=="Intercept")==1&&feed.State.Phase==UpdatePhase.Installed,"one click install");
+    Require(mock.Requests.Count(x=>x==binary)==1&&feed.State.Phase==UpdatePhase.Installed,"one click install");
     Require(Access.Read(Path.Combine(panelDir,"active.txt"))==token,"signed version selected");
     panel.Match(false);panel.Match(true);
     Require(feed.State.Phase==UpdatePhase.Installed,"pending restart survives a match");
@@ -86,20 +87,20 @@ try
     await manual.Pending;
     Require(manual.State.Phase==UpdatePhase.Available,"manual retry");
     mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(Sign("update",row.Replace(".42.",".43.")));
-    int fetched=mock.Requests.Count(x=>x=="Intercept");
+    int fetched=mock.Requests.Count(x=>x==binary);
     manualPanel.Key(13);
     await manual.Pending;
-    Require(manual.State.Phase==UpdatePhase.Failed&&mock.Requests.Count(x=>x=="Intercept")==fetched,"release changed before confirmation");
+    Require(manual.State.Phase==UpdatePhase.Failed&&mock.Requests.Count(x=>x==binary)==fetched,"release changed before confirmation");
     mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(token);
-    mock.Files["Intercept"]="damaged"u8.ToArray();
+    mock.Files[binary]="damaged"u8.ToArray();
     string active=Path.Combine(test.FullName,"active.txt");
     try{await Updates.Install(false,default,client,test.FullName);throw new Exception("accepted corrupt file");}
     catch(InvalidDataException){}
     Require(!File.Exists(active),"failed update was activated");
-    mock.Files["Intercept"]=bytes;
+    mock.Files[binary]=bytes;
     await Updates.Install(false,default,client,test.FullName);
     Require(Access.Read(active)==token,"installed");
-    Require(Updates.Matches(Path.Combine(test.FullName,sha,"Intercept"),sha),"installed digest");
+    Require(Updates.Matches(Path.Combine(test.FullName,sha,binary),sha),"installed digest");
     mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(Sign("update",row.Replace(".42.",".40.")));
     await Updates.Install(false,default,client,test.FullName);
     Require(Access.Read(active)==token,"downgrade");

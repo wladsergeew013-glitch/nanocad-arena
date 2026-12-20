@@ -45,6 +45,8 @@ internal sealed partial class ModelMenu
 
     internal Frame Draw(bool active)
     {
+        visible=active;
+        if(gallery!=null&&active){Dirty=false;return gallery.Draw(pointer:mouse?new V(x,y,0):null);}
         var g=new Plate();
         var p=Draft.TeamSettings;
         string L(string ru,string en)=>p.Language.Pick(ru,en);
@@ -75,7 +77,10 @@ internal sealed partial class ModelMenu
 #if LINUX
             g.Text(975,70,"LINUX x64",21,Sea);
 #else
-            g.Text(1032,70,L("В МОДЕЛИ","MODEL SPACE"),21,Sea);
+            var net=Cards[Network];
+            g.Box(net.X,net.Y,net.Width,net.Height,over==Network?0x234656:0x122437);
+            if(over==Network)g.Rim(net,Sea,2);
+            g.Text(net.X+17,68,L("Сетевая игра","Co-op"),21,Sea);
             g.Box(1248,38,2,45,0x263B50);
             g.Text(1285,70,"nanoCAD    /    26",21,Ink);
 #endif
@@ -131,7 +136,7 @@ internal sealed partial class ModelMenu
         }
 
         string Yes(bool on)=>on?L("Вкл","On"):L("Выкл","Off");
-        string[] fields={L("Сложность","Difficulty"),Draft.Map.Demolition||p.BotCount<3?L("Составы","Teams"):L("Старт / предел","Start / cap"),L("Чувствительность","Sensitivity"),
+        string[] fields={L("Сложность","Difficulty"),Draft.Map.Demolition||p.BotCount<3?L("Составы","Teams"):L("На сторону","Per team"),L("Чувствительность","Sensitivity"),
             L("Громкость","Volume"),L("Язык","Language"),L("Графика","Graphics"),L("Счётчик FPS","FPS counter")};
         var skill=Combat.BotSkills[p.Difficulty];
         string[] values={L(skill.Name,skill.EnglishName),Tech.RosterSize(p.BotCount,Draft.Map.Demolition).Replace("→",">").Replace("×","x"),p.MouseSensitivity.ToString(),
@@ -155,13 +160,18 @@ internal sealed partial class ModelMenu
         g.Text(1008,740,active?(started?L("Начать заново","Restart match"):L("Начать матч","Start match")):L("Выбрать карту","Choose a map"),34,Dark);
         g.Text(1396,734,active?"ENTER":"F6",23,0x1A4D4B);
         g.Line(1474,725,1510,725,4,Dark);g.Line(1495,709,1510,725,4,Dark);g.Line(1495,741,1510,725,4,Dark);
-        g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     Стрелки или мышь","1-3  Map     4-5  Team     Arrows or mouse"):
+        g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     J  Камера","1-3  Map     4-5  Team     J  Camera"):
             L("F6   Включить управление          ICSTOP   Закрыть","F6   Enable controls          ICSTOP   Close"),21,active?Dim:Sea);
 #if LINUX
         if(!started)g.Text(991,850,L("Esc   Выйти","Esc   Exit"),21,over==Back?Ink:Dim);
         else
 #endif
         g.Text(991,850,active?L("Esc   Вернуться без изменений","Esc   Back without changes"):L("ICGO   Включить управление","ICGO   Enable controls"),21,over==Back?Ink:Dim);
+        if(active)
+        {
+            g.Box(675,812,276,63,0x163346);
+            g.Text(700,852,L("G    Галерея","G    Gallery"),23,Sea);
+        }
         if(active&&over==Back)g.Box(990,862,415,2,Ink);
         if(active&&mouse&&!OperatingSystem.IsLinux())
         {

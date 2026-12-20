@@ -13,6 +13,7 @@ internal sealed class Program : IDisposable
     private readonly Adviser adviser=new();
     private readonly bool testing, sound;
     private Scene scene=Scene.Load(ArenaDefinition.Port);
+    private readonly DisplayProjection projection=new();
     private Player player;
     private Combat game;
     private ModelMenu? menu;
@@ -177,7 +178,7 @@ internal sealed class Program : IDisposable
         var state=game.ViewState() with {Paused=!playing,AutoPaused=autoPaused};
         if(!testing&&playing)updates.Match(state.MatchComplete);
         var pose=game.ViewPose(player);
-        var frame=scene.Render(game.Time,playing?camera.Follow(pose,dt):pose,state);
+        var frame=projection.Draw(scene,game.Time,playing?camera.Follow(pose,dt):pose,state);
         if(!playing)return frame;
         var line=adviser.Read(state);
         if(sound&&state.SoundOn&&state.Levels.Radio>0&&state.Language==UiLanguage.Russian&&line!=null)

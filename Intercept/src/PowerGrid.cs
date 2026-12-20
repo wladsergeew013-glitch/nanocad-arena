@@ -9,11 +9,11 @@ public sealed partial record CombatSnapshot
 public sealed partial class Combat
 {
     private readonly EnergyNode[] grid=new EnergyNode[6];
-    private readonly double[] postAction=new double[4];
+    private readonly double[] postAction=new double[Sector.Count];
     private int improved;
     private void ResetGrid()
     {
-        improved=0;Array.Clear(postAction,0,4);
+        improved=0;Array.Clear(postAction,0,postAction.Length);
         for(int i=0;i<3;i++)
         {
             V pos=i switch{0=>new(-1510,130,64.03),1=>new(-1450,1940,64.03),_=>new(-128,-770,64.03)};
@@ -21,11 +21,14 @@ public sealed partial class Combat
         }
     }
     private double Generation(int side)=>PowerRate(grid,side,(side==Side?home:rival).Mask);
+    internal const double ReactorRate=.30;
+    internal static double GeneratorRate(int level,int mask)
+        =>(level switch {1=>.60,2=>.85,3=>1.10,_=>0})*(Tech.Has(mask,12)?1.25:1);
     internal static double PowerRate(EnergyNode[] grid,int side,int mask)
     {
-        double rate=0;
-        foreach(var cell in grid)if(cell.Owner==side)rate+=cell.Tier*2.5;
-        return rate*(Tech.Has(mask,12)?1.25:1)+(Tech.Has(mask,14)?3:0);
+        double rate=Tech.Has(mask,14)?ReactorRate:0;
+        foreach(var cell in grid)if(cell.Owner==side)rate+=GeneratorRate(cell.Tier,mask);
+        return rate;
     }
     private void BuildAtMark()
     {
@@ -60,7 +63,7 @@ public sealed partial class Combat
         void Note(string ru,string en){if(local)Show(ru,en);}
         if(n<0){Note("Наведитесь на узел E в зоне обзора","Point at an E node in sight");return;}
         var cell=grid[n];
-        if(!Intel(cell.Point,side<0)||cell.Owner==-side||Time<damagedUntil[8+n])
+        if(!Intel(cell.Point,side<0)||cell.Owner==-side||Time<damagedUntil[Sector.GridStart+n])
         {Note("Узел занят или вне обзора","Occupied or outside sight");return;}
         if(cell.Tier==0&&team.Generator>=3){Note("Лимит 3 генератора","Three generators maximum");return;}
         if(cell.Tier>=3||cell.Tier>0&&team.Research<=cell.Tier)
@@ -70,7 +73,7 @@ public sealed partial class Combat
         {Note("Освободите площадку","Clear the pad");return;}
         if(!Pay(team,Purchase.Grid,600,item:n,worker:worker))return;
         if(cell.Tier==0)team.Generator++;
-        int level=cell.Tier+1,slot=n+8;
+        int level=cell.Tier+1,slot=n+Sector.GridStart;
         grid[n]=cell with{Owner=side,Tier=level};
         endurance[slot]=160+80*level;
         shelterMask|=1<<slot;
@@ -82,7 +85,7 @@ public sealed partial class Combat
         for(int j=0;j<level;j++){Slab(12+j*23,15,16,c1);Slab(28+j*23,21,7,0x527080);}
         Slab(12+23*level,11,7,0xD4FFEA);
         scene.Shelters=pieces.ToArray();
-        Note($"Генератор {level}   +{level*2.5:0.#} Э/с",$"Generator {level}   +{level*2.5:0.#} E/s");Cue(Sound.Order);
+        Note($"Генератор {level}   +{GeneratorRate(level,team.Mask):0.##} Э/с",$"Generator {level}   +{GeneratorRate(level,team.Mask):0.##} E/s");Cue(Sound.Order);
     }
     private void UpgradeOutpost(int id,int worker=0)
     {
@@ -104,7 +107,7 @@ public sealed partial class Combat
     private void OutpostTick(Player player)
     {
         if(improved==0)return;
-        for(int i=0;i<4;i++)
+        for(int i=0;i<Sector.Count;i++)
         {
             if((improved&(1<<i))==0||Time<postAction[i])continue;
             // The structure retains its builder's faction after a commander switch.
@@ -115,9 +118,9 @@ public sealed partial class Combat
             postAction[i]=Time+.5;
             if(owner>0)
             {
-                var target=Bots.Where(b=>b.Alive&&b.IsCt&&(b.Eye-p).Length<460&&scene.Trace(p,b.Eye)>.999)
+                var target=Bots.Where(b=>b.Alive&&b.IsCt&&(b.Eye-p).Length<460&&FireTrace(p,b.Eye)>.999)
                     .OrderBy(b=>(b.Eye-p).Length).FirstOrDefault();
-                if(Side<0&&!Dead&&!Driving&&(player.Eye-p).Length<(target==null?460:(target.Eye-p).Length)&&scene.Trace(p,player.Eye)>.999)
+                if(Side<0&&!Dead&&!Driving&&(player.Eye-p).Length<(target==null?460:(target.Eye-p).Length)&&FireTrace(p,player.Eye)>.999)
                 {
                     TraceLight(p,player.Eye,0xFFBB55,true);HurtPlayer(12,player,p);
                     if(Dead)Record(-1,0,false,"BASTION");

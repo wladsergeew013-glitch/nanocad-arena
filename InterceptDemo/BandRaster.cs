@@ -11,10 +11,11 @@ internal sealed class BandRaster
     private sealed class Band
     {
         internal readonly List<Job> Jobs=new(384);
+        internal int Background;
         internal void Draw(int[] pixels,int width,int y0,int y1,PointF[] data,bool fine)
         {
             if(fine&&coverage.Length<width+2)coverage=new int[width+2];
-            pixels.AsSpan(y0*width,(y1-y0)*width).Fill(unchecked((int)0xFF0C161D));
+            pixels.AsSpan(y0*width,(y1-y0)*width).Fill(Background);
             foreach(var job in Jobs)
             {
                 var pts=data.AsSpan(job.Offset,job.Size);
@@ -113,7 +114,11 @@ internal sealed class BandRaster
     {
         int count=(height+Rows-1)/Rows;
         while(bands.Count<count)bands.Add(new());
-        for(int i=0;i<count;i++)bands[i].Jobs.Clear();
+        for(int i=0;i<count;i++)
+        {
+            bands[i].Jobs.Clear();
+            bands[i].Background=unchecked((int)0xFF0C161D);
+        }
         int at=0;
         foreach(var poly in frame.Polygons)
         {
@@ -131,7 +136,23 @@ internal sealed class BandRaster
             int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
             if(end<=first)continue;
             var job=new Job(at-n,n,first,end,unchecked((int)0xFF000000)|poly.Color);
-            for(int i=first/Rows;i<=(end-1)/Rows;i++)bands[i].Jobs.Add(job);
+            // Opaque sky and full-width panel rectangles can replace the clear
+            // color on complete bands. Preserve partial bands, fractional coverage
+            // in fine mode and the serial reference used by the pixel tests.
+            bool full=!fine&&!serial&&n==4&&end-first>=Rows&&
+                vertices[at-4].X<=0&&vertices[at-3].X>=width&&
+                vertices[at-4].X==vertices[at-1].X&&vertices[at-3].X==vertices[at-2].X&&
+                vertices[at-4].Y==vertices[at-3].Y&&vertices[at-2].Y==vertices[at-1].Y;
+            for(int i=first/Rows;i<=(end-1)/Rows;i++)
+            {
+                var band=bands[i];
+                if(full&&first<=i*Rows&&end>=Math.Min(height,(i+1)*Rows))
+                {
+                    band.Jobs.Clear();
+                    band.Background=job.Ink;
+                }
+                else band.Jobs.Add(job);
+            }
         }
         void Paint(int i)=>bands[i].Draw(pixels,width,i*Rows,Math.Min(height,(i+1)*Rows),vertices,fine);
         if(serial||parallel.MaxDegreeOfParallelism==1||frame.Polygons.Count<100||height<360)

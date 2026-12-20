@@ -12,13 +12,12 @@ HILLS = [(-688, -124, 471, 423, 144), (-516, 1491, 481, 453, 126),
          (535, 245, 248, 198, 70), (1195, 624, 191, 188, 63)]
 
 
-def height(x, y, hills=HILLS):
+def height(x, y, hills):
     def peak(cx, cy, rx, ry, h):
         r = hypot((x-cx)/rx, (y-cy)/ry)
         return h*(1-r*r)**2 if r < 1 else 0
     return round(max(peak(x0, y0, rx, ry, h)
-                     for cx, cy, rx, ry, h in hills
-                     for x0, y0 in [(cx, cy), (1728-cx, 1344-cy)]))
+                     for x0, y0, rx, ry, h in hills))
 
 
 def cut(vertices, signed):
@@ -35,7 +34,7 @@ def cut(vertices, signed):
     return out
 
 
-def bake(directory, prefix="port", hills=HILLS):
+def bake(directory, prefix, hills, structures):
     path = directory / f'{prefix}-scene.json'
     data = json.loads(path.read_text(encoding='utf-8'))
     nodes, planes = data['nodes'], data['planes']
@@ -166,7 +165,10 @@ def bake(directory, prefix="port", hills=HILLS):
     write_json(path,data)
     plan_path=directory/f'{prefix}-plan-vectors.json'
     plan=json.loads(plan_path.read_text(encoding="utf-8"))
-    plan["hills"]=[[x,y,rx,ry,h] for cx,cy,rx,ry,h in hills
-                   for x,y in [(cx,cy),(1728-cx,1344-cy)]]
+    plan["hills"]=hills
+    # Dashed roof outlines on the tactical map come from the collision solids.
+    plan["spans"]=[[*b.low[:2],*b.high[:2]] for b in structures
+                   if b.material in ("viaduct","gantry","canopy") and b.low[2]>96
+                   and max(b.high[i]-b.low[i] for i in (0,1))>=440]
     write_json(plan_path,plan)
     print(f'{prefix} terrain: {len(cells)} graded cells, {len(faces)} final surfaces')

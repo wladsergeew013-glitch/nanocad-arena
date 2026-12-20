@@ -15,6 +15,11 @@ public sealed partial class Combat
         g.BalanceBots();g.RestartRound(p);
         var lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
         save("model-menu",lobby.Draw(true));
+        Test(lobby.Read(new(Dx:125,Dy:-394,Fire:true))==MenuChoice.Network&&!lobby.Draft.Map.Demolition,"room button");
+        save("model-network",lobby.Draw(true));
+        lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
+        Test(lobby.Read(new(Actions:new[]{0x26,13}))==MenuChoice.Network,"room keyboard");
+        lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
         Test(lobby.Read(new(Actions:new int[]{'3','4','6','7'}))==MenuChoice.Edit&&lobby.Draft.Map.Demolition&&
             lobby.Draft.RoundLimit==9&&!lobby.Draft.SwitchSides&&lobby.Draft.TeamSettings.Side==Team.T,"model setup");
         save("model-bomb",lobby.Draw(true));

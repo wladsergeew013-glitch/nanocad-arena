@@ -10,11 +10,12 @@ internal static partial class CommandScreen
     private static V Node(int i)=>new(-720+501*(i%3),208-86*(i/3),0);
     internal static int NodeAt(V p)
     {
-        for(int i=0;i<Tech.Count;i++)
+        for(int i=0;i<Tech.Autopilot;i++)
         {
             V d=p-Node(i);
             if(d.X>=0&&d.X<=444&&d.Y>=0&&d.Y<=78)return i;
         }
+        if(p.X>=-720&&p.X<=222&&p.Y>=-362&&p.Y<=-317)return Tech.Autopilot;
         return -1;
     }
     internal static Frame Render(PlanDrawing plan,CombatSnapshot g)
@@ -40,15 +41,20 @@ internal static partial class CommandScreen
                 L("+4 XP за 5 с, +1 боец","+4 XP / 5s, +1 unit"),L("Слот II, доступ KITE","Slot II and KITE"),L("Слот III, доступ ORION","Slot III and ORION"),
                 L("+30 энергии сразу","+30 energy now"),L("Техника и генератор II","Vehicle and generator II"),L("Техника и генератор III","Vehicle and generator III"),
                 L("Радиус против пехоты +26%","Outpost range +26%"),L("Редуты атакуют авиацию","Posts target aircraft"),L("Редуты стреляют чаще","Faster outpost cycle"),
-                L("Генерация +25%","Power production +25%"),L("Исследования +50%","Research +50%"),L("База даёт 3 Э в секунду","HQ produces 3 power/s"),
+                L("Генерация +25%","Power production +25%"),L("Исследования +50%","Research +50%"),L($"База даёт {Combat.ReactorRate:0.#} Э/с",$"HQ produces {Combat.ReactorRate:0.#} power/s"),
                 L("Лечение у флага +3 HP/с","Heal 3 HP/s at flags"),L("Ремонт техники +5 HP/с","Vehicle repair 5 HP/s"),L("До 33% базы, +8 HP/с","Up to 33% HQ, +8 HP/s"),
                 L("+1 боец в отряд","+1 unit on the field"),L("Время перезарядки -15%","Reload time -15%"),L("Перезарядка -25% суммарно","Reload time -25% total")};
             if(g.BotCount<3){
                 desc[3]=L("+4 XP за 5 с, тренировка","+4 XP / 5s, training");
                 desc[18]=L("Без набора в тренировке","No recruits in practice");
             }
+            if(g.BotCount>=3)
+            {
+                if(Tech.Has(h.Mask,3))desc[3]=L("+4 XP за 5 с, боец в строю","+4 XP / 5s, slot filled");
+                if(Tech.Has(h.Mask,18))desc[18]=L("Боец зачислен в отряд","Squad slot filled");
+            }
             string[] branches={L("ЗАЩИТА","DEFENSE"),L("СНАБЖЕНИЕ","SUPPLY"),L("ТЕХНИКА","VEHICLES"),L("РЕДУТЫ","OUTPOSTS"),L("ЭНЕРГИЯ","ENERGY"),L("РЕМОНТ","RECOVERY"),L("РЕЗЕРВ","PERSONNEL")};
-            for(int i=0;i<Tech.Count;i++)
+            for(int i=0;i<Tech.Autopilot;i++)
             {
                 var p=Node(i);bool owned=Tech.Has(h.Mask,i),open=Tech.Eligible(h.Mask,i);
                 int tone=owned?cold:!open?soft:h.Science>=Tech.Price(i)?gold:blue;
@@ -67,8 +73,22 @@ internal static partial class CommandScreen
                 T(p.X+78,p.Y+29,Tech.Topic(i,h.East,g.Language),21,open?ink:soft);
                 T(p.X+78,p.Y+7,desc[i],16,hovered?ink:soft);
             }
-            T(-720,-349,L("ЛКМ   Изучить       1–9   Быстрый выбор       Следуйте по стрелкам","Click to study      1–9   Quick select       Follow the arrows"),17);
-            T(212,-349,L("СОСТАВ      ","TEAM SIZE     ")+Tech.RosterSize(g.BotCount,false).Replace("→",">"),18,cold);
+            bool builtIn=h.East,enabled=Tech.Uncrewed(h.East,h.Mask);
+            bool ready=Tech.Eligible(h.Mask,Tech.Autopilot);
+            int price=Tech.Price(Tech.Autopilot);
+            int signal=enabled?cold:!ready?soft:h.Science>=price?gold:blue;
+            Box(-720,-362,942,45,NodeAt(front.Pointer)==Tech.Autopilot?0x28455B:raised);
+            Box(-720,-362,4,45,signal);
+            Box(-695,-351,24,24,signal);Box(-691,-347,16,16,card);Box(-687,-343,8,8,signal);
+            for(int j=0;j<3;j++){Box(-700,-348+7*j,5,3,signal);Box(-671,-348+7*j,5,3,signal);}
+            T(-648,-346,L("22   АВТОПИЛОТ","22   AUTOPILOT"),19,signal);
+            T(-443,-346,builtIn?L("Техника Коллектива действует без пилота","Collective vehicles operate without pilots"):
+                L("Машины воюют сами, пилоты вернутся в отряд","Vehicles fight on their own, pilots rejoin squad"),16,ink);
+            T(12,-346,builtIn?L("ВСТРОЕН","BUILT IN"):enabled?L("ГОТОВО","DONE"):
+                !ready?L("НУЖЕН 08   /   ТАНК","NEED 08   /   TANK"):
+                L("ИЗУЧИТЬ   /   ","RESEARCH   /   ")+price+L(" ОИ"," RP"),16,signal);
+            T(247,-337,L("ЛКМ   Изучить     1–9   Быстрый выбор","Click to study     1–9   Shortcuts"),15,soft);
+            T(247,-359,SquadBoard.Next(g,g.Strength(h.East)),15,cold);
         }
         else
         {
@@ -108,7 +128,7 @@ internal static partial class CommandScreen
                     Box(pad.X-9,pad.Y-5,18,10,ink);
                     if((g.Improved&(1<<s.Id))!=0)Box(pad.X-3,pad.Y-3,6,6,gold);
                 }
-                if(g.Seen(s.Center)&&(g.Shelters&(1<<(s.Id+4)))!=0)Mark(Combat.Facility(s.Id,1),ink,4);
+                if(g.Seen(s.Center)&&(g.Shelters&(1<<(s.Id+Sector.Count)))!=0)Mark(Combat.Facility(s.Id,1),ink,4);
                 if(s.Hull>0&&g.Seen(s.Center))Box(p.X-12,p.Y+19,24,4,gold);
             }
             foreach(var station in g.Grid)
@@ -117,20 +137,17 @@ internal static partial class CommandScreen
                 bool known=station.Owner==(h.East?-1:1)||g.Seen(station.Point);
                 int tone=!known||station.Owner==0?gold:Banner.Owner(station.Owner);
                 Mark(station.Point,tone,10);Mark(station.Point,bg,7);
-                T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"E",15,tone);
+                T(p.X-5,p.Y-6,known&&station.Tier>0?station.Tier.ToString():"+",15,tone);
             }
             foreach(var a in g.Actors)
                 if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
                 {
                     var icon=Project(a.Eye);
-                    MapIcons.Infantry(shapes,icon,6.6,Banner.Color(a.IsCt),field.Direct&&field.Chosen(a.Id));
-                    if(a.Engineer&&a.IsCt==h.East)
+                    if(a.IsCt==h.East&&a.Class!=Specialty.None)
                     {
-                        // A gold chevron distinguishes the engineer even between jobs.
-                        var top=icon+new V(0,14,0);
-                        DraftGeometry.AddLine(shapes,top+new V(-6,-4,0),top,gold,3);
-                        DraftGeometry.AddLine(shapes,top,top+new V(6,-4,0),gold,3);
+                        MapIcons.Badge(shapes,icon,view.Level==0?9:11,a.Class,field.Direct&&field.Chosen(a.Id));
                     }
+                    else MapIcons.Infantry(shapes,icon,6.6,Banner.Color(a.IsCt));
                     if(a.ProjectPercent>=0&&a.IsCt==h.East)
                     {
                         Box(icon.X-15,icon.Y-16,30,6,bg);
@@ -161,11 +178,11 @@ internal static partial class CommandScreen
                 var center=Project(b.Position);
                 if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
                 bool hovered=OnMap(front.Pointer)&&OnMap(p)&&(front.Pointer-p).Length<=18;
-                MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.PilotId==0,
+                MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.Vacant,
                     hovered||ours&&(b.Unit==h.Unit&&g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
                 {
-                    string pilot=b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
+                    string pilot=b.Autonomous?b.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):ours&&g.BoardingUnit==b.Unit?L("Ваше место","Your seat"):b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
                     vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot+
                         (b.Unit==3?L("   /   Высота ","   /   Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
                 }
@@ -210,6 +227,8 @@ internal static partial class CommandScreen
                 var p=Project(field.Cursor);
                 Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
             }
+            foreach(var actor in g.Actors)
+                if(actor.Aid.Open&&actor.IsCt==h.East)AidHud.OnMap(shapes,labels,actor,Project(actor.Eye),false);
             MapCrop.Apply(shapes,start,labels,firstText);
             Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
             Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
@@ -267,10 +286,10 @@ internal static partial class CommandScreen
                     if(h.East&&i is >=1 and <=4)continue;
                     bool available=(front.Available&(1<<i))!=0;
                     int y=184-i*37;
-                    string item=i==0?L("База","Base"):i==5?h.East?L("Мини-завод","Assembly plant"):L("Капсула по метке   450 ВЛ","Drop at marker   450 INF"):L("Точка ","Point ")+(char)('A'+i-1);
+                    string item=i==0?L("Тыл базы","Rear camp"):i==5?h.East?L("Мини-завод","Assembly plant"):L("Капсула по метке   450 ВЛ","Drop at marker   450 INF"):L("Точка ","Point ")+(char)('A'+Sector.SpawnSite(i));
                     Box(85,y-6,660,33,front.Selected==i?0x2F5167:raised);
                     T(101,y+4,i+"   "+item,18,front.Selected==i?gold:ink);
-                    T(573,y+4,available?L("ДОСТУПНО","READY"):i is >=1 and <=4&&i<=g.Sectors.Length&&g.Sectors[i-1].Contested?L("СПОРНАЯ","CONTESTED"):L("ЗАКРЫТО","BLOCKED"),15,available?cold:soft);
+                    T(573,y+4,available?L("ДОСТУПНО","READY"):i is >=1 and <=4&&Sector.SpawnSite(i)<g.Sectors.Length&&g.Sectors[Sector.SpawnSite(i)].Contested?L("СПОРНАЯ","CONTESTED"):L("ЗАКРЫТО","BLOCKED"),15,available?cold:soft);
                 }
                 if(!h.East)T(102,-55,field.Armored?L("X   С поддержкой   +600 ВЛ   15 Э","X   Guarded   +600 INF   15 E"):
                     L("X   Добавить поддержку   +600 ВЛ   15 Э","X   Add support   +600 INF   15 E"),17,field.Armored?gold:soft);
@@ -284,30 +303,38 @@ internal static partial class CommandScreen
                 }
                 bool pod=front.Selected==5&&!h.East;
                 bool selected=(front.Available&(1<<front.Selected))!=0;
-                bool ready=g.Support.Respawn<=0&&selected;
+                bool ready=g.BoardingUnit==0&&g.Support.Respawn<=0&&selected;
                 string detail=front.Issue.Length>0?front.Issue:pod?
                     (front.Pinned?L("Метка закреплена","Site pinned"):L("По курсору","At pointer"))+
                     (field.Armored?L("   /   1 050 ВЛ   15 Э","   /   1 050 INF   15 E"):L("   /   450 ВЛ","   /   450 INF"))+L("   /   3 с","   /   3 s"):
                     front.Selected==0?L("База   /   Без затрат","HQ   /   Free"):front.Selected==5?
                     L("Сборка у завода","Plant assembly"):L("Телепорт на точку ","Teleport to ")+(char)('A'+front.Selected-1);
-                T(91,-199,detail,18,selected?pod?gold:soft:hot);
+                if(g.BoardingUnit>0)
+                    T(91,-199,L("Посадка в машину   /   ","Boarding   /   ")+Combat.ChassisName(g.BoardingUnit,h.East,g.Language)+L("   /   V   Изменить","   /   V   Change"),18,gold);
+                else T(91,-199,detail,18,selected?pod?gold:soft:hot);
                 if(!h.East&&OverSupport(front.Pointer))Box(85,-67,3,34,gold);
                 Box(85,-303,660,79,ready?cold:raised);
                 if(g.Support.Respawn>0)Box(85,-303,660*Math.Clamp(1-g.Support.Respawn/10,0,1),5,cold);
-                if(g.Support.Patient!=0&&g.Support.Respawn>0)
-                {
-                    Box(398,-292,338,59,0x224448);
-                    T(413,-256,h.East?L("E   ПОЗВАТЬ МЕХАНИКА","E   CALL A MECHANIC"):L("E   ПОЗВАТЬ СОЮЗНИКА","E   CALL AN ALLY"),17,cold);
-                    T(413,-279,L("Удерживайте 2 секунды","Hold for 2 seconds"),15,ink);
-                    if(g.Support.Progress>0)Box(398,-292,338*g.Support.Progress,5,gold);
-                }
+                if(g.Support.Respawn>0)AidHud.Card(shapes,labels,g,true);
                 T(111,-274,g.Support.Respawn>0?L("ВЫХОД ЧЕРЕЗ ","DEPLOY IN ")+Math.Ceiling(g.Support.Respawn)+L(" С"," S"):
+                    g.BoardingUnit>0?L("МЕСТО ЗА ВАМИ","SEAT RESERVED"):
                     ready?pod?L("ENTER   /   ВЫЗВАТЬ КАПСУЛУ","ENTER   /   LAUNCH POD"):L("ENTER   /   ВОЗРОДИТЬСЯ","ENTER   /   DEPLOY"):L("ВЫБЕРИТЕ ДОСТУПНУЮ ТОЧКУ","PICK AN AVAILABLE SPAWN"),24,ready?bg:soft);
             }
             else DrawCommandPanel(g,shapes,labels);
         }
-        if(!field.Tree&&!field.Direct&&field.Build==0)T(205,-395,L("R   Отряд","R   Squad"),19,cold);
-        T(-742,-396,g.Notice,17,gold);T(483,-396,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?L("M   Высадка","M   Deploy"):L("M / Esc   Назад","M / Esc   Back"),19);
+        var size=g.Strength(h.East);
+        int band=field.Tree?-398:-380;
+        Box(-772,band-11,1544,39,card);Box(-772,band-11,5,39,Banner.Color(h.East));
+        T(-749,band,L("МАТЧ  ","MATCH  ")+g.MatchClock(),18,ink);
+        T(-567,band,L("ОТРЯД  ","TEAM  ")+size.Count+" / "+size.Limit,18,cold);
+        T(-350,band,L("Пешком  ","On foot  ")+size.Foot,17);
+        T(-186,band,L("Пилоты  ","Pilots  ")+size.Pilots,17,blue);
+        T(-36,band,(h.East?L("Ремонт  ","Repair  "):L("Ранены  ","Wounded  "))+size.Wounded,17,gold);
+        T(128,band,L("Высадка  ","Deploy  ")+size.Returning,17,soft);
+        T(355,band,L("TAB   Состав","TAB   Roster"),17,cold);
+        if(!field.Tree&&!field.Direct&&field.Build==0)T(590,band,L("R   Отряд","R   Squad"),17,cold);
+        T(-742,-435,g.Notice,17,gold);
+        T(483,-435,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
         if(g.Fps>0)T(645,427,g.Fps+" FPS",16,g.Fps<30?hot:cold);
         V tip=front.Pointer;
         if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip);

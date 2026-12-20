@@ -18,7 +18,7 @@ internal static class OperationChecks
         Check(State().Field.Open,"M opens command");
         save?.Invoke("command",Current());
         // The apron icon is displaced from the V door. Both are tappable.
-        V marker=new V(-370+(Strongholds.Bay(false).X-864)*.14+31,-18+(Strongholds.Bay(false).Y-672)*.14,0);
+        V marker=new V(-370+(Strongholds.Bay(false).X-864)*Sector.MapScale+31,-18+(Strongholds.Bay(false).Y-672)*Sector.MapScale,0);
         V delta=marker-State().Front.Pointer;
         g.Advance(p,new GameInput(Dx:delta.X,Dy:-delta.Y,Fire:true){PointerScale=1},.025);
         Check(!State().Field.Garage,"mouse down may still begin a selection rectangle");
@@ -68,8 +68,8 @@ internal static class OperationChecks
                 var outpost=State().Economy.Home;
                 Check(outpost.PilotId>0&&outpost.Travel>=260,"HQ assigns allied driver "+outpost);
                 Keys('M','R');
-                var pos=State().Economy.Home.Position;
-                var cursor=new V(-370+(pos.X-864)*.14,-18+(pos.Y-672)*.14,0)-State().Front.Pointer;
+                var atPress=State();
+                var cursor=default(TacticalView).Vehicle(atPress.Economy.Home,atPress.Sectors)-atPress.Front.Pointer;
                 g.Advance(p,new GameInput(Dx:cursor.X,Dy:-cursor.Y,Fire:true){PointerScale=1},.025);
                 Keys();
                 Check(State().Field.Selection==outpost.PilotId,"select the driver on the map");
@@ -87,7 +87,7 @@ internal static class OperationChecks
                 Keys();
                 if(i%8!=0)continue;
                 var b=State().Economy.Home;
-                if(b.Unit==1&&b.PilotId>0&&b.Travel>40)activeCrew=true;
+                if(b.Unit==1&&(east?b.Autonomous&&b.PilotId==0:b.PilotId>0)&&b.Travel>40)activeCrew=true;
                 if(b.Unit==2)break;
             }
             var h=State().Economy.Home;
@@ -125,7 +125,7 @@ internal static class OperationChecks
                 if(i%5!=0)continue;
                 var b=State().Economy.Home;
                 if(b.Unit!=3)break;
-                if(b.PilotId<=0)continue;
+                if(east?!b.Autonomous:b.PilotId<=0)continue;
                 if(low==0&&b.Module==1&&b.Position.Z>=110)
                 {
                     low=b.Position.Z;
@@ -170,7 +170,7 @@ internal static class OperationChecks
         save("map-icons",icons);
         save("radar-icons",scene.Render(g.Time,p.Camera,sample));
         var spot=sample.Economy.Rival.Position;
-        var over=overview with{Front=overview.Front with{Pointer=new V(-370+(spot.X-864)*.14,-18+(spot.Y-672)*.14,0)}};
+        var over=overview with{Front=overview.Front with{Pointer=new V(-370+(spot.X-864)*Sector.MapScale,-18+(spot.Y-672)*Sector.MapScale,0)}};
         var info=scene.Render(g.Time,p.Camera,over);
         Check(info.Labels.Any(l=>l.Text.Contains("СВОД")&&l.Text.Contains("HP")),"visible aircraft details");
         save("map-flight",info);

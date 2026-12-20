@@ -26,8 +26,8 @@ public sealed partial class Combat
         V c=Sector.Location(id);
         if(!Dead&&!Driving&&Scene.OverTower(lastEye,c))return false;
         // A downed unit still owns its revive location until it redeploys.
-        if(Dead&&DeathScene.HasBody&&Time-deadAt<=7&&Scene.OverTower(DeathScene.Body.Eye,c))return false;
-        foreach(var b in Bots)if(!b.Taken&&Scene.OverTower(b.Eye,c))return false;
+        if(HelpWindow(null)>0&&Scene.OverTower(DeathScene.Body.Eye,c))return false;
+        foreach(var b in Bots)if((b.Alive||HelpWindow(b)>0)&&Scene.OverTower(b.Eye,c))return false;
         for(int side=0;side<2;side++)
         foreach(var v in (side==0?home:rival).Vehicles)
             if(v.Unit>0&&v.AirUntil<=Time&&CrewPosition(v.Unit,v.Position).Z<c.Z+123&&Across(v.Position,c)<Clearance(v.Unit)+63)return false;
@@ -87,7 +87,7 @@ public sealed partial class Combat
             if(s.Contains(bot.Eye)&&!fort)return bot.Eye;
             // The nearest pair can reinforce a contested flag. Leave the other
             // members on the perimeter until the defenders give ground.
-            bool secondWave=Siege(bot)&&s.Id==Strongholds.Gate(!bot.IsCt)&&
+            bool secondWave=Siege(bot)&&s.Id==Strongholds.Objective(sectors,bot.IsCt)&&
                 (inside>0||s.Contested)&&ahead<3&&!fort;
             bool support=!secondWave&&(inside>=(s.Contested&&range<325&&ahead<=1?2:1)||ahead>0&&contact);
             if(fort&&hostile&&ahead>0||support&&(hostile||s.Contested||contact))

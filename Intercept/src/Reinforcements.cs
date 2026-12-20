@@ -1,7 +1,10 @@
 namespace CadDustLab;
 
 public readonly record struct Reinforcements(V? Factory,int Hull,V? Capsule,double Landing,double Cooldown,
-    int Patient,double Progress,double Respawn);
+    int Patient,double Progress,double Respawn)
+{
+    public AidView Self {get;init;}=default;
+}
 public readonly record struct Arrival(V Eye,double Start,bool East,bool Local);
 public sealed partial record CombatSnapshot
 {
@@ -29,10 +32,12 @@ public sealed partial class Combat
     {
         if(Demolition)return default;
         DropPod? pod=pods.Count>0?pods[0]:null;
-        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,playerWave-Time+deadAt):0);
+        return new(factory,factoryHull,pod?.Position,Math.Max(0,(pod?.Arrival??0)-Time),Math.Max(0,Ready(0)-Time),patient,aid/2,Dead?Math.Max(0,playerWave-Time+deadAt):0){Self=PlayerAid()};
     }
     private void ResetSupport()
     {
+        CancelCare();playerLoss=default;lostKits.Clear();scanCareAt=0;
+        foreach(var b in Bots)b.NextCare=0;
         stockedAt=0;arrivals.Clear();nextWarpSound=0;crates.Clear();dropPin=null;deployIndex=0;hold=0;hint="";Array.Clear(pointZap);
         awaitDeployment=landingPlayer=deployRequested=false;factoryReady=building=0;Array.Clear(toolReady,0,toolReady.Length);builder=-1;buildSite=null;
         pods.Clear();podReady.Clear();posts.Clear();factory=null;factoryHull=patient=rescuer=0;aid=0;
@@ -63,7 +68,7 @@ public sealed partial class Combat
     {
         if(b.IsCt||factory is not {} spot)return false;
         var center=spot-new V(0,0,30);
-        if((b.Eye-center).Length>390||scene.Trace(b.Eye,center)<.999)return false;
+        if((b.Eye-center).Length>390||FireTrace(b.Eye,center)<.999)return false;
         b.Heading=Math.Atan2(spot.X-b.Eye.X,spot.Y-b.Eye.Y);
         if(Time>=b.NextShot)
         {
@@ -83,20 +88,14 @@ public sealed partial class Combat
                (!Dead&&(lastEye-p).Length<38))continue;
             bool free=true;
             foreach(var b in Bots)if(b.Alive&&(b.Eye-p).Length<38){free=false;break;}
-            if(free&&(!forPod||!BlockedLanding(p)))return p;
+            if(free&&!FootBlocked(p,p)&&(!forPod||!BlockedLanding(p)))return p;
         }
         return null;
     }
-    private V ExitFor(bool machine,V fallback)
-    {
-        if(machine&&factory is {} plant&&!Threat(plant,true,190)&&FreeExit(plant) is {} p)return p;
-        if(!machine)
-            for(int i=sectors.Length-1;i>=0;i--)
-                if(SafeSector(i,false)&&FreeExit(sectors[i].Center) is {} exit)return exit;
-        return FreeExit(fallback)??fallback;
-    }
     private void ReturnBot(Bot b,V spot,bool help)
     {
+        ClearPatient(b.Id);b.Loss=default;
+        b.SlashTarget=0;b.SlashAt=-100;
         b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
         if(help)
         {
@@ -118,20 +117,27 @@ public sealed partial class Combat
     }
     private void ReturnPlayer(Player player,V spot,bool help,bool inCabin=false)
     {
-        if(!inCabin)CancelSeat();
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
-        Health=help?50:100;Armor=help?0:SuitArmor(suit);HasOrb=true;DeathScene.Reset();Observer.Reset();CloseMenu();
-        if(!help&&primary.Length==0&&Side>0)primary="galil";
-        if(secondary.Length==0)secondary=Side>0?"glock":"usp";
-        foreach(string id in stored.Concat(new[]{primary,secondary}))
+        ClearPatient(0);playerLoss=default;
+        Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
+        if(help)RecoverCarriedKit();
+        else
         {
-            if(id.Length==0)continue;
-            var kit=Kits[id];magazines[id]=kit.Magazine;
-            var ammo=kit.Rule.Ammo;
-            reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
+            HasOrb=true;
+            if(primary.Length==0&&Side>0)primary="galil";
+            if(secondary.Length==0)secondary=Side>0?"glock":"usp";
+            foreach(string id in stored.Concat(new[]{primary,secondary}))
+            {
+                if(id.Length==0)continue;
+                var kit=Kits[id];magazines[id]=kit.Magazine;
+                var ammo=kit.Rule.Ammo;
+                reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
+            }
         }
-        veilEnd=0;Equip(Kits[Infiltrator?"knife":primary.Length>0?primary:secondary],false);
+        lostKits.Clear();
+        var equip=Infiltrator?"knife":help&&Owns(lastKit)?lastKit:primary.Length>0?primary:secondary.Length>0?secondary:"knife";
+        veilEnd=0;Equip(Kits[equip],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");
@@ -140,49 +146,13 @@ public sealed partial class Combat
     {
         arrivals.RemoveAll(w=>Time-w.Start>.84);
         PodTick(player);
-        if(Dead&&!landingPlayer&&!MatchComplete&&Time-deadAt>1.3&&!MenuOpen)
-        {awaitDeployment=false;OpenCommand();}
+        if(Dead&&awaitDeployment&&!landingPlayer&&!MatchComplete&&Time-deadAt>1.3&&!MenuOpen)OpenCommand();
         if(Dead&&deployRequested)DeployPlayer(player);
-        if(Driving){patient=rescuer=0;aid=0;return;}
-        // Deployment opens before a two-second revive can finish. Accept the
-        // held key here, but never borrow E from orders, a shop or a garage.
-        bool request=Dead&&MapOpen&&!fundOpen&&!treeOpen&&!garageOpen&&!direct&&!landingPlayer&&
-            DeathScene.HasBody&&playerEnd==EndEffect.None&&Time-deadAt<=7;
-        held&=Dead?request:!MenuOpen;
-        V origin=request?DeathScene.Body.Eye:player.Eye;
-        Bot? nearby=null;
-        if(!Dead||request)
+        ManualCare(player,dt,held);
+        if(Time>=scanCareAt)
         {
-            double dist=85;
-            foreach(var b in Bots)
-            {
-                if(b.Enemy||b.Taken||b.Pilot||b==seat||b.Alive!=Dead)continue;
-                if(!Dead&&(b.DeadAt<0||Time-b.DeadAt>7))continue;
-                if(Dead&&(b.Id==builder||EnRoute(b)||b.HitUntil>Time||postsInPlay.Any(post=>post.Driver==b.Id)))continue;
-                double length=(b.Eye-origin).Length;
-                bool assisting=held&&b.Id==rescuer;
-                if(length>=(assisting?85:dist)||scene.Trace(origin,b.Eye)<.999)continue;
-                nearby=b;dist=length;
-                if(assisting)break;
-            }
+            scanCareAt=Time+.25;
+            DispatchCare();
         }
-        int id=nearby?.Id??0;
-        if(patient!=id||!held)aid=0;
-        if(Dead&&Time-deadAt+2-aid>7.00001){id=0;nearby=null;aid=0;}
-        patient=id;rescuer=Dead&&held?id:0;
-        if(nearby==null||!held)return;
-        aid=Math.Min(2,aid+dt*(!Dead&&classId==1?2:1));
-        if(aid<2-1e-8)return;
-        if(Dead)
-        {
-            if(scene.TryWalk(origin,default,out var spot,24))ReturnPlayer(player,spot,help:true);
-            else Show("Нет места для подъёма","Not enough room to revive");
-        }
-        else
-        {
-            ReturnBot(nearby,nearby.Eye,true);Cue(Sound.Order);
-            Show(Side>0?"Боец поднят":"Машина восстановлена",Side>0?"Ally revived":"Machine repaired");
-        }
-        aid=0;patient=rescuer=0;
     }
 }

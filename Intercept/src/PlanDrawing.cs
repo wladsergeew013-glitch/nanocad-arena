@@ -165,7 +165,9 @@ public sealed partial class PlanDrawing
             if(actor.Fall==0&&(actor.IsCt==(game.PlayerTeam==Team.CT)||(!game.Bomb.Enabled&&actor.Veil<.6&&game.Seen(actor.Eye))))
             {
                 var point=Map(actor.Eye);
-                MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
+                if(!game.Bomb.Enabled&&actor.IsCt==game.Economy.Home.East&&actor.Class is Specialty.Engineer or Specialty.Medic or Specialty.Mechanic)
+                    MapIcons.Badge(output,point,5.6,actor.Class);
+                else MapIcons.Infantry(output,point,3.5,Banner.Color(actor.IsCt));
             }
         if(game.Bomb.Enabled)foreach(var sight in game.Bomb.Sightings)
             MapIcons.Contact(output,Map(sight.Position),sight,game.Time,6);
@@ -179,13 +181,15 @@ public sealed partial class PlanDrawing
                 if(b.Unit==0||!ours&&!game.Seen(b.Position))return;
                 var point=Map(b.Position)+MapIcons.Offset(b,game.Sectors)*.49;
                 bool driving=ours&&game.Drive.Active&&b.Unit==game.Economy.Home.Unit;
-                MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.PilotId==0,driving);
+                MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.Vacant,driving);
                 if(driving)position=point;
             }
             foreach(var unit in game.OtherVehicles)Icon(unit,unit.East==game.Economy.Home.East);
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
         }
+        foreach(var actor in game.Actors)
+            if(actor.Aid.Open&&actor.IsCt==(game.PlayerTeam==Team.CT))AidHud.OnMap(output,labels,actor,Map(actor.Eye),true);
         if(!game.Bomb.Enabled&&game.Field.Ping is {} pin)Waypoint.Draw(output,Map(pin),game,6);
         V forward=new(Math.Sin(game.PlayerYaw),Math.Cos(game.PlayerYaw),0);
         V right=new(forward.Y,-forward.X,0);

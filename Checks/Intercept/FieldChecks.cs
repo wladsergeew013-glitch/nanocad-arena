@@ -73,10 +73,13 @@ internal static class FieldChecks
         Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Profile only charged once");
         Keys('B','8','3');
         Assert(g.Snapshot().Pilot.Suit==1&&g.Armor==100,"Heavy suit gated by XP");
-        Keys('B','M','T','M');
+        // Earn the unlock in play before the first autonomous raid reaches spawn.
+        Keys('B','M','T','5','4','C');
         foreach(var b in g.Bots)b.NextShot=double.PositiveInfinity;
-        Wait(3100);Keys('B','8','3');
-        Assert(g.Snapshot().Pilot.Open&&g.Snapshot().Pilot.Suit==2&&g.Armor==160,"Heavy suit");
+        for(int i=0;i<3100&&!g.Dead&&g.Snapshot().Pilot.XP<100;i+=20)Wait(20);
+        Assert(!g.Dead&&g.Snapshot().Pilot.XP>=100,"Training before heavy suit");
+        Keys('B','8','3');
+        Assert(g.Snapshot().Pilot.Open&&g.Snapshot().Pilot.Suit==2&&g.Armor==160,$"Heavy suit / alive={!g.Dead} / {g.Snapshot().Pilot} / {g.Snapshot().Notice} / armor={g.Armor}");
         Keys('1','3');
         Assert(g.Armor==0,"No shield refill by repeated swaps");
         Assert(Balance.Factor(DamageType.Rapid,Plating.Light)>Balance.Factor(DamageType.Rapid,Plating.Heavy)&&
@@ -127,10 +130,10 @@ internal static class FieldChecks
         rival.NextShot=double.PositiveInfinity;
         void Park(V pos,int count){for(int i=0;i<count;i++){rival.Eye=pos;Keys();}}
         var far=rival.Home;
-        var center=Sector.Location(0);
+        var center=Sector.Location(1);
         p.Place(scene,center-new V(85,0,0),Math.PI/2);
         Park(far,540);
-        Assert(g.Snapshot().Sectors[0].Owner==1&&g.Snapshot().Front.Hint.Contains("800"),"Flag raised and build hint");
+        Assert(g.Snapshot().Sectors[1].Owner==1&&g.Snapshot().Front.Hint.Contains("800"),"Flag raised and build hint");
         Keys('7');Assert(g.Snapshot().Front.ClassId==1,"Field tool switch");
         Keys('6');
         int cash=g.Money,team=g.TeamCredits;
@@ -143,11 +146,11 @@ internal static class FieldChecks
             }
         }
         Build(122);
-        Assert(g.Snapshot().Sectors[0].Hull==320&&g.TeamCredits==team-800&&g.Money==cash&&g.Snapshot().Economy.Home.Power==15,"Hold to build with team resources");
+        Assert(g.Snapshot().Sectors[1].Hull==320&&g.TeamCredits==team-800&&g.Money==cash&&g.Snapshot().Economy.Home.Power==15,"Hold to build with team resources");
         Park(far,800);
         Assert(g.RoundNumber==1&&!g.MatchComplete&&g.TeamCredits>team,"Flags provide income without ending the game");
         Park(center+new V(0,200,0),4);
-        Assert(g.Snapshot().Sectors[0].Contested,"Enemy just outside flag blocks the spawn");
+        Assert(g.Snapshot().Sectors[1].Contested,"Enemy just outside flag blocks the spawn");
         rival.Health=10000;
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
@@ -184,7 +187,10 @@ internal static class FieldChecks
         Assert(g.Snapshot().Posts.All(post=>post.Hull==0),"Opposing bot removes support post");
         g.ChangeTeam(Team.CT,p);g.RestartRound(p,true);
         rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;far=rival.Home;
-        Keys('8');Park(far,324);
+        far=Strongholds.Rear(false);Keys('8');Park(far,324);
+        p.Place(scene,Sector.Location(Sector.Control));Park(far,210);
+        Assert(g.Snapshot().Sectors[Sector.Control].Owner==-1,"Collective secures E before approaching A");
+        center=Sector.Location(0);
         p.Place(scene,center-new V(80,0,0),Math.PI/2);Keys('5');
         Assert(g.Snapshot().Front.Site==null,"Cannot build a plant on a flag");
         Park(far,208);Build(64);
@@ -222,7 +228,7 @@ internal static class FieldChecks
         Assert(g.Snapshot().Front.Crates.Single().Uses==3,"Ammo crate");
         // Seed the streak without coupling the input test to the bot combat simulation.
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
-        p.Place(scene,new V(852,328,64.03));p.Look(0,164);
+        p.Place(scene,new V(852,116,64.03));p.Look(0,164);
         var earn=typeof(Combat).GetMethod("Earn",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
         earn.Invoke(g,new object?[]{null});earn.Invoke(g,new object?[]{null});
         Keys('Q');Assert(g.Snapshot().Calls.Open&&g.Snapshot().Calls.Tickets==4,"DLL support ticket");
@@ -259,7 +265,7 @@ internal static class FieldChecks
         rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         p.Place(scene,center,0);Park(rival.Home,540);
         Keys('C');
-        Point((center.X-g.Snapshot().Field.Cursor.X)*.14);
+        Point((center.X-g.Snapshot().Field.Cursor.X)*Sector.MapScale);
         int start=g.TeamCredits;
         Keys('N','1',13,'2',13,'N','4');
         Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==17&&g.TeamCredits==start-1550,
@@ -271,7 +277,8 @@ internal static class FieldChecks
         var cover=Combat.Facility(0,1);
         Assert(scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))<.5,"Cover blocks traces");
         var currentPower=g.Snapshot().Economy.Home.Power;
-        Park(rival.Home,60);Assert(g.Snapshot().Economy.Home.Power>currentPower,"Local generator produces power");
+        // Five seconds at 0.60 E/s yield exactly three units on the integer display.
+        Park(rival.Home,200);Assert(g.Snapshot().Economy.Home.Power==currentPower+3,"Level one generator: 3 E per 5s");
         rival.NextShot=0;rival.Health=100000;
         Park(cover+new V(105,0,64),1150);
         Assert(g.Snapshot().Walls.Count(w=>w.Side==1)<20,"Enemies destroy facilities");
@@ -295,7 +302,7 @@ internal static class FieldChecks
             var v=grid[i].Point;
             p.Place(scene,v+new V(106,0,0),0);
             var offset=v-g.Snapshot().Field.Cursor;
-            g.Advance(p,new GameInput(Dx:offset.X*.14,Dy:-offset.Y*.14),.025);
+            g.Advance(p,new GameInput(Dx:offset.X*Sector.MapScale,Dy:-offset.Y*Sector.MapScale),.025);
             Keys(13);
         }
         Node(0);Node(1);Node(2);
@@ -315,7 +322,8 @@ internal static class FieldChecks
             g=new Combat(scene,true);g.RestartRound(p);g.ChangeTeam(side,p);
             foreach(var b in g.Bots)b.NextShot=double.PositiveInfinity;
             Wait(323);
-            var mate=g.Bots.First(b=>!b.Enemy);
+            // Keep the manual test independent of automatic crew recruitment.
+            var mate=g.Bots.First(b=>!b.Enemy&&b.Alive&&b.Role==1);
             mate.Eye=p.Eye+new V(0,40,0);mate.Health=0;mate.DeadAt=g.Time;
             void Help(int ticks){for(int i=0;i<ticks;i++)g.Advance(p,new GameInput(){UseHeld=true},.025);}
             Help(40);
@@ -324,12 +332,14 @@ internal static class FieldChecks
             Assert(g.Snapshot().Support.Progress==0&&!mate.Alive,"Aid interrupted");
             Help(82);
             Assert(mate.Alive&&mate.Health==50,"Player rescues ally");
+            // Test manual help without a medic independently taking over the revival.
+            foreach(var helper in g.Bots)if(!helper.Enemy&&helper.Role==2)helper.Role=1;
             g.HurtPlayer(500,p);
             Wait(82);
             Assert(g.Dead&&g.MapOpen,"A nearby ally does not override manual deployment");
             mate.Eye=p.Eye+new V(0,40,0);
             Help(32);
-            Assert(g.Dead&&g.MapOpen&&g.Snapshot().Support.Progress>.38,"Request aid on the deployment screen");
+            Assert(g.Dead&&g.MapOpen&&g.Snapshot().Support.Progress>.38,$"Request aid on the deployment screen {side} {mate.Alive} at {mate.Eye} player {p.Eye} progress {g.Snapshot().Support.Progress}");
             Keys();
             Assert(g.Dead&&g.Snapshot().Support.Progress==0,"Releasing E cancels aid");
             mate.Eye=p.Eye+new V(0,40,0);

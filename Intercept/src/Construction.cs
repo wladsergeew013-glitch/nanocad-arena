@@ -4,7 +4,7 @@ public sealed partial class Combat
     private V? buildSite;
     private int builder=-1,workSector=-1;
     private double building,factoryReady,constructionUntil;
-    private readonly double[] pointZap=new double[4];
+    private readonly double[] pointZap=new double[Sector.Count];
     private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
     private bool StartFactory(V spot,bool local)
     {
@@ -59,7 +59,7 @@ public sealed partial class Combat
     private void FieldTick(double dt,Player player)
     {
         BuildTick(dt);
-        for(int i=0;i<4;i++)
+        for(int i=0;i<Sector.Count;i++)
         {
             var s=sectors[i];if(s.Hull<=0||Time<pointZap[i])continue;
             var mask=BaseFor(s.Owner<0).Mask;
@@ -71,7 +71,7 @@ public sealed partial class Combat
             {
                 if(v.Unit==0||v.AirUntil>Time||v.Unit==3&&!Tech.Has(mask,10))continue;
                 var point=UnitCenter(v);var range=(point-origin).Length;
-                if(range>=distance||v.Unit!=3&&range>=380||scene.Trace(origin,point)<.999)continue;
+                if(range>=distance||v.Unit!=3&&range>=380||FireTrace(origin,point,target:v)<.999)continue;
                 targetVehicle=v;distance=range;
             }
             if(targetVehicle is {} vehicle)
@@ -84,10 +84,10 @@ public sealed partial class Combat
             foreach(var b in Bots)
             {
                 double d=(b.Eye-origin).Length;
-                if(!b.Alive||b.IsCt==(s.Owner<0)||d>=nearest||!SpotBot(b,origin)||scene.Trace(origin,b.Eye)<.999)continue;
+                if(!b.Alive||b.IsCt==(s.Owner<0)||d>=nearest||!SpotBot(b,origin)||FireTrace(origin,b.Eye)<.999)continue;
                 nearest=d;target=b;
             }
-            bool you=!Dead&&!Driving&&Side!=s.Owner&&SpotPlayer(origin)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+            bool you=!Dead&&!Driving&&Side!=s.Owner&&SpotPlayer(origin)&&(player.Eye-origin).Length<nearest&&FireTrace(origin,player.Eye)>.999;
             if(!you&&target==null)continue;
             var p=you?player.Eye:target!.Eye;
             TraceLight(origin,p,0xF5CE72,true);
@@ -101,17 +101,17 @@ public sealed partial class Combat
         if(hp==0)
         {
             TowerState(i,false);
-            Rubble(s.Center-new V(0,0,64),14+i);
+            Rubble(s.Center-new V(0,0,64),Sector.Facilities+i);
             foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
             Cue(Sound.Pulse);
         }
     }
     private bool ContestTower(Bot b)
     {
-        for(int i=0;i<4;i++)
+        for(int i=0;i<Sector.Count;i++)
         {
             var s=sectors[i];
-            if(s.Hull<=0||(s.Owner<0)==b.IsCt||(b.Eye-s.Center).Length>490||scene.Trace(b.Eye,s.Center)<.999)continue;
+            if(s.Hull<=0||(s.Owner<0)==b.IsCt||(b.Eye-s.Center).Length>490||FireTrace(b.Eye,s.Center)<.999)continue;
             b.Claim=i;
             b.Heading=Math.Atan2(s.Center.X-b.Eye.X,s.Center.Y-b.Eye.Y);
             if(Time>=b.NextShot)
@@ -126,7 +126,8 @@ public sealed partial class Combat
     {
         hint="";
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
-        if(Progression&&AccessStation(player,input.Actions?.Contains((int)'E')==true))return;
+        if(Progression&&patient==0&&input.UseHeld&&NearbyPatient()!=null){hold=0;return;}
+        if(Progression&&patient==0&&AccessStation(player,input.Actions?.Contains((int)'E')==true))return;
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;

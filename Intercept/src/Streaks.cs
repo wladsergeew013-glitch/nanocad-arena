@@ -211,13 +211,8 @@ public sealed partial class Combat
             double t=HitBox(a,end,b.Eye);
             if(t<hit){target=b;hit=t;}
         }
-        Base? vehicle=null;
-        foreach(var chassis in rival.Vehicles)
-        if(chassis.Unit!=0&&chassis.AirUntil<=Time)
-        {
-            double f=VehicleHit(a,end,chassis);
-            if(f<hit){vehicle=chassis;target=null;hit=f;}
-        }
+        Base? vehicle=FirstHull(a,end,ref hit);
+        if(vehicle!=null)target=null;
         int station=TraceStation(a,end,ref hit);
         V point=a+dir*(hit*2250);
         if(trails.Count>=24)trails.RemoveAt(0);
@@ -231,7 +226,7 @@ public sealed partial class Combat
             if(i>=0)SpendPulse(i,camera.Yaw);
         }
         if(station>=0)HitStation(station,solo?270:36,true);
-        else if(vehicle!=null){Hits++;HitUnit(vehicle,solo?270:12,true);}
+        else if(vehicle!=null&&!Allied(vehicle)){Hits++;HitUnit(vehicle,solo?270:12,true);}
         else if(target!=null){Hits++;Damage(target,36,true,point,item:"STATION");}
         else AddImpact(new(point,Time,false){Spark=true});
         return true;
@@ -246,7 +241,7 @@ public sealed partial class Combat
         if((b.Rewards&1)!=0&&BotArmor(b)==Plating.Heavy&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
         {
             var target=UnitCenter(enemy);
-            if((target-b.Eye).Length<920&&scene.Trace(b.Eye,target)>.999)
+            if((target-b.Eye).Length<920&&FireTrace(b.Eye,target,target:enemy)>.999)
             {
                 JournalEvent($"#{b.Id}   /   Ледокол");
                 b.Rewards&=~1;if(trails.Count>=24)trails.RemoveAt(0);trails.Add(new(b.Eye,target,Time,0xFFC455){Size=8});HitUnit(enemy,270,false);b.NextShot=Time+.7;return true;
@@ -280,7 +275,7 @@ public sealed partial class Combat
         void Consider(V p,Bot? unit)
         {
             double dist=(p-b.Eye).Length;
-            if(dist>=best||scene.Trace(b.Eye,p)<.999)return;
+            if(dist>=best||FireTrace(b.Eye,p)<.999)return;
             aim=p;victim=unit;best=dist;
         }
         if(human&&SpotPlayer(b.Eye))Consider(player.Eye,null);

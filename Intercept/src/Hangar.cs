@@ -31,7 +31,7 @@ internal static class Hangar
         void T(double x,double y,string s,double k=18,int c=ink)=>text.Add(new(new(x,y,90),s,k,c));
         V tip=g.Front.Pointer;int hover=Action(tip,g.Economy.Home.East);
         var b=g.Economy.Home;
-        bool east=b.East;
+        bool east=b.East,auto=Tech.Uncrewed(east,b.Mask);
         var plan=g.Plan;
         int accent=Banner.Color(east);
         R(-800,-450,1600,900,bg);
@@ -48,7 +48,7 @@ internal static class Hangar
         string pilot=Crew(b);
         string active=b.Unit==0?L("ПЛОЩАДКА СВОБОДНА","BAY AVAILABLE"):Combat.ChassisName(b.Unit,east,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot;
         T(-740,295,active,19,accent);
-        if(b.PilotId>0)T(-196,294,g.Drive.Status(g.Language).ToUpperInvariant(),19,
+        if(b.PilotId>0||b.Autonomous)T(-196,294,g.Drive.Status(g.Language).ToUpperInvariant(),19,
             g.Drive.Progress is TravelState.Detour or TravelState.Wait or TravelState.Blocked?gold:mint);
         T(328,295,east?L("КОЛЛЕКТИВ    /    АНГАР","COLLECTIVE    /    BAY"):g.Field.Airdrop?L("X   СБРОС ПО МЕТКЕ","X   AIRDROP"):L("X   ВЫЕЗД С ЗАВОДА","X   FACTORY EXIT"),18,east?accent:hover=='X'?gold:soft);
         for(int k=0;k<4;k++)
@@ -71,7 +71,7 @@ internal static class Hangar
             V Ring(int t,double r)=>new(x+Math.Cos(t*Math.Tau/32)*r,57+Math.Sin(t*Math.Tau/32)*r*.19,0);
             shapes.Add(new(Enumerable.Range(0,32).Select(j=>Ring(j,138)).ToArray(),0x0C1C2A));
             for(int j=0;j<32;j+=2)shapes.Add(new(new[]{Ring(j,147),Ring(j+1,147),Ring(j+1,150),Ring(j,150)},0x365568));
-            foreach(var p in WorldArt.Vehicle(eye*450,east,tier,default,0,g.Time*23,g.Time,built?slot.Module:plan?.Models[tier].Main.Kind??0,equipment:built?slot.Fitted:plan?.Models[tier]??default))
+            foreach(var p in WorldArt.Vehicle(eye*450,east,tier,default,0,g.Time*23,g.Time,equipment:built?slot.Fitted:plan?.Models[tier]??default))
                 shapes.Add(new(p.Points.Select(Project).ToArray(),p.Color));
             if(built)
             {
@@ -79,7 +79,7 @@ internal static class Hangar
                 int signal=integrity<.28?0xFF7055:integrity<.57?gold:mint;
                 R(x-158,7,318,5,0x345269);
                 R(x-158,7,318*Math.Clamp(integrity,0,1),5,signal);
-                T(x-158,-22,Crew(slot),19,slot.PilotId!=0?mint:gold);
+                T(x-158,-22,Crew(slot),19,!slot.Vacant?mint:gold);
                 T(x+70,-22,slot.Hull+" HP",18,signal);
                 T(x-158,-54,Combat.Loadout(slot.Module,tier,g.Language),17,soft);
             }
@@ -94,23 +94,23 @@ internal static class Hangar
             bool ready=built||missing.Length==0||g.Automatic&&!g.Field.Airdrop;
             int fill=queued||booked?gold:current?0x274159:ready?accent:0x26394C;
             R(x-162,-132,324,55,fill);
-            string action=booked?L("ПОСАДКА ","BOARD ")+plan!.Wait+L(" С  •  ЗАКАЗ"," S  •  ORDER"):
-                queued?"#"+(index+1)+"  "+Combat.Recipient(plan!.Queue[index].Seat,g.Language).ToUpperInvariant()+L("   •   ЗАКАЗ","   •   ORDER"):
-                built?L("ОСНАЩЕНИЕ   +","EQUIPMENT   +"):L("СОБРАТЬ   +","CONFIGURE   +");
+            string action=booked?L("ВАШЕ МЕСТО   /   ","YOUR SEAT   /   ")+plan!.Wait+L(" С"," S"):
+                queued?"#"+(index+1)+"  "+Combat.Recipient(plan!.Queue[index].Seat,g.Language,auto).ToUpperInvariant()+L("   •   ЗАКАЗ","   •   ORDER"):
+                built?L("МЕСТО И ОСНАЩЕНИЕ","SEAT AND EQUIPMENT"):L("НАСТРОИТЬ И ЗАКАЗАТЬ","CONFIGURE AND ORDER");
             T(x-151,-112,action,16,!booked&&!queued&&(current||!ready)?ink:bg);
         }
         void Button(int x,int w,char key,string caption)
         {
             R(x,-226,w,53,hover==key?0x325269:card);T(x+15,-207,key+"    "+caption,17,hover==key?gold:ink);
         }
-        Button(-738,344,'R',b.PilotId>0||g.Drive.Boarding>0?L("Освободить пилота","Release pilot"):L("Назначить бота","Assign bot"));
-        Button(-381,342,'F',g.Drive.Wait>0?L("Снять резерв","Release hold"):L("Ждать меня","Reserve for me"));
+        Button(-738,344,'R',auto?b.Recalled?L("В бой","Resume"):L("На завод","Recall"):b.PilotId>0||g.Drive.Boarding>0?L("Освободить пилота","Release pilot"):L("Назначить бота","Assign bot"));
+        Button(-381,342,'F',plan?.Seat>0&&plan.Seat==b.Unit?L("Отменить посадку","Cancel boarding"):g.Drive.Wait>0?L("Снять резерв","Release hold"):L("Ждать меня","Reserve for me"));
         Button(-27,354,'5',L("Исследования","Research"));
         Button(340,398,'T',g.Automatic?L("Штаб   /   Авто","HQ   /   Auto"):L("Штаб   /   Вручную","HQ   /   Manual"));
         R(-740,-317,1480,72,hover=='I'?0x234866:0x102435);
         R(-740,-317,5,72,mint);
         T(-719,-287,L("Мастерская","Workshop"),23,mint);
-        T(-479,-286,L("Щёлкните по машине, чтобы оснастить её. Цифры 6–9 — быстрый заказ или выбор.","Click a vehicle to customize it. Keys 6–9 place quick orders or select a deployed vehicle."),16);
+        T(-479,-286,L("Выберите машину, установите модули и нажмите «Создать и сесть».","Select a vehicle, fit modules and choose Build and board."),16);
         if(plan!=null)
         {
             void Policy(int x,int w,char key,string caption,bool selected,bool toggle=false)
@@ -126,14 +126,17 @@ internal static class Hangar
                     R(x+w-(selected?36:54),-372,15,15,selected?bg:soft);
                 }
             }
-            T(-738,-371,L("ПОСЛЕ СБОРКИ","DELIVERY"),15,soft);
-            Policy(-580,185,'Z',L("Пилот-бот","Bot pilot"),plan.Next==Delivery.Crew);
+            T(-738,-371,L("БЫСТРО 6–9","QUICK 6–9"),15,soft);
+            Policy(-580,185,'Z',auto?L("Автопилот","Autopilot"):L("Пилот-бот","Bot pilot"),plan.Next==Delivery.Crew);
             Policy(-386,206,'Q',L("Сесть самому","Board myself"),plan.Next==Delivery.Player);
             Policy(-171,194,'G',L("Резерв 30 с","Hold 30 s"),plan.Next==Delivery.Reserve);
-            Policy(54,320,'P',L("Автоподбор пилотов","Auto dispatch"),plan.Pilots,true);
+            Policy(54,320,'P',auto?L("Автовыезд","Auto deploy"):L("Автоподбор пилотов","Auto dispatch"),plan.Pilots,true);
             Policy(386,354,'N',L("Стройка инженеров","Engineer projects"),plan.Engineers,true);
         }
         string note=hover switch{
+            'Z' when auto=>L("Машина отправится в бой сама. В любой момент можно сесть за руль клавишей F.","Vehicles deploy independently. Press F nearby to take over."),
+            'R' when auto=>L("Машина вернётся на завод и дождётся вас. Повторное нажатие вернёт её в бой.","Recall the vehicle to the factory. Press again to send it into battle."),
+            'P' when auto=>L("Включает отправку свободной техники. Заказы с посадкой и резерв сохраняются.","Send free vehicles to battle. Personal orders and holds are protected."),
             'Z'=>L("Для нового заказа штаб подберёт свободного бойца, даже при выключенном автоподборе.","The next order calls a free bot, even with auto dispatch off."),
             'Q'=>L("Новый заказ перенесёт вас в кабину. После гибели придётся дождаться своей волны.","Board on delivery. Fallen players must wait for their next deployment wave."),
             'G'=>L("Место свободно 30 секунд. Подойдите к машине и нажмите F.","The seat is held for 30 seconds. Approach the vehicle and press F."),
@@ -141,7 +144,7 @@ internal static class Hangar
             'N'=>L("Инженеры строят за счёт команды. Лимиты и расходы видны в бюджете Y.","Engineers use team funds. Open Y to review limits and spending."),
             _=>g.Notice.Length>0?g.Notice:g.ProductionGoal>0&&!g.CanExchange?
                 L("Очередь ждёт выхода из кабины    F","Leave your vehicle for the queue to continue    F"):
-                L("Сначала выберите получателя, затем машину. Нажмите повторно для отмены.","Choose delivery, then a vehicle. Press again to cancel.")};
+                L("Клавиши 6–9 используют получателя слева. Мастерская по умолчанию откроется с вариантом «Мне».","Keys 6–9 use quick delivery. The workshop opens with Me selected.")};
         T(-739,-425,note,16,hover!=0||g.Notice.Length>0?gold:soft);
         T(467,-425,L("M   Карта      Y   Бюджет","M   Map      Y   Budget"),16,soft);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));

@@ -57,11 +57,12 @@ internal static partial class WorldArt
         }
     }
 
-    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded)
+    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded,FallProfile? preview=null)
     {
         int id=-2000-actor.Id, seed=(actor.Id*3+actor.Variant)&15;
         int pose=seed%4, sign=(seed&1)==0?1:-1;
-        double age=actor.FallAge>0?actor.FallAge:actor.Fall*.6;
+        var profile=preview??FallProfile.For(!demolition&&actor.IsCt,actor.End);
+        double age=(actor.FallAge>0?actor.FallAge:actor.Fall*.6)*(600.0/profile.DurationMs);
         bool dissolve=actor.End is EndEffect.Mist or EndEffect.Acid;
         if(dissolve&&age>=.67)yield break;
         var foot=Ground(scene,actor.Eye-Z*64,out var n);
@@ -78,7 +79,7 @@ internal static partial class WorldArt
         int joint=machine?0x50F0E2:0xB01D36;
         if(actor.End==EndEffect.Heat&&age>.34){armor=0x553834;fabric=0x302937;}
         V forward=Tangent(new(Math.Sin(actor.Heading),Math.Cos(actor.Heading),0),n);
-        var down=(forward*(pose<2?-1:1)+forward.Cross(n)*(sign*(.33+.13*(seed/4)))).Unit;
+        var down=(forward*(pose<2?-1:1)+forward.Cross(n)*(sign*(.33+.13*(seed/4))*profile.Drift/100)).Unit;
         var start=foot+n*10;
         if(scene.Trace(start,start+down*51)<.94)
         {
@@ -88,9 +89,9 @@ internal static partial class WorldArt
             down=Math.Max(a,b)>.77?side*(a>b?1:-1):down*(-1);
         }
         V lateral=down.Cross(n);
-        double t=UnitTime(actor.Fall), blend=t*t*(3-2*t);
+        double t=UnitTime(age/.6), blend=t*t*(3-2*t);
         double impact=UnitTime((age-.5)/.21);
-        double lift=4*impact*(1-impact);
+        double lift=4*impact*(1-impact)*profile.Rebound/100;
         var bent=UnitTime(t*1.16);
         double angle=blend*(Math.PI/2)-lift*.065;
         var spine=down*Math.Sin(angle)+n*Math.Cos(angle);
@@ -100,7 +101,7 @@ internal static partial class WorldArt
         V ax=lateral*(pose<2?-1:1);
         // Roll the trunk independently of the fall axis.
         var normal=spine.Cross(ax);
-        double roll=sign*(pose is 0 or 3?.29:.77)*blend;
+        double roll=sign*(pose is 0 or 3?.29:.77)*blend*profile.Roll/100;
         ax=ax*Math.Cos(roll)+normal*Math.Sin(roll);
         V face=spine.Cross(ax);
         int color=actor.Suit==2?0x647D8D:armor;

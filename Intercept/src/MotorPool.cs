@@ -43,25 +43,7 @@ public sealed partial class Combat
         }
         return Clear(home)&&Clear(rival);
     }
-    // Use the visible hull instead of an infantry-sized box at the pivot.
-    private static double VehicleHit(V from,V end,Base chassis)
-    {
-        var offset=from-UnitCenter(chassis);var delta=end-from;
-        var axis=Heading(chassis.Course);V across=new(-axis.Y,axis.X,0);
-        double width=chassis.Unit==1?43:chassis.Unit==3?76:62;
-        double reach=chassis.Unit==1?69:chassis.Unit==3?91:87;
-        double lo=0,hi=1;
-        bool Clip(double value,double move,double radius)
-        {
-            if(Math.Abs(move)<1e-8)return Math.Abs(value)<=radius;
-            double low=(-radius-value)/move,high=(radius-value)/move;
-            lo=Math.Max(lo,Math.Min(low,high));hi=Math.Min(hi,Math.Max(low,high));
-            return hi>=lo;
-        }
-        return Clip(offset.Dot(axis),delta.Dot(axis),reach)&&Clip(offset.Dot(across),delta.Dot(across),width)&&
-            Clip(offset.Z-9,delta.Z,chassis.Unit==1?38:chassis.Unit==3?33:56)?lo:1;
-    }
-    private Base? NearestVehicle(Base team,V eye,double range,bool sight=true)
+    private Base? NearestVehicle(Base team,V eye,double range,bool sight=true,Base? source=null)
     {
         Base? best=null;
         foreach(var candidate in team.Vehicles)
@@ -69,7 +51,7 @@ public sealed partial class Combat
             if(candidate.Unit==0||candidate.AirUntil>Time)continue;
             var center=UnitCenter(candidate);
             double distance=(center-eye).Length;
-            if(distance>=range||sight&&scene.Trace(eye,center)<.999)continue;
+            if(distance>=range||sight&&FireTrace(eye,center,source,candidate)<.999)continue;
             best=candidate;range=distance;
         }
         return best;

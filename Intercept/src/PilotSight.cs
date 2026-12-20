@@ -1,5 +1,5 @@
 namespace CadDustLab;
-public enum DriveTracking { Offline, Turning, Limit, Cover, Ready, Scan, Locked, Flight }
+public enum DriveTracking { Offline, Turning, Limit, Cover, Ready, Scan, Locked, Flight, Range, WrongTarget }
 public readonly record struct PilotSight(DriveTracking State,V Point,double Pitch,double Low,double High,double Offset);
 
 public sealed partial class Combat
@@ -19,8 +19,8 @@ public sealed partial class Combat
             if(at<0||at>=1||at>t+.000001)return;
             t=at;kind=key;n=id;actor=person;vehicle=ride;
         }
-        foreach(var unit in rival.Vehicles)
-            if(unit.Unit!=0&&unit.AirUntil<=Time)Pick(VehicleHit(eye,end,unit),ContactKind.Unit,ride:unit);
+        if(FirstHull(eye,end,ref t,home) is {} chassis&&!Allied(chassis))
+        {kind=ContactKind.Unit;vehicle=chassis;}
         foreach(var b in Bots)
             if(b.Enemy&&b.Alive)Pick(HitBox(eye,end,b.Eye),ContactKind.Actor,person:b);
         Pick(Strongholds.Intersect(eye,end,Side>0),ContactKind.Base);
@@ -36,10 +36,8 @@ public sealed partial class Combat
     private PilotSight Reading(DriveTracking state,V point)=>
         new(state,point,home.Elevation,LowerLimit(home.Unit),UpperLimit,AngleTo(home.Course,home.Azimuth));
 
-    private void TrackView(GameInput input,double dt)
+    private void TrackPrimary(PilotContact target,double dt,bool fire)
     {
-        var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        var target=Focus(chase.Eye,chase.Eye+direction*1640);
         bool east=Side<0;
         var frame=FrameFor(home,east);
         var requested=RelativeAim(home,east,frame,target.Point);
@@ -57,23 +55,23 @@ public sealed partial class Combat
         if(limit||moving||EntryLeft>0)
         {
             V line=axis*Math.Clamp(depth,115,1640);
-            sight=Reading(limit?DriveTracking.Limit:DriveTracking.Turning,pivot+line*scene.Trace(pivot,pivot+line));
+            sight=Reading(limit?DriveTracking.Limit:DriveTracking.Turning,pivot+line*FireTrace(pivot,pivot+line,home));
             return;
         }
 
         // A chase view can see over an obstacle the vehicle has not cleared.
-        double clear=scene.Trace(pivot,tip);
+        double clear=FireTrace(pivot,tip,home,target.Vehicle);
         if(clear<.999||delta.Dot(axis)<(tip-pivot).Dot(axis)+.01)
         {
             sight=Reading(DriveTracking.Cover,pivot+(tip-pivot)*clear);return;
         }
-        double stop=scene.Trace(tip,target.Point);
+        double stop=FireTrace(tip,target.Point,home,target.Kind==ContactKind.Unit?target.Vehicle:null);
         if(stop<.998)
         {
             sight=Reading(DriveTracking.Cover,tip+(target.Point-tip)*stop);return;
         }
         sight=Reading(DriveTracking.Ready,target.Point);
-        if(input.Fire&&Time>=home.NextAttack)CabinPulse(target);
+        if(fire&&Time>=home.NextAttack)CabinPulse(target);
     }
 
     private void TrackAuto()

@@ -15,6 +15,7 @@ internal sealed class TacticalTerrain
     private readonly record struct Ridge(V Center,double Radius,V[][] Rings);
     private readonly record struct Place(V Point,string En,string Ru);
     private readonly List<Block> blocks=new();
+    private readonly List<Block> overhead=new();
     private readonly List<Ridge> ridges=new();
     private readonly List<Place> names=new();
     private readonly Winter.Room[] rooms;
@@ -37,6 +38,9 @@ internal sealed class TacticalTerrain
             if(en is "HQ" or "CORE")continue;
             names.Add(new(new(row[2].GetDouble(),row[3].GetDouble(),0),en,row[1].GetString()!));
         }
+        if(level.TryGetProperty("spans",out var spans))
+            foreach(var a in spans.EnumerateArray())
+                overhead.Add(new(new(a[0].GetDouble(),a[1].GetDouble(),0),new(a[2].GetDouble(),a[3].GetDouble(),0)));
         if(!level.TryGetProperty("hills",out var hills))return;
         foreach(var h in hills.EnumerateArray())
         {
@@ -106,9 +110,26 @@ internal sealed class TacticalTerrain
             }
         }
         int grid=view.Level>2?96:view.Level>0?192:384;
-        var origin=P(-1728,-960);
+        var origin=P(-2784,-1632);
         for(double x=origin.X;x< -7;x+=grid*view.Scale)Box(x,-247,1.25,458,0x192F3F);
         for(double y=origin.Y;y<211;y+=grid*view.Scale)Box(-733,y,726,1.25,0x192F3F);
+        // Raised structures leave their ground route visible. Solid feet draw on top.
+        foreach(var span in overhead)
+        {
+            V a=view.Plot(span.Low),b=view.Plot(span.High);
+            if(a.X>TacticalView.Right||a.Y>TacticalView.Top||b.X<TacticalView.Left||b.Y<TacticalView.Bottom)continue;
+            int edge=game.Seen((span.Low+span.High)*.5)?0xFFCA7A:0x9E8767;
+            for(double x=a.X;x<b.X;x+=10)
+            {
+                double d=Math.Min(6,b.X-x);
+                Box(x,a.Y,d,1.8,edge);Box(x,b.Y-1.8,d,1.8,edge);
+            }
+            for(double y=a.Y;y<b.Y;y+=10)
+            {
+                double d=Math.Min(6,b.Y-y);
+                Box(a.X,y,1.8,d,edge);Box(b.X-1.8,y,1.8,d,edge);
+            }
+        }
         foreach(var room in rooms)
         {
             V a=P(room.X,room.Y),b=P(room.Right,room.Top);
@@ -161,9 +182,9 @@ internal sealed class TacticalTerrain
     internal void Labels(List<ScreenLabel> labels,CombatSnapshot game)
     {
         var field=game.Field;var view=field.View;
-        if(view.Level==0)return;
         foreach(var name in names)
         {
+            if(view.Level==0&&name.En is not ("VIADUCT" or "QUARRY" or "SHIP" or "SHED"))continue;
             V spot=view.Plot(name.Point);
             if(!TacticalView.Contains(spot))continue;
             string label=game.Language.Pick(name.Ru,name.En);

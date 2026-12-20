@@ -112,7 +112,7 @@ internal static class PortHud
             Rect(58+205*(1-Ratio(east)),384,205*Ratio(east),4,Mint);
             Text(-249,401,game.TeamTitle(false),16,Coral);
             Text(-125,400,Ratio(west).ToString("0%"),17,Coral);
-            Text(-33,398,$"{seconds/60:00}:{seconds%60:00}",20);
+            Text(-33,398,game.MatchClock(),20);
             Text(70,400,Ratio(east).ToString("0%"),17,Mint);
             Text(132,401,game.TeamTitle(true),16,Mint);
             Rect(-194,346,388,34,Panel);
@@ -143,7 +143,8 @@ internal static class PortHud
                 int col=PlanDrawing.SectorColor(nearest,home.East);
                 Rect(-194,346,34,34,col);
                 Text(-183,355,nearest.Name,18,Panel);
-                string status=nearest.Contested?L("СПОРНАЯ","CONTESTED"):nearest.Owner==0?
+                bool locked=nearest.Id==Strongholds.Gate(!home.East)&&Strongholds.Objective(game.Sectors,home.East)==Sector.Control;
+                string status=nearest.SecuredUntil>game.Time?L("ЗАЩИТА ","SECURED ")+Math.Ceiling(nearest.SecuredUntil-game.Time)+L(" С"," S"):locked?L("НУЖЕН ЦЕНТР E","TAKE E FIRST"):nearest.Contested?L("СПОРНАЯ","CONTESTED"):nearest.Owner==0?
                     (nearest.Lift==0?L("СВОБОДНА","OPEN"):L("ЗАХВАТ","CAPTURING")):game.TeamTitle(nearest.Owner<0);
                 Text(-144,356,status,16);
                 Text(65,356,nearest.Hull>0?$"{nearest.Hull} HP":Math.Abs(nearest.Lift).ToString("0%"),16,col);
@@ -153,6 +154,7 @@ internal static class PortHud
             {
                 Text(-177,356,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
                     warning?L("ВЕРНИТЕ ","RETAKE ")+(home.East?"D":"A"):
+                    Strongholds.Objective(game.Sectors,home.East)==Sector.Control?L("ЗАХВАТИТЕ ЦЕНТР E","CAPTURE CENTRAL E"):
                     !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),16,warning?Coral:Ink);
                 Text(85,356,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
             }
@@ -196,7 +198,7 @@ internal static class PortHud
             if(!game.Scoped && game.RoundResult.Length==0)
             {
                 V delta=(duel?site.Center:warning?Sector.Location(Strongholds.Gate(home.East)):
-                    exposed?Strongholds.Beacon(!home.East):Sector.Location(Strongholds.Gate(!home.East)))-game.PlayerEye;
+                    exposed?Strongholds.Beacon(!home.East):Sector.Location(Strongholds.Objective(game.Sectors,home.East)))-game.PlayerEye;
                 double angle=Math.Atan2(delta.X,delta.Y)-game.PlayerYaw;
                 double dx=Math.Sin(angle),dy=Math.Cos(angle);
                 if(!duel||!site.Contains(game.PlayerEye))
@@ -305,10 +307,14 @@ internal static class PortHud
         if(!bomb.Enabled&&game.RoundResult.Length==0&&!game.Network.StartsWith("P2")&&(game.Dead||game.Support.Patient!=0))
         {
             var s=game.Support;
-            string title=game.Dead?L($"C   ВЫХОД   {s.Respawn:0.0} С",$"C   DEPLOY   {s.Respawn:0.0} S"):
-                game.PlayerTeam==Team.CT?L("E   РЕМОНТ","E   REPAIR"):L("E   ПОМОЩЬ","E   REVIVE");
-            Rect(-160,147,320,49,Panel);Text(-139,165,title,20,Mint);
-            if(s.Progress>0)Rect(-160,147,320*s.Progress,6,Mint);
+            if(game.Dead)AidHud.Card(shapes,labels,game,false);
+            else
+            {
+                string title=game.PlayerTeam==Team.CT?L("E   РЕМОНТ","E   REPAIR"):L("E   ПОМОЩЬ","E   REVIVE");
+                title+="    #"+s.Patient.ToString("00");
+                Rect(-160,147,320,49,Panel);Text(-139,165,title,20,Mint);
+                if(s.Progress>0)Rect(-160,147,320*s.Progress,6,Mint);
+            }
         }
         if(!bomb.Enabled&&game.Dead&&game.Support.Capsule!=null)
         {

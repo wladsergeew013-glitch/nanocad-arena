@@ -38,7 +38,7 @@ internal static class VehicleChecks
             var aim=run.Drive.Sight;
             Check(aim.State==DriveTracking.Ready&&aim.Pitch>=aim.Low&&aim.Pitch<=aim.High&&
                 (aim.Point-g.RenderCamera(p).Eye).Length>1,"cockpit tracking and elevation");
-            Check(scene.Render(g.Time,g.RenderCamera(p),run).Labels.Any(t=>t.Text.StartsWith("БАШНЯ")),"mount orientation dial");
+            Check(scene.Render(g.Time,g.RenderCamera(p),run).Labels.Any(t=>t.Text=="УГОЛ "+(-aim.Offset*180/Math.PI).ToString("+0;-0;0")+"°"),"selected group orientation dial");
             Check(g.Ammo==ammo&&g.Shots==0&&!g.Scoped&&run.Drive.Ready>0,"independent energy cooldown");
             for(int i=0;i<22;i++)g.Advance(p,new GameInput(Forward:1,Walk:true),.025);
             Check(g.Snapshot().Drive.Cockpit,"default first person after leaving bay");
@@ -59,28 +59,64 @@ internal static class VehicleChecks
             Check(g.Health==hp&&g.Snapshot().Economy.Home.Hull<before,"hull absorbs hit");
             g.HurtPlayer(10000,p);
             Check(!g.Driving&&g.Dead&&g.Snapshot().Economy.Home.Unit==0&&g.Snapshot().Economy.Home.Wreck.HasValue,"wreck clears driver");
+            Check(g.Snapshot().Support.Self is {Stage:CareStage.Deploy,Loss:LossKind.Cabin}&&
+                g.Snapshot().Actors.All(a=>a.Id!=0),"lost pilot has no body or aid");
             g.RestartRound(p,true);
             Check(!g.Driving&&g.Snapshot().Drive.Wait==0,"reset clears state");
-            Keys('C','R','1','G','V');
-            int id=g.Snapshot().Drive.Boarding;
-            var bot=g.Bots.Single(b=>b.Id==id);V foot=bot.Eye;
-            Check(!bot.Pilot&&bot.Alive&&bot.Template==1,"walking assignment");
-            Wait(327);
-            Check((foot-bot.Eye).Length>5&&!bot.Pilot,"walking visible during rendezvous");
-            for(int i=0;i<300&&!bot.Pilot;i++)
+            if(!east)
             {
-                if(g.Snapshot().Drive.Boarding==0)throw new InvalidOperationException($"Pickup ended early {i} {bot.Eye} {g.Snapshot().Field.Squad.First().Target} {g.Snapshot().Economy.Home.Position} {g.Snapshot().Notice}");
+                Keys('C','R','1','G','V');
+                int id=g.Snapshot().Drive.Boarding;
+                var bot=g.Bots.Single(b=>b.Id==id);V foot=bot.Eye;
+                Check(!bot.Pilot&&bot.Alive&&bot.Template==1,"walking assignment");
+                bool visibleOnFoot=false;
+                for(int tick=0;tick<327;tick++)
+                {
+                    Keys();
+                    if((foot-bot.Eye).Length>5&&!bot.Pilot&&g.Snapshot().Actors.Any(a=>a.Id==id))
+                        visibleOnFoot=true;
+                }
+                Check(visibleOnFoot&&!bot.Pilot,"walking visible during rendezvous");
+                for(int i=0;i<300&&!bot.Pilot;i++)
+                {
+                    if(g.Snapshot().Drive.Boarding==0)throw new InvalidOperationException($"Pickup ended early {i} {bot.Eye} {g.Snapshot().Field.Squad.First().Target} {g.Snapshot().Economy.Home.Position} {g.Snapshot().Notice}");
+                    Keys();
+                }
+                Check(bot.Pilot&&g.Snapshot().Economy.Home.PilotId==bot.Id&&
+                    g.Snapshot().Actors.All(a=>a.Id!=id),$"physical pickup {east} {bot.Eye} {g.Snapshot().Notice}");
+                Keys('B');Wait(10);Keys('V');
+                Check(!bot.Pilot&&bot.Alive&&bot.Priority!=null&&bot.Template==1&&
+                    (bot.Eye-g.Snapshot().Economy.Home.Position).Length is >50 and <95,"policy and order survive exit");
+                g.RestartRound(p,true);
+                Keys('C','R','1','V');
+                bot=g.Bots.Single(b=>b.Id==g.Snapshot().Drive.Boarding);bot.Health=0;bot.DeadAt=g.Time;
+                Wait(326);Check(g.Snapshot().Drive.Boarding==0&&!bot.Pilot,"fallen driver cancels reservation");
+            }
+            else
+            {
+                Keys('C','R','1','V');
+                Check(g.Snapshot().Drive.Boarding==0&&!g.Bots.Any(b=>!b.Enemy&&b.Pilot),"collective rejects crew transfer");
+                Keys('M','M');Wait(440);
+                Check(g.Snapshot().Economy.Home is {Autonomous:true,PilotId:0,BoardingId:0,Travel:>30},"autonomous deployment");
+            }
+            // Public API only. Click the starting chassis on the factory screen
+            // and take the seat, on the very DLL loaded by this test harness.
+            g.RestartRound(p,true);
+            Keys('M','V');
+            void Click(double x,double y)
+            {
+                var pt=g.Snapshot().Front.Pointer;
+                g.Advance(p,new GameInput(Dx:x-pt.X,Dy:pt.Y-y,Fire:true){PointerScale=1},.025);
                 Keys();
             }
-            Check(bot.Pilot&&g.Snapshot().Economy.Home.PilotId==bot.Id&&
-                g.Snapshot().Actors.All(a=>a.Id!=id),$"physical pickup {east} {bot.Eye} {g.Snapshot().Notice}");
-            Keys('B');Wait(10);Keys('V');
-            Check(!bot.Pilot&&bot.Alive&&bot.Priority!=null&&bot.Template==1&&
-                (bot.Eye-g.Snapshot().Economy.Home.Position).Length is >50 and <95,"policy and order survive exit");
-            g.RestartRound(p,true);
-            Keys('C','R','1','V');
-            bot=g.Bots.Single(b=>b.Id==g.Snapshot().Drive.Boarding);bot.Health=0;bot.DeadAt=g.Time;
-            Wait(326);Check(g.Snapshot().Drive.Boarding==0&&!bot.Pilot,"fallen driver cancels reservation");
+            int balance=g.TeamCredits;
+            Click(-562,74);
+            Check(g.Snapshot().Field.Garage&&!g.Driving&&g.TeamCredits==balance,"opening card is free");
+            Click(-390,-377);
+            Check(!g.Driving&&g.Snapshot().Drive.Boarding==0,"wait for warmup");
+            Wait(330);
+            Check(g.Driving&&g.Snapshot().Economy.Home.PilotId==-1&&g.Snapshot().Drive.Cockpit&&
+                !g.Snapshot().Field.Open&&g.TeamCredits==balance,"workshop boarding from reserved start");
             Console.WriteLine($"Drive {(east?"Glint":"Buggy")}: boarding, HUD, boost, controls, impacts, exits and squad pickup passed.");
         }
         VehicleTrips.Run(scene);

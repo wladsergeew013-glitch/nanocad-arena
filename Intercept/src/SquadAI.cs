@@ -1,14 +1,31 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
-    // Guard, collector, raider and engineer are jobs, independent of the model in hand.
+    // Keep a slot for the life of a match. Orders and respawns must not turn
+    // the last recruit into a guard or change a specialist's job when IDs move.
+    private void JoinSquad(Bot member)
+    {
+        if(!Progression)return;
+        int occupied=0,others=0;
+        Bot? lead=null;
+        foreach(var b in Bots)
+        {
+            if(b==member||b.IsCt!=member.IsCt||b.SquadSlot<0)continue;
+            occupied|=1<<b.SquadSlot;others++;
+            if(b.SquadSlot==0)lead=b;
+        }
+        int slot=0;
+        while((occupied&(1<<slot))!=0)slot++;
+        member.SquadSlot=slot;
+        member.Role=slot switch{1 or 5=>2,2 or 8=>3,3 or 7=>1,_=>0};
+        member.ScoutFrame=slot==0&&others>=3;
+        if(lead!=null)lead.ScoutFrame=others>=3;
+    }
+
     private void AssignTask(Bot bot)
     {
         if(Demolition)return;
-        int index=0,count=0;
-        foreach(var b in Bots)if(b.IsCt==bot.IsCt){count++;if(b.Id<bot.Id)index++;}
-        bot.Role=count>=4&&index==count-1?1:index%4==1?2:index==2?3:0;
-        bot.ScoutFrame=count>=4&&index==0;
+        int index=Math.Max(0,bot.SquadSlot);
         bot.Covering=bot.ApproachSite=-1;
         StopWork(bot,"смена роли");bot.WorkTime=0;bot.WorkAfter=Time+5;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
@@ -46,15 +63,15 @@ public sealed partial class Combat
         else if(Siege(b))
         {
             // Commit the mobile squad together. Personal orders, the rear guard and jobs take precedence.
-            var gate=sectors[Strongholds.Gate(!b.IsCt)];
+            var gate=sectors[Strongholds.Objective(sectors,b.IsCt)];
             target=Strongholds.Open(sectors,!b.IsCt)?opposite:gate.Center+new V(0,(b.Id%3-1)*40,0);
         }
+        else if(HomeDuty(b))
+            target=sectors[Strongholds.Gate(b.IsCt)].Center;
         else if(GuardHouse(b) is {} watch)
             target=watch;
-        else if(b.Role==1&&Strongholds.Open(sectors,b.IsCt))
-            target=sectors[Strongholds.Gate(b.IsCt)].Center;
         else if(b.Role==0&&along>=-90&&!Strongholds.Open(sectors,!b.IsCt))
-            target=sectors[Strongholds.Gate(!b.IsCt)].Center+new V(0,(b.Id%3-1)*65,0);
+            target=sectors[Strongholds.Objective(sectors,b.IsCt)].Center+new V(0,(b.Id%3-1)*65,0);
         else if(b.Claim>=0)
             target=sectors[b.Claim].Center+new V(0,(b.Id%3-1)*47,0);
         else if(b.Role==0&&RaidGoal(b) is {} structure)
@@ -84,6 +101,8 @@ public sealed partial class Combat
                 _=>opposite+new V(-sign*74,offset*4,0)};
             if(Time-b.LastSeen<1.6&&b.TargetId==0&&(b.LastKnown-b.Eye).Length<390)target=b.LastKnown;
         }
+        if(Scout(b)&&Strongholds.Open(sectors,false)&&b.Priority==null&&(b.Enemy||rally==null)&&
+            Across(target,opposite)<170)target=Strongholds.Position(false)+new V(111,0,64.03);
         target=FlagApproach(b,target);
         if((target-b.Goal).Length<10)return;
         b.Goal=target;b.RepathAt=0;b.Avoid.Clear();b.Path.Clear();b.Waypoint=0;
@@ -107,9 +126,16 @@ public sealed partial class Combat
         foreach(var s in sectors)
         {
             if(s.Owner==(b.IsCt?-1:1)&&!s.Contested)continue;
+            if(s.Id==Strongholds.Gate(!b.IsCt)&&Strongholds.Objective(sectors,b.IsCt)==Sector.Control)continue;
             double cost=(s.Center-b.Eye).Length;
+            if(s.Id==Sector.Control&&b.Role==2)cost*=1.6;
             if(s.Contested)cost*=.66;
             if(s.Id==1+(b.Id/4)%2)cost*=.72;
+            // Prefer a free flank. A second pair can still reinforce under fire.
+            if(Sector.IncomePoint(s.Id)&&!s.Contested&&!s.Contains(b.Eye))
+                foreach(var ally in Bots)
+                    if(ally!=b&&ally.IsCt==b.IsCt&&ally.Alive&&ally.Project==null&&
+                        (s.Contains(ally.Goal)||ally.Covering==s.Id))cost+=620;
             if(cost>=best)continue;
             best=cost;result=s.Center+new V(0,(b.Id%3-1)*48,0);
         }
@@ -124,5 +150,6 @@ public sealed partial class Combat
         return false;
     }
     private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
-        (b.Goal-b.Eye).Length<(b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
+        (b.Goal-b.Eye).Length<(Scout(b)&&b.Covering<0&&(Across(b.Goal,Strongholds.Position(false))<170||
+            scene.TowerMask!=0&&sectors.Any(s=>s.Hull>0&&s.Owner>0&&s.Contains(b.Goal)))?23:b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

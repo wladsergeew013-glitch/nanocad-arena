@@ -4,12 +4,12 @@ import sys
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[2] / 'Contour26' / 'tools'))
 from build_relay_yard import Box, build_assets, obstacle
-from terrain import bake
+from terrain import HILLS, bake
 
-# Each half is rotated by 180 degrees to give both sides the same approach options.
+# Opposed bases share the same service bays, with different terrain beyond the gates.
 width, height = 1728, 1344
-apron = 960
-extension = 1728
+apron = 1632
+extension = 2784
 outer = Box((-extension, -apron, 0), (width+extension, height + apron, 386), 'quay')
 west = [(-1310, 488), (-1212, 561), (-1288, 820), (-1198, 764),
         (-1248, 670), (-1350, 876), (-1240, 407), (-1210, 944)]
@@ -28,9 +28,9 @@ half = [
     obstacle(-1616, 592, -1409, 608, 148, 'hangar'),
     Box((-1633, 321, 148), (-1402, 609, 164), 'canopy'),
     # Split departure lanes, a solar farm and an elevated loading dock.
-    obstacle(-1095, 308, -1000, 476, 126, 'frost'),
-    obstacle(-1022, 834, -905, 1002, 132, 'hangar'),
-    obstacle(-776, 513, -657, 780, 114, 'signal'),
+    obstacle(-1180, 238, -1080, 344, 126, 'frost'),
+    obstacle(-926, 961, -800, 1112, 132, 'hangar'),
+    obstacle(-696, 562, -591, 814, 114, 'signal'),
     obstacle(-428, 916, -363, 1002, 82, 'slate'),
     obstacle(-266, 270, -105, 369, 157, 'hangar'),
     Box((-320, 244, 157), (-60, 484, 174), 'canopy'),
@@ -47,11 +47,87 @@ half = [
     Box((278, 464, 212), (588, 828, 234), 'canopy'),
     Box((345, 484, 200), (430, 794, 212), 'light'),
 ]
-boxes = half + [opposite(box) for box in half] + [
-    obstacle(775, 549, 953, 795, 273, 'tower'),
-    Box((756, 530, 273), (972, 814, 289), 'light'),
-    Box((743, 517, 289), (985, 827, 318), 'canopy'),
+# The west warehouse district gives way to a dry dock and container crane.
+# Short roofed routes run through the shipping shed. Vehicles skirt the hull.
+boxes = half + [opposite(box) for box in half[:5]] + [
+    obstacle(442,830,584,969,248,'tower'),
+    Box((428,816,248),(598,983,266),'light'),
+    Box((416,804,266),(610,995,287),'canopy'),
+    obstacle(2584,362,2696,488,125,'hangar'),
+    obstacle(2537,848,2576,1024,141,'slate'),
+    obstacle(2400,1118,2488,1260,118,'frost'),
+    obstacle(1856,213,2010,277,115,'hangar'),
+    obstacle(1718,876,1760,1036,80,'slate'),
+    obstacle(1232,420,1328,484,73,'frost'),
+    obstacle(1660,-650,1864,-556,141,'hangar'),
+    obstacle(2454,-622,2516,-344,126,'signal'),
+    obstacle(2501,1723,2632,1795,127,'hangar'),
 ]
+def steel(x,y,z,X,Y,Z,m):
+    boxes.append(Box((x,y,z),(X,Y,Z),m))
+
+# Three tiers of the grounded survey ship and a raised wheelhouse.
+steel(1360,1270,0,2040,1450,114,'keel')
+steel(1294,1305,0,1360,1415,114,'keel')
+steel(1252,1335,0,1294,1385,106,'keel')
+steel(1796,1284,114,2008,1436,191,'bridge')
+steel(1775,1271,191,2029,1449,243,'bridge')
+steel(1810,1290,243,2000,1430,253,'canopy')
+steel(1888,1350,253,1904,1366,352,'signal')
+steel(1851,1355,314,1941,1362,318,'light')
+steel(1884,1346,352,1908,1370,364,'light')
+steel(1752,1332,114,1796,1388,268,'canopy')
+steel(1746,1328,245,1798,1392,258,'cargo')
+# Deck rails and bow fairleads.
+for y in (1274,1441):
+    for x in range(1364,1788,78):
+        steel(x,y,114,x+4,y+4,142,'canopy')
+    steel(1364,y,142,1758,y+4,145,'bridge')
+for y in (1311,1394):steel(1310,y,114,1332,y+14,131,'signal')
+for x in (1452,1560,1668):steel(x,1280,114,x+90,1440,164,'cargo' if x!=1560 else 'frost')
+# Loading gantry straddles the east service lane next to the ship.
+for x in (1438,1548):
+    for y in (970,1618):
+        steel(x,y,0,x+35,y+40,267,'gantry')
+        steel(x-12,y-10,0,x+47,y+50,43,'slate')
+    steel(x,765,267,x+35,1700,302,'gantry')
+for y in (788,1105,1470,1643):
+    steel(1438,y,268,1583,y+22,297,'gantry')
+steel(1425,992,302,1596,1090,343,'bridge')
+for x in (1466,1550):steel(x,877,182,x+4,881,279,'canopy')
+steel(1450,854,172,1572,902,186,'gantry')
+steel(1444,831,124,1579,925,172,'cargo')
+# The south approach has a protected footpath along the loading shed.
+for x in (1090,1498):
+    for y in (-72,137):steel(x,y,0,x+36,y+36,123,'slate')
+steel(1080,-86,123,1546,185,141,'canopy')
+steel(1204,-78,0,1320,-23,77,'cargo')
+steel(1364,84,0,1482,148,91,'frost')
+
+# Staggered breakwaters, rear train yards and an open ore loading route.
+for x,y,w,d,h,skin in [
+    (-2376,263,278,98,112,'hangar'),(-2110,946,92,332,184,'signal'),
+    (-2491,-644,331,113,84,'frost'),(-1899,-1250,162,94,105,'cargo'),
+    (-1577,-421,95,122,147,'signal'),(-2250,2008,207,323,162,'slate'),
+    (-1410,2470,272,92,120,'hangar'),(-636,2263,82,350,185,'signal'),
+    (22,2140,150,108,77,'frost'),(858,2464,109,340,141,'hangar'),
+    (1612,2250,370,119,164,'slate'),(2459,2390,492,113,130,'hangar'),
+    (3600,1932,207,105,82,'frost'),(3892,956,100,308,148,'signal'),
+    (3760,12,386,94,119,'hangar'),(3520,-717,267,112,151,'cargo'),
+    (2782,-1171,311,148,133,'slate'),(2109,-1330,117,322,135,'hangar'),
+    (1140,-1208,71,272,111,'slate'),(307,-1345,405,124,145,'hangar'),
+    (-852,-1147,180,158,109,'signal')]:
+    boxes.append(obstacle(x,y,x+w,y+d,h,skin))
+ridges=HILLS[1:7]+[(1300,-400,392,300,120),(1932,-222,283,257,92),
+                 (2280,1513,440,186,73),(2562,1494,302,181,64),
+                 (543,254,217,178,61),(1161,888,192,272,81),
+                 (1825,442,307,142,58),(2655,-105,347,274,99),
+                 (2804,2050,245,145,54),(3021,-246,273,208,78),
+    (-593,-173,354,330,105),(-2385,-190,387,331,115),(-2248,1599,472,416,147),
+    (-1136,2535,448,426,141),(-351,2059,318,306,95),(1249,2442,332,530,115),
+    (2271,2380,482,372,136),(3970,2560,371,315,120),(4146,1449,336,380,112),
+    (3945,-528,460,316,128),(3177,-1226,530,327,142),(2285,-999,458,498,178),
+    (708,-1280,277,353,103),(-557,-1170,346,363,102),(-1554,-1305,359,280,112)]
 
 if __name__ == '__main__':
     build_assets(name='Port 17', outer=outer, boxes=boxes, west=west, east=east,
@@ -59,8 +135,8 @@ if __name__ == '__main__':
                  route=[(-1248,670,64.03), (-864,548,64.03), (-824,433,64.03), (199,423,64.03), (531,403,64.03),
                         (625,406,64.03), (816,417,64.03), (864,336,64.03)],
                  labels=[['HQ', 'ШТАБ', -1460, 672], ['CORE', 'ЯДРО', 3188, 672],
-                         ['RIDGE', 'ГРЕБЕНЬ', 364, -206], ['HEIGHTS', 'ВЫСОТА', 1240, 1528],
-                         ['TOWER', 'ВЫШКА', 799, 672], ['PIER', 'ПИРС', 98, 869],
-                         ['LOCK', 'ШЛЮЗ', 1492, 463]],
+                         ['RIDGE', 'ГРЕБЕНЬ', 364, -206], ['SHIP', 'СУДНО', 1740, 1360],
+                         ['TOWER', 'ВЫШКА', 510, 900], ['PIER', 'ПИРС', 98, 869],
+                         ['CRANE', 'КРАН', 1506, 948], ['SHED', 'НАВЕС', 1300, 55]],
                  output_dir=Path(__file__).resolve().parents[1] / 'assets')
-    bake(Path(__file__).resolve().parents[1] / 'assets')
+    bake(Path(__file__).resolve().parents[1] / 'assets','port',ridges,boxes)

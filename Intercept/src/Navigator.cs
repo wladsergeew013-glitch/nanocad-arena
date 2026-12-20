@@ -106,7 +106,7 @@ internal static partial class CommandScreen
             if(!g.Seen(s.Center))continue;
             for(int type=0;type<2;type++)
             {
-                int slot=s.Id+4*type;
+                int slot=s.Id+Sector.Count*type;
                 if((g.Shelters&(1<<slot))==0||g.FacilityHealth.Length<=slot)continue;
                 if((view.Plot(Combat.Facility(s.Id,type))-ptr).Length>10)continue;
                 color=Banner.Owner(s.Owner);
@@ -129,9 +129,9 @@ internal static partial class CommandScreen
             if(!g.Seen(node.Point)&&node.Owner!=(home.East?-1:1))return name+L("   /   Вне обзора","   /   No vision");
             color=node.Owner==0?gold:Banner.Owner(node.Owner);
             if(node.Owner==0)return name+L("   /   Генератор   600 ВЛ","   /   Generator   600 INF");
-            if(g.FacilityHealth.Length>8+i)name+="  /  "+g.FacilityHealth[8+i]+" HP";
+            if(g.FacilityHealth.Length>Sector.GridStart+i)name+="  /  "+g.FacilityHealth[Sector.GridStart+i]+" HP";
             return name+"   /   LV "+node.Tier+(node.Owner==(home.East?-1:1)?
-                "   /   +"+(node.Tier*2.5*(Tech.Has(home.Mask,12)?1.25:1)).ToString("0.##")+L(" Э/с"," E/s"):L("   /   Враг","   /   Enemy"));
+                "   /   +"+Combat.GeneratorRate(node.Tier,home.Mask).ToString("0.##")+L(" Э/с"," E/s"):L("   /   Враг","   /   Enemy"));
         }
         string place=terrain.Location(spot,g.Language);
         if(terrain.RoomAt(spot))

@@ -48,7 +48,7 @@ internal static class OpaqueTiles
             if(x0<=x1)map[y]|=Mask(x0,x1);
         }
     }
-    public static Frame Cull(Frame original)
+    public static Frame Cull(Frame original,List<ScreenPolygon>? visible=null)
     {
         var list=original.Polygons;
         if(list.Count<160)return original;
@@ -77,7 +77,7 @@ internal static class OpaqueTiles
                 if(p.Length<=4&&x1-x0>2*Pad&&y1-y0>2*Pad)Cover(p,t,b,cells);
             }
             if(removed==0)return original;
-            var kept=new List<ScreenPolygon>(list.Count-removed);
+            var kept=visible??new List<ScreenPolygon>(list.Count-removed);
             for(int i=0;i<list.Count;i++)if(hidden[i]==0)kept.Add(list[i]);
             return original with{Polygons=kept};
         }

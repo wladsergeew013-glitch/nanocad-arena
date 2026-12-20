@@ -47,11 +47,14 @@ if ($withCad) {
     }
     Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'Intercept/Start-Intercept.ps1') -Destination (Join-Path $cad 'Intercept')
 }
+$gameVersion = ([xml](Get-Content -LiteralPath (Join-Path $PSScriptRoot 'Intercept/Gameplay.props') -Raw)).Project.PropertyGroup.Version
+$acceptance = Join-Path $PSScriptRoot "Checks/Acceptance/Intercept-$gameVersion.html"
+Copy-Item -LiteralPath $acceptance -Destination $root
 $exe = Join-Path $demo 'InterceptDemo.exe'
 if ($Verify) {
     $run = Join-Path $proof ([Guid]::NewGuid().ToString('N'))
     $visual = New-Item -Path (Join-Path $run 'windows') -ItemType Directory -Force
-    foreach ($test in '--verify','--garage-test','--supply-test','--cabin-test','--tactics-test','--engineer-test') {
+    foreach ($test in '--verify','--garage-test','--crews-test','--supply-test','--cabin-test','--tactics-test','--engineer-test') {
         $child = Start-Process -FilePath $exe -WorkingDirectory $demo -WindowStyle Hidden -PassThru -Wait -ArgumentList $test, ('"' + $visual.FullName + '"')
         if ($child.ExitCode -ne 0) { throw "EXE $test failed. See $($visual.FullName)\error.txt" }
     }
@@ -66,6 +69,42 @@ if ($Verify) {
         $b = (Get-Content -LiteralPath (Join-Path $results 'replay.txt') -Raw).Trim()
         if ($a -notmatch '^[0-9a-f]{64}$' -or $a -ne $b) { throw 'Replay mismatch.' }
         Write-Output "Identical EXE and DLL replay $a"
+        $mossA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'moss-check.txt')
+        $mossB = Get-FileHash -LiteralPath (Join-Path $results 'moss-check.txt')
+        if ($mossA.Hash -ne $mossB.Hash) { throw 'MOSS IX contact mismatch.' }
+        Write-Output "Identical MOSS IX checks $($mossA.Hash)"
+        $heatA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'aurora-check.txt')
+        $heatB = Get-FileHash -LiteralPath (Join-Path $results 'aurora-check.txt')
+        if ($heatA.Hash -ne $heatB.Hash) { throw 'AURORA checks disagree.' }
+        Write-Output "Identical AURORA checks $($heatA.Hash)"
+        $groupsA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'groups-check.txt')
+        $groupsB = Get-FileHash -LiteralPath (Join-Path $results 'groups-check.txt')
+        if ($groupsA.Hash -ne $groupsB.Hash) { throw 'Vehicle group checks disagree.' }
+        Write-Output "Identical vehicle group checks $($groupsA.Hash)"
+        $autoA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'autopilot-check.txt')
+        $autoB = Get-FileHash -LiteralPath (Join-Path $results 'autopilot-check.txt')
+        if($autoA.Hash -ne $autoB.Hash){throw 'Autopilot checks disagree.'}
+        Write-Output "Identical autopilot checks $($autoA.Hash)"
+        $previewA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'preview-check.txt')
+        $previewB = Get-FileHash -LiteralPath (Join-Path $results 'preview-check.txt')
+        if ($previewA.Hash -ne $previewB.Hash) { throw 'Gallery, collisions or camera differ across builds' }
+        Write-Output "Identical preview checks $($previewA.Hash)"
+        $squadA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'squad-check.txt')
+        $squadB = Get-FileHash -LiteralPath (Join-Path $results 'squad-check.txt')
+        if($squadA.Hash -ne $squadB.Hash){throw 'Squad checks disagree.'}
+        Write-Output "Identical squad checks $($squadA.Hash)"
+        $aidA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'aid-check.txt')
+        $aidB = Get-FileHash -LiteralPath (Join-Path $results 'aid-check.txt')
+        if ($aidA.Hash -ne $aidB.Hash) { throw 'Field aid checks disagree.' }
+        Write-Output "Identical field aid checks $($aidA.Hash)"
+    }
+    $tester = if ($withCad) { Join-Path $check 'CheckIntercept.exe' } else { '' }
+    & (Join-Path $PSScriptRoot 'check-room.ps1') -Exe $exe -PluginCheck $tester -Output $run
+    # Only use examples from this run. Personal replays live outside the build.
+    foreach ($case in @{'aurora-demo'='AURORA-demo.html'; 'moss-demo'='MOSS-IX-demo.html'; 'aid-demo'='Field-aid-demo.html'; 'squad-demo'='Squad-demo.html'}.GetEnumerator()) {
+        $samples = @(Get-ChildItem -LiteralPath (Join-Path $visual.FullName $case.Key) -File -Filter '*.html')
+        if ($samples.Count -ne 1) { throw "Expected one replay in $($case.Key)." }
+        Copy-Item -LiteralPath $samples[0].FullName -Destination (Join-Path $root $case.Value)
     }
     Write-Output "Test output $run"
 }

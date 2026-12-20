@@ -1,0 +1,132 @@
+namespace CadDustLab;
+
+public readonly record struct GroupStatus(double Wait,DriveTracking State);
+public readonly record struct PilotGroups(int Selected,bool Manual,int Triggers,
+    GroupStatus Left,GroupStatus Right,GroupStatus Crown)
+{
+    internal GroupStatus At(int slot)=>slot==1?Left:slot==2?Right:Crown;
+}
+
+public sealed partial class Combat
+{
+    // Only the preference belongs to the chassis profile. Cooldowns, a queued
+    // click and the direction of each arm belong to this particular vehicle.
+    private Equipment PilotConfig=>home.HQ.Equipment[home.Unit];
+    private int ActiveGroup=>HasGroup(PilotConfig.Selected)?PilotConfig.Selected:0;
+    private bool HasGroup(int slot)=>slot==0||slot is >=1 and <=3&&home.GearSet.At(slot).Kind!=0;
+    private int pilotTriggers,blockedButtons;
+    private PilotGroups GroupState()
+    {
+        GroupStatus Read(Servo servo)=>new(Math.Max(0,servo.Next-Time),servo.State);
+        return new(ActiveGroup,PilotConfig.Manual,pilotTriggers,
+            Read(home.Servos[0]),Read(home.Servos[1]),Read(home.Servos[2]));
+    }
+    private void CancelGroupInput()
+    {
+        pilotTriggers=0;
+        foreach(var servo in home.Servos){servo.TapUntil=0;servo.State=default;}
+    }
+    private static int Buttons(GameInput input)=>
+        (input.Fire?1:0)|(input.Middle?2:0)|(input.Aim||input.RightHeld?4:0);
+
+    private void BlockPilotButtons(GameInput input)
+    {
+        // A button used to click "board" or issue a map order must be released.
+        blockedButtons=Buttons(input);
+        CancelGroupInput();
+    }
+
+    private void GroupKey(int key)
+    {
+        var config=PilotConfig;
+        if(key=='Z')
+        {
+            if(!home.GearSet.Armed&&home.Module!=3){MissingGroup();return;}
+            config.Manual=!config.Manual;
+        }
+        else
+        {
+            int choice=key-'1';
+            if(key=='X')
+            {
+                if(!home.GearSet.Armed){MissingGroup();return;}
+                choice=ActiveGroup;
+                do choice=(choice+1)%4;while(!HasGroup(choice));
+            }
+            if(!HasGroup(choice)){MissingGroup();return;}
+            config.Selected=choice;
+            sight=default;
+        }
+        CancelGroupInput();
+        Cue(Sound.Order);
+        void MissingGroup()=>Show("Группа пуста. Мастерская   M  /  V","Empty group. Workshop   M  /  V");
+    }
+
+    private void TrackView(GameInput input,double dt)
+    {
+        int held=Buttons(input);
+        blockedButtons&=held;
+        // A fresh press after closing the map may be held through the seat
+        // animation. Suppress it only until the controls come online.
+        int pressed=EntryLeft>0?0:held&~blockedButtons;
+        int selected=ActiveGroup;
+        // A quick key and the selected trigger can refer to the same group.
+        // Consume their union once. Quick keys always refer to the same socket.
+        pilotTriggers=((pressed&1)<<selected)|(pressed&6);
+        if(home.Module==3&&selected==0&&(pilotTriggers&6)==0&&
+                home.Servos[0].TapUntil<=Time&&home.Servos[1].TapUntil<=Time)
+            {
+                home.Servos[0].State=home.Servos[1].State=default;
+                return;
+            }
+        var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
+        var target=Focus(chase.Eye,chase.Eye+direction*1640);
+        if(home.Module!=3)TrackPrimary(target,dt,(pilotTriggers&1)!=0);
+        if(!home.GearSet.Armed)return;
+        for(int i=1;i<=3;i++)
+        {
+            if(!HasGroup(i))continue;
+            var servo=home.Servos[i-1];
+            bool fire=(pilotTriggers&(1<<i))!=0;
+            if(fire&&Time>=servo.Next)servo.TapUntil=Time+.32;
+            if(selected!=i&&!fire&&servo.TapUntil<=Time){servo.State=default;continue;}
+            TrackPod(i,servo,target,dt,fire||servo.TapUntil>Time);
+            if(selected==i)sight=new(servo.State,target.Point,servo.Pitch,-Math.PI/2,Math.PI/2,servo.Yaw);
+        }
+    }
+
+    private void TrackPod(int slot,Servo servo,PilotContact target,double dt,bool fire)
+    {
+        Part part=home.GearSet.At(slot);
+        bool east=Side<0;
+        var frame=FrameFor(home,east);
+        var socket=Hardpoint.Turn(Hardpoint.Center(home.Unit,east,slot),home.Course);
+        V pivot=frame.World(socket);
+        var delta=frame.Local(target.Point-pivot);
+        double length=delta.Length;
+        double yaw=AngleTo(home.Course,Math.Atan2(delta.Y,delta.X));
+        void Stop(DriveTracking state){servo.State=state;servo.TapUntil=0;}
+        if(!InArc(slot,yaw)){Stop(DriveTracking.Limit);return;}
+        if(length<=Hardpoint.Span(part.Kind)){Stop(DriveTracking.Cover);return;}
+        servo.GoalYaw=yaw;servo.GoalPitch=Math.Asin(Math.Clamp(delta.Z/length,-1,1));
+        servo.Turn(dt);
+        if(EntryLeft>0||Math.Abs(AngleTo(servo.Yaw,yaw))>.001||Math.Abs(servo.GoalPitch-servo.Pitch)>.001)
+        {servo.State=DriveTracking.Turning;return;}
+
+        bool world=target.Kind==ContactKind.World;
+        Bot? actor=target.Kind==ContactKind.Actor?target.Actor:null;
+        Base? vehicle=target.Kind==ContactKind.Unit?target.Vehicle:null;
+        bool valid=part.Kind==1?actor is {Alive:true}:
+            vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
+        if(!valid&&(!world||part.Kind==3)){Stop(DriveTracking.WrongTarget);return;}
+        double reach=PodReach(part.Kind);
+        if(!world&&length>reach){Stop(DriveTracking.Range);return;}
+        V tip=frame.World(socket+Hardpoint.Direction(home.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
+        V end=length<=reach?target.Point:pivot+(target.Point-pivot)*(reach/length);
+        if(FireTrace(pivot,tip,home,vehicle)<.999||FireTrace(tip,end,home,vehicle)<.998){Stop(DriveTracking.Cover);return;}
+        servo.State=DriveTracking.Ready;
+        if(!fire||Time<servo.Next)return;
+        PodPulse(servo,part,tip,end,vehicle,actor,null,true);
+        if(world&&length<=reach)AddImpact(new(end,Time,false){Normal=target.Normal});
+    }
+}

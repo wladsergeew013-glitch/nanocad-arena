@@ -12,7 +12,7 @@ public sealed partial class GameAudio : IDisposable
         var (hz,duration,noise,slide)=sound switch
         {
             Sound.Distant=>(136,.48,.56,-64),Sound.Cannon=>(87,.67,.67,-51),
-            Sound.Beam=>(1550,.45,.12,-990),Sound.Torch=>(177,.29,.94,-65),Sound.Fizz=>(640,.45,.75,-490),
+            Sound.Beam=>(1550,.45,.12,-990),Sound.Torch=>(115,.28,.94,-28),Sound.Fizz=>(640,.45,.75,-490),
             Sound.Ice=>(103,2.18,.92,9),Sound.Furnace=>(64,2.18,.66,-5),
             Sound.Shot=>(170,.22,.71,-120), Sound.Sidearm=>(290,.16,.69,-190),
             Sound.Heavy=>(111,.39,.61,-66), Sound.Remote=>(215,.18,.65,-134),
@@ -55,6 +55,12 @@ public sealed partial class GameAudio : IDisposable
                 if(sound==Sound.Motor)env*=.81+.19*Math.Cos(17*Math.Tau*u);
             }
             double value=tone*(1-noise)+noise*(raw*.55+filtered*1.6);
+            if(sound==Sound.Torch)
+            {
+                // A short, overlapping roar with soft edges instead of per-sample clicks.
+                env=Math.Min(1,t*33)*Math.Min(1,(duration-t)*7.4);
+                value=filtered*.77+raw*.09+tone*.21+Math.Sin(phase*.45)*.15;
+            }
             if(sound is Sound.Ice or Sound.Furnace)
             {
                 env=Math.Pow(Math.Sin(Math.PI*u),1.2);

@@ -5,6 +5,7 @@ public sealed partial class Combat
     internal static void PlatoonCheck(string folder,Action<string,Frame> save)
     {
         using var log=new StreamWriter(Path.Combine(folder,"crews.txt")){AutoFlush=true};
+        CheckAirHandover(log);
         foreach(bool east in new[]{false,true})
         {
             void Check(bool ok,string part)
@@ -20,6 +21,37 @@ public sealed partial class Combat
             var fast=game.home;
             fast.Power=270;fast.Generator=2;fast.Mask=(1<<9)-1;
             var crew=game.Bots.Where(b=>!b.Enemy).Take(3).ToArray();
+            if(east)
+            {
+                game.ChooseSeat(Delivery.Crew);
+                game.RequestVehicle(8);var walker=game.home;
+                game.ChooseSeat(Delivery.Reserve);game.RequestVehicle(9);var flyer=game.home;
+                Check(walker.Unit==2&&flyer.Unit==3&&game.TeamCredits==1900&&fast.Power==160,"automatic fleet paid once");
+                for(int i=0;i<120;i++)game.Advance(p,default,.025);
+                Check(fast.Autonomous&&walker.Autonomous&&!flyer.Autonomous&&flyer.Travel==0&&
+                    fast.Travel>40&&walker.Travel>40&&crew.All(x=>!x.Pilot),"two independent controllers and one hold");
+                game.HoldVehicle();
+                for(int i=0;i<50;i++)game.Advance(p,default,.025);
+                Check(flyer.Autonomous&&flyer.Position.Z>100&&game.home.Vehicles.All(v=>v.Driver==null&&v.Pickup==null),"three controllers without infantry");
+                game.OpenCommand();game.Command('V');
+                save("crews-east",Hangar.Draw(game.Snapshot()));
+                game.CloseMenu();
+                int deaths=game.Bots.Sum(x=>x.Deaths);
+                game.HitUnit(flyer,380,false);
+                Check(flyer.Unit==0&&!flyer.Autonomous&&walker.Autonomous&&fast.Autonomous&&
+                    game.Bots.Sum(x=>x.Deaths)==deaths,"unmanned wreck has no casualty");
+                game.TeamCredits=5000;game.RequestVehicle(9);
+                Check(game.home==flyer&&flyer.Serial==2&&flyer.Hull==HullCapacity(3)&&flyer.Vehicles.Count==3,"replacement");
+                game.RequestVehicle(7);p.Place(scene,fast.Position,0);
+                game.BoardOrExit(p);
+                Check(game.Driving&&!fast.Autonomous&&walker.Autonomous,"player takeover leaves other controller intact");
+                game.BoardOrExit(p);game.Advance(p,default,.025);
+                Check(!game.Driving&&fast.Autonomous&&walker.Autonomous,"resume after exit");
+                game.ChangeTeam(Team.T,p);
+                Check(game.rival.HQ==fast.HQ&&walker.Autonomous&&!game.Bots.Any(b=>b.IsCt&&b.Pilot),"side change");
+                log.WriteLine("Collective / three autonomous chassis, no infantry seats, wrecks, orders, handover OK");
+                continue;
+            }
             void Board(Base v,Bot pilot)
             {
                 pilot.Eye=v.Position;
@@ -83,6 +115,50 @@ public sealed partial class Combat
             game.ChangeTeam(east?Team.T:Team.CT,p);
             Check(game.rival.HQ==fast.HQ&&heavy.Driver==crew[1]&&crew[1].Enemy&&game.RideOf(crew[1])==heavy,"side change");
             log.WriteLine($"east={east} travel={fast.Travel:F0}/{heavy.Travel:F0}, 3 pilots, loadouts, reserves, boarding, wrecks and side change OK");
+        }
+    }
+
+    private static void CheckAirHandover(TextWriter log)
+    {
+        foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
+        {
+            var scene=Scene.Load(map);
+            var p=new Player(scene);
+            var game=new Combat(scene,true,new CombatPreferences(9,1,4,10,Team.T,UiLanguage.Russian,false));
+            game.RestartRound(p,true);
+            game.Time=game.freezeEnds+1;
+            game.planAt=game.aiAt=5000;
+            game.autoEconomy=false;
+            game.TeamCredits=5000;
+            var ground=game.home;
+            ground.Power=270;ground.Generator=2;ground.Mask=511;ground.Science=100;
+            ground.ReservedUntil=game.Time+30;
+            game.ChooseSeat(Delivery.Reserve);game.RequestVehicle(9);
+            var air=game.home;
+            var pilot=game.Bots.First(x=>!x.Enemy);
+            pilot.Eye=air.Position;
+            game.ToggleDriver(pilot);game.CrewTick(air,.025);
+            void Step(int n){for(int i=0;i<n;i++)game.Advance(p,default,.025);}
+            void Check(bool ok,string part)
+            {
+                if(!ok)throw new InvalidOperationException($"Flight handover {map.Snow} {part} {air.Position} {game.TravelStatus(air)}");
+                log.WriteLine($"Flight handover, snow={map.Snow} / {part}");
+            }
+            Step(85);
+            Check(air.Unit==3&&air.Driver==pilot&&air.Position.Z>100,"piloted flight");
+            game.Study(ground,Tech.Autopilot,true);Step(1);
+            Check(air.Returning&&!air.Autonomous&&air.Driver==pilot&&pilot.Pilot,"pilot stays aboard on return");
+            for(int i=0;i<640&&air.Driver!=null;i++)Step(1);
+            Check(air.Autonomous&&air.Driver==null&&pilot.Alive&&pilot.Deaths==0&&
+                Across(pilot.Eye,air.Launch)<160&&pilot.Eye.Z<75,"safe transfer on pad");
+            Step(90);
+            Check(air.Position.Z>100&&air.Autonomous&&!ground.Autonomous,"relaunch respects ground hold");
+            game.OpenCommand();game.Command('V');game.Command('P');Step(1);
+            Check(air.Returning&&!air.HQ.AutoCrew,"return instead of stopping in midair");
+            for(int i=0;i<640&&(!AtStop(air)||air.Position.Z>65);i++)Step(1);
+            Check(AtStop(air)&&air.Position.Z<=65&&Across(air.Position,air.Launch)<85,"aircraft parked at factory");
+            game.Command('I');game.WorkshopKey('B');Step(4);
+            Check(game.Driving&&game.home==air&&!air.Autonomous,"personal boarding after recall");
         }
     }
 

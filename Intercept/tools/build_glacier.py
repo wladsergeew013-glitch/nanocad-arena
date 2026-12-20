@@ -3,13 +3,17 @@ import json
 from build_port import Box, build_assets, obstacle, opposite, outer, west, east, half, bake, Path
 from build_relay_yard import write_json
 
-# Snow banks on the landward side of each block, leaving the frozen canal open.
-drifts = [(-754, 109, 399, 179, 118), (-996, 1496, 468, 224, 112),
-          (-180, 1305, 246, 417, 99), (-681, -697, 356, 170, 83),
-          (332, -261, 229, 420, 108), (173, 2120, 518, 166, 87),
-          (765, 1316, 200, 154, 74), (166, 782, 214, 261, 76),
-          (476, 1096, 166, 183, 68), (-651, 1847, 233, 304, 90)]
-structures = half[:5]
+# West is a compact rail district, east is a broad, wind-scoured escarpment.
+# The shared bay is rotated. All civil structures are authored independently.
+drifts = [(-754,109,399,179,118),(-1034,1508,464,225,112),
+          (-180,1305,246,417,99),(-681,-697,356,170,83),
+          (332,-261,229,420,108),(173,2120,518,166,87),
+          (165,782,214,261,76),(476,1096,166,183,68),(-651,1847,233,304,90),
+          (1455,1565,367,349,119),(2000,1310,372,253,105),
+          (3104,1664,165,286,65),(2170,-424,357,565,146),
+          (2558,-635,257,288,118),(1360,158,240,279,98),
+          (2801,2017,281,175,79),(1770,950,198,231,69)]
+structures = half[:5]+[opposite(b) for b in half[:5]]
 
 def ruin(x,y,h,skin="masonry",turn=False):
     """Two disconnected bays, a vault above a walkable breach and a broken parapet."""
@@ -52,34 +56,89 @@ def hall(x,y,skin,wall,reverse=False):
     add(0,edge,150,279,edge+26,233,skin)
     add(279,edge,150,336,edge+26,184,"rubble")
     add(20,25 if reverse else 175,150,51,144 if reverse else 294,205,skin)
-    rooms.extend([[x,y,x+448,y+320],[1728-x-448,1344-y-320,1728-x,1344-y]])
+    rooms.append([x,y,x+448,y+320])
 
 hall(-960,896,"brick","station")
 ruin(-429,144,216)
 hall(-1088,-448,"masonry","depot",True)
 ruin(316,406,269,"brick",True)
 hall(192,1536,"masonry","ward")
-ruin(1652,-743,210,"brick",True)
+hall(1216,-704,"brick","station",True)
+hall(2368,128,"masonry","depot")
+hall(2368,1344,"brick","station",True)
+ruin(1832,252,239,"brick",True)
+ruin(1090,1180,222,"masonry")
+ruin(1984,1888,253,"brick")
+ruin(2682,950,207,"masonry")
+# Three spans with a frozen vehicle underpass and two narrower arcades.
+# Tram is stranded above the channel. The broken east end opens onto the ridge.
+def beam(x,y,z,X,Y,Z,m):
+    structures.append(Box((x,y,z),(X,Y,Z),m))
+for x in (296,568,1104,1472):
+    beam(x,810,0,x+72,932,162,"pier")
+    beam(x-18,804,138,x+90,938,166,"lintel")
+    beam(x-47,804,164,x+119,938,193,"beam")
+beam(206,789,190,1595,951,222,"viaduct")
+for y in (802,924):
+    beam(206,y,222,1595,y+9,230,"beam")
+for x in (251,704,1156,1544):
+    beam(x,801,228,x+9,810,360,"beam")
+    beam(x,801,354,x+9,907,363,"beam")
+beam(251,870,353,1553,874,356,"beam")
+for x in (464,798):
+    for bogie in (x+24,x+226):beam(bogie,826,227,bogie+62,913,244,"beam")
+    beam(x,820,242,x+310,918,332,"tram")
+    beam(x+18,830,332,x+292,908,341,"vault")
+beam(774,842,252,798,899,302,"beam")
+# Track approaches and bombed substation, outside the two flag aprons.
+beam(1193,478,0,1241,624,151,"station")
+beam(1241,478,0,1390,510,73,"rubble")
+beam(1514,-99,0,1700,-61,93,"brick")
+beam(1632,1659,0,1664,1797,167,"masonry")
+beam(2520,674,0,2576,853,119,"frost")
 structures += [
-    obstacle(-882,462,-840,620,128,"masonry"),
-    obstacle(-808,475,-764,523,53,"rubble"),
+    obstacle(-862,346,-820,504,128,"masonry"),
+    obstacle(-808,380,-764,426,53,"rubble"),
     obstacle(-391,1868,-291,1996,94,"frost"),
     obstacle(151,432,250,475,48,"rubble"),
     obstacle(424,72,546,128,64,"slate"),
     obstacle(-41,-357,22,-110,148,"brick"),
     obstacle(687,718,768,755,55,"rubble"),
     obstacle(624,709,687,761,117,"masonry"),
-    obstacle(1719,73,1774,324,129,"brick"),
+    obstacle(1762,26,1818,122,93,"brick"),
 ]
+# A western rail terminus, narrow cuttings and a northern civic district.
+ruin(-2432,-293,260,"brick")
+ruin(-1510,-1042,188,"masonry",True)
+ruin(-2214,1233,221,"masonry",True)
+ruin(-1709,2332,252,"brick")
+ruin(-448,2553,223,"masonry")
+ruin(802,2130,212,"brick",True)
+ruin(1776,2422,184,"masonry")
+ruin(3510,1710,271,"brick",True)
+ruin(3912,1138,263,"brick")
+ruin(3620,26,191,"masonry")
+ruin(2769,-1220,253,"brick")
+ruin(1058,-1314,229,"masonry",True)
+ruin(30,-1050,238,"brick")
+drifts.extend([(-2340,-1060,371,469,119),(-1922,389,351,231,124),
+    (-2200,1767,361,436,136),(-1330,2620,551,339,130),
+    (-116,2272,346,293,89),(1150,2656,409,317,147),
+    (2450,2560,430,300,126),(3940,2170,300,450,98),
+    (3974,1439,366,306,132),(4078,-361,393,464,151),
+    (3245,-1239,515,318,133),(2307,-1284,339,268,108),
+    (558,-1219,245,426,77),(-852,-1173,446,392,167)])
 if __name__=="__main__":
     directory=Path(__file__).resolve().parents[1]/"assets"
-    build_assets(name="White Quarter",outer=outer,boxes=structures+[opposite(b) for b in structures],
+    build_assets(name="White Quarter",outer=outer,boxes=structures,
         west=west,east=east,ground="dock",ceiling="night",prefix="glacier-",step=64,
         route=[(-1248,670,64.03),(-671,681,64.03),(30,648,64.03),(257,667,64.03)],
         labels=[["CANAL","КАНАЛ",857,587],["STATION","ВОКЗАЛ",-624,1068],
-                ["BRIDGE","МОСТ",313,766],["HOSPITAL","БОЛЬНИЦА",418,1614]],
+                ["VIADUCT","ВИАДУК",887,879],["HOSPITAL","БОЛЬНИЦА",418,1614],
+                ["QUARRY","КАРЬЕР",2150,-400],["DEPOT","ДЕПО",2578,290],
+                ["RIDGE","ХРЕБЕТ",1638,1450]],
         output_dir=directory)
-    bake(directory,"glacier",drifts)
+    bake(directory,"glacier",drifts,structures)
     for name in ("scene","plan-vectors"):
         path=directory/f"glacier-{name}.json"
         data=json.loads(path.read_text(encoding="utf-8"))

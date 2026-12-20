@@ -67,7 +67,12 @@ public class Commands
         var doc=GetModelDocument();
         if(doc is not null)Launch(doc,ArenaDefinition.Foundry);
     }
-    [CommandMethod(CommandGroup,"ICLAN",CommandFlags.Modal)] public void Room()=>walk?.Room();
+    [CommandMethod(CommandGroup,"ICLAN",CommandFlags.Modal)] public void Room()
+    {
+        if(GetModelDocument() is not {} doc)return;
+        if(walk is not {Disposed:false})Launch(doc,ArenaDefinition.Port);
+        walk?.Room();
+    }
     [CommandMethod(CommandGroup,"ICSTATS",CommandFlags.Modal)] public void Report()=>walk?.ReportToEditor();
     [CommandMethod(CommandGroup,"ICDETAIL",CommandFlags.Modal)] public void Details()=>walk?.ToggleDetails();
     private static Document? GetModelDocument()
@@ -191,7 +196,7 @@ internal sealed class Painter:DrawableOverrule
     }
 }
 internal sealed record RenderRequest(Scene World,int Generation,double Time,CameraPose? Camera,long Stamp,CombatSnapshot? Combat=null);
-internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,Frame View,int Polygons,double BuildMs);
+internal sealed record PreparedFrame(RenderRequest Request,VectorBatch Batch,Frame View,int Polygons,double BuildMs,DisplayProjection Storage);
 
 internal sealed class Walk:IDisposable
 {
@@ -211,10 +216,24 @@ internal sealed class Walk:IDisposable
     private Player? player;
     private ModelMenu? setup;
     private Frame? displayed;
+    private DisplayProjection? displayedStorage,spare;
+    private long reusedFrames,projectedFrames,projectedBytes;
+    // The UI can return only the previous picture. Unconsumed results dropped
+    // by LatestWorker stay privately owned and are collected normally.
+    private void Display(Frame view,DisplayProjection? storage=null)
+    {
+        var old=displayedStorage;
+        displayed=view;
+        displayedStorage=storage;
+        if(old!=null)Interlocked.Exchange(ref spare,old);
+    }
     private Task<string>? pendingShot;
     private void Shot()
     {
         if(displayed is not {} view||pendingShot!=null||benchmark)return;
+        // Leave this picture attached to the screenshot until PNG encoding
+        // ends. Its arrays must never go back to the worker in the meantime.
+        displayedStorage=null;
         pendingShot=Task.Run(()=>GameShot.TrySave(()=>GameShot.DrawModel(view)));
     }
     private bool showFps=true;
@@ -259,6 +278,8 @@ internal sealed class Walk:IDisposable
     }
     private readonly bool driveTrial,fallTrial,mapTrial;
     private readonly WorksTrial? worksTrial;
+    private readonly WorkshopTrial? workshopTrial;
+    private readonly FlyerTrial? flyerTrial;
     private int trialStep,drivenSteps,mapSteps,zoomSteps;
     private double lastSubmission;
     private readonly List<double> submissionIntervals=new();
@@ -269,6 +290,7 @@ internal sealed class Walk:IDisposable
             prismTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_MAP")=="Prism";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_MAP",null);
             driveTrial=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DRIVE")=="1";
+            if(driveTrial&&scene.Arena.Snow)flyerTrial=new();
             fallTrial=!driveTrial&&Environment.GetEnvironmentVariable("INTERCEPT_BENCH_FALL")=="1";
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DRIVE",null);
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_FALL",null);
@@ -278,6 +300,9 @@ internal sealed class Walk:IDisposable
             if(!driveTrial&&!fallTrial&&!prismTrial&&!mapTrial&&!scene.Arena.Demolition&&
                 Environment.GetEnvironmentVariable("INTERCEPT_BENCH_WORKS")=="1")worksTrial=new();
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_WORKS",null);
+            if(!driveTrial&&!fallTrial&&!prismTrial&&!mapTrial&&worksTrial==null&&!scene.Arena.Demolition&&
+                Environment.GetEnvironmentVariable("INTERCEPT_BENCH_WORKSHOP")=="1")workshopTrial=new();
+            Environment.SetEnvironmentVariable("INTERCEPT_BENCH_WORKSHOP",null);
             scratchDwg=Environment.GetEnvironmentVariable("INTERCEPT_BENCH_DWG");
             Environment.SetEnvironmentVariable("INTERCEPT_BENCH_DWG",null);
         }
@@ -287,7 +312,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial,worksTrial!=null);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.RecordMatches("nanoCAD 26");}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial,worksTrial!=null,workshopTrial!=null);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -295,12 +320,48 @@ internal sealed class Walk:IDisposable
     private PreparedFrame Prepare(RenderRequest request)
     {
         long stamp=Stopwatch.GetTimestamp();Frame frame;
-        using(diagnostics.Measure("scene_projection",false))frame=request.World.Render(request.Time,request.Camera,request.Combat);
+        var buffer=Interlocked.Exchange(ref spare,null);
+        long bytes=benchmark?GC.GetAllocatedBytesForCurrentThread():0;
+        if(benchmark&&buffer!=null)Interlocked.Increment(ref reusedFrames);
+        buffer??=new DisplayProjection();
+        using(diagnostics.Measure("scene_projection",false))frame=buffer.Draw(request.World,request.Time,request.Camera,request.Combat);
+        if(benchmark)
+        {
+            Interlocked.Add(ref projectedBytes,GC.GetAllocatedBytesForCurrentThread()-bytes);
+            Interlocked.Increment(ref projectedFrames);
+        }
         VectorBatch batch;using(diagnostics.Measure("vector_pack",false))batch=VectorBatch.Build(frame);
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
-        return new(request,batch,frame,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds);
+        return new(request,batch,frame,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds,buffer);
     }
-    internal void Room(){if(benchmark)return;if(scene.Arena.Demolition){doc.Editor.WriteMessage("\nICLAN доступна в режиме завоевания (ICPLAY).\n");return;}if(input?.Captured!=true){combat?.SelectRoom();refreshRequested=true;}}
+    private bool roomDialog;
+    internal void Room()
+    {
+        if(benchmark||roomDialog||disposed||combat==null)return;
+        var draft=setup?.Draft??MatchPlan.From(scene,combat,showFps);
+        if(draft.Map.Demolition){doc.Editor.WriteMessage("\nICLAN доступна в режиме завоевания (ICPLAY или ICSNOW).\n");return;}
+        if(input?.Captured==true){doc.Editor.WriteMessage("\nСначала нажмите Esc или F6 для паузы.\n");return;}
+        roomDialog=true;
+        try
+        {
+            using var picker=new RoomPicker(draft.Map.Snow,draft.TeamSettings.BotCount,combat.RoomLink,combat.Time>0);
+            if(picker.ShowDialog()!=System.Windows.Forms.DialogResult.OK||disposed)return;
+            if(picker.ExitRequested){combat.Disconnect();return;}
+            var session=picker.Take();
+            if(session==null)return;
+            try
+            {
+                if(setup!=null||scene.Arena.Snow!=session.Snow)
+                    ApplySetup(draft with{Map=session.Snow?ArenaDefinition.Glacier:ArenaDefinition.Port});
+                combat.Attach(session);
+                setup=null;generation++;camera.Reset();
+                if(input!=null)input.MenuOpen=combat.MenuOpen;
+                doc.Editor.WriteMessage("\nСетевая игра   /   "+(session.Host?"Ведущий":"Второй игрок")+"   /   F6 или ICGO для продолжения. ICLAN — комната.\n");
+            }
+            catch{session.Dispose();throw;}
+        }
+        finally{roomDialog=false;last=clock.Elapsed.TotalSeconds;refreshRequested=true;}
+    }
     internal void Start()
     {
         try
@@ -309,7 +370,8 @@ internal sealed class Walk:IDisposable
             SetCadSetting("GRIDMODE",savedGrid,0);SetCadSetting("CURSORSIZE",savedCursor,1);
             SetCadSetting("UCSICON",savedUcs,0);SetCadSetting("LWDISPLAY",savedLineweight,(short)1);
             Overrule.AddOverrule(RXObject.GetClass(typeof(Polyline)),painter,false);registered=true;Overrule.Overruling=true;
-            painter.Replace(Prepare(new(scene,0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=true})).Batch);
+            var initial=Prepare(new(scene,0,0,player?.Camera,Stopwatch.GetTimestamp(),combat is null?null:combat.ViewState() with{Paused=true}));
+            painter.Replace(initial.Batch);Display(initial.View,initial.Storage);
             added=TransientManager.CurrentTransientManager.AddTransient(anchor,TransientDrawingMode.DirectShortTerm,129,viewports);
             if(!added)throw new InvalidOperationException("nanoCAD не принял временную геометрию.");
             worker=new(Prepare);timer.Tick+=Tick;
@@ -366,7 +428,7 @@ internal sealed class Walk:IDisposable
     }
     private void Tick(object? sender,EventArgs args)
     {
-        if(disposed||finished||inTick)return;
+        if(disposed||finished||inTick||roomDialog)return;
         inTick=true;
         bool measuringActive=input is null||input.Captured||requestCapture,saveAfterTick=false;
         diagnostics.BeginTick(measuringActive);
@@ -396,8 +458,9 @@ internal sealed class Walk:IDisposable
             CameraPose? pose=null;
             if(benchmark)
             {
-                var sample=mapTrial?FrameTrial.MapControls(trialStep,combat!.MapOpen):
-                    driveTrial?FrameTrial.Controls(trialStep):default;
+                var sample=workshopTrial!=null?combat!.WorkshopControls(trialStep):
+                    mapTrial?FrameTrial.MapControls(trialStep,combat!.MapOpen):
+                    flyerTrial!=null?FlyerTrial.Controls(trialStep):driveTrial?FrameTrial.Controls(trialStep):default;
                 if(combat!.Advance(player!,sample,FrameTrial.Step))camera.Reset();
                 trialStep++;
                 if(combat.Driving)drivenSteps++;
@@ -423,10 +486,18 @@ internal sealed class Walk:IDisposable
                     {
                         if(setup.Dirty)
                         {
-                            displayed=setup.Draw(active);painter.Replace(VectorBatch.Build(displayed));
+                            var menuView=setup.Draw(active);painter.Replace(VectorBatch.Build(menuView));Display(menuView);
                             Present();
                         }
                         if(now-lastReport>=2){ReportInput(false);lastReport=now;}
+                        return;
+                    }
+                    if(choice==MenuChoice.Network)
+                    {
+                        input.Release("network menu");
+                        SetGameCursor(false);lastCaptured=false;menuLatch=true;
+                        Room();
+                        if(!disposed){setup?.Refresh();requestCapture=true;}
                         return;
                     }
                     if(choice==MenuChoice.Start)ApplySetup(setup.Draft);
@@ -458,10 +529,12 @@ internal sealed class Walk:IDisposable
             var ready=worker?.Take();bool presented=false;
             if(ready is not null&&ready.Request.Generation==generation)
             {
-                long stamp=Stopwatch.GetTimestamp();painter.Replace(ready.Batch);displayed=ready.View;
+                long stamp=Stopwatch.GetTimestamp();painter.Replace(ready.Batch);Display(ready.View,ready.Storage);
                 Present();
                 if(active)
                 {
+                    workshopTrial?.Presented(ready.Request.Combat);
+                    flyerTrial?.Presented(ready.Request.Combat);
                     activeFrames++;
                     double sent=clock.Elapsed.TotalSeconds;
                     if(lastSubmission>0&&(!benchmark||activeFrames>FrameTrial.Warmup))
@@ -486,9 +559,14 @@ internal sealed class Walk:IDisposable
                 double rate=1000/Mean(submissionIntervals);
                 var result=new {pid=Environment.ProcessId,host=Acad.Version.ToString(),scene=scene.Arena.Name(UiLanguage.English),mapSteps,zoomSteps,
                     approach=worksTrial?.Moving,assembly=worksTrial?.Building,built=worksTrial?.Finished,
-                    profile=worksTrial!=null?"engineer":mapTrial?"tactics":prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
+                    fleetFrames=workshopTrial?.Fleet,workshopFrames=workshopTrial?.Workshop,
+                    reservedFrames=workshopTrial?.Reserved,cockpitFrames=workshopTrial?.Cockpit,
+                    flyer=flyerTrial,
+                    profile=flyerTrial!=null?"flyer":workshopTrial!=null?"workshop":worksTrial!=null?"engineer":mapTrial?"tactics":prismTrial?"prism":driveTrial?"glint":fallTrial?"falls":"foot",trialStep,drivenSteps,bots=combat!.BotCount,samples=submissionIntervals.Count,
                     submissionsPerSecond=rate,p95Ms=P95(submissionIntervals),
                     over33ms=submissionIntervals.Count(v=>v>1000d/30),drawCalls=painter.DrawCalls,
+                    projectionFrames=Interlocked.Read(ref projectedFrames),reusedFrames=Interlocked.Read(ref reusedFrames),
+                    projectionBytes=Interlocked.Read(ref projectedBytes),
                     coalesced=worker?.Coalesced,buildP95=P95(buildCosts),cadP95=P95(presentCosts)};
                 var json=JsonSerializer.Serialize(result,new JsonSerializerOptions{WriteIndented=true});
                 Dispose();

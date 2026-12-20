@@ -3,7 +3,12 @@ namespace CadDustLab;
 public static class Strongholds
 {
     public static int Gate(bool east)=>east?3:0;
-    public static bool Open(Sector[] sectors,bool east)=>sectors.Length==4&&sectors[Gate(east)].Owner==(east?1:-1);
+    public static bool Open(Sector[] sectors,bool east)=>sectors.Length>Gate(east)&&sectors[Gate(east)].Owner==(east?1:-1);
+    public static int Objective(Sector[] sectors,bool east)=>
+        sectors.Length>Sector.Control&&sectors[Sector.Control].Owner!=(east?-1:1)&&!Open(sectors,!east)
+            ?Sector.Control:Gate(!east);
+    // Keep new arrivals behind their base. Initial deployment is still near the factory.
+    public static V Rear(bool east)=>new(east?3938:-2210,672,64.03);
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.
     public static int Pressure(double elapsed)=>elapsed>=1200?6:elapsed>=720?3:1;
@@ -44,7 +49,9 @@ public sealed partial class Combat
         if(Demolition||!CanFight||!Rounds)return;
         if(!Strongholds.Open(sectors,east))
         {
-            if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит штаба    /    Захватите A",
+            if(personal&&Strongholds.Objective(sectors,!east)==Sector.Control)
+                Show("Сначала захватите центр E","Capture central E first");
+            else if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит штаба    /    Захватите A",
                              east?"Core shield    /    Capture D":"HQ shield    /    Capture A");
             return;
         }
@@ -67,7 +74,7 @@ public sealed partial class Combat
         if(!Strongholds.Open(sectors,east))return false;
         var target=Strongholds.Beacon(east);
         var delta=target-bot.Eye;
-        if(delta.Length>490+(Strongholds.Pressure(Remaining)-1)*75||scene.Trace(bot.Eye,target)<.999)return false;
+        if(delta.Length>490+(Strongholds.Pressure(Remaining)-1)*75||FireTrace(bot.Eye,target)<.999)return false;
         bot.Heading=Math.Atan2(delta.X,delta.Y);
         if(Time>=bot.NextShot)
         {
@@ -103,10 +110,10 @@ public sealed partial class Combat
         {
             if(!unit.Alive||unit.IsCt==east||!SpotBot(unit,origin))continue;
             double distance=(unit.Eye-origin).Length;
-            if(distance>=nearest||scene.Trace(origin,unit.Eye)<.999)continue;
+            if(distance>=nearest||FireTrace(origin,unit.Eye)<.999)continue;
             target=unit;nearest=distance;
         }
-        bool you=!Dead&&SpotPlayer(origin)&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&scene.Trace(origin,player.Eye)>.999;
+        bool you=!Dead&&SpotPlayer(origin)&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&FireTrace(origin,player.Eye)>.999;
         if(!you&&target==null)return;
         var dest=you?player.Eye:target!.Eye;
         b.Turn=Math.Atan2(dest.X-origin.X,dest.Y-origin.Y);

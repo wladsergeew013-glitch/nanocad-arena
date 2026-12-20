@@ -30,30 +30,30 @@ public sealed partial record CombatSnapshot
 public sealed partial class Combat
 {
     private int shelterMask;
-    private readonly int[] endurance=new int[14];
-    private readonly double[] damagedUntil=new double[14];
-    public static V Pad(int sector)=>Sector.Location(sector)+new V(0,sector switch{0=>-210,1=>210,2=>-210,_=>210},-64.03);
+    private readonly int[] endurance=new int[Sector.Facilities];
+    private readonly double[] damagedUntil=new double[Sector.Facilities];
+    public static V Pad(int sector)=>Sector.Location(sector)+new V(0,sector switch{0 or 2 or 4 or 6=>-210,_=>210},-64.03);
     public static V Facility(int number,int type)=>type==0?Pad(number):Sector.Location(number)+new V(number<2?117:-117,0,-64.03);
 
     private bool DamageFacility(int slot,int side,double value)
     {
         if(endurance[slot]==0)return false;
-        int idx=slot%4;
-        if(slot>=8&&grid[slot-8].Owner==side)return false;
+        int idx=slot%Sector.Count;
+        if(slot>=Sector.GridStart&&grid[slot-Sector.GridStart].Owner==side)return false;
         endurance[slot]=Math.Max(0,endurance[slot]-(int)Math.Ceiling(value));
         damagedUntil[slot]=Time+5;
         if(endurance[slot]==0)
         {
-            Rubble(slot>=8?grid[slot-8].Point-new V(0,0,64):Facility(idx,slot/4),slot);
+            Rubble(slot>=Sector.GridStart?grid[slot-Sector.GridStart].Point-new V(0,0,64):Facility(idx,slot/Sector.Count),slot);
             scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
             shelterMask&=~(1<<slot);
-            if(slot>=8)
+            if(slot>=Sector.GridStart)
             {
-                var cell=grid[slot-8];
+                var cell=grid[slot-Sector.GridStart];
                 BaseFor(cell.Owner<0).Generator--;
-                grid[slot-8]=cell with{Owner=0,Tier=0};
+                grid[slot-Sector.GridStart]=cell with{Owner=0,Tier=0};
             }
-            else if(slot<4)improved&=~(1<<slot);
+            else if(slot<Sector.Count)improved&=~(1<<slot);
             Cue(Sound.Pulse);
         }
         return true;
@@ -65,7 +65,7 @@ public sealed partial class Combat
             if(contact.X<wall.Low.X-.05||contact.X>wall.High.X+.05||
                contact.Y<wall.Low.Y-.05||contact.Y>wall.High.Y+.05||
                contact.Z<wall.Low.Z-.05||contact.Z>wall.High.Z+.05)continue;
-            if((wall.Slot>=8||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
+            if((wall.Slot>=Sector.GridStart||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
                 Confirm(value,false);
             break;
         }
@@ -80,7 +80,7 @@ public sealed partial class Combat
             var center=(w.High+w.Low)*.5;
             if((unit.Eye-center).Length>390)continue;
             var hit=w.Fraction(unit.Eye,center,out _);
-            if(hit>scene.Trace(unit.Eye,center)+.001)continue;
+            if(hit>FireTrace(unit.Eye,center)+.001)continue;
             unit.Heading=Math.Atan2(center.X-unit.Eye.X,center.Y-unit.Eye.Y);
             if(Time>=unit.NextShot)
             {
@@ -98,7 +98,7 @@ public sealed partial class Combat
     {
         foreach(var wall in scene.Shelters)
         {
-            if(wall.Slot<4||wall.Slot>=8||wall.High.Y-wall.Low.Y<120)continue;
+            if(wall.Slot<Sector.Count||wall.Slot>=Sector.GridStart||wall.High.Y-wall.Low.Y<120)continue;
             var center=(wall.Low+wall.High)*.5;
             var d=center-bot.Eye;
             if(Math.Abs(d.X)>62||Math.Abs(d.Y)>88||Math.Abs(d.Z)>73)continue;
@@ -115,7 +115,7 @@ public sealed partial class Combat
         var s=sectors.OrderBy(t=>(t.Center-cursor).Length).First();
         if((s.Center-cursor).Length>235||s.Owner!=side||s.Contested)
         {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
-        int slot=type*4+s.Id;
+        int slot=type*Sector.Count+s.Id;
         if(type==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id);return;}
         if(endurance[slot]>0){Show("Уже построено","Already built");return;}
         if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
@@ -149,7 +149,10 @@ public sealed partial class Combat
         }
         foreach(var piece in walls.Where(w=>w.Slot==slot))
         {
-            if(piece.Overlaps(lastEye,false)||Bots.Any(b=>b.Alive&&piece.Overlaps(b.Eye,false)))
+            // Reserve casualties' ground positions until their squad slots redeploy.
+            // A spectator's camera can move away from the actual revive location.
+            if(piece.Overlaps(lastEye,false)||HelpWindow(null)>0&&piece.Overlaps(CarePoint(null),false)||
+                Bots.Any(b=>!b.Taken&&!b.Pilot&&(b.Alive||!b.LostInCabin)&&piece.Overlaps(b.Eye,false)))
             {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
         }
         if(!Pay(team,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id,worker:worker))return;

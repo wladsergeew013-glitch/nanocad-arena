@@ -1,0 +1,74 @@
+{
+  "Dominion/None": {
+    "DurationMs": 600,
+    "Drift": 100,
+    "Roll": 100,
+    "Rebound": 100
+  },
+  "Dominion/Helmet": {
+    "DurationMs": 510,
+    "Drift": 125,
+    "Roll": 124,
+    "Rebound": 80
+  },
+  "Dominion/Burst": {
+    "DurationMs": 450,
+    "Drift": 164,
+    "Roll": 132,
+    "Rebound": 142
+  },
+  "Dominion/Heat": {
+    "DurationMs": 770,
+    "Drift": 84,
+    "Roll": 66,
+    "Rebound": 34
+  },
+  "Dominion/Acid": {
+    "DurationMs": 690,
+    "Drift": 78,
+    "Roll": 100,
+    "Rebound": 42
+  },
+  "Dominion/Mist": {
+    "DurationMs": 520,
+    "Drift": 54,
+    "Roll": 76,
+    "Rebound": 15
+  },
+  "Collective/None": {
+    "DurationMs": 560,
+    "Drift": 81,
+    "Roll": 78,
+    "Rebound": 131
+  },
+  "Collective/Helmet": {
+    "DurationMs": 470,
+    "Drift": 106,
+    "Roll": 102,
+    "Rebound": 111
+  },
+  "Collective/Burst": {
+    "DurationMs": 410,
+    "Drift": 145,
+    "Roll": 110,
+    "Rebound": 173
+  },
+  "Collective/Heat": {
+    "DurationMs": 730,
+    "Drift": 65,
+    "Roll": 44,
+    "Rebound": 65
+  },
+  "Collective/Acid": {
+    "DurationMs": 650,
+    "Drift": 59,
+    "Roll": 78,
+    "Rebound": 73
+  },
+  "Collective/Mist": {
+    "DurationMs": 480,
+    "Drift": 35,
+    "Roll": 54,
+    "Rebound": 46
+  }
+}

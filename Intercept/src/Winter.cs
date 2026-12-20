@@ -66,12 +66,12 @@ internal static class Winter
         {
             // Frozen canal cuts through the central block. The ice and the
             // snowbanks are coplanar with the collision floor.
-            Block(721,-920,286,3200,0x93C5D8,6500);
-            Block(758,-920,180,3200,0x88BBCE,6500);
+            Block(721,-1632,286,4608,0x93C5D8,6500);
+            Block(758,-1632,180,4608,0x88BBCE,6500);
             if(l<1008&&r>719)
                 for(int y=(int)Math.Floor(b/151)*151;y<t;y+=151)
                 {
-                    int q=803+((y+955)%111);
+                    int q=803+((y+1843)%111);
                     art.Add(new(new[]{P(721,y-22),P(q,y+4),P(1007,y+94),P(q,y+8)},0xE2FCFF,3500));
                     art.Add(new(new[]{P(q,y+7),P(q-49,y+43),P(793,y+129),P(q-45,y+46)},0xC6E9F1,3500));
                     Block(729,y+24,47,3,0xDEFAFF,2800);

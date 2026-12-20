@@ -12,3 +12,10 @@ artifacts/
 # Owner signing keys and device licenses
 *.pem
 *.license
+
+# Optional authoring tools. Only the baked assets are embedded in the game.
+Dev/Atelier/node_modules/
+Dev/Atelier/Atelier.html
+Dev/Atelier/blender-review-*/
+Dev/Atelier/*-build.log
+Dev/Atelier/models/*-report.json

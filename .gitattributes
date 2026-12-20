@@ -5,3 +5,10 @@
 *.mesh binary
 *.ico binary
 *.bin binary
+
+*.glb binary
+# These baked BSP and tactical resources are embedded byte for byte.
+Intercept/assets/glacier-plan-vectors.json binary
+Intercept/assets/glacier-scene.json binary
+Intercept/assets/port-plan-vectors.json binary
+Intercept/assets/port-scene.json binary

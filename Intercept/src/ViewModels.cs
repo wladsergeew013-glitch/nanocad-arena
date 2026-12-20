@@ -417,7 +417,7 @@ public static class ViewModels
 
     public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game)
     {
-        if(!game.Dead&&game.Pilot.Suit==3){EdgeArt.Draw(shapes,game.EdgeKit,Math.Sin(game.Recoil*Math.PI),0,-433,1.19,Math.Sin(game.WalkPhase*Math.Tau)*Math.Min(10,game.MoveSpeed*.04));return;}
+        if(!game.Dead&&game.Pilot.Suit==3){WorldArt.EdgeView(shapes,game);return;}
         if(game.Dead || game.Hidden || (game.Scoped && game.Weapon.Shape=="sniper"))return;
         if(game.Scoped)
         {
@@ -470,7 +470,14 @@ public static class ViewModels
         double dy=Math.Abs(Math.Cos(phase))*6*speed+game.Recoil*16-reload*120-(game.Sprint?58:0);
         V Move(V p) => new((p.X-330)*cos-(p.Y+300)*sin+330+dx,
             (p.X-330)*sin+(p.Y+300)*cos-300+dy,0);
-        if(game.Flash && game.Weapon.Shape!="knife")
+        if(game.Weapon.Shape=="flare"&&game.Streams.Length>0&&game.Streams.Any(j=>j.Source==game.Viewer))
+        {
+            V p=Move(model.Tip);
+            double h=11+4*Math.Sin(game.Time*17);
+            shapes.Add(new(new[]{p+new V(-46,24,0),p+new V(-8,h,0),p+new V(16,3,0),p+new V(-8,-h,0)},0xFF832A));
+            shapes.Add(new(new[]{p+new V(-27,13,0),p+new V(-5,h*.65,0),p+new V(12,1,0),p+new V(-8,-h*.6,0)},0xFFF7AC));
+        }
+        else if(game.Flash && game.Weapon.Shape!="knife")
         {
             V tip=Move(model.Tip);
             shapes.Add(new(new[]{tip+new V(-65,31,0),tip+new V(-13,19,0),tip+new V(-9,41,0),

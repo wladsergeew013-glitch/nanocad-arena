@@ -163,7 +163,7 @@ public sealed partial class Combat
             if(grid[n].Tier==0&&home.Generator>=3)return State(L("Лимит в три генератора","Three generators maximum"));
             if(level>3){title=WorkSpecs.Title(item,n,3,lang,east);return State(L("Третий уровень уже открыт","Maximum level reached"));}
             if(level>1&&level>home.Research)return State(L("Изучите следующий уровень техники","Research next vehicle tier"));
-            if(Time<damagedUntil[8+n])return State(L("Площадка восстанавливается","Pad cooling down"));
+            if(Time<damagedUntil[Sector.GridStart+n])return State(L("Площадка восстанавливается","Pad cooling down"));
         }
         else if(item==Purchase.Tower)
         {
@@ -187,7 +187,7 @@ public sealed partial class Combat
             }
             else
             {
-                int k=n+(item==Purchase.Cover?4:0);
+                int k=n+(item==Purchase.Cover?Sector.Count:0);
                 if(endurance[k]!=0)return State(L("Площадка занята","Pad occupied"));
                 if(Time<damagedUntil[k])return State(L("Площадка восстанавливается","Pad cooling down"));
             }

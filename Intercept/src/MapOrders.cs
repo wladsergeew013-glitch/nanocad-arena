@@ -14,7 +14,7 @@ internal static partial class CommandScreen
     }
     private static void DrawVehicleCourse(CombatSnapshot g,List<ScreenPolygon> shapes,BaseView h,TravelState state,V[]? course)
     {
-        if(h.PilotId<=0||course is not {Length:>0}||g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
+        if(h.PilotId<=0&&!h.Autonomous||course is not {Length:>0}||g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
         int tone=state switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
         var a=g.Field.View.Vehicle(h,g.Sectors);
         double tick=(g.Time*29)%44;
@@ -103,7 +103,21 @@ internal static partial class CommandScreen
             Box(82,y,667,30,pick?0x215263:hover?0x274358:raised);
             if(pick)Box(82,y,5,30,cold);
             T(99,y+10,index.ToString(),17,pick?cold:soft);
-            T(132,y+9,name,16,hp==0?soft:ink);
+            if(id!=0&&Array.Find(g.Scores,r=>r.Id==id) is {} person)
+            {
+                MapIcons.Badge(shapes,new V(129,y+15,0),10,person.Class);
+                if(person.Assignment.Task!=SectorTask.None)
+                {
+                    command=person.Assignment.Action(g.Language);
+                    goal=person.Assignment.Label;
+                }
+                if(person.Responding){name=MapIcons.Title(person.Class,g.Language);goal="";command=person.Job;}
+                if(person.Status is DutyStatus.Wounded or DutyStatus.Returning or DutyStatus.Landing)
+                {
+                    goal="";command=SquadBoard.State(g,person,true,out _);
+                }
+            }
+            T(id==0?132:146,y+9,name,Math.Min(16,148d/Math.Max(1,name.Length)),hp==0?soft:ink);
             if(id!=0)
             {
                 T(240,y+9,"#"+id,15,soft);

@@ -18,7 +18,9 @@ public readonly record struct V(double X,double Y,double Z)
 public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
 {public V Center {get;}=CenterOf(Points);internal double SortKey;public DraftMark[]? Marks {get;init;}
  private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}}
-public sealed record ScreenPolygon(V[] Points,int Color,int FaceId=-1);
+// Thousands of faces per view. Store their immutable descriptors in the list
+// itself so both the desktop renderer and the CAD worker avoid a heap object per face.
+public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1);
 public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
 public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x171918,int Weight=30);
 public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
@@ -147,14 +149,15 @@ public sealed partial class Scene
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
     private static double FrustumDistance(V p,int plane,double focal)=>plane switch
     {0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
-    internal static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720)
+    internal static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720,DisplayProjection? display=null)
     {
         // Classify once in camera space. Fully visible facets do not need a
         // clipping pass. At a boundary keep the original plane order and math.
-        int count=vertices.Length,capacity=count+12;
+        int count=vertices.Length;
         if(count<3)return Array.Empty<V>();
-        Span<V> a=capacity<=96?stackalloc V[capacity]:new V[capacity];
-        Span<V> b=capacity<=96?stackalloc V[capacity]:new V[capacity];
+        // Most faces are triangles/quads, completely inside or outside.
+        // Allocate clipping buffers only for actual screen boundaries.
+        Span<V> a=count<=8?stackalloc V[8]:count<=96?stackalloc V[count]:new V[count];
         int any=0,all=63;
         double side=800/focal,top=450/focal;
         for(int i=0;i<count;i++)
@@ -166,7 +169,16 @@ public sealed partial class Scene
             any|=mask;all&=mask;
         }
         if(all!=0)return Array.Empty<V>();
-        for(int plane=0;any!=0&&plane<6;plane++)
+        if(any==0)return FinishProjection(a,count,focal,display);
+        return ClipBoundary(a,count,any,focal,display);
+    }
+    private static V[] ClipBoundary(Span<V> input,int count,int any,double focal,DisplayProjection? display)
+    {
+        int capacity=count+12;
+        Span<V> a=capacity<=96?stackalloc V[capacity]:new V[capacity];
+        Span<V> b=capacity<=96?stackalloc V[capacity]:new V[capacity];
+        input[..count].CopyTo(a);
+        for(int plane=0;plane<6;plane++)
         {
             if((any&(1<<plane))==0)continue;
             int n=0;var prev=a[count-1];double dp=FrustumDistance(prev,plane,focal);
@@ -179,6 +191,10 @@ public sealed partial class Scene
             }
             var swap=a;a=b;b=swap;count=n;if(count<3)return Array.Empty<V>();
         }
+        return FinishProjection(a,count,focal,display);
+    }
+    private static V[] FinishProjection(Span<V> a,int count,double focal,DisplayProjection? display)
+    {
         double area=0;
         for(int i=0;i<count;i++)
         {
@@ -187,7 +203,10 @@ public sealed partial class Scene
         }
         area+=a[count-1].X*a[0].Y-a[count-1].Y*a[0].X;
         if(Math.Abs(area)<.4)return Array.Empty<V>();
-        var result=a.Slice(0,count).ToArray();if(area<0)Array.Reverse(result);return result;
+        var result=display?.Rent(count)??new V[count];
+        a[..count].CopyTo(result);
+        if(area<0)Array.Reverse(result);
+        return result;
     }
     private double PlaneDistance(V p,int index)
     {var pl=planes[index];return p.X*pl[0]+p.Y*pl[1]+p.Z*pl[2]-pl[3];}
@@ -385,6 +404,7 @@ public sealed partial class Scene
         }
         int baseColor=material switch
         {
+            "pier"=>0x55758A,"tram"=>0xCE4E32,"viaduct"=>0x344759,"bridge"=>0xDDD9C4,"keel"=>0x25445B,"gantry"=>0xEDA533,
             "stronghold"=>0x253847,"night"=>0x917F9E,"dock"=>0x384554,"quay"=>0x49566C,"tower"=>0x324C64,
             "canopy"=>0x28394C,"hangar"=>0x394E68,"cargo"=>0xC95C3F,"frost"=>0x268088,
             "slate"=>0x546577,"crate"=>0xD09343,"signal"=>0x304455,"light"=>0x73F4DA,
@@ -433,11 +453,13 @@ public sealed partial class Scene
     public Frame Render(double seconds,CameraPose? camera=null,CombatSnapshot? combat=null)
         =>OpaqueTiles.Cull(ProjectScene(seconds,camera,combat));
 
-    internal Frame ProjectScene(double seconds,CameraPose? camera,CombatSnapshot? combat)
+    internal Frame ProjectScene(double seconds,CameraPose? camera,CombatSnapshot? combat,DisplayProjection? display=null)
     {
         renderScratch.Reset();scratch=renderScratch;
         bool detailed=DetailedLinework;
         var faceMarks=linework[(detailed?2:0)+(combat?.Terminal.Index??0)];
+        if(combat is {Score:true,Rounds:true,Bomb.Enabled:false,Paused:false})
+            return SquadBoard.Draw(combat,Arena);
         if(combat is {Menu:>=0 and <6,Score:false,Paused:false})
         {
             var tiles=new List<ScreenPolygon>();var texts=new List<ScreenLabel>();
@@ -457,7 +479,7 @@ public sealed partial class Scene
         var right=new V(forward.Y,-forward.X,0); // Y-forward convention, screen right.
         right=right.Unit;var up=right.Cross(forward).Unit;
         if(camera is null)eye+=new V(0,0,Math.Sin(seconds*5)*.65);
-        var polygons=new List<ScreenPolygon>(Arena.Snow?4864:2560);int visibleFaces=0,visiblePatches=0;
+        var polygons=display?.Faces??new List<ScreenPolygon>(Arena.Snow?4864:2560);int visibleFaces=0,visiblePatches=0;
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
@@ -482,17 +504,17 @@ public sealed partial class Scene
             foreach(var facet in Arena.Snow?Alpine:Coastal)
             {
                 if(facet.Axis.Dot(forward)<-.34)continue;
-                var projected=ProjectPoints(facet.Vertices,default,right,up,forward,focal);
+                var projected=ProjectPoints(facet.Vertices,default,right,up,forward,focal,display);
                 if(projected.Length>=3)polygons.Add(new(projected,facet.Color));
             }
         }
         void Project(Patch patch)
         {
-            var p=ProjectPoints(patch.Points,eye,right,up,forward,focal);
+            var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
             polygons.Add(new(p,patch.Color,patch.FaceId));visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
-                if(detailed||mark.Spacing==0)DraftGeometry.Project(polygons,mark,eye,right,up,forward,focal,patch.FaceId,(patch.Center-eye).Length);
+                if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,(patch.Center-eye).Length);
         }
         var actors=renderScratch.Leaves;
         if(combat is not null)
@@ -503,6 +525,16 @@ public sealed partial class Scene
                 var d=drop.Position-eye;
                 if(d.Dot(d)>720*720||d.Dot(forward)<-39||!FallenVisible(drop.Position,eye,right,up,forward,focal))continue;
                 foreach(var p in WorldArt.Loot(drop,eye))Insert(root,p,actors);
+            }
+            if(combat.ShoulderView&&!combat.Dead&&!combat.Drive.Active)
+            {
+                var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
+                {
+                    Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
+                    Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,Life=combat.Health
+                };
+                foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled),self,combat.Time,eye))
+                    Insert(root,part,actors);
             }
             int downed=0;
             foreach(var a in combat.Actors)if(a.Fall>0&&(a.Eye-eye).Length<440)downed++;
@@ -517,7 +549,7 @@ public sealed partial class Scene
                 }
                 if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
-                var mesh=(actor.Eye-eye).Length<(combat.Scoped?850:actor.Working?720:actor.Suit==3?640:470);
+                var mesh=(actor.Eye-eye).Length<(combat.Scoped?1050:actor.Working||actor.Suit==3?810:680);
                 var body=mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled);
                 foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
@@ -561,7 +593,7 @@ public sealed partial class Scene
             for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&indexedFaces[id] is {} face)
             {
                 if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
-                var outline=ProjectPoints(face.Points,eye,right,up,forward,focal);if(outline.Length<3)continue;
+                var outline=ProjectPoints(face.Points,eye,right,up,forward,focal,display);if(outline.Length<3)continue;
                 visibleFaces++;
                 polygons.Add(new(outline,surfaceColors[face.Id],face.Id));visiblePatches++;
                 double faceDistance=(face.Center-eye).Length;
@@ -572,12 +604,12 @@ public sealed partial class Scene
                     foreach(var layer in art)
                     {
                         if(distance>layer.Range)continue;
-                        var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal);
+                        var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal,display);
                         if(poly.Length>=3)polygons.Add(new(poly,layer.Color,face.Id));
                     }
                 }
                 foreach(var mark in faceMarks[face.Id])
-                    DraftGeometry.Project(polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance);
+                    DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance);
             }
             DrawNode(node[front?1:2]);
         }
@@ -606,6 +638,7 @@ public sealed partial class Scene
                 if(combat.Projects.Length>0&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Bomb.Enabled)
                     CrewTags.Draw(this,combat,eye,forward,right,up,focal,polygons,labels);
+                AidHud.InWorld(this,combat,eye,forward,right,up,focal,polygons,labels);
                 if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);

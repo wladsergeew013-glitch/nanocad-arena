@@ -23,7 +23,7 @@ internal static class VehicleTrips
             void Step(GameInput input){bot.Eye=bot.Home;g.Advance(p,input,.025);}
             var bay=Strongholds.Bay(east);
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('M','T','4','5','7','C');
+            Keys('M','T','4','5','7','0','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
             Check(g.Snapshot().Economy.Home.Generator==1,"generator");
             while(g.Time<12)Step(default);
             Check(g.Snapshot().CanExchange&&g.Snapshot().Economy.Home.Position==bay,"parked for exchange");
