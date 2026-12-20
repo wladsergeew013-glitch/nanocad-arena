@@ -1,0 +1,49 @@
+name: Desktop owner activation
+on:
+  workflow_dispatch:
+    inputs:
+      request:
+        description: Random suffix of the temporary INTERCEPT_OWNER_ secret
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  activate:
+    if: >-
+      github.repository == 'wladsergeew013-glitch/nanocad-arena' &&
+      github.ref == 'refs/heads/main' && github.actor_id == '224397801' &&
+      github.run_attempt == 1
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - name: Issue an offline license to the requesting owner
+        env:
+          REQUEST: ${{ inputs.request }}
+          ENVELOPE: ${{ secrets[format('INTERCEPT_OWNER_{0}', inputs.request)] }}
+          INTERCEPT_LICENSE_KEY: ${{ secrets.INTERCEPT_LICENSE_KEY }}
+        shell: python
+        run: |
+          import base64, json, os, re, subprocess, tempfile
+          from pathlib import Path
+          import sys
+          sys.path.insert(0, os.environ["GITHUB_WORKSPACE"])
+          from tools.desktop_sign import license_for, OWNER_ID
+          if int(os.environ["GITHUB_ACTOR_ID"]) != OWNER_ID or not re.fullmatch("[A-F0-9]{32}", os.environ["REQUEST"]):
+              raise SystemExit("Invalid owner request")
+          envelope = json.loads(os.environ["ENVELOPE"])
+          if envelope["request"] != os.environ["REQUEST"]:
+              raise SystemExit("Wrong request")
+          with tempfile.TemporaryDirectory() as work:
+              public = Path(work) / "recipient.der"
+              public.write_bytes(base64.b64decode(envelope["recipient"], validate=True))
+              data = license_for(envelope["device"]).encode("ascii")
+              encrypted = subprocess.check_output(
+                  ["openssl", "pkeyutl", "-encrypt", "-pubin", "-inkey", str(public),
+                   "-keyform", "DER", "-pkeyopt", "rsa_padding_mode:oaep",
+                   "-pkeyopt", "rsa_oaep_md:sha256"],
+                  input=data, env={"PATH": os.environ["PATH"]})
+              print("IC-SEALED-" + base64.b64encode(encrypted).decode("ascii"))
