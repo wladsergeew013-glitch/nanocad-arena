@@ -9,6 +9,14 @@ internal static partial class WorldArt
     {
         private readonly V eye;
         private readonly int id;
+        private readonly GeometryScratch? scratch;
+        private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
+        private void Quad(V a,V b,V c,V d,int color)
+        {
+            var points=Vertices(4);
+            points[0]=a;points[1]=b;points[2]=c;points[3]=d;
+            surfaces.Add(new(points,color,FaceId:id));
+        }
         private readonly List<Patch> surfaces=new(64);
         private readonly double scale;
         private readonly V pivot;
@@ -30,7 +38,9 @@ internal static partial class WorldArt
                     int C(int x)=>Math.Min(255,(int)((x&255)*light));
                     color=hit?0xFFCE94:(C(color>>16)<<16)|(C(color>>8)<<8)|C(color);
                 }
-                surfaces.Add(new(new[]{a,points[face.B],points[face.C]},color,FaceId:id));
+                var triangle=Vertices(3);
+                triangle[0]=a;triangle[1]=points[face.B];triangle[2]=points[face.C];
+                surfaces.Add(new(triangle,color,FaceId:id));
             }
         }
         public void Turret(V center,Mount rig,int kind,int sample,double flash,int hand)
@@ -47,7 +57,10 @@ internal static partial class WorldArt
             basisZ=up;basisX=new V(up.Z,0,-up.X).Unit;basisY=up.Cross(basisX);
         }
         private V Rotate(V p)=>basisX*p.X+basisY*p.Y+basisZ*p.Z;
-        public Mesh(V eye,int id,double scale=1,V pivot=default){this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;}
+        public Mesh(V eye,int id,double scale=1,V pivot=default,GeometryScratch? scratch=null)
+        {
+            this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;this.scratch=scratch;
+        }
         private void Size(ref V a,ref V b,ref V across,ref double width,ref double depth)
         {
             if(basisZ.Z!=0)
@@ -94,11 +107,11 @@ internal static partial class WorldArt
                 V u=offsets[i],v=offsets[(i+1)%ring.Length];
                 V normal=(v-u).Cross(b-a+u*(tip-1));
                 if(normal.Dot(eye-a-u)<=0)continue;
-                surfaces.Add(new(new[]{a+u,a+v,b+v*tip,b+u*tip},Lit(normal.Unit),FaceId:id));
+                Quad(a+u,a+v,b+v*tip,b+u*tip,Lit(normal.Unit));
             }
             bool top=axis.Dot(eye-b)>0;
             if(!top&&axis.Dot(eye-a)>=0)return;
-            var cap=new V[ring.Length];
+            var cap=Vertices(ring.Length);
             for(int i=0;i<cap.Length;i++)cap[i]=top?b+offsets[i]*tip:a+offsets[cap.Length-i-1];
             surfaces.Add(new(cap,Lit(top?axis:axis*(-1)),FaceId:id));
         }
@@ -115,7 +128,7 @@ internal static partial class WorldArt
                 if(normal.Dot(eye-i)<=0)return;
                 double light=.81+.24*normal.Z-.12*normal.Y-.075*normal.X;
                 int Shade(int v)=>Math.Clamp((int)((v&255)*light),0,255);
-                surfaces.Add(new(new[]{i,j,k,l},Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color),FaceId:id));
+                Quad(i,j,k,l,Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color));
             }
             V u=x*width,v=y*depth,m=u*tip,n=v*tip;
             Face(axis,b-m-n,b+m-n,b+m+n,b-m+n);
@@ -127,15 +140,16 @@ internal static partial class WorldArt
         }
     }
 
-    public static IEnumerable<Patch> Soldier(ActorView actor,V eye,int? outline,bool demolition=false)
+    public static IEnumerable<Patch> Soldier(ActorView actor,V eye,int? outline,bool demolition=false,
+        bool detail=true,GeometryScratch? scratch=null)
     {
-        var mesh=new Mesh(eye,-2000-actor.Id);
+        var mesh=new Mesh(eye,-2000-actor.Id,scratch:scratch);
         double h=actor.Heading;
         V f=new(Math.Sin(h),Math.Cos(h),0),r=new(f.Y,-f.X,0);
         V foot=actor.Eye-Z*64;
         double phase=actor.WalkPhase*Math.Tau;
         double stride=actor.Speed<8?0:Math.Sin(phase);
-        bool machine=!demolition&&actor.IsCt,detail=(eye-foot).Length<330;
+        bool machine=!demolition&&actor.IsCt;
         int shell=actor.Hit?0xFFCE94:machine?0x149D99:0xC95A3C;
         int glow=machine?0x86FFE0:0xFFAC64,cloth=machine?0x374C61:0x425976,matte=0x1D2838;
         if(demolition)

@@ -143,7 +143,6 @@ public sealed partial class Scene
         foreach(var f in faces.Values)
             if(Arena.Demolition||materials[f.Texture] is not ("night" or "quay"))indexedFaces[f.Id]=f;
         BoundNode(root);
-        ActorSlides.WarmUp();
         ViewModels.WarmUp();
     }
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
@@ -415,35 +414,6 @@ public sealed partial class Scene
         int Shade(int value)=>Math.Min(255,(int)((value&255)*scale));
         return Shade(baseColor>>16)<<16|Shade(baseColor>>8)<<8|Shade(baseColor);
     }
-    // A rotating body and separated parts can extend beyond the standing bounds.
-    private static bool FallenVisible(V origin,V eye,V right,V up,V forward,double focal)
-    {
-        var d=origin-new V(0,0,30)-eye;
-        double depth=d.Dot(forward);
-        const double radius=124;
-        double x=800/focal,y=450/focal;
-        return depth+radius>=4&&depth-radius<=8192&&Math.Abs(d.Dot(right))<=depth*x+radius*Math.Sqrt(1+x*x)
-            &&Math.Abs(d.Dot(up))<=depth*y+radius*Math.Sqrt(1+y*y);
-    }
-
-    private static bool ActorVisible(V actorEye,V eye,V right,V up,V forward,double focal)
-    {
-        var bounds=ActorSlides.Bounds;var foot=actorEye-new V(0,0,64);
-        Span<V> corners=stackalloc V[4];
-        for(int i=0;i<4;i++)
-        {
-            var d=foot+right*(i%2==0?bounds.Left:bounds.Right)+new V(0,0,i<2?bounds.Bottom:bounds.Top)-eye;
-            corners[i]=new(d.Dot(right),d.Dot(up),d.Dot(forward));
-        }
-        for(int plane=0;plane<6;plane++)
-        {
-            bool anyInside=false;
-            for(int i=0;i<4;i++)if(FrustumDistance(corners[i],plane,focal)>=0){anyInside=true;break;}
-            if(!anyInside)return false;
-        }
-        return true;
-    }
-
     public V Position(double distance)
     {
         distance=Compat.Clamp(distance,0,RouteLength);
@@ -523,7 +493,7 @@ public sealed partial class Scene
             foreach(var drop in combat.Drops)
             {
                 var d=drop.Position-eye;
-                if(d.Dot(d)>720*720||d.Dot(forward)<-39||!FallenVisible(drop.Position,eye,right,up,forward,focal))continue;
+                if(d.Dot(d)>720*720||d.Dot(forward)<-39||lens.Outside(drop.Position-new V(0,0,30),124))continue;
                 foreach(var p in WorldArt.Loot(drop,eye))Insert(root,p,actors);
             }
             if(combat.ShoulderView&&!combat.Dead&&!combat.Drive.Active)
@@ -540,17 +510,20 @@ public sealed partial class Scene
             foreach(var a in combat.Actors)if(a.Fall>0&&(a.Eye-eye).Length<440)downed++;
             foreach(var actor in combat.Actors)
             {
+                // Allow for extended weapons and separated parts during a fall.
+                var center=actor.Eye-new V(0,0,30);
+                if(ActorCullingEnabled&&lens.Outside(center,124))continue;
                 if(actor.Fall>0)
                 {
-                    if(ActorCullingEnabled&&!FallenVisible(actor.Eye,eye,right,up,forward,focal))continue;
                     foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6))
                         Insert(root,patch,actors);
                     continue;
                 }
-                if(ActorCullingEnabled&&!ActorVisible(actor.Eye,eye,right,up,forward,focal))continue;
                 int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
-                var mesh=(actor.Eye-eye).Length<(combat.Scoped?1050:actor.Working||actor.Suit==3?810:680);
-                var body=mesh?WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled):ActorSlides.Draw(actor,eye,right,outline,renderScratch,combat.Bomb.Enabled);
+                // Keep the same 3D loadout at any range. Resolve fine trim when
+                // one world unit covers at least one pixel on the 1600x900 plane.
+                bool detail=(center-eye).Dot(forward)<=focal;
+                var body=WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,detail,renderScratch);
                 foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
             }

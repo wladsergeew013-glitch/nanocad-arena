@@ -359,6 +359,7 @@ var snapshot = lobby with
     }
 };
 var play = scene.Render(0,cameraPreview,snapshot);
+ArtChecks.DistantActors(scene,snapshot);
 var start = scene.Render(0,origin,lobby with{Paused=true});
 var nearSector=new CameraPose(Sector.Location(1)+new V(12,104,0),Math.PI,0);
 var nearHud=scene.Render(0,nearSector,snapshot with{PlayerEye=nearSector.Eye});

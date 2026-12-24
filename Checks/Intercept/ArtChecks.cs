@@ -1,6 +1,29 @@
 using CadDustLab;
 internal static class ArtChecks
 {
+    internal static void DistantActors(Scene scene,CombatSnapshot state,Action<string,Frame>? save=null)
+    {
+        // Clear sight line above the port, beyond the old 1050-unit scope cutoff.
+        var camera=new CameraPose(new V(850,-500,310),0,-.025);
+        var soldier=new ActorView(1,new V(795,700,310),false,.36,0,false){Heading=Math.PI+.55,Speed=110};
+        var machine=soldier with{Id=2,Eye=new V(905,700,310),IsCt=true};
+        foreach(bool scoped in new[]{false,true})
+        {
+            var view=state with{PlayerEye=camera.Eye,PlayerYaw=0,Scoped=scoped,Fov=scoped?20:90,
+                Weapon=Combat.Catalog.First(w=>w.Id=="orion"),Menu=-1,Freeze=0};
+            var basic=scene.Render(view.Time,camera,view with{Actors=new[]{soldier,machine}});
+            var equipped=scene.Render(view.Time,camera,view with{Actors=new[]{soldier with{Suit=2},machine with{Suit=3}}});
+            foreach(int id in new[]{-2001,-2002})
+            {
+                int normal=basic.Polygons.Count(p=>p.FaceId==id);
+                int armored=equipped.Polygons.Count(p=>p.FaceId==id);
+                if(normal==0||armored<=normal)
+                    throw new InvalidDataException($"Missing distant armor for {id}, scoped={scoped}: {normal}/{armored}");
+            }
+            save?.Invoke(scoped?"distant-scope":"distant",equipped);
+        }
+    }
+
     internal static void Run(Scene scene,Action<string,Frame> save)
     {
         var p=new Player(scene);
@@ -8,6 +31,7 @@ internal static class ArtChecks
         g.RestartRound(p);
         for(int i=0;i<330;i++)g.Advance(p,default,.025);
         var state=g.Snapshot() with {Notice="",Actors=Array.Empty<ActorView>()};
+        DistantActors(scene,state,save);
         var profiles=new HashSet<string>();
         foreach(string name in Combat.Catalog.Select(t=>t.Id))
         {

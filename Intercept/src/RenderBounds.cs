@@ -53,12 +53,12 @@ public sealed partial class Scene
             this.eye=eye;this.right=right;this.up=up;this.forward=forward;
             x=800/focal;y=450/focal;rx=Math.Sqrt(1+x*x);ry=Math.Sqrt(1+y*y);
         }
-        public bool Outside(in Bounds b)
+        public bool Outside(in Bounds b)=>b.Radius==0||Outside(b.Center,b.Radius);
+        public bool Outside(V center,double radius)
         {
-            if(b.Radius==0)return true;
-            var d=b.Center-eye;double z=d.Dot(forward);
-            return z+b.Radius<4||z-b.Radius>8192||Math.Abs(d.Dot(right))>z*x+b.Radius*rx||
-                Math.Abs(d.Dot(up))>z*y+b.Radius*ry;
+            var d=center-eye;double z=d.Dot(forward);
+            return z+radius<4||z-radius>8192||Math.Abs(d.Dot(right))>z*x+radius*rx||
+                Math.Abs(d.Dot(up))>z*y+radius*ry;
         }
     }
 
