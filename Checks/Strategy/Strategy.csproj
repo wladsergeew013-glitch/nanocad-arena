@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <DefineConstants>$(DefineConstants);STANDALONE</DefineConstants>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+  </PropertyGroup>
+  <Import Project="../../Intercept/Gameplay.props" />
+  <ItemGroup>
+    <Using Include="System.Drawing" />
+    <Compile Remove="../../Intercept/src/GameShot.cs;../../Intercept/src/RoomPicker.cs" />
+    <Compile Include="../../InterceptDemo/StrategyTest.cs" />
+  </ItemGroup>
+</Project>

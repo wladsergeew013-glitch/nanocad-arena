@@ -66,12 +66,24 @@ public sealed partial class Combat
         private readonly bool east;
         private int steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
             attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts;
+        private int ownedFlanks,safeFlanks,safeTicks,footTicks,lowHpTicks,plantTicks;
         private int previousKills,previousDeaths,previousPrism;
         public FrontSurvey(bool east)=>this.east=east;
         public void Step(Combat sim)
         {
             steps++;
             int side=east?-1:1;
+            int owned=0,safe=0,footNow=0,lowNow=0;
+            foreach(var s in sim.sectors)
+            {
+                if(!Sector.IncomePoint(s.Id))continue;
+                if(s.Owner==side)owned++;
+                if(sim.SafeSector(s.Id,east))safe++;
+            }
+            ownedFlanks+=owned;safeFlanks+=safe;
+            if(safe!=0)safeTicks++;
+            // Collective only: a live assembly plant outside enemy reach. No landing check.
+            if(east&&sim.factory is {} plant&&!sim.Threat(plant,true,190))plantTicks++;
             var gate=sim.sectors[Strongholds.Gate(east)];
             var other=sim.sectors[Strongholds.Gate(!east)];
             held+=Held(sim.sectors,side);
@@ -85,7 +97,8 @@ public sealed partial class Combat
                 roster++;nowKills+=b.Kills;nowDeaths+=b.Deaths;
                 if(sim.SpecialtyOf(b)==Specialty.Prism){nowPrism+=b.Kills;if(b.Alive)scouts++;}
                 if(!b.Alive){if(!b.Pilot)dead++;if(b.Role==1){if(b.Pilot)guardCrew++;else guardDown++;}continue;}
-                foot++;
+                foot++;footNow++;
+                if(b.Health<=65)lowNow++;
                 if(other.Contains(b.Eye))enemyZone++;
                 if(other.Contains(b.Goal)||b.Covering==other.Id)attacking++;
                 if(!unsafeGate)continue;
@@ -95,17 +108,21 @@ public sealed partial class Combat
                 near++;if(b.Role==1)guardNear++;
             }
             if(unsafeGate&&near==0)exposed++;
+            footTicks+=footNow;lowHpTicks+=lowNow;
             kills+=nowKills-previousKills;losses+=nowDeaths-previousDeaths;prism+=nowPrism-previousPrism;
             previousKills=nowKills;previousDeaths=nowDeaths;previousPrism=nowPrism;
         }
-        public void Write(StreamWriter output,string prefix,int phase)
+        public void Write(StreamWriter output,StreamWriter flanks,string prefix,int phase)
         {
             if(steps==0)return;
             output.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+string.Join("\t",new[]{
                 steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
                 attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts}));
+            flanks.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+string.Join("\t",new[]{
+                steps,ownedFlanks,safeFlanks,safeTicks,footTicks,lowHpTicks,plantTicks}));
             steps=open=contested=exposed=guardDown=guardCrew=guardNear=reinforcing=inZone=
                 attacking=enemyZone=held=roster=foot=dead=kills=losses=prism=scouts=0;
+            ownedFlanks=safeFlanks=safeTicks=footTicks=lowHpTicks=plantTicks=0;
         }
     }
 
@@ -118,6 +135,8 @@ public sealed partial class Combat
         power.WriteLine("map\tstart\tfaction\tseed\tside\tperiod\tseconds\tproduced\tbattery\tspent\tvehicles\tmodules\trefund\tbalance\tbuilt\tlost\tlive_avg\tfoot_avg\tflag_avg\tpilot_avg\tinfantry_at_flags\tgrid_avg\tpower_starved_s\tproduction_gap_s\tgaps\tquick_refits\tautopilot_at_s\tfirst_heavy_s");
         using var front=new StreamWriter(Path.Combine(folder,"front.tsv"),false){AutoFlush=true};
         front.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\topen\tunsafe\tno_response\tguard_down\tguard_crew\tguard_near\tresponding\tinside\tattacking\tat_enemy\theld\troster\tfoot\tdead\tkills\tlosses\tprism_kills\tscouts");
+        using var flanks=new StreamWriter(Path.Combine(folder,"flanks.tsv"),false){AutoFlush=true};
+        flanks.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\towned_flanks\tsafe_flanks\tsafe_ticks\tfoot_ticks\tlow_hp_ticks\tplant_ticks");
         using var traffic=new StreamWriter(Path.Combine(folder,"fleets.tsv"),false){AutoFlush=true};
         traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s\tautopilot_s");
         report.WriteLine("map\tstart\tfaction\ttime_s\tfinal\tflags\tkills\tdeaths\trepeats\tmove_pct\tsite_pct\thouse_pct\twatch_pct\twest_hp\teast_hp\twall_ms");
@@ -158,7 +177,7 @@ public sealed partial class Combat
                 void FlushFront()
                 {
                     foreach(var army in sentries)
-                        army.Write(front,$"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}",phase);
+                        army.Write(front,flanks,$"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}",phase);
                 }
                 bool sampled=false;
                 for(int i=0;i<22500&&!sim.MatchComplete;i++)
