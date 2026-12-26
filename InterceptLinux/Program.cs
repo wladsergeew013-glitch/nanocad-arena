@@ -170,7 +170,7 @@ internal sealed class Program : IDisposable
                     input.Clear();
                     break;
                 case MenuChoice.Start: Start(menu.Draft);break;
-                default: return menu.Draw(true);
+                default: return menu.CurrentFrame();
             }
             keys=default;
         }
@@ -231,6 +231,16 @@ internal sealed class Program : IDisposable
         }
     }
 
+    private static void VerifyPortraits(Frame frame,bool expected)
+    {
+        foreach(int left in new[]{65,504})
+        {
+            var colors=frame.Polygons.Where(p=>p.Points[0].X>=left-800&&p.Points[0].X<left+105-800
+                &&p.Points[0].Y is >= -328 and <= -223).Select(p=>p.Color).Distinct().Count();
+            if((colors>1000)!=expected)throw new InvalidOperationException("Faction portrait at "+left);
+        }
+    }
+
     private void Verify(string folder)
     {
         void Capture(string name)
@@ -244,6 +254,13 @@ internal sealed class Program : IDisposable
             Handle(new Event{Type=KeyUp,ScanCode=scan});
         }
         Capture("menu");
+        var first=menu!.CurrentFrame();
+        if(!ReferenceEquals(first,menu.CurrentFrame()))throw new InvalidOperationException("Static lobby changed");
+        VerifyPortraits(first,true);
+        Press(32); // 3. Foundry has team insignia instead.
+        VerifyPortraits(Step(.025),false);
+        Press(30);
+        VerifyPortraits(Step(.025),true);
         Press(66);
         if(!updates.Open)throw new InvalidOperationException("F9 did not open the panel");
         var sample=new Updates.Release(Updates.Current+1,"","","","","");

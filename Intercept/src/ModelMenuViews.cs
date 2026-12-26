@@ -1,3 +1,5 @@
+using System.IO;
+
 namespace CadDustLab;
 
 // Small, self-contained illustrations for a transient drawable. No raster
@@ -120,46 +122,54 @@ internal sealed partial class ModelMenu
         for(int i=0;i<35;i++)g.Box(202+i*31%222,66+i*29%69,i%3+1,4,0xFFE08B);
     }
 
-    private static void Badge(Plate g,bool east,bool demolition)
+    // Bake the original two Windows portraits into short strips once, so the
+    // CAD shell and SDL can use the same art without a PNG decoder or file paths.
+    private static readonly Lazy<ScreenPolygon[][]> Portraits=new(ReadPortraits);
+    private static ScreenPolygon[][] ReadPortraits()
+    {
+        using var stream=typeof(ModelMenu).Assembly.GetManifestResourceStream("Intercept.advisors.mesh")
+            ?? throw new InvalidDataException("Missing advisor portraits");
+        using var data=new BinaryReader(stream);
+        stream.Position=32; // SHA-256 of advisors.png, checked by --verify.
+        int size=data.ReadByte();
+        if(size==0)throw new InvalidDataException("Empty advisor portraits");
+        var pair=new ScreenPolygon[2][];
+        for(int i=0;i<2;i++)
+        {
+            var card=Cards[3+i];
+            var g=new Plate {Left=card.X+5,Top=card.Y+4};
+            double step=(card.Height-7.0)/size;
+            for(int y=0;y<size;y++)
+            for(int x=0;x<size;)
+            {
+                int run=data.ReadByte();
+                if(run==0||x+run>size)throw new InvalidDataException("Invalid portrait run");
+                int ink=data.ReadByte()<<16|data.ReadByte()<<8|data.ReadByte();
+                g.Box(step*x,step*y,step*run,step,ink);
+                x+=run;
+            }
+            pair[i]=g.Frame.Polygons.ToArray();
+        }
+        if(stream.Position!=stream.Length)throw new InvalidDataException("Unexpected portrait data");
+        return pair;
+    }
+
+    private static void Badge(Plate g,bool east)
     {
         int c=east?Sea:Heat;
         g.Poly(east?0x1D5759:0x71403C,0,0,125,0,97,112,0,112);
         g.Poly(0x0C1A28,0,112,0,93,40,76,85,78,117,105,117,112);
-        if(demolition)
-        {
-            if(east)
-            {
-                g.Poly(c,60,15,95,28,91,65,80,81,60,96,40,81,29,65,25,28);
-                g.Poly(0x0C1A28,60,23,87,33,84,62,74,77,60,87,46,77,36,62,33,33);
-                g.Poly(c,43,42,57,37,57,75,45,63);
-                g.Poly(0xF5FAFC,63,37,77,42,75,63,63,75);
-            }
-            else
-            {
-                g.Poly(0xF5FAFC,60,16,98,73,60,53);g.Poly(0xF5FAFC,60,16,60,53,22,73);
-                g.Poly(c,60,61,89,77,80,89,60,77);g.Poly(c,60,61,60,77,40,89,31,77);
-            }
-            return;
-        }
         if(east)
         {
-            g.Poly(0x648C9A,12,16,49,38,62,5,76,32,109,14,90,79,61,99,29,78);
-            g.Poly(0xDEEEF1,18,25,53,43,62,14,71,46,108,25,87,55,62,52,38,55);
-            g.Poly(0x122836,18,33,41,51,82,51,104,32,82,65,61,95,40,63);
-            g.Poly(c,32,49,62,59,93,48,76,64,62,69,48,64);
-            g.Poly(0x97AEC1,58,72,65,72,63,93);
-            g.Line(25,57,38,83,3,c);g.Line(95,58,84,83,3,c);
+            g.Poly(c,60,15,95,28,91,65,80,81,60,96,40,81,29,65,25,28);
+            g.Poly(0x0C1A28,60,23,87,33,84,62,74,77,60,87,46,77,36,62,33,33);
+            g.Poly(c,43,42,57,37,57,75,45,63);
+            g.Poly(0xF5FAFC,63,37,77,42,75,63,63,75);
         }
         else
         {
-            g.Poly(0x839BA6,24,42,36,18,58,11,84,20,96,44,91,74,72,94,42,89,25,72);
-            g.Poly(0x345268,54,12,83,20,96,44,90,76,65,92,72,57);
-            g.Poly(0x152939,35,41,54,32,96,40,98,57,75,71,36,61);
-            g.Poly(c,46,43,69,38,94,44,88,57,71,62,47,55);
-            g.Poly(0xFFE28E,51,44,68,40,89,44,71,46,52,51);
-            g.Poly(0x223A4B,43,64,59,76,92,64,83,84,72,91,58,87);
-            g.Box(19,46,14,22,0x2F5167);g.Box(22,51,5,12,Heat);
-            g.Line(36,78,56,97,5,Heat);
+            g.Poly(0xF5FAFC,60,16,98,73,60,53);g.Poly(0xF5FAFC,60,16,60,53,22,73);
+            g.Poly(c,60,61,89,77,80,89,60,77);g.Poly(c,60,61,60,77,40,89,31,77);
         }
     }
 }

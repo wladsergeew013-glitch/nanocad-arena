@@ -11,6 +11,7 @@
              Exclude="$(GameRoot)src/CadAsyncCommands.cs;$(GameRoot)src/HostCompatibility.cs" />
     <Compile Include="$(EngineRoot)CameraSmoother.cs;$(EngineRoot)Compat.cs;$(EngineRoot)DroppedWeapons.cs;$(EngineRoot)GameSettings.cs;$(EngineRoot)GeometryScratch.cs;$(EngineRoot)ImpactDrawing.cs;$(EngineRoot)KeyActions.cs;$(EngineRoot)Navigation.cs;$(EngineRoot)Player.cs;$(EngineRoot)PlayerDeathScene.cs;$(EngineRoot)TeamColors.cs;$(EngineRoot)WallLettering.cs;$(EngineRoot)WeaponHandling.cs;$(EngineRoot)WeaponRules.cs" />
     <EmbeddedResource Include="$(GameRoot)assets/fall-profiles.json" LogicalName="Intercept.falls.json" />
+    <EmbeddedResource Include="$(GameRoot)assets/advisors.mesh" LogicalName="Intercept.advisors.mesh" />
     <EmbeddedResource Include="$(GameRoot)assets/gallery.mesh" LogicalName="Intercept.gallery.mesh" />
     <EmbeddedResource Include="$(GameRoot)assets/prism.mesh" LogicalName="Intercept.prism.mesh" />
     <EmbeddedResource Include="$(GameRoot)assets/glacier-scene.json" LogicalName="Intercept.glacier.json" />

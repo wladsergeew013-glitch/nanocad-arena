@@ -14,7 +14,16 @@ public sealed partial class Combat
         var g=new Combat(scene,true){PlayerTeam=Team.CT};
         g.BalanceBots();g.RestartRound(p);
         var lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
-        save("model-menu",lobby.Draw(true));
+        using(var source=typeof(Combat).Assembly.GetManifestResourceStream("Art.advisors")!)
+        using(var strips=typeof(Combat).Assembly.GetManifestResourceStream("Intercept.advisors.mesh")!)
+        {
+            Span<byte> expected=stackalloc byte[32];
+            strips.ReadExactly(expected);
+            Test(expected.SequenceEqual(System.Security.Cryptography.SHA256.HashData(source)),
+                "Rebuild advisor portraits with tools/bake-portraits.ps1");
+        }
+        var conquest=lobby.Draw(true);
+        save("model-menu",conquest);
         Test(lobby.Read(new(Dx:125,Dy:-394,Fire:true))==MenuChoice.Network&&!lobby.Draft.Map.Demolition,"room button");
         save("model-network",lobby.Draw(true));
         lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
@@ -22,7 +31,9 @@ public sealed partial class Combat
         lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
         Test(lobby.Read(new(Actions:new int[]{'3','4','6','7'}))==MenuChoice.Edit&&lobby.Draft.Map.Demolition&&
             lobby.Draft.RoundLimit==9&&!lobby.Draft.SwitchSides&&lobby.Draft.TeamSettings.Side==Team.T,"model setup");
-        save("model-bomb",lobby.Draw(true));
+        var bomb=lobby.Draw(true);
+        Test(conquest.Polygons.Count>bomb.Polygons.Count+1000,"Conquest portraits / demolition badges");
+        save("model-bomb",bomb);
         Test(lobby.Read(new(Actions:new int[]{27}))==MenuChoice.Cancel&&g.PlayerTeam==Team.CT,"lobby cancel");
         lobby=new ModelMenu(MatchPlan.From(scene,g,true),g.MaxBots,false);
         Test(lobby.Read(new(Dx:-541,Dy:-98,Fire:true))==MenuChoice.Edit&&lobby.Draft.Map.Snow,"snow map click");

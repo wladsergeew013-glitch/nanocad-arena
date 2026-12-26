@@ -124,7 +124,8 @@ internal sealed partial class ModelMenu
             int tint=east?Sea:Heat;
             g.Box(r.X,r.Y,r.Width,r.Height,over==i+3?0x21394A:0x132537);
             g.Left=r.X;g.Top=r.Y;
-            Badge(g,east,Draft.Map.Demolition);
+            if(Draft.Map.Demolition)Badge(g,east);
+            else g.Frame.Polygons.AddRange(Portraits.Value[i]);
             string side=Draft.Map.Demolition?(east?L("Защита","Defense"):L("Атака","Attack")):
                 (east?L("Коллектив","Collective"):L("Доминион","Dominion"));
             g.Text(141,53,(4+i)+"  "+side,30);

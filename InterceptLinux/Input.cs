@@ -4,6 +4,15 @@ namespace CadDustLab;
 
 internal sealed partial class ModelMenu
 {
+    // SDL presents at 30 Hz even in a static lobby. Keep the strips and labels
+    // of the last frame until a menu change or the next gallery pose.
+    private Frame? cached;
+    internal Frame CurrentFrame()
+    {
+        if(cached==null||Dirty)cached=Draw(true);
+        return cached;
+    }
+
     internal void Hover(int px,int py)
     {
         x=px/Display.Scale;
