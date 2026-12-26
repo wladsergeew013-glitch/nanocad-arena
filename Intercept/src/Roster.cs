@@ -15,10 +15,11 @@ public sealed partial class Combat
     private int Recruit(bool local,int topic)
     {
         // Keep solo practice and the explicit ceiling intact. Never rebalance a live match.
-        if(!Progression||BotCount<3||Bots.Count>=BotCount+4)return 0;
+        if(!Progression||BotCount<3||Bots.Count>=Math.Min(BotCount+4,BattleSize.Max))return 0;
         bool east=local?Side<0:Side>0;
-        var spawns=east?scene.CounterSpawns:scene.TerroristSpawns;
+        var spawns=OpeningPositions(east);
         int n=Bots.Count(x=>x.IsCt==east);
+        if(n+(local?1:0)>=BattleSize.TeamLimit)return 0;
         // The extra slots are reinforcement exits, not part of the opening formation.
         int slot=local&&n>=4?n+1:n;
         V spawn=scene.GroundNear(spawns[slot%spawns.Length]);

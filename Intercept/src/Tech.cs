@@ -10,7 +10,8 @@ internal static class Tech
     {
         int small=(bots+1)/2,big=bots+1-small;
         var start=small==big?small.ToString():small+"/"+big;
-        return rounds||bots<3?small+" × "+big:start+" → "+(small==big?(small+2).ToString():(small+2)+"/"+(big+2));
+        int gain=BattleSize.Extra(bots);
+        return rounds||bots<3||gain==0?small+" × "+big:start+" → "+(small==big?(small+gain).ToString():(small+gain)+"/"+(big+gain));
     }
     internal static string Topic(int index,bool east,UiLanguage lang)
     {

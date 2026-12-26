@@ -123,7 +123,7 @@ public sealed partial class Combat
         {
             // The player now occupies this bot slot. The vacated slot rejoins the next wave.
             StopWork(ally,"управление перешло игроку");
-            ally.DeadAt=Time;ally.DroppedPackage=0;
+            ally.DeadAt=Time;ally.WaveDelay=Wave(Side);ally.Loss=LossKind.Transferred;ally.DroppedPackage=0;
         }
         awaitDeployment=landingPlayer=deployRequested=false;
         if(Demolition&&ally.Id==carrier)carrier=0;

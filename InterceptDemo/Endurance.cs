@@ -115,7 +115,7 @@ internal static class Endurance
                         expected.Add(phase,hash);
                     }
                     else if(expected[phase]!=hash)throw new InvalidOperationException("Replay changed the rendered frame at "+key);
-                    report.WriteLine(FormattableString.Invariant($"{key}\t{start:F1}\t{Count}\t{1000/elapsed.Average():F2}\t{p95:F3}\t{late:F2}\t{samples.Average(v=>Ms(v.tick)):F3}\t{samples.Average(v=>Ms(v.project)):F3}\t{samples.Average(v=>Ms(v.paint)):F3}\t{samples.Average(v=>v.bytes)/1024:F1}\t{gc0}\t{gc2}\t{live:F1}\t{working:F1}\t{sim.Bots.Count}\t{pool.Count(v=>v.Unit>0)}\t{s.Trails.Length}\t{pool.Count(v=>v.Wreck.HasValue)}\t{s.Debris.Length}\t{s.Effects.Length}\t{s.Drops.Length}\t{samples.Average(v=>v.faces):F0}\t{hash}"));
+                    report.WriteLine(FormattableString.Invariant($"{key}\t{start:F1}\t{Count}\t{1000/elapsed.Average():F2}\t{p95:F3}\t{late:F2}\t{samples.Average(v=>Ms(v.tick)):F3}\t{samples.Average(v=>Ms(v.project)):F3}\t{samples.Average(v=>Ms(v.paint)):F3}\t{samples.Average(v=>v.bytes)/1024:F1}\t{gc0}\t{gc2}\t{live:F1}\t{working:F1}\t{sim.Bots.Count}\t{pool.Count(v=>v.Unit>0)}\t{s.Trails.Length}\t{s.Wrecks.Length}\t{s.Debris.Length}\t{s.Effects.Length}\t{s.Drops.Length}\t{samples.Average(v=>v.faces):F0}\t{hash}"));
                     for(int i=0;i<Count;i++)
                     {
                         var v=samples[i];
@@ -131,7 +131,7 @@ internal static class Endurance
                     sim.RestartRound(player,true);
                     var clean=sim.ViewState();
                     if(clean.Trails.Length+clean.Debris.Length+clean.Effects.Length+clean.Drops.Length!=0||
-                        clean.OtherVehicles.Length!=0||new[]{clean.Economy.Home,clean.Economy.Rival}.Any(v=>
+                        clean.Wrecks.Length!=0||clean.OtherVehicles.Length!=0||new[]{clean.Economy.Home,clean.Economy.Rival}.Any(v=>
                             v.Unit!=1||v.Position!=Strongholds.Bay(v.East)||v.Wreck.HasValue))
                         throw new InvalidOperationException("Old objects survived restart");
                     tick=0;

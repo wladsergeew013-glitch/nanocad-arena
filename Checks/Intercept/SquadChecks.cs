@@ -24,7 +24,13 @@ internal static class SquadChecks
                 if(east)g.ChangeTeam(Team.CT,p);
                 foreach(var field in new[]{"planAt","aiAt"})typeof(Combat).GetField(field,Flags)!.SetValue(g,5000d);
                 typeof(Combat).GetProperty("Time",Flags)!.SetValue(g,75.2d);
-                foreach(bool own in new[]{true,false})HQ(own).GetType().GetProperty("Science",Flags)!.SetValue(HQ(own),100d);
+                foreach(bool own in new[]{true,false})
+                {
+                    var basis=HQ(own);
+                    basis.GetType().GetProperty("Science",Flags)!.SetValue(basis,100d);
+                    var campus=basis.GetType().GetField("HQ",Flags)!.GetValue(basis)!;
+                    campus.GetType().GetField("Lab",Flags)!.SetValue(campus,3);
+                }
             }
             void Check(bool valid,string rule)
             {

@@ -16,11 +16,12 @@ public sealed partial class Combat
     public bool SensitivityError {get;private set;}
     public bool LanguageFromSettings {get;private set;}
 #if INTERCEPT
-    private const int BotLimit=15;
+    public int MaxBots=>Progression&&link==null?BattleSize.Max:
+        Math.Min(BattleSize.Network,Math.Min(scene.CounterSpawns.Length,scene.TerroristSpawns.Length)*2-1);
 #else
     private const int BotLimit=9;
-#endif
     public int MaxBots=>Math.Min(BotLimit,Math.Min(scene.CounterSpawns.Length,scene.TerroristSpawns.Length)*2-1);
+#endif
     internal CombatPreferences Preferences=>new(BotCount,Difficulty,InterfaceSize,MouseSensitivity,PlayerTeam,Language,TeamColorOutlines);
     private int? requestedBotCount;
     public static double InterfaceScale(int size)=>Compat.Clamp(size,1,MaximumInterfaceSize) switch{1=>.55,2=>.7,3=>.85,_=>1};
@@ -64,8 +65,12 @@ public sealed partial class Combat
         else if(Menu==InterfaceMenu&&key>=0x31&&key<=0x30+MaximumInterfaceSize)InterfaceSize=key-0x30;
         else if(Menu==BotCountMenu)
         {
+#if INTERCEPT
+            if(key is 0x31 or 0x32)PendingBotCount=BattleSize.Change(PendingBotCount,key==0x31?-1:1,Demolition,MaxBots,false);
+#else
             if(key==0x31)PendingBotCount=Math.Max(1,PendingBotCount-1);
             if(key==0x32)PendingBotCount=Math.Min(MaxBots,PendingBotCount+1);
+#endif
             if(key==0x33)requestedBotCount=PendingBotCount;
         }
         return true;
@@ -88,7 +93,11 @@ public sealed partial class Combat
         foreach(var bot in Bots)
         {
             bot.IsCt=bot.Id<=ctBots;bot.Enemy=bot.IsCt!=(PlayerTeam==Team.CT);
+#if INTERCEPT
+            var spawns=OpeningPositions(bot.IsCt);
+#else
             var spawns=bot.IsCt?scene.CounterSpawns:scene.TerroristSpawns;
+#endif
             int index=bot.IsCt?ctIndex++:tIndex++;
             // Reserve the actual player's spawn (slot 4) on their side.
             if(!bot.Enemy&&index>=Math.Min(4,spawns.Length-1))index++;

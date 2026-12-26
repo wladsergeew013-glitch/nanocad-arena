@@ -3,7 +3,7 @@ namespace CadDustLab;
 public readonly record struct CampusView(int Lab,int Works,Purchase? Construction,double Progress);
 public readonly record struct Strength(int Men,int MenMax,int Ground,int GroundMax,int Air,int AirMax)
 {
-    public bool East {get;init;}
+    public bool East {get;init;}=default;
     internal bool Fits(int model)=>model is >=1 and <=4&&(model==3?
         Air+Combat.Seats(model,East)<=AirMax:Ground+Combat.Seats(model,East)<=GroundMax);
 }

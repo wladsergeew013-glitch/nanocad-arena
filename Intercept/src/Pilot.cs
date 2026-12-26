@@ -121,8 +121,9 @@ public sealed partial class Combat
     private Plating BotArmor(Bot b)
     {
         if(Scout(b))return Plating.Light;
-        if(Progression&&Kits.TryGetValue(b.WeaponId,out var w)&&w.Category==5)return Plating.Heavy;
+        if(Progression&&b!=seat&&Deployed(b)==Troop.Heavy)return Plating.Heavy;
+        if(Progression&&b==seat&&Kits.TryGetValue(b.WeaponId,out var w)&&w.Category==5)return Plating.Heavy;
         var gear=Math.Max(BaseFor(b.IsCt).Gear,b.Rank);
-        return gear>=3&&b.Role==0?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;
+        return gear>=3&&b.Role==0&&(!Progression||b==seat)?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;
     }
 }

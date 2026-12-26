@@ -23,16 +23,42 @@ internal static class VehicleTrips
             void Step(GameInput input){bot.Eye=bot.Home;g.Advance(p,input,.025);}
             var bay=Strongholds.Bay(east);
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('M','T','4','5','7','0','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
+            Keys('M','T','4','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
             Check(g.Snapshot().Economy.Home.Generator==1,"generator");
             while(g.Time<12)Step(default);
             Check(g.Snapshot().CanExchange&&g.Snapshot().Economy.Home.Position==bay,"parked for exchange");
             p.Place(scene,bay+new V(0,east?330:-330,0));
-            while(g.Time<(tier==2?35:73))
+            void UpTo(double second)
             {
-                bot.Eye=bot.Home;
-                g.Advance(p,default,.06);
+                while(g.Time<second)
+                {
+                    bot.Eye=bot.Home;
+                    g.Advance(p,default,.06);
+                }
             }
+            void Build(int key,int level)
+            {
+                Keys('C','J',key,'C');
+                var before=g.Snapshot().Economy.Home.Campus;
+                Check(before.Construction!=null,"start campus "+(char)key+" tier "+level);
+                UpTo(g.Time+4.1+2*level);
+                var after=g.Snapshot().Economy.Home.Campus;
+                Check(after.Construction==null&&(key=='1'?after.Lab:after.Works)==level,"complete campus "+(char)key+" tier "+level);
+            }
+            Build('1',1);
+            Keys('C','5','7','0','C');
+            Build('2',1);
+            Build('1',2);
+            if(tier==3)
+            {
+                Build('2',2);
+                UpTo(48);
+                Build('1',3);
+            }
+            UpTo(tier==2?51:95);
+            var bank=g.Snapshot().Economy.Home;
+            Check(g.TeamCredits>=Combat.Prices[6+tier]&&bank.Power>=Combat.Energy[6+tier],
+                $"vehicle budget {g.TeamCredits} INF {bank.Power} E");
             Check(!g.Dead,"pilot survived research");
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
             Keys('C','5','8');if(tier==3)Keys('9');

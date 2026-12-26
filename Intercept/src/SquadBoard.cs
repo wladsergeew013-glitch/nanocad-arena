@@ -26,7 +26,9 @@ internal static class SquadBoard
         DrawTeam(false,-768);DrawTeam(true,12);
         var strength=g.Strength(ours);
         T(-746,-399,L("TAB    Закрыть","TAB    Close"),18,Muted);
-        T(-472,-399,L("В составе учтены игроки и боты","Team size includes players and bots"),18);
+        int pages=(Math.Max(g.Strength(false).Count,g.Strength(true).Count)+9)/10;
+        if(pages>1)T(-472,-399,L("Колесо или Z / Q   ","Wheel or Z / Q   ")+(g.ScorePage+1)+" / "+pages,18,Gold);
+        else T(-472,-399,L("В составе учтены игроки и боты","Team size includes players and bots"),18);
         T(60,-399,Next(g,strength),18,strength.Next<0?Muted:Gold);
         return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=new()};
 
@@ -60,8 +62,8 @@ internal static class SquadBoard
             T(x+249,171,L("МОДЕЛЬ","MODEL"),15,Muted);T(x+423,171,L("СТАТУС","STATUS"),15,Muted);
             T(x+595,171,"XP",15,Gold);T(x+672,171,L("У / С","K / D"),15,Muted);
             int i=0;
-            double stride=Math.Min(49,488d/Math.Max(1,team.Count));
-            foreach(var row in g.Scores.Where(r=>r.IsCt==east).OrderByDescending(r=>r.Kills).ThenBy(r=>r.Id))
+            double stride=Math.Min(49,488d/Math.Clamp(team.Count,1,10));
+            foreach(var row in g.Scores.Where(r=>r.IsCt==east).OrderByDescending(r=>r.Kills).ThenBy(r=>r.Id).Skip(g.ScorePage*10).Take(10))
             {
                 double y=153-(++i)*stride,baseY=y+stride*.5-7;
                 bool me=row.Id==g.Viewer;
@@ -96,6 +98,7 @@ internal static class SquadBoard
     internal static string Next(CombatSnapshot g,TeamStrength team)
     {
         var lang=g.Language;
+        if(g.OpenPositions>0)return lang.Pick("Ждут пополнения   ","Awaiting replacements   ")+g.OpenPositions+lang.Pick("   /   M → J","   /   M → J");
         if(team.Next<0)return g.BotCount<3?lang.Pick("Тренировка без пополнений","Practice without reinforcements"):
             lang.Pick("Отряд полностью укомплектован","Squad at full strength");
         return lang.Pick("Пополнение   +1   /   ","Reinforcement   +1   /   ")+

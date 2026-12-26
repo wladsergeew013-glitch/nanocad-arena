@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 public sealed partial class Combat
 {
-    private sealed record DragTask(int Mask,int From,int[] Sequence);
+    private sealed record DragTask(Formation Mask,int From,int[] Sequence);
     private DragTask? dragTask;
     private int nextBatch;
 
@@ -17,9 +17,9 @@ public sealed partial class Combat
             Show($"Группа {n} очищена",$"Group {n} cleared");
             return;
         }
-        int live=0;
+        Formation live=0;
         foreach(var b in Squad())live|=Bit(b);
-        int mask=(save?selectedMask:home.Groups[slot])&live;
+        Formation mask=(save?selectedMask:home.Groups[slot])&live;
         if(mask==0)
         {
             Show(save?"Сначала выделите бойцов":"В группе нет доступных бойцов",
@@ -67,7 +67,7 @@ public sealed partial class Combat
         // Orders may complete while dragging. Never edit whatever just moved
         // under the cursor or apply a partial reorder to a mixed selection.
         var members=Squad().Where(Picked).ToArray();
-        int mask=0;
+        Formation mask=0;
         foreach(var b in members)mask|=Bit(b);
         if(mask==0||mask!=change.Mask||members.Any(b=>!b.Tasks.Select(t=>t.Batch).SequenceEqual(change.Sequence)))
         {

@@ -155,6 +155,7 @@ internal sealed partial class RoomPicker : Form
     private string Destination=>subfolder?Path.Combine(location,child):location;
     private void Host()
     {
+        if(bots>BattleSize.Network){Message("Большие составы доступны в одиночной игре. Для сети выберите до 8 на 8.",true);return;}
         if(bots<3){Message("Для матча нужны минимум 3 бота. Измените состав в меню.",true);return;}
         if(location.Length==0){Browse();return;}
         string folder=Destination;
@@ -312,8 +313,8 @@ internal sealed partial class RoomPicker : Form
             Button(472,239,292,subfolder?"✓   Новая подпапка":"+   Новая подпапка",()=>{subfolder=!subfolder;Message("");},marked:subfolder);
             PathBox(298,location.Length==0?"":Destination);
             TextAt(36,369,726,subfolder?"В указанной папке появится отдельный каталог для этой партии.":"Выбери пустую папку или включи «Новая подпапка».",16,Soft);
-            TextAt(36,397,726,bots<3?"Сначала увеличь число ботов в настройках матча до трёх или больше.":"После создания можно скопировать приглашение.",15,bots<3?Fire:Soft);
-            Button(492,483,272,"Создать матч",Host,true,location.Length>0&&bots>=3);
+            TextAt(36,397,726,bots>BattleSize.Network?"Для сети выберите до 8 на 8 в начальном составе.":bots<3?"Сначала увеличь число ботов в настройках матча до трёх или больше.":"После создания можно скопировать приглашение.",15,bots<3?Fire:Soft);
+            Button(492,483,272,"Создать матч",Host,true,location.Length>0&&bots is >=3 and <=BattleSize.Network);
         }
         else if(page==Page.Find)
         {

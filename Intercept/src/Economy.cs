@@ -59,7 +59,7 @@ public sealed partial class Combat
         public readonly PowerAccount GridAccount=new();
         public readonly List<Base> Vehicles=new(4);
         public readonly Equipment[] Equipment={new(),new(),new(),new(),new()};
-        public readonly int[] Groups=new int[3];
+        public readonly Formation[] Groups=new Formation[3];
         public int Generator,Gear,Mask,Tower,TowerTier,Blueprints=1,PodBlueprints=1;
         public readonly List<Ticket> Queue=new(4);
         public int Integrity=Strongholds.Integrity,MaxIntegrity=Strongholds.Integrity;
@@ -82,7 +82,7 @@ public sealed partial class Combat
             HQ.Vehicles.Add(this);
         }
         public List<Base> Vehicles=>HQ.Vehicles;
-        public int[] Groups=>HQ.Groups;
+        public Formation[] Groups=>HQ.Groups;
         public Treasury Funds=>HQ.Funds;
         public int Research=>Math.Max(1,Tech.Level(Mask,2));
         public int Generator {get=>HQ.Generator;set=>HQ.Generator=value;}

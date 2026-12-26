@@ -52,8 +52,11 @@ internal static partial class CommandScreen
             }
             if(g.BotCount>=3)
             {
-                if(Tech.Has(h.Mask,3))desc[3]=L("+4 XP за 5 с, боец в строю","+4 XP / 5s, slot filled");
-                if(Tech.Has(h.Mask,18))desc[18]=L("Боец зачислен в отряд","Squad slot filled");
+                int room=BattleSize.Extra(g.BotCount);
+                desc[3]=room==0?L("+4 XP за 5 с, +2 лимита","+4 XP / 5s, +2 capacity"):
+                    L("+4 XP за 5 с, +1 место","+4 XP / 5s, +1 slot");
+                desc[18]=room<=1?L("+2 лимита пехоты","+2 infantry capacity"):
+                    L("+1 место, +2 лимита","+1 slot, +2 capacity");
             }
             string[] branches={L("ЗАЩИТА","DEFENSE"),L("СНАБЖЕНИЕ","SUPPLY"),L("ТЕХНИКА","VEHICLES"),L("РЕДУТЫ","OUTPOSTS"),L("ЭНЕРГИЯ","ENERGY"),L("РЕМОНТ","RECOVERY"),L("РЕЗЕРВ","PERSONNEL")};
             for(int i=0;i<Tech.Autopilot;i++)
@@ -184,7 +187,11 @@ internal static partial class CommandScreen
                 if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
                 {
                     var icon=field.UnitIcon(a.Id,a.Eye);
-                    if(a.IsCt==h.East&&a.Class!=Specialty.None)
+                    bool crowded=g.BotCount>BattleSize.Network&&view.Level<2;
+                    int ix=crowded&&field.Direct?Array.FindIndex(field.Squad,u=>u.Id==a.Id):-1;
+                    bool highlight=field.Direct&&(field.Chosen(a.Id)||ix>=0&&ix/9==field.Page);
+                    if(crowded&&!highlight)Box(icon.X-2.5,icon.Y-2.5,5,5,Banner.Color(a.IsCt));
+                    else if(a.IsCt==h.East&&a.Class!=Specialty.None)
                     {
                         MapIcons.Badge(shapes,icon,view.Level==0?9:11,a.Class,field.Direct&&field.Chosen(a.Id));
                     }

@@ -67,7 +67,11 @@ public sealed partial class Combat
         foreach(var b in Bots)if(b.IsCt==east&&InStrength(b))score+=Army.Weight(Deployed(b));
         return score;
     }
-    private int InfantryCap(Base team)=>Math.Max(5,(BotCount+2)/2+5)+2*Tech.Recruits(team.Mask);
+    private int InfantryCap(Base team)
+    {
+        int slots=BattleSize.StartSlots(BotCount);
+        return slots+5+5*(slots/10)+2*Tech.Recruits(team.Mask);
+    }
     private int FallenCount(bool east)
     {
         int n=0;
@@ -79,7 +83,7 @@ public sealed partial class Combat
     {
         if(b.Template!=0)
             return b.Template switch{1=>Troop.Marksman,2=>Troop.Heavy,_=>Troop.Line};
-        bool medic=false,engineer=false,guard=false,sniper=false,heavy=false,prism=false;
+        int medic=0,engineer=0,guard=0,sniper=0,heavy=0,prism=0;
         int other=0;
         foreach(var peer in Bots)
         {
@@ -87,21 +91,22 @@ public sealed partial class Combat
             other++;
             switch(Deployed(peer))
             {
-                case Troop.Medic:medic=true;break;
-                case Troop.Engineer:engineer=true;break;
-                case Troop.Guard:guard=true;break;
-                case Troop.Marksman:sniper=true;break;
-                case Troop.Heavy:heavy=true;break;
-                case Troop.Prism:prism=true;break;
+                case Troop.Medic:medic++;break;
+                case Troop.Engineer:engineer++;break;
+                case Troop.Guard:guard++;break;
+                case Troop.Marksman:sniper++;break;
+                case Troop.Heavy:heavy++;break;
+                case Troop.Prism:prism++;break;
             }
         }
-        if(other>0&&!engineer&&team.HQ.Engineers)return Troop.Engineer;
-        if(other>=2&&!medic)return Troop.Medic;
-        if(!guard&&team.AlertUntil>Time)return Troop.Guard;
-        if(other>=2&&!heavy&&Army.Open(Troop.Heavy,b.IsCt,team.Mask))return Troop.Heavy;
-        if(other>=2&&!sniper&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
-        if(other>=3&&b.IsCt&&!prism)return Troop.Prism;
-        if(other>=3&&!guard)return Troop.Guard;
+        int teams=1+other/10;
+        if(other>0&&engineer<teams&&team.HQ.Engineers)return Troop.Engineer;
+        if(other>=2&&medic<teams)return Troop.Medic;
+        if(guard<teams&&team.AlertUntil>Time)return Troop.Guard;
+        if(other>=2&&heavy<teams&&Army.Open(Troop.Heavy,b.IsCt,team.Mask))return Troop.Heavy;
+        if(other>=2&&sniper<teams&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
+        if(other>=3&&b.IsCt&&prism<teams)return Troop.Prism;
+        if(other>=3&&guard<teams)return Troop.Guard;
         return Troop.Line;
     }
     private bool PurchaseReplacement(Bot b)

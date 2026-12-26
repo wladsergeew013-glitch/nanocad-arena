@@ -332,6 +332,19 @@ public sealed partial class Combat
             save(id+(lab?"-lab":"-factory"),pic);
             Require(pic.Labels.Any(t=>t.Text==(lab?"ЛАБОРАТОРИЯ 2":"ЗАВОД 1")),"base health and crosshair "+lab);
         }
+        if(!scene.Arena.Snow&&Side>0)
+        {
+            // Static screens only, even when the host PC is in use.
+            SetBotCount(BattleSize.Max,player);CloseMenu();
+            score=true;
+            var full=Snapshot();
+            Require(full.Scores.Length==128&&full.Strength(true).Limit==64&&full.Strength(false).Limit==64,"64 per team");
+            save(id+"-roster",SquadBoard.Draw(full,scene.Arena));
+            score=false;OpenCommand();Command('R');Command('Z');Command('9');
+            var last=Snapshot();
+            Require(last.Field.Page==6&&last.Field.Squad.Length==63&&last.Field.Chosen(last.Field.Squad[^1].Id),"last page and selection");
+            save(id+"-command",scene.Render(Time,player.Camera,last));
+        }
         log.WriteLine($"{id}   {count} checks passed");
     }
 }

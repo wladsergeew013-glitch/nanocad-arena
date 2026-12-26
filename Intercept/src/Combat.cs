@@ -430,6 +430,7 @@ public sealed partial class Combat
         }
         if(input.Actions is not null)foreach(int key in input.Actions)
         {
+            if(ScrollScores(key)){inMenu=true;continue;}
             if(CallKey(key)){inMenu=true;continue;}
             if(Infiltrator&&!Driving&&!MenuOpen&&key is '4' or 'F' or 'Q'){Show("Призма    /    Только ближний бой","Prism    /    Melee only");continue;}
             if(!MenuOpen&&key=='F')BoardOrExit(player);
@@ -715,10 +716,14 @@ public sealed partial class Combat
             bot.Path.Add(target);
         bot.Waypoint=0;bot.RepathAt=Time+3+random.NextDouble()*2;
     }
-    private void UpdateBots(Player player,double dt,bool think)
+    private void UpdateBots(Player player,double dt,bool assess)
     {
+        bool many=LargeBattle;
+        if(many)AssembleMarch(dt,assess);
+        int phases=Bots.Count>63?4:2;
         foreach(var bot in Bots)
         {
+            bool think=assess&&(!many||bot.Id%phases==scanTurn%phases);
             if(!Demolition&&bot.Tasks.Count>1)StepTasks(bot);
             if(bot==seat||EnRoute(bot)){ReleaseCare(bot);continue;}
             double priorSpeed=bot.Speed;
@@ -944,7 +949,7 @@ public sealed partial class Combat
                     if(!Demolition&&bot.Health<32)motion-=new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0);
                     speed=Time<bot.ReactAt?55:110;
                 }
-                else if(!bot.Resting&&Time>=bot.RepathAt)Plan(bot);
+                else if(!bot.Resting&&Time>=bot.RepathAt)RequestPath(bot);
             }
             else
             {
@@ -959,7 +964,7 @@ public sealed partial class Combat
                     bot.Heading+=Compat.Clamp(Math.IEEERemainder(heading-bot.Heading,2*Math.PI),-3*dt,3*dt);
                     continue;
                 }
-                if(Time>=bot.RepathAt||bot.Waypoint>=bot.Path.Count)Plan(bot);
+                if(Time>=bot.RepathAt||bot.Waypoint>=bot.Path.Count)RequestPath(bot);
             }
             if(motion.Length<.01)
             {
@@ -973,7 +978,7 @@ public sealed partial class Combat
                         if(Across(aim,bot.Eye)>175||!Fortified(aim))break;
                         bot.Waypoint++;
                     }
-                if(bot.Waypoint>=bot.Path.Count){Plan(bot);continue;}
+                if(bot.Waypoint>=bot.Path.Count){RequestPath(bot);continue;}
                 var d=bot.Path[bot.Waypoint]-bot.Eye;motion=new V(d.X,d.Y,0).Unit;
                 if(target is null)bot.Heading+=Compat.Clamp(Math.IEEERemainder(Math.Atan2(d.X,d.Y)-bot.Heading,2*Math.PI),-3.5*dt,3.5*dt);
                 speed=Math.Min(speed,new V(d.X,d.Y,0).Length/dt);
@@ -984,12 +989,7 @@ public sealed partial class Combat
     private void WalkBot(Bot bot,Player player,double dt,V motion,double speed)
     {
         // Local steering keeps actors apart; the player also occupies space.
-        var separation=new V();
-        foreach(var neighbor in Bots)
-        {
-            if(neighbor==bot||!neighbor.Alive||Math.Abs(neighbor.Eye.Z-bot.Eye.Z)>64)continue;var d=bot.Eye-neighbor.Eye;d=new V(d.X,d.Y,0);
-            if(d.Length>1&&d.Length<34)separation+=d.Unit*((34-d.Length)/34);
-        }
+        var separation=Spacing(bot);
         double playerFloor=player.Eye.Z-(player.Crouched?30:64);
         bool nearPlayerFloor=!Dead&&Math.Abs(bot.Eye.Z-64-playerFloor)<60;
         var fromPlayer=new V(bot.Eye.X-player.Eye.X,bot.Eye.Y-player.Eye.Y,0);
@@ -1035,7 +1035,7 @@ public sealed partial class Combat
                 bot.Lane=(bot.Lane+1)%4;bot.DecideAt=0;
                 if(bot.Stage==3)bot.Goal=Strongholds.Approach(!bot.IsCt);
             }
-            bot.StuckTime=0;Plan(bot);
+            bot.StuckTime=0;RequestPath(bot);
         }
     }
     private IEnumerable<ActorView> ActorViews()
@@ -1076,7 +1076,7 @@ public sealed partial class Combat
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
-        Money=Money,Reserve=Reserve,Score=score&&Menu<0,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
+        Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,

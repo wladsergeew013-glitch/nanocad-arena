@@ -59,7 +59,7 @@ internal sealed partial class ModelMenu
         }
         if(index==Back)return MenuChoice.Cancel;
         if(index==Start)return MenuChoice.Start;
-        if(index<3)Draft=Draft with{Map=Arenas[index]};
+        if(index<3)Draft=Draft.WithMap(Arenas[index]);
         else if(index<5)Draft=Draft.WithSide(index==3?Team.T:Team.CT);
         else Draft=Draft.Step((MatchOption)(index-5),direction,limit);
         return MenuChoice.Edit;

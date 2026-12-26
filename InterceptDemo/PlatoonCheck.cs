@@ -101,7 +101,7 @@ public sealed partial class Combat
             save(east?"crews-east":"crews-west",Hangar.Draw(view));
             game.HitUnit(air,380,false);
             Check(air.Unit==0&&crew[2].LostInCabin&&heavy.Driver==crew[1]&&fast.Driver==crew[0]&&
-                  game.Snapshot().OtherVehicles.Any(x=>x.Wreck.HasValue&&x.LostUnit==3),"crew isolation");
+                  game.Snapshot().Wrecks.Any(x=>x.East==east&&x.Model==3),"crew isolation");
             game.TeamCredits=5000;game.RequestVehicle(9);
             Check(game.home==air&&air.Serial==2&&air.Driver==null&&air.Hull==HullCapacity(3)&&air.Vehicles.Count==3,"replacement");
             game.HitUnit(air,380,false);

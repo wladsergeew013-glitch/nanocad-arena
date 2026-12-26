@@ -234,10 +234,7 @@ public sealed partial class Combat
     private bool BotCall(Bot b,Player player)
     {
         if(b.Id==builder||b.Pilot||b==seat)return false;
-        if((b.Rewards&1)!=0&&BotArmor(b)!=Plating.Heavy&&Math.Max(b.Rank,BaseFor(b.IsCt).Gear)>=2)
-        {
-            b.WeaponId="m249";Restock(b);
-        }
+        // A streak cannot silently convert a medic or a rifleman into heavy infantry.
         if((b.Rewards&1)!=0&&BotArmor(b)==Plating.Heavy&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
         {
             var target=UnitCenter(enemy);

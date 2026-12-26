@@ -6,23 +6,25 @@ public sealed partial class Combat
     private void JoinSquad(Bot member,bool opening=true)
     {
         if(!Progression)return;
-        int occupied=0,others=0;
+        ulong occupied=0;int others=0;
         Bot? lead=null;
         foreach(var b in Bots)
         {
             if(b==member||b.IsCt!=member.IsCt||b.SquadSlot<0)continue;
-            occupied|=1<<b.SquadSlot;others++;
+            occupied|=1UL<<b.SquadSlot;others++;
             if(b.SquadSlot==0)lead=b;
         }
         int slot=0;
-        while((occupied&(1<<slot))!=0)slot++;
+        while(slot<BattleSize.TeamLimit&&(occupied&(1UL<<slot))!=0)slot++;
+        if(slot==BattleSize.TeamLimit)throw new InvalidOperationException("Infantry roster is full");
         member.SquadSlot=slot;
-        member.Role=slot switch{1 or 5=>2,2 or 8=>3,3 or 7=>1,_=>0};
+        member.Commission=Troop.Line;
+        member.Role=(slot%10) switch{1 or 5=>2,2 or 8=>3,3 or 7=>1,_=>0};
         bool scout=others>=3;
 #if STRATEGY_LAB
         if(trialKeepGunner&&member.IsCt)scout=others>=4;
 #endif
-        member.ScoutFrame=slot==0&&scout;
+        member.ScoutFrame=(slot==0||slot>=10&&slot%10==0)&&scout;
         if(opening&&lead!=null)lead.ScoutFrame=scout;
     }
 
@@ -42,7 +44,7 @@ public sealed partial class Combat
         b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&rally==null);
     private void Decide(Bot b)
     {
-        b.DecideAt=Time+.5+.07*(b.Id%4);
+        b.DecideAt=Time+.5+(LargeBattle?.005*(b.Id*13%59):.07*(b.Id%4));
         var ours=BaseFor(b.IsCt);
         int sign=b.IsCt?-1:1;
         V anchor=Strongholds.Approach(b.IsCt),opposite=Strongholds.Approach(!b.IsCt);

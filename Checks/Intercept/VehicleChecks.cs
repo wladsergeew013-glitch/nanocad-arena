@@ -58,11 +58,11 @@ internal static class VehicleChecks
             g.HurtPlayer(14,p);
             Check(g.Health==hp&&g.Snapshot().Economy.Home.Hull<before,"hull absorbs hit");
             g.HurtPlayer(10000,p);
-            Check(!g.Driving&&g.Dead&&g.Snapshot().Economy.Home.Unit==0&&g.Snapshot().Economy.Home.Wreck.HasValue,"wreck clears driver");
+            Check(!g.Driving&&g.Dead&&g.Snapshot().Economy.Home.Unit==0&&g.Snapshot().Wrecks.Count(w=>w.East==east&&w.Model==1&&w.Age==0)==1,"wreck clears driver");
             Check(g.Snapshot().Support.Self is {Stage:CareStage.Deploy,Loss:LossKind.Cabin}&&
                 g.Snapshot().Actors.All(a=>a.Id!=0),"lost pilot has no body or aid");
             g.RestartRound(p,true);
-            Check(!g.Driving&&g.Snapshot().Drive.Wait==0,"reset clears state");
+            Check(!g.Driving&&g.Snapshot().Drive.Wait==0&&g.Snapshot().Wrecks.Length==0,"reset clears state");
             if(!east)
             {
                 Keys('C','R','1','G','V');

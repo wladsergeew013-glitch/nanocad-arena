@@ -94,8 +94,17 @@ internal static partial class CommandScreen
         }
         T(-742,215,head,16,chosen.Length==1&&lead.Pilot?Banner.Color(h.East):cold);
         T(95,245,"№",16,soft);T(132,245,L("БОЕЦ","UNIT"),16,soft);T(240,245,"ID",16,soft);
-        T(350,245,L("ДЕЙСТВИЕ","TASK"),17,soft);T(570,245,L("ЦЕЛЬ","GOAL"),17,soft);
-        T(682,245,L("ЕЩЁ","NEXT"),17,soft);
+        int pages=Math.Max(1,(field.Squad.Length+8)/9);
+        int page=Math.Min(field.Page,pages-1);
+        T(350,245,L("ДЕЙСТВИЕ","TASK"),17,soft);
+        if(pages>1)
+        {
+            Box(466,230,93,44,raised);Box(655,230,93,44,raised);
+            T(483,246,"Z  <",17,cold);T(675,246,">  Q",17,cold);
+            T(578,246,$"{page+1} / {pages}",17,ink);
+        }
+        else T(570,245,L("ЦЕЛЬ","GOAL"),17,soft);
+        if(pages==1)T(682,245,L("ЕЩЁ","NEXT"),17,soft);
         void Row(int index,int id,string name,string command,string goal,bool personal,int more,int hp)
         {
             int y=RowTop(index)-30;
@@ -123,7 +132,7 @@ internal static partial class CommandScreen
             {
                 T(240,y+9,"#"+id,15,soft);
                 for(int slot=0;slot<3;slot++)
-                    if((field.Groups[slot]&(1<<id))!=0)Box(83+slot*5,y+3,4,23,slot==0?blue:slot==1?gold:hot);
+                    if(field.GroupMask(slot).Contains(id))Box(83+slot*5,y+3,4,23,slot==0?blue:slot==1?gold:hot);
                 Box(293,y+14,31,5,bg);
                 if(hp>0)Box(293,y+14,Math.Min(100,hp)*.31,5,hp<30?hot:cold);
             }
@@ -135,7 +144,7 @@ internal static partial class CommandScreen
         foreach(var unit in field.Squad)
         {
             string name=unit.TaskName;
-            if(unit.ProjectPercent<0&&unit.Template!=0)name=unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Поддержка","Support"),_=>L("Штурм","Assault")};
+            if(unit.ProjectPercent<0&&unit.Template!=0)name="→ "+(unit.Template switch{1=>L("Снайпер","Sniper"),2=>L("Тяжёлый","Heavy"),_=>L("Стрелок","Rifle")});
             var route=unit.Route;
             var ride=ByPilot(unit.Id);
             if(unit.Pilot)name=Combat.ChassisName(ride.Unit,ride.East,g.Language);
@@ -157,7 +166,8 @@ internal static partial class CommandScreen
                         break;
                     }
             }
-            Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
+            int rowIndex=++n-page*9;
+            if(rowIndex is >=1 and <=9)Row(rowIndex,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;
             V badge=unit.Pilot?field.View.Vehicle(ride,g.Sectors):field.UnitIcon(unit.Id,unit.Eye);
             if(field.Chosen(unit.Id))
@@ -166,11 +176,11 @@ internal static partial class CommandScreen
                 if(!unit.Pilot)Dash(marks,badge,point,cold);
                 if(lead.Id!=unit.Id||route.Length==0)Bracket(marks,point,8,cold);
             }
-            names.Add(new(new V(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),90),n.ToString(),14,ink));
+            if(rowIndex is >=1 and <=9)names.Add(new(new V(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),90),rowIndex.ToString(),14,ink));
         }
         if(chosen.Length>0&&lead.Route.Length>0)
         {
-            int nLead=Array.FindIndex(field.Squad,u=>u.Id==lead.Id)+1;
+            int nLead=pages>1?lead.Id:Array.FindIndex(field.Squad,u=>u.Id==lead.Id)+1;
             T(-738,-277,L("ПУТЬ  ","PATH  ")+nLead,17,soft);
             V previous=default;
             for(int i=0;i<lead.Route.Length;i++)
@@ -209,9 +219,10 @@ internal static partial class CommandScreen
         }
         for(int i=0;i<3;i++)
         {
-            int x=82+i*224,mask=field.Groups[i],tone=i==0?blue:i==1?gold:hot;
-            bool over=GroupAt(pointer)==i,active=field.Selected==mask&&mask!=0;
-            int count=field.Squad.Count(s=>(mask&(1<<s.Id))!=0);
+            int x=82+i*224,tone=i==0?blue:i==1?gold:hot;
+            var mask=field.GroupMask(i);
+            bool over=GroupAt(pointer)==i,active=field.Members==mask&&mask!=0;
+            int count=field.Squad.Count(s=>mask.Contains(s.Id));
             Box(x,-195,217,51,over?0x315977:active?0x215263:raised);
             Box(x,-195,4,51,tone);
             if(active)Box(x,-195,217,2,tone);

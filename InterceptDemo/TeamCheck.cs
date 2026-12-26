@@ -23,7 +23,7 @@ public sealed partial class Combat
         var a=allies.First();var b=allies[1];var c=allies.Last();
         Check(allies.Length>=7,"roster size");
         Key('M');Key('R');Key('1');Key('2',control:true);Tap(store1);
-        int pair=Bit(a)|Bit(b);
+        var pair=Bit(a)|Bit(b);
         Check(home.Groups[0]==pair&&selectedMask==pair,"store pair");
         Key('0');Tap(new(170,CommandScreen.RowTop(allies.Length)-10,0));
         Check(selectedMask==Bit(c),"last row click");

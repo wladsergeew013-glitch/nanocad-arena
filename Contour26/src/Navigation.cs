@@ -25,6 +25,13 @@ public sealed class Navigation
         {double x=Compat.Clamp(eye.X,Min.X,Max.X),y=Compat.Clamp(eye.Y,Min.Y,Max.Y);return new(x,y,Height(x,y)+64.03);}
     }
     public readonly Dictionary<int,Area> Areas=new();
+#if INTERCEPT
+    // Include a halo of one tile. For a point inside the tile all omitted
+    // areas are at least Tile units away. Preserve insertion order on ties.
+    private const int Tile=160;
+    private readonly Dictionary<(int,int),List<Area>> close=new();
+    private static int Cell(double axis)=>(int)Math.Floor(axis/Tile);
+#endif
     public Navigation(JsonElement json)
     {
         foreach(var a in json.EnumerateArray())
@@ -32,9 +39,34 @@ public sealed class Navigation
             var b=a.GetProperty("box").EnumerateArray().Select(x=>x.GetDouble()).ToArray();var h=a.GetProperty("heights");
             var area=new Area(a.GetProperty("id").GetInt32(),a.GetProperty("flags").GetInt32(),new(b[0],b[1],b[2]),new(b[3],b[4],b[5]),h[0].GetDouble(),h[1].GetDouble(),a.GetProperty("links").EnumerateArray().Select(x=>x.EnumerateArray().Select(v=>v.GetInt32()).ToArray()).ToArray());
             Areas.Add(area.Id,area);
+#if INTERCEPT
+            for(int y=Cell(area.Min.Y)-1;y<=Cell(area.Max.Y)+1;y++)
+            for(int x=Cell(area.Min.X)-1;x<=Cell(area.Max.X)+1;x++)
+            {
+                if(!close.TryGetValue((x,y),out var bucket))close[(x,y)]=bucket=new List<Area>();
+                bucket.Add(area);
+            }
+#endif
         }
     }
-    public Area Nearest(V eye)=>Compat.MinBy(Areas.Values,a=>(a.Closest(eye)-eye).Length)!;
+    public Area Nearest(V eye)
+    {
+#if INTERCEPT
+        if(close.TryGetValue((Cell(eye.X),Cell(eye.Y)),out var bucket))
+        {
+            double best=Tile*Tile;Area? winner=null;
+            foreach(var area in bucket)
+            {
+                var d=area.Closest(eye)-eye;
+                double cost=d.X*d.X+d.Y*d.Y+d.Z*d.Z;
+                if(cost>=best)continue;
+                best=cost;winner=area;
+            }
+            if(winner!=null)return winner;
+        }
+#endif
+        return Compat.MinBy(Areas.Values,a=>(a.Closest(eye)-eye).Length)!;
+    }
     public List<V> Path(V from,V to,HashSet<int>? avoid=null)=>Path(from,to,avoid,null);
     internal List<V> Path(V from,V to,HashSet<int>? avoid,Dictionary<int,double>? extra)
     {

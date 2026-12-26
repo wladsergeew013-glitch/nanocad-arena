@@ -137,7 +137,7 @@ internal sealed partial class ModelMenu
         }
 
         string Yes(bool on)=>on?L("Вкл","On"):L("Выкл","Off");
-        string[] fields={L("Сложность","Difficulty"),Draft.Map.Demolition||p.BotCount<3?L("Составы","Teams"):L("На сторону","Per team"),L("Чувствительность","Sensitivity"),
+        string[] fields={L("Сложность","Difficulty"),Draft.Map.Demolition||p.BotCount<3?L("Составы","Teams"):p.BotCount>BattleSize.Network?L("На сторону · тест","Per team · test"):L("На сторону","Per team"),L("Чувствительность","Sensitivity"),
             L("Громкость","Volume"),L("Язык","Language"),L("Графика","Graphics"),L("Счётчик FPS","FPS counter")};
         var skill=Combat.BotSkills[p.Difficulty];
         string[] values={L(skill.Name,skill.EnglishName),Tech.RosterSize(p.BotCount,Draft.Map.Demolition).Replace("→",">").Replace("×","x"),p.MouseSensitivity.ToString(),

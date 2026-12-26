@@ -40,10 +40,11 @@ public sealed partial record CombatSnapshot
             }
         }
         int mask=(Economy.Home.East==east?Economy.Home:Economy.Rival).Mask;
-        bool growth=Rounds&&!Bomb.Enabled&&BotCount>=3;
-        int next=!growth?-1:!Tech.Has(mask,3)?3:!Tech.Has(mask,18)?18:-1;
-        int start=foot+crew+injured+back-(growth?Tech.Recruits(mask):0);
-        return new(foot,crew,injured,back,next){Start=start,Limit=start+(growth?2:0)};
+        int extra=BattleSize.Extra(BotCount);
+        bool growth=Rounds&&!Bomb.Enabled&&BotCount>=3&&extra>0;
+        int next=!growth||Tech.Recruits(mask)>=extra?-1:!Tech.Has(mask,3)?3:!Tech.Has(mask,18)?18:-1;
+        int start=foot+crew+injured+back-(growth?Math.Min(extra,Tech.Recruits(mask)):0);
+        return new(foot,crew,injured,back,next){Start=start,Limit=start+(growth?extra:0)};
     }
 
     // Conquest counts elapsed game time after preparation. Demolition keeps its

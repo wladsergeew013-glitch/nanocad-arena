@@ -32,7 +32,7 @@ internal sealed partial class GameWindow
         {
             plan=MatchPlan.From(scene,game,showFps);stagedRadio=radioMode;
         }
-        plan=plan with{Map=bomb?ArenaDefinition.Foundry:ArenaDefinition.Port};briefing=true;hot=-1;focus=bomb?1:0;Invalidate();
+        plan=plan.WithMap(bomb?ArenaDefinition.Foundry:ArenaDefinition.Port);briefing=true;hot=-1;focus=bomb?1:0;Invalidate();
     }
 
     private void BeginMatch(bool online)
@@ -105,7 +105,7 @@ internal sealed partial class GameWindow
         switch(id)
         {
             case 0:case 1:case 16:
-                plan=plan with{Map=id==1?ArenaDefinition.Foundry:id==16?ArenaDefinition.Glacier:ArenaDefinition.Port};
+                plan=plan.WithMap(id==1?ArenaDefinition.Foundry:id==16?ArenaDefinition.Glacier:ArenaDefinition.Port);
                 break;
             case 2:case 3:plan=plan.WithSide(id==2?Team.T:Team.CT);break;
             case 8:stagedRadio=Step(stagedRadio,stagedSound?3:2);break;
@@ -256,7 +256,7 @@ internal sealed partial class GameWindow
             Border(i+2,chosen,c);
         }
         string Yes(bool on)=>on?"Вкл":"Выкл";
-        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":"На сторону","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
+        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":draft.BotCount>BattleSize.Network?"На сторону · тест":"На сторону","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
         string[] values={Combat.BotSkills[draft.Difficulty].Name,Tech.RosterSize(draft.BotCount,plan.Map.Demolition),draft.MouseSensitivity.ToString(),
             Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
         for(int i=0;i<names.Length;i++)

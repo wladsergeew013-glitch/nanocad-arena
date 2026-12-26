@@ -10,6 +10,8 @@ internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences 
     internal bool SwitchSides {get;init;}=true;
     internal static MatchPlan From(Scene scene,Combat game,bool fps)=>
         new(scene.Arena,game.Preferences,game.Levels,scene.DetailedLinework,fps){RoundLimit=game.RoundLimit,SwitchSides=game.SwitchSides};
+    internal MatchPlan WithMap(ArenaDefinition map)=>this with{Map=map,TeamSettings=TeamSettings with{
+        BotCount=map.Demolition?Math.Min(BattleSize.Network,TeamSettings.BotCount):TeamSettings.BotCount}};
     internal MatchPlan WithSide(Team side)=>this with{TeamSettings=TeamSettings with{Side=side}};
     internal MatchPlan Step(MatchOption setting,int dir,int limit)
     {
@@ -17,7 +19,7 @@ internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences 
         return setting switch
         {
             MatchOption.Skill=>this with{TeamSettings=p with{Difficulty=(p.Difficulty+dir+Combat.BotSkills.Length)%Combat.BotSkills.Length}},
-            MatchOption.Bots=>this with{TeamSettings=p with{BotCount=Math.Clamp(p.BotCount+dir*(Map.Demolition||p.BotCount%2==0?1:2),1,limit)}},
+            MatchOption.Bots=>this with{TeamSettings=p with{BotCount=BattleSize.Change(p.BotCount,dir,Map.Demolition,!Map.Demolition&&limit==BattleSize.Network?BattleSize.Max:limit)}},
             MatchOption.Sensitivity=>this with{TeamSettings=p with{MouseSensitivity=Math.Clamp(p.MouseSensitivity+dir,1,Combat.MaximumSensitivity)}},
             MatchOption.Language=>this with{TeamSettings=p with{Language=p.Language==UiLanguage.Russian?UiLanguage.English:UiLanguage.Russian}},
             MatchOption.Sound=>this with{Levels=Levels.Set(0,Math.Clamp((Sound?Levels.Master:0)+dir*10,0,100))},

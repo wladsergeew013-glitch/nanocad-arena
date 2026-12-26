@@ -15,6 +15,16 @@ internal static class FieldChecks
         g.Played+=tones.Add;
         void Keys(params int[] keys)=>g.Advance(p,new GameInput(Actions:keys),.025);
         void Wait(int ticks){for(int i=0;i<ticks;i++)Keys();}
+        // Isolate legacy controls and purchases from the base construction
+        // timers. CampusChecks exercises the paid build and sabotage paths.
+        void ReadyBuilding(string type,int tier)
+        {
+            const System.Reflection.BindingFlags lookup=System.Reflection.BindingFlags.Instance|
+                System.Reflection.BindingFlags.Public|System.Reflection.BindingFlags.NonPublic;
+            var home=typeof(Combat).GetField("home",lookup)!.GetValue(g)!;
+            var campus=home.GetType().GetField("HQ",lookup)!.GetValue(home)!;
+            campus.GetType().GetField(type,lookup)!.SetValue(campus,tier);
+        }
         foreach(var type in Enum.GetValues<Sound>())
         {
             var pcm=GameAudio.Clip(type);
@@ -64,8 +74,8 @@ internal static class FieldChecks
         Assert(assigned.Route.SequenceEqual(unit.Route)&&(assigned with{Route=unit.Route})==unit&&g.Snapshot().Field.Rally.HasValue,"Team attack preserves personal assignment");
         Keys('X','1','X','G','V','P');
         var crew=g.Snapshot().Field.Squad.First();
-        Assert(!crew.Pilot&&crew.Template==1&&crew.Gear=="SPAN L10"&&g.Snapshot().Field.Ping.HasValue&&
-            g.Snapshot().Drive.Boarding==unit.Id&&g.Snapshot().Actors.Any(a=>a.Id==unit.Id),"Pilot walks to pickup");
+        Assert(!crew.Pilot&&crew.Template==1&&crew.Gear==unit.Gear&&g.Snapshot().Field.Ping.HasValue&&
+            g.Snapshot().Drive.Boarding==unit.Id&&g.Snapshot().Actors.Any(a=>a.Id==unit.Id),"Pilot walks to pickup without receiving the next recruit’s kit");
         Keys('V');Assert(g.Snapshot().Drive.Boarding==0&&g.TeamCredits==2400,"Cancel pickup for free");
         Keys('R','V','4');
         Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Buy airborne profile");
@@ -74,6 +84,7 @@ internal static class FieldChecks
         Keys('B','8','3');
         Assert(g.Snapshot().Pilot.Suit==1&&g.Armor==100,"Heavy suit gated by XP");
         // Earn the unlock in play before the first autonomous raid reaches spawn.
+        ReadyBuilding("Lab",1);
         Keys('B','M','T','5','4','C');
         foreach(var b in g.Bots)b.NextShot=double.PositiveInfinity;
         for(int i=0;i<3100&&!g.Dead&&g.Snapshot().Pilot.XP<100;i+=20)Wait(20);
@@ -88,7 +99,11 @@ internal static class FieldChecks
         g.RestartRound(p,true);
         int originalCount=g.Bots.Count;
         Keys('C','5','4');
-        Assert(g.Bots.Count==originalCount+1&&g.TeamCredits==2400,"Research expands roster without taking funds");
+        Assert(g.Bots.Count==originalCount&&g.TeamCredits==2400&&g.Snapshot().Economy.Home.Science==12,
+            "Without a lab, research cannot spend points or fill a new slot");
+        ReadyBuilding("Lab",1);Keys('4');
+        Assert(g.Bots.Count==originalCount+1&&g.Bots.Last().Alive&&g.TeamCredits==2320,
+            "Research opens a slot and HQ pays for the line replacement");
         g.RestartRound(p,true);
         Assert(g.Bots.Count==originalCount,"Restart returns to configured population");
         Keys('B','E','2');
@@ -103,6 +118,7 @@ internal static class FieldChecks
         int purse=g.Money;
         Keys('C','8');
         Assert(g.MapOpen&&g.TeamCredits==2400,"Vehicle locked");
+        ReadyBuilding("Lab",1);
         Keys('4','6','5','1');
         Assert(g.Snapshot().Field.Tree&&g.Snapshot().Economy.Home.Science==0,"Study node");
         Keys('0');
@@ -245,7 +261,7 @@ internal static class FieldChecks
         g=new Combat(scene,true);g.RestartRound(p);g.SetBotCount(1,p);Keys('M','T','M');
         rival=g.Bots.Single();rival.Health=5000;rival.NextShot=double.PositiveInfinity;
         var bay=Strongholds.Bay(false);var enemyBay=Strongholds.Bay(true);
-        Assert((g.Snapshot().Economy.Home.Position-bay).Length<1&&(g.Snapshot().Economy.Rival.Position-enemyBay).Length<1,"Vehicles start at both factories");
+        Assert((g.Snapshot().Economy.Home.Position-bay).Length<1&&(g.Snapshot().Economy.Rival.Position-enemyBay).Length<1,"Scouts start at both staging bays");
         Park(bay+new V(175,0,0),342);
         Assert((g.Snapshot().Economy.Home.Position-bay).Length<.1,"No pilot, no movement");
         p.Place(scene,bay+new V(15,0,0));Keys('F');Assert(g.Driving,"Pilot present");
@@ -253,6 +269,7 @@ internal static class FieldChecks
         for(int i=0;i<650&&g.Snapshot().Economy.Home.Unit!=0;i++)
             Park(g.Snapshot().Economy.Home.Position+new V(52,0,0),1);
         Assert(g.Snapshot().Economy.Home.Unit==0,"Vacant vehicle slot");
+        ReadyBuilding("Works",1);
         Park(rival.Home,1);
         Keys('C','4','X');Point(379);inf=g.TeamCredits;
         Keys('7');Assert(g.TeamCredits==inf&&g.Snapshot().Economy.Home.Unit==0,"Airlift cannot enter fog");
@@ -267,13 +284,15 @@ internal static class FieldChecks
         Keys('C');
         Point((center.X-g.Snapshot().Field.Cursor.X)*Sector.MapScale);
         int start=g.TeamCredits;
+        int scrap=g.Snapshot().Economy.Home.Metal;
         Keys('N','1',13,'2',13,'N','4');
-        Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==17&&g.TeamCredits==start-1550,
+        Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==17&&
+            g.TeamCredits==start-600&&g.Snapshot().Economy.Home.Metal==scrap-72,
             $"Flag structures {g.Snapshot().Walls.Length} {g.Snapshot().Notice}");
         Keys('G');
-        Assert(g.TeamCredits==start-1550,"Cannot place generator on flag");
+        Assert(g.TeamCredits==start-600&&g.Snapshot().Economy.Home.Metal==scrap-72,"Cannot place generator on flag");
         Keys('N','4',13,'N','C');
-        Assert(g.Snapshot().Improved==1&&g.TeamCredits==start-2100,"Bunker upgrade");
+        Assert(g.Snapshot().Improved==1&&g.TeamCredits==start-1150&&g.Snapshot().Economy.Home.Metal==scrap-112,"Bunker upgrade");
         var cover=Combat.Facility(0,1);
         Assert(scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))<.5,"Cover blocks traces");
         var currentPower=g.Snapshot().Economy.Home.Power;
@@ -286,6 +305,7 @@ internal static class FieldChecks
         Assert(g.Snapshot().Walls.Length==0&&scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))>.999,"Reset clears cover");
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         // Reserve research for the two specific upgrades under test.
+        ReadyBuilding("Lab",3);
         if(g.Snapshot().Automatic)Keys('M','T','M');
         var grid=g.Snapshot().Grid;
         foreach(var cell in grid)

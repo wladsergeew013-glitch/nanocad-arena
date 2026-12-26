@@ -36,6 +36,7 @@ public sealed partial class FolderMatch
     public bool Snow {get;}
     public static FolderMatch Create(string folder,bool snow,int bots)
     {
+        if(bots>BattleSize.Network)throw new InvalidOperationException("Большие бои доступны только в одиночной игре. Выберите до 8 на 8 на старте.");
         if(bots<3)throw new InvalidOperationException("Для матча нужны минимум 3 бота. Измените состав в меню.");
         return new FolderMatch(folder,snow,null);
     }

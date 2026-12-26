@@ -16,20 +16,24 @@ public sealed partial class Combat
 {
     private UnitPin[]? LandingPins()
     {
-        if(!MapCanvas||mapView.Level>1)return null;
+        if(!MapCanvas||mapView.Level>1||LargeBattle&&!direct)return null;
         bool east=Side<0;
         var headquarters=Strongholds.Position(east);
         var focus=mapView.Plot(headquarters);
         var bay=mapView.Plot(Strongholds.Bay(east));
         var depot=mapView.Plot(Depot(east));
-        var rear=mapView.Plot(Strongholds.Rear(east));
+        var staging=Strongholds.Rear(east);
+        var rear=mapView.Plot(staging);
         var gate=mapView.Plot(Sector.Location(Strongholds.Gate(east)));
         var tag=mapView.BaseTag(east);
         var self=mapView.Plot(lastEye);
         int direction=east?-1:1;
-        Span<V> occupied=stackalloc V[40];
+        Span<V> occupied=stackalloc V[BattleSize.TeamLimit+8];
         int used=0;
-        bool CanPlace(Bot b)=>b.Alive&&!b.Enemy&&b!=seat&&Across(b.Eye,headquarters)<=480;
+        var visible=Squad().Skip(squadPage*9).Take(9).ToArray();
+        bool AtRear(Bot b)=>LargeBattle&&Across(b.Eye,staging)<=480;
+        bool CanPlace(Bot b)=>b.Alive&&!b.Enemy&&b!=seat&&!b.Pilot&&
+            (Across(b.Eye,headquarters)<=480||AtRear(b))&&(!LargeBattle||visible.Contains(b));
         foreach(var b in Bots)
             if(!b.Enemy&&b.Alive&&b!=seat&&!CanPlace(b))occupied[used++]=mapView.Plot(b.Eye);
         foreach(var v in home.Vehicles)
@@ -51,7 +55,7 @@ public sealed partial class Combat
 
         UnitPin[]? pins=null;
         int n=0;
-        foreach(var b in Squad())
+        foreach(var b in visible)
         {
             if(!CanPlace(b))continue;
             var anchor=mapView.Plot(b.Eye);
@@ -59,11 +63,15 @@ public sealed partial class Combat
             var point=anchor;
             if(!Free(anchor,occupied[..used]))
             {
-                double best=90*90;
-                for(int row=-3;row<=3;row++)
-                for(int col=-2;col<=4;col++)
+                // In a battalion match most of the opening platoon starts
+                // at the rear pad. Keep other pages as clickable dots.
+                var center=AtRear(b)?rear:focus;
+                double best=LargeBattle?120*120:90*90;
+                int extent=LargeBattle?4:3;
+                for(int row=-extent;row<=extent;row++)
+                for(int col=LargeBattle?-4:-2;col<=4;col++)
                 {
-                    var p=focus+new V(direction*27*col,27*row,0);
+                    var p=center+new V(direction*27*col,27*row,0);
                     var d=p-anchor;
                     double cost=d.Dot(d);
                     if(cost>=best||!Free(p,occupied[..used]))continue;

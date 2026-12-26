@@ -18,11 +18,12 @@ public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-
 public sealed partial class Combat
 {
     private bool direct,holdRally,extendOrder,modifyGroup,dragAdd;
-    private int selection,selectedMask;
+    private int selection;
+    private Formation selectedMask;
     private Bot? pressedMember;
     private V? dragOrigin;
     private const int MaxOrders=5;
-    private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat).Take(9);
+    private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat);
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
            b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Kits[b.WeaponId].Name)
@@ -36,16 +37,17 @@ public sealed partial class Combat
         signal=kind;pingPoint=cursor;pingUntil=Time+(kind==RadioCall.Mark?7:4);
     }
     private void Ping(){SendSignal(RadioCall.Mark);Cue(Sound.Order);}
-    private static int Bit(Bot b)=>1<<b.Id;
+    private static Formation Bit(Bot b)=>Formation.Member(b.Id);
     private bool Picked(Bot b)=>(selectedMask&Bit(b))!=0;
-    private void SelectGroup(int mask)
+    private void SelectGroup(Formation mask)
     {
         dragTask=null;
         selectedMask=mask;
         selection=mask==0?0:Squad().FirstOrDefault(Picked)?.Id??0;
         if(selection==0)selectedMask=0;
+        else if(LargeBattle)squadPage=Squad().TakeWhile(b=>b.Id!=selection).Count()/9;
     }
-    private void ClearGroup(){dragTask=null;dragOrigin=null;selection=selectedMask=0;}
+    private void ClearGroup(){dragTask=null;dragOrigin=null;selection=0;selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
     private V Badge(Bot b,UnitPin[]? pins)=>RideOf(b) is {} vehicle?mapView.Vehicle(vehicle.View(Side<0,Time),sectors):
         UnitPin.Locate(pins,b.Id,mapView.Plot(b.Eye));
@@ -92,7 +94,7 @@ public sealed partial class Combat
             }
             return;
         }
-        int mask=dragAdd?selectedMask:0;
+        Formation mask=dragAdd?selectedMask:0;
         var pins=LandingPins();
         foreach(var b in Squad())
         {
@@ -109,11 +111,12 @@ public sealed partial class Combat
     {
         if(key==27){direct=false;ClearGroup();return;}
         if(key=='C'){CloseMenu();return;}
+        if(LargeBattle&&key is 'Z' or 'Q'){TurnSquadPage(key=='Q'?1:-1);return;}
         if(key>='0'&&key<='9')
         {
             if(key is >= '1' and <= '3'&&extendOrder){UseGroup(key-'1',modifyGroup);return;}
             if(key=='0')ClearGroup();
-            else if(Squad().ElementAtOrDefault(key-'1') is {} member)Pick(member);
+            else if(Squad().ElementAtOrDefault(9*squadPage+key-'1') is {} member)Pick(member);
             return;
         }
         if(key=='P'){Ping();return;}
@@ -154,6 +157,8 @@ public sealed partial class Combat
         {
             if(!PickAtPointer())Show("ПКМ   Приказ    /    B   Оборона","RMB   Order    /    B   Defend");
         }
+        else if(LargeBattle&&pointer.Y>=230&&pointer.Y<274&&
+                (pointer.X is >=466 and <559 or >=655 and <748))TurnSquadPage(pointer.X<607?-1:1);
         else if(CommandScreen.RowAt(pointer) is >=0 and var row)DispatchKey('0'+row);
         else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=-202&&pointer.Y>=-275)
             DispatchKey(pointer.X<306?'E':pointer.X<530?'B':'X');
@@ -208,7 +213,7 @@ public sealed partial class Combat
         if(selectedMask==0&&(append||hold&&WindowNear(cursor,0)!=null))
         {
             // A queued order is individual from here on. Keep any existing rally as step one.
-            int mask=0;
+            Formation mask=0;
             foreach(var b in group)
             {
                 mask|=Bit(b);

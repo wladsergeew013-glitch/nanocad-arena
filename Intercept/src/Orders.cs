@@ -15,7 +15,12 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public bool Hold {get;init;}=default;
     public int Selected {get;init;}=default;
     public V? BoxStart {get;init;}=default;
-    public bool Chosen(int id)=>id==0?Selected==0:(Selected&(1<<id))!=0;
+    internal Formation? LocalUnits {get;init;}=default;
+    internal Formation[]? LocalGroups {get;init;}=default;
+    internal int Page {get;init;}=default;
+    internal Formation Members=>LocalUnits??(Formation)Selected;
+    internal Formation GroupMask(int i)=>LocalGroups!=null?LocalGroups[i]:(Formation)Groups[i];
+    public bool Chosen(int id)=>id==0?Members==0:Members.Contains(id);
     public SquadMember[] Squad {get;init;}=Array.Empty<SquadMember>();
     public bool Garage {get;init;}=default;
     public bool Airdrop {get;init;}=default;
@@ -35,7 +40,9 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?home.Groups.Select(group=>group.Word).ToArray():Array.Empty<int>(),
+        LocalGroups=direct&&LargeBattle?(Formation[])home.Groups.Clone():null,LocalUnits=LargeBattle?selectedMask:null,Page=direct?squadPage:0,
+        Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask.Word,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
         delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
@@ -87,7 +94,7 @@ public sealed partial class Combat
             return;
         }
         if(!treeOpen&&!garageOpen&&key=='N'){OpenBuild(direct||Dead);return;}
-        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;ClearGroup();return;}
+        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;squadPage=0;ClearGroup();return;}
         if(direct){DispatchKey(key);return;}
         if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
         if(garageOpen)

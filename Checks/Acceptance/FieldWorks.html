@@ -1,0 +1,166 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Перехват • База и войска</title>
+<style>
+:root{color-scheme:dark;--bg:#08121c;--panel:#101f2d;--focus:#84edd5;--ink:#f3f8fa;--muted:#a6bac9;--line:#253c4c;--team:#ff9e68;--mono:Consolas,ui-monospace,monospace}
+*{box-sizing:border-box}
+body{margin:0 auto;max-width:1640px;padding:0 clamp(16px,3vw,49px) 25px;background:var(--bg);color:var(--ink);font:16px/1.45 'Segoe UI',system-ui,sans-serif}
+header,footer,.row,.switches,.legend,.bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap}
+header{padding:21px 0;border-bottom:1px solid var(--line);margin-bottom:20px;justify-content:space-between}
+.brand{font-size:21px;font-weight:800;letter-spacing:.04em}
+.logo{display:inline-block;background:linear-gradient(90deg,var(--focus) 25%,transparent 25% 35%,var(--focus) 35% 60%,transparent 60% 70%,#ff935b 70%);width:38px;height:25px;transform:skewX(-23deg);vertical-align:-5px;margin:0 12px 0 6px}
+small,.stamp,kbd,.num{font:13px/1.4 var(--mono);letter-spacing:.045em}
+small,.stamp,.num{color:var(--muted)}
+main{display:grid;grid-template-columns:230px minmax(0,1fr);gap:clamp(16px,2.1vw,38px)}
+h1{font-size:clamp(27px,2.55vw,42px);line-height:1.04;letter-spacing:-.03em;margin:10px 0 24px}
+h2{font-size:clamp(22px,2vw,29px);line-height:1.12;margin:0}
+button,a{font:inherit;color:inherit;background:transparent;cursor:pointer;border:none}
+button{padding:8px 13px;color:var(--muted);text-align:left}
+a{color:var(--focus);text-underline-offset:4px}
+button:focus-visible,a:focus-visible{outline:2px solid #fff;outline-offset:3px}
+button:hover,a:hover{color:white;background:#1a3043}
+.chip{display:inline-block;padding:10px 16px;font-weight:700;text-decoration:none;background:var(--focus);color:#082922}
+button[aria-pressed=true]{color:white;background:#20374a}
+nav button{display:flex;border-left:3px solid transparent;width:100%;gap:12px;padding:9px 10px 9px 12px;font-size:15px;align-items:baseline}
+nav button[aria-pressed=true]{border-left-color:var(--team)}
+nav button[aria-pressed=true] .num{color:var(--team)}
+nav .stamp{margin:18px 0 6px;display:block;font-size:12px;color:#8daabc}
+.switches{gap:4px;background:var(--panel);padding:3px}
+.switches button{font-size:14px;white-space:nowrap}
+.switches button[aria-pressed=true]{box-shadow:inset 0 -2px var(--team)}
+.map button[aria-pressed=true]{box-shadow:inset 0 -2px #82bbf5}
+.switches button:disabled{opacity:.42;cursor:default}
+.bar{margin:0 0 12px;gap:9px}
+.row{margin-left:auto;gap:8px}
+.row button{font-size:20px;background:var(--panel);width:44px;text-align:center;padding:5px}
+.row button:hover{background:#244357}
+figure{margin:0}
+.picture{position:relative;display:block;padding:0;background:#091622;aspect-ratio:16/9;overflow:hidden}
+.picture img{display:block;width:100%;height:100%;object-fit:contain}
+.picture .enlarge{display:none;position:absolute;bottom:12px;right:12px;padding:7px 12px;color:var(--focus);background:#071622e6}
+.picture:hover .enlarge,.picture:focus .enlarge{display:block}
+#fail{position:absolute;inset:30% 10%;color:var(--muted);text-align:center}
+figcaption{padding:clamp(14px,2vw,25px);background:var(--panel);border-top:3px solid var(--team)}
+p{color:#c6d6e0;max-width:86ch;margin:10px 0 0}
+kbd{padding:5px 9px;color:var(--team);background:var(--bg)}
+footer{border-top:1px solid var(--line);margin:22px 0 0;padding-top:16px;font-size:14px;color:var(--muted)}
+footer a:last-child{margin-left:auto}
+@media(max-width:980px){
+main{grid-template-columns:1fr}
+nav{display:flex;overflow-x:auto;padding:3px 4px 12px;gap:3px}
+nav button{white-space:nowrap;width:auto;background:var(--panel)}
+nav .stamp{display:none}
+h1{margin-bottom:10px}
+.row{margin-left:0}
+header .stamp{display:none}
+}
+@media(max-width:620px){
+header{gap:5px}.brand{font-size:17px}.chip{font-size:14px;padding:9px 10px}
+.switches{flex:auto;justify-content:center}.switches button{padding:6px;flex:auto;text-align:center}
+.row{width:100%;justify-content:space-between}
+footer a:last-child{margin-left:0}
+}
+</style>
+</head>
+<body>
+<header>
+<div class="brand"><i class="logo"></i>ПЕРЕХВАТ</div>
+<span class="stamp">ЗАВОЕВАНИЕ &nbsp; / &nbsp; 0.41.1 · PREVIEW 3</span>
+<a class="chip" href="Acceptance.html">К приёмке &nbsp; ↗</a>
+</header>
+<main>
+<aside>
+<small>ОБЗОР СБОРКИ</small>
+<h1>База и войска</h1>
+<nav id="list" aria-label="Сюжеты"></nav>
+</aside>
+<section aria-label="Кадры из игры">
+<div class="bar">
+<div id="team" class="switches" role="group" aria-label="Фракция">
+<button data-k="west">Доминион</button><button data-k="east">Коллектив</button>
+</div>
+<div id="map" class="switches map" role="group" aria-label="Карта">
+<button data-k="port">Порт 17</button><button data-k="snow">Белый квартал</button>
+</div>
+<div class="row"><button id="prev" aria-label="Предыдущий кадр">←</button><small id="counter"></small><button id="next" aria-label="Следующий кадр">→</button></div>
+</div>
+<figure>
+<a id="full" class="picture" target="_blank" rel="noopener"><img id="frame" alt=""><span class="enlarge">Открыть PNG ↗</span>
+<span id="fail" hidden>Чтобы увидеть кадры, откройте FieldWorks.html из каталога Reports вместе с файлами engineer-*.png.</span></a>
+<figcaption aria-live="polite">
+<div class="legend"><h2 id="story"></h2><kbd id="key"></kbd></div>
+<p id="info"></p>
+</figcaption>
+</figure>
+</section>
+</main>
+<footer>
+<span>Кадры Windows · 1280 × 720</span>
+<a href="engineer-check.txt">Полевые проверки</a><a href="campus-result.txt">Экономика</a><a href="formation-result.txt">Размещение отрядов</a>
+<a href="Acceptance.html">Чек-лист из 40 пунктов ↗</a>
+</footer>
+<script>
+'use strict';
+const $=id=>document.getElementById(id);
+const scenes=[
+ ['office','Штаб','База и войска','M → J','Три шкалы сверху показывают, сколько мест занято пехотой, техникой и авиацией. Поставь в очередь до трёх пополнений. Штаб спишет влияние, когда появится место и новый боец выйдет на поле.'],
+ ['lab','Лаборатория','Защита науки','M → J → 1','Три уровня открывают ступени исследований. Если лабораторию разрушили, штаб сохраняет уже полученные технологии. Чтобы снова получать очки и открывать новые узлы, восстанови здание.'],
+ ['factory','Завод','Выпуск техники','M → J → 2','Первый уровень позволяет производить наземные машины, второй добавляет авиацию. После строительства проверь доступность шасси и собери вооружение в меню V.'],
+ ['choose','Заказ','Приказ на строительство','M → N','Выбери постройку и укажи площадку. Для полевой работы нужен инженер. Проверь доступность флага и остатки командных ресурсов.'],
+ ['route','Маршрут','От штаба на передовую','F','После подтверждения заказа найди исполнителя на карте. Пока инженер идёт к площадке, зарезервированные ресурсы видны в бюджете.'],
+ ['progress','Монтаж','Работа на энергоузле','M → N → 3','Следи за ходом монтажа у энергоузла. При появлении опасности инженер может прервать работу и защищаться.'],
+ ['generator','Генератор','Питание базы','M → N → 3','Накопленная энергия нужна для техники и части укреплений. Бой за энергоузел идёт отдельно от центральных флагов.'],
+ ['post','Пост','Защита флага','M → N','Инженер занимает место рядом с флагом. Задача и ход работы отображаются в меню отряда.'],
+ ['flag','Башня','Опорный пункт','M → N','Башня прикрывает площадку. Пехота сначала зачищает подступы, техника старается остаться за границей захвата.'],
+ ['outpost','Бункер','Улучшение бункера','M → N → 4','У Доминиона бункер получает автоматическое орудие. У Коллектива появляется ремонтный узел для бойцов и техники.'],
+ ['station','Снабжение','Полевой бот снабжения','M → N → 7','Обе армии могут поставить станцию за 36 металла и 4 энергии. Она пополняет боезапас и лечит после трёх секунд без входящего урона. При смене владельца флага станция отключается.'],
+ ['gunport','Укрытие','Огневая ячейка','M → N → 2, затем 8','Поставь стену за 20 металла. Для ворот и орудия добавь 32 металла, 320 влияния и 6 энергии. Старые постройки противника на своём флаге можно разобрать кнопкой 9.'],
+ ['supply-order','Заявка на бота','Снабжение в меню построек','M → N → 7','Пример для Доминиона на «Порту 17». Выбери спокойный флаг, укажи площадку и подтверди заказ.'],
+ ['roster','64 на 64','Состав большого боя','Tab · Z / Q','Стартовая расстановка в одиночном матче на «Порту 17». Проверены 128 отдельных позиций. Частоту кадров в бою с таким составом ещё предстоит измерить.'],
+ ['command','Седьмая страница','Приказы последней девятке','M → R · Z / Q','Пример для Доминиона на «Порту 17». Выбирай по номеру строки или значку на карте. Идентификатор бойца сохраняется при переходе между страницами.']
+];
+const labels={0:'01   ШТАБ',3:'02   ИНЖЕНЕРЫ',7:'03   УКРЕПЛЕНИЯ',12:'04   ПОРТ 17 · ДОМИНИОН'};
+let choice=0,team='west',map='port';
+const pad=n=>String(n).padStart(2,'0');
+const links=scenes.map((item,k)=>{
+ if(labels[k]){
+   const head=document.createElement('span');head.className='stamp';head.textContent=labels[k];$('list').append(head);
+ }
+ const btn=document.createElement('button'),num=document.createElement('span');
+ num.className='num';num.textContent=pad(k+1);
+ btn.append(num,item[1]);btn.onclick=()=>show(k);$('list').append(btn);return btn;
+});
+function show(k){
+ choice=(k+scenes.length)%scenes.length;
+ const [slug,short,title,key,note]=scenes[choice];
+ const fixed=choice>=12,side=fixed?'west':team,ground=fixed?'port':map;
+ const url='engineer-'+ground+'-'+side+'-'+slug+'.png';
+ const alt=title+' • '+(side==='east'?'Коллектив':'Доминион')+' • '+(ground==='port'?'Порт 17':'Белый квартал');
+ document.documentElement.style.setProperty('--team',side==='east'?'#6bf1d6':'#ff9e68');
+ for(const [group,selected] of [['team',side],['map',ground]]){
+  for(const button of $(group).children){
+   button.disabled=fixed;button.setAttribute('aria-pressed',String(button.dataset.k===selected));
+   button.onclick=()=>{if(group==='team')team=button.dataset.k;else map=button.dataset.k;show(choice);};
+  }
+ }
+ links.forEach((b,i)=>b.setAttribute('aria-pressed',String(choice===i)));
+ const active=links[choice],nav=$('list');
+ if(nav.scrollWidth>nav.clientWidth)nav.scrollLeft=active.offsetLeft-nav.offsetLeft-30;
+ $('info').textContent=note;$('story').textContent=title;$('key').textContent=key;
+ $('counter').textContent=pad(choice+1)+' / '+scenes.length;
+ $('fail').hidden=true;$('frame').alt=alt;$('frame').src=url;$('full').href=url;
+ $('full').setAttribute('aria-label',alt+' • Открыть в полном размере');
+}
+$('frame').onerror=()=>{$('fail').hidden=false;};
+$('prev').onclick=()=>show(choice-1);$('next').onclick=()=>show(choice+1);
+document.addEventListener('keydown',e=>{
+ if(e.ctrlKey||e.altKey||e.metaKey)return;
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){show(choice+(e.key==='ArrowRight'?1:-1));e.preventDefault();}
+});
+show(0);
+</script>
+</body>
+</html>

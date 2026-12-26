@@ -72,6 +72,9 @@ public sealed partial class Combat
         int id=0;
         if(planning||!Dead||Side!=1||!local)
         {
+            var h=BaseFor(false).HQ;
+            if(!h.ReplaceLosses&&h.Training.Count==0)
+            {Note("Нет заказа на пополнение   /   J","Queue a replacement   /   J");return;}
             var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&
                 Time+DropPod.Duration>=b.DeadAt+b.WaveDelay&&Ready(b.Id)<=Time&&(!planning||!NeedsCrewAtHome(b)));
             if(ally==null){Note("Нет ожидающих бойцов","Nobody waiting");return;}
