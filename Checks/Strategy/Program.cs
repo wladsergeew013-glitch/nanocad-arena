@@ -40,6 +40,7 @@ public sealed partial class Combat
                 CheckAssault(scene,east);
                 CheckFieldWorks(scene,east);
                 CheckSalvage(scene,east);
+                CheckCampus(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }

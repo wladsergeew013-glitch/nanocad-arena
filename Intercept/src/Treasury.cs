@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Restrictions apply to the currently delegated HQ. Direct player actions can
 // draw on the reserve. A faction controlled entirely by the AI has no player veto.
-public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim }
+public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim,Lab,Works,Infantry }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
     internal int Worker {get;init;}=default;
@@ -12,6 +12,9 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
         string L(string a,string b)=>lang.Pick(a,b);
         return Kind switch
         {
+            Purchase.Lab=>L("Лаборатория ","Laboratory ")+Item,
+            Purchase.Works=>L("Завод ","Factory ")+Item,
+            Purchase.Infantry=>Army.Name((Troop)Item,east,lang),
             Purchase.Reclaim=>WorkSpecs.Title(Kind,Item,0,lang,east),
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),
             Purchase.Study=>L("Наука · ","Tech · ")+Tech.Topic(Item,east,lang),
@@ -44,6 +47,9 @@ public sealed partial class Combat
         public readonly List<Payment> Entries=new(80);
         public bool Permits(Purchase kind)
         {
+            if(kind==Purchase.Lab)kind=Purchase.Study;
+            if(kind==Purchase.Works)kind=Purchase.Vehicle;
+            if(kind==Purchase.Infantry)kind=Purchase.Gear;
             if(kind is Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade or Purchase.Station or Purchase.Embrasure)kind=Purchase.Tower;
             return (Blocked&(1<<(int)kind))==0;
         }

@@ -5,6 +5,7 @@ internal static partial class CommandScreen
     internal static int PanelHit(V p,bool east)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
+        if(In(527,235,222,42))return 'J';
         for(int i=0;i<4;i++)
         {
 
@@ -32,7 +33,8 @@ internal static partial class CommandScreen
         string attack=open?(east?L("УНИЧТОЖЬТЕ ШТАБ","DESTROY HQ"):L("УНИЧТОЖЬТЕ ЯДРО","DESTROY CORE")):
             next==Sector.Control?L("ЦЕНТР E","CENTRAL E"):L("ШТУРМ ","ASSAULT ")+(east?"A":"D");
         T(84,250,attack,18,gold);
-        T(351,251,L("B C F G   +180 ВЛ   /   5 с","B C F G   +180 INF   /   5 s"),16,soft);
+        R(527,235,222,42,hover=='J'?0x365876:0x224448);
+        T(545,250,L("J   База и войска","J   Base and troops"),16,cold);
         for(int i=0;i<g.Sectors.Length;i++)
         {
             var f=g.Sectors[i];int tone=SectorColor(f,g);
@@ -62,18 +64,20 @@ internal static partial class CommandScreen
             T(x+299,y+42,key.ToString(),17,tone);
         }
         Facility(3,Math.Clamp(h.TowerLevel,0,2),L("Башня базы","Base tower"),
-            h.Rebuild>0?$"{h.Rebuild:0.0} s":$"{h.Tower} HP   /   {(h.Tower>0?800:1200)}"+L(" ВЛ  10 Э"," INF 10 E"),hot);
+            h.Rebuild>0?$"{h.Rebuild:0.0} s":WorkSpecs.Cost(Purchase.Tower,h.Tower>0?800:1200,10,g.Language),hot);
         Facility(4,12+Math.Clamp(h.Generator-1,0,2),L("Генератор","Generator"),h.Generator+L(" / 3    •    600 ВЛ"," / 3    •    600 INF"),gold);
-        Facility(5,6+Math.Clamp(h.Research-1,0,2),L("Исследования","Tech tree"),h.Science+L(" ОИ    /   Открыть"," RP    /    Open"),blue);
+        Facility(5,6+Math.Clamp(h.Research-1,0,2),L("Исследования","Tech tree"),h.Campus.Lab==0?
+            L("Нужна лаборатория   J","Build a lab   J"):h.Science+L(" ОИ    /   Открыть"," RP    /    Open"),blue);
         Facility(6,18+Math.Clamp(h.Gear-1,0,2),L("Снаряжение","Squad gear"),"LV "+h.Gear+L(" / 3   •   650 ВЛ  5 Э"," / 3   •   650 INF  5 E"),cold);
         T(84,-54,L("ТЕХНИКА","VEHICLES"),18);
-        T(313,-54,L("Выберите модель для настройки","Select a model to customize"),16,soft);
+        T(288,-54,h.Campus.Works==0?L("Постройте завод   /   J","Build a factory   /   J"):
+            L("Земля  ","Ground  ")+g.Limits.Ground+"/"+g.Limits.GroundMax+L("     Авиация  ","     Air  ")+g.Limits.Air+"/"+g.Limits.AirMax,16,soft);
         for(int i=0;i<4;i++)
         {
             int x=82+i*169,model=Hangar.Model(i,east),id=Equipment+model;
             var slot=h.Unit==model?h:g.OtherVehicles.FirstOrDefault(b=>b.Unit==model&&b.East==east);
             int level=Combat.MinimumTech(model),price=Combat.Prices[model+6],energy=Combat.Energy[model+6];
-            bool built=slot.Unit!=0,ready=h.Generator>0&&h.Research>=level&&h.Power>=energy&&field.Budget>=price;
+            bool built=slot.Unit!=0,ready=Combat.ProductionBlock(h.Campus,g.Limits,model,g.Language)==""&&h.Generator>0&&h.Research>=level&&h.Power>=energy&&field.Budget>=price;
             int color=built?cold:ready?gold:soft;
             R(x,-188,160,112,Face(id));R(x,-78,160,3,color);
             MapIcons.Vehicle(shapes,new V(x+26,-102,0),16,model,color,built&&slot.Vacant);

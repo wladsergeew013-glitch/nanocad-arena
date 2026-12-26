@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // A person's specialty survives assignment to a vehicle. A crew seat counts once,
 // even when the actor is absent from the geometry or a guest controls the slot.
-public enum Specialty { None, Commander, Assault, Guard, Medic, Mechanic, Engineer, Prism, Partner }
+public enum Specialty { None, Commander, Assault, Guard, Medic, Mechanic, Engineer, Prism, Partner, Sniper, Heavy }
 public enum DutyStatus { Foot, Pilot, Wounded, Returning, Landing }
 
 public sealed partial record ScoreRow
@@ -62,6 +62,8 @@ public sealed partial class Combat
         if(!Progression)return Specialty.None;
         if(b==seat)return Specialty.Partner;
         if(b.IsCt&&b.ScoutFrame&&b.Role==0)return Specialty.Prism;
+        if(b.Role==0&&b.Commission==Troop.Heavy)return Specialty.Heavy;
+        if(b.Role==0&&b.Commission==Troop.Marksman)return Specialty.Sniper;
         return b.Role switch{3=>Specialty.Engineer,2=>b.IsCt?Specialty.Mechanic:Specialty.Medic,
             1=>Specialty.Guard,_=>Specialty.Assault};
     }

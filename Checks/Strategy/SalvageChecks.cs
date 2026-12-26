@@ -88,12 +88,12 @@ public sealed partial class Combat
         g.home.Power=220;g.TeamCredits=4400;g.Command('8');
         Check(!g.PreviewBuild(g.Language,out _,out _).Ready&&!g.Pay(g.home,Purchase.Embrasure,320,6)&&g.TeamCredits==4400,"reject without metal");
         worker.Eye=g.yards[0].Point;
-        g.home.Wreck=worker.Eye;g.home.LostUnit=2;g.RememberWreck(g.home);
+        g.home.Wreck=worker.Eye;g.home.LostUnit=east?4:2;g.RememberWreck(g.home);
         int wreck=g.salvage[0].Key;
         Check(!g.CanSalvage(wreck,side),"cooldown");
-        g.home.Wreck=g.yards[1].Point;g.RememberWreck(g.home);g.SalvageTick(5,player);
+        g.home.Wreck=g.yards[1].Point;g.home.LostUnit=east?2:4;g.RememberWreck(g.home);g.SalvageTick(5,player);
         var snap=g.Snapshot();
-        Check(snap.Wrecks.Length==2&&snap.Wrecks[0].Origin==worker.Eye,"independent hulls");
+        Check(snap.Wrecks.Length==2&&snap.Wrecks[0].Origin==worker.Eye&&g.salvage[0].Value==50&&g.salvage[1].Value==42,"independent tank and walker hulls");
         Order(wreck);
         var competing=g.NewSite(foe,Purchase.Reclaim,wreck,false)!;
         g.StartJob(foe,competing);foe.Eye=competing.Site;

@@ -40,10 +40,13 @@ public sealed partial class Combat
             // Alternate heavy ground frames after losses. Preserve a ground
             // crew even with a fully researched aircraft factory.
             bool tank=(b.HQ.GroundOrders&1)!=0;
-            return east==tank?4:2;
+            int best=east==tank?4:2;
+            var cap=LimitsFor(b);
+            if(cap.Fits(best))return best;
+            if(cap.Fits(6-best))return 6-best;
         }
-        if(!air&&heavy&&b.Research>=3&&NearestVehicle(BaseFor(!east),Strongholds.FlightPad(east),510,false)==null)return 3;
-        if(Chassis(b,1)==null)return 1;
+        if(!air&&heavy&&b.HQ.Works>=2&&b.Research>=3&&NearestVehicle(BaseFor(!east),Strongholds.FlightPad(east),510,false)==null)return 3;
+        if(Chassis(b,1)==null&&LimitsFor(b).Fits(1))return 1;
         return 0;
     }
     private void ToggleEconomy()
@@ -89,7 +92,7 @@ public sealed partial class Combat
         if(RecipientChoice==Delivery.Player&&Infiltrator)
         {Show("Смените «Призму» для пилотирования","Change out of Prism to pilot");return;}
         // Direct purchases stay explicit. A standing HQ queue has FIFO priority.
-        if(!autoEconomy||airdrop||home.Order==0&&home.Research>=MinimumTech(wanted)&&home.Generator>0&&
+        if(!autoEconomy||airdrop||home.Order==0&&FactoryBlock(home,wanted,Language)==""&&home.Research>=MinimumTech(wanted)&&home.Generator>0&&
             AffordableChassis(key)&&CanExchange)
         {
             Invest(key,true);return;
@@ -131,6 +134,7 @@ public sealed partial class Combat
                 for(int i=6;i<6+MinimumTech(goal);i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
             }
             else foreach(int i in Development)if(!(i==Tech.Autopilot&&east)&&!Tech.Has(b.Mask,i)){topic=i;break;}
+            if(PlanCampus(b,topic,goal))return;
             if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
             if(b.Generator==0&&Allowed(Purchase.Grid)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Grid))
             {
@@ -159,7 +163,7 @@ public sealed partial class Combat
             }
             if(goal==0&&Allowed(Purchase.Transit)&&before>=1600&&east&&factory==null&&buildSite==null&&Time>factoryReady)
                 Deploy(true,new V(1800,523,64.03),local);
-            if(goal==0&&Allowed(Purchase.Transit)&&!east&&Bots.Any(x=>!x.IsCt&&!x.Alive&&!x.Pilot&&x.DeadAt>=0&&Time-x.DeadAt<6))
+            if(goal==0&&Allowed(Purchase.Transit)&&!east&&Bots.Any(x=>!x.IsCt&&!x.Alive&&!x.Pilot&&x.DeadAt>=0&&Time+DropPod.Duration>=x.DeadAt+x.WaveDelay))
             {
                 Deploy(false,new V(921,330,64.03),local);
             }

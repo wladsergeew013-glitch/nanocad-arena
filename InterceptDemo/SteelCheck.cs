@@ -89,14 +89,24 @@ public sealed partial class Combat
             var fleet=new Combat(scene,true){PlayerTeam=east?Team.CT:Team.T};
             fleet.BalanceBots();fleet.RestartRound(p);
             fleet.autoEconomy=false;fleet.TeamCredits=5000;fleet.home.Power=350;fleet.home.Generator=2;fleet.home.Mask=(1<<9)-1;
-            foreach(int type in new[]{2,3,4})
+            fleet.home.HQ.Works=2;
+            foreach(int type in new[]{2,3})
             {
                 fleet.RequestVehicle(6+type);
                 Test(fleet.home.Unit==type,"production "+type+" "+east+" "+fleet.Snapshot().Notice);
             }
-            Test(fleet.home.Vehicles.Count==4&&fleet.home.Vehicles.All(x=>x.Hull==HullCapacity(x.Unit)),"parking inventory");
+            var cash=fleet.TeamCredits;
+            fleet.RequestVehicle(10);
+            Test(fleet.TeamCredits==cash&&fleet.home.Vehicles.Count==3&&fleet.home.Vehicles.All(x=>x.Hull==HullCapacity(x.Unit)),"reject fourth vehicle over ground capacity");
             foreach(int type in new[]{3,2,4})
             {
+                if(type==4)
+                {
+                    var first=fleet.home.Vehicles.First(w=>w.Unit==2);
+                    fleet.HitUnit(first,500,false);
+                    fleet.RequestVehicle(10);
+                    Test(fleet.home.Unit==4&&first.Unit==0&&fleet.LimitsFor(fleet.home).Ground<=fleet.LimitsFor(fleet.home).GroundMax,"replace a lost vehicle within the limit");
+                }
                 var place=fleet.home.Vehicles.First(w=>w.Unit==type).Position;
                 p.Place(scene,place,0);fleet.BoardOrExit(p);
                 Test(fleet.Driving&&fleet.home.Unit==type,"enter "+type+" "+east);

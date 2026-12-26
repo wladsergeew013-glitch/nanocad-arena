@@ -170,7 +170,7 @@ public sealed partial class Combat
         }
         int key=bench+6;
         bool direct=!autoEconomy||airdrop;
-        bool canBuy=home.Generator>0&&home.Research>=MinimumTech(bench)&&AffordableChassis(key);
+        bool canBuy=FactoryBlock(home,bench,Language)==""&&home.Generator>0&&home.Research>=MinimumTech(bench)&&AffordableChassis(key);
         if(canBuy&&(direct||home.Order==0))return new(WorkshopAction.Build,"");
         if(!direct&&RestrictedOrder(bench))return Block(L("Заказ ограничен штабом   /   Y   Бюджет","Restricted by HQ   /   Y   Budget"));
         return new(direct?WorkshopAction.Blocked:WorkshopAction.Queue,QueueReason(bench,queue.Count));
@@ -180,6 +180,7 @@ public sealed partial class Combat
         string L(string ru,string en)=>Language.Pick(ru,en);
         int key=unit+6;
         var needs=new List<string>(4);
+        if(FactoryBlock(home,unit,Language) is {Length:>0} block)return block;
         if(home.Generator==0)needs.Add(L("генератор","generator"));
         if(home.Research<MinimumTech(unit))
         {

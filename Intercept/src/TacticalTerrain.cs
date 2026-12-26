@@ -110,7 +110,7 @@ internal sealed class TacticalTerrain
             }
         }
         int grid=view.Level>2?96:view.Level>0?192:384;
-        var origin=P(-2784,-1632);
+        var origin=P(TacticalView.West,TacticalView.South);
         for(double x=origin.X;x< -7;x+=grid*view.Scale)Box(x,-247,1.25,458,0x192F3F);
         for(double y=origin.Y;y<211;y+=grid*view.Scale)Box(-733,y,726,1.25,0x192F3F);
         // Raised structures leave their ground route visible. Solid feet draw on top.

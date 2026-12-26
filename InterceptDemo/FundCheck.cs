@@ -20,6 +20,8 @@ public sealed partial class Combat
         }
         SetBotCount(15,player);
         RestartRound(player,true);
+        // This fixture isolates reserves and permissions after the base is operational.
+        home.HQ.Lab=rival.HQ.Lab=3;home.HQ.Works=rival.HQ.Works=2;
         var f=home.Funds;
         Key('M');Tap(-512,-266);
         Check(Snapshot().Fund?.Total==0&&MapOpen,"click budget");

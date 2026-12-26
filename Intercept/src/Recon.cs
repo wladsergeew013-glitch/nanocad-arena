@@ -15,12 +15,12 @@ public readonly record struct Recon(V Center,double Radius)
         if(view is {} window)
         {
             double half=TacticalView.Height/(2*window.Zoom);
-            first=Math.Max(0,(int)((window.Center.Y-half+1632)/step)-1);
-            last=Math.Min(rows,(int)((window.Center.Y+half+1632)/step)+2);
+            first=Math.Max(0,(int)((window.Center.Y-half-TacticalView.South)/step)-1);
+            last=Math.Min(rows,(int)((window.Center.Y+half-TacticalView.South)/step)+2);
         }
         for(int i=first;i<last;i++)
         {
-            double y=-1632+i*step;
+            double y=TacticalView.South+i*step;
             int n=0;
             foreach(var s in sight)
             {
@@ -37,13 +37,13 @@ public readonly record struct Recon(V Center,double Radius)
                 if(view!=null&&(a.X>TacticalView.Right||b.X<TacticalView.Left))return;
                 PortHud.Box(shapes,a.X,a.Y,b.X-a.X,b.Y-a.Y+.4,0x0F1D2B);
             }
-            double x=-2784;
+            double x=TacticalView.West;
             for(int j=0;j<n;j++)
             {
-                Gap(x,Math.Min(4512,spans[j].l));
+                Gap(x,Math.Min(TacticalView.East,spans[j].l));
                 x=Math.Max(x,spans[j].r);
             }
-            Gap(x,4512);
+            Gap(x,TacticalView.East);
         }
     }
 }
@@ -61,6 +61,7 @@ public sealed partial class Combat
     private IEnumerable<Recon> Scouts(bool east)
     {
         yield return new(Strongholds.Position(east),640);
+        yield return new(Strongholds.Rear(east),500);
         if(!Dead&&(Side<0)==east)yield return new(lastEye,545);
         foreach(var b in Bots)if(b.Alive&&b.IsCt==east)yield return new(b.Eye,545);
         foreach(var s in sectors)if(s.Owner==(east?-1:1))yield return new(s.Center,s.Hull>0?485:330);

@@ -126,7 +126,7 @@ public sealed partial class Combat
             foreach(bool local in new[]{true,false})
             {
                 var faction=local?g.home:g.rival;
-                faction.Science=200;
+                faction.Science=200;faction.HQ.Lab=3;
                 g.Study(faction,19,local);Check(!Tech.Has(faction.Mask,19),"prerequisite");
                 foreach(int index in new[]{3,18,19,20})
                 {

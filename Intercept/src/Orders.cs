@@ -59,11 +59,19 @@ public sealed partial class Combat
             fundOpen=true;fundPage=0;noticeUntil=0;dragOrigin=null;dragTask=null;return;
         }
         if(key=='T'){ToggleEconomy();return;}
+        if(key=='J')
+        {
+            bool wasOpen=buildMode==OfficePage;
+            OpenCommand();noticeUntil=0;
+            if(!wasOpen)buildMode=OfficePage;
+            return;
+        }
         if(key=='M')
         {
             if(direct||treeOpen||garageOpen||buildMode!=0){OpenCommand();return;}
             CloseMenu();return;
         }
+        if(buildMode==OfficePage){OfficeCommand(key);return;}
         if(buildMode>0)
         {
             if(key=='C'){CloseMenu();return;}

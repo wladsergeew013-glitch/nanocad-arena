@@ -22,6 +22,7 @@ internal static class WorkSpecs
     internal static readonly Purchase[] Items={Purchase.Bunker,Purchase.Cover,Purchase.Grid,Purchase.Upgrade,Purchase.Flag,Purchase.Tower,Purchase.Station,Purchase.Embrasure,Purchase.Reclaim};
     internal static int Metal(Purchase kind)=>kind switch
     {
+        Purchase.Lab=>24,Purchase.Works=>36,
         Purchase.Cover=>20,Purchase.Bunker=>52,Purchase.Station=>36,Purchase.Embrasure=>32,
         Purchase.Tower=>36,Purchase.Upgrade=>40,Purchase.Flag=>46,_=>0
     };
@@ -35,6 +36,8 @@ internal static class WorkSpecs
     }
     internal static (int Cash,int Energy) Price(Purchase item,int level)=>item switch
     {
+        Purchase.Works=>level==1?(520,4):(730,12),
+        Purchase.Lab=>level switch{1=>(400,0),2=>(480,6),_=>(660,12)},
         Purchase.Grid=>(600,0),Purchase.Tower=>(level==1?Orders.Price:800,10),
         Purchase.Flag=>(800,15),Purchase.Bunker or Purchase.Cover or Purchase.Reclaim=>(0,0),
         Purchase.Upgrade=>(550,10),Purchase.Transit=>(1000,20),
@@ -49,6 +52,8 @@ internal static class WorkSpecs
         {
             Purchase.Reclaim=>index<0?L("Захват М","Capture M")+(-index):index>=Sector.Facilities?
                 L("Остов техники","Vehicle wreck"):L("Разбор ","Salvage ")+(char)('A'+Combat.FacilityId(index)),
+            Purchase.Lab=>L("Лаборатория ","Laboratory ")+level,
+            Purchase.Works=>L("Завод ","Factory ")+level,
             Purchase.Grid=>L("Генератор E","Generator E")+(index+1)+"   L"+level,
             Purchase.Flag=>L("Редут ","Post ")+letter,
             Purchase.Tower=>L("Башня базы","Base tower")+"   L"+level,

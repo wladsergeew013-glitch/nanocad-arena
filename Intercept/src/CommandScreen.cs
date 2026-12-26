@@ -29,14 +29,14 @@ internal static partial class CommandScreen
         void T(double x,double y,string text,double size=19,int c=ink)=>labels.Add(new(new(x,y,90),text,size,c));
         Box(-800,-450,1600,900,bg);
         Box(-771,312,1542,111,card);Box(-771,312,6,111,h.East?cold:hot);
-        T(-738,365,field.Build>0?L("ПОСТРОЙКИ","BUILD"):field.Direct?L("ОТРЯД","SQUAD"):g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
+        T(-738,365,field.Build==Combat.OfficePage?L("БАЗА И ВОЙСКА","BASE AND TROOPS"):field.Build>0?L("ПОСТРОЙКИ","BUILD"):field.Direct?L("ОТРЯД","SQUAD"):g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
         T(-738,331,(g.Snow?L("КВАРТАЛ    /    ","QUARTER    /    "):L("ПОРТ 17    /    ","PORT 17    /    "))+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
         T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
         T(119,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(119,331,h.Power.ToString(),29,cold);
         T(245,377,L("МЕТАЛЛ","METAL"),17,soft);T(245,331,h.Metal.ToString(),29,0xF5C38C);
         T(329,336,"+"+Combat.MetalIncome(g.Yards,h.East?-1:1)+L(" / 5 С"," / 5 S"),15,0xF5C38C);
-        T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,"+"+Combat.ScienceRate(h.Mask,Combat.Held(g.Sectors,h.East?-1:1)).ToString("0.##")+L(" / С"," / S"),16,blue);
+        T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(574,336,h.Campus.Lab==0?L("J  Лаборатория","J  Laboratory"):"+"+Combat.ScienceRate(h.Mask,Combat.Held(g.Sectors,h.East?-1:1)).ToString("0.##")+L(" / С"," / S"),16,blue);
         if(field.Tree)
         {
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
@@ -58,7 +58,7 @@ internal static partial class CommandScreen
             string[] branches={L("ЗАЩИТА","DEFENSE"),L("СНАБЖЕНИЕ","SUPPLY"),L("ТЕХНИКА","VEHICLES"),L("РЕДУТЫ","OUTPOSTS"),L("ЭНЕРГИЯ","ENERGY"),L("РЕМОНТ","RECOVERY"),L("РЕЗЕРВ","PERSONNEL")};
             for(int i=0;i<Tech.Autopilot;i++)
             {
-                var p=Node(i);bool owned=Tech.Has(h.Mask,i),open=Tech.Eligible(h.Mask,i);
+                var p=Node(i);bool owned=Tech.Has(h.Mask,i),open=owned||Tech.Eligible(h.Mask,i)&&h.Campus.Lab>=Tech.LabTier(i);
                 int tone=owned?cold:!open?soft:h.Science>=Tech.Price(i)?gold:blue;
                 if(i%3!=0)
                 {
@@ -71,12 +71,13 @@ internal static partial class CommandScreen
                 Box(p.X,p.Y,4,78,tone);
                 TechIcon(shapes,p,i,open?tone:0x618096);
                 T(p.X+78,p.Y+55,(i+1)+"   /   "+branches[i/3],14,tone);
-                T(p.X+318,p.Y+55,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):L("НУЖЕН ","NEED ")+i,14,tone);
+                T(p.X+318,p.Y+55,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):
+                    h.Campus.Lab<Tech.LabTier(i)?L("J  ЛАБ. ","J  LAB ")+Tech.LabTier(i):L("НУЖЕН ","NEED ")+i,14,tone);
                 T(p.X+78,p.Y+29,Tech.Topic(i,h.East,g.Language),21,open?ink:soft);
                 T(p.X+78,p.Y+7,desc[i],16,hovered?ink:soft);
             }
             bool builtIn=h.East,enabled=Tech.Uncrewed(h.East,h.Mask);
-            bool ready=Tech.Eligible(h.Mask,Tech.Autopilot);
+            bool ready=h.Campus.Lab>=3&&Tech.Eligible(h.Mask,Tech.Autopilot);
             int price=Tech.Price(Tech.Autopilot);
             int signal=enabled?cold:!ready?soft:h.Science>=price?gold:blue;
             Box(-720,-362,942,45,NodeAt(front.Pointer)==Tech.Autopilot?0x28455B:raised);
@@ -87,7 +88,7 @@ internal static partial class CommandScreen
             T(-443,-346,builtIn?L("Техника Коллектива действует без пилота","Collective vehicles operate without pilots"):
                 L("Машины воюют сами, пилоты вернутся в отряд","Vehicles fight on their own, pilots rejoin squad"),16,ink);
             T(12,-346,builtIn?L("ВСТРОЕН","BUILT IN"):enabled?L("ГОТОВО","DONE"):
-                !ready?L("НУЖЕН 08   /   ТАНК","NEED 08   /   TANK"):
+                h.Campus.Lab<3?L("J   ЛАБ. III","J   LAB III"):!ready?L("НУЖЕН 08   /   ТАНК","NEED 08   /   TANK"):
                 L("ИЗУЧИТЬ   /   ","RESEARCH   /   ")+price+L(" ОИ"," RP"),16,signal);
             T(247,-337,L("ЛКМ   Изучить     1–9   Быстрый выбор","Click to study     1–9   Shortcuts"),15,soft);
             T(247,-359,SquadBoard.Next(g,g.Strength(h.East)),15,cold);
@@ -113,6 +114,7 @@ internal static partial class CommandScreen
             void Mark(V v,int color,int r){var p=Project(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
             foreach(var b in new[]{h,g.Economy.Rival})
             {
+                if(field.Build!=Combat.OfficePage)CampusOnMap(g,shapes,labels,b);
                 V v=Strongholds.Position(b.East),p=Project(v);
                 var name=b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ");
                 MapIcons.Stronghold(shapes,labels,view,b.East,name,front.Pointer);
@@ -270,6 +272,11 @@ internal static partial class CommandScreen
             }
             foreach(var actor in g.Actors)
                 if(actor.Aid.Open&&actor.IsCt==h.East)AidHud.OnMap(shapes,labels,actor,Project(actor.Eye),false);
+            if(field.Build==Combat.OfficePage)
+            {
+                CampusOnMap(g,shapes,labels,h);
+                CampusOnMap(g,shapes,labels,g.Economy.Rival);
+            }
             MapCrop.Apply(shapes,start,labels,firstText);
             Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
             Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
@@ -289,7 +296,9 @@ internal static partial class CommandScreen
             }
             if(!field.Direct)
             {
-                string hint=field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
+                string hint=field.Build==Combat.OfficePage?L("Л   Лаборатория     З   Завод","L   Laboratory     F   Factory"):
+                    field.Build==9?L("Укажите М, остов или постройку","Pick a yard, wreck or wall"):
+                    field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
                     field.Build==6?L("Башня на своей базе","Tower at allied base"):
                     field.Build==3?L("Выберите энергоузел E","Select an E node"):L("Выберите свой флаг","Select an allied flag"):deployment?
                     L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
@@ -313,10 +322,12 @@ internal static partial class CommandScreen
                     T(-742,-335,L("R   Отряд   /   Выделите рамкой ЛКМ","R   Squad   /   Drag with LMB"),16,gold);
                     T(-352,-335,g.Dead?L("N   Инженер","N   Engineer"):L("N   Строительство","N   Construction"),16,gold);
                 }
+                else if(field.Build==Combat.OfficePage)OfficeFooter(g,shapes,labels);
                 else BuildPanel.Footer(g,shapes,labels);
             }
             Box(58,-337,716,625,card);
-            if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
+            if(field.Build==Combat.OfficePage)DrawOffice(g,shapes,labels);
+            else if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
             else if(field.Direct)DrawSquad(g,shapes,labels);
             else if(g.Dead)
             {

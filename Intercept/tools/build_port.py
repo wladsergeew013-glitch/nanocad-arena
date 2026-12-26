@@ -8,8 +8,8 @@ from terrain import HILLS, bake
 
 # Opposed bases share the same service bays, with different terrain beyond the gates.
 width, height = 1728, 1344
-apron = 1632
-extension = 2784
+apron = 2016
+extension = 3456
 outer = Box((-extension, -apron, 0), (width+extension, height + apron, 386), 'quay')
 west = [(-1310, 488), (-1212, 561), (-1288, 820), (-1198, 764),
         (-1248, 670), (-1350, 876), (-1240, 407), (-1210, 944)]
@@ -128,6 +128,26 @@ ridges=HILLS[1:7]+[(1300,-400,392,300,120),(1932,-222,283,257,92),
     (2271,2380,482,372,136),(3970,2560,371,315,120),(4146,1449,336,380,112),
     (3945,-528,460,316,128),(3177,-1226,530,327,142),(2285,-999,458,498,178),
     (708,-1280,277,353,103),(-557,-1170,346,363,102),(-1554,-1305,359,280,112)]
+
+# The outer roads reach the rear of either HQ. Break up sightlines with a
+# gantry at the salt quay and long shipyard slipways at the east dry dock.
+for x,y,w,d,h,skin in [
+    (-3180,-1060,156,650,142,'hangar'),(-3000,-1060,185,76,83,'slate'),
+    (-2816,125,105,281,104,'frost'),(-3108,940,208,122,82,'frost'),
+    (-3060,2030,310,119,147,'signal'),(-1724,2995,466,102,105,'cargo'),
+    (232,2960,482,131,82,'slate'),(2742,2980,124,206,150,'signal'),
+    (4530,2260,117,344,136,'hangar'),(4760,1370,162,398,78,'slate'),
+    (4550,252,117,270,119,'hangar'),(4770,-685,130,573,112,'hangar'),
+    (4316,-1504,414,154,92,'cargo'),(3250,-1790,510,108,147,'hangar'),
+    (1190,-1714,308,105,70,'frost'),(-1838,-1780,225,164,101,'signal')]:
+    boxes.append(obstacle(x,y,x+w,y+d,h,skin))
+for x in (-3240,-2752):
+    steel(x,1360,0,x+56,1440,224,'signal')
+steel(-3240,1360,224,-2696,1440,253,'slate')
+ridges.extend([(-3050,-1490,369,402,103),(-3090,580,314,238,66),
+    (-937,3100,415,230,101),(1580,3090,553,246,103),
+    (4800,880,299,324,78),(4780,-1170,356,385,124),
+    (2400,-1730,390,236,75),(-365,-1732,495,246,106)])
 
 if __name__ == '__main__':
     build_assets(name='Port 17', outer=outer, boxes=boxes, west=west, east=east,

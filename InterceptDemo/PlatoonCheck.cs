@@ -19,7 +19,7 @@ public sealed partial class Combat
             game.Time=game.freezeEnds+1;
             game.TeamCredits=5000;game.autoEconomy=false;game.ChooseSeat(Delivery.Reserve);
             var fast=game.home;
-            fast.Power=270;fast.Generator=2;fast.Mask=(1<<9)-1;
+            fast.Power=270;fast.Generator=2;fast.Mask=(1<<9)-1;fast.HQ.Works=2;
             var crew=game.Bots.Where(b=>!b.Enemy).Take(3).ToArray();
             if(east)
             {
@@ -132,6 +132,7 @@ public sealed partial class Combat
             game.TeamCredits=5000;
             var ground=game.home;
             ground.Power=270;ground.Generator=2;ground.Mask=511;ground.Science=100;
+            ground.HQ.Lab=3;ground.HQ.Works=2;
             ground.ReservedUntil=game.Time+30;
             game.ChooseSeat(Delivery.Reserve);game.RequestVehicle(9);
             var air=game.home;

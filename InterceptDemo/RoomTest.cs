@@ -5,6 +5,7 @@ public sealed partial class Combat
 {
     internal void FullRoomRoster()
     {
+        home.HQ.Lab=rival.HQ.Lab=1;
         foreach(int node in new[]{3,18})
         {
             home.Science=rival.Science=100;

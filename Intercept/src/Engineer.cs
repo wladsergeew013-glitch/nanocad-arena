@@ -45,8 +45,9 @@ public sealed partial class Combat
             return L("Инж. ","Eng. ")+target;
         }
         if(Demolition)return FoundryJob(bot);
-        return bot.Role switch{3=>L("Инженер","Engineer"),2=>bot.IsCt?L("Механик","Mechanic"):L("Медик","Medic"),
-            1=>L("Защитник","Guard"),_=>L("Штурмовик","Assault")};
+        if(Progression&&!bot.Alive&&!bot.Taken&&bot.DeadAt>=0&&Time>=bot.DeadAt+bot.WaveDelay)
+            return L("Ждёт штаб","Pending HQ");
+        return Army.Name(Deployed(bot),bot.IsCt,Language);
     }
     private bool OnSite(Bot bot)=>bot.Alive&&(bot.Id==builder&&building>0||bot.WorkTime>0&&bot.Project!=null);
     private int WorkProgress(Bot bot)

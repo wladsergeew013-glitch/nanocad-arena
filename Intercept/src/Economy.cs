@@ -7,6 +7,7 @@ public readonly record struct BaseView(bool East,int Research,int Generator,int 
     public int Scar {get;init;}=default;
     public V? Wreck {get;init;}=default;
     public int Metal {get;init;}=default;
+    public CampusView Campus {get;init;}=default;
     public int LostUnit {get;init;}=default;
     public double LostCourse {get;init;}=default;
     public double Age {get;init;}=default;
@@ -50,6 +51,11 @@ public sealed partial class Combat
     {
         public readonly Treasury Funds=new();
         public int Metal=InitialMetal;
+        public int Lab,Works;
+        public double BuildStart,BuildEnd;
+        public Purchase? Expansion;
+        public bool ReplaceLosses=true;
+        public readonly List<Troop> Training=new(3);
         public readonly PowerAccount GridAccount=new();
         public readonly List<Base> Vehicles=new(4);
         public readonly Equipment[] Equipment={new(),new(),new(),new(),new()};
@@ -142,7 +148,9 @@ public sealed partial class Combat
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
             Fitted=GearSet,Pods=GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
-            Metal=HQ.Metal,Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
+            Metal=HQ.Metal,Campus=new(HQ.Lab,HQ.Works,HQ.Expansion,HQ.Expansion==null?0:
+                Math.Clamp((time-HQ.BuildStart)/(HQ.BuildEnd-HQ.BuildStart),0,1)),
+            Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
             TowerLevel=TowerTier,Autonomous=Autonomous,Recalled=Returning,PilotId=Driver?.Id??0,BoardingId=Pickup?.Id??0,Reserve=Math.Max(0,ReservedUntil-time),Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Azimuth=Azimuth,Elevation=Elevation,Flash=Math.Clamp(1-(time-Burst)*8,0,1),Hand=Hand,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,Rebuild=Math.Max(0,Rebuild-time),
             Alert=AlertUntil>time,Science=(int)Science,Mask=Mask};
     }
@@ -182,6 +190,7 @@ public sealed partial class Combat
         if(available<Prices[key]){Note("Недостаточно влияния","Not enough influence");return;}
         if(key>=7)
         {
+            if(FactoryBlock(b,key-6,Language) is {Length:>0} wait){Note(wait,wait);return;}
             if(b.Generator==0 || b.Research<MinimumTech(key-6)){Note("Нужны генератор и исследование базы","Generator and research required");return;}
             if(b.Power<Energy[key]){Note("Мало энергии","More power required");return;}
             bool requested=local&&(!planning||b.Order>0);
@@ -237,8 +246,9 @@ public sealed partial class Combat
     private void EconomyTick(double dt,Player player)
     {
         double active=Math.Min(dt,Math.Max(0,Time-freezeEnds));
-        home.Science+=active*ScienceRate(home.Mask,Held(sectors,Side));
-        rival.Science+=active*ScienceRate(rival.Mask,Held(sectors,-Side));
+        if(home.HQ.Lab>0)home.Science+=active*ScienceRate(home.Mask,Held(sectors,Side));
+        if(rival.HQ.Lab>0)rival.Science+=active*ScienceRate(rival.Mask,Held(sectors,-Side));
+        if(active>0){BuildCampus(home);BuildCampus(rival);}
         if(active>0){FacilitiesTick();SalvageTick(active,player);}
         if(reviewHost!=null&&Strongholds.Pressure(Remaining)!=Strongholds.Pressure(Remaining-active))
             JournalEvent("Урон по открытой базе ×"+Strongholds.Pressure(Remaining));
@@ -256,8 +266,7 @@ public sealed partial class Combat
         foreach(var b in Bots)
         {
             if(b.Alive||b.Pilot||b.DeadAt<0||Time-b.DeadAt<b.WaveDelay||pods.Any(p=>p.Id==b.Id))continue;
-            b.Taken=false;
-            ReturnToDuty(b);
+            RefillSlot(b);
         }
         if(Time>=aiAt){aiAt=Time+6;PlanEconomy(false);}
         if(autoEconomy&&Time>=planAt){planAt=Time+(home.Order>0?1:6);PlanEconomy(true);}

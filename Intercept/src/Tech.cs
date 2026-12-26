@@ -29,6 +29,7 @@ internal static class Tech
         };
     }
     internal static int Price(int index)=>index==Autopilot?48:(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
+    internal static int LabTier(int index)=>index==Autopilot?3:1+index%3;
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
     internal static bool Eligible(int mask,int index)=>index==Autopilot?Has(mask,7):index%3==0||Has(mask,index-1);
@@ -42,6 +43,8 @@ public sealed partial class Combat
         if(index<0||index>=Tech.Count)return;
         if(index==Tech.Autopilot&&b.HQ==BaseFor(true).HQ){Note("Встроен в технику Коллектива","Built into Collective vehicles");return;}
         if(Tech.Has(b.Mask,index)){Note("Уже изучено","Already researched");return;}
+        if(b.HQ.Lab<Tech.LabTier(index))
+        {Note($"Нужна лаборатория {Tech.LabTier(index)}   /   M → J",$"Requires laboratory {Tech.LabTier(index)}   /   M → J");return;}
         if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
         int cost=Tech.Price(index);
         if(b.Science<cost){Note("Не хватает очков исследований","Need more research points");return;}
@@ -61,7 +64,7 @@ public sealed partial class Combat
     private static readonly int[] Development={3,6,0,7,18,Tech.Autopilot,4,1,8,19,5,2,9,10,12,15,13,20,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
-        if(Progression&&b.Role==3&&b.Template==0)return b.Rank>0?"xm1014":"m3";
+        if(Progression)return Army.Kit(Deployed(b),mask,b.Rank);
         string id=b.Template switch{
             1=>b.Rank>=2?"orion":"scout",
             2=>b.Rank>=1?"cyclone":"m249",

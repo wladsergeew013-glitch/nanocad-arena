@@ -988,6 +988,15 @@ internal static partial class WorldArt
             }
             foreach(var p in m.Sorted())yield return p;
             }
+            for(int k=0;k<2;k++)
+            {
+                int slot=Combat.CampusSlot(b.East,k==0);
+                var at=Combat.CampusPad(slot);
+                if((eye-at).Length>1180||Outside(at,204))continue;
+                bool active=b.Campus.Construction==(k==0?Purchase.Lab:Purchase.Works);
+                if(active||(k==0?b.Campus.Lab:b.Campus.Works)==0)
+                    foreach(var piece in SitePad(b,slot,eye,g.Time))yield return piece;
+            }
             var bay=Strongholds.Bay(b.East)-Z*64;
             if((eye-bay).Length<1550&&!Outside(bay,208))
             {

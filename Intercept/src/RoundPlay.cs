@@ -196,7 +196,7 @@ public sealed partial class Combat
         if(Bots.Count>BotCount)BalanceBots();
         if(Progression)
         {
-            foreach(var b in Bots)b.SquadSlot=-1;
+            foreach(var b in Bots){b.SquadSlot=-1;b.Commission=Troop.Line;b.RequisitionAt=0;b.Rank=b.Template=0;}
             foreach(var b in Bots)JoinSquad(b);
         }
         ResetEquipment(manual||swap);

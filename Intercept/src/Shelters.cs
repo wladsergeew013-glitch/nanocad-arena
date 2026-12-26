@@ -65,10 +65,12 @@ public sealed partial class Combat
         bool node=Sector.IsGrid(slot);
         endurance[slot]=0;
         if(salvaged)damagedUntil[slot]=0;
-        else Rubble(node?grid[slot-Sector.GridStart].Point-new V(0,0,64):RecoverySpot(slot)-SocketHeight,slot);
+        else Rubble(node?grid[slot-Sector.GridStart].Point-new V(0,0,64):
+            Sector.IsCampus(slot)?CampusPad(slot):RecoverySpot(slot)-SocketHeight,slot);
         scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
         shelterMask&=~(1<<slot);
-        if(node)
+        if(Sector.IsCampus(slot))DisableCampus(slot);
+        else if(node)
         {
             var cell=grid[slot-Sector.GridStart];
             BaseFor(cell.Owner<0).Generator--;
@@ -103,7 +105,7 @@ public sealed partial class Combat
         {
             if(w.Side==side||slot>=0&&w.Slot!=slot)continue;
             // Idle captured structures are material, not an active threat.
-            if(!Sector.IsGrid(w.Slot)&&sectors[FacilityId(w.Slot)].Owner==side)continue;
+            if(!Sector.IsGrid(w.Slot)&&!Sector.IsCampus(w.Slot)&&sectors[FacilityId(w.Slot)].Owner==side)continue;
             var center=(w.High+w.Low)*.5;
             if((unit.Eye-center).Length>390)continue;
             var hit=w.Fraction(unit.Eye,center,out _);
@@ -219,7 +221,12 @@ internal static partial class WorldArt
                 var c=wall.Low+span;
                 mesh.Part(c-Z*span.Z,c+Z*span.Z,x,span.X,span.Y,wall.Tint);
             }
-            if(slot>=Sector.StationStart)
+            if(Sector.IsCampus(slot))
+            {
+                var b=(g.Economy.Home.East==(first.Side<0)?g.Economy.Home:g.Economy.Rival);
+                CampusModel(mesh,slot,b,g.Time,(eye-center).Length<810);
+            }
+            else if(slot>=Sector.StationStart)
             {
                 int id=slot-Sector.StationStart;
                 var s=g.Sectors[id];

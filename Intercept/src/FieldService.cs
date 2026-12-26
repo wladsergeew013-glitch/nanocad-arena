@@ -138,6 +138,16 @@ internal static class InspectHud
         {
             if(w.Slot>=g.FacilityHealth.Length)continue;
             int k=w.Slot;
+            if(Sector.IsCampus(k))
+            {
+                var team=g.Economy.Home.East==(w.Side<0)?g.Economy.Home:g.Economy.Rival;
+                bool lab=Combat.LabSlot(k);
+                int tier=lab?team.Campus.Lab:team.Campus.Works;
+                Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],Combat.CampusHull(lab,tier),w.Side<0,
+                    (lab?"ЛАБОРАТОРИЯ ":"ЗАВОД ")+tier,(lab?"LAB ":"FACTORY ")+tier,
+                    lab?L("Производит очки исследований","Generates research points"):L("Обеспечивает выпуск техники","Enables vehicle production"));
+                continue;
+            }
             bool offline=!Sector.IsGrid(k)&&g.Sectors[Combat.FacilityId(k)].Owner!=w.Side;
             string status=(w.Side<0)!=g.Economy.Home.East?L("Без питания   /   M → N → 9   Разбор","Offline   /   M → N → 9   Salvage"):
                 L("Без питания   /   Верните флаг","Offline   /   Retake this flag");

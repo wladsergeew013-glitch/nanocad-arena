@@ -83,9 +83,10 @@ internal static class Hangar
                 T(x+70,-22,slot.Hull+" HP",18,signal);
                 T(x-158,-54,Combat.Loadout(slot.Module,tier,g.Language),17,soft);
             }
-            else T(x-159,-15,price+L(" ВЛ"," INF")+"    /    "+energy+L(" Э"," E"),19,gold);
+            else T(x-159,-15,price+L(" ВЛ"," INF")+"  /  "+energy+L(" Э"," E")+"  /  "+Combat.Seats(tier,east)+L(" мест."," slots"),16,gold);
             int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
-            string missing=b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
+            string missing=Combat.ProductionBlock(b.Campus,g.Limits,tier,g.Language) is {Length:>0} block?block:
+                b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
                 b.Research<level?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
                 g.Field.Budget<price?L("Нужно ещё ","Need ")+(price-g.Field.Budget)+L(" ВЛ"," INF"):
                 b.Power<energy?L("Заряд   ","Charging   ")+b.Power+" / "+energy:

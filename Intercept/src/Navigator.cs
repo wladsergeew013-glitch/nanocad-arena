@@ -60,7 +60,7 @@ internal static partial class CommandScreen
         R(-59-length,223,2,6,soft);R(-61,223,2,6,soft);
         Text(-50,218,meters+L(" м"," m"),14,soft);
         if(g.Notice.Length==0)
-            Text(-742,-396,TacticalView.OverMini(ptr)?L("ЛКМ   Перейти в район    /    Тяните для перемещения",
+            Text(-742,-435,TacticalView.OverMini(ptr)?L("ЛКМ   Перейти в район    /    Тяните для перемещения",
                 "LMB   Jump to area    /    Drag to pan"):
                 L("Колесо   Масштаб     WASD   Сдвиг     F   Найти     P   Сигнал",
                   "Wheel   Zoom     WASD   Pan     F   Locate     P   Ping"),16,soft);

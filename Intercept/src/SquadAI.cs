@@ -3,7 +3,7 @@ public sealed partial class Combat
 {
     // Keep a slot for the life of a match. Orders and respawns must not turn
     // the last recruit into a guard or change a specialist's job when IDs move.
-    private void JoinSquad(Bot member)
+    private void JoinSquad(Bot member,bool opening=true)
     {
         if(!Progression)return;
         int occupied=0,others=0;
@@ -23,7 +23,7 @@ public sealed partial class Combat
         if(trialKeepGunner&&member.IsCt)scout=others>=4;
 #endif
         member.ScoutFrame=slot==0&&scout;
-        if(lead!=null)lead.ScoutFrame=scout;
+        if(opening&&lead!=null)lead.ScoutFrame=scout;
     }
 
     private void AssignTask(Bot bot)
@@ -75,6 +75,7 @@ public sealed partial class Combat
             var gate=sectors[Strongholds.Objective(sectors,b.IsCt)];
             target=Strongholds.Open(sectors,!b.IsCt)?opposite:gate.Center+new V(0,(b.Id%3-1)*40,0);
         }
+        else if(RaidIndustry(b) is {} raid)target=raid;
         else if(HomeDuty(b))
             target=sectors[Strongholds.Gate(b.IsCt)].Center;
         else if(GuardHouse(b) is {} watch)

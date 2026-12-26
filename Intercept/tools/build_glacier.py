@@ -128,6 +128,21 @@ drifts.extend([(-2340,-1060,371,469,119),(-1922,389,351,231,124),
     (3974,1439,366,306,132),(4078,-361,393,464,151),
     (3245,-1239,515,318,133),(2307,-1284,339,268,108),
     (558,-1219,245,426,77),(-852,-1173,446,392,167)])
+# Snowed-in outer blocks create two oblique approaches to the rear workshops.
+# Shelled facades leave gaps for infantry and a vehicle-wide service street.
+for x,y,h,skin,turn in [
+    (-3190,-1290,191,"masonry",True),(-2970,-388,175,"brick",False),
+    (-3075,834,164,"brick",True),(-3195,1870,236,"masonry",False),
+    (-1300,3005,190,"brick",False),(460,3025,148,"masonry",False),
+    (2870,3010,176,"brick",False),(4640,2120,219,"masonry",False),
+    (4810,1100,186,"brick",True),(4535,40,198,"masonry",False),
+    (4780,-900,171,"masonry",True),(3500,-1800,174,"brick",False),
+    (1250,-1800,173,"brick",True),(-1360,-1800,217,"masonry",True)]:
+    ruin(x,y,h,skin,turn)
+drifts.extend([(-3048,-886,379,365,136),(-3090,361,305,398,106),
+    (-2780,2553,508,414,151),(-40,3070,314,242,73),
+    (1840,3040,533,296,106),(4730,640,345,358,125),
+    (4710,-1288,429,363,108),(2416,-1712,488,236,67),(-524,-1720,459,284,119)])
 if __name__=="__main__":
     directory=Path(__file__).resolve().parents[1]/"assets"
     build_assets(name="White Quarter",outer=outer,boxes=structures,

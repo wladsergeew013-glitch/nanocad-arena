@@ -101,6 +101,8 @@ public sealed partial class Combat
     {
         public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter;
         public int Lane,Role;
+        internal Troop Commission;
+        internal double RequisitionAt;
         internal Refuge RefugeKind;
         internal bool FallingBack=>RefugeKind!=Refuge.None;
         internal int MedicalSite=-1;
@@ -747,7 +749,7 @@ public sealed partial class Combat
                 if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
-                    if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
+                    if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt&&Deployed(bot) is Troop.Line or Troop.Guard)Scavenge(bot);
                     if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
                 }
                 if(Time>=bot.DecideAt)Decide(bot);
@@ -1065,6 +1067,8 @@ public sealed partial class Combat
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
         EdgeKit=edgeKit,EdgeMotion=Infiltrator?SweepPose(Time-lastShot,edgeKit):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
+        Limits=Progression?LimitsFor(home):default,OrdersForHQ=home.HQ.Training.ToArray(),ReplaceLosses=home.HQ.ReplaceLosses,
+        OpenPositions=Progression?FallenCount(Side<0):0,
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),

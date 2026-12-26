@@ -114,7 +114,7 @@ internal sealed partial class GameWindow
         Tap(Keys.R);Tap(Keys.D1);Tap(Keys.G);Tap(Keys.B);Step();Check(game.Snapshot().Field.Direct,"Orders");Save("orders");
         Tap(Keys.X);Tap(Keys.R);Step();
         Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.D4);Step();Save("air");Tap(Keys.D1);Step();Tap(Keys.V);Step();
-        Tap(Keys.D5);Step();Save("tech");Tap(Keys.D1);Step();Check(game.Snapshot().Economy.Home.Mask==1,"Research");Tap(Keys.D0);Step();
+        Tap(Keys.D5);Step();Save("tech");Tap(Keys.D1);Step();Check(game.Snapshot().Economy.Home is {Mask:0,Campus.Lab:0},"Research locked before laboratory");Tap(Keys.D0);Step();
         Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==1,"Generator");
         Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
         Tap(Keys.C);Step();

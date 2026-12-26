@@ -5,7 +5,8 @@ namespace CadDustLab;
 public readonly record struct TacticalView(int Level,double OffsetX,double OffsetY)
 {
     internal const int MaxLevel=4;
-    internal const double Width=7296,Height=4608;
+    internal const double West=-3456,South=-2016,East=5184,North=3360;
+    internal const double Width=East-West,Height=North-South;
     internal const double Left=-733,Right=-7,Bottom=-247,Top=211;
     internal static readonly V Mid=new(-370,-18,0),WorldMid=new(864,672,0);
     private static readonly double[] Levels={1,1.5,2.25,3.5,5};
@@ -26,6 +27,8 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         var bay=Plot(Strongholds.Bay(east));
         var flag=Plot(Sector.Location(Strongholds.Gate(east)));
         var rear=Plot(Strongholds.Rear(east));
+        var lab=Plot(Combat.CampusPad(Combat.CampusSlot(east,true)));
+        var factory=Plot(Combat.CampusPad(Combat.CampusSlot(east,false)));
         for(int i=0;i<10;i++)
         {
             double x=side*(i<2?63:i<6?-63:-116);
@@ -34,15 +37,15 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
             if(p.X-TagHalfWidth<Left+2||p.X+TagHalfWidth>Right-2||
                p.Y-TagHalfHeight<Bottom+2||p.Y+TagHalfHeight>Top-2)continue;
             bool Over(V v,double r)=>Math.Abs(p.X-v.X)<TagHalfWidth+r&&Math.Abs(p.Y-v.Y)<TagHalfHeight+r;
-            if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24))return p;
+            if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24)&&!Over(lab,12)&&!Over(factory,12))return p;
         }
         return null;
     }
     internal bool OverBaseTag(V pointer,bool east)=>BaseTag(east) is {} tag&&
         Math.Abs(pointer.X-tag.X)<=TagHalfWidth&&Math.Abs(pointer.Y-tag.Y)<=TagHalfHeight;
     public V Vehicle(BaseView b,Sector[] flags)=>Plot(b.Position)+MapIcons.Offset(b,flags)*(1/Zoom);
-    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,-2746,4474),
-                              Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,-1594,2938),64.03);
+    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,West+38,East-38),
+                              Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,South+38,North-38),64.03);
     internal TacticalView CenterAt(V point)
     {
         double shift=(1-1/Zoom)*.5;

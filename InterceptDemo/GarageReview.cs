@@ -47,7 +47,7 @@ public sealed partial class Combat
             }
             void Supply()
             {
-                g.home.Mask=511;g.home.Power=300;g.home.Generator=2;g.TeamCredits=5000;
+                g.home.HQ.Works=2;g.home.Mask=511;g.home.Power=300;g.home.Generator=2;g.TeamCredits=5000;
             }
             void Picture(string name)=>save(name+"-"+id,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
 

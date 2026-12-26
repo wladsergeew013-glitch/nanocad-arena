@@ -1,0 +1,158 @@
+namespace CadDustLab;
+
+// A troop is paid for once. A squad slot and its command history can outlive
+// several different troops. The local commander is never part of this budget.
+public enum Troop { Line,Guard,Medic,Engineer,Marksman,Heavy,Prism }
+internal static class Army
+{
+    internal static int Cost(Troop kind)=>kind switch
+    {
+        Troop.Guard=>100,Troop.Medic=>110,Troop.Engineer=>120,Troop.Marksman=>155,
+        Troop.Heavy=>230,Troop.Prism=>170,_=>80
+    };
+    internal static int Weight(Troop kind)=>kind switch
+    {
+        Troop.Heavy=>3,Troop.Line or Troop.Guard=>1,_=>2
+    };
+    internal static int Requires(Troop kind)=>kind switch
+    {
+        Troop.Marksman=>4,Troop.Heavy=>1,_=>-1
+    };
+    internal static string Name(Troop kind,bool east,UiLanguage lang)
+    {
+        string L(string a,string b)=>lang.Pick(a,b);
+        return kind switch
+        {
+            Troop.Medic=>east?L("Механик","Mechanic"):L("Медик","Medic"),
+            Troop.Engineer=>L("Инженер","Engineer"),
+            Troop.Guard=>L("Защитник","Guard"),
+            Troop.Marksman=>L("Снайпер","Sniper"),
+            Troop.Heavy=>east?L("Колосс","Colossus"):L("Гвардеец","Vanguard"),
+            Troop.Prism=>L("Призма","Prism"),
+            _=>east?L("Стрелок","Rifle unit"):L("Морпех","Marine")
+        };
+    }
+    internal static string Kit(Troop kind,int mask,int rank)=>kind switch
+    {
+        Troop.Guard=>rank>1?"aug":"ump45",
+        Troop.Medic=>"vesper",
+        Troop.Engineer=>rank>0?"xm1014":"m3",
+        Troop.Marksman=>Tech.Has(mask,5)?"orion":"scout",
+        Troop.Heavy=>"cyclone",
+        Troop.Prism=>"knife",
+        _=>Tech.Has(mask,4)?"kite":rank>0?"aug":"galil"
+    };
+    internal static bool Open(Troop kind,bool east,int mask)=>
+        (kind!=Troop.Prism||east)&&(Requires(kind)<0||Tech.Has(mask,Requires(kind)));
+}
+public sealed partial class Combat
+{
+    private static Troop Deployed(Bot b)=>b.Role switch
+    {
+        3=>Troop.Engineer,2=>Troop.Medic,1=>Troop.Guard,
+        _=>b.IsCt&&b.ScoutFrame?Troop.Prism:b.Commission
+    };
+    private static void FitTroop(Bot member,Troop kind)
+    {
+        member.Role=kind switch{Troop.Engineer=>3,Troop.Medic=>2,Troop.Guard=>1,_=>0};
+        member.ScoutFrame=kind==Troop.Prism;
+        member.Commission=kind;
+        member.Rank=member.Wallet=0;
+        member.RequisitionAt=0;
+    }
+    private bool InStrength(Bot b)=>b.Alive||b.Pilot||HelpWindow(b)>0;
+    private int InfantryUse(Base team)
+    {
+        bool east=team.HQ==BaseFor(true).HQ;int score=0;
+        foreach(var b in Bots)if(b.IsCt==east&&InStrength(b))score+=Army.Weight(Deployed(b));
+        return score;
+    }
+    private int InfantryCap(Base team)=>Math.Max(5,(BotCount+2)/2+5)+2*Tech.Recruits(team.Mask);
+    private int FallenCount(bool east)
+    {
+        int n=0;
+        foreach(var b in Bots)if(b.IsCt==east&&b.DeadAt>=0&&!InStrength(b))n++;
+        return n;
+    }
+
+    private Troop Replacement(Base team,Bot b)
+    {
+        if(b.Template!=0)
+            return b.Template switch{1=>Troop.Marksman,2=>Troop.Heavy,_=>Troop.Line};
+        bool medic=false,engineer=false,guard=false,sniper=false,heavy=false,prism=false;
+        int other=0;
+        foreach(var peer in Bots)
+        {
+            if(peer.IsCt!=b.IsCt||peer==b||!InStrength(peer))continue;
+            other++;
+            switch(Deployed(peer))
+            {
+                case Troop.Medic:medic=true;break;
+                case Troop.Engineer:engineer=true;break;
+                case Troop.Guard:guard=true;break;
+                case Troop.Marksman:sniper=true;break;
+                case Troop.Heavy:heavy=true;break;
+                case Troop.Prism:prism=true;break;
+            }
+        }
+        if(other>0&&!engineer&&team.HQ.Engineers)return Troop.Engineer;
+        if(other>=2&&!medic)return Troop.Medic;
+        if(!guard&&team.AlertUntil>Time)return Troop.Guard;
+        if(other>=2&&!heavy&&Army.Open(Troop.Heavy,b.IsCt,team.Mask))return Troop.Heavy;
+        if(other>=2&&!sniper&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
+        if(other>=3&&b.IsCt&&!prism)return Troop.Prism;
+        if(other>=3&&!guard)return Troop.Guard;
+        return Troop.Line;
+    }
+    private bool PurchaseReplacement(Bot b)
+    {
+        if(b.Alive||b.Pilot||b.DeadAt<0||HelpWindow(b)>0||Time-b.DeadAt<b.WaveDelay)return false;
+        if(b==seat)return true;
+        var team=BaseFor(b.IsCt);
+        bool ordered=team.HQ.Training.Count>0;
+        if(!ordered&&!team.HQ.ReplaceLosses)return false;
+        Troop kind=ordered?team.HQ.Training[0]:Replacement(team,b);
+        int room=InfantryCap(team)-InfantryUse(team);
+        bool Affordable(Troop t)=>room>=Army.Weight(t)&&Army.Open(t,b.IsCt,team.Mask)&&
+            (Allied(team)?TeamCredits:enemyCredits)>=Army.Cost(t)&&
+            (ordered||WithinLimits(team,Purchase.Infantry,Army.Cost(t)));
+        // A manual order waits for its own cost. The AI can fall back to
+        // a cheaper line soldier when it cannot afford another specialist.
+        if(!Affordable(kind))
+        {
+            if(ordered||!Affordable(Troop.Line))return false;
+            kind=Troop.Line;
+        }
+        if(!Pay(team,Purchase.Infantry,Army.Cost(kind),item:(int)kind,automatic:!ordered))return false;
+        if(ordered)team.HQ.Training.RemoveAt(0);
+        FitTroop(b,kind);
+        return true;
+    }
+    private void RefillSlot(Bot b)
+    {
+        if(Time<b.RequisitionAt)return;
+        b.RequisitionAt=Time+.66;
+        if(!PurchaseReplacement(b))return;
+        b.Taken=false;
+        ReturnToDuty(b);
+    }
+    private void Enlist(Troop kind)
+    {
+        var q=home.HQ.Training;
+        string L(string a,string b)=>Language.Pick(a,b);
+        if(!Army.Open(kind,Side<0,home.Mask))
+        {
+            if(Army.Requires(kind)>=0)
+            {
+                var text=L("Нужно исследование   /   ","Research required   /   ")+Tech.Topic(Army.Requires(kind),Side<0,Language);
+                Show(text,text);
+            }
+            return;
+        }
+        if(q.Count>=3){Show("В очереди три бойца","Three troops already queued");return;}
+        q.Add(kind);Cue(Sound.Order);
+        string label=Army.Name(kind,Side<0,Language)+L("   /   Следующее пополнение","   /   Next replacement");
+        Show(label,label);
+    }
+    private static void PauseRecruitment(Headquarters h)=>h.ReplaceLosses=!h.ReplaceLosses;
+}

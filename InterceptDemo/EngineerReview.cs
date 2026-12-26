@@ -26,6 +26,7 @@ public sealed partial class Combat
 {
     internal void ReviewSites(Player player,TextWriter log,string tapes,Action<string,Frame> save)
     {
+        var originalTeam=PlayerTeam;
         string id="engineer-"+(scene.Arena.Snow?"snow":"port")+(Side<0?"-east":"-west");
         int count=0;
         void Require(bool good,string description)
@@ -148,7 +149,9 @@ public sealed partial class Combat
             var camera=new CameraPose(eye,yaw,Math.Asin(delta.Unit.Z));
             save(id+"-"+name,scene.Render(Time,camera,Snapshot() with{PlayerEye=eye,PlayerYaw=yaw}));
         }
-        foreach(int type in new[]{3,1,4,2,5,6})
+        var six=new[]{3,1,4,2,5,6};
+        home.HQ.Metal=six.Sum(type=>WorkSpecs.Metal(WorkSpecs.Items[type-1]));
+        foreach(int type in six)
         {
             var kind=WorkSpecs.Items[type-1];var aim=kind==Purchase.Grid?grid[node].Point:sectors[flag].Center;
             worker.Eye=anchor;
@@ -185,7 +188,7 @@ public sealed partial class Combat
             Require(worker.Project==null&&credits-TeamCredits==state.Cash&&power-home.Power==state.Energy&&
                 MaterialsHeld()==default&&home.Funds.Entries[0].Worker==worker.Id&&home.Funds.Entries[0].Kind==kind,$"{kind} exact charge");
         }
-        Require(endurance[flag]>0&&endurance[flag+Sector.Count]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1,"six projects active");
+        Require(endurance[flag]>0&&endurance[flag+Sector.Count]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1&&home.HQ.Metal==0,"six projects active at exact metal cost");
         CloseMenu();
         foreach(var b in Bots)b.Eye=Strongholds.Rear(b.IsCt);
         var recipient=Bots.First(b=>b.IsCt&&b.Alive);
@@ -249,6 +252,8 @@ public sealed partial class Combat
         Require(worker.Project?.Directed==true,"squad rally preserves construction");
         ChangeTeam(Side>0?Team.CT:Team.T,player);
         Require(worker.Project==null&&MaterialsHeld()==default,"side switch withdraws order");
+        ChangeTeam(originalTeam,player);
+        Require(PlayerTeam==originalTeam,"review returns to its labelled faction");
         Begin();worker=Squad().First(b=>b.Role==3);
         home.HQ.FieldWork=true;
         ExpandGrid(true);
@@ -292,6 +297,41 @@ public sealed partial class Combat
         }
         Portrait(2,"station","БОТ СНАБЖЕНИЯ");
         Portrait(1,"gunport","ОГНЕВАЯ ЯЧЕЙКА");
+        Begin();home.HQ.Metal=350;
+        Key('M');Key('J');
+        Require(MapOpen&&buildMode==OfficePage&&home.HQ.Lab==0&&home.HQ.Works==0,"open undeveloped headquarters");
+        foreach(var b in Bots)b.Eye=Strongholds.Rear(b.IsCt);
+        void Develop(int key)
+        {
+            Command(key);
+            var expected=key=='1'?Purchase.Lab:Purchase.Works;
+            Require(home.HQ.Expansion==expected,"start "+expected);
+            Time=home.HQ.BuildEnd+.01;BuildCampus(home);
+            Require(home.HQ.Expansion==null,"build "+expected);
+        }
+        Develop('1');Develop('2');Develop('1');
+        Command('5');Command('9');
+        pointer=new V(716,184,0);noticeUntil=0;
+        var panel=Snapshot();
+        var office=scene.Render(Time,player.Camera,panel);
+        Require(panel.OrdersForHQ.Length==2&&panel.Economy.Home.Campus.Lab==2&&panel.Economy.Home.Campus.Works==1&&
+            office.Labels.Any(x=>x.Text=="ПОПОЛНЕНИЕ")&&office.Labels.Any(x=>x.Text=="БАЗА И ВОЙСКА"),"HQ and reinforcements rendered");
+        save(id+"-office",office);
+        var transfer=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new FolderMatch.World(player.Camera,panel),options);
+        var remote=System.Text.Json.JsonSerializer.Deserialize<FolderMatch.World>(transfer,options)!.Frame;
+        Require(remote.Limits==panel.Limits&&remote.OrdersForHQ.SequenceEqual(panel.OrdersForHQ)&&
+            remote.Economy.Home.Campus==panel.Economy.Home.Campus,"network transmits headquarters and limits");
+        Command('C');
+        foreach(bool lab in new[]{true,false})
+        {
+            var c=CampusPad(CampusSlot(Side<0,lab))+new V(0,0,lab?82:65);
+            var lens2=c+(lab?new V(Side*290,191,110):new V(Side*298,-Side*226,102));
+            var d=(c-lens2).Unit;
+            var pose2=new CameraPose(lens2,Math.Atan2(d.X,d.Y),Math.Asin(d.Z));
+            var pic=scene.Render(Time,pose2,Snapshot() with{PlayerEye=lens2,PlayerYaw=pose2.Yaw,Hidden=true,Notice=""});
+            save(id+(lab?"-lab":"-factory"),pic);
+            Require(pic.Labels.Any(t=>t.Text==(lab?"ЛАБОРАТОРИЯ 2":"ЗАВОД 1")),"base health and crosshair "+lab);
+        }
         log.WriteLine($"{id}   {count} checks passed");
     }
 }

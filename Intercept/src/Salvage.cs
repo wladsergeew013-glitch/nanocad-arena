@@ -69,8 +69,9 @@ public sealed partial class Combat
         var down=new V(0,0,1800);
         var hit=scene.Trace(b.Wreck,b.Wreck-down);
         V landing=b.Wreck-down*hit+SocketHeight;
-        int metal=hit>=1?0:b.LostUnit switch{1=>24,2=>50,3=>34,_=>42};
-        salvage.Add(new(wreckKey++,b.HQ==BaseFor(true).HQ,b.LostUnit,b.Wreck,landing,b.LostCourse,0,metal));
+        bool east=b.HQ==BaseFor(true).HQ;
+        int metal=hit>=1?0:b.LostUnit switch{1=>24,3=>34,2 or 4=>Seats(b.LostUnit,east)==4?50:42,_=>0};
+        salvage.Add(new(wreckKey++,east,b.LostUnit,b.Wreck,landing,b.LostCourse,0,metal));
     }
     private ScrapHull WreckByKey(int n)
     {
@@ -93,6 +94,7 @@ public sealed partial class Combat
             var h=WreckByKey(n);
             return h.Value>0&&h.Age>=CoolHull&&h.Age<SalvageLife;
         }
+        if(Sector.IsCampus(n))return false;
         var zone=sectors[FacilityId(n)];
         return !Sector.IsGrid(n)&&zone.Owner==side&&!zone.Contested&&HasWall(n,-side);
     }

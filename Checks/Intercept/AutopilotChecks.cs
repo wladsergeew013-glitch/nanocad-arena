@@ -2,7 +2,7 @@ using System.Reflection;
 using CadDustLab;
 
 // Exercise the same keys, pointer and public snapshots in both game hosts.
-// Only the initial research balance and the two AI purchase timers are seeded.
+// Start with an operational research campus, funding and deferred AI purchases.
 internal static class AutopilotChecks
 {
     private const BindingFlags Flags=BindingFlags.Instance|BindingFlags.NonPublic|BindingFlags.Public;
@@ -22,6 +22,9 @@ internal static class AutopilotChecks
             if(east)g.ChangeTeam(Team.CT,p);
             var h=typeof(Combat).GetField("home",Flags)!.GetValue(g)!;
             h.GetType().GetProperty("Science",Flags)!.SetValue(h,100d);
+            var hq=h.GetType().GetField("HQ",Flags)!.GetValue(h)!;
+            hq.GetType().GetField("Lab",Flags)!.SetValue(hq,3);
+            hq.GetType().GetField("Works",Flags)!.SetValue(hq,2);
             foreach(string name in new[]{"planAt","aiAt"})typeof(Combat).GetField(name,Flags)!.SetValue(g,5000d);
             BaseView Home()=>g.Snapshot().Economy.Home;
             void Check(bool ok,string part)

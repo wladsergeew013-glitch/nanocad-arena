@@ -30,8 +30,13 @@ public sealed partial class Combat
                 spawn=free;break;
             }
         }
-        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=spawn,Heading=east?-Math.PI/2:Math.PI/2};
-        Bots.Add(bot);JoinSquad(bot);ReturnBot(bot,bot.Home,false);
+        var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=spawn,Heading=east?-Math.PI/2:Math.PI/2,
+            Health=0,DeadAt=Time,WaveDelay=0,WeaponId="galil",Taken=true};
+        Bots.Add(bot);JoinSquad(bot,false);
+        // Research opens a slot. The soldier still costs influence, just
+        // like a replacement. Empty positions are retried by EconomyTick.
+        if(!PurchaseReplacement(bot))return 0;
+        bot.Taken=false;ReturnBot(bot,bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
         bot.JoinedUntil=Time+16;
         if(reviewHost!=null)recruits.Add(new[]{bot.Id,east?-1:1,topic});
@@ -40,6 +45,11 @@ public sealed partial class Combat
     private void Template(Bot bot)
     {
         bot.Template=(bot.Template+1)%4;
+        if(Progression)
+        {
+            Show("Шаблон следующего пополнения","Next reinforcement template");
+            Cue(Sound.Order);return;
+        }
         if(bot.Alive)
         {
             string model=KitFor(bot,home.Mask);

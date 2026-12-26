@@ -82,6 +82,14 @@ public sealed partial class Combat
     }
     private void MapClick()
     {
+        if(buildMode==OfficePage)
+        {
+            int hit=CommandScreen.OfficeHit(pointer);
+            if(hit!=0)Command(hit);
+            else if(pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251)Command('Y');
+            else if(pointer.X>=-747&&pointer.X< -588&&pointer.Y>=-290&&pointer.Y<=-251)ToggleEconomy();
+            return;
+        }
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251){Command('Y');return;}
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
         if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
