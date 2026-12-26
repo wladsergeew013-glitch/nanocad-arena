@@ -57,6 +57,7 @@ public sealed partial class Combat
         if(b.Project is {Directed:true} directJob)return directJob.Site;
         if(!b.Enemy&&rally is {} mark)return mark;
         if(b.Project is {} job)return job.Site;
+        if(SplitFront&&!Siege(b))return sectors[FrontObjective(b)].Center;
         if(b.Role==1||HomeDuty(b))return sectors[Strongholds.Gate(b.IsCt)].Center;
         if(Strongholds.Open(sectors,!b.IsCt))return Strongholds.Approach(!b.IsCt);
         if(!Siege(b)&&b.Role==2&&SelectSector(b) is {} flank)return flank;

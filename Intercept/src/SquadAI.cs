@@ -41,6 +41,7 @@ public sealed partial class Combat
         Decide(bot);
     }
     private bool Siege(Bot b)=>Progression&&!b.FallingBack&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
+        (!LargeBattle||Column(b.SquadSlot) is 0 or 3 or 7)&&
         b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&rally==null);
     private void Decide(Bot b)
     {
@@ -67,6 +68,7 @@ public sealed partial class Combat
         else if(trialGateRelief&&RelieveGuard(b))
             target=sectors[Strongholds.Gate(b.IsCt)].Center;
 #endif
+        else if(SplitFront&&!Siege(b))target=FrontGoal(b);
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
         else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))

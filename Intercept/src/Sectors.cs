@@ -16,14 +16,14 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public static bool IsCampus(int slot)=>slot>=CampusStart&&slot<Facilities;
     public static bool IsGrid(int slot)=>slot>=GridStart&&slot<StationStart;
     public static int Slot(int id,int type)=>type==2?StationStart+id:type*Count+id;
-    public const double MapScale=724.0/TacticalView.Width;
+    public const double MapScale=718.0/TacticalView.Width;
     public static bool IncomePoint(int id)=>id is 1 or 2 or 5 or 6;
     public static int SpawnSite(int key)=>key switch{1=>1,2=>2,3=>5,4=>6,_=>-1};
     public static int SpawnKey(int id)=>id switch{1=>1,2=>2,5=>3,6=>4,_=>-1};
     public static V Location(int id)=>id switch{
-        0=>new(-1030,660,64.03),1=>new(1614,-1120,64.03),2=>new(410,2496,64.03),
-        3=>new(2744,660,64.03),Control=>new(857,503,64.03),
-        5=>new(-1940,-747,64.03),6=>new(3216,2268,64.03),
+        0=>new(-2758,660,64.03),1=>new(1614,-1888,64.03),2=>new(410,3264,64.03),
+        3=>new(4472,660,64.03),Control=>new(857,503,64.03),
+        5=>new(-3668,-1515,64.03),6=>new(4944,3036,64.03),
         _=>throw new ArgumentOutOfRangeException(nameof(id))};
 }
 public sealed partial record CombatSnapshot

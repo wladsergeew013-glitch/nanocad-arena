@@ -25,6 +25,8 @@ public readonly record struct TeamStrength(int Foot,int Pilots,int Wounded,int R
 
 public sealed partial record CombatSnapshot
 {
+    public int HomeAdditions {get;init;}
+    public int RivalAdditions {get;init;}
     public TeamStrength Strength(bool east)
     {
         int foot=0,crew=0,injured=0,back=0;
@@ -40,11 +42,14 @@ public sealed partial record CombatSnapshot
             }
         }
         int mask=(Economy.Home.East==east?Economy.Home:Economy.Rival).Mask;
-        int extra=BattleSize.Extra(BotCount);
+        bool network=MaxBots<=BattleSize.Network;
+        int extra=BattleSize.Extra(BotCount,network);
         bool growth=Rounds&&!Bomb.Enabled&&BotCount>=3&&extra>0;
-        int next=!growth||Tech.Recruits(mask)>=extra?-1:!Tech.Has(mask,3)?3:!Tech.Has(mask,18)?18:-1;
-        int start=foot+crew+injured+back-(growth?Math.Min(extra,Tech.Recruits(mask)):0);
-        return new(foot,crew,injured,back,next){Start=start,Limit=start+(growth?extra:0)};
+        int opened=growth?Math.Min(extra,Tech.Places(mask,network)):0;
+        int next=!growth||opened>=extra?-1:Tech.NextManpower(mask,network);
+        int current=foot+crew+injured+back;
+        int start=current-(Economy.Home.East==east?HomeAdditions:RivalAdditions);
+        return new(foot,crew,injured,back,next){Start=start,Limit=Math.Max(current,start+opened)};
     }
 
     // Conquest counts elapsed game time after preparation. Demolition keeps its

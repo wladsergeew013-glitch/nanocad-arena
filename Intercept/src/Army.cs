@@ -70,7 +70,8 @@ public sealed partial class Combat
     private int InfantryCap(Base team)
     {
         int slots=BattleSize.StartSlots(BotCount);
-        return slots+5+5*(slots/10)+2*Tech.Recruits(team.Mask);
+        int extra=Manpower(team);
+        return slots+5+5*(slots/10)+Math.Max(2*Tech.Recruits(team.Mask),(extra*3+1)/2);
     }
     private int FallenCount(bool east)
     {

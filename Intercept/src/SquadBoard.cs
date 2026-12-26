@@ -98,10 +98,11 @@ internal static class SquadBoard
     internal static string Next(CombatSnapshot g,TeamStrength team)
     {
         var lang=g.Language;
-        if(g.OpenPositions>0)return lang.Pick("Ждут пополнения   ","Awaiting replacements   ")+g.OpenPositions+lang.Pick("   /   M → J","   /   M → J");
+        if(g.OpenPositions>0)return lang.Pick("Вакансии   ","Vacancies   ")+g.OpenPositions+lang.Pick("   /   M → J   от 80 ВЛ","   /   M → J   from 80 INF");
         if(team.Next<0)return g.BotCount<3?lang.Pick("Тренировка без пополнений","Practice without reinforcements"):
             lang.Pick("Отряд полностью укомплектован","Squad at full strength");
-        return lang.Pick("Пополнение   +1   /   ","Reinforcement   +1   /   ")+
+        int gain=Tech.Places(1<<team.Next,g.MaxBots<=BattleSize.Network);
+        return lang.Pick("Места   +","Slots   +")+Math.Min(gain,BattleSize.TeamLimit-team.Limit)+"   /   "+
             Tech.Topic(team.Next,g.Economy.Home.East,lang)+"   "+Tech.Price(team.Next)+lang.Pick(" ОИ"," RP");
     }
 

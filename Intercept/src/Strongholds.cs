@@ -8,12 +8,12 @@ public static class Strongholds
         sectors.Length>Sector.Control&&sectors[Sector.Control].Owner!=(east?-1:1)&&!Open(sectors,!east)
             ?Sector.Control:Gate(!east);
     // Keep new arrivals behind their base. Initial deployment is still near the factory.
-    public static V Rear(bool east)=>new(east?3938:-2210,672,64.03);
+    public static V Rear(bool east)=>Position(east)+new V(east?750:-750,0,64.03);
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.
     public static int Pressure(double elapsed)=>elapsed>=1200?6:elapsed>=720?3:1;
-    public static V Position(bool east)=>new(east?3188:-1460,672,0);
-    public static V Bay(bool east)=>new(east?3182:-1454,east?879:465,64.03);
+    public static V Position(bool east)=>new(east?4916:-3188,672,0);
+    public static V Bay(bool east)=>Position(east)+new V(east?-6:6,east?207:-207,64.03);
     internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // A separate apron keeps landings clear of the main vehicle exit.

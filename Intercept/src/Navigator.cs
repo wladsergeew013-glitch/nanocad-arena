@@ -36,7 +36,7 @@ internal static partial class CommandScreen
             MapIcons.Signal(shapes,dot,4,Waypoint.Color(field),g.Time);
         }
         V c=TacticalView.Small(view.Center);
-        double w=129.6/view.Zoom,h=81.6/view.Zoom;
+        double w=TacticalView.Width*TacticalView.SmallScale/view.Zoom,h=TacticalView.Height*TacticalView.SmallScale/view.Zoom;
         int line=TacticalView.OverMini(ptr)?gold:view.Level>0?cold:0x537189;
         R(c.X-w/2,c.Y-h/2,w,2,line);R(c.X-w/2,c.Y+h/2-2,w,2,line);
         R(c.X-w/2,c.Y-h/2,2,h,line);R(c.X+w/2-2,c.Y-h/2,2,h,line);

@@ -31,7 +31,7 @@ internal static class ProjectionCheck
                 if(!arena.Demolition)
                 {
                     if(state.Actors.Length<120)throw new Exception("Test formation is missing");
-                    if(i%4==0)view=new(new(-2670,707,190),1.595+(i-6)*.03,-.198);
+                    if(i%4==0)view=new(Strongholds.Rear(false)+new V(-460,35,126),1.595+(i-6)*.03,-.198);
                     else if(i%4!=3)
                     {
                         var actor=state.Actors[(i*13)%state.Actors.Length];

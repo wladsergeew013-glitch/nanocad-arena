@@ -158,7 +158,7 @@ internal static class PreviewChecks
             spar.RestartRound(bystander,true);
             var scout=spar.Bots.First(x=>x.IsCt);
             var soldier=spar.Bots.First(x=>!x.IsCt);
-            var start=new V(-1454,465,64.03);
+            var start=Strongholds.Bay(false);
             var goal=start+new V(0,66,0);
             Set(typeof(Combat).GetField("home",flags)!.GetValue(spar)!,"Unit",0);
             Set(typeof(Combat).GetField("rival",flags)!.GetValue(spar)!,"Unit",0);
@@ -212,7 +212,7 @@ internal static class PreviewChecks
             double HitArmor(Plating plate)=>(double)force.Invoke(null,new object[]{46d,plate,false})!;
             Test(HitArmor(Plating.Light)>HitArmor(Plating.Medium)&&HitArmor(Plating.Medium)>HitArmor(Plating.Heavy),"Plate reduces frontal blade hits");
         }
-        var point=new V(-1454,465,64.03);
+        var point=Strongholds.Bay(false);
         Set(home,"Unit",2);Set(home,"Position",point);Set(home,"Course",0d);
         Set(rival,"Unit",0);
         V a=point+new V(0,-126,0),b=point+new V(0,126,0);

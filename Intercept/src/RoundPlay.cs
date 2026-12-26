@@ -103,7 +103,7 @@ public sealed partial class Combat
         bool east=Side<0;
         // Compare opening slots only. A side that paid for two recruits should
         // not lose either of its extra slots when its commander changes sides.
-        int Gain(Base b)=>Progression&&BotCount>=3?Math.Min(BattleSize.Extra(BotCount),Tech.Recruits(b.Mask)):0;
+        int Gain(Base b)=>Progression?b.HQ.Additions:0;
         if(Bots.Count(b=>b.IsCt==east)-Gain(home)>Bots.Count(b=>b.IsCt!=east)-Gain(rival))
         {
             var spare=Bots.Where(b=>b.IsCt==east&&b.Project==null&&!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b!=seat&&

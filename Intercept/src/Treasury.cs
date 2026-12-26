@@ -72,6 +72,7 @@ public sealed partial class Combat
         return f.Permits(kind)&&(metal==0||team.HQ.Metal-held.Metal>=metal)&&(cash==0||TeamCredits-cash-held.Cash>=f.Cash)&&
             (energy==0||team.Power-energy-held.Energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
     }
+    partial void ObserveEnlistment(bool east,int cash);
     private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0,int reclaimed=0)
     {
         team.HQ.GridAccount.Record(kind,energy);
@@ -81,6 +82,7 @@ public sealed partial class Combat
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
         rows.Insert(0,line);
         bool east=team.HQ==BaseFor(true).HQ;
+        if(kind==Purchase.Infantry)ObserveEnlistment(east,cash);
         string title=line.Title(Language,east);
         team.Expense=title+"  "+(kind is Purchase.Refund or Purchase.Reclaim?"+":"−")+
             (research>0?research+Language.Pick(" ОИ"," RP"):metal!=0?Math.Abs(metal)+Language.Pick(" М"," M"):

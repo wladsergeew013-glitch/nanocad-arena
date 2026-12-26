@@ -233,7 +233,8 @@ def build_assets(*, name, outer, boxes, west, east, route, labels, prefix='', gr
     for box in boxes:
         surfaces.extend(face(box, axis, high) for axis in range(3) for high in (False, True)
                         if axis != 2 or high or box.low[2] > 0)
-    root = world.bsp(surfaces, (-4096,) * 3, (8192,) * 3)
+    root = world.bsp(surfaces, tuple(min(-4096, v-64) for v in outer.low),
+                     tuple(max(8192, v+64) for v in outer.high))
     stand, crouch = world.hull(36), world.hull(18)
     if navigation is None:
         navigation = nav_grid(outer, boxes, step)

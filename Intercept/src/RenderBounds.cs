@@ -44,6 +44,21 @@ public sealed partial class Scene
         return (low,high);
     }
 
+    // Both clients use the same aerial perspective. Keep terrain-sized BSP
+    // faces that reach into the frame, even when their centre is far away.
+    // Only the renderer has a horizon. Neither traces nor the tactical map do.
+    internal const double Horizon=3850;
+    internal static bool Beyond(V offset,double radius=0)=>offset.Dot(offset)>(Horizon+radius)*(Horizon+radius);
+    internal static int Mist(int color,double distance,bool snow)
+    {
+        const double clear=1160;
+        if(distance<=clear)return color;
+        double t=Math.Min(1,(distance-clear)/(Horizon-clear));
+        int mix=(int)(t*t*(3-2*t)*245),sky=snow?0xB9D2E3:0x9FB5BA;
+        int Channel(int shift)=>((((color>>shift)&255)*(256-mix)+((sky>>shift)&255)*mix)>>8)<<shift;
+        return Channel(16)|Channel(8)|Channel(0);
+    }
+
     private readonly struct RenderCone
     {
         private readonly V eye,right,up,forward;

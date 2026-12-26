@@ -22,6 +22,7 @@ if(args.Length==3&&args[0]=="--room-test")
 }
 if(args.Length==2&&args[0]=="--field")
 {
+    Directory.CreateDirectory(args[1]);
     FieldChecks.Run(scene);
     VehicleChecks.Run(scene);
     PreviewChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));

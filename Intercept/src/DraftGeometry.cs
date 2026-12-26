@@ -112,7 +112,7 @@ public static class DraftGeometry
     }
     public static void Project(List<ScreenPolygon> output,DraftMark mark,V eye,V right,V up,V forward,double focal,int faceId,double distance)
         =>ProjectMark(null,output,mark,eye,right,up,forward,focal,faceId,distance);
-    internal static void ProjectMark(DisplayProjection? display,List<ScreenPolygon> output,DraftMark mark,V eye,V right,V up,V forward,double focal,int faceId,double distance)
+    internal static void ProjectMark(DisplayProjection? display,List<ScreenPolygon> output,DraftMark mark,V eye,V right,V up,V forward,double focal,int faceId,double distance,int? tint=null)
     {
         if(mark.Spacing>0)
         {
@@ -129,7 +129,7 @@ public static class DraftGeometry
             if((da<0)!=(db<0)){double t=da/(da-db);if(da<0)low=Math.Max(low,t);else high=Math.Min(high,t);}
         }
         if(low>=high)return;var d=b-a;b=a+d*high;a+=d*low;
-        Line(display,output,new(focal*a.X/a.Z,focal*a.Y/a.Z,0),new(focal*b.X/b.Z,focal*b.Y/b.Z,0),mark.Color,mark.Width,faceId);
+        Line(display,output,new(focal*a.X/a.Z,focal*a.Y/a.Z,0),new(focal*b.X/b.Z,focal*b.Y/b.Z,0),tint??mark.Color,mark.Width,faceId);
     }
     public static void AddLine(List<ScreenPolygon> output,V a,V b,int color,double width,int faceId=-1)
         =>Line(null,output,a,b,color,width,faceId);

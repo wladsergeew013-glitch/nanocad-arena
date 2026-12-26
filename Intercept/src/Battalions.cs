@@ -20,7 +20,7 @@ internal static class BattleSize
         }
         return Math.Clamp(current+dir*(pairs&&current%2!=0?2:1),1,Network);
     }
-    internal static int Extra(int bots)=>Math.Clamp(TeamLimit-(bots+2)/2,0,2);
+    internal static int Extra(int bots,bool network=false)=>bots<3?0:Math.Clamp(TeamLimit-StartSlots(bots),0,network?2:59);
     internal static int StartSlots(int botCount)=>(botCount+2)/2;
 }
 
@@ -44,21 +44,21 @@ public sealed partial record CombatSnapshot
 }
 public sealed partial class Combat
 {
-    private bool LargeBattle=>Progression&&BotCount>BattleSize.Network;
+    private bool LargeBattle=>Progression&&link==null&&Math.Max(BotCount,Bots.Count)>BattleSize.Network;
     private V[]? eastFormation,westFormation;
     private int squadPage,scorePage;
-    private V[] OpeningPositions(bool east)
+    private V[] OpeningPositions(bool east,bool full=false)
     {
         var original=east?scene.CounterSpawns:scene.TerroristSpawns;
-        if(!LargeBattle)return original;
+        if(!LargeBattle&&!full)return original;
         ref var cache=ref (east?ref eastFormation:ref westFormation);
         if(cache!=null)return cache;
         var points=original.Select(scene.GroundNear).ToList();
         var rear=Strongholds.Rear(east);
         var lab=CampusPad(CampusSlot(east,true));
         var plant=CampusPad(CampusSlot(east,false));
-        // Expand in rings around the rear. Leave lanes for trucks, buildings
-        // and the player. A spot must be on the connected navigation surface.
+        StageColumn(points,east,lab,plant,rear);
+        // Fallback for a custom arena without enough space in the departure lanes.
         for(int ring=1;ring<=16&&points.Count<BattleSize.TeamLimit;ring++)
         for(int i=-ring;i<=ring&&points.Count<BattleSize.TeamLimit;i++)
         for(int j=-ring;j<=ring&&points.Count<BattleSize.TeamLimit;j++)

@@ -485,7 +485,8 @@ internal static partial class WorldArt
         bool Outside(V center,double radius)
         {
             var d=center-eye;double z=d.Dot(forward);
-            return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius;
+            return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius||
+                !scene.Arena.Demolition&&Scene.Beyond(d,radius);
         }
         foreach(var yard in g.Yards)
             if((eye-yard.Point).Length<1470&&!Outside(yard.Point,128))

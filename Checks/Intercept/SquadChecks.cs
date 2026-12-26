@@ -39,6 +39,7 @@ internal static class SquadChecks
             }
             void Tick(bool tab=false,params int[] actions)=>g.Advance(p,new GameInput(Score:tab,Actions:actions),.025);
             void Study(bool own,int i)=>typeof(Combat).GetMethod("Study",Flags)!.Invoke(g,new object[]{HQ(own),i,own});
+            void NextIntake()=>typeof(Combat).GetProperty("Time",Flags)!.SetValue(g,g.Time+2.6);
             Frame Shot(string key,CombatSnapshot frame)
             {
                 var picture=s.Render(g.Time,g.RenderCamera(p),frame);
@@ -87,8 +88,8 @@ internal static class SquadChecks
                 }
             }
             Prepare(9);
-            Check(g.Snapshot().Strength(east) is {Count:5,Start:5,Limit:7,Next:3},"opening size includes player");
-            Check(g.Snapshot().Strength(!east) is {Count:5,Limit:7},"rival starts even");
+            Check(g.Snapshot().Strength(east) is {Count:5,Start:5,Limit:5,Next:3},"opening size includes player");
+            Check(g.Snapshot().Strength(!east) is {Count:5,Limit:5},"rival starts even");
             Tick(true);
             var initial=g.Snapshot();
             Check(initial.MatchClock()=="01:07"&&initial.Score,"elapsed time excludes opening wait");
@@ -104,7 +105,7 @@ internal static class SquadChecks
             Check(g.Snapshot().Strength(east).Count==5&&g.Snapshot().Field.Tree,"Tab blocks commands beneath the board");
             Tick(false,'4');
             var tree=g.Snapshot();
-            Check(tree.Field.Tree&&tree.Strength(east) is {Count:6,Start:5,Limit:7,Next:18},"M 5 4 adds one ally");
+            Check(tree.Field.Tree&&tree.Strength(east) is {Count:6,Start:5,Limit:8,Next:18},"M 5 4 opens three places and pays for one ally");
             Check(tree.Strength(!east).Count==5&&tree.Scores.Count(x=>x.Joining)==1,"one friendly recruit only");
             Shot("tree",tree);
             Tick(false,'4');
@@ -114,13 +115,13 @@ internal static class SquadChecks
             Tick(true);Check(g.Snapshot().Score&&g.MapOpen,"Tab keeps map");
             Tick();Check(g.MapOpen&&!g.Snapshot().Score,"Tab release returns to map");
             Tick(false,'R');Shot("orders",g.Snapshot());
-            Study(true,18);
-            Check(g.Snapshot().Strength(east) is {Count:7,Limit:7,Next:-1},"second slot and cap");
+            NextIntake();Study(true,18);
+            Check(g.Snapshot().Strength(east) is {Count:7,Limit:16,Next:19},"second intake and new ceiling");
             var roster=g.Bots.Select(b=>b.Role).ToArray();
             foreach(var member in g.Bots)typeof(Combat).GetMethod("AssignTask",Flags)!.Invoke(g,new object[]{member});
             Check(g.Bots.Select(b=>b.Role).SequenceEqual(roster),"a new order never changes specialty");
             g.ChangeTeam(east?Team.T:Team.CT,p);
-            Check(g.Snapshot().Strength(east) is {Count:7,Limit:7}&&g.Snapshot().Strength(!east) is {Count:5,Limit:7},"handover preserves unequal research");
+            Check(g.Snapshot().Strength(east) is {Count:7,Start:5,Limit:16}&&g.Snapshot().Strength(!east) is {Count:5,Start:5,Limit:5},"handover preserves unequal research");
             g.ChangeTeam(east?Team.CT:Team.T,p);
             Check(g.Snapshot().Strength(east).Count==7&&g.Snapshot().Strength(!east).Count==5,"reverse handover");
             g.RestartRound(p,true);
@@ -128,8 +129,8 @@ internal static class SquadChecks
             Prepare(1);Study(true,3);Study(false,18);
             Check(g.Bots.Count==1&&g.Snapshot().Strength(east) is {Limit:1,Next:-1},"practice cap");
             Prepare(15);
-            foreach(bool ours in new[]{true,false})foreach(int topic in new[]{18,3})Study(ours,topic);
-            Check(g.Snapshot().Strength(east) is {Count:10,Start:8,Limit:10}&&g.Snapshot().Strength(!east).Count==10,"reverse unlock order and full rosters");
+            foreach(int topic in new[]{18,3}){NextIntake();foreach(bool ours in new[]{true,false})Study(ours,topic);}
+            Check(g.Snapshot().Strength(east) is {Count:10,Start:8,Limit:19}&&g.Snapshot().Strength(!east).Count==10,"reverse unlock order and ten current members");
             var helpers=g.Bots.Where(b=>!b.Enemy&&b.Role==2).ToArray();
             Check(helpers.Length>=2&&!Protected(helpers[0]),"additional medic may board");
             var driver=helpers[1];
@@ -153,7 +154,7 @@ internal static class SquadChecks
             Check(board.Strength(east) is {Count:10,Foot:7,Pilots:1,Wounded:1,Returning:1},"exclusive duty buckets");
             Check(board.Strength(!east).Wounded==0&&board.Scores.All(a=>a.IsCt==east||a.Seconds==0&&!a.Joining),"no enemy aid deadlines");
             var image=Shot("full",board);
-            Check(image.Labels.Any(l=>l.Text=="10 / 10")&&image.Labels.Count(l=>l.Text.StartsWith("#"))==19,"twenty rows visible");
+            Check(image.Labels.Any(l=>l.Text=="10 / 19")&&image.Labels.Count(l=>l.Text.StartsWith("#"))==19,"twenty rows visible");
             Shot("english",board with{Language=UiLanguage.English});
             home.GetType().GetField("Driver",Flags)!.SetValue(home,null);
             driver.Pilot=false;
@@ -187,11 +188,11 @@ internal static class SquadChecks
             foreach(bool ct in new[]{false,true})
             {
                 var team=snap.Strength(ct);
-                if(team.Start!=5||team.Limit!=7||team.Count<5||team.Count>7||
+                if(team.Start!=5||team.Limit is not (5 or 8 or 13 or 16 or 29 or 32 or 61 or 64)||team.Count<5||team.Count>team.Limit||
                    team.Pilots!=game.Bots.Count(b=>b.IsCt==ct&&b.Pilot))
                     throw new InvalidOperationException("Inconsistent live duty count");
             }
-            if(!seen&&game.Bots.Count==13&&snap.Strength(false).Pilots>0)
+            if(!seen&&game.Bots.Count>=15&&snap.Strength(false).Pilots>0)
             {
                 seen=true;
                 save("squad-live",scene.Render(game.Time,game.RenderCamera(player),snap with{Score=true}));
@@ -200,7 +201,7 @@ internal static class SquadChecks
             }
         }
         game.EndRecording();
-        if(game.Bots.Count!=13)throw new InvalidOperationException("Missing HQ reinforcements");
+        if(game.Bots.Count<31||!seen)throw new InvalidOperationException("Missing HQ reinforcements or crew sample");
         report.WriteLine("OK automatic HQ growth and duty totals");
         Console.WriteLine("Squad checks passed.");
     }

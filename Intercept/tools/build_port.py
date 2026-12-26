@@ -8,12 +8,24 @@ from terrain import HILLS, bake
 
 # Opposed bases share the same service bays, with different terrain beyond the gates.
 width, height = 1728, 1344
-apron = 2016
-extension = 3456
+flank = 1728
+apron = 3168
+extension = 5184
 outer = Box((-extension, -apron, 0), (width+extension, height + apron, 386), 'quay')
 west = [(-1310, 488), (-1212, 561), (-1288, 820), (-1198, 764),
         (-1248, 670), (-1350, 876), (-1240, 407), (-1210, 944)]
+west = [(x-flank,y) for x,y in west]
 east = [(width-x, height-y) for x, y in west]
+
+# Keep whole buildings together and the central districts on their authored grid.
+# The two 1728-unit expansion bands and outer shorelines use whole 64/96 cells.
+def expand(x,y):
+    return (x+(-flank if x<-1800 else flank if x>3400 else 0),
+            y+(-768 if y<=-750 else 768 if y>=1880 else 0))
+
+def translate(box,dx):
+    def move(p):return (p[0]+dx,p[1],p[2])
+    return Box(move(box.low),move(box.high),box.material)
 
 def opposite(box):
     a, b = box.low, box.high
@@ -47,6 +59,7 @@ half = [
     Box((278, 464, 212), (588, 828, 234), 'canopy'),
     Box((345, 484, 200), (430, 794, 212), 'light'),
 ]
+half[:5]=[translate(b,-flank) for b in half[:5]]
 # The west warehouse district gives way to a dry dock and container crane.
 # Short roofed routes run through the shipping shed. Vehicles skirt the hull.
 boxes = half + [opposite(box) for box in half[:5]] + [
@@ -117,6 +130,7 @@ for x,y,w,d,h,skin in [
     (2782,-1171,311,148,133,'slate'),(2109,-1330,117,322,135,'hangar'),
     (1140,-1208,71,272,111,'slate'),(307,-1345,405,124,145,'hangar'),
     (-852,-1147,180,158,109,'signal')]:
+    x,y=expand(x,y)
     boxes.append(obstacle(x,y,x+w,y+d,h,skin))
 ridges=HILLS[1:7]+[(1300,-400,392,300,120),(1932,-222,283,257,92),
                  (2280,1513,440,186,73),(2562,1494,302,181,64),
@@ -140,21 +154,57 @@ for x,y,w,d,h,skin in [
     (4550,252,117,270,119,'hangar'),(4770,-685,130,573,112,'hangar'),
     (4316,-1504,414,154,92,'cargo'),(3250,-1790,510,108,147,'hangar'),
     (1190,-1714,308,105,70,'frost'),(-1838,-1780,225,164,101,'signal')]:
+    x,y=expand(x,y)
     boxes.append(obstacle(x,y,x+w,y+d,h,skin))
-for x in (-3240,-2752):
+for x in (-3240-flank,-2752-flank):
     steel(x,1360,0,x+56,1440,224,'signal')
-steel(-3240,1360,224,-2696,1440,253,'slate')
+steel(-3240-flank,1360,224,-2696-flank,1440,253,'slate')
 ridges.extend([(-3050,-1490,369,402,103),(-3090,580,314,238,66),
     (-937,3100,415,230,101),(1580,3090,553,246,103),
     (4800,880,299,324,78),(4780,-1170,356,385,124),
     (2400,-1730,390,236,75),(-365,-1732,495,246,106)])
 
+ridges=[(*expand(x,y),rx,ry,h) for x,y,rx,ry,h in ridges]
+
+# West: two long grain bunkers staggered across the rail throat. The bridge
+# between grain sheds is high enough for drivers to use the north cross street.
+for x,y,w,d,h in [(-2152,284,264,744,252),(-1560,1056,261,612,218),
+                  (-2160,-760,534,202,166),(3180,-428,232,580,207),
+                  (3612,373,296,738,247),(3500,1960,427,165,155)]:
+    steel(x,y,0,x+w,y+d,h,'hangar')
+    steel(x-9,y-9,h,x+w+9,y+d+9,h+14,'canopy')
+    steel(x+22,y+21,h+14,x+w-22,y+44,h+31,'signal')
+steel(-2080,972,192,-1392,1138,216,'gantry')
+# Eastern lifting bridge with a shipping lane between its piers.
+for x in (2968,3670):
+    steel(x,1452,0,x+72,1560,262,'signal')
+steel(2968,1452,262,3742,1560,287,'gantry')
+steel(3104,1464,209,3232,1548,262,'cargo')
+# Strips of hard cover on the long fire lanes. These also break sight lines
+# from the old shoreline towards the defended exits at A and D.
+for x,y,w,d,h,m in [
+    (-2250,2053,268,131,154,'frost'),(-1308,-1855,352,165,116,'hangar'),
+    (-2970,3120,139,663,157,'slate'),(-3970,2270,523,152,113,'cargo'),
+    (-3408,-2440,742,188,153,'hangar'),(-443,-2673,659,182,156,'cargo'),
+    (3006,-2450,180,505,164,'signal'),(3954,-1215,433,158,168,'frost'),
+    (4809,-2155,536,148,177,'hangar'),(4255,3588,446,119,133,'slate'),
+    (2854,3879,119,377,182,'hangar'),(-60,3869,161,301,172,'signal')]:
+    boxes.append(obstacle(x,y,x+w,y+d,h,m))
+ridges.extend([(-2534,1698,408,591,151),(-1522,342,440,326,118),
+    (-1150,-1154,620,439,155),(-3030,-1012,530,331,122),
+    (-2900,2570,502,419,163),(-1952,3600,661,522,184),
+    (-2313,-2481,525,514,162),(4370,-618,590,465,170),
+    (3120,772,369,420,163),(3894,2606,604,456,163),
+    (3320,-1560,564,479,145),(1854,3836,495,462,161),
+    (681,-2496,512,447,166),(5572,3670,674,521,148)])
+
 if __name__ == '__main__':
     build_assets(name='Port 17', outer=outer, boxes=boxes, west=west, east=east,
                  ground='dock', ceiling='night', prefix='port-', step=96,
-                 route=[(-1248,670,64.03), (-864,548,64.03), (-824,433,64.03), (199,423,64.03), (531,403,64.03),
+                 route=[(-2976,670,64.03),(-2340,68,64.03),(-1752,60,64.03),(-864,548,64.03), (-824,433,64.03), (199,423,64.03), (531,403,64.03),
                         (625,406,64.03), (816,417,64.03), (864,336,64.03)],
-                 labels=[['HQ', 'ШТАБ', -1460, 672], ['CORE', 'ЯДРО', 3188, 672],
+                 labels=[['HQ', 'ШТАБ', -3188, 672], ['CORE', 'ЯДРО', 4916, 672],
+                         ['SILOS','ЭЛЕВАТОР',-1980,585],['LIFT','ПОДЪЁМНИК',3420,1500],
                          ['RIDGE', 'ГРЕБЕНЬ', 364, -206], ['SHIP', 'СУДНО', 1740, 1360],
                          ['TOWER', 'ВЫШКА', 510, 900], ['PIER', 'ПИРС', 98, 869],
                          ['CRANE', 'КРАН', 1506, 948], ['SHED', 'НАВЕС', 1300, 55]],

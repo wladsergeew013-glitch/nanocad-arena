@@ -64,7 +64,7 @@ internal sealed partial class GameWindow
             if(!drive&&!falls&&(!snow||hd))game.RecordMatches("EXE",Path.Combine(folder,"tapes"));
         }
         Application.Idle+=OnIdle;
-        using var watchdog=new System.Windows.Forms.Timer{Interval=scale==null?30000:scale.Live?210000:120000};
+        using var watchdog=new System.Windows.Forms.Timer{Interval=scale==null?30000:scale.Live?scale.DurationMs+90000:120000};
         using var host=child?new TestHost{ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.None,
             StartPosition=FormStartPosition.Manual,Opacity=0,Bounds=Bounds}:null;
         if(host!=null)

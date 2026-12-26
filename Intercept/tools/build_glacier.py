@@ -1,6 +1,6 @@
 """White Quarter. Reuse the two production bays and fixed objective sockets only."""
 import json
-from build_port import Box, build_assets, obstacle, opposite, outer, west, east, half, bake, Path
+from build_port import Box, build_assets, obstacle, opposite, outer, west, east, half, bake, Path, expand
 from build_relay_yard import write_json
 
 # West is a compact rail district, east is a broad, wind-scoured escarpment.
@@ -15,8 +15,9 @@ drifts = [(-754,109,399,179,118),(-1034,1508,464,225,112),
           (2801,2017,281,175,79),(1770,950,198,231,69)]
 structures = half[:5]+[opposite(b) for b in half[:5]]
 
-def ruin(x,y,h,skin="masonry",turn=False):
+def ruin(x,y,h,skin="masonry",turn=False,original=True):
     """Two disconnected bays, a vault above a walkable breach and a broken parapet."""
+    if original:x,y=expand(x,y)
     def add(a,b,z,c,d,r,m):
         if turn: a,b,c,d=b,a,d,c
         structures.append(Box((x+a,y+b,z),(x+c,y+d,r),m))
@@ -143,12 +144,43 @@ drifts.extend([(-3048,-886,379,365,136),(-3090,361,305,398,106),
     (-2780,2553,508,414,151),(-40,3070,314,242,73),
     (1840,3040,533,296,106),(4730,640,345,358,125),
     (4710,-1288,429,363,108),(2416,-1712,488,236,67),(-524,-1720,459,284,119)])
+drifts=[(*expand(x,y),rx,ry,h) for x,y,rx,ry,h in drifts]
+
+# The rail cut and the thermal station are separate, occupiable districts.
+# Stagger the boiler halls so the open doorways cannot see into an enemy HQ.
+hall(-2176,512,"brick","depot",True)
+hall(3264,640,"masonry","station")
+hall(-2688,2688,"masonry","station",True)
+hall(3648,-1792,"brick","depot")
+for x,y,w,d,h,skin in [
+    (-1616,385,176,708,272,"brick"),(-2352,1350,442,168,195,"masonry"),
+    (3840,292,183,632,276,"masonry"),(3030,1255,363,153,148,"brick"),
+    (-2200,-785,483,156,176,"brick"),(3468,-521,495,158,168,"masonry")]:
+    beam(x,y,0,x+w,y+d,h,skin)
+    beam(x+9,y+8,h,x+w//2,y+d-9,h+41,"rubble")
+    beam(x-6,y-7,h-53,x+w+6,y+d+7,h-37,"lintel")
+
+for x,y,h,skin,turn in [
+    (-3055,-1000,201,"brick",False),(-2020,-1904,195,"brick",True),
+    (4240,2040,189,"masonry",True),(3040,2665,221,"masonry",False),
+    (3832,3540,240,"brick",False),(-3007,3674,202,"masonry",True),
+    (4532,-2235,196,"brick",False),(-3700,-2520,229,"masonry",False)]:
+    ruin(x,y,h,skin,turn,False)
+drifts.extend([(-2603,1733,550,456,175),(-1397,1907,456,310,134),
+    (-1860,-1156,465,408,161),(-2840,-624,481,486,176),
+    (-1567,3667,625,513,171),(-2051,-2513,614,477,155),
+    (4019,-492,447,492,180),(3145,2017,491,555,184),
+    (4268,2620,512,450,159),(2792,-1596,470,356,152),
+    (1984,3673,530,561,170),(438,-2570,602,423,164),
+    (-3771,3636,605,401,147),(5880,-2332,607,526,168)])
+
 if __name__=="__main__":
     directory=Path(__file__).resolve().parents[1]/"assets"
     build_assets(name="White Quarter",outer=outer,boxes=structures,
         west=west,east=east,ground="dock",ceiling="night",prefix="glacier-",step=64,
-        route=[(-1248,670,64.03),(-671,681,64.03),(30,648,64.03),(257,667,64.03)],
+        route=[(-2976,670,64.03),(-2250,198,64.03),(-1420,179,64.03),(-671,681,64.03),(30,648,64.03),(257,667,64.03)],
         labels=[["CANAL","КАНАЛ",857,587],["STATION","ВОКЗАЛ",-624,1068],
+                ["RAIL CUT","РАЗЪЕЗД",-1934,692],["BOILER","КОТЕЛЬНАЯ",3547,825],
                 ["VIADUCT","ВИАДУК",887,879],["HOSPITAL","БОЛЬНИЦА",418,1614],
                 ["QUARRY","КАРЬЕР",2150,-400],["DEPOT","ДЕПО",2578,290],
                 ["RIDGE","ХРЕБЕТ",1638,1450]],

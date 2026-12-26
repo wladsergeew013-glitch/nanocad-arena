@@ -4,6 +4,11 @@ public readonly record struct ShelterWall(V Low,V High,int Tint)
     public int Slot {get;init;}=default;
     public int Side {get;init;}=default;
     public bool Shutter {get;init;}=default;
+    // Exactly one cap per bunker. Its footprint also covers the narrow
+    // interior and the rear opening, which must not become a through road.
+    internal bool BunkerRoof=>Slot>=0&&Slot<Sector.Count&&Low.Z==82&&High.X-Low.X>120;
+    internal bool OverBunker(V p)=>p.Z<High.Z+64&&
+        p.X>=Low.X-16&&p.X<=High.X+16&&p.Y>=Low.Y-16&&p.Y<=High.Y+16;
     internal bool Overlaps(V eye,bool duck)=>eye.X+16>Low.X&&eye.X-16<High.X&&eye.Y+16>Low.Y&&eye.Y-16<High.Y&&
         eye.Z+8>Low.Z&&eye.Z-(duck?30:64)<High.Z;
     internal double Fraction(V start,V end,out V normal)
@@ -127,6 +132,31 @@ public sealed partial class Combat
     {
         foreach(var wall in scene.Shelters)
         {
+            if(wall.BunkerRoof)
+            {
+                var middle=(wall.Low+wall.High)*.5;
+                var local=bot.Eye-middle;
+                if(Math.Abs(local.X)>114||Math.Abs(local.Y)>108||Math.Abs(local.Z)>74||wall.OverBunker(bot.Goal))continue;
+                // Front faces +X for Dominion, -X for Collective. Align with
+                // the 20-unit usable door first, then walk out of the rear.
+                double x=local.X*wall.Side,y=local.Y;
+                if(x>=-74&&x<28&&Math.Abs(y)<29)
+                {
+                    if(x> -27&&Math.Abs(y)>6)return new(0,-Math.Sign(y),0);
+                    return new V(-wall.Side,-y/10,0).Unit;
+                }
+                // A stale path can lead into the doorway until its replan.
+                // Pick the close corner and stay on that side until clear.
+                var goal=bot.Goal-middle;
+                if(Math.Abs(y)<79&&(x<=-70&&motion.X*wall.Side>0||x>=69&&motion.X*wall.Side<0))
+                {
+                    double around=Math.Abs(y)>7?Math.Sign(y):Math.Abs(goal.Y)>20?Math.Sign(goal.Y):bot.Id%2==0?1:-1;
+                    return new V(Math.Sign(local.X)*.12,around,0).Unit;
+                }
+                if(Math.Abs(x)<80&&Math.Abs(y)>=68&&motion.Y*y<0)
+                    return new V(Math.Abs(goal.X)>10?Math.Sign(goal.X):Math.Sign(local.X),Math.Sign(y)*.12,0).Unit;
+                continue;
+            }
             if(wall.Slot<Sector.Count||wall.Slot>=Sector.GridStart||wall.High.Y-wall.Low.Y<120)continue;
             var center=(wall.Low+wall.High)*.5;
             var d=center-bot.Eye;

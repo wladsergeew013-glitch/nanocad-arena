@@ -55,6 +55,8 @@ public sealed partial class Combat
         public double BuildStart,BuildEnd;
         public Purchase? Expansion;
         public bool ReplaceLosses=true;
+        public int Additions;
+        public double EnlistAt;
         public readonly List<Troop> Training=new(3);
         public readonly PowerAccount GridAccount=new();
         public readonly List<Base> Vehicles=new(4);
@@ -268,6 +270,7 @@ public sealed partial class Combat
             if(b.Alive||b.Pilot||b.DeadAt<0||Time-b.DeadAt<b.WaveDelay||pods.Any(p=>p.Id==b.Id))continue;
             RefillSlot(b);
         }
+        if(active>0){ExpandForce(home,true);ExpandForce(rival,false);}
         if(Time>=aiAt){aiAt=Time+6;PlanEconomy(false);}
         if(autoEconomy&&Time>=planAt){planAt=Time+(home.Order>0?1:6);PlanEconomy(true);}
         OutpostTick(player);

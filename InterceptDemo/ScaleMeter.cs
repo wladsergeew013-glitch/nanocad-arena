@@ -9,12 +9,12 @@ internal sealed class ScaleMeter(ScaleCase trial)
     internal readonly ScaleCase Trial=trial;
     private readonly record struct Sample(double Time,double Interval,double Logic,double Projection,
         double Raster,double Overlay,double Copy,long Alloc,int Bots,int Alive,int Objects,int Faces,int G0,int G2);
-    private readonly List<Sample> samples=new(trial.Live?15000:ScaleCase.Count);
+    private readonly List<Sample> samples=new(trial.Live?trial.DurationMs/8:ScaleCase.Count);
     private long previousEnd,beforeBytes;
     private int bots,alive,objects,gen0,gen2;
     private double time,elapsed;
     private bool finished;
-    internal bool Complete=>Trial.Live?elapsed>=120000||finished:samples.Count==ScaleCase.Count;
+    internal bool Complete=>Trial.Live?elapsed>=Trial.DurationMs||finished:samples.Count==ScaleCase.Count;
     internal void Begin()
     {
         beforeBytes=GC.GetAllocatedBytesForCurrentThread();

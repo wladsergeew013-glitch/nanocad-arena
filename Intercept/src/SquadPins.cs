@@ -33,7 +33,9 @@ public sealed partial class Combat
         var visible=Squad().Skip(squadPage*9).Take(9).ToArray();
         bool AtRear(Bot b)=>LargeBattle&&Across(b.Eye,staging)<=480;
         bool CanPlace(Bot b)=>b.Alive&&!b.Enemy&&b!=seat&&!b.Pilot&&
-            (Across(b.Eye,headquarters)<=480||AtRear(b))&&(!LargeBattle||visible.Contains(b));
+            (Across(b.Eye,headquarters)<=480||AtRear(b)||LargeBattle&&
+             Across(b.Eye,b.Home)<155&&Across(b.Home,headquarters)<1750)&&
+            (!LargeBattle||visible.Contains(b));
         foreach(var b in Bots)
             if(!b.Enemy&&b.Alive&&b!=seat&&!CanPlace(b))occupied[used++]=mapView.Plot(b.Eye);
         foreach(var v in home.Vehicles)
@@ -63,9 +65,9 @@ public sealed partial class Combat
             var point=anchor;
             if(!Free(anchor,occupied[..used]))
             {
-                // In a battalion match most of the opening platoon starts
-                // at the rear pad. Keep other pages as clickable dots.
-                var center=AtRear(b)?rear:focus;
+                // Battalion entries now start on several exit lanes. Fan out
+                // the active page around each unit, not around the old dock.
+                var center=LargeBattle?anchor:focus;
                 double best=LargeBattle?120*120:90*90;
                 int extent=LargeBattle?4:3;
                 for(int row=-extent;row<=extent;row++)

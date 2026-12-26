@@ -115,7 +115,7 @@ public sealed partial class Combat
         g.Command('3');g.Time+=1;g.TeamCredits=80;g.RefillSlot(unit);
         Check(unit.Alive&&Deployed(unit)==Troop.Line&&g.TeamCredits==0,"automatic HQ may replace lost heavy with cheaper rifleman");
         int cap=g.InfantryCap(g.home);g.home.Mask|=1<<3;
-        Check(g.InfantryCap(g.home)==cap+2,"logistics adds two points");
+        Check(g.InfantryCap(g.home)==cap+5,"logistics opens three places and five weight points");
         Check(!Army.Open(Troop.Prism,false,0)&&Army.Open(Troop.Prism,true,0)&&Army.Kit(Troop.Prism,0,0)=="knife","Collective melee only");
         g.Command('J');Check(g.buildMode==0,"return from HQ to map");
         g.Command('N');g.Command('9');Check(g.buildMode==9,"salvage remains accessible");

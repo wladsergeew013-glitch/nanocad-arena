@@ -29,7 +29,10 @@ public sealed partial class Combat
                 {
                     var team=ally?g.home:g.rival;
                     team.HQ.Lab=3;team.Science=200;
-                    foreach(int topic in new[]{3,18})g.Study(team,topic,ally);
+                    g.Study(team,3,ally);
+                    g.ExpandForce(team,ally);
+                    Require(team.HQ.Additions==1,"reinforcements respect the production interval");
+                    g.Time+=2.6;g.ExpandForce(team,ally);
                 }
             }
             Require(g.Bots.Count==127&&g.Bots.Count(b=>b.Enemy)==64&&g.Squad().Count()==63,"127 bots plus the commander");

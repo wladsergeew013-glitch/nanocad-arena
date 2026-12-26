@@ -12,31 +12,47 @@ public sealed partial class Combat
         bot.Rank++;
         if(bot.Alive){bot.WeaponId=KitFor(bot,BaseFor(bot.IsCt).Mask);Restock(bot);}
     }
+    private int Manpower(Base team)=>!Progression?0:Math.Min(BattleSize.Extra(BotCount,link!=null),
+        Tech.Places(team.Mask,link!=null));
+    private void ExpandForce(Base team,bool local)
+    {
+        if(Time<team.HQ.EnlistAt||team.HQ.Additions>=Manpower(team))return;
+        // Failed attempts never create unpaid slots or consume an order.
+        if(team.HQ.Training.Count==0&&(!team.HQ.ReplaceLosses||local&&!autoEconomy))return;
+        int topic=Tech.Has(team.Mask,20)?20:Tech.Has(team.Mask,19)?19:Tech.Has(team.Mask,18)?18:3;
+        if(Recruit(local,topic)==0)team.HQ.EnlistAt=Time+1;
+    }
     private int Recruit(bool local,int topic)
     {
-        // Keep solo practice and the explicit ceiling intact. Never rebalance a live match.
-        if(!Progression||BotCount<3||Bots.Count>=Math.Min(BotCount+4,BattleSize.Max))return 0;
+        var team=local?home:rival;
+        if(Time<team.HQ.EnlistAt||team.HQ.Additions>=Manpower(team)||Bots.Count>=BattleSize.Max)return 0;
+        if(local&&!autoEconomy&&team.HQ.Training.Count==0)return 0;
         bool east=local?Side<0:Side>0;
-        var spawns=OpeningPositions(east);
+        var spawns=OpeningPositions(east,link==null);
         int n=Bots.Count(x=>x.IsCt==east);
         if(n+(local?1:0)>=BattleSize.TeamLimit)return 0;
         // The extra slots are reinforcement exits, not part of the opening formation.
         int slot=local&&n>=4?n+1:n;
-        V spawn=scene.GroundNear(spawns[slot%spawns.Length]);
-        if(slot>=spawns.Length||Bots.Any(x=>x.Alive&&Across(x.Eye,spawn)<38))
+        V spawn=spawns[slot%spawns.Length];
+        if(slot>=spawns.Length||!scene.TryGroundAt(spawn,out spawn)||FootBlocked(spawn,spawn)||
+           !Dead&&Across(lastEye,spawn)<38||Bots.Any(x=>x.Alive&&Across(x.Eye,spawn)<38))
         {
+            bool found=false;
             foreach(var origin in spawns)
             {
                 if(FreeExit(origin) is not {} free||Bots.Any(x=>Across(x.Home,free)<38))continue;
-                spawn=free;break;
+                spawn=free;found=true;break;
             }
+            if(!found)return 0; // keep the influence and the pending order
         }
         var bot=new Bot{Id=Bots.Count+1,IsCt=east,Enemy=!local,Home=spawn,Heading=east?-Math.PI/2:Math.PI/2,
             Health=0,DeadAt=Time,WaveDelay=0,WeaponId="galil",Taken=true};
-        Bots.Add(bot);JoinSquad(bot,false);
+        JoinSquad(bot,false);
         // Research opens a slot. The soldier still costs influence, just
         // like a replacement. Empty positions are retried by EconomyTick.
         if(!PurchaseReplacement(bot))return 0;
+        Bots.Add(bot);team.HQ.Additions++;
+        team.HQ.EnlistAt=Time+2.5;
         bot.Taken=false;ReturnBot(bot,bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
         bot.JoinedUntil=Time+16;

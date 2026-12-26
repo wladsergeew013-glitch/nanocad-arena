@@ -175,10 +175,15 @@ public static class GameDrawing
             }
             else if(game.Menu==Combat.BotCountMenu)
             {
-                Text(-490,193,Pick($"Ботов: {game.PendingBotCount}  +  1 игрок",$"Bots: {game.PendingBotCount}  +  1 player"),28);
+                bool growing=game.Rounds&&!game.Bomb.Enabled&&game.MaxBots>BattleSize.Network&&game.PendingBotCount>=3;
+                string heading=growing?Pick("Старт / предел на сторону    ","Start / limit per team    ")+
+                    Tech.RosterSize(game.PendingBotCount,false).Replace("→","/"):
+                    Pick($"Ботов: {game.PendingBotCount}  +  1 игрок",$"Bots: {game.PendingBotCount}  +  1 player");
+                Text(-490,193,heading,28);
                 Text(-490,131,Pick("1  Меньше     2  Больше","1  Fewer     2  More"),24);
                 Text(-490,75,Pick("3  Применить и начать новый раунд","3  Apply and start a new round"),24);
-                Text(-490,17,Pick($"Диапазон: 1–{game.MaxBots}. Автобаланс включён.",$"Range: 1–{game.MaxBots}. Auto-balance is enabled."),18);
+                Text(-490,17,growing?Pick("Места открывают исследования. Штаб нанимает бойцов за влияние.","Research opens places. HQ hires troops for influence."):
+                    Pick($"Диапазон: 1–{game.MaxBots}. Автобаланс включён.",$"Range: 1–{game.MaxBots}. Auto-balance is enabled."),18);
                 Text(-490,-35,Pick("Нечётный состав: лишнее место получит случайная команда.","Odd total: the extra slot goes to a random team."),17);
             }
             else if(game.Menu==Combat.SensitivityMenu)

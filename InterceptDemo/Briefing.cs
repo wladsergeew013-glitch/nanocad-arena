@@ -256,7 +256,7 @@ internal sealed partial class GameWindow
             Border(i+2,chosen,c);
         }
         string Yes(bool on)=>on?"Вкл":"Выкл";
-        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":draft.BotCount>BattleSize.Network?"На сторону · тест":"На сторону","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
+        string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":draft.BotCount>BattleSize.Network?"Старт · тест":"Старт / предел","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
         string[] values={Combat.BotSkills[draft.Difficulty].Name,Tech.RosterSize(draft.BotCount,plan.Map.Demolition),draft.MouseSensitivity.ToString(),
             Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
         for(int i=0;i<names.Length;i++)

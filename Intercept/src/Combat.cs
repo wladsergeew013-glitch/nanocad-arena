@@ -669,7 +669,8 @@ public sealed partial class Combat
     private bool Fortified(V p)
     {
         if(scene.InTower(p))return true;
-        foreach(var wall in scene.Shelters)if(wall.Overlaps(p,false))return true;
+        foreach(var wall in scene.Shelters)
+            if(wall.Overlaps(p,false)||wall.BunkerRoof&&wall.OverBunker(p))return true;
         return false;
     }
     private void RefreshObstacles()
@@ -1068,7 +1069,8 @@ public sealed partial class Combat
         EdgeKit=edgeKit,EdgeMotion=Infiltrator?SweepPose(Time-lastShot,edgeKit):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
         Limits=Progression?LimitsFor(home):default,OrdersForHQ=home.HQ.Training.ToArray(),ReplaceLosses=home.HQ.ReplaceLosses,
-        OpenPositions=Progression?FallenCount(Side<0):0,
+        OpenPositions=Progression?FallenCount(Side<0)+Math.Max(0,Manpower(home)-home.HQ.Additions):0,
+        HomeAdditions=home.HQ.Additions,RivalAdditions=rival.HQ.Additions,
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),

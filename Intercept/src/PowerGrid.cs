@@ -37,7 +37,9 @@ public sealed partial class Combat
         ResetSalvage();
         for(int i=0;i<3;i++)
         {
-            V pos=i switch{0=>new(-1510,130,64.03),1=>new(-1450,1940,64.03),_=>new(-128,-770,64.03)};
+            // Both outdoor arenas reserve flat approaches on the 54 and
+            // 110 unit rings. Construction and service use different radii.
+            V pos=i switch{0=>new(-3238,98,64.03),1=>new(-2070,2478,64.03),_=>new(-96,-1474,64.03)};
             grid[i]=new(pos,0,0);grid[5-i]=new(new V(1728-pos.X,1344-pos.Y,64.03),0,0);
         }
     }

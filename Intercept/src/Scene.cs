@@ -46,7 +46,10 @@ public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFace
 public sealed partial class Scene
 {
     private sealed record Face(int Id,V[] Points,V Normal,int Texture,double[] S,double[] T)
-    {internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);}
+    {
+        internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);
+        internal double Reach;
+    }
     private readonly Dictionary<int,Face> faces=new();
     private readonly string[] materials;
     private readonly double[][] planes;
@@ -139,6 +142,10 @@ public sealed partial class Scene
         {
             int id=face.Id;
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
+            // A whole quay may be one polygon. Fade large surfaces by their
+            // closest possible extent instead of tinting the ground underfoot.
+            foreach(var point in face.Points)
+                face.Reach=Math.Max(face.Reach,(point-face.Center).Length-240);
             if(arena.Demolition&&materials[face.Texture]=="dock")
             {
                 double level=face.Points[0].Z;
@@ -541,6 +548,8 @@ public sealed partial class Scene
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
         var lens=new RenderCone(eye,right,up,forward,focal);
+        bool outdoor=!Arena.Demolition;
+        int Tint(int color,double range)=>outdoor?Mist(color,range,Arena.Snow):color;
         Array.Clear(occupiedNodes);
         void Screen(int color,params V[] p)=>polygons.Add(new(p,color));
         Screen(DraftGeometry.Black,new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0));
@@ -567,11 +576,14 @@ public sealed partial class Scene
         }
         void Project(Patch patch)
         {
+            var delta=patch.Center-eye;
+            if(outdoor&&Beyond(delta))return;
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
-            polygons.Add(new(p,patch.Color,patch.FaceId));visiblePatches++;
+            double range=delta.Length;
+            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId));visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
-                if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,(patch.Center-eye).Length);
+                if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
         var actors=renderScratch.Leaves;
         if(combat is not null)
@@ -599,7 +611,7 @@ public sealed partial class Scene
             {
                 // Allow for extended weapons and separated parts during a fall.
                 var center=actor.Eye-new V(0,0,30);
-                if(ActorCullingEnabled&&lens.Outside(center,124))continue;
+                if(outdoor&&Beyond(center-eye,124)||ActorCullingEnabled&&lens.Outside(center,124))continue;
                 if(actor.Fall>0)
                 {
                     foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6,scratch:renderScratch))
@@ -648,16 +660,19 @@ public sealed partial class Scene
                 }
                 return;
             }
-            if(!occupiedNodes[n]&&lens.Outside(nodeBounds[n]))return;
+            ref readonly var bounds=ref nodeBounds[n];
+            if(!occupiedNodes[n]&&(lens.Outside(bounds)||outdoor&&Beyond(bounds.Center-eye,bounds.Radius)))return;
             var node=nodes[n];bool front=PlaneDistance(eye,node[0])>=0;
             DrawNode(node[front?2:1]);
             for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&indexedFaces[id] is {} face)
             {
                 if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
+                double faceDistance=(face.Center-eye).Length;
+                double range=faceDistance-face.Reach;
+                if(outdoor&&range>Horizon)continue;
                 var outline=ProjectPoints(face.Points,eye,right,up,forward,focal,display);if(outline.Length<3)continue;
                 visibleFaces++;
-                polygons.Add(new(outline,surfaceColors[face.Id],face.Id));visiblePatches++;
-                double faceDistance=(face.Center-eye).Length;
+                polygons.Add(new(outline,Tint(surfaceColors[face.Id],range),face.Id));visiblePatches++;
                 var art=surfaceArt[face.Id];
                 if(art.Length!=0)
                 {
@@ -666,11 +681,11 @@ public sealed partial class Scene
                     {
                         if(distance>layer.Range)continue;
                         var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal,display);
-                        if(poly.Length>=3)polygons.Add(new(poly,layer.Color,face.Id));
+                        if(poly.Length>=3)polygons.Add(new(poly,Tint(layer.Color,range),face.Id));
                     }
                 }
                 foreach(var mark in faceMarks[face.Id])
-                    DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance);
+                    DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance,Tint(mark.Color,range));
             }
             DrawNode(node[front?1:2]);
         }

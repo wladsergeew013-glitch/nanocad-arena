@@ -52,11 +52,20 @@ internal static partial class CommandScreen
             }
             if(g.BotCount>=3)
             {
-                int room=BattleSize.Extra(g.BotCount);
+                bool network=g.MaxBots<=BattleSize.Network;
+                int room=BattleSize.Extra(g.BotCount,network);
                 desc[3]=room==0?L("+4 XP за 5 с, +2 лимита","+4 XP / 5s, +2 capacity"):
                     L("+4 XP за 5 с, +1 место","+4 XP / 5s, +1 slot");
                 desc[18]=room<=1?L("+2 лимита пехоты","+2 infantry capacity"):
                     L("+1 место, +2 лимита","+1 slot, +2 capacity");
+                if(!network&&room>0)
+                {
+                    string Slots(int count,string ru,string en)=>L(ru,en)+(count>0?L("   Места +","   Slots +")+count:"");
+                    desc[3]=Slots(Math.Min(3,room),"+4 XP за 5 с","+4 XP / 5s");
+                    desc[18]=Slots(Math.Clamp(room-3,0,8),"Набор за ВЛ","Recruit for INF");
+                    desc[19]=Slots(Math.Clamp(room-11,0,16),"Перезарядка −15%","Reload −15%");
+                    desc[20]=Slots(Math.Clamp(room-27,0,32),"Перезарядка −25%","Reload −25%");
+                }
             }
             string[] branches={L("ЗАЩИТА","DEFENSE"),L("СНАБЖЕНИЕ","SUPPLY"),L("ТЕХНИКА","VEHICLES"),L("РЕДУТЫ","OUTPOSTS"),L("ЭНЕРГИЯ","ENERGY"),L("РЕМОНТ","RECOVERY"),L("РЕЗЕРВ","PERSONNEL")};
             for(int i=0;i<Tech.Autopilot;i++)
@@ -187,7 +196,7 @@ internal static partial class CommandScreen
                 if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
                 {
                     var icon=field.UnitIcon(a.Id,a.Eye);
-                    bool crowded=g.BotCount>BattleSize.Network&&view.Level<2;
+                    bool crowded=g.Scores.Length>BattleSize.Network+1&&view.Level<2;
                     int ix=crowded&&field.Direct?Array.FindIndex(field.Squad,u=>u.Id==a.Id):-1;
                     bool highlight=field.Direct&&(field.Chosen(a.Id)||ix>=0&&ix/9==field.Page);
                     if(crowded&&!highlight)Box(icon.X-2.5,icon.Y-2.5,5,5,Banner.Color(a.IsCt));

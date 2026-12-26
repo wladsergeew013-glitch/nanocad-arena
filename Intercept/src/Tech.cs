@@ -6,6 +6,12 @@ internal static class Tech
     internal static bool Uncrewed(bool east,int mask)=>east||Has(mask,Autopilot);
     internal static double ReloadScale(int mask)=>Has(mask,20)?.75:Has(mask,19)?.85:1;
     internal static int Recruits(int mask)=>(Has(mask,3)?1:0)+(Has(mask,18)?1:0);
+    // Capacities, never free units. The small shared-folder protocol keeps its
+    // two extra slots per team. The solo tree opens 5 -> 8 -> 16 -> 32 -> 64.
+    internal static int Places(int mask,bool network)=>network?Recruits(mask):
+        (Has(mask,3)?3:0)+(Has(mask,18)?8:0)+(Has(mask,19)?16:0)+(Has(mask,20)?32:0);
+    internal static int NextManpower(int mask,bool network)=>!Has(mask,3)?3:!Has(mask,18)?18:
+        network?-1:!Has(mask,19)?19:!Has(mask,20)?20:-1;
     internal static string RosterSize(int bots,bool rounds)
     {
         int small=(bots+1)/2,big=bots+1-small;
@@ -52,7 +58,7 @@ public sealed partial class Combat
         if(!Pay(b,Purchase.Study,0,research:cost,item:index))return;
         b.Mask|=1<<index;
         if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}
-        int joined=index is 3 or 18?Recruit(local,index):0;
+        int joined=index is 3 or 18 or 19 or 20?Recruit(local,index):0;
         if(index==6){b.Power+=30;b.HQ.GridAccount.Battery+=30;}
         if(local)
         {
@@ -62,7 +68,7 @@ public sealed partial class Combat
             else Note("Исследование завершено","Research complete");
         }
     }
-    private static readonly int[] Development={3,6,0,7,18,Tech.Autopilot,4,1,8,19,5,2,9,10,12,15,13,20,16,11,14,17};
+    private static readonly int[] Development={3,18,6,0,19,7,4,1,20,Tech.Autopilot,8,5,2,9,10,12,15,13,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
         if(Progression)return Army.Kit(Deployed(b),mask,b.Rank);

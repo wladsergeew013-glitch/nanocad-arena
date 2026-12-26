@@ -22,7 +22,7 @@ public sealed partial class Combat
     internal static V CampusPad(int slot)
     {
         bool east=slot>=Sector.CampusStart+2;
-        var p=LabSlot(slot)?new V(-2510,535,0):new V(-1820,910,0);
+        var p=LabSlot(slot)?new V(-4238,535,0):new V(-3548,910,0);
         return east?new V(1728-p.X,1344-p.Y,0):p;
     }
     internal static int CampusHull(bool lab,int tier)=>lab?400+tier*120:590+tier*160;

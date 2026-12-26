@@ -73,6 +73,26 @@ public sealed partial class Combat
         int metal=team.HQ.Metal;
         WorkOn(Purchase.Bunker);
         Check(g.endurance[id]==520&&before==Cash()&&energy==team.Power&&metal-team.HQ.Metal==52,"bunker payment");
+        var passenger=g.Bots.First(b=>b.IsCt==east&&b!=worker);
+        var shelter=Pad(id)+new V(0,0,64.03);
+        var origin=passenger.Eye;
+        Check(scene.CanOccupy(shelter)&&g.Fortified(shelter),"walkable bunker is not a through route");
+        foreach(int flank in new[]{-1,1})
+        {
+            passenger.Eye=shelter+new V(21*side,24*flank,0);
+            passenger.Goal=shelter+new V(194*side,105*flank,0);
+            bool door=false;
+            for(int i=0;i<180&&Across(passenger.Eye,passenger.Goal)>14;i++)
+            {
+                var heading=(passenger.Goal-passenger.Eye) with{Z=0};
+                g.WalkBot(passenger,player,.025,heading.Unit,146);
+                var relative=passenger.Eye-shelter;
+                if(relative.X*side< -60&&Math.Abs(relative.Y)<12)door=true;
+                Check(scene.CanOccupy(passenger.Eye),"physical bunker walls");
+            }
+            Check(door&&(passenger.Eye.X-shelter.X)*side>105,"exit via rear and skirt bunker "+passenger.Eye+" / "+shelter);
+        }
+        passenger.Eye=origin;
         WorkOn(Purchase.Upgrade,true);
         WorkOn(Purchase.Upgrade);
         Check(g.endurance[id]==690&&before-Cash()==550&&energy-team.Power==10&&metal-team.HQ.Metal==92,"upgrade payment");

@@ -1,5 +1,6 @@
 """Bake rolling ground directly into the Port BSP and the two movement hulls."""
 import json
+from functools import lru_cache
 from math import hypot, sqrt, floor
 from build_relay_yard import write_json
 
@@ -50,6 +51,7 @@ def bake(directory, prefix, hills, structures):
             planes.append(key)
         return indices[key]
 
+    @lru_cache(maxsize=None)
     def cell(x, y):
         return [(x+dx,y+dy,height(x+dx,y+dy,hills))
                 for dx,dy in [(0,0),(STEP,0),(STEP,STEP),(0,STEP)]]

@@ -5,7 +5,7 @@ namespace CadDustLab;
 public readonly record struct TacticalView(int Level,double OffsetX,double OffsetY)
 {
     internal const int MaxLevel=4;
-    internal const double West=-3456,South=-2016,East=5184,North=3360;
+    internal const double West=-5184,South=-3168,East=6912,North=4512;
     internal const double Width=East-West,Height=North-South;
     internal const double Left=-733,Right=-7,Bottom=-247,Top=211;
     internal static readonly V Mid=new(-370,-18,0),WorldMid=new(864,672,0);
@@ -63,8 +63,8 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         return view.CenterAt(Center+(anchor-Mid)*(1/Scale-1/view.Scale));
     }
     internal static readonly V OverviewCenter=new(-375,367,0);
-    internal const double SmallScale=.01775;
-    internal static V Small(V point)=>new(OverviewCenter.X+(point.X-864)*SmallScale,OverviewCenter.Y+(point.Y-672)*SmallScale,0);
+    internal const double SmallScale=81.6/Height;
+    internal static V Small(V point)=>OverviewCenter+((point-WorldMid) with {Z=0})*SmallScale;
     internal static bool OverMini(V p)=>Math.Abs(p.X-OverviewCenter.X)<=65&&Math.Abs(p.Y-OverviewCenter.Y)<=41;
     internal static V MiniWorld(V p)=>WorldMid+(p-OverviewCenter)*(1/SmallScale);
     internal static int Control(V p)
