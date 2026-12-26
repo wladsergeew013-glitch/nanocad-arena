@@ -42,17 +42,11 @@ public sealed partial class Combat
         {
             var s=sectors[i];int teams=0,advantage=0;
             void Present(bool east){teams|=east?2:1;advantage+=east?-1:1;}
-            if(!Dead&&(!Driving||home.Unit!=3)&&s.Contains(player.Eye))Present(Side<0);
+            // Only dismounted infantry operate the relay. A vehicle remains
+            // dangerous nearby, but its chassis and driver never add votes.
+            if(!Dead&&!Driving&&s.Contains(player.Eye))Present(Side<0);
             foreach(var b in Bots)
-            {
                 if(b.Alive&&s.Contains(b.Eye))Present(b.IsCt);
-                // The same ground chassis can capture with a player or a bot.
-                // An aircraft, a parked empty hull and a pilot walking to it cannot.
-                if(b.Pilot&&b.Health>0&&RideOf(b) is {Unit:1 or 2 or 4} vehicle&&
-                    vehicle.Driver==b&&vehicle.AirUntil<=Time&&s.Contains(vehicle.Position))Present(b.IsCt);
-            }
-            // An autonomous chassis provides fire support. Only personnel
-            // on foot or aboard a ground vehicle can operate the flag.
             // During a prolonged siege the gate can change hands under a
             // numerical advantage. It remains disputed for deployment and income.
             bool siege=Remaining>=720&&i is 0 or 3 or Sector.Control;
@@ -77,7 +71,7 @@ public sealed partial class Combat
                     // One window for infantry to reach the gate before E can change hands.
                     if(i==Sector.Control)s=s with{SecuredUntil=Time+Sector.RelayHold};
                     foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
-                    if(side==Side&&!Dead&&s.Contains(player.Eye)){Award(400);Train(50);}
+                    if(side==Side&&!Dead&&!Driving&&s.Contains(player.Eye)){Award(400);Train(50);}
                 }
             }
             else if(side!=0&&side==control)lift=Math.Clamp(lift+dt*side/5,-1,1);

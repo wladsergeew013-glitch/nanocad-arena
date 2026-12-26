@@ -15,7 +15,8 @@ internal static partial class CommandScreen
     private static void DrawVehicleCourse(CombatSnapshot g,List<ScreenPolygon> shapes,BaseView h,TravelState state,V[]? course)
     {
         if(h.PilotId<=0&&!h.Autonomous||course is not {Length:>0}||g.Field.Direct&&!g.Field.Chosen(h.PilotId))return;
-        int tone=state switch{TravelState.Wait or TravelState.Detour=>gold,TravelState.Returning=>blue,_=>Banner.Color(h.East)};
+        int tone=state switch{TravelState.Wait or TravelState.Detour or TravelState.FallBack=>gold,
+            TravelState.Returning or TravelState.Repair=>blue,_=>Banner.Color(h.East)};
         var a=g.Field.View.Vehicle(h,g.Sectors);
         double tick=(g.Time*29)%44;
         foreach(var point in course)

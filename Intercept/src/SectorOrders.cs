@@ -1,6 +1,6 @@
 namespace CadDustLab;
 
-internal enum SectorTask { None, Take, Retake, Cover, Hold }
+internal enum SectorTask { None, Take, Retake, Cover, Hold, Sweep }
 internal readonly record struct SectorOrder(SectorTask Task,int Site)
 {
     internal string Action(UiLanguage lang)=>Task switch
@@ -8,6 +8,7 @@ internal readonly record struct SectorOrder(SectorTask Task,int Site)
         SectorTask.Take=>lang.Pick("Захват","Capture"),
         SectorTask.Retake=>lang.Pick("Отбить","Retake"),
         SectorTask.Cover=>lang.Pick("Прикрыть","Cover"),
+        SectorTask.Sweep=>lang.Pick("Зачистка","Clear"),
         SectorTask.Hold=>lang.Pick("Защита","Defend"),
         _=>""
     };
@@ -22,7 +23,7 @@ public sealed partial class Combat
     {
         if(!Progression||b.Enemy||!b.Alive||b.Id==builder||b.Project!=null||b.Helping>=0||
             b.Watch>=0||b.Priority!=null||rally!=null||EnRoute(b))return default;
-        if(b.Covering>=0)return new(SectorTask.Cover,b.Covering);
+        if(b.Covering>=0)return new(b.ApproachSite==b.Covering?SectorTask.Sweep:SectorTask.Cover,b.Covering);
         foreach(var s in sectors)
         {
             if(!s.Contains(b.Goal))continue;

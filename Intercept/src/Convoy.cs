@@ -135,7 +135,7 @@ public sealed partial class Combat
     }
     private void RouteAround(Base b,V? obstacle=null,double radius=0)
     {
-        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius,scene.TowerMask);
+        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius,scene.TowerMask,b.Assignment>=0);
         b.TowerLayout=scene.TowerMask;
         b.Waypoint=0;b.Walls=scene.Shelters;b.RerouteAt=Time+.85;
         b.Stalled=b.Route.Count==0;

@@ -8,6 +8,11 @@ public sealed partial class Combat
     // Match the desktop duel runner. With no arguments only the fast checks run.
     static int Main(string[] args)
     {
+        if(args.Length==1&&args[0]=="--support-sample")
+        {
+            SupportSample();
+            return 0;
+        }
         if((args.Length==2||args.Length==3&&args[2] is "--collective-flanks" or "--gate-relief" or "--keep-gunner")&&int.TryParse(args[1],out int seed))
         {
             StrategyTest(args[0],true,false,seed,g=>{
@@ -17,7 +22,7 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
@@ -32,11 +37,12 @@ public sealed partial class Combat
                 CheckRelief(scene,east);
                 CheckGunner(scene,east);
                 CheckMapIcons(scene,east);
+                CheckAssault(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }
         }
-        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites, budgets, gates, squad roles and map input / both maps and factions");
+        Console.WriteLine("PASS flanks, returns, care, repairs, construction, budgets, gates, squads, map input, assault and vehicle support / both maps and factions");
         return 0;
     }
 

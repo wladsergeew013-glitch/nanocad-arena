@@ -190,8 +190,10 @@ internal static partial class CommandScreen
                 if(hovered)
                 {
                     string pilot=b.Autonomous?b.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):ours&&g.BoardingUnit==b.Unit?L("Ваше место","Your seat"):b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
-                    vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot+
-                        (b.Unit==3?L("   /   Высота ","   /   Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
+                    var order=ours&&b.Progress is TravelState.Support or TravelState.FallBack or TravelState.Repair
+                        ?"  /  "+DriverView.Status(b.Progress,g.Language):"";
+                    vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"  /  "+b.Hull+" HP  /  "+pilot+order+
+                        (b.Unit==3?L("  /  Высота ","  /  Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
                 }
             }
             foreach(var unit in g.OtherVehicles)Fleet(unit,unit.East==h.East);
@@ -240,7 +242,7 @@ internal static partial class CommandScreen
             Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
             Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
             string status=Inspect(plan.Terrain,g,out int statusColor);
-            if(vehicleInfo!=null)T(-503,248,vehicleInfo,15,ink);
+            if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);
             else if(status.Length>0)T(-503,248,status,15,statusColor);
             else
             {

@@ -61,6 +61,16 @@ internal static class SquadChecks
                 Assign(guard);
                 Check(Order(guard)=="None"&&(V)typeof(Combat.Bot).GetField("Goal",Flags)!.GetValue(guard)! ==flags[1].Center,
                     "personal order overrides gate response");
+                guard.Priority=null;
+                var location=flags[gate].Center;
+                guard.Eye=location+new V(east?290:-290,0,0);
+                guard.LastKnown=location;guard.LastSeen=g.Time;
+                Assign(guard);
+                Check(Order(guard)=="Sweep"&&!flags[gate].Contains(
+                    (V)typeof(Combat.Bot).GetField("Goal",Flags)!.GetValue(guard)!),"clear before entering");
+                var assault=Shot("clear",g.Snapshot() with{Score=true});
+                Check(assault.Labels.Any(l=>l.Text=="Зачистка "+flags[gate].Name),"Tab reports clearance at the gate");
+                guard.Priority=flags[1].Center;
                 if(!east)
                 {
                     flags[1]=new(1,1,1,false);flags[2]=new(2,1,1,false);

@@ -99,6 +99,7 @@ public sealed partial class Combat
         public double CrewCheck,LastAdvance,ReservedUntil;
         public V LastPlace;
         public int Assignment=-1;
+        public bool Standoff;
         public double Consider,CommitUntil;
         public Bot? Driver,Pickup;
         public double PickupLimit,ReassignAt,RerouteAt;
@@ -133,7 +134,7 @@ public sealed partial class Combat
         public bool Stalled;
         public void SetTrip(V point)
         {
-            Assignment=-1;Consider=CommitUntil=LastAdvance=0;
+            Assignment=-1;Standoff=false;Consider=CommitUntil=LastAdvance=0;
             Destination=point;Waypoint=0;Walls=null;Route.Clear();
             YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }

@@ -82,28 +82,27 @@ public sealed partial class Combat
                 Check(home.Destination==rally,"autopilot follows rally");
                 rally=null;
             }
-            // Isolate assault routing after light chassis have secured both flanks.
+            // Isolate assault routing after friendly infantry secured both flanks.
             for(int i=0;i<Sector.Count;i++)if(Sector.IncomePoint(i))sectors[i]=new(i,Side,Side,false);
             home.SetTrip(Strongholds.Approach(!east));
             AssignVehicle(home,Side,commander);
-            Check(home.Assignment==Sector.Control,"command pushes center before the gate");
+            Check(home.Assignment==Sector.Control&&!sectors[Sector.Control].Contains(home.Destination),
+                "cover the center before the gate");
             sectors[Sector.Control]=new(Sector.Control,Side,Side,false);
             Time+=6;AssignVehicle(home,Side,commander);
-            Check(home.Assignment==gate,"go to sector first");
+            Check(home.Assignment==gate&&!sectors[gate].Contains(home.Destination),"cover gate from outside");
             home.Position=Sector.Location(gate);
             foreach(var bot in Bots)if(bot!=commander)bot.Eye=Strongholds.Approach(bot.IsCt);
             home.Unit=3;SectorTick(6,player);
             Check(sectors[gate].Owner==0,"aircraft cannot capture");
             home.Unit=1;SectorTick(6,player);
-            if(east)
-            {
-                Check(sectors[gate].Owner==0,"autopilot covers but cannot operate a flag");
-                next.Eye=Sector.Location(gate);SectorTick(6,player);
-                next.Eye=Strongholds.Approach(east);
-            }
-            Check(sectors[gate].Owner==Side,"infantry or ground pilot holds sector");
+            Check(sectors[gate].Owner==0,"crew and autopilot cannot operate a flag");
+            next.Eye=Sector.Location(gate);SectorTick(6,player);
+            next.Eye=Strongholds.Approach(east);
+            Check(sectors[gate].Owner==Side,"infantry holds sector");
             Time+=2;AssignVehicle(home,Side,commander);
-            Check(home.Assignment==Sector.Count&&home.Destination==Strongholds.Approach(!east),"open gate");
+            Check(home.Assignment==Sector.Count&&!sectors[gate].Contains(home.Destination)&&
+                Across(home.Destination,Strongholds.Position(!east))<430,"fire lane to exposed core");
             Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==3&&
                 Strongholds.Pressure(1199.99)==3&&Strongholds.Pressure(1200)==6,"late phases");
             next.Role=0;next.Claim=1;Decide(next);

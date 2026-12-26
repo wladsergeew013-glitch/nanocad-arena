@@ -66,9 +66,19 @@ internal sealed class RoadGrid
             for(int i=Id(left,y);i<=Id(right,y);i++)obstacles[i]|=bits;
     }
 
+    // Sample a legal turning position without running A* for each candidate.
+    // Dynamic obstacles are still checked against the selected route below.
+    internal bool TryStation(V candidate,int type,out V point)
+    {
+        int id=Id(X(candidate.X),Y(candidate.Y));
+        point=Point(id);
+        int mask=type==1?1:type==3?4:2;
+        return (lanes[id]&mask)!=0&&Math.Abs(point.X-candidate.X)<=Step&&Math.Abs(point.Y-candidate.Y)<=Step;
+    }
+
     // Only the simulation thread searches this grid. The renderer gets an
     // immutable copy of the active part of the resulting path.
-    internal List<V> Path(V from,V goal,int type,ShelterWall[] walls,V? detour=null,double radius=0,int towers=0)
+    internal List<V> Path(V from,V goal,int type,ShelterWall[] walls,V? detour=null,double radius=0,int towers=0,bool support=false)
     {
         if(type==4)type=2; // The two heavy chassis have the same clearance.
         int mask=1<<(type-1),narrow=type==1?8:type==2?16:0;
@@ -84,6 +94,15 @@ internal sealed class RoadGrid
         for(int i=0;towers!=0;i++,towers>>=1)
             if((towers&1)!=0){var c=Sector.Location(i);Block(c,c,type==1?148:178);}
         if(detour is {} at)Block(at,at,radius);
+        // The extra cell keeps diagonals and line smoothing outside the
+        // capture square. A crew taking over inside a flag may drive out.
+        if(support)
+        for(int i=0;i<Sector.Count;i++)
+        {
+            V c=Sector.Location(i);
+            if(Math.Abs(from.X-c.X)<=Sector.Radius&&Math.Abs(from.Y-c.Y)<=Sector.Radius)continue;
+            Block(c,c,Sector.Radius+Step);
+        }
         int best=-1;
         double nearest=double.PositiveInfinity;
         bool Wide(int k)=>(lanes[k]&mask)!=0&&obstacles[k]==0;

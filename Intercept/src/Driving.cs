@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Position in Base is the navigation anchor at eye height. The camera
 // and artwork share the same suspension and flight offsets through UnitCenter.
-public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked }
+public enum TravelState { Off, Rolling, Wait, Detour, Blocked, Returning, Parked, Support, Repair, FallBack }
 public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int Boarding,
     double Speed,double Boost,bool Blocked,double Ready,double Course,double Altitude,bool Brake,bool Cockpit)
 {
@@ -19,6 +19,9 @@ public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int
         TravelState.Blocked=>lang.Pick("Нет пути","Blocked"),
         TravelState.Returning=>lang.Pick("К заводу","Returning"),
         TravelState.Parked=>lang.Pick("На месте","On station"),
+        TravelState.Support=>lang.Pick("Прикрытие","Covering"),
+        TravelState.Repair=>lang.Pick("На ремонт","Servicing"),
+        TravelState.FallBack=>lang.Pick("Отходит","Pulling back"),
         TravelState.Rolling=>lang.Pick("В пути","En route"),
         _=>""
     };
@@ -54,6 +57,9 @@ public sealed partial class Combat
         if(b.Stalled)return TravelState.Blocked;
         if(b.YieldSince>=0)return TravelState.Wait;
         if(b.Returning&&(!AtStop(b)||b.Unit==3&&b.Position.Z>65))return TravelState.Returning;
+        if(b.Assignment==ServiceOrder)return TravelState.Repair;
+        if(b.Assignment>=0&&AtStop(b))return TravelState.Support;
+        if(b.Standoff&&b.Assignment>=0)return TravelState.FallBack;
         if(AtStop(b))return TravelState.Parked;
         return b.Adjusted>Time?TravelState.Detour:TravelState.Rolling;
     }

@@ -106,6 +106,7 @@ public sealed partial class Combat
         internal bool ScoutFrame;
         public int Covering=-1,ApproachSite=-1;
         public double ApproachAt;
+        internal V CoverFocus;
         public int Wallet,Rank,Template;
         internal int Vest;
         public bool RunningBlade;
@@ -929,7 +930,7 @@ public sealed partial class Combat
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.
-                    double heading=Demolition?WatchDirection(bot):(bot.Covering>=0?Math.Atan2(sectors[bot.Covering].Center.X-bot.Eye.X,sectors[bot.Covering].Center.Y-bot.Eye.Y):bot.Watch>=0?Window(bot.Watch).Yaw:(bot.IsCt?-1:1)*Math.PI/2)+Math.Sin(Time*1.6+bot.Id)*.75;
+                    double heading=Demolition?WatchDirection(bot):(bot.Covering>=0?Math.Atan2(bot.CoverFocus.X-bot.Eye.X,bot.CoverFocus.Y-bot.Eye.Y):bot.Watch>=0?Window(bot.Watch).Yaw:(bot.IsCt?-1:1)*Math.PI/2)+Math.Sin(Time*1.6+bot.Id)*.75;
                     bot.Heading+=Compat.Clamp(Math.IEEERemainder(heading-bot.Heading,2*Math.PI),-3*dt,3*dt);
                     continue;
                 }
@@ -977,6 +978,7 @@ public sealed partial class Combat
         if(shelterMask!=0)motion=ClearBarricade(bot,motion);
         if(scene.TowerMask!=0)motion=SkirtTower(bot,motion);
         var offset=motion*(speed*dt);
+        if(Progression)offset=ScreenStep(bot,offset);
         int steps=Math.Max(1,(int)Math.Ceiling(offset.Length/3));var before=bot.Eye;
         for(int i=0;i<steps;i++)
         {

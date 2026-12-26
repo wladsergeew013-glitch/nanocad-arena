@@ -146,6 +146,8 @@ internal static class PortHud
                 bool locked=nearest.Id==Strongholds.Gate(!home.East)&&Strongholds.Objective(game.Sectors,home.East)==Sector.Control;
                 string status=nearest.SecuredUntil>game.Time?L("ЗАЩИТА ","SECURED ")+Math.Ceiling(nearest.SecuredUntil-game.Time)+L(" С"," S"):locked?L("НУЖЕН ЦЕНТР E","TAKE E FIRST"):nearest.Contested?L("СПОРНАЯ","CONTESTED"):nearest.Owner==0?
                     (nearest.Lift==0?L("СВОБОДНА","OPEN"):L("ЗАХВАТ","CAPTURING")):game.TeamTitle(nearest.Owner<0);
+                if(game.Drive.Active&&!locked&&nearest.Hull<=0&&nearest.Owner!=(home.East?-1:1)&&nearest.SecuredUntil<=game.Time)
+                    status=L("ЗАХВАТ ПЕШКОМ","CAPTURE ON FOOT");
                 Text(-144,356,status,16);
                 Text(65,356,nearest.Hull>0?$"{nearest.Hull} HP":Math.Abs(nearest.Lift).ToString("0%"),16,col);
                 Rect(-194,342,388*Math.Abs(nearest.Lift),5,col);

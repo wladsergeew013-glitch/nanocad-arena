@@ -1,10 +1,54 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
-    // One commander per vehicle. The player, an explicit objective and a pending
-    // exchange each outrank the faction's automatic assignment.
+    private const int ServiceOrder=Sector.Count+1;
+
+    // Select a real firing lane, not the capture point itself. A ring of
+    // alternatives keeps the guns in range and separates friendly chassis.
+    private V SupportPosition(Base b,int side,int goal,bool standoff,bool change)
+    {
+        bool repair=goal==ServiceOrder,core=goal==Sector.Count;
+        var aim=repair?Strongholds.Bay(side<0):core?Strongholds.Beacon(side>0):sectors[goal].Center;
+        double radius=repair?202:standoff?(b.Unit==3?346:388):b.Unit==1?284:b.Unit==3?306:324;
+        double bias=side>0?Math.PI:0;
+        double wing=(b.Unit%2==0?1:-1)*.52;
+        V best=b.Position;
+        double cost=double.MaxValue;
+        for(int i=0;i<(repair?33:16);i++)
+        {
+            int spoke=i%16;
+            double turn=(spoke%2==0?1:-1)*((spoke+1)/2)*Math.PI/8;
+            var guess=aim+Heading(bias+turn)*(i<16?radius:i<32?122:0);
+            if(!scene.Roads!.TryStation(guess,b.Unit,out var p))continue;
+            double score=Across(p,b.Position)*.24+Math.Abs(turn-wing)*68+(i<16?0:i<32?95:300);
+            if(change&&Across(p,b.Destination)<134)score+=650;
+            if(score>=cost)continue;
+            bool blocked=false;
+            foreach(var s in sectors)
+                if(Math.Max(Math.Abs(p.X-s.Center.X),Math.Abs(p.Y-s.Center.Y))<Sector.Radius+Clearance(b.Unit))
+                {blocked=true;break;}
+            if(blocked)continue;
+            foreach(var v in b.Vehicles)
+                if(v!=b&&v.Unit!=0&&(v.Unit==3)==(b.Unit==3)&&
+                   (Across(v.Position,p)<211||v.Assignment>=0&&Across(v.Destination,p)<211))score+=390;
+            if(score>=cost)continue;
+            // Collisions use the cabin height; sight is tested from the gun.
+            if(b.Unit==3)p=p with{Z=b.Module==3?218:b.Module==1?136:180};
+            if(!VehicleSpace(b.Unit,p,Math.Atan2(aim.Y-p.Y,aim.X-p.X)))continue;
+            V origin=p+new V(0,0,Strongholds.HullOffset(b.Unit));
+            if(!repair&&((aim-origin).Length>=430||scene.Trace(origin,aim)<.999))score+=580;
+            if(score<cost){best=p;cost=score;}
+        }
+        // Never fall back to the middle of a flag if a fort closes every lane.
+        if(cost==double.MaxValue&&repair)return aim;
+        if(cost==double.MaxValue&&goal<Sector.Count&&sectors[goal].Contains(best))
+            return Strongholds.Bay(side<0);
+        return best;
+    }
+
     private void AssignVehicle(Base b,int side,Bot? pilot)
     {
+        // Explicit orders, factory exchange and the player's controls take priority.
         if(b.Returning||pilot?.Priority!=null)return;
         if(Allied(b)&&rally is {} mark)
         {
@@ -12,65 +56,61 @@ public sealed partial class Combat
             return;
         }
         if(Time<b.Consider)return;
-        b.Consider=Time+.85+.08*((pilot?.Id??b.Unit)%4);
+        double next=Time+.85+.08*((pilot?.Id??b.Unit)%4);
+        b.Consider=next;
         bool east=side<0;
         var back=sectors[Strongholds.Gate(east)];
         var forward=sectors[Strongholds.Objective(sectors,east)];
         bool open=Strongholds.Open(sectors,!east);
         bool urgent=back.Owner==-side||back.Capturing==-side;
+        // A damaged hull backs off. A real repair bay is required to send it
+        // home, with separate thresholds for withdrawal and rejoining combat.
+        int max=HullCapacity(b.Unit);
+        bool hurt=b.Hull*100<=max*(b.Standoff?70:32);
         int goal;
-        if(open)goal=Sector.Count;
-        else if(urgent&&!(b.Unit!=3&&forward.Contains(b.Position)&&forward.Capturing==side))goal=back.Id;
-        else if(back.Contested&&Across(b.Position,back.Center)<820)goal=back.Id;
-        else if(b.Unit!=3&&back.Owner==0&&Across(b.Position,back.Center)<1040&&!back.Contested)goal=back.Id;
+        if(hurt&&Tech.Has(b.Mask,16))goal=ServiceOrder;
+        else if(open)goal=Sector.Count;
+        else if(urgent||back.Contested&&Across(b.Position,back.Center)<820)goal=back.Id;
+        else if(back.Owner==0&&Across(b.Position,back.Center)<1040&&!back.Contested&&
+                HasGroundTeam(back,east))goal=back.Id;
         else
         {
             goal=forward.Id;
-            // Keep a light chassis near a friendly capture on its way out.
-            // Aircraft cannot claim a sector and leave it when their squad leaves.
             if(b.Unit!=2)
             {
-                double best=2000;
+                double best=Math.Min(1550,Across(b.Position,forward.Center)+300);
                 foreach(var post in sectors)
                 {
-                    if(!Sector.IncomePoint(post.Id)||post.Owner==side&&!post.Contested)continue;
-                    bool ally=false;
-                    foreach(var unit in Bots)
-                        if(unit.Alive&&unit.IsCt==east&&Across(unit.Eye,post.Center)<355){ally=true;break;}
-                    if(!ally&&!Dead&&!Driving&&Allied(b))ally=Across(lastEye,post.Center)<355;
-                    // A crewed light chassis can take a flank on its own. An empty
-                    // chassis or an aircraft still needs a capturing ground unit.
-                    bool independent=pilot!=null&&b.Unit==1&&!b.Autonomous&&
-                        post.Owner==0&&!post.Contested&&post.Hull<=0&&Remaining<120;
-                    if(!ally&&!independent)continue;
+                    if(!Sector.IncomePoint(post.Id)||post.Owner==side&&!post.Contested||!HasGroundTeam(post,east))continue;
                     double near=Across(b.Position,post.Center);
-                    if(!ally&&b.Assignment==post.Id)near*=.76;
-                    if(near>=best||near>(independent?2070:1550)||near>Across(b.Position,forward.Center)+300)continue;
+                    if(near>=best)continue;
                     best=near;goal=post.Id;
                 }
             }
         }
-        // Avoid alternating between two neighbouring calls on every update.
-        if(b.Assignment==goal)
+        bool shift=b.Assignment==goal&&b.Standoff==hurt;
+        if(shift)
         {
-            if(AtStop(b)||Across(b.Position,b.LastPlace)>40)
+            bool parked=AtStop(b);
+            bool useful=parked&&(goal==ServiceOrder?Across(b.Position,Strongholds.Bay(east))<310:
+                scene.Trace(UnitCenter(b),goal==Sector.Count?Strongholds.Beacon(!east):sectors[goal].Center)>.999);
+            if(useful||Across(b.Position,b.LastPlace)>40)
             {b.LastAdvance=Time;b.LastPlace=b.Position;return;}
             if(Time-b.LastAdvance<4)return;
-            // Shift the approach instead of retrying an obstructed corner forever.
-            V offset=goal==Sector.Count?new(0,side*90,0):new(side*74,side*55,0);
-            var anchor=goal==Sector.Count?Strongholds.Approach(!east):sectors[goal].Center;
-            var alternate=Across(b.Destination,anchor)<30?anchor+offset:anchor;
-            b.SetTrip(alternate);
-            b.Assignment=goal;b.LastAdvance=Time;b.LastPlace=b.Position;
-            if(pilot!=null)pilot.Goal=alternate;
-            return;
         }
-        if(Time<b.CommitUntil&&goal!=Sector.Count&&b.Assignment!=Sector.Count&&!urgent&&b.Assignment>=0&&
-           (sectors[b.Assignment].Owner!=side||sectors[b.Assignment].Contested))return;
-        V target=goal==Sector.Count?Strongholds.Approach(!east):
-            sectors[goal].Center;
+        else if(!hurt&&Time<b.CommitUntil&&goal<Sector.Count&&!urgent&&b.Assignment is >=0 and <Sector.Count&&
+            (sectors[b.Assignment].Owner!=side||sectors[b.Assignment].Contested))return;
+        V target=SupportPosition(b,side,goal,hurt,shift);
         b.SetTrip(target);
-        b.Assignment=goal;b.CommitUntil=Time+5;b.LastAdvance=Time;b.LastPlace=b.Position;
+        b.Assignment=goal;b.Standoff=hurt;b.Consider=next;b.CommitUntil=Time+5;b.LastAdvance=Time;b.LastPlace=b.Position;
         if(pilot!=null)pilot.Goal=target;
+    }
+
+    private bool HasGroundTeam(Sector site,bool east)
+    {
+        if(!Dead&&!Driving&&east==(Side<0)&&Across(lastEye,site.Center)<355)return true;
+        foreach(var unit in Bots)
+            if(unit.Alive&&unit.IsCt==east&&Across(unit.Eye,site.Center)<355)return true;
+        return false;
     }
 }

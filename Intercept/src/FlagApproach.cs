@@ -59,58 +59,125 @@ public sealed partial class Combat
         }
         return motion;
     }
+    private bool FreeToAssault(Bot bot)=>Progression&&bot.Project==null&&bot.Id!=builder&&
+        bot.Watch<0&&bot.Helping<0&&(bot.Enemy||!bot.Priority.HasValue&&rally==null);
+
+    // Share only short-lived sightings from nearby, living witnesses. A hidden
+    // player or a cloaked scout never becomes a target via the contested bit.
+    private bool DefenseContact(Bot bot,Sector site,out V threat)
+    {
+        threat=site.Center;
+        if(site.Hull>0&&site.Owner==(bot.IsCt?1:-1))return true;
+        double latest=Time-1.65;
+        bool found=false;
+        foreach(var ally in Bots)
+        {
+            if(!ally.Alive||ally.IsCt!=bot.IsCt||ally.LastSeen<=latest||
+                Across(ally.LastKnown,site.Center)>375||Across(ally.Eye,site.Center)>600)continue;
+            latest=ally.LastSeen;threat=ally.LastKnown;found=true;
+        }
+        if(found)return true;
+        // A live emplacement can cover a flag without occupying its square.
+        // Require an actual firing line, and ignore abandoned crew positions.
+        if(!bot.IsCt)foreach(var gun in postsInPlay)
+        {
+            if(!gun.East||!gun.Active(Time)||Across(gun.Eye,site.Center)>375||
+                (gun.Eye-bot.Eye).Length>=600||FireTrace(bot.Eye,gun.Eye)<.999)continue;
+            threat=gun.Eye;return true;
+        }
+        if(bot.IsCt)foreach(var pod in posts)
+        {
+            if(pod.Hull<=0||Across(pod.Position,site.Center)>375||
+                (pod.Position-bot.Eye).Length>=460||FireTrace(bot.Eye,pod.Position)<.999)continue;
+            threat=pod.Position;return true;
+        }
+        return false;
+    }
+
+    private V FirePosition(Bot bot,Sector site,V threat)
+    {
+        var c=site.Center;
+        // Approach from our actual side of the site. Favour a clear lane and
+        // spread the squad across different windows instead of one fixed corner.
+        double angle=Math.Atan2(bot.Eye.Y-c.Y,bot.Eye.X-c.X);
+        double wing=(bot.Lane%2==0?1:-1)*.52;
+        V best=bot.Eye;
+        double cost=double.MaxValue;
+        for(int i=0;i<12;i++)
+        {
+            double turn=(i%2==0?1:-1)*((i+1)/2)*Math.PI/6;
+            var point=c+Heading(angle+turn)*(bot.Role==1?322:282);
+            double distance=Across(point,bot.Eye);
+            double score=distance+Math.Abs(turn-wing)*114;
+            if(score>=cost||Math.Max(Math.Abs(point.X-c.X),Math.Abs(point.Y-c.Y))<218||
+               !scene.TryGroundAt(point,out var here))continue;
+            if(scene.Trace(here,threat)<.999)score+=465;
+            if(Across(here,threat)>470)score+=190;
+            foreach(var a in Bots)
+                if(a!=bot&&a.IsCt==bot.IsCt&&a.Alive&&a.Covering==site.Id&&Across(here,a.Goal)<102)score+=255;
+            if(score<cost){best=here;cost=score;}
+        }
+        return best;
+    }
+
     private V FlagApproach(Bot bot,V desired)
     {
+        int prior=bot.Covering;
         bot.Covering=-1;
-        if(!Progression||bot.Project!=null||bot.Id==builder||bot.Watch>=0||
-            !bot.Enemy&&(bot.Priority.HasValue||rally!=null))return desired;
+        if(!FreeToAssault(bot))return desired;
         foreach(var s in sectors)
         {
             if(!s.Contains(desired))continue;
             int sign=bot.IsCt?-1:1;
             var c=s.Center;double range=Across(c,bot.Eye);
-            // Do not wait on distant lanes or hold a whole team outside a vacant site.
             bool hostile=s.Owner==-sign;
-            bool fort=s.Hull>0;
-            if(!fort&&(range>650||s.Owner==sign&&bot.Role==1))return desired;
-            bool contact=Time-bot.LastSeen<2.8&&Across(c,bot.LastKnown)<430;
-            int ahead=0,inside=0;
+            if(range>650||s.Owner==sign&&!s.Contested&&s.Hull==0)return desired;
+            if(s.Contains(bot.Eye)&&s.Hull==0)return bot.Eye;
+            // Melee frames must close on a defender or strike the tower itself.
+            // Riflemen first clear it. A continuing sighting never times out.
+            if(Scout(bot))return s.Hull>0?c+new V(-sign*104,0,0):desired;
+            bool clearing=DefenseContact(bot,s,out var threat);
+            bool occupied=!Dead&&!Driving&&bot.IsCt==(Side<0)&&s.Contains(lastEye);
             foreach(var ally in Bots)
             {
-                if(ally==bot||!ally.Alive||ally.IsCt!=bot.IsCt||ally.Project!=null)continue;
+                if(ally==bot||!ally.Alive||ally.IsCt!=bot.IsCt||ally.Project!=null||ally.Helping>=0)continue;
                 double gap=Across(ally.Eye,c);
-                if(gap>600||!s.Contains(ally.Goal)&&ally.Covering!=s.Id&&!s.Contains(ally.Eye))continue;
-                if(gap<range-28||Math.Abs(gap-range)<=28&&ally.Id<bot.Id)ahead++;
-                if(s.Contains(ally.Eye))inside++;
-                if(Time-ally.LastSeen<2.2&&Across(c,ally.LastKnown)<360)contact=true;
+                if(s.Contains(ally.Eye)){occupied=true;break;}
+                if(gap>320||!s.Contains(ally.Goal)||ally.Covering>=0)continue;
+                if(gap<range-1||Math.Abs(gap-range)<=1&&ally.Id<bot.Id){occupied=true;break;}
             }
-            if(s.Contains(bot.Eye)&&!fort)return bot.Eye;
-            // The nearest pair can reinforce a contested flag. Leave the other
-            // members on the perimeter until the defenders give ground.
-            bool secondWave=Siege(bot)&&s.Id==Strongholds.Objective(sectors,bot.IsCt)&&
-                (inside>0||s.Contested)&&ahead<3&&!fort;
-            bool support=!secondWave&&(inside>=(s.Contested&&range<325&&ahead<=1?2:1)||ahead>0&&contact);
-            if(fort&&hostile&&ahead>0||support&&(hostile||s.Contested||contact))
+            // One free infantryman operates the flag. Others cover different
+            // approaches. Take over promptly if the operator is lost.
+            if(clearing||occupied&&(hostile||s.Owner==0||s.Contested))
             {
-                bot.Covering=s.Id;
-                double flank=(bot.Lane%2==0?1:-1)*(176+(bot.Id%3)*26);
-                var p=c+new V(-sign*(bot.Id%2==0?138:202),flank,0);
-                if(scene.TryWalk(p,default,out var ground,64)&&scene.Trace(ground,c)>.999)return ground;
-                return c+new V(-sign*231,0,0);
+                bot.Covering=s.Id;bot.ApproachSite=clearing?s.Id:-1;
+                bot.CoverFocus=threat;
+                if(prior==s.Id&&!s.Contains(bot.Goal)&&Time-bot.ApproachAt<3.2&&scene.CanOccupy(bot.Goal))
+                    return bot.Goal;
+                bot.ApproachAt=Time;
+                return FirePosition(bot,s,threat);
             }
-            if(fort)return c+new V(-sign*104,0,0);
-            if(contact&&range>183&&Time-bot.LastSeen<1.6&&!Scout(bot))
-            {
-                if(bot.ApproachSite!=s.Id||Time-bot.ApproachAt>12)
-                {bot.ApproachSite=s.Id;bot.ApproachAt=Time;}
-                if(Time-bot.ApproachAt<1.45)
-                {
-                    bot.Covering=s.Id;
-                    return c+new V(-sign*193,(bot.Lane%2==0?1:-1)*95,0);
-                }
-            }
+            if(s.Hull>0)return c+new V(-sign*104,0,0);
             return c+new V(-sign*45,(bot.Id%3-1)*78,0);
         }
         return desired;
+    }
+
+    // Strafe, path smoothing and an observation halfway through a planning
+    // interval must not accidentally carry the rifleman over the boundary.
+    private V ScreenStep(Bot bot,V offset)
+    {
+        if(!FreeToAssault(bot)||Scout(bot))return offset;
+        var next=bot.Eye+offset;
+        foreach(var s in sectors)
+        {
+            if(!s.Contains(next)||s.Contains(bot.Eye)||s.Owner==(bot.IsCt?-1:1))continue;
+            if(bot.Covering!=s.Id&&!DefenseContact(bot,s,out _))break;
+            if(bot.Covering<0)bot.DecideAt=Time;
+            var d=bot.Eye-s.Center;
+            if(Math.Abs(d.X)>=Math.Abs(d.Y))return offset with{X=0};
+            return offset with{Y=0};
+        }
+        return offset;
     }
 }
