@@ -119,6 +119,15 @@ function squadSummary(first,last){
  if(!first||!last||first.some((r,i)=>!r[0]||!last[i][0]))return null;
  return last.map((r,i)=>[first[i][0],...r]);
 }
+function reinforcementTopic(topic){
+ switch(topic){
+  case 3:return 'Логистика';
+  case 18:return 'Резерв';
+  case 19:return 'Синхронизация';
+  case 20:return 'Автоматика';
+  default:return 'Пополнение';
+ }
+}
 const arrivals=[];
 let currentJoin=-1;
 function toJoin(n){
@@ -133,7 +142,7 @@ function toJoin(n){
 const emptyAid=()=>({down:0,final:0,saved:0,secondsMs:0,player:0});
 function addAid(tally,f){
  for(const [id,side,helper,ms] of f.aidLog||[]){
-  if(![id,helper,ms].every(Number.isSafeInteger)||id<0||id>64||helper< -2||helper>64||![1,-1].includes(side)||ms<0||ms>60000)throw Error();
+  if(![id,helper,ms].every(Number.isSafeInteger)||id<0||id>127||helper< -2||helper>127||![1,-1].includes(side)||ms<0||ms>60000)throw Error();
   if(helper===-2)tally.final++;
   else if(helper===-1)tally.down++;
   else{tally.saved++;tally.secondsMs+=ms;if(id===0)tally.player++}
@@ -480,7 +489,7 @@ function load(){
   for(const s of f.events)event(i,s);
   for(const [id,side,topic] of f.joins||[]){
    const members=all(f).filter(a=>a[1]===side);
-   const name=teams[side<0?1:0]+'  ·  #'+id+'  ·  '+(topic===3?'Логистика':'Резерв')+'  ·  в отряде '+members.length;
+   const name=teams[side<0?1:0]+'  ·  #'+id+'  ·  '+reinforcementTopic(topic)+'  ·  в отряде '+members.length;
    log.push({i,join:arrivals.length,text:'+1  '+name});arrivals.push({i,id,name,eventIndex:log.length-1});
   }
   heatEvents(i,f,b);
