@@ -72,7 +72,7 @@ public sealed partial class Combat
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
         else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))
-            target=opposite+new V(-sign*64,(b.Id%3-1)*92,0);
+            target=AssaultLane(!b.IsCt,b.Id);
         else if(Siege(b))
         {
             // Commit the mobile squad together. Personal orders, the rear guard and jobs take precedence.

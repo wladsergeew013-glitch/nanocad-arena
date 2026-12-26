@@ -90,8 +90,13 @@ public sealed partial class Combat
         sectors[3]=new(3,-1,-1,false);
         cursor=Sector.Location(3);
         Time=freezeEnds+1;
-        BuildShelter();UpgradeOutpost(3);
-        Check((improved&8)!=0&&TeamCredits==1150,"build and improve relay");
+        int credits=TeamCredits,metal=home.HQ.Metal;
+        double power=home.Power;
+        BuildShelter();
+        Check(endurance[3]>0&&home.HQ.Metal==metal-52&&TeamCredits==credits&&home.Power==power,"bunker uses metal only");
+        UpgradeOutpost(3);
+        Check((improved&8)!=0&&TeamCredits==credits-550&&home.Power==power-10&&home.HQ.Metal==metal-92,
+            "pay all three resources for the relay upgrade");
         ChangeTeam(Team.T,player);
         var machine=Bots.First(x=>x.IsCt);
         var person=Bots.First(x=>!x.IsCt);

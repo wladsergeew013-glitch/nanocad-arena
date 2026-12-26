@@ -152,6 +152,11 @@ hall(-2176,512,"brick","depot",True)
 hall(3264,640,"masonry","station")
 hall(-2688,2688,"masonry","station",True)
 hall(3648,-1792,"brick","depot")
+# A and D moved away from the original tram terminus. Each outer gate
+# gets a real lookout across its flag, clear of the vehicle lane, support
+# sockets and the two independent doors. Opposite facades face the advance.
+hall(-2816,1024,"masonry","station",True)
+hall(4096,-64,"brick","depot",True)
 for x,y,w,d,h,skin in [
     (-1616,385,176,708,272,"brick"),(-2352,1350,442,168,195,"masonry"),
     (3840,292,183,632,276,"masonry"),(3030,1255,363,153,148,"brick"),
@@ -166,10 +171,10 @@ for x,y,h,skin,turn in [
     (3832,3540,240,"brick",False),(-3007,3674,202,"masonry",True),
     (4532,-2235,196,"brick",False),(-3700,-2520,229,"masonry",False)]:
     ruin(x,y,h,skin,turn,False)
-drifts.extend([(-2603,1733,550,456,175),(-1397,1907,456,310,134),
+drifts.extend([(-2603,1920,550,456,175),(-1397,1907,456,310,134),
     (-1860,-1156,465,408,161),(-2840,-624,481,486,176),
     (-1567,3667,625,513,171),(-2051,-2513,614,477,155),
-    (4019,-492,447,492,180),(3145,2017,491,555,184),
+    (4019,-539,447,355,142),(3145,2017,491,555,184),
     (4268,2620,512,450,159),(2792,-1596,470,356,152),
     (1984,3673,530,561,170),(438,-2570,602,423,164),
     (-3771,3636,605,401,147),(5880,-2332,607,526,168)])
@@ -180,6 +185,7 @@ if __name__=="__main__":
         west=west,east=east,ground="dock",ceiling="night",prefix="glacier-",step=64,
         route=[(-2976,670,64.03),(-2250,198,64.03),(-1420,179,64.03),(-671,681,64.03),(30,648,64.03),(257,667,64.03)],
         labels=[["CANAL","КАНАЛ",857,587],["STATION","ВОКЗАЛ",-624,1068],
+                ["WEST POST","КАРАУЛ",-2592,1184],["EAST POST","ДОЗОР",4320,96],
                 ["RAIL CUT","РАЗЪЕЗД",-1934,692],["BOILER","КОТЕЛЬНАЯ",3547,825],
                 ["VIADUCT","ВИАДУК",887,879],["HOSPITAL","БОЛЬНИЦА",418,1614],
                 ["QUARRY","КАРЬЕР",2150,-400],["DEPOT","ДЕПО",2578,290],

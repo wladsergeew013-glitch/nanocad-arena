@@ -23,7 +23,7 @@ internal sealed partial class GameWindow
         using var level=typeof(Scene).Assembly.GetManifestResourceStream(ArenaDefinition.Glacier.SceneResource)!;
         using var parsed=System.Text.Json.JsonDocument.Parse(level);
         var rooms=Winter.ReadRooms(parsed.RootElement);
-        Check(rooms.Length==6,"Missing winter interiors");
+        Check(rooms.Length==12&&rooms.Distinct().Count()==12,$"Expected twelve distinct winter interiors, found {rooms.Length}");
         int bays=0;
         foreach(var room in rooms)
         {
@@ -51,7 +51,7 @@ internal sealed partial class GameWindow
                     Check(!scene.CanOccupy(At(x,160+150*side)),"Walk through sill");
                     bays++;
                 }
-                Check(clear==1,"Broken crouch cover "+room);
+                Check(clear==1,$"Broken crouch cover at {room}, facade {side}, clear windows {clear}");
                 var post=At(224,160+80*side);
                 Check(scene.Trace(post,post+new V(0,135*side,0))<.999,"Missing pier");
             }

@@ -49,6 +49,35 @@ public sealed partial class Combat
                 var view=default(TacticalView);
                 Require(TacticalView.Contains(view.Plot(p))&&Across(view.At(view.Plot(p)),p)<1,tag+" command map inverse "+p);
             }
+            foreach(bool east in new[]{false,true})
+            for(int slot=0;slot<BattleSize.TeamLimit;slot++)
+            {
+                var lane=AssaultLane(east,slot);
+                var gate=g.sectors[Strongholds.Gate(east)];
+                Require(!gate.Contains(lane)&&Flat(lane)&&Across(lane,Strongholds.Approach(east))<180&&
+                    scene.Trace(lane,Strongholds.Beacon(east))>.999,
+                    $"{tag} unobstructed assault lane {slot} outside gate {gate.Name} at {lane}");
+            }
+            if(map.Snow)
+            {
+                var sentries=new Combat(scene,true,null,16044);
+                sentries.RestartRound(player,true);
+                foreach(bool east in new[]{false,true})
+                {
+                    int id=Strongholds.Gate(east),owner=east?-1:1;
+                    var post=sentries.Bots.Single(b=>b.IsCt==east&&b.SquadSlot==3);
+                    sentries.sectors[id]=new(id,owner,owner,false);
+                    sentries.Decide(post);
+                    V flag=Sector.Location(id);
+                    Require(post.Watch>=0&&Flat(post.Goal)&&scene.Trace(post.Goal,flag)>.999&&
+                        nav.Path(post.Eye,post.Goal).Count>0,tag+" accessible watch with a clear view of "+id);
+                    post.Eye=post.Goal;
+                    sentries.sectors[id]=sentries.sectors[id] with{Contested=true};
+                    sentries.Decide(post);
+                    Require(post.Watch<0&&sentries.sectors[id].Contains(post.Goal),
+                        tag+" guard leaves window on alarm at "+id);
+                }
+            }
             foreach(var node in g.grid)
             foreach(int radius in new[]{54,110})
             for(int i=0;i<12;i++)

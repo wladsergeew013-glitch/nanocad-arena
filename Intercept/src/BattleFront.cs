@@ -45,6 +45,12 @@ public sealed partial class Combat
         return enemy;
     }
 
+    private static V AssaultLane(bool east,int slot)
+    {
+        int side=east?1:-1;
+        return Strongholds.Approach(east)+new V(side*24*(slot%3-1),(slot%7-3)*45,0);
+    }
+
     private V FrontGoal(Bot b)
     {
         int id=FrontObjective(b),side=b.IsCt?-1:1;
@@ -54,7 +60,7 @@ public sealed partial class Combat
         if(RaidIndustry(b) is {} raid)return raid;
         if(b.Claim>=0&&sectors[b.Claim].Hull>0&&Across(b.Eye,sectors[b.Claim].Center)<565)
             return sectors[b.Claim].Center;
-        if(id==Strongholds.Gate(b.IsCt)&&b.Role==1&&GuardHouse(b) is {} watch&&b.Watch>=0)
+        if(id==Strongholds.Gate(b.IsCt)&&b.Role==1&&GuardHouse(b) is {} watch)
             return watch;
 
         double dx=(b.Eye.X-864)*side,target=(destination.X-864)*side;
@@ -84,7 +90,11 @@ public sealed partial class Combat
             }
         }
         if(attack)
-            return destination+new V(-side*(42+24*(b.SquadSlot%3)),(b.SquadSlot%7-3)*45,0);
+            // The nearer core is only 185 units past the gate. Keep all
+            // firing lanes outside its 148-unit half-width, even if a defender
+            // contests the captured gate. Otherwise FlagApproach pins the
+            // operator to their feet and AttackBase never receives the order.
+            return AssaultLane(!b.IsCt,b.SquadSlot);
         if(site.Owner==side&&!site.Contested)
         {
             // Occupied sites only need observation positions, not another

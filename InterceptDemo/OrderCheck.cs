@@ -69,11 +69,23 @@ public sealed partial class Combat
         // When an automatic call succeeds it is for a waiting bot, even when
         // the human commander happens to be waiting to deploy as well.
         Health=0;OpenCommand();
-        c.Health=0;c.DeadAt=Time;
-        var observer=allies[1];observer.Eye=new V(854,383,64.03);
-        Time=freezeEnds+1;planning=true;
-        try{Deploy(false,new V(921,330,64.03),true);}finally{planning=false;}
-        Require(MapOpen&&!landingPlayer&&pods.Count==1&&pods[0].Id==c.Id,"pod for ally only");
+        var site=new V(-1144,973,64.03);
+        var observer=allies[1];observer.Eye=site+new V(63,-97,0);
+        Time=freezeEnds+1;
+        c.Health=0;c.DeadAt=Time;c.WaveDelay=10;
+        int balance=TeamCredits;
+        planning=true;
+        try
+        {
+            Require(CheckPad(site,out _)==PadStatus.Open,"visible pad for squad");
+            Deploy(false,site,true);
+            Require(pods.Count==0&&TeamCredits==balance,"no early pod before the wave");
+            Time=c.DeadAt+c.WaveDelay-DropPod.Duration;
+            Deploy(false,site,true);
+        }
+        finally{planning=false;}
+        Require(MapOpen&&!landingPlayer&&pods.Count==1&&pods[0].Id==c.Id&&TeamCredits==balance-Fare,
+            $"pod for ally only ({Snapshot().Notice})");
         Require(Dead,"commander must choose spawn");Key('R');Key('2');Mouse(Sector.Location(2),right:true);
         Require(b.Tasks.Count==1&&b.Tasks[0].Flag==2,"dead commander");
         RestartRound(player,true);

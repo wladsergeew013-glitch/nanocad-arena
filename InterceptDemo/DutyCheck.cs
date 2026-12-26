@@ -105,11 +105,23 @@ public sealed partial class Combat
                 Across(home.Destination,Strongholds.Position(!east))<430,"fire lane to exposed core");
             Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==3&&
                 Strongholds.Pressure(1199.99)==3&&Strongholds.Pressure(1200)==6,"late phases");
-            next.Role=0;next.Claim=1;Decide(next);
-            Check(Across(next.Goal,Strongholds.Approach(!east))<180,"squad responds to open gate");
+            // The rear guard keeps its post. Only the mobile file that has
+            // reached the far gate should get a direct firing lane at the core.
+            Check(FrontObjective(next)==own,"guard holds the home gate during a breach");
+            var lead=team.Single(bot=>bot.SquadSlot==0);
+            (next.SquadSlot,lead.SquadSlot)=(lead.SquadSlot,next.SquadSlot);
+            next.Role=0;next.Claim=1;
+            Check(FrontObjective(next)==gate,"mobile file responds to open gate");
+            Decide(next);
+            Check(Across(next.Goal,Strongholds.Approach(!east))>760,"cross the map in stages");
+            next.Eye=Sector.Location(gate);Decide(next);
+            Check(!sectors[gate].Contains(next.Goal)&&Across(next.Goal,Strongholds.Approach(!east))<180,
+                "squad responds to open gate from outside the flag");
             next.Priority=Sector.Location(1);Decide(next);
             Check(next.Goal==Sector.Location(1),"personal infantry objective retained");
             next.Priority=null;
+            next.Eye=Strongholds.Approach(east);
+            (next.SquadSlot,lead.SquadSlot)=(lead.SquadSlot,next.SquadSlot);
             int integrity=rival.Integrity;
             rival.Tower=40;
             StrikeBase(!east,24,false);
