@@ -122,6 +122,7 @@ public sealed partial class FolderMatch : IDisposable
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
                            f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1)&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=20}&&f.Scores.All(a=>a!=null)&&
+                           f.Wrecks is {Length:<=Combat.MaxWrecks}&&f.Yards is {Length:<=3}&&
                            f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&
                            f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
                            f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32}&&f.OtherVehicles is {Length:<=6})

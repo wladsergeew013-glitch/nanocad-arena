@@ -28,6 +28,7 @@ public sealed partial class Combat
 
     private void AssignTask(Bot bot)
     {
+        LeaveRecovery(bot);
         if(Demolition)return;
         int index=Math.Max(0,bot.SquadSlot);
         bot.Covering=bot.ApproachSite=-1;
@@ -37,7 +38,7 @@ public sealed partial class Combat
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
         Decide(bot);
     }
-    private bool Siege(Bot b)=>Progression&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
+    private bool Siege(Bot b)=>Progression&&!b.FallingBack&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
         b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&rally==null);
     private void Decide(Bot b)
     {
@@ -142,7 +143,7 @@ public sealed partial class Combat
             // Prefer a free flank. A second pair can still reinforce under fire.
             if(Sector.IncomePoint(s.Id)&&!s.Contested&&!s.Contains(b.Eye))
                 foreach(var ally in Bots)
-                    if(ally!=b&&ally.IsCt==b.IsCt&&ally.Alive&&ally.Project==null&&
+                    if(ally!=b&&ally.IsCt==b.IsCt&&ally.Alive&&!ally.FallingBack&&ally.Project==null&&
                         (s.Contains(ally.Goal)||ally.Covering==s.Id))cost+=620;
             if(cost>=best)continue;
             best=cost;result=s.Center+new V(0,(b.Id%3-1)*48,0);
@@ -158,6 +159,7 @@ public sealed partial class Combat
         return false;
     }
     private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
+        b.FallingBack?b.Resting:
         (b.Goal-b.Eye).Length<(Scout(b)&&b.Covering<0&&(Across(b.Goal,Strongholds.Position(false))<170||
             scene.TowerMask!=0&&sectors.Any(s=>s.Hull>0&&s.Owner>0&&s.Contains(b.Goal)))?23:b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

@@ -10,7 +10,11 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public V Center=>Location(Id);
     public string Name=>((char)('A'+Id)).ToString();
     public bool Contains(V p)=>Math.Abs(p.X-Center.X)<=Radius&&Math.Abs(p.Y-Center.Y)<=Radius;
-    public const int Count=7,Control=4,GridStart=Count*2,Facilities=GridStart+6;
+    // Keep the original site numbers in recordings. Service posts occupy
+    // seven new slots after the six generators, within the 32-bit mask.
+    public const int Count=7,Control=4,GridStart=Count*2,StationStart=GridStart+6,Facilities=StationStart+Count;
+    public static bool IsGrid(int slot)=>slot>=GridStart&&slot<StationStart;
+    public static int Slot(int id,int type)=>type==2?StationStart+id:type*Count+id;
     public const double MapScale=.0993;
     public static bool IncomePoint(int id)=>id is 1 or 2 or 5 or 6;
     public static int SpawnSite(int key)=>key switch{1=>1,2=>2,3=>5,4=>6,_=>-1};

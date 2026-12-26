@@ -61,6 +61,7 @@ public sealed partial class Combat
     private static readonly int[] Development={3,6,0,7,18,Tech.Autopilot,4,1,8,19,5,2,9,10,12,15,13,20,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
+        if(Progression&&b.Role==3&&b.Template==0)return b.Rank>0?"xm1014":"m3";
         string id=b.Template switch{
             1=>b.Rank>=2?"orion":"scout",
             2=>b.Rank>=1?"cyclone":"m249",

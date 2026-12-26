@@ -151,6 +151,8 @@ internal static partial class CommandScreen
                     {
                         action=job.State(g.Language);
                         where=job.Kind==Purchase.Grid?"E"+(job.Slot+1):job.Kind==Purchase.Tower?L("База","HQ"):
+                            job.Kind==Purchase.Reclaim?job.Slot<0?"M"+(-job.Slot):job.Slot>=Sector.Facilities?
+                                L("Остов","Wreck"):((char)('A'+Combat.FacilityId(job.Slot))).ToString():
                             job.Kind==Purchase.Transit?Place(job.Target):((char)('A'+job.Slot)).ToString();
                         break;
                     }

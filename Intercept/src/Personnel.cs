@@ -94,7 +94,7 @@ public sealed partial class Combat
             {
                 Id=b.Id,Class=SpecialtyOf(b),Status=duty,Joining=!b.Enemy&&b.JoinedUntil>Time,
                 Assignment=OrderFor(b),
-                Responding=Progression&&!b.Enemy&&b.Alive&&b.Helping>=0,
+                Responding=Progression&&!b.Enemy&&b.Alive&&(b.Helping>=0||b.FallingBack),
                 Seconds=show&&!inbound?(int)Math.Ceiling(Math.Max(0,b.DeadAt+b.WaveDelay-Time)):0
             };
         }

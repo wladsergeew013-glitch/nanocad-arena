@@ -105,13 +105,16 @@ internal static partial class CommandScreen
         foreach(var s in g.Sectors)
         {
             if(!g.Seen(s.Center))continue;
-            for(int type=0;type<2;type++)
+            for(int type=2;type>=0;type--)
             {
-                int slot=s.Id+Sector.Count*type;
+                int slot=Sector.Slot(s.Id,type);
                 if((g.Shelters&(1<<slot))==0||g.FacilityHealth.Length<=slot)continue;
                 if((view.Plot(Combat.Facility(s.Id,type))-ptr).Length>10)continue;
-                color=Banner.Owner(s.Owner);
-                string name=type==0?L("Бункер ","Bunker "):L("Укрытие ","Cover ");
+                int side=Array.Find(g.Walls,w=>w.Slot==slot).Side;
+                color=Banner.Owner(side);
+                string name=type==2?L("Снабжение ","Supply "):type==0?L("Бункер ","Bunker "):
+                    (g.Improved&(1<<slot))!=0?L("Огневая ячейка ","Gunport "):L("Укрытие ","Cover ");
+                if(type==2&&(s.Contested||s.Owner!=side))name=L("Отключено ","Offline ");
                 return name+s.Name+"   /   "+g.FacilityHealth[slot]+" HP";
             }
         }

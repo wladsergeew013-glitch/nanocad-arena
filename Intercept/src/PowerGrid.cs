@@ -10,7 +10,7 @@ public sealed partial record CombatSnapshot
 public sealed partial class Combat
 {
     private readonly EnergyNode[] grid=new EnergyNode[6];
-    private readonly double[] postAction=new double[Sector.Count];
+    private readonly double[] postAction=new double[Sector.GridStart];
     private V[] sentryTips=Array.Empty<V>();
     internal static V SentryPivot(int id)=>Pad(id)+new V(0,0,112);
     private static V SentryMuzzle(V pivot,V target)
@@ -25,7 +25,7 @@ public sealed partial class Combat
     {
         // Snapshots may still be rendering. Aiming must not invalidate road paths.
         if(sentryTips.Length>id&&sentryTips[id]==tip)return;
-        var copy=sentryTips.Length==0?new V[Sector.Count]:(V[])sentryTips.Clone();
+        var copy=sentryTips.Length==0?new V[Sector.GridStart]:(V[])sentryTips.Clone();
         copy[id]=tip;
         sentryTips=copy;
     }
@@ -33,6 +33,8 @@ public sealed partial class Combat
     private void ResetGrid()
     {
         improved=0;sentryTips=Array.Empty<V>();Array.Clear(postAction,0,postAction.Length);
+        Array.Clear(gateHold,0,gateHold.Length);
+        ResetSalvage();
         for(int i=0;i<3;i++)
         {
             V pos=i switch{0=>new(-1510,130,64.03),1=>new(-1450,1940,64.03),_=>new(-128,-770,64.03)};
@@ -135,12 +137,19 @@ public sealed partial class Combat
         if(improved==0)return;
         for(int i=0;i<Sector.Count;i++)
         {
+            int port=i+Sector.Count;
+            if((improved&(1<<port))!=0&&Time>=postAction[port])
+            {
+                UpdateShutter(i,player);
+                GunportTick(i,player);
+            }
             if((improved&(1<<i))==0||Time<postAction[i])continue;
             // The structure retains its builder's faction after a commander switch.
             int owner=0;
             foreach(var wall in scene.Shelters)if(wall.Slot==i){owner=wall.Side;break;}
             if(owner==0)continue;
             postAction[i]=Time+.5;
+            if(sectors[i].Owner!=owner)continue;
             if(owner>0)
             {
                 V pivot=SentryPivot(i),muzzle=default;
@@ -175,7 +184,8 @@ public sealed partial class Combat
                 var p=Pad(i)+new V(0,0,152);
                 var machines=BaseFor(true);
                 void Link(V spot)=>TraceLight(p-new V(0,0,6),spot,0x69F8D4,style:"service");
-                foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear)
+                foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear
+                    &&(b.Health>=100||StationAt(b.Eye,-1)<0))
                 {HealFoot(b,4,100+10*machines.Gear,AidSource.Relay);Link(b.Eye-new V(0,0,14));}
                 if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))
                 {Armor=Math.Min(SuitArmor(suit),Armor+5);Link(player.Eye-new V(0,0,18));}

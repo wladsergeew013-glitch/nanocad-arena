@@ -484,9 +484,12 @@ internal static partial class WorldArt
             var d=center-eye;double z=d.Dot(forward);
             return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius;
         }
+        foreach(var yard in g.Yards)
+            if((eye-yard.Point).Length<1470&&!Outside(yard.Point,128))
+                foreach(var polygon in ScrapYard(yard,eye,g.Time))yield return polygon;
         foreach(var job in g.Projects)
         {
-            if(job.Progress<=0||job.Kind==Purchase.Transit||Outside(job.Target,180)||(eye-job.Target).Length>950)continue;
+            if(job.Progress<=0||job.Kind==Purchase.Transit||job.Kind==Purchase.Reclaim&&job.Slot<0||Outside(job.Target,180)||(eye-job.Target).Length>950)continue;
             foreach(var part in Assembly(job,g.Time,eye))yield return part;
         }
         foreach(var jet in g.Streams)
@@ -1014,6 +1017,13 @@ internal static partial class WorldArt
                 }
                 foreach(var part in hangar.Sorted())yield return part;
             }
+        }
+        foreach(var wreck in g.Wrecks)
+        {
+            var actual=wreck.Age>1.6?wreck.Point:wreck.Origin;
+            if((eye-actual).Length>=1700||Outside(actual,220))continue;
+            var model=default(BaseView) with{East=wreck.East,LostCourse=wreck.Course,LostUnit=wreck.Model,Age=wreck.Age};
+            foreach(var part in Wreckage(scene,model,eye,wreck.Origin,wreck))yield return part;
         }
         for(int index=-2;index<g.OtherVehicles.Length;index++)
         {

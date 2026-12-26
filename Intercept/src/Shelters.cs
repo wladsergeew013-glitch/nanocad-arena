@@ -3,6 +3,7 @@ public readonly record struct ShelterWall(V Low,V High,int Tint)
 {
     public int Slot {get;init;}=default;
     public int Side {get;init;}=default;
+    public bool Shutter {get;init;}=default;
     internal bool Overlaps(V eye,bool duck)=>eye.X+16>Low.X&&eye.X-16<High.X&&eye.Y+16>Low.Y&&eye.Y-16<High.Y&&
         eye.Z+8>Low.Z&&eye.Z-(duck?30:64)<High.Z;
     internal double Fraction(V start,V end,out V normal)
@@ -33,34 +34,54 @@ public sealed partial class Combat
     private readonly int[] endurance=new int[Sector.Facilities];
     private readonly double[] damagedUntil=new double[Sector.Facilities];
     public static V Pad(int sector)=>Sector.Location(sector)+new V(0,sector switch{0 or 2 or 4 or 6=>-210,_=>210},-64.03);
-    public static V Facility(int number,int type)=>type==0?Pad(number):Sector.Location(number)+new V(number<2?117:-117,0,-64.03);
+    public static V Facility(int number,int type)=>type switch
+    {
+        0=>Pad(number),
+        // The snow map has a facade directly south of D and rubble at F.
+        // Use the same clear corners in both maps so the two HUDs agree.
+        2 when number is 3 or 5=>Sector.Location(number)+new V(160,-144,-64.03),
+        2=>Sector.Location(number)+new V(0,number switch{0 or 2 or 4 or 6=>210,_=>-210},-64.03),
+        _=>Sector.Location(number)+new V(number<2||number==5?117:-117,0,-64.03)
+    };
+    private bool HasWall(int slot,int side)
+    {
+        if(endurance[slot]==0)return false;
+        foreach(var wall in scene.Shelters)if(wall.Slot==slot)return wall.Side==side;
+        return false;
+    }
 
     private bool DamageFacility(int slot,int side,double value)
     {
         if(endurance[slot]==0)return false;
-        int idx=slot%Sector.Count;
-        if(slot>=Sector.GridStart&&grid[slot-Sector.GridStart].Owner==side)return false;
+        bool node=Sector.IsGrid(slot);
+        if(node?grid[slot-Sector.GridStart].Owner==side:HasWall(slot,side))return false;
         endurance[slot]=Math.Max(0,endurance[slot]-(int)Math.Ceiling(value));
         damagedUntil[slot]=Time+5;
-        if(endurance[slot]==0)
-        {
-            Rubble(slot>=Sector.GridStart?grid[slot-Sector.GridStart].Point-new V(0,0,64):Facility(idx,slot/Sector.Count),slot);
-            scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
-            shelterMask&=~(1<<slot);
-            if(slot>=Sector.GridStart)
-            {
-                var cell=grid[slot-Sector.GridStart];
-                BaseFor(cell.Owner<0).Generator--;
-                grid[slot-Sector.GridStart]=cell with{Owner=0,Tier=0};
-            }
-            else if(slot<Sector.Count)
-            {
-                improved&=~(1<<slot);
-                if(slot<sentryTips.Length)SetSentryTip(slot,default);
-            }
-            Cue(Sound.Pulse);
-        }
+        if(endurance[slot]==0)RemoveFacility(slot,false);
         return true;
+    }
+    private void RemoveFacility(int slot,bool salvaged)
+    {
+        bool node=Sector.IsGrid(slot);
+        endurance[slot]=0;
+        if(salvaged)damagedUntil[slot]=0;
+        else Rubble(node?grid[slot-Sector.GridStart].Point-new V(0,0,64):RecoverySpot(slot)-SocketHeight,slot);
+        scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
+        shelterMask&=~(1<<slot);
+        if(node)
+        {
+            var cell=grid[slot-Sector.GridStart];
+            BaseFor(cell.Owner<0).Generator--;
+            grid[slot-Sector.GridStart]=cell with{Owner=0,Tier=0};
+        }
+        else if(slot<Sector.GridStart)
+        {
+            improved&=~(1<<slot);
+            postAction[slot]=0;
+            if(slot>=Sector.Count)gateHold[slot-Sector.Count]=0;
+            if(slot<sentryTips.Length)SetSentryTip(slot,default);
+        }
+        if(!salvaged)Cue(Sound.Pulse);
     }
     private void HitCover(V contact,double value)
     {
@@ -69,7 +90,7 @@ public sealed partial class Combat
             if(contact.X<wall.Low.X-.05||contact.X>wall.High.X+.05||
                contact.Y<wall.Low.Y-.05||contact.Y>wall.High.Y+.05||
                contact.Z<wall.Low.Z-.05||contact.Z>wall.High.Z+.05)continue;
-            if((wall.Slot>=Sector.GridStart||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
+            if((Sector.IsGrid(wall.Slot)||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
                 Confirm(value,false);
             break;
         }
@@ -81,6 +102,8 @@ public sealed partial class Combat
         foreach(var w in scene.Shelters)
         {
             if(w.Side==side||slot>=0&&w.Slot!=slot)continue;
+            // Idle captured structures are material, not an active threat.
+            if(!Sector.IsGrid(w.Slot)&&sectors[FacilityId(w.Slot)].Owner==side)continue;
             var center=(w.High+w.Low)*.5;
             if((unit.Eye-center).Length>390)continue;
             var hit=w.Fraction(unit.Eye,center,out _);
@@ -119,11 +142,13 @@ public sealed partial class Combat
         var s=sectors.OrderBy(t=>(t.Center-cursor).Length).First();
         if((s.Center-cursor).Length>235||s.Owner!=side||s.Contested)
         {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
-        int slot=type*Sector.Count+s.Id;
+        int slot=Sector.Slot(s.Id,type);
+        if(type==2&&worker==0)return;
         if(type==0&&worker==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id,local);return;}
         if(endurance[slot]>0){Show("Уже построено","Already built");return;}
         if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
-        int cost=type==0?700:250, power=type==0?10:5;
+        Purchase kind=type switch{0=>Purchase.Bunker,1=>Purchase.Cover,_=>Purchase.Station};
+        var (cost,power)=WorkSpecs.Price(kind,1);
         if((local?TeamCredits:enemyCredits)<cost||team.Power<power){Show($"Нужно {cost} ВЛ и {power} Э",$"Need {cost} INF and {power} E");return;}
         var p=Facility(s.Id,type);
         int c=side==1?0xFF895A:0x5DE5CF;
@@ -145,6 +170,12 @@ public sealed partial class Combat
                 Wall(-55,37*k,10,1,3,62,c);
             }
         }
+        else if(type==2)
+        {
+            Wall(0,0,0,24,24,12,0x263645);
+            Wall(0,0,12,13,13,37,0x364D5C);
+            Wall(0,0,49,21,17,21,0x425969);
+        }
         else
         {
             Wall(0,0,0,9,65,41,0x425969);
@@ -155,15 +186,13 @@ public sealed partial class Combat
         {
             // Reserve casualties' ground positions until their squad slots redeploy.
             // A spectator's camera can move away from the actual revive location.
-            if(piece.Overlaps(lastEye,false)||HelpWindow(null)>0&&piece.Overlaps(CarePoint(null),false)||
-                Bots.Any(b=>!b.Taken&&!b.Pilot&&(b.Alive||!b.LostInCabin)&&piece.Overlaps(b.Eye,false)))
+            if(!FreeBuildSpace(piece))
             {Show("Освободите площадку у флага","Clear the pad near the flag");return;}
         }
-        if(!Pay(team,type==0?Purchase.Bunker:Purchase.Cover,cost,power,item:s.Id,worker:worker))return;
-        endurance[slot]=type==0?520:215;
+        if(!Pay(team,kind,cost,power,item:s.Id,worker:worker))return;
+        endurance[slot]=type switch{0=>520,1=>215,_=>StationHull};
         scene.Shelters=walls.ToArray();shelterMask|=1<<slot;
-        Show("Построено    /    "+s.Name,"Built    /    "+s.Name);
-        Cue(Sound.Order);
+        if(local){Show("Построено    /    "+s.Name,"Built    /    "+s.Name);Cue(Sound.Order);}
     }
 }
 internal static partial class WorldArt
@@ -190,7 +219,24 @@ internal static partial class WorldArt
                 var c=wall.Low+span;
                 mesh.Part(c-Z*span.Z,c+Z*span.Z,x,span.X,span.Y,wall.Tint);
             }
-            if(slot<Sector.Count)
+            if(slot>=Sector.StationStart)
+            {
+                int id=slot-Sector.StationStart;
+                var s=g.Sectors[id];
+                StationModel(mesh,Combat.Facility(id,2),first.Side,s.Owner==first.Side&&!s.Contested,
+                    g.Time+id,(eye-center).Length<810);
+            }
+            else if(slot>=Sector.Count&&slot<Sector.GridStart&&(g.Improved&(1<<slot))!=0)
+            {
+                var pivot=Combat.PortPivot(slot-Sector.Count);
+                var muzzle=slot<g.SentryTips.Length?g.SentryTips[slot]:default;
+                if(muzzle==default)muzzle=pivot+x*(41*first.Side);
+                GunportModel(mesh,pivot,muzzle,first.Side,(eye-center).Length<780);
+                bool shut=false;
+                for(int j=i;j<g.Walls.Length;j++)if(g.Walls[j].Slot==slot&&g.Walls[j].Shutter){shut=true;break;}
+                GateModel(mesh,Combat.Facility(slot-Sector.Count,1),shut,(eye-center).Length<780);
+            }
+            else if(slot<Sector.Count)
             {
                 bool close=(eye-center).Length<750;
                 var pad=Combat.Pad(slot);

@@ -256,7 +256,7 @@ public sealed partial class Combat
         if((b.Rewards&2)!=0&&StationSpace(b.IsCt)&&sectors.Any(s=>s.Contains(b.Eye))&&PlaceStation(b.Eye,b.Heading,b))
         {b.Rewards&=~2;JournalEvent($"#{b.Id}   /   "+(b.IsCt?"Автотурель":"Станция"));}
         int n=postsInPlay.FindIndex(x=>x.Driver==b.Id);
-        if(n<0&&!b.IsCt&&b.Project==null&&b.Tasks.Count==0&&Time>=b.NextShot)
+        if(n<0&&!b.IsCt&&(b.Project==null||b.Role==3&&b.Project.Directed==false)&&b.Tasks.Count==0&&Time>=b.NextShot)
             for(int j=0;j<postsInPlay.Count;j++)
             {
                 var ready=postsInPlay[j];
@@ -289,6 +289,7 @@ public sealed partial class Combat
         if(guest)
         {
             if(!scene.CanOccupy(post.Eye))return false;
+            if(b.Project is {Directed:false})StopWork(b,"защита позиции");
             b.Eye=post.Eye;postsInPlay[n]=post with{Driver=b.Id};
         }
         b.Heading=Math.Atan2(aim.X-b.Eye.X,aim.Y-b.Eye.Y);b.NextShot=Time+.25;

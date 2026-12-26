@@ -143,6 +143,14 @@ public sealed partial class PlanDrawing
         else
         {
             Recon.Shade(output,game.Sight,Map,25);
+            foreach(var m in game.Yards)
+            {
+                var q=Map(m.Point);
+                Square(output,q,7,0x0F1E2B);
+                int color=m.Owner==0?0xFFD19D:Banner.Owner(m.Owner);
+                labels.Add(new(q+new V(-4,-5,90),"M",12,color));
+                if(m.Disputed)MapIcons.Signal(output,q,8,0xFF8259,game.Time);
+            }
             foreach(var cell in game.Grid)
                 Square(output,Map(cell.Point),5,cell.Owner==(game.PlayerTeam==Team.CT?-1:1)||cell.Owner!=0&&game.Seen(cell.Point)?Banner.Owner(cell.Owner):0xFFDA76);
             foreach(var sector in game.Sectors)

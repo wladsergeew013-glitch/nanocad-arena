@@ -21,6 +21,23 @@ public sealed partial class Combat
     }
     private bool ServiceHint(bool tap)
     {
+        for(int i=0;i<yards.Length;i++)
+        {
+            var m=yards[i];
+            if((lastEye-m.Point).Length>YardRadius||scene.Trace(lastEye,m.Point)<.999)continue;
+            hint="M"+(i+1)+"   /   "+(m.Owner==Side?m.Disputed?Language.Pick("ДОБЫЧА ОСТАНОВЛЕНА","MINING PAUSED"):
+                Language.Pick("МЕТАЛЛ   +9 М / 5 с","METAL   +9 M / 5 s"):
+                (m.Lift*Side<0?Language.Pick("НЕЙТРАЛИЗАЦИЯ   ","NEUTRALIZING "):Language.Pick("ЗАХВАТ ПЛОЩАДКИ   ","CLAIMING YARD   "))+
+                (int)(100*(m.Lift*Side<0?1+m.Lift*Side:m.Lift*Side))+"%");
+            return true;
+        }
+        if(StationAt(lastEye,Side)>=0)
+        {
+            hint=Language.Pick("СНАБЖЕНИЕ   /   ПАТРОНЫ","FIELD STATION   /   AMMO")+
+                (Health>=100?"":Time<damageUntil+2.16?Language.Pick("   /   ВЫЙДИТЕ ИЗ БОЯ","   /   BREAK CONTACT"):
+                 Language.Pick("   +7 HP/с","   +7 HP/s"));
+            return true;
+        }
         if(scene.Arena.Snow&&Ward(lastEye)&&Health<100)
         {
             hint=Language.Pick("МЕДПУНКТ   +10 HP/с","INFIRMARY   +10 HP/s");return true;
@@ -121,9 +138,27 @@ internal static class InspectHud
         {
             if(w.Slot>=g.FacilityHealth.Length)continue;
             int k=w.Slot;
+            bool offline=!Sector.IsGrid(k)&&g.Sectors[Combat.FacilityId(k)].Owner!=w.Side;
+            string status=(w.Side<0)!=g.Economy.Home.East?L("Без питания   /   M → N → 9   Разбор","Offline   /   M → N → 9   Salvage"):
+                L("Без питания   /   Верните флаг","Offline   /   Retake this flag");
+            if(k>=Sector.StationStart)
+            {
+                var s=g.Sectors[k-Sector.StationStart];
+                Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],Combat.StationHull,w.Side<0,
+                    "БОТ СНАБЖЕНИЯ","SUPPLY BOT",s.Owner!=w.Side||s.Contested?
+                    offline?status:L("Станция отключена","Offline"):L("Патроны и лечение вне боя","Ammunition and healing out of combat"));
+                continue;
+            }
+            if(k>=Sector.Count&&k<Sector.GridStart&&(g.Improved&(1<<k))!=0)
+            {
+                Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],Combat.PortHull,w.Side<0,
+                    "ОГНЕВАЯ ЯЧЕЙКА","GUNPORT",offline?status:w.Shutter?L("Ворота пропускают своих","Opens for friendly infantry"):
+                        L("Фронтальный огонь по пехоте","Frontal anti-infantry fire"));
+                continue;
+            }
             bool active=k<Sector.Count&&(g.Improved&(1<<k))!=0;
             int limit=k<Sector.Count?(active?690:520):k<Sector.GridStart?215:160+80*g.Grid[k-Sector.GridStart].Tier;
-            string aid=active&&(w.Side<0)==g.Economy.Home.East?
+            string aid=offline?status:active&&(w.Side<0)==g.Economy.Home.East?
                 w.Side<0?L("Восстанавливает бойцов и технику","Restores troops and vehicles"):
                     L("Прикрывает от пехоты","Covers against infantry"):"";
             Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],limit,w.Side<0,

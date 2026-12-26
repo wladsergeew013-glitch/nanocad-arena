@@ -21,7 +21,7 @@ public sealed partial class Combat
         {
             if(first<1)
                 foreach(var wall in scene.Shelters)
-                    if((wall.Side!=side||wall.Slot>=Sector.GridStart)&&endurance[wall.Slot]>0)
+                    if((wall.Side!=side||Sector.IsGrid(wall.Slot))&&endurance[wall.Slot]>0)
                         Select(wall.Fraction(a,b,out _),MossTarget.Facility,wall.Slot,true);
             Select(Strongholds.Intersect(a,b,east),Strongholds.Open(sectors,east)?MossTarget.Base:MossTarget.Shield,east?1:0,true);
             foreach(var s in sectors)

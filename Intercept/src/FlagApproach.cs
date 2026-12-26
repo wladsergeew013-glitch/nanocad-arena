@@ -143,7 +143,7 @@ public sealed partial class Combat
             bool occupied=!Dead&&!Driving&&bot.IsCt==(Side<0)&&s.Contains(lastEye);
             foreach(var ally in Bots)
             {
-                if(ally==bot||!ally.Alive||ally.IsCt!=bot.IsCt||ally.Project!=null||ally.Helping>=0)continue;
+                if(ally==bot||!ally.Alive||ally.IsCt!=bot.IsCt||ally.Project!=null||ally.Helping>=0||ally.FallingBack)continue;
                 double gap=Across(ally.Eye,c);
                 if(s.Contains(ally.Eye)){occupied=true;break;}
                 if(gap>320||!s.Contains(ally.Goal)||ally.Covering>=0)continue;

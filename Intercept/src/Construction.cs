@@ -17,7 +17,7 @@ public sealed partial class Combat
         if(local&&!planning&&classId==2&&!Dead&&!Driving&&(spot-lastEye).Length<83)builder=0;
         else
         {
-            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&b.Project?.Directed!=true&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
+            var bot=Bots.Where(b=>b.IsCt&&b.Alive&&!NeedsRecovery(b)&&b!=seat&&!EnRoute(b)&&!b.Pilot&&b.Role==3&&b.Project?.Directed!=true&&(!planning||b.Enemy||!b.Priority.HasValue)).OrderBy(b=>(b.Eye-spot).Length).FirstOrDefault();
             if(bot==null){if(local)Show("Нужен инженер на площадке","Engineer required on site");return false;}
             StopWork(bot,"мини-завод");builder=bot.Id;
         }
@@ -149,9 +149,9 @@ public sealed partial class Combat
                 Language.Pick("ВОССТАНОВЛЕНИЕ ","REBUILD ")+Math.Ceiling(s.Rebuild-Time);return;}
             if(!FoundationClear(sector))
             {hold=0;hint=Language.Pick("ОСВОБОДИТЕ ОСНОВАНИЕ БАШНИ","CLEAR THE TOWER PAD");return;}
-            bool can=TeamCredits>=800&&home.Power>=15;
+            bool can=TeamCredits>=800&&home.Power>=15&&home.HQ.Metal-MaterialsHeld().Metal>=WorkSpecs.Metal(Purchase.Flag);
             hint=Language.Pick("E   УДЕРЖАТЬ   /   БАШНЯ ","HOLD E   /   TOWER ")+s.Name+
-                Language.Pick("   800 ВЛ   15 Э","   800 INF   15 E")+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
+                "   "+WorkSpecs.Cost(Purchase.Flag,800,15,Language)+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
             hold=input.UseHeld&&!input.Fire&&can?Math.Min(1,hold+dt/(classId==2?1.5:3)):0;
             if(hold>=.9999)
             {

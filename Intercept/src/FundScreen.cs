@@ -107,7 +107,7 @@ internal static class FundScreen
         Button(666,52,66,50,0xBE,">",f.Page+1==f.Pages?soft:cold);
         T(-145,17,L("БОЙ","TIME"),15,soft);T(-54,17,L("КТО","WHO"),15,soft);
         T(64,17,L("ЗАКАЗ","ORDER"),15,soft);T(429,17,L("ВЛ","INF"),15,gold);
-        T(542,17,L("ЭНЕРГИЯ","ENERGY"),15,cold);T(670,17,L("ОИ","RP"),15,blue);
+        T(508,17,L("ЭН.","EN."),15,cold);T(588,17,L("МЕТАЛЛ","METAL"),15,0xF5C38C);T(693,17,L("ОИ","RP"),15,blue);
         if(f.Total==0)
         {
             T(63,-136,L("Расходов пока нет","No purchases yet"),22);
@@ -125,7 +125,7 @@ internal static class FundScreen
                 if(cost==0)T(x,y+12,"·",17,soft);
                 else T(x,y+12,(-cost).ToString("+0.#;-0.#;0"),17,tint);
             }
-            Value(428,line.Influence,gold);Value(542,line.Energy,cold);Value(670,line.Research,blue);
+            Value(428,line.Influence,gold);Value(508,line.Energy,cold);Value(588,line.Metal,0xF5C38C);Value(693,line.Research,blue);
         }
         Button(-750,-421,205,49,'R',L("R   СБРОС","R   RESET"),soft);
         if(g.Notice.Length>0)T(-503,-402,g.Notice,17,gold);

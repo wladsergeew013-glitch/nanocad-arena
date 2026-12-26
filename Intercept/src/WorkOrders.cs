@@ -7,7 +7,8 @@ public readonly record struct JobView(int Worker,bool East,V Feet,V Target,Purch
 {
     internal string Title(UiLanguage lang)=>WorkSpecs.Title(Kind,Slot,Level,lang,East);
     internal string State(UiLanguage lang)=>Paused?lang.Pick("Под огнём","Paused"):
-        Progress==0?lang.Pick("В пути","En route"):lang.Pick("Монтаж ","Build ")+Progress+"%";
+        Progress==0?lang.Pick("В пути","En route"):(Kind==Purchase.Reclaim?
+        Slot<0?lang.Pick("Захват ","Capture "):lang.Pick("Разбор ","Recover "):lang.Pick("Монтаж ","Build "))+Progress+"%";
 }
 internal readonly record struct BuildView(bool Delegated,int Engineer,string State,string Location,
     V? Target,bool Ready,int Cash,int Energy,bool CanCancel);
@@ -18,12 +19,26 @@ public sealed partial record CombatSnapshot
 }
 internal static class WorkSpecs
 {
-    internal static readonly Purchase[] Items={Purchase.Bunker,Purchase.Cover,Purchase.Grid,Purchase.Upgrade,Purchase.Flag,Purchase.Tower};
+    internal static readonly Purchase[] Items={Purchase.Bunker,Purchase.Cover,Purchase.Grid,Purchase.Upgrade,Purchase.Flag,Purchase.Tower,Purchase.Station,Purchase.Embrasure,Purchase.Reclaim};
+    internal static int Metal(Purchase kind)=>kind switch
+    {
+        Purchase.Cover=>20,Purchase.Bunker=>52,Purchase.Station=>36,Purchase.Embrasure=>32,
+        Purchase.Tower=>36,Purchase.Upgrade=>40,Purchase.Flag=>46,_=>0
+    };
+    internal static string Cost(Purchase kind,int cash,int energy,UiLanguage lang)
+    {
+        string value=cash>0?cash+lang.Pick(" ВЛ"," INF"):"";
+        if(energy>0)value+=(cash>0?"  ":"")+energy+lang.Pick(" Э"," E");
+        int metal=Metal(kind);
+        if(metal>0)value+=(value.Length>0?"  ":"")+metal+lang.Pick(" М"," M");
+        return value;
+    }
     internal static (int Cash,int Energy) Price(Purchase item,int level)=>item switch
     {
         Purchase.Grid=>(600,0),Purchase.Tower=>(level==1?Orders.Price:800,10),
-        Purchase.Flag=>(800,15),Purchase.Bunker=>(700,10),Purchase.Cover=>(250,5),
+        Purchase.Flag=>(800,15),Purchase.Bunker or Purchase.Cover or Purchase.Reclaim=>(0,0),
         Purchase.Upgrade=>(550,10),Purchase.Transit=>(1000,20),
+        Purchase.Station=>(0,4),Purchase.Embrasure=>(320,6),
         _=>throw new ArgumentOutOfRangeException(nameof(item))
     };
     internal static string Title(Purchase kind,int index,int level,UiLanguage lang,bool east)
@@ -32,11 +47,15 @@ internal static class WorkSpecs
         char letter=(char)('A'+index);
         return kind switch
         {
+            Purchase.Reclaim=>index<0?L("Захват М","Capture M")+(-index):index>=Sector.Facilities?
+                L("Остов техники","Vehicle wreck"):L("Разбор ","Salvage ")+(char)('A'+Combat.FacilityId(index)),
             Purchase.Grid=>L("Генератор E","Generator E")+(index+1)+"   L"+level,
             Purchase.Flag=>L("Редут ","Post ")+letter,
             Purchase.Tower=>L("Башня базы","Base tower")+"   L"+level,
             Purchase.Bunker=>L("Бункер ","Bunker ")+letter,
             Purchase.Cover=>L("Укрытие ","Cover ")+letter,
+            Purchase.Station=>L("Станция снабжения ","Field station ")+letter,
+            Purchase.Embrasure=>L("Огневая ячейка ","Gunport ")+letter,
             Purchase.Upgrade=>(east?L("Ремонтный узел ","Repair "):L("Автобашня ","Sentry "))+letter,
             _=>L("Мини-завод","Assembly")
         };
@@ -49,13 +68,13 @@ public sealed partial class Combat
     private int ExpectedLevel(Purchase kind,int n,bool east)=>kind switch
     {
         Purchase.Grid=>grid[n].Tier+1,Purchase.Tower=>BaseFor(east).TowerTier+1,
-        Purchase.Upgrade=>2,_=>1
+        Purchase.Upgrade or Purchase.Embrasure=>2,_=>1
     };
     private V JobTarget(Purchase kind,int n,bool east)=>kind switch
     {
-        Purchase.Grid=>grid[n].Point,Purchase.Tower=>Strongholds.Defense(east),
+        Purchase.Reclaim=>RecoverySpot(n),Purchase.Grid=>grid[n].Point,Purchase.Tower=>Strongholds.Defense(east),
         Purchase.Flag=>sectors[n].Center,Purchase.Transit=>buildSite??default,
-        _=>Facility(n,kind==Purchase.Cover?1:0)+new V(0,0,64.03)
+        _=>Facility(n,kind switch{Purchase.Cover or Purchase.Embrasure=>1,Purchase.Station=>2,_=>0})+new V(0,0,64.03)
     };
     private JobView[] Sites()
     {
@@ -70,7 +89,7 @@ public sealed partial class Combat
             int slot=plant?0:b.Project!.Slot;
             int level=plant?1:b.Project!.Level;
             var target=JobTarget(kind,slot,b.IsCt);
-            int pct=plant?(int)(building*20):(int)(b.WorkTime*100/AssemblyTime);
+            int pct=plant?(int)(building*20):WorkProgress(b);
             var (cost,power)=WorkSpecs.Price(kind,level);
             // No map, HUD or order data for the opposing team. A scaffold
             // under construction can still be seen in the world at the site.
@@ -128,7 +147,11 @@ public sealed partial class Combat
         string L(string ru,string en)=>lang.Pick(ru,en);
         int n=0;
         V? aim=null;
-        if(item==Purchase.Tower)aim=Strongholds.Defense(east);
+        if(item==Purchase.Reclaim)
+        {
+            if(MarkedSalvage(out n))aim=RecoverySpot(n);
+        }
+        else if(item==Purchase.Tower)aim=Strongholds.Defense(east);
         else if(item==Purchase.Grid)
         {
             double near=235;
@@ -152,12 +175,20 @@ public sealed partial class Combat
         var (cash,power)=WorkSpecs.Price(item,level);
         string title="";
         BuildView State(string hint,bool allowed=false)=>new(delegateWork,b?.Id??0,hint,title,aim,allowed,cash,power,assigned);
-        if(aim==null)return State(item==Purchase.Grid?L("Выберите узел E в зоне обзора","Pick a visible E node"):L("Укажите безопасный флаг команды","Pick a secure allied flag"));
+        if(aim==null)return State(item==Purchase.Reclaim?L("Укажите М, остов или чужую постройку","Pick M, a wreck or an enemy structure"):
+            item==Purchase.Grid?L("Выберите узел E в зоне обзора","Pick a visible E node"):L("Укажите безопасный флаг команды","Pick a secure allied flag"));
         if(item==Purchase.Grid&&!Intel(aim.Value,east))
         {title=L("Узел E","Node E")+(n+1);return State(L("Нет обзора","Out of sight"));}
         title=WorkSpecs.Title(item,n,level,lang,east);
         if(!CanFight)return State(L("Дождитесь начала боя","Wait for deployment"));
-        if(item==Purchase.Grid)
+        if(item==Purchase.Reclaim)
+        {
+            if(!CanSalvage(n,Side))return State(n<0?L("Площадка уже ваша или оспаривается","Already secured or contested"):
+                n>=Sector.Facilities?L("Остов ещё горит","Wreck still burning"):
+                L("Сначала закрепитесь у флага","Secure the flag first"));
+            if(n>=0)title+="   +"+SalvageYield(n)+L(" М"," M");
+        }
+        else if(item==Purchase.Grid)
         {
             if(grid[n].Owner==-Side)return State(L("Узел занят врагом","Enemy node"));
             if(grid[n].Tier==0&&home.Generator>=3)return State(L("Лимит в три генератора","Three generators maximum"));
@@ -180,6 +211,12 @@ public sealed partial class Combat
                 if(sectors[n].Hull!=0)return State(L("Редут уже активен","Post already active"));
                 if(sectors[n].Rebuild>Time)return State(L("Идёт восстановление","Pad cooling down"));
             }
+            else if(item==Purchase.Embrasure)
+            {
+                int k=n+Sector.Count;
+                if(!HasWall(k,Side))return State(L("Сначала постройте укрытие   /   2","Build friendly cover first   /   2"));
+                if((improved&(1<<k))!=0)return State(L("Турель уже установлена","Gun already installed"));
+            }
             else if(item==Purchase.Upgrade)
             {
                 if(!scene.Shelters.Any(w=>w.Slot==n&&w.Side==Side))return State(L("Нужен свой бункер","Allied bunker required"));
@@ -187,18 +224,21 @@ public sealed partial class Combat
             }
             else
             {
-                int k=n+(item==Purchase.Cover?Sector.Count:0);
-                if(endurance[k]!=0)return State(L("Площадка занята","Pad occupied"));
+                int k=Sector.Slot(n,item==Purchase.Station?2:item==Purchase.Cover?1:0);
+                if(endurance[k]!=0)return State(HasWall(k,Side)?L("Площадка занята","Pad occupied"):
+                    L("9   Разберите чужую постройку","9   Salvage the enemy structure"));
                 if(Time<damagedUntil[k])return State(L("Площадка восстанавливается","Pad cooling down"));
             }
         }
         if(assigned)return State(L("Сначала завершите заказ или нажмите X","Finish the current job or press X"));
+        int metal=WorkSpecs.Metal(item);
+        if(home.HQ.Metal<metal)return State(L("Нужно металла   ","Metal required   ")+metal+L("   /   9   Сбор","   /   9   Salvage"));
         if(TeamCredits<cash||home.Power<power)return State(L("Не хватает ресурсов","Insufficient resources"));
         foreach(var other in Bots)
             if(!other.Enemy&&other.Project is { } w&&w.Kind==item&&w.Slot==n&&(other!=b||!delegateWork))
                 return State(L("На объекте уже работает инженер","Site assigned to an engineer"));
         var held=MaterialsHeld();
-        if(TeamCredits-held.Cash<cash||home.Power-held.Energy<power)
+        if(TeamCredits-held.Cash<cash||home.Power-held.Energy<power||home.HQ.Metal-held.Metal<metal)
             return State(L("Часть ресурсов отложена инженеру","Resources reserved for construction"));
         if(!delegateWork)return State(L("ЛКМ или Enter   /   Построить","Click or Enter   /   Build"),true);
         if(b==null)return State(L("В отряде нет инженера","No engineer in this squad"));

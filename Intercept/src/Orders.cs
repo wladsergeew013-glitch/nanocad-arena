@@ -70,7 +70,7 @@ public sealed partial class Combat
             if(key=='N'||key==27||key=='0'){buildMode=0;delegateWork=false;namedEngineer=0;return;}
             if(key=='R'){SwitchBuilder();return;}
             if(key=='X'){CancelAssignment();return;}
-            if(key is >= '1' and <= '6')
+            if(key>='1'&&key<'1'+WorkSpecs.Items.Length)
             {
                 buildMode=key-'0';if(buildMode>4)delegateWork=true;
                 noticeUntil=0;return;

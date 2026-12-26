@@ -2,7 +2,7 @@ namespace CadDustLab;
 public sealed partial class Combat
 {
     private double careAt;
-    private enum AidSource { Ward, Flag, Crate, Relay, Revive, Service, RelayRepair }
+    private enum AidSource { Ward, Flag, Crate, Relay, Revive, Service, RelayRepair, Station, Depot }
     partial void ObserveAid(bool east,AidSource source,int id,double amount);
 
     private void HealFoot(Bot bot,int points,int limit,AidSource source)
@@ -31,6 +31,7 @@ public sealed partial class Combat
     {
         if(Time<careAt)return;
         careAt=Time+1;
+        SupportStations();
         bool NearFlag(V p,int side)
         {
             foreach(var s in sectors)
@@ -41,12 +42,18 @@ public sealed partial class Combat
         {
             if(scene.Arena.Snow&&Ward(p)){source=AidSource.Ward;return 10;}
             source=AidSource.Flag;
-            return Tech.Has(BaseFor(side<0).Mask,15)&&NearFlag(p,side)?3:0;
+            return Tech.Has(BaseFor(side<0).Mask,15)&&NearFlag(p,side)&&StationAt(p,side)<0?3:0;
         }
         if(!Dead&&!Driving&&Health<100)Health=Math.Min(100,Health+Aid(lastEye,Side,out _));
         foreach(var b in Bots)
             if(b.Alive&&!b.Pilot&&b.Health<100)
             {
+                if(b.RefugeKind==Refuge.Depot&&AtDepot(b)&&Time>=b.HitUntil+2.82&&StationAt(b.Eye,b.IsCt?-1:1)<0)
+                {
+                    HealFoot(b,6,100,AidSource.Depot);
+                    if(!Scout(b))b.ReserveAmmo=SupplyRound(b.ReserveAmmo,Kits[b.WeaponId]);
+                    continue;
+                }
                 int points=Aid(b.Eye,b.IsCt?-1:1,out var source);
                 if(points>0)HealFoot(b,points,100,source);
             }

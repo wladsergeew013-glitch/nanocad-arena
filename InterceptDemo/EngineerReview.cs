@@ -64,7 +64,7 @@ public sealed partial class Combat
         var fees=TeamCredits;
         Tap(new(257,-287,0));
         Require(worker.Project is {Kind:Purchase.Grid,Directed:true}&&worker.Project.Slot==node,"issue by mouse");
-        Require(MaterialsHeld()==(600,0)&&fees==TeamCredits,"reserve only");
+        Require(MaterialsHeld()==(600,0,0)&&fees==TeamCredits,"reserve only");
         Require(!Pay(home,Purchase.Vehicle,fees-599,automatic:false)&&!Pay(home,Purchase.Gear,fees-599,automatic:true),"reserve blocks excess");
         Require(!Pay(home,Purchase.Grid,600,item:node,automatic:false)&&!Pay(home,Purchase.Grid,600,item:node,automatic:true),"other controls respect site reservation");
         Key('F');
@@ -125,7 +125,7 @@ public sealed partial class Combat
         Require(TeamCredits==5000&&endurance[flag+Sector.Count]==0&&scene.CanOccupy(worker.Eye),"cover cannot seal in a casualty");
         worker.Eye=worker.Home;
         BuildShelter(1);
-        Require(TeamCredits==4750&&endurance[flag+Sector.Count]>0,"cover allowed after the casualty leaves");
+        Require(TeamCredits==5000&&home.HQ.Metal==InitialMetal-20&&endurance[flag+Sector.Count]>0,"cover allowed after the casualty leaves");
         Begin();worker=Squad().First(b=>b.Role==3);
         sectors[flag]=new(flag,Side,Side,false);
         OpenCommand();Command('R');Command('N');
@@ -158,7 +158,7 @@ public sealed partial class Combat
             Require(state.Ready,$"type {kind} available");
             int credits=TeamCredits;var power=home.Power;
             Command(13);
-            Require(worker.Project?.Kind==kind&&MaterialsHeld()==(state.Cash,state.Energy),$"{kind} reserve");
+            Require(worker.Project?.Kind==kind&&MaterialsHeld()==(state.Cash,state.Energy,WorkSpecs.Metal(kind)),$"{kind} reserve");
             var task=worker.Project!;
             worker.Eye=task.Site;worker.HitUntil=0;
             Require(BuildAsEngineer(worker,1)&&TeamCredits==credits,"assembly");
@@ -241,7 +241,7 @@ public sealed partial class Combat
         Begin();worker=Squad().First(b=>b.Role==3);OpenCommand();
         sectors[flag]=new(flag,Side,Side,false);
         Command('N');Command('5');cursor=sectors[flag].Center;Command(13);
-        Require(worker.Project?.Kind==Purchase.Flag&&MaterialsHeld()==(800,15),"reserve energy and influence");
+        Require(worker.Project?.Kind==Purchase.Flag&&MaterialsHeld()==(800,15,46),"reserve three resources");
         Require(!Pay(home,Purchase.Vehicle,500,186,automatic:false)&&!Pay(home,Purchase.Vehicle,500,186,automatic:true),"energy protected");
         Command('R');Command('3');cursor=grid[node].Point;Command(13);
         Require(worker.Project?.Kind==Purchase.Flag&&grid[node].Tier==1&&TeamCredits==4400,"independent HQ project remains possible");
@@ -256,6 +256,42 @@ public sealed partial class Combat
         StopWork(worker,"проверка");
         home.HQ.FieldWork=false;ExpandGrid(true);
         Require(worker.Project==null,"independent field automation setting");
+        Begin();worker=Squad().First(b=>b.Role==3);
+        foreach(var b in Bots)b.Eye=Strongholds.Rear(b.IsCt);
+        sectors[flag]=new(flag,Side,Side,false);
+        OpenCommand();Command('N');cursor=sectors[flag].Center;
+        foreach(int type in new[]{7,2,8})
+        {
+            Command('0'+type);
+            if(!delegateWork)Command('R');
+            Require(Snapshot().Blueprint.Ready,"new order "+type);
+            if(type==7&&Side>0&&!scene.Arena.Snow)Shot("supply-order");
+            Command(13);
+            Require(worker.Project?.Kind==WorkSpecs.Items[type-1],"new job "+type);
+            worker.Eye=worker.Project!.Site;worker.HitUntil=0;
+            BuildAsEngineer(worker,AssemblyTime+.1);
+            Require(worker.Project==null&&home.Funds.Entries[0].Kind==WorkSpecs.Items[type-1],"new charge "+type);
+            worker.Eye=Strongholds.Rear(worker.IsCt);
+        }
+        Command('C');
+        void Portrait(int type,string picture,string label)
+        {
+            var focal=Facility(flag,type)+new V(0,0,type==2?38:45);
+            V lens=default;
+            foreach(int k in new[]{1,-1})
+            {
+                var test=focal+new V((type==2?74:168)*Side,(type==2?134:115)*k,47);
+                lens=test;
+                if(scene.Trace(test,focal+(test-focal).Unit*40)>.999)break;
+            }
+            var d=(focal-lens).Unit;
+            var pose=new CameraPose(lens,Math.Atan2(d.X,d.Y),Math.Asin(d.Z));
+            var frame=scene.Render(Time,pose,Snapshot() with{PlayerEye=lens,PlayerYaw=pose.Yaw,Hidden=true,Notice=""});
+            save(id+"-"+picture,frame);
+            Require(frame.Labels.Any(t=>t.Text==label),picture+" health and targeting");
+        }
+        Portrait(2,"station","БОТ СНАБЖЕНИЯ");
+        Portrait(1,"gunport","ОГНЕВАЯ ЯЧЕЙКА");
         log.WriteLine($"{id}   {count} checks passed");
     }
 }

@@ -21,7 +21,7 @@ public sealed partial class Combat
     // intentions or replace a player's explicit order with an inferred one.
     private SectorOrder OrderFor(Bot b)
     {
-        if(!Progression||b.Enemy||!b.Alive||b.Id==builder||b.Project!=null||b.Helping>=0||
+        if(!Progression||b.Enemy||!b.Alive||b.FallingBack||b.Id==builder||b.Project!=null||b.Helping>=0||
             b.Watch>=0||b.Priority!=null||rally!=null||EnRoute(b))return default;
         if(b.Covering>=0)return new(b.ApproachSite==b.Covering?SectorTask.Sweep:SectorTask.Cover,b.Covering);
         foreach(var s in sectors)
@@ -43,7 +43,7 @@ public sealed partial class Combat
         if(b.Role!=2||Siege(b))return false;
         foreach(var a in Bots)
         {
-            if(a==b||a.IsCt!=b.IsCt||!a.Alive||a.Id==builder||a.Project!=null||EnRoute(a)||
+            if(a==b||a.IsCt!=b.IsCt||!a.Alive||a.FallingBack||a.Id==builder||a.Project!=null||EnRoute(a)||
                 a.Priority!=null||a.Helping>=0)continue;
             if(a.Role==1||a.Role==2&&a.SquadSlot<b.SquadSlot||gate.Contains(a.Eye))return false;
         }

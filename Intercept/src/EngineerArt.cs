@@ -44,13 +44,14 @@ internal static partial class WorldArt
         bool round=job.Kind is Purchase.Grid or Purchase.Tower or Purchase.Flag;
         int sides=round?6:4,glow=job.East?0x59FBE8:0xFFB343;
         var origin=job.Target+Z*(job.Kind==Purchase.Upgrade?28:job.Kind==Purchase.Tower?-28:-63);
-        double t=job.Progress*.01,level=5+(h-5)*t;
+        double t=job.Kind==Purchase.Reclaim?1-job.Progress*.01:job.Progress*.01,level=5+(h-5)*t;
+        if(job.Kind==Purchase.Reclaim)glow=0xFFCA72;
         V offset(int index)
         {
             double a=Math.Tau*(index+.5)/sides,k=round?1:Math.Sqrt(2);
             return new(w*Math.Cos(a)*k,d*Math.Sin(a)*k,0);
         }
-        var dir=(job.Feet-job.Target) with{Z=0};dir=dir.Unit;
+        var dir=(job.Feet-job.Target) with{Z=0};dir=dir.Length>.001?dir.Unit:new V(1,0,0);
         double phase=time*5+job.Worker;
         double closest=double.PositiveInfinity;
         V hot=origin;

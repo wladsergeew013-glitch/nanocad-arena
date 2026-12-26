@@ -4,16 +4,16 @@ public sealed partial class Combat
     private const double AssemblyTime=3.2;
     internal sealed record Work(Purchase Kind,int Slot,V Site,bool Directed=false,int Level=0);
     private Work? payingProject;
-    private (int Cash,int Energy) MaterialsHeld()
+    private (int Cash,int Energy,int Metal) MaterialsHeld()
     {
-        int credits=0,power=0;
+        int credits=0,power=0,metal=0;
         foreach(var b in Bots)
         {
             if(b.Enemy||!b.Alive||b.Project is not {Directed:true} w||ReferenceEquals(w,payingProject))continue;
             var spec=WorkSpecs.Price(w.Kind,w.Level);
-            credits+=spec.Cash;power+=spec.Energy;
+            credits+=spec.Cash;power+=spec.Energy;metal+=WorkSpecs.Metal(w.Kind);
         }
-        return (credits,power);
+        return (credits,power,metal);
     }
     private bool SiteReserved(Purchase kind,int index)
     {
@@ -25,6 +25,8 @@ public sealed partial class Combat
     private string JobName(Bot bot)
     {
         string L(string a,string b)=>Language.Pick(a,b);
+        if(bot.Alive&&!bot.Enemy&&bot.FallingBack)
+            return bot.Resting?(bot.IsCt?L("Ремонт","Repairing"):L("Лечение","Healing")):L("Отход","Retreat");
         if(bot.Alive&&!bot.Enemy&&bot.Helping>=0)
             return (bot.IsCt?L("Мех. ","Mech. "):L("Мед. ","Med. "))+(bot.Helping==0?L("к вам","to you"):"#"+bot.Helping);
         if(Scout(bot))return L("Призма","Prism");
@@ -33,9 +35,12 @@ public sealed partial class Combat
         if(bot.Alive&&!bot.Enemy&&bot.Project is {} job)
         {
             string target=job.Kind switch {
+                Purchase.Reclaim=>job.Slot<0?"M"+(-job.Slot):L("разбор","salvage"),
                 Purchase.Grid=>"E"+(job.Slot+1),Purchase.Tower=>L("база","HQ"),
                 Purchase.Bunker=>L("бунк. ","bunk. ")+(char)('A'+job.Slot),
                 Purchase.Upgrade=>L("мод. ","mod. ")+(char)('A'+job.Slot),
+                Purchase.Station=>L("снаб. ","aid ")+(char)('A'+job.Slot),
+                Purchase.Embrasure=>L("огонь ","gun ")+(char)('A'+job.Slot),
                 Purchase.Cover=>L("укр. ","cover ")+(char)('A'+job.Slot),_=>L("пост ","post ")+(char)('A'+job.Slot)};
             return L("Инж. ","Eng. ")+target;
         }
@@ -48,6 +53,11 @@ public sealed partial class Combat
     {
         if(bot.Enemy||!bot.Alive)return -1;
         if(bot.Id==builder)return Math.Clamp((int)(building*20),0,100);
+        if(bot.Project is {Kind:Purchase.Reclaim,Slot:<0} site)
+        {
+            double progress=yards[-site.Slot-1].Lift*(bot.IsCt?-1:1);
+            return bot.WorkTime==0?0:Math.Clamp((int)(100*progress),1,100);
+        }
         return bot.Project==null?-1:Math.Clamp((int)(bot.WorkTime*100/AssemblyTime),0,100);
     }
     private void WorkEvent(Bot bot,Work work,string stage)
@@ -67,6 +77,7 @@ public sealed partial class Combat
     }
     private void StartJob(Bot b,Work work)
     {
+        if(work.Directed)LeaveRecovery(b);
         b.Project=work;b.WorkLimit=Time+Math.Max(38,Across(b.Eye,work.Site)/48+12);
         b.WorkTime=0;b.DecideAt=0;b.Path.Clear();b.Waypoint=0;b.RepathAt=0;b.Avoid.Clear();
         WorkEvent(b,work,"в пути");
@@ -77,6 +88,7 @@ public sealed partial class Combat
     private Work? NewSite(Bot b,Purchase kind,int slot,bool ordered)
     {
         int targetLevel=ExpectedLevel(kind,slot,b.IsCt);
+        if(kind==Purchase.Reclaim)return SalvageJob(b,slot,ordered);
         if(kind==Purchase.Tower)return new(kind,slot,Strongholds.Approach(b.IsCt),ordered,targetLevel);
         V center=JobTarget(kind,slot,b.IsCt);
         double radius=kind switch{Purchase.Bunker or Purchase.Upgrade=>148,Purchase.Flag=>136,Purchase.Grid=>115,_=>106};
@@ -86,7 +98,7 @@ public sealed partial class Combat
             double angle=baseAngle+((i+1)/2)*(i%2==1?-1:1)*Math.PI/6;
             V spot=center+new V(Math.Cos(angle),Math.Sin(angle),0)*radius;
             if(!scene.TryGroundAt(spot,out var floor)||!scene.CanOccupy(floor)||Math.Abs(floor.Z-center.Z)>46)continue;
-            if(kind==Purchase.Cover&&Math.Abs(floor.X-center.X)<42)continue;
+            if((kind is Purchase.Cover or Purchase.Embrasure)&&Math.Abs(floor.X-center.X)<42)continue;
             if(kind!=Purchase.Upgrade&&scene.Trace(floor,center+(floor-center).Unit*52)<.99)continue;
             return new(kind,slot,floor,ordered,targetLevel);
         }
@@ -106,14 +118,21 @@ public sealed partial class Combat
         if(work.Kind==Purchase.Grid)
             return Time>=damagedUntil[Sector.GridStart+n]&&(grid[n].Tier==0?b.Generator<3&&Intel(grid[n].Point,bot.IsCt):
                 grid[n].Owner==side&&grid[n].Tier<3&&grid[n].Tier<b.Research);
-        if(sectors[n].Owner!=side||sectors[n].Contested)return false;
+        if(work.Kind!=Purchase.Reclaim&&(sectors[n].Owner!=side||sectors[n].Contested))return false;
+        if(!work.Directed)
+            foreach(var peer in Bots)
+                if(peer!=bot&&peer.Alive&&peer.IsCt==bot.IsCt&&peer.Project is {} job&&
+                    job.Kind==work.Kind&&job.Slot==n)return false;
         return work.Kind switch
         {
+            Purchase.Reclaim=>CanSalvage(n,side),
             Purchase.Flag=>sectors[n].Hull==0&&sectors[n].Rebuild<=Time,
             Purchase.Bunker=>endurance[n]==0&&damagedUntil[n]<=Time&&(work.Directed||AutoPost(bot,n)),
             Purchase.Upgrade=>endurance[n]>0&&(improved&(1<<n))==0&&scene.Shelters.Any(w=>w.Slot==n&&w.Side==side)&&
                 (work.Directed||Sector.IncomePoint(n)&&sectors[n].Hull>0),
             Purchase.Cover=>endurance[n+Sector.Count]==0&&damagedUntil[n+Sector.Count]<=Time,
+            Purchase.Station=>endurance[n+Sector.StationStart]==0&&damagedUntil[n+Sector.StationStart]<=Time,
+            Purchase.Embrasure=>HasWall(n+Sector.Count,side)&&(improved&(1<<(n+Sector.Count)))==0,
             _=>false
         };
     }
@@ -138,7 +157,7 @@ public sealed partial class Combat
         {
             if(b.IsCt!=east||b.Role!=3)continue;
             staffed=true;
-            if(!b.Alive||b.Project!=null||b==seat||b.Id==builder||EnRoute(b)||local&&b.Priority.HasValue||JoiningAssault(b))continue;
+            if(!b.Alive||NeedsRecovery(b)||b.Project!=null||b==seat||b.Id==builder||EnRoute(b)||local&&b.Priority.HasValue||JoiningAssault(b))continue;
             worker=b;break;
         }
         if(!staffed){Invest(4,local);return;}
@@ -164,15 +183,23 @@ public sealed partial class Combat
         {
             spare-=Prices[b.Order+6];powerReserve+=Energy[b.Order+6];
         }
-        if(spare<250)return null;
         Work? best=null;double rank=double.PositiveInfinity;
         void Offer(Work job,int cost,int power,double penalty)
         {
-            if(spare<cost||b.Power-power<powerReserve||!SiteValid(bot,job)||!WithinLimits(b,job.Kind,cost,power))return;
+            if(cost>0&&spare<cost||power>0&&b.Power-power<powerReserve||!SiteValid(bot,job)||!WithinLimits(b,job.Kind,cost,power))return;
             double distance=Across(bot.Eye,job.Site)+penalty;
             // A blocked pad must not prevent a different reachable job.
             if(distance<rank&&NewSite(bot,job.Kind,job.Slot,false) is {} site){best=site;rank=distance;}
         }
+        // Clear captured pads first. Prefer nearby, visible wrecks to a
+        // long round trip. No knowledge of unseen hulls or an opponent's queue.
+        bool low=b.HQ.Metal<68;
+        foreach(var hull in salvage)
+            if(hull.Age>=CoolHull&&Across(hull.Point,bot.Eye)<(low?1180:680)&&Intel(hull.Point,bot.IsCt))
+                Offer(new(Purchase.Reclaim,hull.Key,hull.Point),0,0,low?-580:-140);
+        for(int i=0;i<yards.Length;i++)
+            if(low||b.HQ.Metal<112&&Across(yards[i].Point,bot.Eye)<850)
+                Offer(new(Purchase.Reclaim,-1-i,yards[i].Point),0,0,low?-310:155);
         foreach(var s in sectors)
         {
             V offset=(bot.Eye-s.Center) with{Z=0};
@@ -187,7 +214,27 @@ public sealed partial class Combat
                 Offer(new(kind,s.Id,JobTarget(kind,s.Id,bot.IsCt)),price.Cash,price.Energy,
                     kind==Purchase.Upgrade?40:225);
             }
-            Offer(new(Purchase.Cover,s.Id,edge),250,5,320);
+            if(s.Owner!=(bot.IsCt?-1:1)||s.Contested)continue;
+            for(int j=0;j<3;j++)
+            {
+                int k=Sector.Slot(s.Id,j);
+                if(HasWall(k,bot.IsCt?1:-1))Offer(new(Purchase.Reclaim,k,RecoverySpot(k)),0,0,-485);
+            }
+            // A forward relay becomes a foothold for the next attack. Build
+            // only on held ground. Stabilise injured squads before upgrading.
+            bool front=s.Id==Sector.Control||s.Id==Strongholds.Gate(!bot.IsCt);
+            bool need=false;
+            foreach(var peer in Bots)
+                if(peer.IsCt==bot.IsCt&&peer.Alive&&Across(peer.Eye,s.Center)<730&&
+                   (peer.Health<=50||!Scout(peer)&&peer.ReserveAmmo<=0)){need=true;break;}
+            void OfferAt(Purchase kind,int delay)
+            {
+                var price=WorkSpecs.Price(kind,1);
+                Offer(new(kind,s.Id,JobTarget(kind,s.Id,bot.IsCt)),price.Cash,price.Energy,delay);
+            }
+            OfferAt(Purchase.Station,need?-405:front?90:305);
+            OfferAt(Purchase.Cover,front?50:360);
+            OfferAt(Purchase.Embrasure,front?-30:260);
         }
         Offer(new(Purchase.Tower,0,Strongholds.Approach(bot.IsCt)),800,10,470);
         for(int i=0;i<grid.Length;i++)
@@ -204,12 +251,17 @@ public sealed partial class Combat
     private bool BuildAsEngineer(Bot bot,double dt)
     {
         if(bot.Role!=3||!Progression)return false;
+        if(bot.Project is { Kind:Purchase.Reclaim,Slot:<0 } claim&&yards[-1-claim.Slot].Owner==(bot.IsCt?-1:1))
+        {
+            FinishWork(bot,claim);
+            return false;
+        }
         if(bot.Project is {} current&&(Time>bot.WorkLimit||!SiteValid(bot,current)))
         {
             StopWork(bot,Time>bot.WorkLimit?"истекло время":!bot.Enemy&&!current.Directed&&!home.HQ.Engineers?"стройка отключена":
                 !bot.Enemy&&!home.Funds.Permits(current.Kind)?"лимит штаба":!bot.Enemy&&(bot.Priority.HasValue||!current.Directed&&rally!=null)?
                 "новый приказ":current.Kind==Purchase.Grid&&!Intel(grid[current.Slot].Point,bot.IsCt)?"потерян обзор узла":
-                current.Kind is not (Purchase.Grid or Purchase.Tower)&&sectors[current.Slot].Contested?"сектор оспаривается":"площадка изменилась");
+                current.Kind is not (Purchase.Grid or Purchase.Tower or Purchase.Reclaim)&&sectors[current.Slot].Contested?"сектор оспаривается":"площадка изменилась");
         }
         if(bot.Project==null&&Time>=bot.WorkAfter)
         {
@@ -224,10 +276,12 @@ public sealed partial class Combat
             Purchase.Flag=>Scene.OverTower(bot.Eye,target),
             Purchase.Grid=>Across(bot.Eye,target)<68,
             Purchase.Bunker or Purchase.Upgrade=>Across(bot.Eye,target)<100,
-            Purchase.Cover=>Math.Abs(bot.Eye.X-target.X)<34&&Math.Abs(bot.Eye.Y-target.Y)<86,
+            Purchase.Cover or Purchase.Embrasure=>Math.Abs(bot.Eye.X-target.X)<34&&Math.Abs(bot.Eye.Y-target.Y)<86,
+            Purchase.Station=>Across(bot.Eye,target)<62,
             _=>false
         };
-        if(inFootprint||offset.Length>65||scene.Trace(bot.Eye,work.Site)<.995)
+        if(inFootprint||offset.Length>65||scene.Trace(bot.Eye,work.Site)<.995||
+           work.Kind==Purchase.Reclaim&&!ToolReach(bot.Eye,work.Slot))
         {bot.WorkTime=0;return false;}
         if(bot.HitUntil>Time)
         {
@@ -236,10 +290,19 @@ public sealed partial class Combat
         }
         if(bot.WorkTime==0)WorkEvent(bot,work,"начат монтаж");
         bot.Heading=Math.Atan2(target.X-bot.Eye.X,target.Y-bot.Eye.Y);bot.Speed=0;bot.WorkTime+=dt;
+        if(work.Kind==Purchase.Reclaim)
+        {
+            // A yard must really change hands through infantry presence.
+            if(work.Slot<0||bot.WorkTime<AssemblyTime)return true;
+            if(Recycle(bot,work.Slot))FinishWork(bot,work);
+            else StopWork(bot,"объект недоступен");
+            return true;
+        }
         if(bot.WorkTime<AssemblyTime)return true;
         bool local=!bot.Enemy;var b=BaseFor(bot.IsCt);
         int n=work.Slot;V prev=cursor;
         int balance=local?TeamCredits:enemyCredits;
+        int metalBefore=b.HQ.Metal;
         planning=true;payingProject=work;
         bool blocked=false;
         try
@@ -247,27 +310,33 @@ public sealed partial class Combat
             if(work.Kind==Purchase.Tower)BuildDefense(local,bot.Id);
             else if(work.Kind==Purchase.Grid){cursor=grid[n].Point;BuildGrid(local,true,bot.Id);}
             else if(work.Kind==Purchase.Upgrade)UpgradeOutpost(n,local,bot.Id);
+            else if(work.Kind==Purchase.Embrasure)MountGunport(n,bot);
+            else if(work.Kind==Purchase.Station){cursor=sectors[n].Center;BuildShelter(2,local,bot.Id);}
             else if(work.Kind==Purchase.Cover||work.Kind==Purchase.Bunker)
             {cursor=sectors[n].Center;BuildShelter(work.Kind==Purchase.Cover?1:0,local,bot.Id);}
             else if(!(blocked=!FoundationClear(n))&&Pay(b,Purchase.Flag,800,15,item:n,worker:bot.Id))
                 TowerState(n,true);
         }
         finally{payingProject=null;planning=false;cursor=prev;}
-        if((local?TeamCredits:enemyCredits)==balance)
+        if((local?TeamCredits:enemyCredits)==balance&&b.HQ.Metal==metalBefore)
         {
             var price=WorkSpecs.Price(work.Kind,work.Level);
-            StopWork(bot,blocked?"площадка занята":balance<price.Cash||b.Power<price.Energy?"не хватает ресурсов":
+            StopWork(bot,blocked?"площадка занята":balance<price.Cash||b.Power<price.Energy||b.HQ.Metal<WorkSpecs.Metal(work.Kind)?"не хватает ресурсов":
                 !WithinLimits(b,work.Kind,price.Cash,price.Energy)?"резерв штаба":"нет места для постройки");
             return true;
         }
         ObserveBuild(bot.IsCt,work.Kind,n);
+        FinishWork(bot,work);
+        return true;
+    }
+    private void FinishWork(Bot bot,Work work)
+    {
         WorkEvent(bot,work,"завершено");
         bot.Project=null;bot.WorkTime=0;bot.WorkAfter=Time+6;bot.DecideAt=0;
-        if(local&&work.Directed)
+        if(!bot.Enemy&&work.Directed)
         {
-            string label="#"+bot.Id+"   /   "+WorkSpecs.Title(work.Kind,n,work.Level,Language,bot.IsCt);
+            string label="#"+bot.Id+"   /   "+WorkSpecs.Title(work.Kind,work.Slot,work.Level,Language,bot.IsCt);
             Show("Готово   "+label,"Completed   "+label);Cue(Sound.Order);
         }
-        return true;
     }
 }

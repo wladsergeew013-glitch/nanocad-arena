@@ -180,7 +180,7 @@ public sealed partial class Combat
         patient=rescuer=0;aid=0;
         foreach(var b in Bots)ReleaseCare(b);
     }
-    private bool ReadyMedic(Bot b)=>b.Role==2&&b.Id!=rescuer&&b.NextCare<=Time&&
+    private bool ReadyMedic(Bot b)=>b.Role==2&&!NeedsRecovery(b)&&b.Id!=rescuer&&b.NextCare<=Time&&
         (!b.Priority.HasValue||b.Enemy)&&CanHelp(b);
 
     // Check at most four times a second. Only the chosen medic requests a route.

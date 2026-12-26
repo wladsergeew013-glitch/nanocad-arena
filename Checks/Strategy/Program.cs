@@ -38,11 +38,13 @@ public sealed partial class Combat
                 CheckGunner(scene,east);
                 CheckMapIcons(scene,east);
                 CheckAssault(scene,east);
+                CheckFieldWorks(scene,east);
+                CheckSalvage(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }
         }
-        Console.WriteLine("PASS flanks, returns, care, repairs, construction, budgets, gates, squads, map input, assault and vehicle support / both maps and factions");
+        Console.WriteLine("PASS flanks, returns, care, repairs, construction, budgets, gates, squads, map input, assault, vehicle support, stations, gunports and withdrawal / both maps and factions");
         return 0;
     }
 

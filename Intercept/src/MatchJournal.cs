@@ -146,7 +146,7 @@ public sealed partial class Combat
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
             b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:OnSite(b)?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template,(int)SpecialtyOf(b)};
-        int Wrecks(Base team)=>team.Vehicles.Count(v=>Time-v.LostAt<28);
+        int Wrecks(Base team)=>salvage.Count(v=>v.East==(team.HQ==BaseFor(true).HQ));
         string view=reviewHost=="Benchmark"?"bench":MapOpen?"map":MenuOpen||score?"menu":Dead?"down":Driving?"drive":"foot";
         // Keep five horizontal samples of the most populated pulse in this
         // slice. They represent individual paths, never a filled area over cover.

@@ -75,7 +75,7 @@ public sealed partial class Combat
                 var c=crates[i];
                 // Paid stock remains under the player's control. Reserve the last
                 // charge of their own drop while they approach it on foot.
-                if(!c.Airlift||c.East||Time<c.Ready||(c.Ground-b.Eye).Length>136||!NeedsKit(b,c.Health)||
+                if(!c.Airlift||c.East||Time<c.Ready||b.FallingBack&&!c.Health||(c.Ground-b.Eye).Length>136||!NeedsKit(b,c.Health)||
                    c.Source==0&&c.Uses==1&&Time<c.Ready+8)continue;
                 V top=c.Ground+new V(0,0,12);
                 if((top-b.Eye).Length>116||scene.Trace(b.Eye,top)<.999)continue;
@@ -92,7 +92,7 @@ public sealed partial class Combat
         b.RequestAfter=Time+1.5;
         for(int slot=4;slot<=8;slot*=2)
         {
-            if((b.Rewards&slot)==0)continue;
+            if((b.Rewards&slot)==0||b.FallingBack&&slot!=4)continue;
             bool med=slot==4,needed=NeedsKit(b,med);
             if(!needed)
                 foreach(var ally in Bots)

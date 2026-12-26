@@ -2,15 +2,17 @@ namespace CadDustLab;
 
 // Restrictions apply to the currently delegated HQ. Direct player actions can
 // draw on the reserve. A faction controlled entirely by the AI has no player veto.
-public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund }
+public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
     internal int Worker {get;init;}=default;
+    internal int Metal {get;init;}=default;
     internal string Title(UiLanguage lang,bool east)
     {
         string L(string a,string b)=>lang.Pick(a,b);
         return Kind switch
         {
+            Purchase.Reclaim=>WorkSpecs.Title(Kind,Item,0,lang,east),
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),
             Purchase.Study=>L("Наука · ","Tech · ")+Tech.Topic(Item,east,lang),
             Purchase.Vehicle=>Combat.ChassisName(Item,east,lang),
@@ -21,6 +23,8 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
             Purchase.Transit=>east?L("Мини-завод","Assembly plant"):Item==1?L("Капсула + пост","Guarded pod"):L("Капсула","Drop pod"),
             Purchase.Bunker=>L("Бункер ","Bunker ")+(char)('A'+Item),
             Purchase.Cover=>L("Укрытие ","Cover ")+(char)('A'+Item),
+            Purchase.Station=>L("Станция ","Station ")+(char)('A'+Item),
+            Purchase.Embrasure=>L("Амбразура ","Gunport ")+(char)('A'+Item),
             Purchase.Upgrade=>L("Усиление ","Upgrade ")+(char)('A'+Item),
             Purchase.Flag=>L("Башня ","Sentry ")+(char)('A'+Item),
             Purchase.Supply=>L("Снабжение","Crate"),
@@ -40,7 +44,7 @@ public sealed partial class Combat
         public readonly List<Payment> Entries=new(80);
         public bool Permits(Purchase kind)
         {
-            if(kind is Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade)kind=Purchase.Tower;
+            if(kind is Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade or Purchase.Station or Purchase.Embrasure)kind=Purchase.Tower;
             return (Blocked&(1<<(int)kind))==0;
         }
     }
@@ -55,23 +59,26 @@ public sealed partial class Combat
     }
     private bool WithinLimits(Base team,Purchase kind,int cash=0,int energy=0,int research=0)
     {
-        if(!Allied(team))return true;
+        int metal=WorkSpecs.Metal(kind);
+        if(!Allied(team))return team.HQ.Metal>=metal;
         var f=team.Funds;
         var held=MaterialsHeld();
-        return f.Permits(kind)&&(cash==0||TeamCredits-cash-held.Cash>=f.Cash)&&
+        return f.Permits(kind)&&(metal==0||team.HQ.Metal-held.Metal>=metal)&&(cash==0||TeamCredits-cash-held.Cash>=f.Cash)&&
             (energy==0||team.Power-energy-held.Energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
     }
-    private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0)
+    private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0,int reclaimed=0)
     {
         team.HQ.GridAccount.Record(kind,energy);
-        var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff){Worker=worker};
+        int metal=WorkSpecs.Metal(kind)-reclaimed;
+        var line=new Payment((int)Remaining,kind,item,cash,energy,research,staff){Worker=worker,Metal=metal};
         var rows=team.Funds.Entries;
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
         rows.Insert(0,line);
         bool east=team.HQ==BaseFor(true).HQ;
         string title=line.Title(Language,east);
-        team.Expense=title+"  "+(kind==Purchase.Refund?"+":"−")+
-            (research>0?research+Language.Pick(" ОИ"," RP"):Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
+        team.Expense=title+"  "+(kind is Purchase.Refund or Purchase.Reclaim?"+":"−")+
+            (research>0?research+Language.Pick(" ОИ"," RP"):metal!=0?Math.Abs(metal)+Language.Pick(" М"," M"):
+            Math.Abs(cash)+Language.Pick(" ВЛ"," INF"));
         if(reviewHost!=null)
         {
             string note=UiLanguage.Russian.Faction(east)+" · "+(worker>0?"Инженер #"+worker:staff?"Штаб":"Игрок")+" · "+line.Title(UiLanguage.Russian,east);
@@ -80,14 +87,21 @@ public sealed partial class Combat
             if(cash!=0)note+=" "+(-cash)+" ВЛ";
             if(energy!=0)note+=" "+(-energy).ToString("0.#")+" Э";
             if(research!=0)note+=" "+(-research)+" ОИ";
+            if(metal!=0)note+=" "+(-metal)+" М";
             JournalEvent(note);
         }
     }
     private bool Pay(Base team,Purchase kind,int cash,int energy=0,int research=0,int item=0,bool? automatic=null,int worker=0)
     {
         bool staff=automatic??(planning||!Allied(team));
+        int metal=WorkSpecs.Metal(kind);
+        if(team.HQ.Metal<metal)
+        {
+            if(!staff)Show($"Нужно {metal} М   /   M → N → 9",$"Need {metal} M   /   M → N → 9");
+            return false;
+        }
         if(cash<0||energy<0||research<0||(Allied(team)?TeamCredits:enemyCredits)<cash||team.Power<energy||team.Science<research)return false;
-        if(Allied(team)&&kind is (Purchase.Grid or Purchase.Tower or Purchase.Cover or Purchase.Flag or Purchase.Bunker or Purchase.Upgrade)&&SiteReserved(kind,item))
+        if(Allied(team)&&kind is (Purchase.Grid or Purchase.Tower or Purchase.Cover or Purchase.Flag or Purchase.Bunker or Purchase.Upgrade or Purchase.Station or Purchase.Embrasure)&&SiteReserved(kind,item))
         {
             if(!staff)Show("Заказ уже у инженера","Engineer already assigned");
             return false;
@@ -96,13 +110,13 @@ public sealed partial class Combat
         if(!staff&&Allied(team))
         {
             var held=MaterialsHeld();
-            if(TeamCredits-cash<held.Cash||team.Power-energy<held.Energy)
+            if(TeamCredits-cash<held.Cash||team.Power-energy<held.Energy||team.HQ.Metal-metal<held.Metal)
             {
                 Show("Ресурсы отложены инженеру. N → X для отмены","Reserved for construction. N then X to cancel");return false;
             }
         }
         if(Allied(team))TeamCredits-=cash;else enemyCredits-=cash;
-        team.Power-=energy;team.Science-=research;
+        team.Power-=energy;team.Science-=research;team.HQ.Metal-=metal;
         EnterPayment(team,kind,cash,energy,research,staff,item,worker);
         return true;
     }

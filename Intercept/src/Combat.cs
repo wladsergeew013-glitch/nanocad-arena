@@ -101,6 +101,11 @@ public sealed partial class Combat
     {
         public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter;
         public int Lane,Role;
+        internal Refuge RefugeKind;
+        internal bool FallingBack=>RefugeKind!=Refuge.None;
+        internal int MedicalSite=-1;
+        internal double RetryFieldAt,CareDeadline;
+        internal bool Resting;
         internal double JoinedUntil;
         internal int SquadSlot=-1;
         internal bool ScoutFrame;
@@ -624,6 +629,7 @@ public sealed partial class Combat
         if(fired?.Shape is not ("acid" or "flare"))AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player&&fired?.Shape!="flare")Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
+        LeaveRecovery(bot);
         for(int i=0;i<postsInPlay.Count;i++)if(postsInPlay[i].Driver==bot.Id)
             postsInPlay[i]=postsInPlay[i] with{Driver=-1};
         StopWork(bot,"потеря инженера");
@@ -732,26 +738,29 @@ public sealed partial class Combat
                 }
                 continue;
             }
+            bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
             if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
-            if(!Demolition)
+            if(Progression&&think&&!bot.IsCt&&(crates.Count!=0||(bot.Rewards&12)!=0))FieldSupport(bot);
+            if(!Demolition&&!retreat)
             {
                 if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
-                    if(think&&!bot.IsCt&&(crates.Count!=0||(bot.Rewards&12)!=0))FieldSupport(bot);
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
                     if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
                 }
-                if(BuildAsEngineer(bot,dt))continue;
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
                 bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:rally!=null&&holdRally);
                 bool ordered=!bot.Enemy&&bot.Tasks.Count>0;
                 if(!Scout(bot)&&ordered&&bot.Tasks[0].Node>=0&&AttackFacility(bot,Sector.GridStart+bot.Tasks[0].Node))continue;
                 if(!Scout(bot)&&!defend&&Across(bot.Goal,Strongholds.Approach(!bot.IsCt))<180&&AttackBase(bot))continue;
-                if(Siege(bot)&&!Scout(bot)){if(ContestTower(bot)||AttackBase(bot)||AttackFacility(bot))continue;}
-                else if(!Scout(bot)&&(!defend||(bot.Goal-bot.Eye).Length<180)&&(ContestTower(bot)||AttackFacility(bot)||AttackPost(bot)||AttackFactory(bot)||AttackBase(bot)))continue;
+                if(bot.Project==null)
+                {
+                    if(Siege(bot)&&!Scout(bot)){if(ContestTower(bot)||AttackBase(bot)||AttackFacility(bot))continue;}
+                    else if(!Scout(bot)&&(!defend||(bot.Goal-bot.Eye).Length<180)&&(ContestTower(bot)||AttackFacility(bot)||AttackPost(bot)||AttackFactory(bot)||AttackBase(bot)))continue;
+                }
                 if(!Scout(bot)&&bot.ReserveAmmo==0&&bot.Magazine==0)
                 {
                     bot.WeaponId=KitFor(bot,BaseFor(bot.IsCt).Mask);Restock(bot);bot.NextShot=Time+2;
@@ -817,6 +826,17 @@ public sealed partial class Combat
                 if(target is {} remembered&&!Sees(remembered,occupied)){target=null;other=null;targetId=0;}
                 if(target is not null)nearest=(target.Value-bot.Eye).Length;
             }
+            // Resolve perception before committing to the tool. A worker
+            // returns fire using the same senses and reaction time as infantry.
+            if(!retreat&&Progression&&bot.Role==3)
+            {
+                if(target!=null)
+                {
+                    bot.WorkTime=0;
+                    if(bot.Project is {Directed:false}&&postsInPlay.Count!=0&&BotCall(bot,player))continue;
+                }
+                else if(BuildAsEngineer(bot,dt))continue;
+            }
             V motion=new();double speed=!Demolition&&bot.IsCt?230:221;
             if(Demolition)
             {
@@ -846,8 +866,11 @@ public sealed partial class Combat
                 }
                 if(Scout(bot))
                 {
-                    CloseFighter(bot,player,target.Value,other);
-                    motion=ScoutApproach(bot,target.Value,other?.Heading??player.Yaw,nearest);
+                    if(!retreat)
+                    {
+                        CloseFighter(bot,player,target.Value,other);
+                        motion=ScoutApproach(bot,target.Value,other?.Heading??player.Yaw,nearest);
+                    }
                 }
                 else if(bot.WeaponId=="aurora")
                 {
@@ -910,7 +933,7 @@ public sealed partial class Combat
                 }
                 if(!Scout(bot)&&!Demolition&&Posted(bot))continue;
                 bool reposition=Demolition?EvadeAtPost(bot):bot.Role==1||nearest<245||Time-bot.ReactAt<1.35;
-                if(!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
+                if(!retreat&&!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
                 {
                     // Imperfect intermittent strafing, not a stationary turret.
                     double side=Math.Sin(Time*.9+bot.Id)>0?1:-1;
@@ -919,14 +942,14 @@ public sealed partial class Combat
                     if(!Demolition&&bot.Health<32)motion-=new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0);
                     speed=Time<bot.ReactAt?55:110;
                 }
-                else if(Time>=bot.RepathAt)Plan(bot);
+                else if(!bot.Resting&&Time>=bot.RepathAt)Plan(bot);
             }
             else
             {
                 bot.TargetId=0;
-                if(Scout(bot)&&StrikeSite(bot,dt))continue;
+                if(!retreat&&Scout(bot)&&StrikeSite(bot,dt))continue;
                 bot.SlashTarget=0;
-                if(postsInPlay.Count!=0&&!Scout(bot)&&AttackStation(bot))continue;
+                if(!retreat&&postsInPlay.Count!=0&&!Scout(bot)&&AttackStation(bot))continue;
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.
@@ -1005,7 +1028,7 @@ public sealed partial class Combat
         if(bot.StuckTime>.7)
         {
             if(bot.Waypoint<bot.Path.Count)bot.Avoid.Add(scene.Navigation.Nearest(bot.Path[bot.Waypoint]).Id);
-            if(!Demolition&&bot.Avoid.Count>=2&&bot.Role!=1)
+            if(!Demolition&&!bot.FallingBack&&bot.Avoid.Count>=2&&bot.Role!=1)
             {
                 bot.Lane=(bot.Lane+1)%4;bot.DecideAt=0;
                 if(bot.Stage==3)bot.Goal=Strongholds.Approach(!bot.IsCt);
@@ -1041,6 +1064,7 @@ public sealed partial class Combat
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
         EdgeKit=edgeKit,EdgeMotion=Infiltrator?SweepPose(Time-lastShot,edgeKit):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
+        Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),

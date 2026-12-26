@@ -33,7 +33,9 @@ internal static partial class CommandScreen
         T(-738,331,(g.Snow?L("КВАРТАЛ    /    ","QUARTER    /    "):L("ПОРТ 17    /    ","PORT 17    /    "))+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
         T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
-        T(163,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(163,331,h.Power.ToString(),29,cold);
+        T(119,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(119,331,h.Power.ToString(),29,cold);
+        T(245,377,L("МЕТАЛЛ","METAL"),17,soft);T(245,331,h.Metal.ToString(),29,0xF5C38C);
+        T(329,336,"+"+Combat.MetalIncome(g.Yards,h.East?-1:1)+L(" / 5 С"," / 5 S"),15,0xF5C38C);
         T(433,377,L("ИССЛЕДОВАНИЯ","RESEARCH"),17,soft);T(433,331,h.Science+L(" ОИ"," RP"),29,blue);T(596,336,"+"+Combat.ScienceRate(h.Mask,Combat.Held(g.Sectors,h.East?-1:1)).ToString("0.##")+L(" / С"," / S"),16,blue);
         if(field.Tree)
         {
@@ -123,6 +125,25 @@ internal static partial class CommandScreen
                     Box(station.X-10,station.Y-3,20,6,0x76FFBD);Box(station.X-3,station.Y-10,6,20,0x76FFBD);
                 }
             }
+            for(int i=0;i<g.Yards.Length;i++)
+            {
+                var yard=g.Yards[i];V p=Project(yard.Point);
+                int tone=yard.Owner==0?0xFFCA87:Banner.Owner(yard.Owner);
+                Box(p.X-15,p.Y-12,30,24,bg);
+                Box(p.X-15,p.Y-12,30,3,tone);
+                T(p.X-10,p.Y-5,"M"+(i+1),15,tone);
+                if(yard.Disputed)MapIcons.Signal(shapes,p,14,0xFF8259,g.Time);
+                if(Math.Abs(yard.Lift) is >.001 and <.999)
+                    Box(p.X-15,p.Y+10,30*Math.Abs(yard.Lift),3,Banner.Owner(Math.Sign(yard.Lift)));
+            }
+            foreach(var hull in g.Wrecks)
+            {
+                if(hull.Value==0||!g.Seen(hull.Point))continue;
+                var p=Project(hull.Point);int tone=hull.Age<Combat.CoolHull?hot:0xFFCEA0;
+                Box(p.X-8,p.Y-6,16,12,bg);
+                for(int k=-1;k<=1;k++)Box(p.X+4*k-1.6,p.Y-4,3.2,8,tone);
+                if(field.Build==9||view.Level>=2)T(p.X-14,p.Y+10,"+"+hull.Value,14,tone);
+            }
             foreach(var s in g.Sectors)
             {
                 V p=Project(s.Center);
@@ -132,10 +153,21 @@ internal static partial class CommandScreen
                 if(g.Seen(s.Center)&&(g.Shelters&(1<<s.Id))!=0)
                 {
                     var pad=Project(Combat.Pad(s.Id));
-                    Box(pad.X-9,pad.Y-5,18,10,ink);
+                    Box(pad.X-9,pad.Y-5,18,10,Array.Find(g.Walls,w=>w.Slot==s.Id).Side==s.Owner?ink:0xFCA777);
                     if((g.Improved&(1<<s.Id))!=0)Box(pad.X-3,pad.Y-3,6,6,gold);
                 }
-                if(g.Seen(s.Center)&&(g.Shelters&(1<<(s.Id+Sector.Count)))!=0)Mark(Combat.Facility(s.Id,1),ink,4);
+                int wallBit=1<<(s.Id+Sector.Count);
+                if(g.Seen(s.Center)&&(g.Shelters&wallBit)!=0)
+                    Mark(Combat.Facility(s.Id,1),Array.Find(g.Walls,w=>w.Slot==s.Id+Sector.Count).Side!=s.Owner?0xFCA777:(g.Improved&wallBit)!=0?gold:ink,6);
+                int slot=Sector.StationStart+s.Id;
+                if(g.Seen(s.Center)&&(g.Shelters&(1<<slot))!=0)
+                {
+                    var q=Project(Combat.Facility(s.Id,2));
+                    int side=Array.Find(g.Walls,w=>w.Slot==slot).Side;
+                    int color=s.Contested||s.Owner!=side?0x819199:side==(h.East?-1:1)?0x76FFBD:0xFF795C;
+                    Box(q.X-8,q.Y-8,16,16,bg);
+                    Box(q.X-6,q.Y-2,12,4,color);Box(q.X-2,q.Y-6,4,12,color);
+                }
                 if(s.Hull>0&&g.Seen(s.Center))Box(p.X-12,p.Y+19,24,4,gold);
             }
             foreach(var station in g.Grid)

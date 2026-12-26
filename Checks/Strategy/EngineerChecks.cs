@@ -44,7 +44,7 @@ public sealed partial class Combat
         if(local)
         {
             team.Funds.Cash=Cash();
-            Check(g.PlanWork(worker)==null,"reserved funds");
+            Check(g.PlanWork(worker)?.Kind==Purchase.Bunker,"metal-only bunker leaves reserved influence intact");
             team.Funds.Cash=0;
             team.Funds.Blocked=1<<(int)Purchase.Tower;
             Check(g.PlanWork(worker)==null,"HQ veto");
@@ -70,11 +70,12 @@ public sealed partial class Combat
                 g.sectors[id]=g.sectors[id] with{Contested=false};
             }
         }
+        int metal=team.HQ.Metal;
         WorkOn(Purchase.Bunker);
-        Check(g.endurance[id]==520&&before-Cash()==700&&energy-team.Power==10,"bunker payment");
+        Check(g.endurance[id]==520&&before==Cash()&&energy==team.Power&&metal-team.HQ.Metal==52,"bunker payment");
         WorkOn(Purchase.Upgrade,true);
         WorkOn(Purchase.Upgrade);
-        Check(g.endurance[id]==690&&before-Cash()==1250&&energy-team.Power==20,"upgrade payment");
+        Check(g.endurance[id]==690&&before-Cash()==550&&energy-team.Power==10&&metal-team.HQ.Metal==92,"upgrade payment");
         Check(other.Power==untouched&&other.Funds.Entries.Count==0&&team.Funds.Entries.Count==2&&
             team.Funds.Entries.All(p=>p.Worker==worker.Id&&p.Staff),"wrong team or missing worker");
         Check(scene.Shelters.Where(w=>w.Slot==id).All(w=>w.Side==side),"mixed owners");
@@ -126,6 +127,8 @@ public sealed partial class Combat
         {
             Probe(Purchase.Flag,s.Id);
             Probe(Purchase.Cover,s.Id);
+            Probe(Purchase.Station,s.Id);
+            Probe(Purchase.Embrasure,s.Id);
             Probe(Purchase.Bunker,s.Id);
             Probe(Purchase.Upgrade,s.Id);
         }

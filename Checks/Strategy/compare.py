@@ -31,16 +31,17 @@ def verify_returns(front, returns, experiment=False):
 
 def verify_support(front, support):
     require(len(support) == len(front), "support phase count")
-    require(support[0] == front[0][:6] +
-            "treated_ticks ward_hp flag_hp crate_hp relay_hp revives service_hull relay_hull".split(), "support header")
+    base = front[0][:6] + "treated_ticks ward_hp flag_hp crate_hp relay_hp revives service_hull relay_hull".split()
+    require(support[0] in (base, base + ["station_hp", "depot_hp"]), "support header")
     for line, (a, b) in enumerate(zip(front[1:], support[1:]), 2):
-        require(len(b) == 14 and b[:6] == a[:6], f"support phase {line}")
+        require(len(b) == len(support[0]) and b[:6] == a[:6], f"support phase {line}")
         treated = int(b[6])
         ward, flag, crate, relay = map(float, b[7:11])
-        revives, service, repair = map(int, b[11:])
-        hp = ward + flag + crate + relay
+        revives, service, repair = map(int, b[11:14])
+        extra = list(map(float, b[14:]))
+        hp = ward + flag + crate + relay + sum(extra)
         require(all(math.isfinite(x) and x >= 0 for x in
-                    (treated, ward, flag, crate, relay, revives, service, repair)), f"support values {line}")
+                    (treated, ward, flag, crate, relay, revives, service, repair, *extra)), f"support values {line}")
         require((treated > 0) == (hp > 0) and hp <= 64 * treated, f"healing totals {line}")
         require(b[0] == "Winter" or not ward, f"hospital in port {line}")
         require(not (relay or repair) if b[4] == "W" else not crate, f"foreign supply {line}")
@@ -48,7 +49,8 @@ def verify_support(front, support):
 
 def verify_construction(games, events, seed):
     require(events[0] == "map start faction seed side seconds kind slot".split(), "construction header")
-    bounds = {"Flag": 7, "Cover": 7, "Bunker": 7, "Upgrade": 7, "Grid": 6, "Tower": 1}
+    bounds = {"Flag": 7, "Cover": 7, "Bunker": 7, "Upgrade": 7, "Grid": 6, "Tower": 1,
+              "Station": 7, "Embrasure": 7}
     duration = {tuple(g[:3]): float(g[3]) for g in games}
     previous = {}
     for line, event in enumerate(events[1:], 2):

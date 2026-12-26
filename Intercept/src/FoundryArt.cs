@@ -84,12 +84,12 @@ internal static partial class WorldArt
         }
         if(close)post.Part(c+dir*15,c+dir*17,normal,8,4,0xFCF4D6);
     }
-    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at)
+    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,ScrapHull? salvage=null)
     {
-        var m=new Mesh(eye,-5375);
+        var m=new Mesh(eye,salvage is {} h?-19700-h.Key:-5375);
         var t=b.Age;
-        double fall=scene.Trace(at,at-Z*345);
-        var floor=at-Z*(345*fall)+Z*2;
+        double fall=salvage is {} lost?lost.Value>0?Math.Clamp((at.Z-lost.Point.Z+64.03)/345,0,.999):1:scene.Trace(at,at-Z*345);
+        var floor=salvage is {} wreck?wreck.Point-Z*62.03:at-Z*(345*fall)+Z*2;
         var x=new V(Math.Cos(b.LostCourse),Math.Sin(b.LostCourse),0);
         var y=Z.Cross(x);
         bool close=(eye-at).Length<900;

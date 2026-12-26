@@ -119,12 +119,12 @@ public sealed partial class Combat
     {
         var faction=!Allied(b);
         return Bots.Where(x=>x.Enemy==faction&&x.Alive&&x.Id!=builder&&x!=seat&&!EnRoute(x)&&x.Project==null&&
-            (!automatic||x.Priority==null&&!CrewSpecialist(x)&&x.Helping<0&&x.Id!=rescuer&&!Posted(x))).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
+            (!automatic||!NeedsRecovery(x)&&x.Priority==null&&!CrewSpecialist(x)&&x.Helping<0&&x.Id!=rescuer&&!Posted(x))).OrderBy(x=>(x.Eye-b.Position).Length).FirstOrDefault();
     }
     private bool SendDriver(Base b,Bot bot,bool automatic=false)
     {
         if(b==awaitingSeat||Equipped(b))return false;
-        ReleaseCare(bot);bot.Goal=b.Position;bot.Avoid.Clear();Plan(bot);
+        LeaveRecovery(bot);ReleaseCare(bot);bot.Goal=b.Position;bot.Avoid.Clear();Plan(bot);
         if(bot.Path.Count==0&&(bot.Eye-b.Position).Length>Clearance(b.Unit)+37){bot.DecideAt=0;return false;}
         b.Pickup=bot;b.AutomaticCrew=automatic;b.CrewCheck=Time+1;
         b.PickupLimit=Math.Max(freezeEnds,Time)+42;
@@ -184,7 +184,7 @@ public sealed partial class Combat
             return;
         }
         var bot=vehicle.Pickup;
-        if(!bot.Alive||bot==seat||bot.Id==builder||Time>=vehicle.PickupLimit||bot.Enemy!=(!Allied(vehicle)))
+        if(!bot.Alive||bot==seat||bot.Id==builder||vehicle.AutomaticCrew&&NeedsRecovery(bot)||Time>=vehicle.PickupLimit||bot.Enemy!=(!Allied(vehicle)))
         {CancelPickup(vehicle);return;}
         // Approach the actual side or nose before boarding. A centre-only
         // radius let a bot jump into a narrow vehicle from across the lane.

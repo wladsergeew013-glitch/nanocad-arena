@@ -221,7 +221,7 @@ public sealed partial class Combat
             int visited=0;
             foreach(var wall in scene.Shelters)
             {
-                if((visited&(1<<wall.Slot))!=0||wall.Slot<Sector.GridStart&&wall.Side==Side)continue;
+                if((visited&(1<<wall.Slot))!=0||!Sector.IsGrid(wall.Slot)&&wall.Side==Side)continue;
                 var center=(wall.Low+wall.High)*.5;
                 if((p-center).Length>155||FireTrace(p,center)+.001<wall.Fraction(p,center,out _))continue;
                 visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250);

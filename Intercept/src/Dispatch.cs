@@ -185,6 +185,7 @@ public sealed partial class Combat
         b.StableSince=-1;b.Watch=-1;b.Claim=-1;
         b.Priority=b.Tasks.Count>0?b.Tasks[0].Point:null;
         b.Defend=b.Tasks.Count>0&&b.Tasks[0].Hold;
+        if(b.Priority.HasValue)LeaveRecovery(b);
         if(EnRoute(b)||b==seat)return;
         if(b.Id==builder&&autoPlant&&b.Priority.HasValue)
         {
@@ -192,7 +193,7 @@ public sealed partial class Combat
         }
         if(b.Pilot){DriveOrder(b,b.Priority??rally);return;}
         b.DecideAt=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=0;b.Waypoint=0;
-        if(b.Alive)Decide(b);
+        if(b.Alive&&!b.FallingBack)Decide(b);
     }
     private void GiveOrder(int key)
     {
