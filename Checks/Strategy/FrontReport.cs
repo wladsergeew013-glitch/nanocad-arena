@@ -5,6 +5,9 @@ public sealed partial class Combat
 {
     private readonly int[] probeCost=new int[2];
     partial void ObserveEnlistment(bool east,int cash)=>probeCost[east?1:0]+=cash;
+    // The match can end in the same second as a scheduled sample. Retain
+    // the final 25 ms tick so each pair of rows has a distinct timestamp.
+    private static double FrontSeconds(int step)=>step/40d;
     // One idle player, default strategy, every simulation tick. Positions are
     // sampled from living infantry only. Pilots, bots awaiting a replacement
     // and dead roster entries do not count as troops holding a street.
@@ -32,7 +35,8 @@ public sealed partial class Combat
             {
                 foreach(bool east in new[]{false,true})
                 {
-                    int sec=i/40,side=east?1:0;
+                    double sec=FrontSeconds(i);
+                    int side=east?1:0;
                     var team=g.BaseFor(east);
                     var all=g.Bots.Where(b=>b.IsCt==east).ToArray();
                     var foot=all.Where(b=>b.Alive).ToArray();

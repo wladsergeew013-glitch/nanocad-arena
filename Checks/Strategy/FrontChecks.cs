@@ -11,6 +11,7 @@ public sealed partial class Combat
             count++;
         }
         Require(TacticalView.Width*TacticalView.Height==2d*8640*5376,"twice the playable area");
+        Require(FrontSeconds(36960)==924&&FrontSeconds(36967)==924.175,"distinct regular and final ticks");
         Require(Tech.RosterSize(9,false)=="5 → 64"&&Tech.RosterSize(9,true)=="5 × 5","roster options");
         Require(BattleSize.Extra(9,true)==2&&Tech.Places(-1,true)==2&&BattleSize.Extra(1)==0,"network and practice caps");
         Require(Scene.Mist(0x33C482,1100,false)==0x33C482&&Scene.Mist(0x33C482,3200,false)!=0x33C482,"clear near field and mist");
