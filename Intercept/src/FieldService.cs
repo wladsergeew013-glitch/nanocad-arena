@@ -121,9 +121,14 @@ internal static class InspectHud
         {
             if(w.Slot>=g.FacilityHealth.Length)continue;
             int k=w.Slot;
-            int limit=k<Sector.Count?520+(((g.Improved>>k)&1)*170):k<Sector.GridStart?215:160+80*g.Grid[k-Sector.GridStart].Tier;
+            bool active=k<Sector.Count&&(g.Improved&(1<<k))!=0;
+            int limit=k<Sector.Count?(active?690:520):k<Sector.GridStart?215:160+80*g.Grid[k-Sector.GridStart].Tier;
+            string aid=active&&(w.Side<0)==g.Economy.Home.East?
+                w.Side<0?L("Восстанавливает бойцов и технику","Restores troops and vehicles"):
+                    L("Прикрывает от пехоты","Covers against infantry"):"";
             Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],limit,w.Side<0,
-                k<Sector.Count?"БУНКЕР":k<Sector.GridStart?"УКРЫТИЕ":"ГЕНЕРАТОР",k<Sector.Count?"BUNKER":k<Sector.GridStart?"COVER":"GENERATOR");
+                active?(w.Side<0?"РЕМОНТНЫЙ УЗЕЛ":"БУНКЕР С АВТОБАШНЕЙ"):k<Sector.Count?"БУНКЕР":k<Sector.GridStart?"УКРЫТИЕ":"ГЕНЕРАТОР",
+                active?(w.Side<0?"REPAIR RELAY":"SENTRY BUNKER"):k<Sector.Count?"BUNKER":k<Sector.GridStart?"COVER":"GENERATOR",aid);
         }
         if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
         foreach(var pod in g.Posts)if(pod.Hull>0)Pick(Box(pod.Position-new V(0,0,64),26,84),pod.Hull,265,false,"КАПСУЛА","POD");

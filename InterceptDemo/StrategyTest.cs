@@ -61,9 +61,42 @@ public sealed partial class Combat
     }
     // Observational counters only. Don't sample the random stream, change
     // decisions or include individual player data in synthetic duel reports.
+    // Only the synthetic match runner attaches observers. Stage events until
+    // Step so the tick crossing 180 or 690 is counted in the new phase.
+    private FrontSurvey[]? fieldSurveys;
+    partial void ObserveWave(bool east,WaveExit source)=>fieldSurveys?[east?1:0].Wave(source);
+    private TextWriter? constructionLog;
+    private string? matchKey;
+    partial void ObserveBuild(bool east,Purchase kind,int slot)
+    {
+        constructionLog?.WriteLine(FormattableString.Invariant($"{matchKey}\t{(east?"E":"W")}\t{Remaining:F2}\t{kind}\t{slot}"));
+    }
+    partial void ObserveAid(bool east,AidSource source,int id,double amount)
+    {
+        if(amount>0)fieldSurveys?[east?1:0].Received(source,id,amount);
+    }
+
     private sealed class FrontSurvey
     {
         private readonly bool east;
+        private readonly int[] waves=new int[(int)WaveExit.Fallback+1];
+        private readonly int[] waveTick=new int[(int)WaveExit.Fallback+1];
+        private readonly double[] care=new double[(int)AidSource.RelayRepair+1];
+        private readonly double[] careTick=new double[(int)AidSource.RelayRepair+1];
+        private bool hasEvents;
+        private uint patients;
+        private int treatedTicks;
+        public void Wave(WaveExit via){waveTick[(int)via]++;hasEvents=true;}
+        public void Received(AidSource source,int id,double amount)
+        {
+            careTick[(int)source]+=amount;
+            hasEvents=true;
+            if(source is AidSource.Ward or AidSource.Flag or AidSource.Crate or AidSource.Relay)
+            {
+                if(id is <1 or >31)throw new InvalidOperationException("Unexpected patient slot");
+                patients|=1u<<id; // Same roster limit as the duel runner's death counter.
+            }
+        }
         private int steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
             attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts;
         private int ownedFlanks,safeFlanks,safeTicks,footTicks,lowHpTicks,plantTicks;
@@ -71,6 +104,13 @@ public sealed partial class Combat
         public FrontSurvey(bool east)=>this.east=east;
         public void Step(Combat sim)
         {
+            if(hasEvents)
+            {
+                for(int i=0;i<waves.Length;i++){waves[i]+=waveTick[i];waveTick[i]=0;}
+                for(int i=0;i<care.Length;i++){care[i]+=careTick[i];careTick[i]=0;}
+                treatedTicks+=System.Numerics.BitOperations.PopCount(patients);
+                patients=0;hasEvents=false;
+            }
             steps++;
             int side=east?-1:1;
             int owned=0,safe=0,footNow=0,lowNow=0;
@@ -112,7 +152,7 @@ public sealed partial class Combat
             kills+=nowKills-previousKills;losses+=nowDeaths-previousDeaths;prism+=nowPrism-previousPrism;
             previousKills=nowKills;previousDeaths=nowDeaths;previousPrism=nowPrism;
         }
-        public void Write(StreamWriter output,StreamWriter flanks,string prefix,int phase)
+        public void Write(StreamWriter output,StreamWriter flanks,string prefix,int phase,TextWriter? returns=null,TextWriter? support=null)
         {
             if(steps==0)return;
             output.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+string.Join("\t",new[]{
@@ -120,13 +160,18 @@ public sealed partial class Combat
                 attacking,enemyZone,held,roster,foot,dead,kills,losses,prism,scouts}));
             flanks.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+string.Join("\t",new[]{
                 steps,ownedFlanks,safeFlanks,safeTicks,footTicks,lowHpTicks,plantTicks}));
+            returns?.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+waves.Sum()+"\t"+string.Join("\t",waves));
+            support?.WriteLine(prefix+"\t"+(east?"E":"W")+"\t"+phase+"\t"+treatedTicks+"\t"+
+                string.Join("\t",care.Select(v=>v.ToString("R",System.Globalization.CultureInfo.InvariantCulture))));
+            Array.Clear(waves,0,waves.Length);
+            Array.Clear(care,0,care.Length);treatedTicks=0;
             steps=open=contested=exposed=guardDown=guardCrew=guardNear=reinforcing=inZone=
                 attacking=enemyZone=held=roster=foot=dead=kills=losses=prism=scouts=0;
             ownedFlanks=safeFlanks=safeTicks=footTicks=lowHpTicks=plantTicks=0;
         }
     }
 
-    internal static void StrategyTest(string folder,bool equal,bool control,int seed=16044)
+    internal static void StrategyTest(string folder,bool equal,bool control,int seed=16044,Action<Combat>? configure=null)
     {
         Directory.CreateDirectory(folder);
         using var report=new StreamWriter(Path.Combine(folder,"strategy.tsv"),false);
@@ -136,6 +181,12 @@ public sealed partial class Combat
         using var front=new StreamWriter(Path.Combine(folder,"front.tsv"),false){AutoFlush=true};
         front.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\topen\tunsafe\tno_response\tguard_down\tguard_crew\tguard_near\tresponding\tinside\tattacking\tat_enemy\theld\troster\tfoot\tdead\tkills\tlosses\tprism_kills\tscouts");
         using var flanks=new StreamWriter(Path.Combine(folder,"flanks.tsv"),false){AutoFlush=true};
+        using var returns=new StreamWriter(Path.Combine(folder,"returns.tsv"),false){AutoFlush=true};
+        returns.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\ttotal\trear\tplant\tB\tC\tF\tG\tcrew\tfallback");
+        using var support=new StreamWriter(Path.Combine(folder,"support.tsv"),false){AutoFlush=true};
+        using var builds=new StreamWriter(Path.Combine(folder,"construction.tsv"),false);
+        builds.WriteLine("map\tstart\tfaction\tseed\tside\tseconds\tkind\tslot");
+        support.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\ttreated_ticks\tward_hp\tflag_hp\tcrate_hp\trelay_hp\trevives\tservice_hull\trelay_hull");
         flanks.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\towned_flanks\tsafe_flanks\tsafe_ticks\tfoot_ticks\tlow_hp_ticks\tplant_ticks");
         using var traffic=new StreamWriter(Path.Combine(folder,"fleets.tsv"),false){AutoFlush=true};
         traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s\tautopilot_s");
@@ -147,6 +198,7 @@ public sealed partial class Combat
             foreach(var side in new[]{Team.T,Team.CT})
             {
                 var sim=new Combat(scene,true,new CombatPreferences(equal?count+1:count,1,4,10,side,UiLanguage.English,false),seed);
+                configure?.Invoke(sim);
                 sim.controlRoute=control;
                 var player=new Player(scene);
                 if(equal)
@@ -173,11 +225,13 @@ public sealed partial class Combat
                         power.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}\t"+army.Row(sim,period));
                 }
                 int phase=0;
-                var sentries=new[]{new FrontSurvey(false),new FrontSurvey(true)};
+                sim.constructionLog=builds;
+                sim.matchKey=$"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}";
+                var sentries=sim.fieldSurveys=new[]{new FrontSurvey(false),new FrontSurvey(true)};
                 void FlushFront()
                 {
                     foreach(var army in sentries)
-                        army.Write(front,flanks,$"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}",phase);
+                        army.Write(front,flanks,sim.matchKey,phase,returns,support);
                 }
                 bool sampled=false;
                 for(int i=0;i<22500&&!sim.MatchComplete;i++)
@@ -213,6 +267,7 @@ public sealed partial class Combat
                     }
                 }
                 FlushFront();
+                builds.Flush();
                 Summary("end");
                 if(equal&&!sim.Dead)throw new InvalidOperationException("Observer entered the match");
                 foreach(bool east in new[]{false,true})

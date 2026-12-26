@@ -85,9 +85,7 @@ public sealed partial class Combat
         {
             double angle=baseAngle+((i+1)/2)*(i%2==1?-1:1)*Math.PI/6;
             V spot=center+new V(Math.Cos(angle),Math.Sin(angle),0)*radius;
-            if(spot.X< -1680||spot.X>3408||spot.Y< -912||spot.Y>2256)continue;
-            V floor=scene.GroundNear(spot);
-            if(Across(floor,spot)>21||!scene.CanOccupy(floor)||Math.Abs(floor.Z-center.Z)>46)continue;
+            if(!scene.TryGroundAt(spot,out var floor)||!scene.CanOccupy(floor)||Math.Abs(floor.Z-center.Z)>46)continue;
             if(kind==Purchase.Cover&&Math.Abs(floor.X-center.X)<42)continue;
             if(kind!=Purchase.Upgrade&&scene.Trace(floor,center+(floor-center).Unit*52)<.99)continue;
             return new(kind,slot,floor,ordered,targetLevel);
@@ -112,11 +110,22 @@ public sealed partial class Combat
         return work.Kind switch
         {
             Purchase.Flag=>sectors[n].Hull==0&&sectors[n].Rebuild<=Time,
-            Purchase.Bunker=>endurance[n]==0&&damagedUntil[n]<=Time,
-            Purchase.Upgrade=>endurance[n]>0&&(improved&(1<<n))==0&&scene.Shelters.Any(w=>w.Slot==n&&w.Side==side),
+            Purchase.Bunker=>endurance[n]==0&&damagedUntil[n]<=Time&&(work.Directed||AutoPost(bot,n)),
+            Purchase.Upgrade=>endurance[n]>0&&(improved&(1<<n))==0&&scene.Shelters.Any(w=>w.Slot==n&&w.Side==side)&&
+                (work.Directed||Sector.IncomePoint(n)&&sectors[n].Hull>0),
             Purchase.Cover=>endurance[n+Sector.Count]==0&&damagedUntil[n+Sector.Count]<=Time,
             _=>false
         };
+    }
+    // Keep the worker free for the push through the enemy gate during the
+    // short relay window. Existing work and the commander's orders survive.
+    private bool JoiningAssault(Bot bot)=>Siege(bot)&&Strongholds.Objective(sectors,bot.IsCt)!=Sector.Control;
+    private bool AutoPost(Bot bot,int slot)
+    {
+        if(!Sector.IncomePoint(slot)||sectors[slot].Hull<=0)return false;
+        foreach(var other in Bots)
+            if(other!=bot&&other.IsCt==bot.IsCt&&other.Alive&&other.Project is {Kind:Purchase.Bunker} work&&work.Slot==slot)return false;
+        return true;
     }
     // HQ seeds the first generator so both teams can start production.
     // Additional neutral sites are assigned to a real worker when one exists.
@@ -129,7 +138,7 @@ public sealed partial class Combat
         {
             if(b.IsCt!=east||b.Role!=3)continue;
             staffed=true;
-            if(!b.Alive||b.Project!=null||b==seat||b.Id==builder||EnRoute(b)||local&&b.Priority.HasValue)continue;
+            if(!b.Alive||b.Project!=null||b==seat||b.Id==builder||EnRoute(b)||local&&b.Priority.HasValue||JoiningAssault(b))continue;
             worker=b;break;
         }
         if(!staffed){Invest(4,local);return;}
@@ -147,7 +156,7 @@ public sealed partial class Combat
     }
     private Work? PlanWork(Bot bot)
     {
-        if(!bot.Enemy&&!home.HQ.Engineers)return null;
+        if(!bot.Enemy&&!home.HQ.Engineers||JoiningAssault(bot))return null;
         var b=BaseFor(bot.IsCt);
         int spare=bot.Enemy?enemyCredits:TeamCredits-b.Funds.Cash;
         double powerReserve=bot.Enemy?0:b.Funds.Energy;
@@ -159,15 +168,25 @@ public sealed partial class Combat
         Work? best=null;double rank=double.PositiveInfinity;
         void Offer(Work job,int cost,int power,double penalty)
         {
-            if(spare<cost||b.Power-power<powerReserve||!SiteValid(bot,job))return;
+            if(spare<cost||b.Power-power<powerReserve||!SiteValid(bot,job)||!WithinLimits(b,job.Kind,cost,power))return;
             double distance=Across(bot.Eye,job.Site)+penalty;
-            if(distance<rank){best=job;rank=distance;}
+            // A blocked pad must not prevent a different reachable job.
+            if(distance<rank&&NewSite(bot,job.Kind,job.Slot,false) is {} site){best=site;rank=distance;}
         }
         foreach(var s in sectors)
         {
             V offset=(bot.Eye-s.Center) with{Z=0};
             var edge=s.Center+(offset.Length>1?offset.Unit:new V(1,0,0))*112;
             Offer(new(Purchase.Flag,s.Id,edge),800,15,0);
+            // Reserve automatic bunkers for protected income points. A commander
+            // can still order one at the relay or the approaches to either base.
+            if(Sector.IncomePoint(s.Id)&&s.Hull>0&&s.Owner==(bot.IsCt?-1:1)&&!s.Contested)
+            {
+                var kind=endurance[s.Id]>0?Purchase.Upgrade:Purchase.Bunker;
+                var price=WorkSpecs.Price(kind,ExpectedLevel(kind,s.Id,bot.IsCt));
+                Offer(new(kind,s.Id,JobTarget(kind,s.Id,bot.IsCt)),price.Cash,price.Energy,
+                    kind==Purchase.Upgrade?40:225);
+            }
             Offer(new(Purchase.Cover,s.Id,edge),250,5,320);
         }
         Offer(new(Purchase.Tower,0,Strongholds.Approach(bot.IsCt)),800,10,470);
@@ -179,8 +198,9 @@ public sealed partial class Combat
             if(d.Length>1)target+=d.Unit*88;
             Offer(new(Purchase.Grid,i,target),600,0,200);
         }
-        return best==null?null:NewSite(bot,best.Kind,best.Slot,false);
+        return best;
     }
+    partial void ObserveBuild(bool east,Purchase kind,int slot);
     private bool BuildAsEngineer(Bot bot,double dt)
     {
         if(bot.Role!=3||!Progression)return false;
@@ -226,7 +246,7 @@ public sealed partial class Combat
         {
             if(work.Kind==Purchase.Tower)BuildDefense(local,bot.Id);
             else if(work.Kind==Purchase.Grid){cursor=grid[n].Point;BuildGrid(local,true,bot.Id);}
-            else if(work.Kind==Purchase.Upgrade)UpgradeOutpost(n,bot.Id);
+            else if(work.Kind==Purchase.Upgrade)UpgradeOutpost(n,local,bot.Id);
             else if(work.Kind==Purchase.Cover||work.Kind==Purchase.Bunker)
             {cursor=sectors[n].Center;BuildShelter(work.Kind==Purchase.Cover?1:0,local,bot.Id);}
             else if(!(blocked=!FoundationClear(n))&&Pay(b,Purchase.Flag,800,15,item:n,worker:bot.Id))
@@ -240,6 +260,7 @@ public sealed partial class Combat
                 !WithinLimits(b,work.Kind,price.Cash,price.Energy)?"резерв штаба":"нет места для постройки");
             return true;
         }
+        ObserveBuild(bot.IsCt,work.Kind,n);
         WorkEvent(bot,work,"завершено");
         bot.Project=null;bot.WorkTime=0;bot.WorkAfter=Time+6;bot.DecideAt=0;
         if(local&&work.Directed)

@@ -71,11 +71,11 @@ internal static partial class WorldArt
             a=pivot+(a-pivot)*scale;b=pivot+(b-pivot)*scale;
             width*=scale;depth*=scale;
         }
-        public IEnumerable<Patch> Sorted()
+        public IEnumerable<Patch> Sorted(bool resolveOverlap=false)
         {
             foreach(var p in surfaces){var d=p.Center-eye;p.SortKey=d.Dot(d);}
             surfaces.Sort(static (a,b)=>b.SortKey.CompareTo(a.SortKey));
-            if(id is -5010 or -5011&&(eye-pivot).Length<1000*scale)
+            if((resolveOverlap||id is -5010 or -5011)&&(eye-pivot).Length<1000*scale)
                 ResolvePlates(surfaces,eye,pivot);
             return surfaces;
         }
@@ -507,7 +507,7 @@ internal static partial class WorldArt
             var normal=line.Cross(eye-a).Unit;if(normal.Length<.5)normal=right;
             if(trace.Kind!=TrailKind.Spark)
                 foreach(var fx in Emission(trace,u,normal,right,up))yield return fx;
-            if(trace.Kind==TrailKind.Laser)continue;
+            if(trace.Kind is TrailKind.Laser or TrailKind.Service)continue;
             if(trace.Size>1)
             {
                 b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);

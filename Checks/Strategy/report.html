@@ -1,0 +1,115 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'">
+<title>Перехват · Завоевание · Сравнение матчей</title>
+<style>
+*{box-sizing:border-box}
+:root{color-scheme:dark;--bg:#08121b;--panel:#10202e;--edge:#283c4a;--muted:#a9bfcc;--w:#ff9b72;--e:#71efd2;--neutral:#8fa3b4}
+body{margin:0 auto;padding:36px 26px 64px;max-width:1180px;background:var(--bg);color:#f0f7fc;font:16px/1.53 "Segoe UI",sans-serif;font-variant-numeric:tabular-nums}
+header{display:flex;align-items:center;gap:16px;color:var(--e);font:bold 13px Consolas,monospace;text-transform:uppercase;letter-spacing:1.6px}
+header:before{content:"";width:33px;height:20px;transform:skewX(-22deg);background:linear-gradient(to right,var(--e) 0 25%,transparent 25% 35%,var(--e) 35% 60%,transparent 60% 70%,var(--w) 70%);margin-left:4px}
+h1{font-size:clamp(28px,5vw,46px);margin:18px 0 0;letter-spacing:-.04em;line-height:1.12}
+h2{font-size:21px;margin:32px 0 12px}
+h3{font-size:15px;margin:0 0 14px;font-weight:600;color:var(--muted)}
+p{color:var(--muted);max-width:85ch;margin:9px 0 18px;font-size:15px}
+form{display:flex;gap:12px;flex-wrap:wrap;align-items:end;border-top:1px solid var(--edge);margin-top:24px;padding-top:18px}
+label{color:var(--muted);font-size:13px;flex:1;min-width:145px}
+select,button{display:block;margin-top:4px;color:#fff;border:1px solid #405669;border-radius:4px;background:var(--panel);padding:10px 12px;font:inherit;font-size:15px;width:100%;height:44px}
+button{color:var(--e);width:auto;cursor:pointer}
+:focus-visible{outline:2px solid var(--e);outline-offset:3px}
+#counts{margin:16px 0 12px;color:#fff;font-size:15px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+article{background:var(--panel);border:1px solid var(--edge);border-radius:8px;padding:22px}
+.scores,.bar{display:flex;gap:4px}
+.scores>span{flex:1;font-size:13px}
+b{display:block;font:bold 29px/1.15 Consolas,monospace;margin-bottom:4px}
+.W{color:var(--w)}.E{color:var(--e)}.N{color:var(--neutral)}
+.bar{margin:15px 0 10px;height:11px;gap:0;overflow:hidden;border-radius:2px}
+.bar>i{background:currentColor}
+small{font-size:14px;color:var(--muted)}
+.scroll{overflow:auto;border:1px solid var(--edge);border-radius:6px;max-height:490px}
+table{width:100%;font-size:14px;border-spacing:0;white-space:nowrap}
+th,td{text-align:right;border-bottom:1px solid var(--edge);padding:10px 14px}
+tr:last-child td{border-bottom:0}
+thead th{position:sticky;top:0;background:#1a3040;font-weight:600;z-index:1}
+td:first-child,th:first-child{text-align:left}
+tbody tr:hover{background:#122733}
+tbody td:first-child{white-space:normal;min-width:160px}
+summary{cursor:pointer;color:var(--e);font-weight:600;padding:12px 0}
+details{margin-top:18px;border-top:1px solid var(--edge)}
+code{color:var(--e)}
+@media(max-width:680px){body{padding:24px 16px}.grid{grid-template-columns:1fr}article{padding:16px}th,td{padding:9px 10px}label{min-width:130px}button{width:100%}}
+</style>
+<header>Перехват &nbsp;/&nbsp; Завоевание</header>
+<h1>Баланс двух армий</h1>
+<p>Один и тот же старт разыгран в двух версиях. Командир остаётся на экране высадки. Боты сражаются до разрушения базы или до конца 30-й минуты.</p>
+<form id="filters">
+<label>Карта<select id="map"><option value="">Обе карты</option><option value="Port">Порт 17</option><option value="Winter">Белый квартал</option></select></label>
+<label>Стартовый состав<select id="bots"><option value="">Все составы</option><option value="4">2 на 2</option><option value="6">3 на 3</option><option value="8">4 на 4</option></select></label>
+<label>Сторона наблюдателя<select id="pov"><option value="">Обе стороны</option><option value="T">Доминион</option><option value="CT">Коллектив</option></select></label>
+<label>Начальное число<select id="seed"><option value="">Все серии</option></select></label>
+<button type="reset">Сбросить</button>
+</form>
+<div id="counts" aria-live="polite"></div>
+<div class="grid" id="results"></div>
+<h2>Снабжение и оборона</h2>
+<div class="scroll" tabindex="0">
+<table><thead><tr><th>Показатель</th><th class="W">Доминион · было</th><th class="W">Стало</th><th class="E">Коллектив · было</th><th class="E">Стало</th></tr></thead>
+<tbody id="stats"></tbody></table>
+</div>
+<p>Черта означает, что показатель не собирали или не было подходящих событий. Прочность техники считается отдельно. Два источника лечения одного бойца на одном такте дают одно получение помощи с суммарной фактической прибавкой здоровья.</p>
+<details><summary>Посмотреть каждую пару матчей</summary>
+<div class="scroll" tabindex="0"><table><thead><tr><th>Карта и состав</th><th>Число</th><th>Наблюдатель</th><th>Было</th><th>Длина</th><th>Стало</th><th>Длина</th></tr></thead><tbody id="pairs"></tbody></table></div></details>
+<details><summary>Как читать показатели</summary>
+<p>В обоих матчах каждой пары совпадают карта, исходное число бойцов, сторона наблюдателя и начальное число генератора случайных событий. Последующие действия меняют ход матча. Результаты симуляции не предсказывают исход отдельной партии с игроками.</p>
+<p>Длительность указана в игровом времени с учётом матчей до лимита. Такт составляет 0,08 с. Показатели здоровья взвешены по времени живых бойцов вне техники. В возвращения не входят капсулы, первичная расстановка, найм и подъём раненого.</p>
+<p>После 11 мин 30 с измерена доля времени угрозы воротам, когда рядом нет своей пехоты. Угроза означает спор за A или D либо потерю собственной точки. Учитываются бойцы в радиусе 340 игровых единиц. Работы инженеров считаются после оплаты и завершения монтажа. Файл работает без сети.</p>
+</details>
+<script>
+const data=/*DATA*/[];
+const el=id=>document.getElementById(id);
+const names={W:'Доминион',E:'Коллектив','-':'Лимит'};
+const mapNames={Winter:'Белый квартал',Port:'Порт 17'};
+const number=(n,d=0)=>n==null?'—':n.toLocaleString('ru-RU',{maximumFractionDigits:d});
+const duration=t=>Math.floor(Math.round(t)/60)+' мин '+String(Math.round(t)%60).padStart(2,'0')+' с';
+function score(games,title){
+    const times=games.map(g=>g.t).sort((a,b)=>a-b);
+    const median=(times[Math.floor((times.length-1)/2)]+times[Math.floor(times.length/2)])/2;
+    const scores=['W','E','-'].map(k=>({cls:k==='-'?'N':k,count:games.filter(g=>g.win===k).length,label:names[k]}));
+    return '<article><h3>'+title+'</h3><div class="scores">'+scores.map(s=>'<span class="'+s.cls+'"><b>'+s.count+'</b>'+s.label+'</span>').join('')+
+        '</div><div class="bar" aria-hidden="true">'+scores.map(s=>'<i class="'+s.cls+'" style="flex:'+s.count+'"></i>').join('')+'</div><small>Медиана длительности · '+duration(median)+'</small></article>';
+}
+function aggregate(games,side){
+    const total={};
+    for(const key of Object.keys(games[0][side]))
+        total[key]=games.some(g=>g[side][key]==null)?null:games.reduce((a,g)=>a+g[side][key],0);
+    return total;
+}
+const share=(x,y)=>y?number(100*x/y,1)+' %':'—';
+const rows=[
+    ['Возвращения в бой','total'],['Из тыла','rear'],['С мини-завода','plant'],['С флангов B, C, F и G','flanks'],
+    ['К экипажу','crew'],['С запасной позиции','fallback'],
+    ['Время пехоты с ≤ 65 HP',x=>share(x.low,x.foot)],['Лечение на 100 с пехоты',x=>x.foot?number(x.heal*100/(x.foot*.08),2):'—'],
+    ['Восстановлено HP','hp'],['Поднято раненых','revived'],['Восстановлена прочность техники','hull'],
+    ['Бункеры инженеров','bunker'],['Улучшения бункеров','upgrade'],['Угроза воротам без пехоты вблизи',x=>share(x.empty,x.late)]
+];
+function render(){
+    const items=data.filter(p=>['map','pov','bots','seed'].every(k=>!el(k).value||el(k).value===String(p[k])));
+    const versions=[0,1].map(i=>items.map(p=>p.runs[i]));
+    el('counts').textContent='Пар матчей в выборке — '+items.length+'   ·   Всего игр — '+items.length*2;
+    if(!items.length){for(const id of ['results','stats','pairs'])el(id).innerHTML='';return;}
+    el('results').innerHTML=score(versions[0],'01   /   Контроль')+score(versions[1],'02   /   Проверяемая версия');
+    const sides=['W','E'].flatMap(s=>versions.map(v=>aggregate(v,s)));
+    el('stats').innerHTML=rows.map(([label,metric])=>'<tr><td>'+label+'</td>'+sides.map(x=>'<td>'+
+        (typeof metric==='string'?number(x[metric]):metric(x))+'</td>').join('')+'</tr>').join('');
+    el('pairs').innerHTML=items.map(p=>'<tr><td>'+mapNames[p.map]+' · '+p.bots/2+' на '+p.bots/2+'</td><td>'+p.seed+'</td><td>'+
+        names[p.pov==='T'?'W':'E']+'</td>'+p.runs.map(g=>'<td class="'+(g.win==='-'?'N':g.win)+'">'+names[g.win]+'</td><td>'+duration(g.t)+'</td>').join('')+'</tr>').join('');
+}
+for(const n of new Set(data.map(x=>x.seed)))el('seed').add(new Option(String(n),String(n)));
+el('filters').addEventListener('change',render);
+el('filters').addEventListener('reset',()=>queueMicrotask(render));
+render();
+</script>
+</html>

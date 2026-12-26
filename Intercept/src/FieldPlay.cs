@@ -2,12 +2,12 @@ namespace CadDustLab;
 
 [Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land }
-public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell }
+public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
     public TrailKind Kind {get;init;}=default;
     public double Size {get;init;}=1;
-    public double Duration=>Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
+    public double Duration=>Kind==TrailKind.Service?.34:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
 }
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
 public readonly record struct Orb(V Position,double Age,bool Burst);
@@ -180,7 +180,8 @@ public sealed partial class Combat
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {
         if(trails.Count>=32)trails.RemoveAt(0);
-        var kind=style switch{"shotgun"=>TrailKind.Scatter,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,_=>TrailKind.Spark};
+        var kind=style switch{"shotgun"=>TrailKind.Scatter,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,
+            "service"=>TrailKind.Service,_=>TrailKind.Spark};
         trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,_=>1}});
         if(remote)RemoteAudio(origin,end,false);
     }

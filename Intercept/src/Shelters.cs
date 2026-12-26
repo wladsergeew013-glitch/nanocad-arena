@@ -53,7 +53,11 @@ public sealed partial class Combat
                 BaseFor(cell.Owner<0).Generator--;
                 grid[slot-Sector.GridStart]=cell with{Owner=0,Tier=0};
             }
-            else if(slot<Sector.Count)improved&=~(1<<slot);
+            else if(slot<Sector.Count)
+            {
+                improved&=~(1<<slot);
+                if(slot<sentryTips.Length)SetSentryTip(slot,default);
+            }
             Cue(Sound.Pulse);
         }
         return true;
@@ -116,7 +120,7 @@ public sealed partial class Combat
         if((s.Center-cursor).Length>235||s.Owner!=side||s.Contested)
         {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
         int slot=type*Sector.Count+s.Id;
-        if(type==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id);return;}
+        if(type==0&&worker==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id,local);return;}
         if(endurance[slot]>0){Show("Уже построено","Already built");return;}
         if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
         int cost=type==0?700:250, power=type==0?10:5;
@@ -166,14 +170,120 @@ internal static partial class WorldArt
 {
     private static IEnumerable<Patch> Cover(CombatSnapshot g,V eye)
     {
+        // Sort the roof, mount and moving barrel as a single solid. Upgrades
+        // can be appended long after the original walls, in any array order.
+        int seen=0;
+        var x=new V(1,0,0);
         for(int i=0;i<g.Walls.Length;i++)
         {
-            var wall=g.Walls[i];var span=wall.High-wall.Low;
-            var center=(wall.High+wall.Low)*.5;
+            var first=g.Walls[i];int slot=first.Slot;
+            if((seen&(1<<slot))!=0)continue;
+            seen|=1<<slot;
+            var center=(first.High+first.Low)*.5;
             if((eye-center).Length>1850)continue;
-            var mesh=new Mesh(eye,-5800-i);
-            mesh.Part(center-Z*(span.Z*.5),center+Z*(span.Z*.5),new V(1,0,0),span.X*.5,span.Y*.5,wall.Tint);
-            foreach(var p in mesh.Sorted())yield return p;
+            var mesh=new Mesh(eye,-5800-slot,pivot:center);
+            for(int j=i;j<g.Walls.Length;j++)
+            {
+                var wall=g.Walls[j];
+                if(wall.Slot!=slot)continue;
+                var span=(wall.High-wall.Low)*.5;
+                var c=wall.Low+span;
+                mesh.Part(c-Z*span.Z,c+Z*span.Z,x,span.X,span.Y,wall.Tint);
+            }
+            if(slot<Sector.Count)
+            {
+                bool close=(eye-center).Length<750;
+                var pad=Combat.Pad(slot);
+                int team=first.Side>0?0xFF8852:0x42EBD2;
+                if(close)for(int sign=-1;sign<=1;sign+=2)
+                {
+                    // Chamfered corner brackets lie outside the firing slit.
+                    var rail=pad+new V(0,53.8*sign,0);
+                    var outwards=new V(0,sign,0);
+                    var panel=rail+outwards*1.1;
+                    mesh.Part(panel+Z*5,panel+Z*12,x,44,2.1,0x263645);
+                    mesh.Part(panel+Z*13,panel+Z*63,x,35,1.8,0x293F51);
+                    for(int j=-1;j<=1;j+=2)
+                    {
+                        var plate=panel+outwards*2.35+x*(j*24);
+                        mesh.Part(plate+Z*17,plate+Z*60,x,8,1.4,0x637886,.78);
+                        for(int k=0;k<3;k++)
+                        {
+                            var notch=plate+outwards*1.6+Z*(25+5*k);
+                            mesh.Part(notch,notch+Z*2,x,5,.65,0x152634);
+                        }
+                    }
+                    var emblem=panel+outwards*3+Z*40;
+                    if(first.Side>0)
+                    {
+                        // Paired chevrons on the Dominion's ceramic side plates.
+                        for(int k=0;k<=1;k++)
+                        {
+                            var point=emblem+Z*(9-k*10);
+                            for(int end=-1;end<=1;end+=2)
+                                mesh.Part(point+x*(11*end)-Z*6,point,outwards,1,2.5,k==0?team:0xDEE7E6);
+                        }
+                    }
+                    else
+                    {
+                        // Split diamond for the Collective's service hull.
+                        for(int j=-1;j<=1;j+=2)
+                        for(int k=-1;k<=1;k+=2)
+                            mesh.Part(emblem+x*(j*10),emblem+Z*(k*14),outwards,1,1.9,team);
+                        mesh.Part(emblem-Z*4,emblem+Z*4,x,1.6,1.2,0xC4FFF4);
+                    }
+                    mesh.Part(rail+Z*71,rail+Z*77,x,51,1.2,team);
+                    for(int end=-1;end<=1;end+=2)
+                    {
+                        var brace=rail+x*(end*44);
+                        mesh.Part(brace+Z*3,brace+Z*81,x,6,2.4,0x273C51,.8);
+                        mesh.Part(brace+Z*4,brace+Z*18,x,7,3.2,0x607D90,.78);
+                        mesh.Part(brace+Z*61,brace+Z*66,x,6,3,0xBCD7E0);
+                    }
+                }
+                if((g.Improved&(1<<slot))!=0)
+                {
+                    if(slot<g.SentryTips.Length&&g.SentryTips[slot]!=default)
+                    {
+                        var tip=g.SentryTips[slot];
+                        var pivot=Combat.SentryPivot(slot);
+                        var axis=(tip-pivot).Unit;
+                        var side=axis.Cross(Z).Unit;
+                        var flat=Z.Cross(side);
+                        mesh.Round(pad+Z*102,pad+Z*105,x,23,23,0x202F41);
+                        mesh.Part(pivot-flat*19,pivot+flat*12,side,19,10,0x435C70,.84);
+                        mesh.Part(pivot-flat*13+Z*11,pivot+flat*7+Z*11,side,12,4,0x748D9E,.65);
+                        mesh.Part(pivot+flat*8+Z*11,pivot+flat*10+Z*11,side,5,1.8,0xFFEAB2);
+                        mesh.Part(pivot+axis*12,tip-axis*8,Z,4,5,0x26374A);
+                        mesh.Part(tip-axis*14,tip-axis*10,Z,5,6,team);
+                        mesh.Part(tip-axis*9,tip,Z,5,6,0x526F82);
+                        if(close)
+                        {
+                            mesh.Part(tip,tip+axis*.3,Z,3,4,0x0C1928);
+                            for(int k=-1;k<=1;k+=2)
+                            {
+                                var cheek=pivot+side*(k*17);
+                                mesh.Part(cheek-flat*14,cheek+flat*16,side,5,8,team,.8);
+                                mesh.Part(cheek+flat*16,cheek+flat*17,side,3,4,0xFFEAC3);
+                                var vent=cheek+side*(k*5);
+                                mesh.Part(vent-flat*10,vent+flat*7,side,1.2,4,0x25394B);
+                                mesh.Part(vent-flat*9+side*(k*1.3),vent+flat*2+side*(k*1.3),side,.6,1.2,0xA6CAD3);
+                            }
+                        }
+                    }
+                    else if(first.Side<0)
+                    {
+                        mesh.Round(pad+Z*132,pad+Z*138,x,9,6,0xB9FFED,.65);
+                        for(int k=-1;k<=1;k+=2)
+                        {
+                            var foot=pad+x*(k*18)+Z*102;
+                            mesh.Part(foot,foot+x*(k*4)+Z*24,x,5,9,0x243945,.65);
+                            mesh.Part(foot+x*(k*4)+Z*24,foot+x*(k*1)+Z*31,x,3,6,team,.45);
+                        }
+                    }
+                }
+            }
+            foreach(var p in mesh.Sorted(resolveOverlap:true))yield return p;
         }
     }
 }

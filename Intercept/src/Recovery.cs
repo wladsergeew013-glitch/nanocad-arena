@@ -2,6 +2,24 @@ namespace CadDustLab;
 public sealed partial class Combat
 {
     private double careAt;
+    private enum AidSource { Ward, Flag, Crate, Relay, Revive, Service, RelayRepair }
+    partial void ObserveAid(bool east,AidSource source,int id,double amount);
+
+    private void HealFoot(Bot bot,int points,int limit,AidSource source)
+    {
+        double before=bot.Health;
+        bot.Health=Math.Min(limit,before+points);
+        ObserveAid(bot.IsCt,source,bot.Id,bot.Health-before);
+    }
+
+    private bool RepairHull(Base vehicle,bool east,int points,AidSource source)
+    {
+        int before=vehicle.Hull;
+        vehicle.Hull=Math.Min(HullCapacity(vehicle.Unit),before+points);
+        ObserveAid(east,source,0,vehicle.Hull-before);
+        return vehicle.Hull>before;
+    }
+
     internal static bool Ward(V eye)
     {
         if(eye.Z>134||eye.Z<32)return false;
@@ -19,14 +37,19 @@ public sealed partial class Combat
                 if(!s.Contested&&s.Owner==side&&(s.Center-p).Length<155)return true;
             return false;
         }
-        int Aid(V p,int side)
+        int Aid(V p,int side,out AidSource source)
         {
-            if(scene.Arena.Snow&&Ward(p))return 10;
+            if(scene.Arena.Snow&&Ward(p)){source=AidSource.Ward;return 10;}
+            source=AidSource.Flag;
             return Tech.Has(BaseFor(side<0).Mask,15)&&NearFlag(p,side)?3:0;
         }
-        if(!Dead&&!Driving&&Health<100)Health=Math.Min(100,Health+Aid(lastEye,Side));
+        if(!Dead&&!Driving&&Health<100)Health=Math.Min(100,Health+Aid(lastEye,Side,out _));
         foreach(var b in Bots)
-            if(b.Alive&&!b.Pilot&&b.Health<100)b.Health=Math.Min(100,b.Health+Aid(b.Eye,b.IsCt?-1:1));
+            if(b.Alive&&!b.Pilot&&b.Health<100)
+            {
+                int points=Aid(b.Eye,b.IsCt?-1:1,out var source);
+                if(points>0)HealFoot(b,points,100,source);
+            }
         void Heal(Base b,int side)
         {
             if(Tech.Has(b.Mask,17)&&b.Integrity>0&&b.Integrity<b.MaxIntegrity/3&&b.AlertUntil<=Time&&!Strongholds.Open(sectors,side<0))
@@ -34,7 +57,7 @@ public sealed partial class Combat
             if(!Tech.Has(b.Mask,16))return;
             bool Serviced(V p)=>(Strongholds.Bay(side<0)-p).Length<370||NearFlag(p,side);
             foreach(var v in b.Vehicles)
-                if(v.Unit>0&&Serviced(v.Position))v.Hull=Math.Min(Combat.HullCapacity(v.Unit),v.Hull+5);
+                if(v.Unit>0&&Serviced(v.Position))RepairHull(v,side<0,5,AidSource.Service);
         }
         Heal(home,Side);Heal(rival,-Side);
     }

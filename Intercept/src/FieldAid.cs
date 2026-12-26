@@ -152,7 +152,11 @@ public sealed partial class Combat
         if(!scene.TryWalk(origin,default,out var spot,32)||Math.Abs(spot.Z-origin.Z)>36)return false;
         double waited=Time-(victim?.DeadAt??deadAt);
         if(victim==null)ReturnPlayer(player,spot,true);
-        else ReturnBot(victim,spot,true);
+        else
+        {
+            ReturnBot(victim,spot,true);
+            ObserveAid(victim.IsCt,AidSource.Revive,victim.Id,1);
+        }
         LogReturn(victim?.Id??0,helper,victim?.IsCt??(Side<0),waited);
         return true;
     }

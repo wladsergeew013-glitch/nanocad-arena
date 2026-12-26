@@ -2,21 +2,32 @@ namespace CadDustLab;
 
 public sealed partial class Combat
 {
+    private bool trialCollectiveFlanks;
+
     // Match the desktop duel runner. With no arguments only the fast checks run.
     static int Main(string[] args)
     {
-        if(args.Length==2&&int.TryParse(args[1],out int seed))
+        if((args.Length==2||args.Length==3&&args[2]=="--collective-flanks")&&int.TryParse(args[1],out int seed))
         {
-            StrategyTest(args[0],true,false,seed);
+            StrategyTest(args[0],true,false,seed,g=>g.trialCollectiveFlanks=args.Length==3);
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [NEW_DIRECTORY SEED]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [NEW_DIRECTORY SEED [--collective-flanks]]");return 2;}
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
-            foreach(bool east in new[]{false,true})CheckFlanks(scene,east);
+            foreach(bool east in new[]{false,true})
+            {
+                CheckFlanks(scene,east);
+                CheckWaves(scene,east,false);
+                CheckWaves(scene,east,true);
+                CheckRecovery(scene,east);
+                CheckSites(scene,east);
+                CheckOutpost(scene,east,true);
+                CheckOutpost(scene,east,false);
+            }
         }
-        Console.WriteLine("PASS flank telemetry / both maps and factions");
+        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites and budgets / both maps and factions");
         return 0;
     }
 

@@ -55,6 +55,18 @@ internal static partial class WorldArt
             return new(new[]{p+Ray(0),p+Ray(1.05),p+Ray(2.1),p+Ray(3.14),p+Ray(4.19),p+Ray(5.24)},color,FaceId:-5013);
         }
         Patch Beam(V l,V r,double half,int c)=>new(new[]{l-side*half,r-side*half,r+side*half,l+side*half},c,FaceId:-5013);
+        if(shot.Kind==TrailKind.Service)
+        {
+            double glow=Math.Min(1,4*(1-t));
+            yield return Beam(a,b,1.05*glow,0x16999D);
+            yield return Beam(a,b,.46*glow,shot.Color);
+            for(int i=0;i<3;i++)
+            {
+                var p=a+d*((t+i/3d)%1);
+                yield return Star(p,2.1*glow,0xCCFFF6);
+            }
+            yield break;
+        }
         if(shot.Kind==TrailKind.Laser)
         {
             yield return Beam(a,b,1.92*(1-t),0x1986EF);

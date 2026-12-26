@@ -268,6 +268,19 @@ public sealed partial class Scene
         normal=closestNormal;
         return best;
     }
+    // Sample one vertical column. CanOccupy already checks the loaded map's
+    // playable limits, including the expanded flanks and dynamic collision.
+    internal bool TryGroundAt(V hint,out V ground)
+    {
+        for(double z=hint.Z+32;z>=hint.Z-160;z-=8)
+        {
+            var p=hint with{Z=z};
+            if(CanOccupy(p)&&TryWalk(p,default,out ground))return true;
+        }
+        ground=default;
+        return false;
+    }
+
     public V GroundNear(V hint)
     {
         V best=hint;double score=double.MaxValue;
@@ -275,13 +288,9 @@ public sealed partial class Scene
         for(int x=-radius;x<=radius;x+=32)for(int y=-radius;y<=radius;y+=32)
         {
             if(radius>0&&Math.Abs(x)!=radius&&Math.Abs(y)!=radius)continue;
-            for(double z=hint.Z+32;z>=hint.Z-160;z-=8)
-            {
-                var p=new V(hint.X+x,hint.Y+y,z);
-                if(!CanOccupy(p)||!TryWalk(p,new V(),out var grounded))continue;
-                double cost=(grounded-hint).Length;
-                if(cost<score){score=cost;best=grounded;}break;
-            }
+            if(!TryGroundAt(new V(hint.X+x,hint.Y+y,hint.Z),out var grounded))continue;
+            double cost=(grounded-hint).Length;
+            if(cost<score){score=cost;best=grounded;}
             if(score<2)return best;
         }
         if(score==double.MaxValue)throw new InvalidOperationException($"No standing ground near {hint}");

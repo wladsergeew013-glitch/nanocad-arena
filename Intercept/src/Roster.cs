@@ -159,6 +159,7 @@ public sealed partial class Combat
             if(NeedsCrewAtHome(b,v)){vehicle=v;break;}
         if(vehicle==null||FreeExit(b.Home) is not {} spot)
         {ReturnBot(b,ExitFor(b),false);return;}
+        ObserveWave(b.IsCt,WaveExit.Crew);
         ReturnBot(b,spot,false);
         var previous=vehicle.Pickup;
         if(CrewSpecialist(b)||!SendDriver(vehicle,b,true))return;

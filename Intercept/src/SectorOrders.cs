@@ -62,25 +62,33 @@ public sealed partial class Combat
         return sectors[Strongholds.Objective(sectors,b.IsCt)].Center;
     }
 
+    private enum WaveExit { Rear, Plant, B, C, F, G, Crew, Fallback }
+    partial void ObserveWave(bool east,WaveExit source);
+
     private V ExitFor(Bot b)
     {
         V? best=FreeExit(Strongholds.Rear(b.IsCt));
+        var source=WaveExit.Rear;
         V target=ReturnTarget(b);
         double cost=best is {} start?Across(start,target):double.MaxValue;
-        void Consider(V anchor)
+        void Consider(V anchor,WaveExit via)
         {
             if(FreeExit(anchor) is not {} spot)return;
             double score=Across(spot,target);
             foreach(var a in Bots)
                 if(a.Alive&&a.IsCt==b.IsCt&&Across(a.Eye,spot)<135)score+=90;
-            if(score<cost){best=spot;cost=score;}
+            if(score<cost){best=spot;cost=score;source=via;}
         }
-        if(b.IsCt)
-        {
-            if(factory is {} plant&&!Threat(plant,true,190))Consider(plant);
-        }
-        else foreach(var s in sectors)
-            if(Sector.IncomePoint(s.Id)&&SafeSector(s.Id,false))Consider(s.Center);
+        if(b.IsCt&&factory is {} plant&&!Threat(plant,true,190))Consider(plant,WaveExit.Plant);
+        bool useFlanks=!b.IsCt;
+#if STRATEGY_LAB
+        useFlanks|=trialCollectiveFlanks;
+#endif
+        if(useFlanks)foreach(var s in sectors)
+            if(Sector.IncomePoint(s.Id)&&SafeSector(s.Id,b.IsCt))
+                Consider(s.Center,s.Id switch {1=>WaveExit.B,2=>WaveExit.C,5=>WaveExit.F,6=>WaveExit.G,
+                    _=>throw new InvalidOperationException("Unknown reinforcement site")});
+        ObserveWave(b.IsCt,best.HasValue?source:WaveExit.Fallback);
         return best??FreeExit(b.Home)??b.Home;
     }
 }

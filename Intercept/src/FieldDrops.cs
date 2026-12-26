@@ -79,7 +79,7 @@ public sealed partial class Combat
                    c.Source==0&&c.Uses==1&&Time<c.Ready+8)continue;
                 V top=c.Ground+new V(0,0,12);
                 if((top-b.Eye).Length>116||scene.Trace(b.Eye,top)<.999)continue;
-                if(c.Health)b.Health=Math.Min(100,b.Health+50);
+                if(c.Health)HealFoot(b,50,100,AidSource.Crate);
                 else
                 {
                     var gear=Kits[b.WeaponId];

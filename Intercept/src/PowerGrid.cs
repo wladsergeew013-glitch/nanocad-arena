@@ -5,15 +5,34 @@ public sealed partial record CombatSnapshot
 {
     public EnergyNode[] Grid {get;init;}=Array.Empty<EnergyNode>();
     public int Improved {get;init;}
+    public V[] SentryTips {get;init;}=Array.Empty<V>();
 }
 public sealed partial class Combat
 {
     private readonly EnergyNode[] grid=new EnergyNode[6];
     private readonly double[] postAction=new double[Sector.Count];
+    private V[] sentryTips=Array.Empty<V>();
+    internal static V SentryPivot(int id)=>Pad(id)+new V(0,0,112);
+    private static V SentryMuzzle(V pivot,V target)
+    {
+        var aim=target-pivot;
+        double span=Math.Sqrt(aim.X*aim.X+aim.Y*aim.Y);
+        if(span<1)return pivot+new V(48,0,0);
+        // The barrel clears its own roof even with a target at the doorway.
+        return pivot+(aim with {Z=Math.Clamp(aim.Z,-.27*span,.5*span)}).Unit*48;
+    }
+    private void SetSentryTip(int id,V tip)
+    {
+        // Snapshots may still be rendering. Aiming must not invalidate road paths.
+        if(sentryTips.Length>id&&sentryTips[id]==tip)return;
+        var copy=sentryTips.Length==0?new V[Sector.Count]:(V[])sentryTips.Clone();
+        copy[id]=tip;
+        sentryTips=copy;
+    }
     private int improved;
     private void ResetGrid()
     {
-        improved=0;Array.Clear(postAction,0,postAction.Length);
+        improved=0;sentryTips=Array.Empty<V>();Array.Clear(postAction,0,postAction.Length);
         for(int i=0;i<3;i++)
         {
             V pos=i switch{0=>new(-1510,130,64.03),1=>new(-1450,1940,64.03),_=>new(-128,-770,64.03)};
@@ -87,22 +106,29 @@ public sealed partial class Combat
         scene.Shelters=pieces.ToArray();
         Note($"Генератор {level}   +{GeneratorRate(level,team.Mask):0.##} Э/с",$"Generator {level}   +{GeneratorRate(level,team.Mask):0.##} E/s");Cue(Sound.Order);
     }
-    private void UpgradeOutpost(int id,int worker=0)
+    private void UpgradeOutpost(int id,bool local=true,int worker=0)
     {
-        if((improved&(1<<id))!=0){Show("Бункер улучшен","Upgraded");return;}
-        if(!scene.Shelters.Any(w=>w.Slot==id&&w.Side==Side)){Show("Бункер противника","Enemy bunker");return;}
-        if(TeamCredits<550||home.Power<10){Show("Нужно 550 ВЛ и 10 Э","Need 550 INF and 10 E");return;}
-        if(!Pay(home,Purchase.Upgrade,550,10,item:id,worker:worker))return;
-        endurance[id]+=170;improved|=1<<id;Cue(Sound.Order);
+        int side=local?Side:-Side;
+        var team=local?home:rival;
+        void Note(string ru,string en){if(local)Show(ru,en);}
+        if((improved&(1<<id))!=0){Note("Бункер улучшен","Upgraded");return;}
+        if(sectors[id].Owner!=side||sectors[id].Contested||endurance[id]<=0||
+            !scene.Shelters.Any(w=>w.Slot==id&&w.Side==side))
+        {Note("Нужен свой бункер у безопасного флага","Secure a flag with an allied bunker");return;}
+        var (cash,power)=WorkSpecs.Price(Purchase.Upgrade,2);
+        if((local?TeamCredits:enemyCredits)<cash||team.Power<power){Note("Нужно 550 ВЛ и 10 Э","Need 550 INF and 10 E");return;}
+        if(!Pay(team,Purchase.Upgrade,cash,power,item:id,worker:worker))return;
+        endurance[id]+=170;improved|=1<<id;
+        if(local)Cue(Sound.Order);
         V p=Pad(id);
         var pieces=scene.Shelters.ToList();
-        void Cap(int z,int radius,int height,int color)=>pieces.Add(new(p+new V(-radius,-radius,z),p+new V(radius,radius,z+height),color){Slot=id,Side=Side});
+        void Cap(int z,int radius,int height,int color)=>pieces.Add(new(p+new V(-radius,-radius,z),p+new V(radius,radius,z+height),color){Slot=id,Side=side});
         Cap(94,24,8,0x2F4251);
-        Cap(102,Side<0?8:18,Side<0?33:15,Side<0?0x51F6DB:0xF89057);
-        if(Side<0){Cap(127,16,5,0xB4FFF0);Cap(138,6,9,0x96FFFF);}
-        else pieces.Add(new(p+new V(12,-4,109),p+new V(48,4,115),0x637A91){Slot=id,Side=Side});
+        Cap(102,side<0?8:18,side<0?33:15,side<0?0x51F6DB:0xF89057);
+        if(side<0){Cap(127,16,5,0xB4FFF0);Cap(138,6,9,0x96FFFF);}
+        else SetSentryTip(id,SentryPivot(id)+new V(48,0,0));
         scene.Shelters=pieces.ToArray();
-        Show(Side>0?"Башня бункера активна":"Ремонтный узел активен",Side>0?"Sentry online":"Repair relay online");
+        Note(side>0?"Башня бункера активна":"Ремонтный узел активен",side>0?"Sentry online":"Repair relay online");
     }
     private void OutpostTick(Player player)
     {
@@ -114,26 +140,47 @@ public sealed partial class Combat
             int owner=0;
             foreach(var wall in scene.Shelters)if(wall.Slot==i){owner=wall.Side;break;}
             if(owner==0)continue;
-            var p=Pad(i)+new V(0,0,owner>0?122:152);
             postAction[i]=Time+.5;
             if(owner>0)
             {
-                var target=Bots.Where(b=>b.Alive&&b.IsCt&&(b.Eye-p).Length<460&&FireTrace(p,b.Eye)>.999)
-                    .OrderBy(b=>(b.Eye-p).Length).FirstOrDefault();
-                if(Side<0&&!Dead&&!Driving&&(player.Eye-p).Length<(target==null?460:(target.Eye-p).Length)&&FireTrace(p,player.Eye)>.999)
+                V pivot=SentryPivot(i),muzzle=default;
+                Bot? target=null;
+                double nearest=460;
+                foreach(var b in Bots)
                 {
-                    TraceLight(p,player.Eye,0xFFBB55,true);HurtPlayer(12,player,p);
+                    if(!b.Alive||!b.IsCt)continue;
+                    double range=(b.Eye-pivot).Length;
+                    if(range>=nearest)continue;
+                    var tip=SentryMuzzle(pivot,b.Eye);
+                    if(FireTrace(tip,b.Eye)<=.999)continue;
+                    nearest=range;target=b;muzzle=tip;
+                }
+                if(Side<0&&!Dead&&!Driving&&(player.Eye-pivot).Length<nearest)
+                {
+                    var tip=SentryMuzzle(pivot,player.Eye);
+                    if(FireTrace(tip,player.Eye)>.999){target=null;muzzle=tip;}
+                }
+                if(muzzle==default)continue;
+                SetSentryTip(i,muzzle);
+                TraceLight(muzzle,target?.Eye??player.Eye,0xFFBB55,true);
+                if(target==null)
+                {
+                    HurtPlayer(12,player,muzzle);
                     if(Dead)Record(-1,0,false,"BASTION");
                 }
-                else if(target!=null){TraceLight(p,target.Eye,0xFFBB55,true);Damage(target,12,false,target.Eye,item:"BASTION",source:p);}
+                else Damage(target,12,false,target.Eye,item:"BASTION",source:muzzle);
             }
             else
             {
+                var p=Pad(i)+new V(0,0,152);
                 var machines=BaseFor(true);
+                void Link(V spot)=>TraceLight(p-new V(0,0,6),spot,0x69F8D4,style:"service");
                 foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear)
-                {b.Health=Math.Min(100+10*machines.Gear,b.Health+4);TraceLight(p,b.Eye,0x69F8D4);}
-                if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))Armor=Math.Min(SuitArmor(suit),Armor+5);
-                if(machines.Unit!=0&&(machines.Position-p).Length<330)machines.Hull=Math.Min(Combat.HullCapacity(machines.Unit),machines.Hull+3);
+                {HealFoot(b,4,100+10*machines.Gear,AidSource.Relay);Link(b.Eye-new V(0,0,14));}
+                if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))
+                {Armor=Math.Min(SuitArmor(suit),Armor+5);Link(player.Eye-new V(0,0,18));}
+                foreach(var v in machines.Vehicles)
+                    if(v.Unit!=0&&(v.Position-p).Length<330&&RepairHull(v,true,3,AidSource.RelayRepair))Link(v.Position);
             }
         }
     }

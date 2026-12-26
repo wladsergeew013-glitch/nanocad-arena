@@ -186,6 +186,52 @@ public sealed partial class Combat
                 MaterialsHeld()==default&&home.Funds.Entries[0].Worker==worker.Id&&home.Funds.Entries[0].Kind==kind,$"{kind} exact charge");
         }
         Require(endurance[flag]>0&&endurance[flag+Sector.Count]>0&&(improved&(1<<flag))!=0&&sectors[flag].Hull>0&&home.Tower>0&&home.Generator==1,"six projects active");
+        CloseMenu();
+        foreach(var b in Bots)b.Eye=Strongholds.Rear(b.IsCt);
+        var recipient=Bots.First(b=>b.IsCt&&b.Alive);
+        recipient.Health=50;
+        var pad=Pad(flag);
+        // The same side of the bunker faces a container on one map and
+        // a clear street on the other. Select a walkable, exposed firing lane.
+        bool exposed=false;
+        var pivot=SentryPivot(flag);
+        for(int i=0;i<16&&!exposed;i++)
+        {
+            double a=Side>0?i*Math.PI/8:Math.PI-i*Math.PI/8;
+            if(!scene.TryGroundAt(pad+new V(225*Math.Cos(a),225*Math.Sin(a),64),out var spot))continue;
+            if(FireTrace(SentryMuzzle(pivot,spot),spot)<.9999)continue;
+            recipient.Eye=spot;exposed=true;
+        }
+        Require(exposed,"no unobstructed lane around the bunker");
+        OutpostTick(player);
+        Require(Side>0?recipient.Health<50:recipient.Health==54,"faction-specific bunker effect");
+        var direction=((recipient.Eye-pad) with{Z=0}).Unit;
+        var focus=pad+direction*35+new V(0,0,78);
+        var normal=direction.Cross(new V(0,0,1));
+        V lens=default;
+        int best=-1;
+        foreach(int rise in scene.Arena.Snow?new[]{160,100}:new[]{80,148})
+        foreach(int sign in scene.Arena.Snow?new[]{-1,1}:new[]{1,-1})
+        foreach(int drift in new[]{64,-32,145})
+        {
+            var camera=focus+direction*drift+normal*(sign*265)+new V(0,0,rise);
+            int visible=scene.Trace(camera,recipient.Eye)>.999?1:0;
+            foreach(var part in new[]{pivot+new V(0,0,13),pad+normal*(sign*61)+new V(0,0,40),pad+new V(0,0,97)})
+                if(scene.Trace(camera,part)>.999)visible++;
+            if(visible>best){best=visible;lens=camera;}
+        }
+        var aimVector=(focus-lens).Unit;
+        double heading=Math.Atan2(aimVector.X,aimVector.Y);
+        var pose=new CameraPose(lens,heading,Math.Asin(aimVector.Z));
+        var active=Snapshot() with{PlayerEye=lens,PlayerYaw=heading,Hidden=true,Notice=""};
+        var options=new System.Text.Json.JsonSerializerOptions{IgnoreReadOnlyProperties=true,MaxDepth=20};
+        var bytes=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new FolderMatch.World(pose,active),options);
+        var decoded=System.Text.Json.JsonSerializer.Deserialize<FolderMatch.World>(bytes,options)!;
+        Require(decoded.Frame.SentryTips.SequenceEqual(active.SentryTips)&&decoded.Frame.Improved==active.Improved&&
+            (Side<0||active.SentryTips[flag]==SentryMuzzle(SentryPivot(flag),recipient.Eye)),"shared outpost aim");
+        var outpostFrame=scene.Render(Time,pose,decoded.Frame);
+        Require(outpostFrame.Labels.Any(t=>t.Text==(Side>0?"БУНКЕР С АВТОБАШНЕЙ":"РЕМОНТНЫЙ УЗЕЛ")),"upgraded bunker HUD");
+        save(id+"-outpost",outpostFrame);
         Begin();worker=Squad().First(b=>b.Role==3);Health=0;OpenCommand();Command('N');
         Require(delegateWork,"order while waiting");
         Command('3');cursor=grid[node].Point;Command(13);
