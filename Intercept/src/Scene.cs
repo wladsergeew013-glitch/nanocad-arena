@@ -170,6 +170,7 @@ public sealed partial class Scene
         foreach(var f in faces.Values)
             if(Arena.Demolition||materials[f.Texture] is not ("night" or "quay"))indexedFaces[f.Id]=f;
         BoundNode(root);
+        IndexPanels();
         ViewModels.WarmUp();
     }
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
@@ -585,6 +586,7 @@ public sealed partial class Scene
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
+        PrepareShadows(eye,lens,allowed,combat?.Actors.Length??0);
         var actors=renderScratch.Leaves;
         if(combat is not null)
         {
@@ -612,6 +614,7 @@ public sealed partial class Scene
                 // Allow for extended weapons and separated parts during a fall.
                 var center=actor.Eye-new V(0,0,30);
                 if(outdoor&&Beyond(center-eye,124)||ActorCullingEnabled&&lens.Outside(center,124))continue;
+                if(actor.Fall==0&&actor.CareGoal==null&&actor.Veil<=0&&HiddenByPanel(center-eye))continue;
                 if(actor.Fall>0)
                 {
                     foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6,scratch:renderScratch))

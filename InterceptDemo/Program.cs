@@ -18,7 +18,7 @@ internal static class Program
         bool field=args.Length==2&&args[0]=="--field-test";
         bool crews=args.Length==2&&args[0]=="--crews-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
-        bool probe=args.Length==2&&args[0]=="--render-test";
+        bool probe=args.Length==2&&(args[0] is "--render-test" or "--wall-test");
         bool aurora=args.Length==2&&args[0]=="--aurora-test";
         bool moss=args.Length==2&&args[0]=="--moss-test";
         bool endurance=args.Length==2&&args[0]=="--endurance-test";
@@ -40,6 +40,7 @@ internal static class Program
             if(dispatch){Combat.DispatchTrial(args[1]);return 0;}
             if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}
+            if(probe&&args[0]=="--wall-test"){WallReview.Run(args[1]);return 0;}
             if(probe){RenderProbe.Run(args[1]);return 0;}
             if(endurance){Endurance.Run(args[1]);return 0;}
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
