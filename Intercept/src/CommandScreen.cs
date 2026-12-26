@@ -101,11 +101,19 @@ internal static partial class CommandScreen
             plan.Terrain.Labels(labels,g);
             DrawCourse(g,shapes);
             BuildPanel.Routes(g,shapes,labels);
+            if(field.Pins!=null)foreach(var pin in field.Pins)
+            {
+                if(pin.Id==0)continue;
+                bool selected=field.Direct&&field.Chosen(pin.Id);
+                DraftGeometry.AddLine(shapes,pin.Anchor,pin.Point,selected?gold:0x7295A7,selected?2:1.35);
+                Box(pin.Anchor.X-2,pin.Anchor.Y-2,4,4,selected?gold:Banner.Color(h.East));
+            }
             void Mark(V v,int color,int r){var p=Project(v);Box(p.X-r,p.Y-r,2*r,2*r,color);}
             foreach(var b in new[]{h,g.Economy.Rival})
             {
                 V v=Strongholds.Position(b.East),p=Project(v);
-                Mark(v,Banner.Color(b.East),13);
+                var name=b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ");
+                MapIcons.Stronghold(shapes,labels,view,b.East,name,front.Pointer);
                 if(b.East==h.East&&b.Alert)MapIcons.Signal(shapes,p,14,0xFF694C,g.Time);
                 if(b.East==h.East)
                 {
@@ -114,7 +122,6 @@ internal static partial class CommandScreen
                     Box(port.X-11,port.Y-10,22,20,gold);T(port.X-5,port.Y-6,"V",15,bg);
                     Box(station.X-10,station.Y-3,20,6,0x76FFBD);Box(station.X-3,station.Y-10,6,20,0x76FFBD);
                 }
-                T(p.X+(b.East?-21:-23),p.Y+(b.East?53:-62),b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ"),15);
             }
             foreach(var s in g.Sectors)
             {
@@ -142,7 +149,7 @@ internal static partial class CommandScreen
             foreach(var a in g.Actors)
                 if(a.Fall==0&&(a.IsCt==h.East||a.Veil<.6&&g.Seen(a.Eye)))
                 {
-                    var icon=Project(a.Eye);
+                    var icon=field.UnitIcon(a.Id,a.Eye);
                     if(a.IsCt==h.East&&a.Class!=Specialty.None)
                     {
                         MapIcons.Badge(shapes,icon,view.Level==0?9:11,a.Class,field.Direct&&field.Chosen(a.Id));

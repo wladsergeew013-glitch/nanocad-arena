@@ -128,7 +128,7 @@ public sealed partial class Combat
             // screen-space offsets. A click on a vehicle never places an order.
             V headquarters=mapView.Plot(Strongholds.Position(Side<0));
             V delta=pointer-headquarters;
-            if(Dead&&Math.Abs(delta.X)<=15&&Math.Abs(delta.Y)<=15)
+            if(Dead&&(Math.Abs(delta.X)<=15&&Math.Abs(delta.Y)<=15||mapView.OverBaseTag(pointer,Side<0)))
             {deployIndex=0;dropPin=null;noticeUntil=0;return;}
             Base? closest=null;
             double distance=18;

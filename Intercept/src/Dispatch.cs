@@ -47,7 +47,8 @@ public sealed partial class Combat
     }
     private void ClearGroup(){dragTask=null;dragOrigin=null;selection=selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
-    private V Badge(Bot b)=>RideOf(b) is {} vehicle?mapView.Vehicle(vehicle.View(Side<0,Time),sectors):mapView.Plot(b.Eye);
+    private V Badge(Bot b,UnitPin[]? pins)=>RideOf(b) is {} vehicle?mapView.Vehicle(vehicle.View(Side<0,Time),sectors):
+        UnitPin.Locate(pins,b.Id,mapView.Plot(b.Eye));
     private void MapButtons(GameInput input)
     {
         bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
@@ -69,7 +70,7 @@ public sealed partial class Combat
             if(canSelect&&CommandScreen.OnMap(pointer))
             {
                 dragOrigin=pointer;dragAdd=modifyGroup;
-                pressedMember=direct?MemberAtPointer():null;
+                pressedMember=direct||!Dead?MemberAtPointer():null;
             }
             else MapClick();
         }
@@ -85,17 +86,18 @@ public sealed partial class Combat
             {
                 // Capture the badge at mouse-down. A vehicle can cross a flag's
                 // label and change its offset before the button is released.
-                if(direct&&pressedMember is {} hit&&(hit.Pilot||hit.Alive)&&Squad().Contains(hit))
-                {Pick(hit);Cue(Sound.Order);}
+                if((direct||!Dead)&&pressedMember is {} hit&&(direct&&hit.Pilot||hit.Alive)&&Squad().Contains(hit))
+                {direct=true;Pick(hit);Cue(Sound.Order);}
                 else MapClick();
             }
             return;
         }
         int mask=dragAdd?selectedMask:0;
+        var pins=LandingPins();
         foreach(var b in Squad())
         {
             if(!b.Alive&&!b.Pilot)continue;
-            var point=Badge(b);
+            var point=Badge(b,pins);
             if(TacticalView.Contains(point)&&point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
                 point.Y>=Math.Min(start.Y,pointer.Y)&&point.Y<=Math.Max(start.Y,pointer.Y))mask|=Bit(b);
         }
@@ -130,10 +132,11 @@ public sealed partial class Combat
         // Vehicle clicks on the main screen still go to the factory.
         Bot? nearest=null;
         double distance=double.MaxValue;
+        var pins=LandingPins();
         foreach(var b in Squad())
         {
             if(b.Pilot?!direct:!b.Alive)continue;
-            var mark=Badge(b);
+            var mark=Badge(b,pins);
             double separation=(mark-pointer).Length;
             if(!TacticalView.Contains(mark)||separation>(b.Pilot?18:12)||separation>=distance)continue;
             nearest=b;distance=separation;

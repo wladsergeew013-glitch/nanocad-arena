@@ -14,6 +14,32 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
     internal V Center=>WorldMid+new V(OffsetX,OffsetY,0);
     internal static bool Contains(V p)=>p.X>=Left&&p.X<=Right&&p.Y>=Bottom&&p.Y<=Top;
     internal V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
+    internal const double TagHalfWidth=31,TagHalfHeight=14;
+    internal V? BaseTag(bool east)
+    {
+        // Labels used to land on the two starting generators. Keep the tag
+        // clear of the separate landing site, depot, bay and gate as we pan.
+        var anchor=Plot(Strongholds.Position(east));
+        if(!Contains(anchor))return null;
+        int side=east?1:-1;
+        var depot=Plot(Combat.Depot(east));
+        var bay=Plot(Strongholds.Bay(east));
+        var flag=Plot(Sector.Location(Strongholds.Gate(east)));
+        var rear=Plot(Strongholds.Rear(east));
+        for(int i=0;i<10;i++)
+        {
+            double x=side*(i<2?63:i<6?-63:-116);
+            double y=side*(i%2==0?-1:1)*(i<2?43:i<4||i is 6 or 7?48:86);
+            var p=anchor+new V(x,y,0);
+            if(p.X-TagHalfWidth<Left+2||p.X+TagHalfWidth>Right-2||
+               p.Y-TagHalfHeight<Bottom+2||p.Y+TagHalfHeight>Top-2)continue;
+            bool Over(V v,double r)=>Math.Abs(p.X-v.X)<TagHalfWidth+r&&Math.Abs(p.Y-v.Y)<TagHalfHeight+r;
+            if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24))return p;
+        }
+        return null;
+    }
+    internal bool OverBaseTag(V pointer,bool east)=>BaseTag(east) is {} tag&&
+        Math.Abs(pointer.X-tag.X)<=TagHalfWidth&&Math.Abs(pointer.Y-tag.Y)<=TagHalfHeight;
     public V Vehicle(BaseView b,Sector[] flags)=>Plot(b.Position)+MapIcons.Offset(b,flags)*(1/Zoom);
     internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,-2746,4474),
                               Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,-1594,2938),64.03);

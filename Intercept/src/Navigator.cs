@@ -79,7 +79,7 @@ internal static partial class CommandScreen
         foreach(var a in g.Actors)
         {
             if(a.Fall!=0||a.IsCt!=home.East&&(a.Veil>=.6||!g.Seen(a.Eye)))continue;
-            var p=view.Plot(a.Eye);
+            var p=field.UnitIcon(a.Id,a.Eye);
             double distance=(p-ptr).Length;
             if(OnMap(p)&&distance<best){best=distance;hovered=a;}
         }
@@ -94,10 +94,11 @@ internal static partial class CommandScreen
         }
         foreach(var force in new[]{home,g.Economy.Rival})
         {
-            if((view.Plot(Strongholds.Position(force.East))-ptr).Length>18)continue;
+            var basePoint=Strongholds.Position(force.East);
+            if((view.Plot(basePoint)-ptr).Length>18&&!view.OverBaseTag(ptr,force.East))continue;
             color=Banner.Color(force.East);
             string name=force.East?L("Ядро","Core"):L("Штаб","HQ");
-            return name+(force.East==home.East||g.Seen(spot)?
+            return name+(force.East==home.East||g.Seen(basePoint)?
                 $"   /   {force.Integrity} / {force.MaxIntegrity} HP   /   "+L("Башня ","Tower ")+force.Tower+" HP":
                 L("   /   Вне обзора","   /   No vision"));
         }

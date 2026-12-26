@@ -144,7 +144,14 @@ internal static class SquadChecks
             g.HurtPlayer(500,p);
             for(int i=0;i<56;i++)Tick();
             Check(g.Dead&&g.MapOpen&&g.Snapshot().Strength(east).Wounded>0,"commander is counted on fall");
-            Shot("deploy",g.Snapshot());
+            var deploy=Shot("deploy",g.Snapshot());
+            var tagLabel=deploy.Labels.Single(l=>l.Text==(east?"ЯДРО":"ШТАБ")&&
+                l.Position.X<0&&l.Position.Y>=-247&&l.Position.Y<=211);
+            typeof(Combat).GetField("deployIndex",Flags)!.SetValue(g,5);
+            var aim=tagLabel.Position+new V(tagLabel.Text.Length*5.2,6.5,-90)-g.Snapshot().Front.Pointer;
+            g.Advance(p,new GameInput(Dx:aim.X,Dy:-aim.Y,Fire:true),.025);
+            Tick();
+            Check(g.Snapshot().Front.Selected==0&&!g.Snapshot().Field.Garage,"click on rendered HQ callout selects rear spawn");
         }
         // A genuine match with the default nine bots, both HQs on automatic.
         // Capture the board in play as well as deterministic layout fixtures.

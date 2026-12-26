@@ -156,7 +156,7 @@ internal static partial class CommandScreen
             }
             Row(++n,unit.Id,name,action+(unit.Manual?"  *":""),where,unit.Manual,route.Length-1,unit.Health);
             if(!unit.Alive&&!unit.Pilot)continue;
-            V badge=unit.Pilot?field.View.Vehicle(ride,g.Sectors):field.View.Plot(unit.Eye);
+            V badge=unit.Pilot?field.View.Vehicle(ride,g.Sectors):field.UnitIcon(unit.Id,unit.Eye);
             if(field.Chosen(unit.Id))
             {
                 var point=field.View.Plot(route.Length>0?route[0].Point:unit.Target);

@@ -7,6 +7,39 @@ internal static partial class MapIcons
     private const int Ink=0x071421,White=0xF5FAFF,Gold=0xFFDC76;
     private static readonly V[] Circle=Enumerable.Range(0,12)
         .Select(i=>new V(Math.Cos(Math.PI*i/6),Math.Sin(Math.PI*i/6),0)).ToArray();
+    internal static void Stronghold(List<ScreenPolygon> list,List<ScreenLabel> labels,
+        TacticalView view,bool east,string name,V pointer)
+    {
+        int color=Banner.Color(east);
+        V p=view.Plot(Strongholds.Position(east));
+        void Box(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
+        if(view.BaseTag(east) is {} tag)
+        {
+            bool hovered=view.OverBaseTag(pointer,east)||(pointer-p).Length<=15;
+            const double w=TacticalView.TagHalfWidth,h=TacticalView.TagHalfHeight;
+            int tone=hovered?White:color;
+            DraftGeometry.AddLine(list,p,tag,Ink,5);
+            DraftGeometry.AddLine(list,p,tag,tone,1.8);
+            Box(tag.X-w,tag.Y-h,2*w,2*h,Ink);
+            Box(tag.X-w+1,tag.Y-h+1,2*w-2,2*h-2,hovered?tone:0x142C3B);
+            Box(tag.X+(tag.X>p.X?w-4:-w),tag.Y-h,4,2*h,tone);
+            labels.Add(new(new V(tag.X-name.Length*5.2,tag.Y-6.5,90),name,17,hovered?Ink:tone));
+        }
+        if(east)
+        {
+            void Gem(double r,int c)=>list.Add(new(new[]{p+new V(0,r,0),p+new V(r,0,0),
+                p+new V(0,-r,0),p+new V(-r,0,0)},c));
+            Gem(18,Ink);Gem(15,color);Gem(10,Ink);Gem(5,color);
+        }
+        else
+        {
+            Box(p.X-15,p.Y-15,30,30,Ink);
+            Box(p.X-12,p.Y-12,24,24,color);
+            Box(p.X-8,p.Y-8,16,16,Ink);
+            Box(p.X-5,p.Y-4,10,6,color);
+            Box(p.X-2,p.Y+2,4,3,color);
+        }
+    }
     internal static void Supplies(List<ScreenPolygon> list,V p,double s,bool med,int color)
     {
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,p.X+x*s,p.Y+y*s,w*s,h*s,c);

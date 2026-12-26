@@ -31,11 +31,12 @@ public sealed partial class Combat
                 CheckGates(scene,east);
                 CheckRelief(scene,east);
                 CheckGunner(scene,east);
+                CheckMapIcons(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }
         }
-        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites, budgets, gates and squad roles / both maps and factions");
+        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites, budgets, gates, squad roles and map input / both maps and factions");
         return 0;
     }
 

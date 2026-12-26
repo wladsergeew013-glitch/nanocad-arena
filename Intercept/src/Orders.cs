@@ -3,6 +3,8 @@ namespace CadDustLab;
 public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool Tree)
 {
     public TacticalView View {get;init;}=default;
+    internal UnitPin[]? Pins {get;init;}=default;
+    internal V UnitIcon(int id,V eye)=>UnitPin.Locate(Pins,id,View.Plot(eye));
     public V? Ping {get;init;}=default;
     public RadioCall Signal {get;init;}=default;
     public int Build {get;init;}=default;
@@ -33,7 +35,7 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?(int[])home.Groups.Clone():Array.Empty<int>(),Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetOrders(bool manual)
     {
         delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
