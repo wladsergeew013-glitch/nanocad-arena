@@ -1,20 +1,26 @@
 namespace CadDustLab;
 
 // Worker-owned storage. None of these arrays may escape into a published Frame.
-public sealed class GeometryScratch
+public sealed partial class GeometryScratch
 {
     private sealed class Bucket { internal readonly List<V[]> Arrays=new(); internal int Used; }
-    private readonly Dictionary<int,Bucket> buckets=new();
+    private readonly Bucket?[] common=new Bucket[13];
+    private readonly Dictionary<int,Bucket> other=new();
     internal readonly Dictionary<int,List<Patch>> Leaves=new();
     public V[] Vertices(int length)
     {
-        if(!buckets.TryGetValue(length,out var bucket))buckets[length]=bucket=new();
+        Bucket? bucket;
+        if((uint)length<common.Length)bucket=common[length]??=new();
+        else if(!other.TryGetValue(length,out bucket))other[length]=bucket=new();
         if(bucket.Used==bucket.Arrays.Count)bucket.Arrays.Add(new V[length]);
         return bucket.Arrays[bucket.Used++];
     }
+    partial void ResetModels();
     public void Reset()
     {
-        foreach(var bucket in buckets.Values)bucket.Used=0;
+        ResetModels();
+        foreach(var bucket in common)if(bucket!=null)bucket.Used=0;
+        foreach(var bucket in other.Values)bucket.Used=0;
         foreach(var list in Leaves.Values)list.Clear();
     }
 }

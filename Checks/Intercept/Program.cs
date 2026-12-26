@@ -6,6 +6,11 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 
 const double dt = .025;
+if(args.Length>=2&&args[0]=="--scale-test")
+{
+    ManagedScale.Run(ScaleCase.Parse(args),args[1],CheckBatch);
+    return;
+}
 var scene = Scene.Load(ArenaDefinition.Port);
 if(args.Length==3&&args[0]=="--room-test")
 {

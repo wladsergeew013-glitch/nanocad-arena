@@ -11,6 +11,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="../../InterceptDemo/RoomTest.cs" />
+    <Compile Include="../../InterceptDemo/ScaleCase.cs" />
     <Reference Include="Intercept" HintPath="$(InterceptAssembly)" />
   </ItemGroup>
 </Project>

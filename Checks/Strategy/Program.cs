@@ -8,6 +8,8 @@ public sealed partial class Combat
     // Match the desktop duel runner. With no arguments only the fast checks run.
     static int Main(string[] args)
     {
+        if(args.Length==1&&args[0]=="--movement-check")return Scene.CheckMovement();
+        if(args.Length==1&&args[0]=="--projection-check")return ProjectionCheck.Run();
         if(args.Length==1&&args[0]=="--formation-check")return CheckFormation();
         if(args.Length==1&&args[0]=="--support-sample")
         {

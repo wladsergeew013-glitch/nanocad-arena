@@ -57,7 +57,7 @@ internal static partial class WorldArt
         }
     }
 
-    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded,FallProfile? preview=null)
+    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded,FallProfile? preview=null,GeometryScratch? scratch=null)
     {
         int id=-2000-actor.Id, seed=(actor.Id*3+actor.Variant)&15;
         int pose=seed%4, sign=(seed&1)==0?1:-1;
@@ -122,7 +122,7 @@ internal static partial class WorldArt
             double r=(machine?13:burst?24:split?20:15)*Math.Sqrt(UnitTime((age-.26)/1.07));
             foreach(var patch in Pool(at,down,lateral,id,seed,r,machine,fine))yield return patch;
         }
-        var mesh=new Mesh(eye,id);
+        var mesh=new Mesh(eye,id,scratch:scratch);
         void Bone(V a,V b,double w,double r,int c,double tip=1)
         {
             if(near)mesh.Round(a,b,ax,w,r,c,tip,fine&&w>=6);

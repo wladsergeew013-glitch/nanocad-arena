@@ -6,8 +6,8 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
 {
     public ScreenLabel[] Labels {get;init;}=Array.Empty<ScreenLabel>();
     public ScreenStroke[] Strokes {get;init;}=Array.Empty<ScreenStroke>();
-    // Only the staging lists are thread-local. Chunks retained by nanoCAD or a
-    // pending frame must never reference the staging buffers.
+    // Staging lists are thread-local. Public batches own their arrays permanently.
+    // The internal overload writes to a single display buffer's private storage.
     private const int MaxVertices=2880;
     private sealed class Workspace
     {
@@ -15,14 +15,21 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
         public readonly List<int> Faces=new(4*MaxVertices),Colors=new(MaxVertices);
     }
     [ThreadStatic] private static Workspace? workspace;
-    public static VectorBatch Build(Frame frame)
+    public static VectorBatch Build(Frame frame)=>Build(frame,null);
+    internal static VectorBatch Build(Frame frame,VectorStorage? storage)
     {
         // Keep every per-frame array below the 85 KB large-object heap threshold.
         var work=workspace??=new();
         var vertices=work.Vertices;var faces=work.Faces;var colors=work.Colors;
         vertices.Clear();faces.Clear();colors.Clear();
+        storage?.Begin();
         var chunks=new List<VectorChunk>(4);
-        void Flush(){if(vertices.Count==0)return;chunks.Add(new(vertices.ToArray(),faces.ToArray(),colors.ToArray()));vertices.Clear();faces.Clear();colors.Clear();}
+        void Flush()
+        {
+            if(vertices.Count==0)return;
+            chunks.Add(storage?.Copy(vertices,faces,colors)??new(vertices.ToArray(),faces.ToArray(),colors.ToArray()));
+            vertices.Clear();faces.Clear();colors.Clear();
+        }
         int order=0;
         foreach(var polygon in frame.Polygons)
         {

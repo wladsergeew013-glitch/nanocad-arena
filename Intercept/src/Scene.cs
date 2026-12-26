@@ -16,8 +16,25 @@ public readonly record struct V(double X,double Y,double Z)
     public override string ToString()=>$"({X:F1},{Y:F1},{Z:F1})";
 }
 public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
-{public V Center {get;}=CenterOf(Points);internal double SortKey;public DraftMark[]? Marks {get;init;}
- private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}}
+{
+    private V[] vertices=Points;
+    private int tint=Color,tag=FaceId;
+    public V[] Points {get=>vertices;init=>vertices=value;}
+    public int Color {get=>tint;init=>tint=value;}
+    public int FaceId {get=>tag;init=>tag=value;}
+    public V Center {get;private set;}=CenterOf(Points);
+    internal double SortKey;
+    public DraftMark[]? Marks {get;init;}
+    private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}
+
+    // Called exclusively for transient model faces in GeometryScratch. Static
+    // geometry, normals, marking data and published ScreenPolygons never enter it.
+    internal void Reuse(V[] points,int color,int face)
+    {
+        System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
+        vertices=points;tint=color;tag=face;Center=CenterOf(points);SortKey=0;
+    }
+}
 // Thousands of faces per view. Store their immutable descriptors in the list
 // itself so both the desktop renderer and the CAD worker avoid a heap object per face.
 public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1);
@@ -39,6 +56,7 @@ public sealed partial class Scene
     private readonly int[][] clipnodes;
     private readonly int[] playerClipRoots;
     private readonly int[] duckClipRoots;
+    private readonly MovementGrid? standingGrid,crouchGrid;
     private readonly int[] pointClipRoots;
     private readonly byte[][] visibility;
     private readonly int[][] leafFaces;
@@ -84,6 +102,8 @@ public sealed partial class Scene
         playerClipRoots=r.GetProperty("playerClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
         duckClipRoots=r.GetProperty("duckClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
         pointClipRoots=r.GetProperty("pointClipRoots").EnumerateArray().Select(x=>x.GetInt32()).ToArray();
+        if(playerClipRoots.Length!=0)standingGrid=MovementGrid.Compile(planes,clipnodes,playerClipRoots[0]);
+        if(duckClipRoots.Length!=0)crouchGrid=MovementGrid.Compile(planes,clipnodes,duckClipRoots[0]);
         visibility=r.GetProperty("visibility").EnumerateArray().Select(x=>Convert.FromBase64String(x.GetString()!)).ToArray();
         leafFaces=r.GetProperty("leafFaces").EnumerateArray().Select(x=>x.EnumerateArray().Select(v=>v.GetInt32()).ToArray()).ToArray();
         minimum=V.Read(r.GetProperty("bounds")[0]);maximum=V.Read(r.GetProperty("bounds")[1]);
@@ -303,12 +323,20 @@ public sealed partial class Scene
         foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return false;
         // Original GoldSrc standing-player hull: 32x32x72, eye 28 above origin.
         var center=eye-new V(0,0,duck?12:28);
-        foreach(int hull in duck?duckClipRoots:playerClipRoots)
+        var grid=duck?crouchGrid:standingGrid;
+        var roots=duck?duckClipRoots:playerClipRoots;
+        if(grid!=null&&!grid.Free(center))return false;
+        // All other hulls, including the sloped terrain, retain the original BSP.
+        for(int i=grid==null?0:1;i<roots.Length;i++)
         {
-            int n=hull;while(n>=0){var a=clipnodes[n];n=a[PlaneDistance(center,a[0])>=0?1:2];}
-            if(n==-2)return false;
+            if(!HullFree(roots[i],center))return false;
         }
         return true;
+    }
+    private bool HullFree(int n,V center)
+    {
+        while(n>=0){var a=clipnodes[n];n=a[PlaneDistance(center,a[0])>=0?1:2];}
+        return n!=-2;
     }
     public bool TryStance(V eye,bool crouched,bool grounded,out V result)
     {
@@ -347,10 +375,11 @@ public sealed partial class Scene
         // the last position instead of throwing and terminating the entire game.
         return eye;
     }
+    private static readonly double[] walkRises={0,4,8,12,16,18};
     public bool TryWalk(V from,V offset,out V result,double maxDrop=192,bool duck=false)
     {
         result=from;var target=from+offset;
-        foreach(double rise in new[]{0d,4,8,12,16,18})
+        foreach(double rise in walkRises)
         {
             var high=target+new V(0,0,rise);
             if(!CanOccupy(high,duck:duck))continue;
@@ -367,6 +396,48 @@ public sealed partial class Scene
         }
         return false;
     }
+    internal bool GroupModels {get;set;}=true;
+    private void InsertModel(List<Patch> body,Dictionary<int,List<Patch>> target)
+    {
+        if(body.Count==0)return;
+        // Use the extremal vertices of this pose, including weapon extensions.
+        // The BSP is not necessarily axis-aligned. For an intersected plane,
+        // resume the original per-face split at exactly this node and depth.
+        double x0=double.MaxValue,y0=double.MaxValue,z0=double.MaxValue;
+        double x1=double.MinValue,y1=double.MinValue,z1=double.MinValue;
+        foreach(var part in body)
+            foreach(var p in part.Points)
+            {
+                if(p.X<x0)x0=p.X;if(p.X>x1)x1=p.X;
+                if(p.Y<y0)y0=p.Y;if(p.Y>y1)y1=p.Y;
+                if(p.Z<z0)z0=p.Z;if(p.Z>z1)z1=p.Z;
+            }
+        int n=root,depth=0;
+        while(n>=0)
+        {
+            if(depth>100)return;
+            var node=nodes[n];var plane=planes[node[0]];
+            double a=plane[0],b=plane[1],c=plane[2];
+            double lo=(a>=0?x0:x1)*a+(b>=0?y0:y1)*b+(c>=0?z0:z1)*c-plane[3];
+            occupiedNodes[n]=true;
+            if(lo>=-.01)n=node[1];
+            else
+            {
+                double hi=(a>=0?x1:x0)*a+(b>=0?y1:y0)*b+(c>=0?z1:z0)*c-plane[3];
+                // Coplanar faces go to the front in Insert, even when the rest is behind.
+                if(hi>=-.01)
+                {
+                    foreach(var part in body)Insert(n,part,target,depth);
+                    return;
+                }
+                n=node[2];
+            }
+            depth++;
+        }
+        if(depth>100||leaves[-n-1]==-2)return;
+        if(!target.TryGetValue(n,out var list))target[n]=list=new();
+        list.AddRange(body);
+    }
     private void Insert(int n,Patch patch,Dictionary<int,List<Patch>> target,int depth=0)
     {
         if(patch.Points.Length<3||depth>100)return;
@@ -376,12 +447,19 @@ public sealed partial class Scene
             if(!target.TryGetValue(n,out var list))target[n]=list=new();list.Add(patch);return;
         }
         if(scratch!=null)occupiedNodes[n]=true;
-        var node=nodes[n];bool front=true,back=true;
-        foreach(var p in patch.Points){double d=PlaneDistance(p,node[0]);if(d<-.01)front=false;if(d>.01)back=false;}
+        var node=nodes[n];var plane=planes[node[0]];bool front=true,back=true;
+        double x=plane[0],y=plane[1],z=plane[2],w=plane[3];
+        foreach(var p in patch.Points){double d=p.X*x+p.Y*y+p.Z*z-w;if(d<-.01)front=false;if(d>.01)back=false;}
         if(front){Insert(node[1],patch,target,depth+1);return;}
         if(back){Insert(node[2],patch,target,depth+1);return;}
-        Insert(node[1],new(ClipPlane(patch.Points,node[0],1),patch.Color,patch.Normal,patch.FaceId),target,depth+1);
-        Insert(node[2],new(ClipPlane(patch.Points,node[0],-1),patch.Color,patch.Normal,patch.FaceId),target,depth+1);
+        Insert(node[1],Split(patch,node[0],1),target,depth+1);
+        Insert(node[2],Split(patch,node[0],-1),target,depth+1);
+    }
+    private Patch Split(Patch source,int plane,int sign)
+    {
+        var points=ClipPlane(source.Points,plane,sign);
+        return scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
+            :new(points,source.Color,source.Normal,source.FaceId);
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
     {
@@ -512,7 +590,7 @@ public sealed partial class Scene
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,Life=combat.Health
                 };
-                foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled),self,combat.Time,eye))
+                foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled,scratch:renderScratch),self,combat.Time,eye))
                     Insert(root,part,actors);
             }
             int downed=0;
@@ -524,7 +602,7 @@ public sealed partial class Scene
                 if(ActorCullingEnabled&&lens.Outside(center,124))continue;
                 if(actor.Fall>0)
                 {
-                    foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6))
+                    foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6,scratch:renderScratch))
                         Insert(root,patch,actors);
                     continue;
                 }
@@ -533,7 +611,8 @@ public sealed partial class Scene
                 // one world unit covers at least one pixel on the 1600x900 plane.
                 bool detail=(center-eye).Dot(forward)<=focal;
                 var body=WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,detail,renderScratch);
-                foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
+                if(GroupModels&&actor.Veil<=0&&body is List<Patch> parts)InsertModel(parts,actors);
+                else foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
             }
             int visibleSprays=0;

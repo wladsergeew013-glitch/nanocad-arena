@@ -7,6 +7,7 @@ internal sealed partial class GameWindow
     private bool mapTiming;
     private WorksTrial? worksTiming;
     private FlyerTrial? flyerTiming;
+    private ScaleMeter? scaleMeter;
     private long projectStart,copyStart;
     private bool referenceWindow,testImageCopy;
     private int nativeCopies;
@@ -27,7 +28,7 @@ internal sealed partial class GameWindow
         protected override bool ShowWithoutActivation=>true;
     }
 
-    internal void TimeWindow(string folder,bool drive,bool falls,bool snow,bool drop,bool hd,bool fine,bool map,bool works)
+    internal void TimeWindow(string folder,bool drive,bool falls,bool snow,bool drop,bool hd,bool fine,bool map,bool works,ScaleCase? scale=null)
     {
         Directory.CreateDirectory(folder);
         timing=true;driveTiming=drive;fallTiming=falls;dropTiming=drop;mapTiming=map;snow|=drop||map||works;
@@ -50,11 +51,20 @@ internal sealed partial class GameWindow
             game.RestartRound(player);
         }
         scene.DetailedLinework=fine;
-        FrameTrial.Prepare(scene,game,player,drive,works);
-        if(snow&&!works&&!drive)player.Place(scene,scene.GroundNear(new V(78,366,64.03)),1.10);
-        if(!drive&&!falls&&(!snow||hd))game.RecordMatches("EXE",Path.Combine(folder,"tapes"));
+        if(scale!=null)
+        {
+            if(!child||referenceWindow||testImageCopy)throw new InvalidOperationException("Use INTERCEPT_BENCH_SURFACE=child with the standard buffer");
+            scaleMeter=new(scale);
+            scale.Prepare(game,player,folder);
+        }
+        else
+        {
+            FrameTrial.Prepare(scene,game,player,drive,works);
+            if(snow&&!works&&!drive)player.Place(scene,scene.GroundNear(new V(78,366,64.03)),1.10);
+            if(!drive&&!falls&&(!snow||hd))game.RecordMatches("EXE",Path.Combine(folder,"tapes"));
+        }
         Application.Idle+=OnIdle;
-        using var watchdog=new System.Windows.Forms.Timer{Interval=30000};
+        using var watchdog=new System.Windows.Forms.Timer{Interval=scale==null?30000:scale.Live?210000:120000};
         using var host=child?new TestHost{ShowInTaskbar=false,FormBorderStyle=FormBorderStyle.None,
             StartPosition=FormStartPosition.Manual,Opacity=0,Bounds=Bounds}:null;
         if(host!=null)
@@ -71,9 +81,15 @@ internal sealed partial class GameWindow
         Application.Run(target);
         if(flyerTiming!=null)File.WriteAllLines(Path.Combine(folder,"flyer-stages.tsv"),
             stages.Prepend("frame\tpolygons\ttick_ms\tproject_ms\traster_ms\tcopy_ms\tfinish_ms"));
-        if(framesMs.Count!=FrameTrial.Total||painted<FrameTrial.Total-1)throw new InvalidOperationException($"Window test: {framesMs.Count} frames / {painted} paints");
-        if(!referenceWindow&&!testImageCopy&&nativeCopies<FrameTrial.Total-1)
+        if((scaleMeter?.Complete??framesMs.Count==FrameTrial.Total)==false||painted<framesMs.Count-1)
+            throw new InvalidOperationException($"Window test: {framesMs.Count} frames / {painted} paints");
+        if(!referenceWindow&&!testImageCopy&&nativeCopies<framesMs.Count-1)
             throw new InvalidOperationException($"Native presentations {nativeCopies} of {painted}");
+        if(scaleMeter!=null)
+        {
+            scaleMeter.Export(folder);
+            return;
+        }
         if(map&&(mapSteps<FrameTrial.Total-2||zoomSteps<240))throw new InvalidOperationException($"Map inactive {mapSteps}/{zoomSteps}");
         if(flyerTiming!=null)
         {

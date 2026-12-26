@@ -146,7 +146,6 @@ public sealed partial class Combat
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
             b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:OnSite(b)?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,
             Q(b.Goal.X),Q(b.Goal.Y),b.TargetId,b.Role,b.Claim,b.Rank,b.Template,(int)SpecialtyOf(b)};
-        int Wrecks(Base team)=>salvage.Count(v=>v.East==(team.HQ==BaseFor(true).HQ));
         string view=reviewHost=="Benchmark"?"bench":MapOpen?"map":MenuOpen||score?"menu":Dead?"down":Driving?"drive":"foot";
         // Keep five horizontal samples of the most populated pulse in this
         // slice. They represent individual paths, never a filled area over cover.
@@ -164,7 +163,7 @@ public sealed partial class Combat
             perf=new{view,ms=Math.Round(frameTotal*1000,3),
                 ticks=frames<=intervalTicks.Length?intervalTicks.AsSpan(0,frames).ToArray():null,
                 heap=Math.Round(GC.GetTotalMemory(false)/1048576d,1),
-                trails=trails.Count+mossBolts.Count+streams.Count,effects=effects.Count+mossSplashes.Count,wrecks=Demolition?0:Wrecks(home)+Wrecks(rival),
+                trails=trails.Count+mossBolts.Count+streams.Count,effects=effects.Count+mossSplashes.Count,wrecks=Demolition?0:salvage.Count,
                 remnants=debris.Count(VisibleRemnant)},
             player=new[]{0,Side,Q(lastEye.X),Q(lastEye.Y),Q(lastEye.Z),Health,Kills,Deaths,Demolition?Money:xp,Driving?6:8,0,0,0,0,-1,0,0,(int)(Infiltrator?Specialty.Prism:Specialty.Commander)},
             bots=Bots.Select(Actor).ToArray(),active=CanFight,

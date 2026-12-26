@@ -330,7 +330,7 @@ internal sealed class Walk:IDisposable
             Interlocked.Add(ref projectedBytes,GC.GetAllocatedBytesForCurrentThread()-bytes);
             Interlocked.Increment(ref projectedFrames);
         }
-        VectorBatch batch;using(diagnostics.Measure("vector_pack",false))batch=VectorBatch.Build(frame);
+        VectorBatch batch;using(diagnostics.Measure("vector_pack",false))batch=buffer.Pack(frame);
         Volatile.Write(ref diagnostics.LatestPrepared,Stopwatch.GetTimestamp());
         return new(request,batch,frame,frame.Polygons.Count,Compat.Elapsed(stamp).TotalMilliseconds,buffer);
     }

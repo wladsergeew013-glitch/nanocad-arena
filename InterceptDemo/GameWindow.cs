@@ -96,7 +96,7 @@ internal sealed partial class GameWindow : Form
         {
             if(timing)painted++;
             canvas.Compose(frame,scene.DetailedLinework,showFps?fps:null,decorate);
-            if(flyerTiming!=null)copyStart=Stopwatch.GetTimestamp();
+            if(flyerTiming!=null||scaleMeter!=null)copyStart=Stopwatch.GetTimestamp();
             bool native=canvas.Present(e.Graphics,!testImageCopy&&(!verifying||timing));
             if(timing&&native)nativeCopies++;
             return;
@@ -396,7 +396,12 @@ internal sealed partial class GameWindow : Form
         }
         if(worksTiming!=null)pose=worksTiming.Observe(state);
         if(fallTiming){pose=FrameTrial.FallCamera;state=FrameTrial.Falls(state,framesMs.Count);}
-        if(flyerTiming!=null)projectStart=Stopwatch.GetTimestamp();
+        if(scaleMeter!=null)
+        {
+            scaleMeter.Trial.Observe(framesMs.Count-1,ref pose,ref state);
+            scaleMeter.World(game,state);
+        }
+        if(flyerTiming!=null||scaleMeter!=null)projectStart=Stopwatch.GetTimestamp();
         frame = projection.Draw(scene,game.Time,pose,state);
     }
 
@@ -420,13 +425,19 @@ internal sealed partial class GameWindow : Form
             if (!timing && p != center) Cursor.Position = center;
             if(timing)framesMs.Add((now-last)*1000);
             game.Presented(now-last);
-            long start=flyerTiming==null?0:Stopwatch.GetTimestamp();
-            TickGame(timing?FrameTrial.Step:Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
+            scaleMeter?.Begin();
+            long start=flyerTiming==null&&scaleMeter==null?0:Stopwatch.GetTimestamp();
+            TickGame(timing&&scaleMeter?.Trial.Live!=true?FrameTrial.Step:Math.Min(.08, now - last), p.X - center.X, p.Y - center.Y);
             last = now;
-            long paint=flyerTiming==null?0:Stopwatch.GetTimestamp();
+            long paint=flyerTiming==null&&scaleMeter==null?0:Stopwatch.GetTimestamp();
             Refresh();
+            scaleMeter?.End(framesMs.Count,frame!.Polygons.Count,start,projectStart,paint,canvas.RasterEnd,copyStart,Stopwatch.GetTimestamp());
             if(flyerTiming!=null)MeasureFlyer(start,paint,Stopwatch.GetTimestamp());
-            if(timing&&framesMs.Count>=FrameTrial.Total){Close();return;}
+            if(timing&&(scaleMeter?.Complete??framesMs.Count>=FrameTrial.Total))
+            {
+                scaleMeter?.Finish(frame!);
+                Close();return;
+            }
             frames++;
             if (now - fpsStart >= .5)
             {

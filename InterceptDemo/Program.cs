@@ -7,6 +7,7 @@ internal static class Program
     [STAThread]
     private static int Main(string[] args)
     {
+        bool scale=args.Length>=2&&args[0]=="--scale-test";
         bool engineers=args.Length==2&&args[0]=="--engineer-test";
         bool tactics=args.Length==2&&args[0]=="--tactics-test";
         bool cabin=args.Length==2&&args[0]=="--cabin-test";
@@ -29,7 +30,7 @@ internal static class Program
         bool snowHd=args.Length==2&&args[0]=="--snow-fullhd-test";
         bool flyer=args.Length==2&&args[0]=="--flyer-test";
         bool timing = flyer||snowHd||args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -44,7 +45,12 @@ internal static class Program
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test",seed);return 0;}
             using var window = new GameWindow(verify);
-            if(aurora)window.AuroraReview(args[1]);
+            if(scale)
+            {
+                var test=ScaleCase.Parse(args);
+                window.TimeWindow(args[1],false,false,test.Snow,false,test.HD,false,false,false,test);
+            }
+            else if(aurora)window.AuroraReview(args[1]);
             else if(moss)window.MossReview(args[1]);
             else if(engineers)window.EngineerReview(args[1]);
             else if(tactics)window.TacticsReview(args[1]);

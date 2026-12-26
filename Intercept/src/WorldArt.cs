@@ -11,13 +11,15 @@ internal static partial class WorldArt
         private readonly int id;
         private readonly GeometryScratch? scratch;
         private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
+        private void Add(V[] vertices,int color)
+            =>surfaces.Add(scratch?.Facet(vertices,color,id)??new(vertices,color,FaceId:id));
         private void Quad(V a,V b,V c,V d,int color)
         {
             var points=Vertices(4);
             points[0]=a;points[1]=b;points[2]=c;points[3]=d;
-            surfaces.Add(new(points,color,FaceId:id));
+            Add(points,color);
         }
-        private readonly List<Patch> surfaces=new(64);
+        private readonly List<Patch> surfaces;
         private readonly double scale;
         private readonly V pivot;
         private V basisX,basisY,basisZ;
@@ -40,7 +42,7 @@ internal static partial class WorldArt
                 }
                 var triangle=Vertices(3);
                 triangle[0]=a;triangle[1]=points[face.B];triangle[2]=points[face.C];
-                surfaces.Add(new(triangle,color,FaceId:id));
+                Add(triangle,color);
             }
         }
         public void Turret(V center,Mount rig,int kind,int sample,double flash,int hand)
@@ -60,6 +62,7 @@ internal static partial class WorldArt
         public Mesh(V eye,int id,double scale=1,V pivot=default,GeometryScratch? scratch=null)
         {
             this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;this.scratch=scratch;
+            surfaces=scratch?.Model()??new(64);
         }
         private void Size(ref V a,ref V b,ref V across,ref double width,ref double depth)
         {
@@ -113,7 +116,7 @@ internal static partial class WorldArt
             if(!top&&axis.Dot(eye-a)>=0)return;
             var cap=Vertices(ring.Length);
             for(int i=0;i<cap.Length;i++)cap[i]=top?b+offsets[i]*tip:a+offsets[cap.Length-i-1];
-            surfaces.Add(new(cap,Lit(top?axis:axis*(-1)),FaceId:id));
+            Add(cap,Lit(top?axis:axis*(-1)));
         }
 
         public void Part(V a,V b,V across,double width,double depth,int color,double tip=1)
