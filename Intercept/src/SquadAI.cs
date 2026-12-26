@@ -18,8 +18,12 @@ public sealed partial class Combat
         while((occupied&(1<<slot))!=0)slot++;
         member.SquadSlot=slot;
         member.Role=slot switch{1 or 5=>2,2 or 8=>3,3 or 7=>1,_=>0};
-        member.ScoutFrame=slot==0&&others>=3;
-        if(lead!=null)lead.ScoutFrame=others>=3;
+        bool scout=others>=3;
+#if STRATEGY_LAB
+        if(trialKeepGunner&&member.IsCt)scout=others>=4;
+#endif
+        member.ScoutFrame=slot==0&&scout;
+        if(lead!=null)lead.ScoutFrame=scout;
     }
 
     private void AssignTask(Bot bot)
@@ -56,6 +60,10 @@ public sealed partial class Combat
         else if(!b.Enemy&&rally is {} mark)
             target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
         else if(b.Project is {} task)target=task.Site;
+#if STRATEGY_LAB
+        else if(trialGateRelief&&RelieveGuard(b))
+            target=sectors[Strongholds.Gate(b.IsCt)].Center;
+#endif
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
         else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))

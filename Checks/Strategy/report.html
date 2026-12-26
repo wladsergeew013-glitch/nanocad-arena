@@ -40,6 +40,15 @@ tbody td:first-child{white-space:normal;min-width:160px}
 summary{cursor:pointer;color:var(--e);font-weight:600;padding:12px 0}
 details{margin-top:18px;border-top:1px solid var(--edge)}
 code{color:var(--e)}
+.gateHead{display:flex;flex-wrap:wrap;gap:12px;align-items:end;margin:28px 0 14px}
+.gateHead h2{flex:2;min-width:190px;margin:0}
+.gateHead label{max-width:230px}
+.response{display:grid;grid-template-columns:1fr auto;align-items:baseline;gap:7px 14px;font-size:14px}
+.response span{display:flex;align-items:baseline}
+.response i{height:9px;min-width:9px;display:inline-block;margin-right:8px;border-radius:2px}
+.response strong{white-space:nowrap;font-weight:600}
+.responseSub{border-top:1px solid var(--edge);margin-top:16px;padding-top:14px}
+.gateTime{font-size:22px}
 @media(max-width:680px){body{padding:24px 16px}.grid{grid-template-columns:1fr}article{padding:16px}th,td{padding:9px 10px}label{min-width:130px}button{width:100%}}
 </style>
 <header>Перехват &nbsp;/&nbsp; Завоевание</header>
@@ -60,6 +69,20 @@ code{color:var(--e)}
 <tbody id="stats"></tbody></table>
 </div>
 <p>Черта означает, что показатель не собирали или не было подходящих событий. Прочность техники считается отдельно. Два источника лечения одного бойца на одном такте дают одно получение помощи с суммарной фактической прибавкой здоровья.</p>
+<section id="gates" hidden>
+<div class="gateHead">
+<h2>Оборона ворот</h2>
+<label id="versionLabel">Версия<select form="filters" id="version"><option value="1">Проверяемая</option><option value="0">Контроль</option></select></label>
+<label>Время боя<select form="filters" id="phase"><option value="690">После 11 мин 30 с</option><option value="180">С 3 до 11 мин 30 с</option><option value="0">Первые 3 минуты</option><option value="all">Весь матч</option></select></label>
+</div>
+<p>Рассматриваем только моменты, когда ворота оспаривают или уже взяли, а своей пехоты в радиусе 340 нет. На полосе видно, что в это время делал защитник. Ниже показано, кто шёл ему на смену.</p>
+<div class="grid" id="defense" aria-live="polite"></div>
+<details><summary>Кого учитываем на воротах</summary>
+<p>Один такт армии учитывается один раз. Если защитников несколько, сначала проверяем, идёт ли кто-то из них к воротам. Затем ищем защитника с другой задачей, после него пилота и только потом выбывшего из боя. Отсутствие роли означает, что отряд пока не получил защитника.</p>
+<p>Задача на ворота означает цель в квадрате флага или прикрытие этого флага. Доля сближения учитывает только такты с такой задачей, когда расстояние за шаг сократилось больше чем на 0,1. Остановка для стрельбы и обход здания тоже могут временно прекратить сближение.</p>
+<p>В нижней части карточки все доли даны от того же времени без пехоты. Приоритет получает защитник, затем медик или механик, затем другой боец. Свободный медик не занят помощью, личным приказом, сборкой или посадкой в технику. Во время боя у него может быть другая цель.</p>
+</details>
+</section>
 <details><summary>Посмотреть каждую пару матчей</summary>
 <div class="scroll" tabindex="0"><table><thead><tr><th>Карта и состав</th><th>Число</th><th>Наблюдатель</th><th>Было</th><th>Длина</th><th>Стало</th><th>Длина</th></tr></thead><tbody id="pairs"></tbody></table></div></details>
 <details><summary>Как читать показатели</summary>
@@ -95,9 +118,41 @@ const rows=[
     ['Восстановлено HP','hp'],['Поднято раненых','revived'],['Восстановлена прочность техники','hull'],
     ['Бункеры инженеров','bunker'],['Улучшения бункеров','upgrade'],['Угроза воротам без пехоты вблизи',x=>share(x.empty,x.late)]
 ];
+const duty=[['returning','Задача у ворот','#68e1cb'],['elsewhere','Другая задача','#a8b8fc'],
+    ['crew','В экипаже','#ffc273'],['down','Выбыл из боя','#ff886b'],['no_guard','Роль ещё не занята','#92a9ba']];
+const relief=[['returning','Защитник'],['medic','Медик или механик'],['other','Другой боец'],
+    ['no_goal','Есть пехота, нет задачи у ворот'],['no_foot','Нет живой пехоты на поле']];
+function gateCard(games,side){
+    const phase=el('phase').value||'690';
+    const records=games.flatMap(g=>Object.entries(g.gates[side]).filter(([k])=>phase==='all'||k===phase).map(([,row])=>row));
+    const total={};
+    for(const row of records)for(const [k,v] of Object.entries(row))total[k]=(total[k]||0)+v;
+    const t=total;
+    const head='<article><h3 class="'+side+'">'+names[side]+' &nbsp; / &nbsp; '+(side==='W'?'A':'D')+'</h3>';
+    if(!t.steps)return head+'<small>Матчи закончились до этого отрезка.</small></article>';
+    if(!t.unsafe)return head+'<small>В этом отрезке воротам ничего не угрожало.</small></article>';
+    const sec=v=>number(v*.08,1)+' с';
+    const overview='<b class="gateTime">'+share(t.empty,t.unsafe)+' угрозы без пехоты</b><small>'+sec(t.empty)+' из '+sec(t.unsafe)+' угрозы за выбранные бои</small>';
+    if(!t.empty)return head+overview+'</article>';
+    const lines=list=>list.map(([k,label,c])=>'<span>'+(c?'<i style="background:'+c+'"></i>':'')+label+
+        '</span><strong>'+share(t[k],t.empty)+'</strong>').join('');
+    return head+overview+'<div class="bar" aria-hidden="true">'+duty.map(([k,,c])=>'<i style="color:'+c+';flex:'+t[k]+'"></i>').join('')+
+        '</div><div class="response">'+lines(duty)+'</div><p>'+(t.returning?'Сближение с воротами в течение '+share(t.closing,t.returning)+' времени с этой задачей.':'Защитник не получал задачи у ворот.')+
+        '</p><h3 class="responseSub">У кого задача у ворот</h3><div class="response">'+lines(relief)+'</div>'+
+        '<p>Из '+sec(t.no_goal)+' без назначения свободный медик или механик доступен '+sec(t.idle_reserve)+'.</p>'+
+        '<small>Из общего времени без пехоты враг владел флагом '+sec(t.open_empty)+'.</small></article>';
+}
+function gateSummary(versions){
+    const has=versions.map(list=>list.length>0&&list.every(g=>g.gates));
+    el('gates').hidden=!has.some(Boolean);
+    el('versionLabel').hidden=!has.every(Boolean);
+    const index=has.every(Boolean)?(el('version').value==='0'?0:1):has[1]?1:0;
+    el('defense').innerHTML=has[index]?['W','E'].map(s=>gateCard(versions[index],s)).join(''):'';
+}
 function render(){
     const items=data.filter(p=>['map','pov','bots','seed'].every(k=>!el(k).value||el(k).value===String(p[k])));
     const versions=[0,1].map(i=>items.map(p=>p.runs[i]));
+    gateSummary(versions);
     el('counts').textContent='Пар матчей в выборке — '+items.length+'   ·   Всего игр — '+items.length*2;
     if(!items.length){for(const id of ['results','stats','pairs'])el(id).innerHTML='';return;}
     el('results').innerHTML=score(versions[0],'01   /   Контроль')+score(versions[1],'02   /   Проверяемая версия');
@@ -109,6 +164,7 @@ function render(){
 }
 for(const n of new Set(data.map(x=>x.seed)))el('seed').add(new Option(String(n),String(n)));
 el('filters').addEventListener('change',render);
+for(const id of ['phase','version'])el(id).addEventListener('change',render);
 el('filters').addEventListener('reset',()=>queueMicrotask(render));
 render();
 </script>

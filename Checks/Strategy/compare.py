@@ -60,10 +60,28 @@ def verify_construction(games, events, seed):
         previous[match] = time
 
 
+def verify_gates(front, gates):
+    require(len(gates) == len(front), "gate phase count")
+    require(gates[0] == front[0][:6] +
+            "empty open_empty no_guard down crew returning elsewhere closing medic other no_goal no_foot idle_reserve".split(),
+            "gate header")
+    for line, (a, b) in enumerate(zip(front[1:], gates[1:]), 2):
+        require(len(b) == 19 and b[:6] == a[:6], f"gate phase {line}")
+        values = list(map(int, b[6:]))
+        empty, opened, absent, down, crew, returning, elsewhere, closing, medic, other, no_goal, no_foot, reserve = values
+        steps, captured, unsafe, uncovered, all_down, all_crew, _, aims = map(int, a[6:14])
+        require(min(values) >= 0 and 0 <= captured <= unsafe <= steps and empty == uncovered <= unsafe
+                and opened <= min(empty, captured) and empty - opened <= unsafe - captured, f"gate exposure {line}")
+        require(empty == absent + down + crew + returning + elsewhere and closing <= returning
+                and down <= all_down and crew <= all_crew, f"gate guard {line}")
+        require(empty == returning + medic + other + no_goal + no_foot and reserve <= no_goal
+                and returning + medic + other <= aims, f"gate relief {line}")
+
+
 def verify(before, after, experiment=False):
     names = ["strategy", "front", "economy", "fleets"]
     # Keep support for comparing a pre-Q01 baseline with Q01.
-    for extra in ("flanks", "returns", "support", "construction"):
+    for extra in ("flanks", "returns", "support", "construction", "gates"):
         if (before / (extra + ".tsv")).exists():
             names.append(extra)
     for name in names:
@@ -86,6 +104,8 @@ def validate(after, experiment=False, *, needs_returns=True, needs_support=True,
         verify_returns(front, rows(after, "returns"), experiment)
     if needs_support or (after / "support.tsv").exists():
         verify_support(front, rows(after, "support"))
+    if (after / "gates.tsv").exists():
+        verify_gates(front, rows(after, "gates"))
     require(len(front) == len(flanks), "phase count")
     require(flanks[0] == front[0][:7] + "owned_flanks safe_flanks safe_ticks foot_ticks low_hp_ticks plant_ticks".split(), "header")
     foot_column = front[0].index("foot")

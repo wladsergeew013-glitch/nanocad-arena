@@ -9,6 +9,16 @@ from compare import require, rows, validate
 SIDES = ("W", "E")
 RESULTS = {"CORE DESTROYED": "W", "HQ DESTROYED": "E", "LIMIT": "-"}
 INCOME = {1, 2, 5, 6}
+SCENARIOS = {
+    "engineers": ("Инженеры на флангах", "0.41.0", "Инженеры",
+                  "В предварительной сборке инженеры укрепляют внешние флаги, а свободные бойцы поддерживают поздний штурм."),
+    "flanks": ("Высадка на флангах", "0.41.0", "Общие фланги",
+               "В эксперименте Коллектив может возвращаться на свои безопасные B, C, F и G."),
+    "gate-relief": ("Подмена у ворот", "Инженеры", "Подмена",
+                    "После потери ворот в поздней фазе ближайший свободный медик или механик может подменить защитника. Обе стороны следуют одному правилу."),
+    "keep-gunner": ("Стрелок и «Призма»", "Инженеры", "Стрелок",
+                    "В эксперименте Коллектив получает бойца с клинками после появления пятого бойца. В группе из четырёх остаётся штурмовик с винтовкой."),
+}
 
 
 def read_series(patterns, experiment=False):
@@ -34,6 +44,12 @@ def read_series(patterns, experiment=False):
                 records[tuple(row[:3])] = entry
                 games[seed, map_name, int(start), observer] = entry
             blocks = [rows(folder, file)[1:] for file in ("front", "flanks", "returns", "support")]
+            if (folder / "gates.tsv").exists():
+                header, *gates = rows(folder, "gates")
+                for front, row in zip(blocks[0], gates):
+                    runs = records[tuple(row[:3])].setdefault("gates", {"W": {}, "E": {}})
+                    runs[row[4]][row[5]] = dict(zip(header[6:], map(int, row[6:])),
+                                               steps=int(front[6]), unsafe=int(front[8]))
             for battle, lanes, waves, care in zip(*blocks):
                 unit = records[tuple(battle[:3])][battle[4]]
                 unit["foot"] += int(lanes[10])
@@ -66,11 +82,25 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--baseline", nargs="+", required=True, help="Folders or glob patterns")
     parser.add_argument("--candidate", nargs="+", required=True)
-    parser.add_argument("--collective-flanks", action="store_true", help="Allow the Q03 comparison group")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--collective-flanks", action="store_true", help="Allow the Q03 comparison group")
+    group.add_argument("--scenario", choices=["engineers", "gate-relief", "keep-gunner"],
+                       help="Label the compared rule set")
     parser.add_argument("--output", type=Path, required=True)
     args = parser.parse_args()
     pairs = paired(read_series(args.baseline), read_series(args.candidate, args.collective_flanks))
     template = Path(__file__).with_name("report.html").read_text(encoding="utf-8")
+    scenario = "flanks" if args.collective_flanks else args.scenario
+    if scenario:
+        title, before, after, description = SCENARIOS[scenario]
+        if scenario in ("gate-relief", "keep-gunner"):
+            require(all("gates" in run for pair in pairs for run in pair["runs"]), "Both variants need gates.tsv")
+        template = (template.replace("Баланс двух армий", title).replace("Сравнение матчей", title)
+                    .replace("Один и тот же старт разыгран в двух версиях.", description)
+                    .replace("01   /   Контроль", "01   /   " + before)
+                    .replace("02   /   Проверяемая версия", "02   /   " + after)
+                    .replace(">Проверяемая</option>", ">" + after + "</option>")
+                    .replace(">Контроль</option>", ">" + before + "</option>"))
     data = json.dumps(pairs, ensure_ascii=True, separators=(",", ":"), allow_nan=False).replace("<", "\\u003c")
     require(args.output.suffix.lower() == ".html" and not args.output.exists(), "Use a new HTML file")
     args.output.write_text(template.replace("/*DATA*/[]", data), encoding="utf-8")

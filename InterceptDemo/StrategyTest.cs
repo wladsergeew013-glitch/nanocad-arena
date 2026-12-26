@@ -79,6 +79,9 @@ public sealed partial class Combat
     private sealed class FrontSurvey
     {
         private readonly bool east;
+#if STRATEGY_LAB
+        public readonly GateStudy Gates=new();
+#endif
         private readonly int[] waves=new int[(int)WaveExit.Fallback+1];
         private readonly int[] waveTick=new int[(int)WaveExit.Fallback+1];
         private readonly double[] care=new double[(int)AidSource.RelayRepair+1];
@@ -148,6 +151,9 @@ public sealed partial class Combat
                 near++;if(b.Role==1)guardNear++;
             }
             if(unsafeGate&&near==0)exposed++;
+#if STRATEGY_LAB
+            Gates.Sample(sim,east,gate,unsafeGate&&near==0);
+#endif
             footTicks+=footNow;lowHpTicks+=lowNow;
             kills+=nowKills-previousKills;losses+=nowDeaths-previousDeaths;prism+=nowPrism-previousPrism;
             previousKills=nowKills;previousDeaths=nowDeaths;previousPrism=nowPrism;
@@ -179,6 +185,10 @@ public sealed partial class Combat
         using var power=new StreamWriter(Path.Combine(folder,"economy.tsv"),false){AutoFlush=true};
         power.WriteLine("map\tstart\tfaction\tseed\tside\tperiod\tseconds\tproduced\tbattery\tspent\tvehicles\tmodules\trefund\tbalance\tbuilt\tlost\tlive_avg\tfoot_avg\tflag_avg\tpilot_avg\tinfantry_at_flags\tgrid_avg\tpower_starved_s\tproduction_gap_s\tgaps\tquick_refits\tautopilot_at_s\tfirst_heavy_s");
         using var front=new StreamWriter(Path.Combine(folder,"front.tsv"),false){AutoFlush=true};
+#if STRATEGY_LAB
+        using var gates=new StreamWriter(Path.Combine(folder,"gates.tsv"),false);
+        gates.WriteLine(GateStudy.Header);
+#endif
         front.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\topen\tunsafe\tno_response\tguard_down\tguard_crew\tguard_near\tresponding\tinside\tattacking\tat_enemy\theld\troster\tfoot\tdead\tkills\tlosses\tprism_kills\tscouts");
         using var flanks=new StreamWriter(Path.Combine(folder,"flanks.tsv"),false){AutoFlush=true};
         using var returns=new StreamWriter(Path.Combine(folder,"returns.tsv"),false){AutoFlush=true};
@@ -231,7 +241,12 @@ public sealed partial class Combat
                 void FlushFront()
                 {
                     foreach(var army in sentries)
+                    {
+#if STRATEGY_LAB
+                        army.Gates.Flush(gates,sim.matchKey,phase);
+#endif
                         army.Write(front,flanks,sim.matchKey,phase,returns,support);
+                    }
                 }
                 bool sampled=false;
                 for(int i=0;i<22500&&!sim.MatchComplete;i++)

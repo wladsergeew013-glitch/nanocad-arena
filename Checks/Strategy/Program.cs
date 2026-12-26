@@ -3,16 +3,21 @@ namespace CadDustLab;
 public sealed partial class Combat
 {
     private bool trialCollectiveFlanks;
+    private bool trialKeepGunner;
 
     // Match the desktop duel runner. With no arguments only the fast checks run.
     static int Main(string[] args)
     {
-        if((args.Length==2||args.Length==3&&args[2]=="--collective-flanks")&&int.TryParse(args[1],out int seed))
+        if((args.Length==2||args.Length==3&&args[2] is "--collective-flanks" or "--gate-relief" or "--keep-gunner")&&int.TryParse(args[1],out int seed))
         {
-            StrategyTest(args[0],true,false,seed,g=>g.trialCollectiveFlanks=args.Length==3);
+            StrategyTest(args[0],true,false,seed,g=>{
+                g.trialCollectiveFlanks=args.Length==3&&args[2]=="--collective-flanks";
+                g.trialGateRelief=args.Length==3&&args[2]=="--gate-relief";
+                g.trialKeepGunner=args.Length==3&&args[2]=="--keep-gunner";
+            });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [NEW_DIRECTORY SEED [--collective-flanks]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
@@ -23,12 +28,36 @@ public sealed partial class Combat
                 CheckWaves(scene,east,true);
                 CheckRecovery(scene,east);
                 CheckSites(scene,east);
+                CheckGates(scene,east);
+                CheckRelief(scene,east);
+                CheckGunner(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }
         }
-        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites and budgets / both maps and factions");
+        Console.WriteLine("PASS flanks, return sites, healing, revivals, repairs, engineer sites, budgets, gates and squad roles / both maps and factions");
         return 0;
+    }
+
+    static void CheckGunner(Scene scene,bool east)
+    {
+        foreach(bool trial in new[]{false,true})
+        {
+            var g=new Combat(scene,true,new CombatPreferences(9,1,4,10,east?Team.CT:Team.T,UiLanguage.English,false),16044);
+            g.RestartRound(new Player(scene),true);
+            g.Bots.Clear();
+            g.trialKeepGunner=trial;
+            for(int i=1;i<=5;i++)
+            {
+                var member=new Bot{Id=i,IsCt=east};
+                g.Bots.Add(member);
+                g.JoinSquad(member);
+                bool prism=east&&i>=(trial?5:4);
+                if(g.Scout(g.Bots[0])!=prism||g.Bots.Count(g.Scout)!=(prism?1:0)||
+                    g.Bots[0].Role!=0||i==5&&member.Role!=0)
+                    throw new InvalidOperationException($"Assault slot / {east} / {i} / {trial}");
+            }
+        }
     }
 
     static void CheckFlanks(Scene scene,bool east)
