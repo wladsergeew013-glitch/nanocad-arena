@@ -24,6 +24,7 @@ public sealed partial class Combat
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
+            CheckPassages(scene,Require);
             var player=new Player(scene);
             var g=new Combat(scene,true,null,16044);
             g.RestartRound(player,true);

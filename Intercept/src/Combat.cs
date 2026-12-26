@@ -103,6 +103,8 @@ public sealed partial class Combat
         public int Lane,Role;
         internal Troop Commission;
         internal double RequisitionAt;
+        internal V MarchMark;
+        internal double MarchTime,LastStride;
         internal Refuge RefugeKind;
         internal bool FallingBack=>RefugeKind!=Refuge.None;
         internal int MedicalSite=-1;
@@ -670,7 +672,7 @@ public sealed partial class Combat
     {
         if(scene.InTower(p))return true;
         foreach(var wall in scene.Shelters)
-            if(wall.Overlaps(p,false)||wall.BunkerRoof&&wall.OverBunker(p))return true;
+            if(!wall.Shutter&&(wall.Overlaps(p,false)||wall.BunkerRoof&&wall.OverBunker(p)))return true;
         return false;
     }
     private void RefreshObstacles()
@@ -1028,9 +1030,11 @@ public sealed partial class Combat
         StepSound(before,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
         bot.Travel+=moved;bot.WalkPhase+=moved/100;bot.Speed=moved/dt;
         if(moved<speed*dt*.15)bot.StuckTime+=dt;else bot.StuckTime=Math.Max(0,bot.StuckTime-dt);
-        if(bot.StuckTime>.7)
+        if(bot.StuckTime>.7||Progression&&Circling(bot,dt))
         {
-            if(bot.Waypoint<bot.Path.Count)bot.Avoid.Add(scene.Navigation.Nearest(bot.Path[bot.Waypoint]).Id);
+            bot.MarchTime=0;
+            if(Progression)AvoidPassage(bot);
+            else if(bot.Waypoint<bot.Path.Count)bot.Avoid.Add(scene.Navigation.Nearest(bot.Path[bot.Waypoint]).Id);
             if(!Demolition&&!bot.FallingBack&&bot.Avoid.Count>=2&&bot.Role!=1)
             {
                 bot.Lane=(bot.Lane+1)%4;bot.DecideAt=0;

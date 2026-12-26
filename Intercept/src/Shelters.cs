@@ -126,6 +126,22 @@ public sealed partial class Combat
         }
         return false;
     }
+    // A portal directly behind a new post points into the post from both
+    // sides. Choose a clear exit farther along the route, not the changing
+    // sideways component of this frame's velocity.
+    private static double GateExit(Bot bot,V center)
+    {
+        int end=Math.Min(bot.Waypoint+5,bot.Path.Count);
+        for(int i=bot.Waypoint;i<end;i++)
+        {
+            double offset=bot.Path[i].X-center.X;
+            if(Math.Abs(offset)>32)return Math.Sign(offset);
+        }
+        double goal=bot.Goal.X-center.X;
+        if(Math.Abs(goal)>32)return Math.Sign(goal);
+        return bot.Eye.X<center.X?-1:1;
+    }
+
     // The static navigation mesh predates fieldworks. Route around the complete
     // cover including both side posts, so squad members do not trap each other.
     private V ClearBarricade(Bot bot,V motion)
@@ -145,6 +161,10 @@ public sealed partial class Combat
                     if(x> -27&&Math.Abs(y)>6)return new(0,-Math.Sign(y),0);
                     return new V(-wall.Side,-y/10,0).Unit;
                 }
+                // A path along a clear side must not be deflected back into its
+                // previous portal. Only divert if the next steps approach a wall.
+                if(Math.Abs(local.X)>76&&Math.Abs(local.X+motion.X*40)>76||
+                   Math.Abs(y)>76&&Math.Abs(y+motion.Y*40)>76)continue;
                 // A stale path can lead into the doorway until its replan.
                 // Pick the close corner and stay on that side until clear.
                 var goal=bot.Goal-middle;
@@ -160,7 +180,30 @@ public sealed partial class Combat
             if(wall.Slot<Sector.Count||wall.Slot>=Sector.GridStart||wall.High.Y-wall.Low.Y<120)continue;
             var center=(wall.Low+wall.High)*.5;
             var d=center-bot.Eye;
-            if(Math.Abs(d.X)>62||Math.Abs(d.Y)>88||Math.Abs(d.Z)>73)continue;
+            if(Math.Abs(d.X)>62||Math.Abs(d.Z)>73)continue;
+            if((improved&(1<<wall.Slot))!=0&&-d.Y is >76 and <190)
+            {
+                // A gunport extends the old wall by a gate at Y+105 and a
+                // second pillar at Y+153. Approach the opening squarely. The
+                // real shutter, team ownership and all collision tests still apply.
+                double dx=Math.Abs(d.X),y=-d.Y;
+                int id=wall.Slot-Sector.Count,side=bot.IsCt?-1:1;
+                bool friendly=wall.Side==side&&sectors[id].Owner==side;
+                bool inside=dx<=30&&y is >80 and <130;
+                bool crossing=d.X*motion.X>0&&Math.Abs(motion.X)>.32;
+                if(friendly&&y<168&&(inside||crossing))
+                {
+                    if(Math.Abs(y-105)>11)return new V(0,Math.Sign(105-y),0);
+                    return new V(GateExit(bot,center),(105-y)/24,0).Unit;
+                }
+                if(crossing&&y>=88&&dx<=48&&y<176)
+                    return new V(0,1,0);
+                // Slide *past* the top of the pillar rather than bouncing
+                // between a northward detour and a southward waypoint.
+                if(y>=176&&motion.Y<0&&(dx<=31||crossing&&dx<=43))
+                    return new V(GateExit(bot,center),Math.Max(0,(183-y)/10),0).Unit;
+            }
+            if(Math.Abs(d.Y)>88)continue;
             if(d.X*motion.X<=0||Math.Abs(d.X)>36&&Math.Abs(motion.X)<.28)continue;
             double sign=Math.Abs(d.Y)<3?(bot.Id%2==0?1:-1):-Math.Sign(d.Y);
             return new V(Math.Abs(d.Y)>82?Math.Sign(d.X)*.82:0,sign,0).Unit;

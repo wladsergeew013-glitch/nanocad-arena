@@ -139,6 +139,7 @@ public sealed partial class Combat
         scene.Shelters=pieces.ToArray();
         endurance[slot]+=PortHull-215;
         improved|=1<<slot;
+        routedWalls=-1; // The slot already existed, but its footprint grew.
         SetSentryTip(slot,PortPivot(id)+new V(side*41,0,0));
     }
     private void GunportTick(int id,Player player)

@@ -12,8 +12,36 @@ public sealed partial class Combat
     private static int CellAt(double n)=>(int)Math.Floor(n/CellWidth);
     private void ClearMarch()
     {
+        routedWalls=routedTowers=-1;
         routes.Clear();Array.Clear(waitingPath,0,waitingPath.Length);scanTurn=0;
         columns.Clear();activeColumns.Clear();
+    }
+    // A unit can walk at full speed on alternating steps without leaving a
+    // doorway. Count only sustained movement towards a distant assignment.
+    // Pauses, close work and exchanges of fire do not imply a blocked route.
+    private bool Circling(Bot b,double dt)
+    {
+        if(b.Resting||b.Waypoint>=b.Path.Count||!b.FallingBack&&Time-b.LastSeen<.55||Across(b.Eye,b.Goal)<115)
+        {b.MarchTime=0;return false;}
+        if(b.MarchTime==0||Time-b.LastStride>.3||Time<b.LastStride||Across(b.Eye,b.MarchMark)>41)
+        {b.MarchMark=b.Eye;b.MarchTime=0;}
+        b.LastStride=Time;b.MarchTime+=dt;
+        return b.MarchTime>=1.2;
+    }
+
+    private void AvoidPassage(Bot b)
+    {
+        if(b.Waypoint>=b.Path.Count)return;
+        // A portal has two points, one on each side. Blacklisting our own
+        // cell does nothing because A* already starts there.
+        var nav=scene.Navigation;
+        int here=nav.Nearest(b.Eye).Id;
+        for(int i=b.Waypoint;i<b.Path.Count;i++)
+        {
+            int next=nav.Nearest(b.Path[i]).Id;
+            if(next==here)continue;
+            b.Avoid.Add(next);break;
+        }
     }
     private void AssembleMarch(double dt,bool assess)
     {
