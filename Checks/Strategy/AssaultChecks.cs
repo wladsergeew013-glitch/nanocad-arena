@@ -26,6 +26,13 @@ public sealed partial class Combat
             }
             var lead=Add(1,182);var wing=Add(2,249);
             var hidden=Add(3,60);hidden.Enemy=true;hidden.IsCt=!east;
+            lead.Role=1;
+            g.sectors[i]=new(i,side,side,true);
+            Require(g.FlagApproach(lead,c)==c&&lead.Covering<0,"guard responds to alarm without inventing a target");
+            wing.LastSeen=g.Time;wing.LastKnown=c;
+            Require(!flag.Contains(g.FlagApproach(lead,c))&&g.OrderFor(lead).Task==SectorTask.Sweep,
+                "guard screens a confirmed threat");
+            wing.LastSeen=-100;lead.Role=0;g.sectors[i]=flag;
             Require(flag.Contains(g.FlagApproach(lead,c)),"an unobserved defender gives no warning");
             for(int t=0;t<10;t++)
             {

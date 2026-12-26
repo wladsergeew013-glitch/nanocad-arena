@@ -131,7 +131,10 @@ public sealed partial class Combat
             int sign=bot.IsCt?-1:1;
             var c=s.Center;double range=Across(c,bot.Eye);
             bool hostile=s.Owner==-sign;
-            if(range>650||s.Owner==sign&&!s.Contested&&s.Hull==0)return desired;
+            if(range>650)return desired;
+            // A guard leaves the window on a friendly alarm. With no actual
+            // sighting the job is to reinforce, not to screen our own flag.
+            if(s.Owner==sign&&s.Hull==0&&(!s.Contested||bot.Role==1&&!DefenseContact(bot,s,out _)))return desired;
             if(s.Contains(bot.Eye)&&s.Hull==0)return bot.Eye;
             // Melee frames must close on a defender or strike the tower itself.
             // Riflemen first clear it. A continuing sighting never times out.
