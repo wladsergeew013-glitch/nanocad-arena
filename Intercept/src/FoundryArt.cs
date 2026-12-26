@@ -1,39 +1,15 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    // One cached side profile for store cards, the near model and world pickups.
-    private static readonly Dictionary<string,ScreenPolygon[]> profiles=Combat.Catalog.ToDictionary(w=>w.Id,w=>
-    {
-        var list=new List<ScreenPolygon>();KitArt.Model(list,w,0,0,1);
-        return list.ToArray();
-    });
-
     internal static IEnumerable<Patch> Loot(DropView drop,V eye)
     {
-        var a=profiles[drop.Weapon];int id=-10000-drop.Id;
-        var axis=new V(Math.Sin(drop.Heading),Math.Cos(drop.Heading),0);
-        var side=new V(axis.Y,-axis.X,0);
-        var origin=drop.Position+Z*.85;
-        double scale=Combat.Kits[drop.Weapon].Category==1?.24:.225;
-        if((origin-eye).Length>360)
-        {
-            var low=new Mesh(eye,id);
-            low.Part(origin-axis*10,origin+axis*16,side,2.4,1.3,Combat.Kits[drop.Weapon].Color,.5);
-            low.Part(origin-axis*6,origin-axis*8+side*7,axis,2,1.4,0x394E60);
-            foreach(var p in low.Sorted())yield return p;yield break;
-        }
-        foreach(var layer in a)
-        {
-            var poly=new V[layer.Points.Length];
-            for(int i=0;i<poly.Length;i++)poly[i]=origin+axis*(layer.Points[i].X*scale)+side*(layer.Points[i].Y*scale)+Z*2.35;
-            for(int j=0;j<poly.Length;j++)
-            {
-                V p=poly[j],q=poly[(j+1)%poly.Length];
-                if((q-p).Length<5)continue;
-                yield return new(new[]{p-Z*2.3,q-Z*2.3,q,p},0x243546,FaceId:id);
-            }
-            yield return new(poly,layer.Color,FaceId:id);
-        }
+        var gun=WeaponMesh.Get(Combat.Kits[drop.Weapon]);
+        var along=new V(Math.Sin(drop.Heading),Math.Cos(drop.Heading),0);
+        double span=(eye-drop.Position).Length;
+        var center=drop.Position+Z*(gun.GroundClearance+.12);
+        var m=new Mesh(eye,-10000-drop.Id,pivot:center);
+        FitWeapon(m,gun,center-along*gun.Center,along,Z,default,span<225?2:span<440?1:0,false);
+        return m.Sorted(span<245);
     }
 
     private static void Bastion(Mesh post,Sector s,V root,V eye,double time)
@@ -86,112 +62,165 @@ internal static partial class WorldArt
     }
     private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,ScrapHull? salvage=null)
     {
-        var m=new Mesh(eye,salvage is {} h?-19700-h.Key:-5375);
-        var t=b.Age;
-        double fall=salvage is {} lost?lost.Value>0?Math.Clamp((at.Z-lost.Point.Z+64.03)/345,0,.999):1:scene.Trace(at,at-Z*345);
-        var floor=salvage is {} wreck?wreck.Point-Z*62.03:at-Z*(345*fall)+Z*2;
-        var x=new V(Math.Cos(b.LostCourse),Math.Sin(b.LostCourse),0);
-        var y=Z.Cross(x);
-        bool close=(eye-at).Length<900;
-        if(t<1.6)
+        if(salvage is not { } wreck)
         {
-            // A ring of separate lobes replaces the single overlapping fireball.
-            // Darker, taller smoke stays visible behind the short-lived hot core.
-            for(int i=0;i<(close?12:7);i++)
+            // The inspection gallery can also supply one frozen loss.
+            double trace=scene.Trace(at,at-Z*1800);
+            wreck=new(0,b.East,b.LostUnit,at,at+Z*(64.03-1800*trace),b.LostCourse,b.Age,trace<1?1:0);
+        }
+        var paths=wreck.Paths??Fracture.Trace(scene,wreck,b.Azimuth??wreck.Course);
+        var m=new Mesh(eye,salvage==null?-5375:-19700-wreck.Key);
+        double t=wreck.Age;
+        bool flyer=wreck.Model==3,hive=wreck is {East:true,Model:2},bastion=wreck is {East:false,Model:4};
+        bool glider=wreck is {East:true,Model:1};
+        bool track=wreck is {East:false,Model:2} or {East:true,Model:4};
+        bool fine=(eye-(t<1?at:paths[0].Rest)).Length<1150;
+        int metal=wreck.East?0x4F797D:0x516886,trim=wreck.East?0x6CE1CE:0xF78040;
+        const int carbon=0x152131,plate=0x314356,edge=0x8497A3;
+        var front=(eye-at).Unit;
+        V r=front.Cross(Z).Unit;
+        if(r.Length<.1)r=new(1,0,0);
+        V u=r.Cross(front);
+        if(t<1.82)Eruption(m,at,eye,t,wreck.Key,wreck.Model==1?1.26:flyer?1.54:1.75,true,true);
+        if(wreck.Value<=0&&t>2.3)return m.Sorted();
+        V deck=paths[0].Position(t);
+        if(t>=paths[0].Time&&wreck.Value>0)
+        {
+            V dirt=wreck.Point-Z*63.3;
+            m.Haze(dirt,new(1,0,0),new(0,.71,0),78,0x151A21,149,wreck.Key);
+            double f=t-paths[0].Time;
+            if(f<.9&&fine)for(int j=0;j<9;j++)
             {
-                double angle=2.4*i;
-                var d=new V(Math.Cos(angle),Math.Sin(angle),0);
-                double age=t-i*.019;
-                if(age<0||age>1.3)continue;
-                double r=(8+(i%3)*3+21*Math.Sin(Math.Sqrt(age/1.3)*Math.PI));
-                var p=at+d*(Math.Sqrt(age)*(51+19*(i%3)))+Z*(age*(55+33*(i%4))-13);
-                int tone=age>.56||i%4==0?i%2==0?0x343B4B:0x54586B:i%3==0?0xFF5C1F:0xFF9526;
-                m.Round(p-Z*(r*.54),p+Z*(r*.32),d,r*.82,r*.87,tone,1.08);
-                m.Round(p+Z*(r*.32),p+Z*r+d*4,d,r*.91,r*.95,tone,.31);
+                double a=2.4*j+wreck.Key;
+                var dir=new V(Math.Cos(a),Math.Sin(a),0);
+                V p=dirt+dir*(47+Math.Sqrt(f)*93)+Z*(7+f*10);
+                m.Haze(p,r,u*.61,10+24*f,scene.Arena.Snow?0xE2F3FF:0xB7A698,103*(1-f/.9),a);
             }
-            if(t<.74)
+        }
+        if(flyer&&t>paths[0].Time&&t<paths[0].Time+.86)
+            Eruption(m,paths[0].Rest,eye,(t-paths[0].Time)*1.62,wreck.Key+40,1.08,true,true);
+        for(int i=0;i<paths.Length;i++)
+        {
+            var path=paths[i];
+            var p=path.Position(t);
+            double f=Math.Min(1,t/path.Time);
+            double tumble=path.Roll*f;
+            double yaw=wreck.Course+path.Turn*f;
+            V x=new(Math.Cos(yaw),Math.Sin(yaw),0);
+            V y=Z.Cross(x);
+            V z=Z*Math.Cos(tumble)+y*Math.Sin(tumble);
+            y=z.Cross(x);
+            int k=(i&1)==0?-1:1;
+            V P(double a,double b,double h)=>p+x*a+y*b+z*h;
+            void Bar(V a,V b,double width,double height,int c,double tip=1)=>m.Part(a,b,y,width,height,c,tip);
+            void Wheel(V q,double size)
             {
-                double pulse=Math.Sin(Math.PI*Math.Sqrt(t/.75));
-                var center=at+Z*(7+t*52);
-                var light=center+Z*(pulse*26);
-                m.Round(center-Z*(28*pulse),light,x,41*pulse,42*pulse,0xFFCC32,.68);
-                m.Round(light,light+Z*(33*pulse),x,29*pulse,28*pulse,0xFFFF98,.37);
-                for(int i=0;i<(close?22:9);i++)
+                m.Round(q-y*5,q+y*5,z,size,size,carbon,1,fine);
+                V d=y*(y.Dot(eye-q)<0?-1:1);
+                m.Round(q+d*5,q+d*6,z,size*.6,size*.6,edge,.82);
+                if(fine)m.Round(q+d*6,q+d*6.8,z,size*.29,size*.29,carbon);
+            }
+            if(i==0)
+            {
+                double l=flyer?61:bastion?24:hive?35:53;
+                if(hive||glider)
                 {
-                    double angle=i*2.4;
-                    var d=new V(Math.Cos(angle),Math.Sin(angle),0);
-                    var ray=d*(70+i*21%128)+Z*(55+i*77%200);
-                    var p=at+ray*Math.Sqrt(t)-Z*(t*t*185);
-                    var tail=p-ray.Unit*(8+13*(i%4));
-                    m.Part(tail,p,Z.Cross(d),2.1,2.1,i%3==0?0xFFF9AB:0xFFAF42,.17);
-                    m.Part(p,p+Z*3,d,1.8,2,0xFFFFEB);
+                    m.Round(P(0,0,-10),P(0,0,8),x,l,30,carbon,.81);
+                    m.Round(P(0,0,7),P(0,0,15),x,l*.82,23,metal,.66);
                 }
-                if(close&&at.Z-floor.Z<88)
+                else
                 {
-                    var r=23+185*t;
-                    for(int i=0;i<24;i++)
+                    Bar(P(-l,0,0),P(l,0,0),flyer?18:28,11,plate,.68);
+                    Bar(P(-l+9,0,10),P(l*.4,0,12),20,6,carbon,.59);
+                    if(track)for(int s=-1;s<=1;s+=2)
                     {
-                        V Edge(int n)=>floor+new V(Math.Cos(n*Math.PI/12),Math.Sin(n*Math.PI/12),0)*r;
-                        m.Part(Edge(i),Edge(i+1),Z,1,6*pulse,t<.41?0xFFBB55:0x81533B);
+                        Bar(P(-52,s*30,-1),P(43,s*30,1),9,10,carbon,.86);
+                        Bar(P(-55,s*31,9),P(37,s*31,13),11,3,metal);
+                        if(fine)for(int j=-1;j<2;j++)Wheel(P(j*26,s*37,-2),9);
+                    }
+                }
+                Bar(P(-l*.68,-18,11),P(l*.56,-18,12),3,3,trim,.29);
+                if(fine)m.Round(P(-5,0,11),P(-5,0,17),x,14,14,carbon);
+            }
+            else if(i==1)
+            {
+                if(track)
+                {
+                    m.Round(P(0,0,-10),P(0,0,4),x,28,21,metal,.78);
+                    m.Round(P(0,0,4),P(0,0,9),x,17,15,carbon,.82);
+                    m.Round(P(11,0,1),P(76,0,-8),y,5,5,plate,.8);
+                    m.Round(P(64,0,-6),P(74,0,-7),y,5.2,5.2,edge);
+                    Bar(P(-18,-16,-4),P(15,-14,-2),2,3,trim);
+                }
+                else
+                {
+                    m.Round(P(-15,0,-4),P(12,0,6),y,17,14,metal,.68);
+                    m.Round(P(10,0,5),P(16,0,7),y,10,9,carbon,.8);
+                    m.Round(P(16,0,7),P(18,0,8),y,6,6,t<.67?trim:plate,.6);
+                    if(!hive&&!flyer)Bar(P(5,0,4),P(45,0,-8),3,4,carbon);
+                }
+            }
+            else if(flyer||glider)
+            {
+                // Outboard wings and the two lift units scatter separately.
+                if(i==4)
+                {
+                    m.Round(P(-21,0,2),P(19,0,-2),z,12,12,carbon,.8);
+                    m.Round(P(-11,0,1),P(6,0,-1),z,13,13,metal);
+                }
+                else
+                {
+                    var a=P(17,-13*k,-1);var b2=P(-22,46*k,1);
+                    m.Part(a,b2,x,24,5,metal,.27);
+                    m.Part(a+z*4,b2+z*1,x,8,2,trim,.24);
+                    if(!wreck.East)
+                    {
+                        m.Round(P(0,0,-6),P(0,0,7),x,19,19,carbon,.88);
+                        m.Round(P(0,0,7),P(0,0,8),x,12,12,plate);
                     }
                 }
             }
-        }
-        // A collapsed armoured shell is still recognisable once the smoke clears.
-        if(t>Math.Max(.28,Math.Sqrt(fall)*.85)&&fall<1)
-        {
-            m.Round(floor-Z,floor+Z,x,74,54,0x1C2731);
-            m.Part(floor-x*44+Z*11,floor+x*47+Z*7,y,31,9,0x273440,.71);
-            m.Part(floor-x*18+Z*25,floor+x*26+Z*20,y,21,13,0x425265,.57);
-            for(int k=-1;k<=1;k+=2)
+            else if(hive||bastion)
             {
-                if(b.LostUnit==3)
-                {
-                    m.Part(floor+y*(k*14)+Z*16,floor+y*(k*87)-x*34+Z*9,x,25,6,0x3D535D,.22);
-                    m.Part(floor-x*30+Z*21,floor-x*57+y*(18*k)+Z*44,y,4,11,0x324351,.5);
-                }
-                else if(b.East&&b.LostUnit==1)
-                    m.Part(floor-x*39+y*(k*36)+Z*17,floor+x*83+y*(k*38)+Z*5,y,13,13,0x344653,.2);
+                m.Round(P(0,-7,0),P(0,7,0),x,10,10,carbon);
+                Bar(P(-3,0,1),P(28,0,5),7,8,metal,.48);
+                m.Part(P(-3,0,0),P(-21,20*k,-6),z,8,6,plate,.38);
+                if(fine)m.Round(P(-4,-8,0),P(-4,8,0),x,6,6,edge);
+                if(bastion&&i<4)Bar(P(11,0,7),P(38,0,8),6,4,carbon,.68);
             }
-            for(int i=-1;i<=1;i++)
+            else
             {
-                var axle=floor+x*(i*23)-y*27+Z*12;
-                if(b.LostUnit!=3&&!b.East&&(b.LostUnit!=1||i!=0))
+                Wheel(p,10);
+                if(track||i==4)Bar(P(-15,4,5),P(17,4,4),6,4,metal,.64);
+                if(fine)Bar(P(-7,7,7),P(16,6,6),4,2,trim,.41);
+            }
+            if(t<path.Time&&i>0&&fine)
+                for(int j=1;j<=4;j++)
                 {
-                    m.Round(axle,axle-y*9,x,11,11,0x17212C,.9);
-                    m.Round(axle-y*9,axle-y*11,x,5,5,0x526174);
+                    if(t<.035*j)continue;
+                    V wake=path.Position(t-.035*j);
+                    m.Haze(wake,r,u,2.4+j*1.65,j==1?0xFF8124:0x363D45,143-21*j,i+t);
                 }
-                if(b.East&&b.LostUnit==2)
-                    foreach(int k in new[]{-1,1})
-                    {
-                        var joint=floor+x*(i*32)+y*(k*45)+Z*(i==1?34:17);
-                        m.Part(floor+Z*12,joint,Z,9,7,0x354A59);
-                        m.Part(joint,joint+y*(k*29)-Z*(i==1?30:14)+x*12,x,8,7,0x202633,.4);
-                    }
-                if(t<5)
+            if(t<4.2&&(i<2||fine&&i%3==0))
+            {
+                double heat=Math.Min(1,(4.2-t)*.62),flicker=1+.22*Math.Sin(21*t+i*13);
+                V q=p+Z*(i==0?19:10);
+                if(i<2)
                 {
-                    var ember=axle+y*15+Z*14;
-                    m.Part(ember,ember+x*4+Z*(15+10*Math.Sin(8*t+i*13)),x,6,6,0xFF6D24,.05);
+                    m.Fire(q+Z*6,r,u*(1.71*flicker),(i==0?12:7)*heat,0xDF421D,0xFF9F2B,t*2+i,false);
+                    m.Haze(q,r,u,22*heat,0xFF632B,64*heat,i);
                 }
+                m.Streak(q,q+Z*(21*flicker*heat)+x*(4*heat),3.7*heat,0xFFAE45);
             }
         }
-        for(int i=0;i<((eye-at).Length<850?14:6);i++)
-        {
-            var d=new V(Math.Cos(i*2.4),Math.Sin(i*2.4),0);
-            var u=Z.Cross(d);
-            double distance=26+(i*29%92);
-            double a=Math.Min(1,t/(.74+.05*i));
-            var p=at+(floor-at)*a+d*(distance*a)+Z*(a*(1-a)*(241+i*19));
-            var axis=d*Math.Cos(a*9+i)+Z*Math.Sin(a*9+i);
-            m.Part(p-axis*12+Z*9,p+axis*8+Z*9,u,7+i%9,4,i%3==0?0x4B5968:0x242E39,.46);
-            if(i%3==0&&t<5)m.Part(p+Z*10,p+Z*(19+Math.Sin(t*14)*4),u,3,3,0xFF7033,.14);
-        }
-        if(t>1&&t<6)
-            for(int i=0;i<5;i++)
+        if(t<7.5)
+            for(int i=0;i<(fine?10:5);i++)
             {
-                var a=(t*.42+i*.2)%1;
-                var p=floor+new V(a*51+14*Math.Sin(i),14*Math.Cos(i),26+a*120);
-                m.Round(p,p+Z*22+x*7,y,12+13*a,9+12*a,i%2==0?0x373B45:0x49525E,.66);
+                double f=(t*.63+i*.207)%1;
+                if(t<f/.63)continue;
+                double amount=Math.Min(1,(7.5-t)*.42);
+                V q=paths[0].Position(t-f/.63)+new V(f*46+9*Math.Sin(i),15*Math.Cos(i),20+f*121);
+                m.Haze(q,r,u,8+27*f,i%2==0?0x253043:0x4C5560,145*amount*(1-f*f),i*.6+f);
             }
         return m.Sorted();
     }

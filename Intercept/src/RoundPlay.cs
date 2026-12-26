@@ -15,7 +15,7 @@ public sealed partial class Combat
     public bool Rounds {get;}
     public int Difficulty {get;private set;}
     public int ZoomLevel {get;private set;}
-    public double Fov=>ZoomLevel==0?90:Weapon.Id switch{
+    public double Fov=>TubeZoom>0?90-56*TubeZoom:ZoomLevel==0?90:Weapon.Id switch{
         "awp"=>ZoomLevel==1?40:18,"scout"=>ZoomLevel==1?45:24,"orion"=>ZoomLevel==1?48:20,
         _=>Installed.HasFlag(Module.Focus)?52:Weapon.Shape=="pistol"?71:65};
     public double MouseScale=>Fov/90*MouseSensitivity/DefaultSensitivity;
@@ -201,7 +201,7 @@ public sealed partial class Combat
             foreach(var b in Bots)JoinSquad(b);
         }
         ResetEquipment(manual||swap);
-        Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;hitUntil=0;ResetMoss();ResetAurora();effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
+        Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;spentCases.Clear();hitUntil=0;ResetMoss();ResetAurora();effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
         if(RoundNumber==0||!manual)RoundNumber++;
         Terminal=new((RoundNumber-1)%2,0,0,Occupancy.Empty);
@@ -241,7 +241,7 @@ public sealed partial class Combat
     private EndEffect playerEnd;
     private static EndEffect FinishEffect(string? shape)=>shape switch
     {
-        "vapor"=>EndEffect.Mist, "acid"=>EndEffect.Acid, "flare"=>EndEffect.Heat, _=>EndEffect.None
+        "rocket"=>EndEffect.Burst, "vapor"=>EndEffect.Mist, "acid"=>EndEffect.Acid, "flare"=>EndEffect.Heat, _=>EndEffect.None
     };
     public void HurtPlayer(int damage,Player player,V? from=null,DamageType kind=DamageType.Standard,
         EndEffect ending=EndEffect.None)

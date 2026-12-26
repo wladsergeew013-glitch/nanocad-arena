@@ -9,12 +9,12 @@ public sealed partial class Combat
     private bool wantShoulder;
     private CameraPose? shoulder;
     private bool UseShoulder=>wantShoulder&&shoulder.HasValue&&!Driving&&!Dead&&!Scoped&&!landingPlayer&&!CrouchingForView;
-    private bool CrouchingForView=>lastCrouched||chair!=null||singleReady;
+    private bool CrouchingForView=>lastCrouched||chair!=null||singleReady||WatchingShot||DroppingTube;
 
     private void ShoulderTick(Player player)
     {
         shoulder=null;
-        if(!wantShoulder||Driving||Dead||Scoped||landingPlayer||player.Crouched||chair!=null||singleReady)return;
+        if(!wantShoulder||Driving||Dead||Scoped||landingPlayer||player.Crouched||chair!=null||singleReady||WatchingShot||DroppingTube)return;
         shoulder=ShoulderPose(handling.Aim(player.Camera),null);
     }
     private CameraPose? ShoulderPose(CameraPose aim,Bot? viewer)

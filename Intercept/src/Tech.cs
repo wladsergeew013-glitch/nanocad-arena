@@ -25,7 +25,7 @@ internal static class Tech
         return index switch
         {
             0=>L("Пластины","Plating"),1=>L("Бастионы","Bastions"),2=>L("Цитадель","Citadel"),
-            3=>L("Логистика","Logistics"),4=>"KITE 24",5=>"ORION 6",6=>L("Батарея","Battery"),
+            3=>L("Логистика","Logistics"),4=>Armory.Name(Combat.Kits["kite"],east),5=>Armory.Name(Combat.Kits["orion"],east),6=>L("Батарея","Battery"),
             7=>east?L("Сота","Hive"):L("Танк","Tank"),8=>east?L("Свод","Vault"):L("Летун","Flyer"),
             9=>L("Дозор","Sentry"),10=>L("Воздушный щит","Air shield"),11=>L("Перехват","Interception"),
             12=>L("Инвертор","Inverter"),13=>L("Институт","Institute"),14=>L("Энергосеть","Grid"),

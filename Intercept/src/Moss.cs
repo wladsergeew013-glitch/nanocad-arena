@@ -1,7 +1,12 @@
 namespace CadDustLab;
 
 public enum MossTarget { Range, Surface, Ally, Actor, Hull, Base, Shield, Flag, Station, Facility, Post, Factory }
-public readonly record struct MossDrop(int Shot,V Tail,V Center);
+public readonly record struct MossDrop(int Shot,V Tail,V Center)
+{
+    public int Source {get;init;}=default;
+    public double Age {get;init;}=default;
+    public bool Ionic {get;init;}=default;
+}
 public readonly record struct MossMark(int Shot,int Source,int Side,double Time,double Flight,V Point,
     MossTarget Kind,int Target,double Before,double After,int GuardBefore,int GuardAfter)
 {
@@ -41,7 +46,7 @@ public sealed partial class Combat
 
     private void ResetMoss()
     {
-        mossBolts.Clear();mossSplashes.Clear();mossEyes.Clear();mossCenters.Clear();
+        ClearOrdnance();mossBolts.Clear();mossSplashes.Clear();mossEyes.Clear();mossCenters.Clear();
         mossNotice=peerMossNotice=null;
     }
     private void LaunchMoss(Bot? owner,V origin,V direction,double power)
@@ -49,7 +54,7 @@ public sealed partial class Combat
         var delta=direction.Unit*Kits["moss"].Range;
         int side=owner==null?Side:owner.IsCt?-1:1;
         mossBolts.Add(new(++mossSequence,owner,side,origin,delta,Time,power,owner==null?Installed:Module.None));
-        if(owner!=null)RemoteAudio(origin,origin+delta,false);
+        if(owner!=null)NearbyShot(owner,origin+delta,Kits["moss"]);
     }
     private MossDrop[] VisibleMoss()
     {
@@ -58,13 +63,13 @@ public sealed partial class Combat
         for(int i=0;i<drops.Length;i++)
         {
             var b=mossBolts[i];double t=Time-b.Start;
-            drops[i]=new(b.Id,b.At(t-.043),b.At(t));
+            drops[i]=new(b.Id,b.At(t-.043),b.At(t)){Source=b.Owner?.Id??0,Age=t,Ionic=b.Side<0&&!Demolition};
         }
         return drops;
     }
     private void BeginMossFrame()
     {
-        if(mossBolts.Count==0)return;
+        if(mossBolts.Count==0&&roundsInFlight.Count==0)return;
         mossPlayer=lastEye;
         mossEyes.Clear();mossCenters.Clear();
         foreach(var b in Bots)if(b.Alive)mossEyes[b]=b.Eye;
@@ -102,10 +107,10 @@ public sealed partial class Combat
 
     // Subtract the movement of each target over this part of the frame.
     // Avoid sweeping through a teleport, a new pilot or a respawn.
-    private bool SweepMoss(MossBolt shot,Player player,double t0,double t1,double u,double v)
+    private readonly record struct ProjectileContact(double Fraction,MossTarget Kind,int Id,Base? Vehicle,Bot? Victim,V Eye);
+    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player player,double u,double v)
     {
-        V a=shot.At(t0),b=shot.At(t1);
-        var wall=FirstSolid(a,b,shot.Side,u,v);
+        var wall=FirstSolid(a,b,ownerSide,u,v);
         double first=wall.Fraction;
         var kind=wall.Kind;
         int id=wall.Id;
@@ -117,18 +122,25 @@ public sealed partial class Combat
             if(move.Length>90)move=default;
             double f=HitBox(a+move*(1-u),b+move*(1-v),current);
             if(f>=first)return;
-            first=f;id=actor?.Id??0;kind=side==shot.Side?MossTarget.Ally:MossTarget.Actor;
+            first=f;id=actor?.Id??0;kind=side==ownerSide?MossTarget.Ally:MossTarget.Actor;
             victim=actor;eye=current-move*(1-u-(v-u)*f);
         }
         foreach(var actor in Bots)
-            if(actor.Alive&&actor!=shot.Owner)
+            if(actor.Alive&&!actor.Pilot&&actor!=owner)
                 Actor(actor,actor.Eye,mossEyes.GetValueOrDefault(actor,actor.Eye),actor.IsCt?-1:1);
-        if(shot.Owner!=null&&!Dead&&!Driving&&!landingPlayer)Actor(null,player.Eye,mossPlayer,Side);
+        if(owner!=null&&!Dead&&!Driving&&!landingPlayer)Actor(null,player.Eye,mossPlayer,Side);
         if(!Demolition&&kind==MossTarget.Actor&&postsInPlay.Count>0)
         {
-            int cover=CoveringStation(id,shot.Origin);
+            int cover=CoveringStation(id,origin);
             if(cover>=0){kind=MossTarget.Station;id=cover;}
         }
+        return new(first,kind,id,wall.Vehicle,victim,eye);
+    }
+    private bool SweepMoss(MossBolt shot,Player player,double t0,double t1,double u,double v)
+    {
+        V a=shot.At(t0),b=shot.At(t1);
+        var wall=FirstContact(a,b,shot.Side,shot.Owner,shot.Origin,player,u,v);
+        var (first,kind,id,_,victim,eye)=wall;
         if(first>=1)return false;
         V point=a+(b-a)*first;
         double age=t0+(t1-t0)*first;
@@ -154,7 +166,7 @@ public sealed partial class Combat
                 }
                 if(shot.Owner is {} killer&&before>0&&after<=0)
                 {
-                    if(victim==null){Earn(killer);Record(killer.Id,0,killer.IsCt,model.Name);}
+                    if(victim==null){Earn(killer);Record(killer.Id,0,killer.IsCt,Armory.Name(model,!Demolition&&killer.IsCt));}
                     killer.Kills++;PayBot(killer,Demolition?EliminationPay:280);
                 }
                 break;

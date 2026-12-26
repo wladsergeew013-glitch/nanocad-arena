@@ -1,0 +1,69 @@
+namespace CadDustLab;
+
+public sealed partial class Combat
+{
+    // One process, both ends of a real temporary room. No window and no sound device.
+    private static int CheckRoomFire()
+    {
+        var scene=Scene.Load(ArenaDefinition.Glacier);
+        foreach(bool east in new[]{false,true})
+        {
+            string root=Path.Combine(Path.GetTempPath(),"Intercept-fire-"+Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(root);
+            try
+            {
+                var g=new Combat(scene,true,new CombatPreferences(9,1,4,10,east?Team.CT:Team.T,UiLanguage.English,false),205);
+                var player=new Player(scene);
+                g.RestartRound(player,true);
+                g.Time=g.freezeEnds+16;
+                g.suit=2;
+                using var owner=FolderMatch.Create(root,true,9);
+                using var join=FolderMatch.Join(FolderMatch.Find(root).Single());
+                g.Attach(owner);
+                var sounds=new List<GameAudio.Voice>();
+                g.Stepped+=sounds.Add;
+                int index=0;
+                void Key(bool fire)
+                {
+                    join.Send(new(++index,0,0,0,0,false,false,fire,index/2,0,0,0));
+                    ExpectArms(SpinWait.SpinUntil(()=>owner.Controls?.Serial==index,3000),"mailbox input");
+                    g.PeerTick(.016);
+                }
+                Key(false);
+                var b=g.seat??throw new InvalidOperationException("missing guest");
+                b.Eye=new(888,1395,64);b.Heading=0;b.ReloadUntil=0;
+                g.lastEye=b.Eye+new V(64,0,0);g.lastYaw=0;g.EnableSound(true);
+                g.Equip(Kits["cyclone"],true);
+                g.lastShot=g.Time-.032;
+                b.WeaponId="m3";b.Magazine=8;b.NextShot=0;
+                Key(true);
+                ExpectArms(b.Magazine==7&&g.trails.Count(t=>t.Source==b.Id&&t.Machine==east)==7,"network spread");
+                ExpectArms(sounds.Any(s=>s.Kind==Armory.Report(Kits["m3"],east)&&s.Pan<-.45),"directional nearby report "+string.Join(", ",sounds));
+                g.Time+=.025;
+                g.PeerTick(.016);
+                ExpectArms(b.Magazine==7,"network interval");
+                g.PublishPeer(player);
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.ShotIndex==1,4000),"mailbox world");
+                var f=join.Latest!.Frame;
+                ExpectArms(f.SpentBrass.Length==(east?0:1)&&f.Flash&&f.ShotAge<.05&&f.Weapon.Id=="m3","guest visual");
+                ExpectArms(f.Actors.Any(a=>a.Id==0&&a.GunMotion.Kick>0),"host recoil");
+                var frame=scene.Render(f.Time,join.Latest!.Camera,f);
+                ExpectArms(frame.Polygons.Count>0,"guest rendered");
+                b.WeaponId="comet";b.Magazine=3;b.NextShot=0;g.Time+=.8;
+                Key(true);
+                g.PublishPeer(player);
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.ShotIndex==2,4000),"plasma packet");
+                ExpectArms(join.Latest!.Frame.Flights is [{Rocket:false}]&&b.Magazine==2,"guest plasma");
+                Console.WriteLine($"PASS room {(east?"Collective":"Dominion")} / 7 pellets, 1 trigger, spatial audio and plasma in flight");
+            }
+            finally
+            {
+                // Only files created in this test's fresh, private room.
+                foreach(var name in new[]{"input.json","world.json","owner.lock","guest.lock","Intercept-041-glacier.room"})
+                    File.Delete(Path.Combine(root,name));
+                Directory.Delete(root);
+            }
+        }
+        return 0;
+    }
+}

@@ -18,7 +18,7 @@ public static class Balance
     };
     public static double Factor(DamageType type,Plating armor)=>impact[(int)type,(int)armor];
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
-        "rotor" or "machinegun" or "smg"=>DamageType.Rapid,
+        "rocket"=>DamageType.Siege,"rotor" or "machinegun" or "smg"=>DamageType.Rapid,
         "flare"=>DamageType.Heat,"acid"=>DamageType.Acid,"pulse" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
     internal static int GuardLoss(DamageType type,int value)=>type switch
     {

@@ -237,7 +237,7 @@ internal static class PortHud
             }
             else
             {
-            Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):game.Weapon.Name,17,Muted);
+            Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):Armory.Name(game.Weapon,Armory.Machine(game)),17,Muted);
             Text(502,-374,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
             Text(626,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
             Text(695,-359,$"/ {game.Reserve}",16,Muted);

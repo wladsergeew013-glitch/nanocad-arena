@@ -48,7 +48,7 @@ internal static class CallHud
                 R(x+2,y+2,455,186,hover?0x243E53:0x132537);
                 R(x+19,y+133,37,37,active?mint:steel);
                 T(x+31,y+142,slot.ToString(),20,active?navy:white);
-                T(x+73,y+139,slot switch{1=>L("ЛЕДОКОЛ","ICEBREAKER"),2=>dominion?L("СТАНЦИЯ","STATION"):L("АВТОТУРЕЛЬ","SENTRY"),
+                T(x+73,y+139,slot switch{1=>dominion?L("ЛЕДОКОЛ","ICEBREAKER"):"RIFT",2=>dominion?L("СТАНЦИЯ","STATION"):L("АВТОТУРЕЛЬ","SENTRY"),
                     3=>L("АПТЕЧКА","MEDKIT"),_=>L("БОЕЗАПАС","AMMUNITION")},24,white);
                 int symbol=slot switch{1=>0xFF9B6B,2=>0x70D5FF,3=>0xFF7667,_=>gold};
                 int cx=x+405,cy=y+144;
@@ -95,24 +95,18 @@ internal static class CallHud
             T(502,-198,L("Q  ПОДДЕРЖКА    ","Q  SUPPORT     ")+p.Run+(p.Tickets!=0?L("   ГОТОВО","   READY"):dominion&&p.Run<2?" / 2":p.Run<3?" / 3":dominion&&p.Run<4?" / 4":p.Run<5?" / 5":""),16,p.Tickets==0?white:gold);
             return;
         }
-        // The two bonus types have their own distinct cockpit silhouettes.
         int c=p.Single?gold:mint;
-        void Panel(int dir,int color,params int[] pts)
+        if(p.Single)
         {
-            var a=new V[pts.Length/2];for(int j=0;j<a.Length;j++)a[j]=new(dir*pts[2*j],pts[j*2+1],0);
-            list.Add(new(a,color));
+            if(p.Optic.Raise>0)
+            {
+                TubeHud.Draw(list,labels,g);
+                return;
+            }
+            ViewModels.DrawLauncher(list,g);
+            if(p.Discard>0)return;
         }
-        foreach(int sign in p.Single?new[]{1}:new[]{-1,1})
-        {
-            int w=p.Single?123:59;
-            Panel(sign,0x182535,91,-63,98+w,-63,435+w,-450,220,-450);
-            Panel(sign,0x485F70,91,-63,123,-68,345,-450,220,-450);
-            Panel(sign,0x708997,91,-63,109,-61,255,-450,220,-450);
-            Panel(sign,navy,126,-119,121+w,-122,491+w,-450,251,-450);
-            Panel(sign,c,126,-119,121+w,-122,137+w,-137,133,-134);
-            Panel(sign,0x3B5166,148,-157,157+w,-158,462+w,-450,283,-450);
-            for(int j=0;j<4;j++)Panel(sign,navy,193+j*10,-185-j*19,240+j*11,-186-j*19,248+j*11,-199-j*19,201+j*10,-198-j*19);
-        }
+        else WorldArt.MountedView(list,g);
         if(!p.Single)
         {
             int shield=p.Integrity<100?0xFF815D:mint;
@@ -123,7 +117,7 @@ internal static class CallHud
             R(496,-298,268d*p.Integrity/Emplacement.Strength,9,shield);
         }
         R(482,-417,296,106,navy);R(482,-314,296,4,c);
-        T(496,-355,p.Single?L("ЛЕДОКОЛ  /  1","ICEBREAKER  /  1"):L("СТАНЦИЯ   ","STATION   ")+p.Left,21,c);
-        T(496,-394,p.Single?L("Q   Отменить","Q   Cancel"):L("E   Покинуть","E   Release"),17,white);
+        T(496,-355,p.Single?dominion?L("ЛЕДОКОЛ  /  1","ICEBREAKER  /  1"):"RIFT  /  1":L("СТАНЦИЯ   ","STATION   ")+p.Left,21,c);
+        T(496,-394,p.Single?L("ПКМ  Прицел    Q  Убрать","RMB  Sight    Q  Stow"):L("E   Покинуть","E   Release"),17,white);
     }
 }

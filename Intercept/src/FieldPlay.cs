@@ -1,13 +1,22 @@
 namespace CadDustLab;
 
 [Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
-public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land }
+public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
+    Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
+    Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
+    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard }
 public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
     public TrailKind Kind {get;init;}=default;
+    public string? Gun {get;init;}=default;
+    public bool Secondary {get;init;}=default;
+    public double Bearing {get;init;}=default;
+    public int Source {get;init;}=default;
+    public bool Machine {get;init;}=default;
+    public double Life {get;init;}=default;
     public double Size {get;init;}=1;
-    public double Duration=>Kind==TrailKind.Service?.34:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
+    public double Duration=>Life>0?Life:Kind==TrailKind.Service?.34:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
 }
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
 public readonly record struct Orb(V Position,double Age,bool Burst);

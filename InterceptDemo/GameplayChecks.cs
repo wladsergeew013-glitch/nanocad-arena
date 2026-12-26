@@ -40,7 +40,11 @@ public sealed partial class Combat
         Check(singleReady&&tickets==14,"Single use");save("icebreaker");
         rival.Position=body.Eye+new V(0,243,0);rival.Unit=2;rival.Hull=245;rival.AirUntil=0;
         nextShot=Time;int before=Ammo;
-        Check(Fire(body.Camera)&&rival.Unit==0&&Ammo==before&&!singleReady,"One shot with no inventory cost");
+        rival.Autonomous=false;rival.NextAttack=rival.ReassignAt=rival.ReservedUntil=Time+2;
+        Check(Fire(body.Camera)&&rival.Hull==245&&Ammo==before&&!singleReady&&
+            FlightView() is [{Rocket:true,Guided:false,Source:0}],"One direct launch with no instant damage or inventory cost");
+        for(int i=0;i<24;i++)Advance(body,default,.02);
+        Check(rival.Unit==0&&Ammo==before&&roundsInFlight.Count==0&&bursts.Count>0,"Rocket reached target before equipment change");
         Key('Q');Key('2');Check(projecting&&postsInPlay.Count==0&&tickets==14,"Station preview");save("projection");
         Advance(body,new GameInput(Aim:true),.02);
         Check(!projecting&&tickets==14,"Cancel retains charge");Key('Q');Key('2');

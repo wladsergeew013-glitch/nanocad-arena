@@ -33,6 +33,9 @@ public sealed record VectorBatch(VectorChunk[] Chunks)
         int order=0;
         foreach(var polygon in frame.Polygons)
         {
+            // Vector faces carry RGB only. A translucent halo must never
+            // turn into an opaque plate across the sight in the CAD viewport.
+            if(polygon.Opacity!=255)continue;
             if(vertices.Count+polygon.Points.Length>MaxVertices)Flush();
             double z=order++*.001;
             int first=vertices.Count,triangles=colors.Count;

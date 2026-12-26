@@ -6,16 +6,27 @@ internal static partial class WorldArt
         var a=right*r;var b=up*r;
         return new(new[]{at+a,at+a*.5+b*.86,at-a*.5+b*.86,at-a,at-a*.5-b*.86,at+a*.5-b*.86},tint,FaceId:-5013);
     }
-    private static IEnumerable<Patch> MossFlight(MossDrop drop,V eye,V right,V up,double time)
+    private static IEnumerable<Patch> MossFlight(MossDrop drop,V eye,V right,V up,CombatSnapshot g)
     {
+        double time=g.Time;
+        // The leading bead stays at the simulated point. Join its tail to
+        // the nozzle during ejection without moving the hit or the splash.
+        if(drop.Source==g.Viewer&&g.Weapon.Id=="moss"&&drop.Age<.115&&!g.ShoulderView&&!g.Hidden&&!g.Dead)
+        {
+            var tip=ViewModels.Muzzle(g);
+            double focal=g.Scoped?720/Math.Tan(g.Fov*Math.PI/360):720;
+            V from=eye+(up.Cross(right)+(right*tip.X+up*tip.Y)*(1/focal))*24;
+            double t=Math.Clamp((drop.Age-.05)/.065,0,1);
+            drop=drop with{Tail=from+(drop.Tail-from)*t};
+        }
         var p=drop.Center;double distance=(p-eye).Length;
         if(distance<24)yield break;
         double r=Math.Min(5.6,distance*.014);
         var axis=(p-drop.Tail).Unit;var side=axis.Cross(eye-p).Unit;
         if(side.Length<.5)side=right;
         var back=(eye-p).Unit;
-        yield return new(new[]{p-side*r*.8,p+side*r*.8,drop.Tail},0x75BE24,FaceId:-5013);
-        yield return Bead(p,right,up,r,0x96E72C);
+        yield return new(new[]{p-side*r*.8,p+side*r*.8,drop.Tail},drop.Ionic?0x0FCD9C:0x75BE24,FaceId:-5013);
+        yield return Bead(p,right,up,r,drop.Ionic?0x50F893:0x96E72C);
         yield return Bead(p+back*.7,right,up,r*.68,0xD5FF58);
         yield return Bead(p+back+up*(r*.23)-right*(r*.17),right,up,r*.32,0xFFFFDB);
         for(int i=1;i<=4;i++)

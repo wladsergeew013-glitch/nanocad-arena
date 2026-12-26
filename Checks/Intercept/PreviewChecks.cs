@@ -143,7 +143,8 @@ internal static class PreviewChecks
         Key(8);Click(115,542);
         Test(Label("Взмах")&&!Label("Перезарядка"),"Melee instead of reload");
         Click(115,442);Key(8);Click(110,345);Click(130,440);Key(8);
-        Test(Label("STRUT R35"),"Restored rifle after switching back");
+        Test(Label("TRACE 35"),"Restored Collective rifle after switching back");
+        Key('T');Test(Label("STRUT R35"),"Dominion keeps the same inventory role");
         Test(!Key('G')&&g.Time==0,"Back without simulation");
         var home=typeof(Combat).GetField("home",flags)!.GetValue(g)!;
         var rival=typeof(Combat).GetField("rival",flags)!.GetValue(g)!;

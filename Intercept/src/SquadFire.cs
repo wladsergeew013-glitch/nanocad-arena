@@ -1,0 +1,74 @@
+namespace CadDustLab;
+
+public sealed partial class Combat
+{
+    // One centre pellet, then the same radial pattern for all operators.
+    private static V Fan(WeaponSpec gun,V aim,double yaw,int sequence,int pellet)
+    {
+        if(pellet==0||gun.Pellets<2)return aim;
+        double angle=pellet*Math.Tau/(gun.Pellets-1)+sequence*1.31;
+        var side=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
+        double radius=(gun.Id=="xm1014"?.041:.049)+.008*(pellet%3);
+        return (aim+(side*Math.Cos(angle)+side.Cross(aim)*Math.Sin(angle))*radius).Unit;
+    }
+
+    private void BotBurst(Bot b,BotSkill skill,Player player,V target,Bot? other,Base? occupied,double nearest,double speed)
+    {
+        var gun=Kits[b.WeaponId];
+        int limit=gun.Shape=="rotor"?skill.Burst*3:gun.Shape=="machinegun"?skill.Burst*2:skill.Burst;
+        b.Burst++;
+        bool pause=b.Burst>=limit;
+        b.NextShot=Time+Math.Max(gun.Interval,pause?skill.Pause+random.NextDouble()*.4:0);
+        if(pause)b.Burst=0;
+        if((Rounds&&(b.Magazine<=0||b.ReloadUntil>Time))||FireTrace(b.Eye,b.AimPoint,target:occupied)<=.999)return;
+        if(Rounds){b.VeilEnd=0;b.Magazine--;}
+        // Aim is the previously sampled sight line, not the current target.
+        // Climb and lateral error are sampled once for a whole shell.
+        var d=b.AimPoint-b.Eye;
+        double chance=skill.Accuracy*Compat.Clamp(650/nearest,.3,1);
+        double deviation=14/Math.Max(.12,chance)*(1+.11*b.Burst+.24*Math.Min(1,speed/220));
+        double gap=Across(b.Eye,b.AimPoint);
+        double delta=(random.NextDouble()*2-1)*deviation;
+        V unit=new(Math.Sin(b.Heading),Math.Cos(b.Heading),0);
+        V error=new(unit.Y*delta,-unit.X*delta,(random.NextDouble()-.5)*deviation*.82+b.Burst*1.25);
+        var aim=unit*gap+error+new V(0,0,d.Z-(occupied!=null?0:18));
+        double power=(skill.Damage+BaseFor(b.IsCt).Gear*2+b.Rank*2)*gun.Damage/30;
+        if(gun.Shape=="acid"){LaunchMoss(b,b.Eye,aim,power);return;}
+        if(gun.Id=="comet"){LaunchRound(b,b.Eye,aim.Unit,null,gun,power);return;}
+        double total=0;
+        var contact=target;
+        for(int pellet=0;pellet<gun.Pellets;pellet++)
+        {
+            var direction=Fan(gun,aim.Unit,b.Heading,b.Magazine,pellet);
+            var end=b.Eye+direction*Math.Min(gun.Range,aim.Length+135);
+            double f=FireTrace(b.Eye,end,target:occupied);
+            double at=occupied==null?HitBox(b.Eye,end,target):VehicleHit(b.Eye,end,occupied);
+            V shot=b.Eye+(end-b.Eye)*Math.Min(at,f);
+            GunLight(b,b.Eye,shot,gun,pellet);
+            if(at>=f)continue;
+            contact=shot;
+            total+=power*Discharge.Retained(gun,(shot-b.Eye).Length);
+        }
+        // Resolve a single combined impact to avoid multiple kills / pay-outs.
+        if(total<=0)return;
+        if(occupied!=null)
+        {
+            HitUnit(occupied,total*Balance.Factor(Balance.Impact(gun),Balance.Chassis(occupied.Unit)),false,gun);
+            return;
+        }
+        if(other!=null)
+        {
+            bool live=other.Alive;
+            Damage(other,total,false,contact,b);
+            if(!live||other.Alive)return;
+        }
+        else
+        {
+            if(Dead)return;
+            HurtPlayer((int)Math.Ceiling(total),player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
+            if(!Dead)return;
+            Earn(b);Record(b.Id,0,b.IsCt,Armory.Name(gun,!Demolition&&b.IsCt));
+        }
+        b.Kills++;PayBot(b,Demolition?EliminationPay:280);
+    }
+}

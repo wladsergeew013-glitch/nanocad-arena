@@ -7,6 +7,7 @@ public sealed partial class GameAudio : IDisposable
     const int Rate=22050;
     public static short[] Clip(Sound sound)
     {
+        if(sound>Sound.Land)return ArmamentClip(sound);
         if(sound>=Sound.BootA)return FootClip(sound);
         var random=new Random(51+(int)sound);
         var (hz,duration,noise,slide)=sound switch

@@ -113,7 +113,7 @@ internal sealed class Canvas : IDisposable
             foreach (var poly in frame.Polygons)
             {
                 if (poly.Points.Length < 3) continue;
-                brush.Color = Ink(poly.Color);
+                brush.Color = Color.FromArgb(poly.Opacity,Ink(poly.Color));
                 g.FillPolygon(brush, Project(poly.Points));
             }
         }

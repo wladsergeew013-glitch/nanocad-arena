@@ -58,6 +58,13 @@ internal static class Shop
         void Box(int x,int y,int w,int h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
         void T(int x,int y,string text,int height=20,int c=ink)=>labels.Add(new(new(x,y,90),text,height,c));
         string[] groups={"",L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("Пистолеты-пулемёты","Submachine guns"),L("Винтовки","Rifles"),L("Тяжёлое","Heavy"),L("Основной запас","Primary ammo"),L("Второй запас","Sidearm ammo"),game.Bomb.Enabled?L("Броня","Armor"):L("Костюм и навыки","Suit and skills"),L("Полевой набор","Field kit")};
+        bool east=Armory.Machine(game);
+        if(east)
+        {
+            for(int i=1;i<=5;i++)groups[i]=Armory.Family(i==5?5:i-1,game.Language);
+            groups[6]=L("Основной заряд","Primary charge");
+            groups[7]=L("Второй заряд","Backup charge");
+        }
         var w=game.Weapon;bool mods=game.ModulesOpen;int menu=game.Menu;
         if(game.Pilot.Suit==3)
         {
@@ -113,9 +120,9 @@ internal static class Shop
         T(329,293,game.Bomb.Enabled?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",36,gold);
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
-        T(335,129,w.Name,32);
-        KitArt.Model(shapes,w,530,42,1.93,game.Front.Paint);
-        T(337,-54,L("МАГАЗИН","CAPACITY")+"   "+w.Magazine,18,soft);
+        T(335,129,Armory.Name(w,east),32);
+        KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east);
+        T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+w.Magazine,18,soft);
         if(!game.Bomb.Enabled)T(518,-54,L("СЛОТЫ ","SLOTS ")+game.Pilot.Capacity,17,mint);
         if(preview!=null)
         {
@@ -130,8 +137,13 @@ internal static class Shop
                 "sniper"=>L("Оптика   /   Дальняя дистанция","Optics   /   Long distance"),
                 "pistol"=>L("Лёгкое   /   Второй слот","Light   /   Secondary"),
                 _=>L("Винтовка   /   Средняя дистанция","Rifle   /   Medium distance")};
+            if(east)
+            {
+                var cell=Armory.Collective(w.Id);
+                note=L(cell.Ru,cell.En);
+            }
             T(337,-95,note,17,ink);
-            T(337,-136,L("Урон  ","Damage  ")+w.Damage+"    "+L("Пауза  ","Interval  ")+w.Interval+" s",16,soft);
+            T(337,-136,L("Урон  ","Damage  ")+(w.Pellets>1?w.Pellets+"×":"")+w.Damage+"    "+L("Пауза  ","Interval  ")+w.Interval+" s",16,soft);
             int gate=Tech.Unlock(w.Id);
             var reason=!game.Bomb.Enabled&&w.Category==5&&game.Pilot.Suit!=2?L("Тяжёлый костюм    B / 8 / 3","Heavy suit    B / 8 / 3"):
                 !game.Bomb.Enabled&&gate>=0&&!Tech.Has(game.Economy.Home.Mask,gate)?L("Изучить    M / 5 / ","Research    M / 5 / ")+(gate+1):
@@ -189,9 +201,9 @@ internal static class Shop
             Box(x,y,335,167,over?0x28485D:unavailable?0x16232F:owned?shade:card);
             if(over)Box(x,y,335,4,mint);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
-            if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.21,owned?game.Front.Paint:0);
+            if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.18,game.Weapon.Id==model.Id?game.Front.Paint:0,east);
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
-            T(x+15,y+17,root?groups[i]:model!.Name,19);
+            T(x+15,y+17,root?groups[i]:Armory.Name(model!,east),19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
             if(needsSuit)tag=L("НУЖЕН ТЯЖЁЛЫЙ КОСТЮМ","HEAVY SUIT REQUIRED");
             if(unavailable)
@@ -202,7 +214,7 @@ internal static class Shop
             T(x+(unavailable?58:204),y+139,tag,16,unavailable?orange:color);
             if(model?.Shape is "flare" or "acid" or "vapor")
                 T(x+185,y+18,model.Shape=="flare"?L("ОГОНЬ","HEAT"):model.Shape=="acid"?L("КИСЛОТА","ACID"):L("РАСПАД","VAPOR"),15,model.Color);
-            if(model?.Id=="cyclone")T(x+199,y+18,L("МИНИГАН","ROTARY"),15,orange);
+            if(model?.Id=="cyclone")T(x+199,y+18,east?L("ДУГА","ARC"):L("МИНИГАН","ROTARY"),15,orange);
         }
         Box(-752,-412,175,63,hover=='B'?shade:card);Box(-563,-412,175,63,hover=='0'?shade:card);
         T(-731,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);

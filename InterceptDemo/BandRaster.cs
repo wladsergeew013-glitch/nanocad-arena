@@ -21,6 +21,11 @@ internal sealed class BandRaster
                 var pts=data.AsSpan(job.Offset,job.Size);
                 if(intersections.Length<pts.Length)Array.Resize(ref intersections,pts.Length);
                 int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
+                if((uint)job.Ink<0xff000000U)
+                {
+                    BlendSpan(pts,first,end,width,job.Ink,pixels);
+                    continue;
+                }
                 if(fine)
                 {
                     for(int y=first;y<end;y++)Smooth(pts,y,width,job.Ink,pixels);
@@ -34,6 +39,29 @@ internal sealed class BandRaster
                         int x0=Math.Max(0,(int)MathF.Ceiling(intersections[i-1]-.5f));
                         int x1=Math.Min(width,(int)MathF.Ceiling(intersections[i]-.5f));
                         if(x1>x0)pixels.AsSpan(y*width+x0,x1-x0).Fill(job.Ink);
+                    }
+                }
+            }
+        }
+
+        // Soft halos have a separate, infrequent span path. Ordinary world
+        // polygons continue to use vectorized fills and the coverage fast path.
+        private void BlendSpan(ReadOnlySpan<PointF> pts,int first,int end,int width,int rgba,int[] pixels)
+        {
+            int alpha=(int)((uint)rgba>>24);
+            int inv=256-alpha,rb=(rgba&0xff00ff)*alpha+0x800080,g=(rgba&0xff00)*alpha+0x8000;
+            for(int y=first;y<end;y++)
+            {
+                int n=Crossings(pts,y+.5f);
+                for(int j=1;j<n;j+=2)
+                {
+                    int x0=Math.Max(0,(int)MathF.Ceiling(intersections[j-1]-.5f));
+                    int x1=Math.Min(width,(int)MathF.Ceiling(intersections[j]-.5f));
+                    for(int i=y*width+x0,stop=y*width+x1;i<stop;i++)
+                    {
+                        int d=pixels[i];
+                        pixels[i]=unchecked((int)0xff000000)|((((d&0xff00ff)*inv+rb)>>8)&0xff00ff)
+                            |((((d&0xff00)*inv+g)>>8)&0xff00);
                     }
                 }
             }
@@ -135,11 +163,11 @@ internal sealed class BandRaster
             int first=Math.Max(0,(int)(fine?MathF.Floor(min):MathF.Ceiling(min-.5f)));
             int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
             if(end<=first)continue;
-            var job=new Job(at-n,n,first,end,unchecked((int)0xFF000000)|poly.Color);
+            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff));
             // Opaque sky and full-width panel rectangles can replace the clear
             // color on complete bands. Preserve partial bands, fractional coverage
             // in fine mode and the serial reference used by the pixel tests.
-            bool full=!fine&&!serial&&n==4&&end-first>=Rows&&
+            bool full=poly.Opacity==255&&!fine&&!serial&&n==4&&end-first>=Rows&&
                 vertices[at-4].X<=0&&vertices[at-3].X>=width&&
                 vertices[at-4].X==vertices[at-1].X&&vertices[at-3].X==vertices[at-2].X&&
                 vertices[at-4].Y==vertices[at-3].Y&&vertices[at-2].Y==vertices[at-1].Y;

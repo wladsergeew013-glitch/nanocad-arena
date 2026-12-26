@@ -4,6 +4,8 @@ namespace CadDustLab;
 // The three rings have roughly even spacing at the far end of the field.
 public readonly record struct AuroraJet(int Source,double At,V Origin,V Axis,V Across,V Up,ushort[] Reach,V[] Contacts)
 {
+    public bool Ionic {get;init;}=default;
+    public double Bearing {get;init;}=default;
     internal const int Rays=37;
     internal const int ContactLimit=8;
     private static readonly V[] disk=MakeDisk();
@@ -111,7 +113,7 @@ public sealed partial class Combat
         var offset=scoped?up*(-2):right*5.8-up*3.5;
         var origin=eye+offset*Math.Max(0,FireTrace(eye,eye+offset)-.001);
         var jet=new AuroraJet(source,apply?Time:streams[previous].At,origin,eye+axis*spec.Range-origin,
-            right*72,up*72,new ushort[AuroraJet.Rays],Array.Empty<V>());
+            right*72,up*72,new ushort[AuroraJet.Rays],Array.Empty<V>()){Ionic=side<0&&!Demolition,Bearing=owner?.Heading??lastYaw};
         Span<V> ends=stackalloc V[AuroraJet.Rays];
         heated.Clear();
         for(int i=0;i<ends.Length;i++)
@@ -182,7 +184,7 @@ public sealed partial class Combat
         AuroraResult? result=count==0&&!shield?null:new AuroraResult(count,total,shield,down,Time);
         if(owner==null)
         {
-            if(Time>=torchSoundAt){Cue(Sound.Torch);torchSoundAt=Time+.145;}
+            if(Time>=torchSoundAt){Cue(Armory.Report(Kits["aurora"],!Demolition&&Side<0));torchSoundAt=Time+.145;}
             heatResult=result;mossNotice=null;
             dealt=total;hitUntil=killUntil=0;
             if(total>0)
@@ -202,9 +204,10 @@ public sealed partial class Combat
         }
         else
         {
+            owner.FiredAt=-100;
             if(owner==seat)peerHeatResult=result;
             if(Time>=remoteTorchAt&&(eye-lastEye).Length<810)
-            {Cue(Sound.Torch);remoteTorchAt=Time+.21;}
+            {NearbyShot(owner,eye+jet.Axis,spec);remoteTorchAt=Time+.21;}
         }
     }
 

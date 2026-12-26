@@ -1,0 +1,193 @@
+namespace CadDustLab;
+
+public readonly record struct MissileView(int Id,int Source,V Center,V Axis,double Travel,int Side,bool Rocket,bool Guided);
+public readonly record struct BlastView(int Id,V Center,double Start,int Side,bool Rocket,bool Breach=false);
+public sealed partial record CombatSnapshot
+{
+    public MissileView[] Flights {get;init;}=Array.Empty<MissileView>();
+    public BlastView[] Bursts {get;init;}=Array.Empty<BlastView>();
+}
+
+public sealed partial class Combat
+{
+    private sealed class RoundFlight
+    {
+        public readonly int Id,Side;
+        public readonly Bot? Owner;
+        public readonly V Origin;
+        public readonly WeaponSpec Model;
+        public readonly double Power,Launched,Life;
+        public readonly Module Mods;
+        public V Center,Axis;
+        public double Travel;
+        public Base? Tracking;
+        public bool Rocket=>Model.Shape=="rocket";
+        public double Speed=>Rocket?1070:1680;
+        public RoundFlight(int id,int side,Bot? owner,V origin,V axis,Base? target,WeaponSpec model,
+            double power,Module mods,double time)
+        {
+            Id=id;Side=side;Owner=owner;Center=Origin=origin;Axis=axis.Unit;Tracking=target;Life=target?.LostAt??0;
+            Model=model;Power=power;Mods=mods;Launched=time;
+        }
+    }
+    private int flightSerial;
+    private readonly List<RoundFlight> roundsInFlight=new();
+    private readonly List<BlastView> bursts=new();
+    private void ClearOrdnance()
+    {
+        roundsInFlight.Clear();bursts.Clear();ClearSight();
+    }
+    private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage)
+    {
+        int team=owner==null?Side:owner.IsCt?-1:1;
+        var round=new RoundFlight(++flightSerial,team,owner,origin,axis,track,kit,damage,
+            owner==null&&kit.Shape!="rocket"?Installed:Module.None,Time);
+        roundsInFlight.Add(round);
+        if(owner==null)
+        {
+            if(round.Rocket)Cue(Side>0?Sound.Ignition:Sound.Rift);
+        }
+        else if(round.Rocket)RemoteAudio(origin,track==null?origin:UnitCenter(track),true);
+        else NearbyShot(owner,origin+round.Axis*110,kit);
+        return round.Id;
+    }
+    private MissileView[] FlightView()
+    {
+        if(roundsInFlight.Count==0)return Array.Empty<MissileView>();
+        int count=Math.Min(roundsInFlight.Count,128);
+        var views=new MissileView[count];
+        for(int i=0;i<count;i++)
+        {
+            var r=roundsInFlight[i];
+            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null);
+        }
+        return views;
+    }
+    private void TickRounds(Player player,double dt)
+    {
+        if(bursts.Count>0)bursts.RemoveAll(p=>Time-p.Start>.60);
+        if(roundsInFlight.Count==0||dt<=0)return;
+        if(!CanFight){roundsInFlight.Clear();return;}
+        for(int i=0;i<roundsInFlight.Count;)
+        {
+            var r=roundsInFlight[i];
+            double t=Math.Max(Time-dt,r.Launched);
+            bool done=false;
+            while(t<Time-1e-10)
+            {
+                double step=Math.Min(.02,Math.Min(Time-t,(r.Model.Range-r.Travel)/r.Speed));
+                double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Clamp(u+step/dt,0,1);
+                var a=r.Center;
+                if(r.Tracking is {} target)
+                {
+                    var c=UnitCenter(target);
+                    var moved=c-mossCenters.GetValueOrDefault(target,c);
+                    var towards=(c-moved*(1-v)-a).Unit;
+                    if(target.Unit==0||target.LostAt!=r.Life||target.AirUntil>Time||moved.Length>110||
+                        towards.Dot(r.Axis)<.23||!InSight(target,a,r.Side))r.Tracking=null;
+                    else
+                    {
+                        double arc=Math.Acos(Math.Clamp(towards.Dot(r.Axis),-1,1));
+                        double turn=step*2.9;
+                        if(arc<=turn)r.Axis=towards;
+                        else r.Axis=(r.Axis*Math.Sin(arc-turn)+towards*Math.Sin(turn)).Unit;
+                    }
+                }
+                V b=a+r.Axis*(step*r.Speed);
+                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v);
+                if(hit.Fraction<1)
+                {
+                    r.Center=a+(b-a)*hit.Fraction;
+                    Detonate(r,hit,player,t+step*hit.Fraction);
+                    done=true;break;
+                }
+                r.Travel+=step*r.Speed;r.Center=b;t+=step;
+                if(r.Travel>=r.Model.Range-1e-7){done=true;break;}
+            }
+            if(!done){i++;continue;}
+            if(watchId==r.Id)
+            {
+                if(watchResult==LaunchResult.Flying)watchResult=LaunchResult.OutOfRange;
+                watchEnd=Time+.66;
+            }
+            roundsInFlight.RemoveAt(i);
+        }
+    }
+    private void Detonate(RoundFlight r,ProjectileContact hit,Player player,double at)
+    {
+        if(bursts.Count>=32)bursts.RemoveAt(0);
+        // Keep the explosion on the exposed side of the impact plane.
+        var p=r.Center-r.Axis*.9;
+        bursts.Add(new(r.Id,p,at,r.Side,r.Rocket));
+        if((p-lastEye).Length<2200&&Time>=boomAt)
+        {
+            boomAt=Time+.17;Cue(r.Rocket?Sound.Detonate:Sound.Pulse);
+        }
+        bool personal=r.Owner==null;
+        bool credited=false;
+        if(hit.Kind==MossTarget.Actor)
+        {
+            double direct=r.Power;
+            if(!r.Rocket&&personal&&hit.Eye.Z-r.Center.Z<10)direct*=2.5;
+            StrikeInfantry(hit.Victim,direct);
+        }
+        else if(hit.Kind!=MossTarget.Ally)
+        {
+            StructureChange changed;
+            if(hit.Kind==MossTarget.Hull&&r.Rocket)
+            {
+                var target=hit.Vehicle!;
+                int before=target.Hull;
+                HitUnit(target,270,personal,r.Model);
+                changed=new(before,target.Hull,0,0);
+            }
+            else
+            {
+                // Preserve the heavy weapon's structure damage when replacing
+                // its former instant trace. Only one object takes a direct hit.
+                double amount=r.Rocket?270:hit.Kind switch{
+                    MossTarget.Hull=>100,MossTarget.Flag=>195,MossTarget.Base=>275,MossTarget.Factory=>185,_=>180};
+                changed=StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,r.Side,r.Model,amount,personal);
+            }
+            if(changed.Before>changed.After&&personal)
+            {
+                if(hit.Kind is not (MossTarget.Hull or MossTarget.Station or MossTarget.Base))
+                    Confirm(changed.Before-changed.After,changed.After==0);
+                if(hit.Kind!=MossTarget.Station)credited=true;
+            }
+        }
+        if(r.Rocket&&hit.Kind is not (MossTarget.Ally or MossTarget.Shield or MossTarget.Station))
+        {
+            foreach(var bot in Bots)
+                if(bot.Alive&&!bot.Pilot&&bot!=hit.Victim&&bot!=r.Owner&&bot.IsCt==(r.Side>0))
+                    Splash(bot,bot.Eye);
+            if(!personal&&r.Side!=Side&&!Dead&&!Driving&&!landingPlayer&&!(hit.Kind==MossTarget.Actor&&hit.Victim==null))
+                Splash(null,player.Eye);
+        }
+        bool destroyed=hit.Kind==MossTarget.Hull&&hit.Vehicle is {Hull:0};
+        // A vehicle owns the fireball and its debris. Keep just the brief
+        // contact flash on the armour so two explosions never hide one another.
+        if(destroyed&&bursts.Count>0)bursts[^1]=bursts[^1] with{Breach=true};
+        if(watchId==r.Id)watchResult=destroyed?LaunchResult.Destroyed:credited?LaunchResult.Hit:LaunchResult.Impact;
+        if(credited)Hits++;
+        void Splash(Bot? victim,V eye)
+        {
+            var chest=eye-new V(0,0,18);
+            double distance=(chest-p).Length;
+            if(distance>=108||FirstSolid(p,chest,r.Side).Fraction<.99999)return;
+            StrikeInfantry(victim,86*(1-distance/108));
+        }
+        void StrikeInfantry(Bot? victim,double power)
+        {
+            if(victim!=null)
+                Damage(victim,power,personal,r.Center,r.Owner,source:r.Origin,fired:r.Model,shotModules:r.Mods);
+            else HurtPlayer((int)Math.Ceiling(power),player,r.Origin,Balance.Impact(r.Model),FinishEffect(r.Model.Shape));
+            credited=personal;
+            if(r.Owner is {} killer&&(victim==null?Dead:!victim.Alive))
+            {
+                if(victim==null){Earn(killer);Record(killer.Id,0,killer.IsCt,Armory.Name(r.Model,!Demolition&&killer.IsCt));}
+                killer.Kills++;PayBot(killer,Demolition?EliminationPay:280);
+            }
+        }
+    }
+}

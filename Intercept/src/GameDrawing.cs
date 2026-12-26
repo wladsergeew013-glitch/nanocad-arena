@@ -53,7 +53,7 @@ public static class GameDrawing
             ViewModels.Draw(shapes,game);
             Refraction.Hand(shapes,start,game);
         }
-        if(game.Scoped&&!game.Dead&&game.Weapon.Shape=="sniper")
+        if(game.Scoped&&!game.Dead&&!game.Calls.Single&&game.Weapon.Shape=="sniper")
         {
             // Opaque outside a circular optic; native white CAD reticle inside.
             const double radius=310;

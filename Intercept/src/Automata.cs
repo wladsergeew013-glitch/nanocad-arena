@@ -95,6 +95,7 @@ internal static partial class WorldArt
         m.Round(pelvis-r*8,pelvis+r*8,Z,4.8,5,black,.96);
         m.Round(pelvis,pelvis+Z*9,r,4.6,4.6,metal,.61);
         Shell(m,cage,Z,f,r,paint,light,actor.Suit,fine,actor.Working);
+        bool edges=actor.Suit==3||actor.Kit=="knife"&&!actor.Working&&actor.CareGoal==null;
         for(int s=-1;s<=1;s+=2)
         {
             V side=r*s;
@@ -129,11 +130,11 @@ internal static partial class WorldArt
                 hinge+=f*8;
                 tip=DeviceAnchor(actor,foot,f)+side*4;
             }
-            if(actor.Suit==3)
+            double beat=EdgeBeat(actor.EdgeKit,s,actor.LeftEdge,actor.EdgeMotion);
+            if(edges)
             {
                 hinge+=side*2+f*(2-swing*4);
                 tip+=side*5+f*(2-swing*6)-Z*(3+swing*3);
-                double beat=actor.EdgeMotion*(s<0&&actor.EdgeKit!=0?.2:1);
                 hinge+=f*(6*beat)-side*(2*beat);
                 tip+=f*((actor.EdgeKit==1?14:10)*beat)-side*((actor.EdgeKit==2?16:6)*beat)+Z*(beat*6);
             }
@@ -143,9 +144,11 @@ internal static partial class WorldArt
             m.Part(hinge,tip,r,3.1*tier,3.6,black,.93);
             m.Part(hinge+side*2,tip+side*2,r,2.5,3.9,paint,.77);
             if(fine)m.Round(pivot+side*5,pivot+side*5.5,Z,2.2,2.2,light);
-            if(actor.Suit==3)
+            if(edges)
             {
-                EdgeMount(m,actor.EdgeKit,s,tip,f,r,light,fine);
+                V roll=actor.EdgeKit==0?(f+side*(.21-beat*.43)-Z*.41).Unit:f;
+                V transverse=roll.Cross(Z).Unit;
+                EdgeMount(m,actor.EdgeKit,s,tip,roll,transverse,light,fine,actor.EdgeTime,beat);
                 continue;
             }
             if(actor.Working||s<0)
@@ -153,11 +156,10 @@ internal static partial class WorldArt
                 for(int k=-1;k<=1;k+=2)m.Part(tip+Z*(k*2),tip+f*6+Z*(k*.55),r,1.8,1.6,ceramic,.28);
                 continue;
             }
-            var end=tip+f*(actor.Model.Category==1?7:actor.Suit==2?17:13);
-            m.Round(tip-f*4,end,r,4.4*tier,4.4*tier,black,.66);
-            m.Round(tip,end-f*3,r,4.7*tier,4.7*tier,ceramic,.85);
-            m.Round(end-f*3,end-f*1,r,3.8,3.8,actor.Model.Color);
+            var plan=WeaponMesh.Get(actor.Model,actor.Paint,true);
+            int lod=WeaponDetail(fine,eye,tip);
+            FitWeapon(m,plan,tip-f*10,f,r,actor.GunMotion,lod,true,actor.Attachments,actor.Launcher);
         }
-        return m.Sorted();
+        return m.Sorted(fine&&(eye-cage).Length<250);
     }
 }

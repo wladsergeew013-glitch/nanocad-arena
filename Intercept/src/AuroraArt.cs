@@ -4,13 +4,29 @@ internal static partial class WorldArt
 {
     // All positions follow the server's individual clipped rays. Each lobe is
     // convex so it can be clipped by the ordinary world BSP and CAD renderer.
-    private static IEnumerable<Patch> AuroraField(AuroraJet jet,double time,V eye,V right,V up,bool local)
+    private static IEnumerable<Patch> AuroraField(AuroraJet jet,CombatSnapshot game,V eye,V right,V up)
     {
         const int id=-5028;
+        double time=game.Time;
+        bool local=jet.Source==game.Viewer&&!game.ShoulderView&&!game.Dead&&!game.Hidden&&game.Weapon.Id=="aurora";
         var a=jet.Origin;
         double distance=(a-eye).Length;
         bool near=local&&distance<22;
         bool detail=distance<780;
+        if(near)
+        {
+            V tip=ViewModels.Muzzle(game);
+            double focal=game.Scoped?720/Math.Tan(game.Fov*Math.PI/360):720;
+            a=eye+(right*tip.X+up*tip.Y)*(16/focal);
+        }
+        else if(detail)
+        {
+            var t=new Trail(a,jet.End(0),time,0){Source=jet.Source,Machine=jet.Ionic,Bearing=jet.Bearing};
+            a=GunTip(t,game,eye,right,up,Combat.Kits["aurora"]);
+        }
+        int flame=jet.Ionic?0xFF7385:0xFF5420;
+        int middle=jet.Ionic?0xFFC9A0:0xFFAF21;
+        int core=jet.Ionic?0xE4FFFF:0xFFF9B2;
         double phase=time*8+jet.Source*.61;
         Patch Lobe(V p,V x,V y,int color)=>new(new[]{
             p-x*1.35-y*.12,p-x*.46-y*.87,p+x*.25-y,p+x*.82-y*.61,
@@ -40,7 +56,7 @@ internal static partial class WorldArt
                     var center=a+axis*f+normal*(radius*w);
                     var edge=normal*(radius*(1-layer*.33));
                     yield return new(new[]{last-prev,center-edge,center+edge,last+prev},
-                        layer==0?0xFF5520:layer==1?0xFFB224:0xFFF9AC,FaceId:id);
+                        layer==0?flame:layer==1?middle:core,FaceId:id){Opacity=(byte)(layer==0?153:layer==1?208:247)};
                     last=center;prev=edge;
                 }
             }
@@ -91,11 +107,13 @@ internal static partial class WorldArt
                     double scale=Math.Min(1,margin/(radius*1.25));
                     along*=scale;across*=scale;
                 }
-                int color=ring==3?0xEF3D1A:ring==2?0xFF7820:0xFFBE26;
-                yield return Lobe(center,along,across,color);
+                int color=ring==3?(jet.Ionic?0xE1558C:0xEF3D1A):ring==2?flame:middle;
+                var cloud=Lobe(center,along,across,color);
+                cloud.Opacity=(byte)(78+pulse*94);
+                yield return cloud;
                 if(!detail)continue;
                 yield return Lobe(center-along*.16-across*.19,along*.81,across*.62,
-                    ring==3?0xFF931F:ring==2?0xFFD73E:0xFFFAD1);
+                    ring==3?middle:ring==2?(jet.Ionic?0xFFEACD:0xFFD73E):core);
                 if(ring>1)
                 {
                     var q=center+across*(1.32+.32*wobble)+along*.43;
@@ -118,8 +136,8 @@ internal static partial class WorldArt
                 var p=a+axis*(z/length)+normal*(.42*radius*Math.Cos(phase+t*10));
                 var x=(up*.56-right)*radius;
                 var y=(up+right*.56)*(radius*.56);
-                yield return Lobe(p,x*1.83,y*1.67,0xFFB91C);
-                yield return Lobe(p,x*1.56,y,0xFFF9B2);
+                yield return Lobe(p,x*1.83,y*1.67,middle);
+                yield return Lobe(p,x*1.56,y,core);
             }
         }
         foreach(var p in jet.Contacts)

@@ -1,7 +1,10 @@
 namespace CadDustLab;
 
 public readonly record struct MetalYard(V Point,int Owner,double Lift,bool Disputed);
-public readonly record struct ScrapHull(int Key,bool East,int Model,V Origin,V Point,double Course,double Age,int Value);
+public readonly record struct ScrapHull(int Key,bool East,int Model,V Origin,V Point,double Course,double Age,int Value)
+{
+    internal ScrapPath[]? Paths {get;init;}=default;
+}
 public sealed partial record CombatSnapshot
 {
     public MetalYard[] Yards {get;init;}=Array.Empty<MetalYard>();
@@ -71,7 +74,8 @@ public sealed partial class Combat
         V landing=b.Wreck-down*hit+SocketHeight;
         bool east=b.HQ==BaseFor(true).HQ;
         int metal=hit>=1?0:b.LostUnit switch{1=>24,3=>34,2 or 4=>Seats(b.LostUnit,east)==4?50:42,_=>0};
-        salvage.Add(new(wreckKey++,east,b.LostUnit,b.Wreck,landing,b.LostCourse,0,metal));
+        var loss=new ScrapHull(wreckKey++,east,b.LostUnit,b.Wreck,landing,b.LostCourse,0,metal);
+        salvage.Add(loss with{Paths=Fracture.Trace(scene,loss,b.Azimuth)});
     }
     private ScrapHull WreckByKey(int n)
     {

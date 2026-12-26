@@ -540,7 +540,7 @@ static void SaveFrame(Frame frame, string path)
     Color Ink(int rgb) => Color.FromArgb(unchecked((int)0xFF000000) | rgb);
     foreach (var polygon in frame.Polygons)
     {
-        using var brush = new SolidBrush(Ink(polygon.Color));
+        using var brush = new SolidBrush(Color.FromArgb(polygon.Opacity,Ink(polygon.Color)));
         graphics.FillPolygon(brush, polygon.Points.Select(Point).ToArray());
     }
     foreach (var stroke in frame.Strokes)

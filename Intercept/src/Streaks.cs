@@ -23,6 +23,8 @@ public readonly record struct Emplacement(V Eye,bool East,double Ready,double En
 public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Single,bool Seated,int Left,Emplacement[] Pads)
 {
     public int Integrity {get;init;}=0;
+    public LaunchSight Optic {get;init;}=default;
+    public double Discard {get;init;}=0;
     public int Selection {get;init;}=default;
     public V Pointer {get;init;}=default;
     public string Problem {get;init;}="";
@@ -31,7 +33,7 @@ public sealed partial record CombatSnapshot { public SupportCalls Calls {get;ini
 public sealed partial class Combat
 {
     private int run,tickets;
-    internal bool InSupport=>projecting||singleReady||chair!=null;
+    internal bool InSupport=>projecting||singleReady||WatchingShot||chair!=null;
     private V callPointer;
     private int callSlot;
     private string problem="";
@@ -84,6 +86,7 @@ public sealed partial class Combat
         projecting=false;tickets&=~2;Cue(Sound.Order);JournalEvent(Side<0?"Вы   /   Автотурель":"Вы   /   Станция");
     }
     private Emplacement? chair;
+    private double spentLauncher=-5;
     private readonly List<Emplacement> postsInPlay=new(8);
     private void EndRun()
     {
@@ -92,11 +95,12 @@ public sealed partial class Combat
             int idx=postsInPlay.IndexOf(held);
             if(idx>=0)postsInPlay[idx]=held with{Driver=-1};
         }
-        run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;
+        ClearSight();spentLauncher=-5;run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;
     }
     private void ResetCalls(){EndRun();postsInPlay.Clear();}
-    private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady,chair.HasValue,chair?.Charge??0,postsInPlay.ToArray())
-    {Integrity=chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
+    private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
+    private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,chair.HasValue,chair?.Charge??0,postsInPlay.ToArray())
+    {Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Integrity=chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
     internal void Earn(Bot? actor)
     {
         if(!Progression)return;
@@ -104,13 +108,13 @@ public sealed partial class Combat
         bool dominion=actor==null?Side>0:!actor.IsCt;
         int prize=n switch{2 when dominion=>4,3=>1,4 when dominion=>8,5=>2,_=>0};
         if(prize==0)return;
-        JournalEvent($"#{actor?.Id??0}   Серия {n}   /   "+(prize switch{1=>"Ледокол",2=>dominion?"Станция":"Автотурель",4=>"Аптечка",_=>"Боезапас"}));
+        JournalEvent($"#{actor?.Id??0}   Серия {n}   /   "+(prize switch{1=>dominion?"Ледокол":"RIFT",2=>dominion?"Станция":"Автотурель",4=>"Аптечка",_=>"Боезапас"}));
         if(actor!=null){actor.Rewards|=prize;return;}
         tickets|=prize;
         if(n==2)Show("Серия 2   /   Q  3   Аптечка","Streak 2   /   Q  3   Medkit");
         else if(n==4)Show("Серия 4   /   Q  4   Боезапас","Streak 4   /   Q  4   Ammo");
-        else Show(n==3?"Серия 3   /   Q  1   Ледокол":dominion?"Серия 5   /   Q  2   Станция":"Серия 5   /   Q  2   Автотурель",
-             n==3?"Streak 3   /   Q  1   Icebreaker":dominion?"Streak 5   /   Q  2   Station":"Streak 5   /   Q  2   Sentry");
+        else Show(n==3?"Серия 3   /   Q  1   "+(dominion?"Ледокол":"RIFT"):dominion?"Серия 5   /   Q  2   Станция":"Серия 5   /   Q  2   Автотурель",
+             n==3?"Streak 3   /   Q  1   "+(dominion?"Icebreaker":"RIFT"):dominion?"Streak 5   /   Q  2   Station":"Streak 5   /   Q  2   Sentry");
         Cue(Sound.Order);
     }
     private bool PlaceStation(V eye,double yaw,Bot? driver)
@@ -175,9 +179,14 @@ public sealed partial class Combat
             }
             return true;
         }
+        if(WatchingShot)
+        {
+            LowerTube();
+            if(key is 'Q' or 27)return true;
+        }
         if(singleReady&&key is 'G' or 'Q' or 27)
         {
-            singleReady=false;tickets|=1;return true;
+            singleReady=false;ClearSight();tickets|=1;return true;
         }
         if(singleReady)return true;
         if(key=='Q'&&(!MenuOpen||callsOpen)){callsOpen=!callsOpen;callPointer=default;Scoped=false;return true;}
@@ -190,22 +199,22 @@ public sealed partial class Combat
         if(cost==1)
         {
             if(suit!=2){callsOpen=false;Show("Нужен тяжёлый костюм   B / 8 / 3","Heavy suit required   B / 8 / 3");return true;}
-            singleReady=true;WeaponHidden=false;reloadEnds=0;
+            ClearSight();spentLauncher=-5;singleReady=true;Scoped=false;WeaponHidden=false;reloadEnds=0;
         }
         else
         {
             projecting=true;callsOpen=false;Scoped=false;return true;
         }
-        JournalEvent("Вы   /   Ледокол");
+        JournalEvent("Вы   /   "+(Side>0?"Ледокол":"RIFT"));
         tickets&=~cost;callsOpen=false;Cue(Sound.Order);return true;
     }
     private bool SupportFire(CameraPose camera)
     {
-        bool solo=singleReady;
-        if(!solo&&chair==null)return false;
-        V a=camera.Eye,dir=new(Math.Sin(camera.Yaw)*Math.Cos(camera.Pitch),Math.Cos(camera.Yaw)*Math.Cos(camera.Pitch),Math.Sin(camera.Pitch));
+        if(!singleReady&&chair==null)return false;
+        V a=camera.Eye,dir=SightAxis(camera.Yaw,camera.Pitch);
+        if(singleReady){ShootTube(a,dir);return true;}
         V end=a+dir*2250;double hit=scene.Trace(a,end);Bot? target=null;
-        if(!solo)foreach(var b in Bots)
+        foreach(var b in Bots)
         {
             if(!b.Alive||!b.Enemy||b.Pilot)continue;
             double t=HitBox(a,end,b.Eye);
@@ -216,17 +225,17 @@ public sealed partial class Combat
         int station=TraceStation(a,end,ref hit);
         V point=a+dir*(hit*2250);
         if(trails.Count>=24)trails.RemoveAt(0);
-        trails.Add(new(a+dir*26-new V(0,0,7),point,Time,solo?0xFFAE48:0x5EFFE5){Size=solo?8:3});
-        nextShot=Time+(solo?.65:.115);Shots++;lastShot=Time;
-        Cue(solo?Sound.Pulse:Sound.Heavy);
-        if(solo)singleReady=false;
-        else if(chair is {} seat)
+        var muzzle=a+dir*26+new V(Math.Cos(camera.Yaw),-Math.Sin(camera.Yaw),0)*((chair!.Value.Charge&1)==0?6:-6)-new V(0,0,7);
+        trails.Add(new(muzzle,point,Time,0x5EFFE5){Size=3});
+        nextShot=Time+.115;Shots++;lastShot=Time;
+        Cue(Sound.Heavy);
+        if(chair is {} seat)
         {
             int i=postsInPlay.IndexOf(seat);
             if(i>=0)SpendPulse(i,camera.Yaw);
         }
-        if(station>=0)HitStation(station,solo?270:36,true);
-        else if(vehicle!=null&&!Allied(vehicle)){Hits++;HitUnit(vehicle,solo?270:12,true);}
+        if(station>=0)HitStation(station,36,true);
+        else if(vehicle!=null&&!Allied(vehicle)){Hits++;HitUnit(vehicle,12,true);}
         else if(target!=null){Hits++;Damage(target,36,true,point,item:"STATION");}
         else AddImpact(new(point,Time,false){Spark=true});
         return true;
@@ -235,13 +244,15 @@ public sealed partial class Combat
     {
         if(b.Id==builder||b.Pilot||b==seat)return false;
         // A streak cannot silently convert a medic or a rifleman into heavy infantry.
-        if((b.Rewards&1)!=0&&BotArmor(b)==Plating.Heavy&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
+        if((b.Rewards&1)!=0&&Time>=b.NextShot&&BotArmor(b)==Plating.Heavy&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
         {
             var target=UnitCenter(enemy);
-            if((target-b.Eye).Length<920&&FireTrace(b.Eye,target,target:enemy)>.999)
+            if((target-b.Eye).Length<920&&InSight(enemy,b.Eye,b.IsCt?-1:1))
             {
-                JournalEvent($"#{b.Id}   /   Ледокол");
-                b.Rewards&=~1;if(trails.Count>=24)trails.RemoveAt(0);trails.Add(new(b.Eye,target,Time,0xFFC455){Size=8});HitUnit(enemy,270,false);b.NextShot=Time+.7;return true;
+                JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
+                b.Rewards&=~1;
+                LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
+                b.NextShot=Time+.7;return true;
             }
         }
         if(!b.Enemy&&b.Priority.HasValue)

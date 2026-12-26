@@ -15,8 +15,9 @@ internal static partial class WorldArt
         return result.ToArray();
     }
     // One wrist socket, common to the shoulder camera and the near view.
-    private static void EdgeMount(Mesh m,int model,int sign,V wrist,V forward,V right,int light,bool detail)
+    private static void EdgeMount(Mesh m,int model,int sign,V wrist,V forward,V right,int light,bool detail,double time=0,double beat=0,List<ScreenPolygon>? glow=null)
     {
+        if(model==0){Shard(m,sign,wrist,forward,right,detail,time,beat,glow);return;}
         const int carbon=0x142436,gunmetal=0x45607B,steel=0x9FBCCD;
         V side=right*sign;
         V P(double along,double outwards=0,double up=0)=>wrist+forward*along+side*outwards+Z*up;
@@ -33,17 +34,7 @@ internal static partial class WorldArt
             for(int i=-1;i<=1;i+=2)m.Part(P(6,i*2),P(11,i,-2),right,1.4,1.8,steel,.23);
             return;
         }
-        if(model==0)
-        {
-            for(int i=-1;i<=1;i+=2)
-            {
-                V tip=P(i>0?23:29,i*1.6-5,11);
-                m.Part(P(5,2*i,1),tip,right,1.85,3.4,steel,.04);
-                m.Part(P(7,2*i,4.1),tip+Z*.35,right,1.4,.62,light,.09);
-                if(detail)m.Part(P(6,2*i,3),tip-Z*1.9,right,.86,1.45,gunmetal,.02);
-            }
-        }
-        else if(model==1)
+        if(model==1)
         {
             V haft=P(27,-5,9),tip=P(46,-11,16);
             m.Round(P(5,0,1),P(13,-1.8,4),right,3.5,3.5,carbon,.72);
@@ -93,17 +84,20 @@ internal static partial class WorldArt
     internal static void EdgeView(List<ScreenPolygon> output,CombatSnapshot game)
     {
         var m=new Mesh(default,-2150);
-        int model=game.EdgeKit;
-        double beat=game.EdgeMotion;
+        bool prism=game.Pilot.Suit==3;
+        int model=prism?game.EdgeKit:0;
+        double swing=prism?game.EdgeMotion:Math.Sin(Math.Clamp(game.Recoil,0,1)*Math.PI);
         double sway=Math.Sin(game.WalkPhase*Math.Tau)*Math.Min(1,game.MoveSpeed/180);
         V right=new(1,0,0);
         for(int s=model==0?-1:1;s<=1;s+=2)
         {
             V side=right*s;
-            double arc=model==2?.4+beat*.5:.22+beat*.075;
+            double beat=EdgeBeat(model,s,game.LeftEdge,swing);
+            double arc=model==0?.015+.21*beat:model==2?.4+beat*.5:.22+beat*.075;
             var forward=new V(-s*arc,1,model==0?.055:-.025).Unit;
-            V wrist=new(s*(19-beat*(model==2?17:8)+sway),34+(model==1?13:9)*beat,
-                        -17+beat*6+s*sway);
+            V wrist=model==0?
+                new(s*(26.15-beat*20)+sway,30.1+10*beat+s*1.3,-15.86+beat*11+s*sway):
+                new(s*(19-beat*(model==2?17:8)+sway),34+(model==1?13:9)*beat,-17+beat*6+s*sway);
             V elbow=new(s*20,13,-21);
             m.Round(elbow,wrist,right,6.1,4.6,0x101F2F,.72);
             V arm=wrist-elbow;
@@ -121,20 +115,12 @@ internal static partial class WorldArt
                 double t=.64+i*.064;
                 m.Part(At(t,-1,6.41-i*.24),At(t+.036,-1,6.3-i*.24),right,1.48-i*.16,.23,0x70FFF2);
             }
-            EdgeMount(m,model,s,wrist,forward,right,0x78FFF2,true);
+            EdgeMount(m,model,s,wrist,forward,right,0x78FFF2,true,game.Time,beat,output);
         }
-        foreach(var patch in m.Sorted())
+        foreach(var patch in m.Sorted(true))
         {
-            var points=new V[patch.Points.Length];
-            for(int i=0;i<points.Length;i++)
-            {
-                var p=patch.Points[i];
-                points[i]=new V(p.X*690/p.Y,p.Z*690/p.Y,0);
-            }
-            if(points.Any(p=>p.Y< -450))points=Clip(points,p=>p.Y+450);
-            if(points.Any(p=>p.X< -800))points=Clip(points,p=>p.X+800);
-            if(points.Any(p=>p.X>800))points=Clip(points,p=>800-p.X);
-            if(points.Length>2)output.Add(new(points,patch.Color));
+            var points=Array.ConvertAll(patch.Points,p=>new V(p.X*690/p.Y,p.Z*690/p.Y,0));
+            ViewModels.AddPanel(output,new(points,patch.Color,patch.FaceId));
         }
     }
 }

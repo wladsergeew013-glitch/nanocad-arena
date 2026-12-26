@@ -1,8 +1,9 @@
 namespace CadDustLab;
-public sealed partial record CombatSnapshot { public int EdgeKit {get;init;} public double EdgeMotion {get;init;} }
+public sealed partial record CombatSnapshot { public bool LeftEdge {get;init;} public int EdgeKit {get;init;} public double EdgeMotion {get;init;} }
 public sealed partial class Combat
 {
     private int edgeKit;
+    private bool leftEdge;
     internal static (int Reach,int Power,double Delay) EdgeStats(int edge)=>Edges[edge];
     internal static double SweepPose(double sinceContact,int edge)
     {
@@ -34,7 +35,8 @@ public sealed partial class Combat
     {
         var kit=Edges[edgeKit];var front=new V(Math.Sin(camera.Yaw),Math.Cos(camera.Yaw),0);
         nextShot=Time+kit.Delay;lastShot=Time;Shots++;veilEnd=0;
-        Cue(Sound.Shift);
+        if(edgeKit==0)leftEdge=!leftEdge;
+        Cue(edgeKit switch{1=>Sound.Lance,2=>Sound.Cleaver,_=>Sound.Shard});
         bool Visible(V p,Base? victim=null)
         {
             var d=p-camera.Eye;
@@ -85,7 +87,7 @@ public sealed partial class Combat
         if(b.SlashTarget==0)
         {
             if(Math.Abs(error)>.48||b.NextShot>Time)return true;
-            b.VeilEnd=0;b.SlashTarget=target;b.SlashAt=Time+Windup;b.NextShot=b.SlashAt+.36;
+            b.VeilEnd=0;b.SlashTarget=target;b.LeftEdge=!b.LeftEdge;b.SlashAt=Time+Windup;b.NextShot=b.SlashAt+.36;
         }
         else if(b.SlashTarget!=target||Time-b.SlashAt>.19)b.SlashTarget=0;
         else if(Time>=b.SlashAt)
@@ -127,7 +129,7 @@ public sealed partial class Combat
         if(b.SlashTarget==0)
         {
             if(!reachable||Time<b.NextShot||Time<b.ReactAt)return;
-            b.VeilEnd=0;b.SlashTarget=id;b.SlashAt=Time+Windup;
+            b.VeilEnd=0;b.SlashTarget=id;b.LeftEdge=!b.LeftEdge;b.SlashAt=Time+Windup;
             b.NextShot=b.SlashAt+.36;
             return;
         }

@@ -24,6 +24,8 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     public int FaceId {get=>tag;init=>tag=value;}
     public V Center {get;private set;}=CenterOf(Points);
     internal double SortKey;
+    // Atmosphere travels with its world polygon when a BSP plane splits it.
+    internal byte Opacity {get;set;}=255;
     public DraftMark[]? Marks {get;init;}
     private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}
 
@@ -32,12 +34,16 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal void Reuse(V[] points,int color,int face)
     {
         System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
-        vertices=points;tint=color;tag=face;Center=CenterOf(points);SortKey=0;
+        vertices=points;tint=color;tag=face;Opacity=255;Center=CenterOf(points);SortKey=0;
     }
 }
 // Thousands of faces per view. Store their immutable descriptors in the list
 // itself so both the desktop renderer and the CAD worker avoid a heap object per face.
-public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1);
+public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1)
+{
+    // Optional atmospheric pass. Solid geometry always carries the silhouette.
+    public byte Opacity {get;init;}=255;
+}
 public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
 public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x171918,int Weight=30);
 public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
@@ -466,8 +472,10 @@ public sealed partial class Scene
     private Patch Split(Patch source,int plane,int sign)
     {
         var points=ClipPlane(source.Points,plane,sign);
-        return scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
+        Patch part=scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
             :new(points,source.Color,source.Normal,source.FaceId);
+        part.Opacity=source.Opacity;
+        return part;
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
     {
@@ -582,7 +590,7 @@ public sealed partial class Scene
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
             double range=delta.Length;
-            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId));visiblePatches++;
+            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
@@ -602,7 +610,9 @@ public sealed partial class Scene
                 var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
                 {
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
-                    Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,Life=combat.Health
+                    Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,
+                    GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
+                    Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,LeftEdge=combat.LeftEdge,EdgeTime=combat.Time,Life=combat.Health
                 };
                 foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled,scratch:renderScratch),self,combat.Time,eye))
                     Insert(root,part,actors);
@@ -710,7 +720,8 @@ public sealed partial class Scene
             {
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
-                GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
+                bool sight=combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Single:true,Calls.Optic.Raise:>0};
+                if(!sight)GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Bomb.Enabled&&combat.Field.Ping is {} destination)
                     Waypoint.InWorld(polygons,labels,combat,destination,eye,forward,right,up,focal);
@@ -718,7 +729,7 @@ public sealed partial class Scene
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Bomb.Enabled)
                     CrewTags.Draw(this,combat,eye,forward,right,up,focal,polygons,labels);
                 AidHud.InWorld(this,combat,eye,forward,right,up,focal,polygons,labels);
-                if(!combat.Calls.Open&&!combat.Calls.Seated)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
+                if(!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
             }

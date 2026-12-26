@@ -81,7 +81,7 @@ public sealed partial class Combat
         var mine=PlayerAid();
         int slot=0;
         rows[slot++]=new ScoreRow(Language.Pick("Вы","You"),east,Kills,Deaths,Dead,
-            Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Weapon.Name,
+            Driving?ChassisName(home.Unit,Side<0,Language):Infiltrator?EdgeName(edgeKit,Language):Armory.Name(Weapon,!Demolition&&Side<0),
             Progression?xp:Money,Infiltrator?Language.Pick("Призма","Prism"):Driving?Language.Pick("Пилот","Pilot"):Language.Pick("Командир","Commander"))
         {
             Class=Infiltrator?Specialty.Prism:Specialty.Commander,
@@ -98,7 +98,7 @@ public sealed partial class Combat
                 show&&HelpWindow(b)>0?DutyStatus.Wounded:DutyStatus.Returning;
             rows[slot++]=new ScoreRow(Demolition?(b.IsCt?"CT ":"T ")+b.Id.ToString("00"):Language.BotName(b.IsCt,b.Id),
                 b.IsCt,b.Kills,b.Deaths,lost,b.Pilot?ChassisName(RideOf(b)?.Unit??0,b.IsCt,Language):
-                Scout(b)?EdgeName(0,Language):Kits[b.RunningBlade?"knife":b.WeaponId].Name,b.Wallet,JobName(b),OnSite(b),WorkProgress(b))
+                Scout(b)?EdgeName(0,Language):Armory.Name(Kits[b.RunningBlade?"knife":b.WeaponId],!Demolition&&b.IsCt),b.Wallet,JobName(b),OnSite(b),WorkProgress(b))
             {
                 Id=b.Id,Class=SpecialtyOf(b),Status=duty,Joining=!b.Enemy&&b.JoinedUntil>Time,
                 Assignment=OrderFor(b),

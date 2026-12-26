@@ -156,11 +156,22 @@ internal sealed partial class GameWindow
         sw.Stop();
         Check((player.Eye - pos).Length > 1 && player.JumpCount > 0, "Move and jump");
         Save("run");
+        // On the expanded front a medic can already be over 550 units
+        // down a different lane. Stage a local casualty without assigning
+        // the rescue. Dispatch, movement and treatment run on normal ticks.
+        var medic=game.Bots.First(b=>!b.Enemy&&b.Role==2&&b.Alive);
+        var nearby=Enumerable.Range(0,12).Select(i=>player.Eye+
+            new V(Math.Cos(i*Math.PI/6)*126,Math.Sin(i*Math.PI/6)*126,0))
+            .First(p=>scene.CanOccupy(p)&&scene.Trace(player.Eye,p)>.999);
+        medic.Eye=scene.GroundNear(nearby);
+        medic.Path.Clear();medic.RepathAt=medic.DecideAt=0;medic.Waypoint=0;
         game.HurtPlayer(500,player);
         for(int i=0;i<65;i++)Step();
         Check(game.MapOpen&&game.Dead,"Deployment screen");
         Save("deploy");
-        Check(game.Snapshot().Support.Self.Stage is CareStage.Coming or CareStage.Treating,"Medic on duty");
+        var aidStatus=game.Snapshot().Support.Self;
+        Check(aidStatus.Helper==medic.Id&&aidStatus.Stage is CareStage.Coming or CareStage.Treating,
+            $"Medic on duty {aidStatus.Stage} / {aidStatus.Helper} / distance {(medic.Eye-player.Eye).Length:F1}");
         Tap(Keys.M);Step();Check(game.Dead&&!game.MapOpen,"M to casualty");
         Tap(Keys.M);Step();Check(game.Dead&&game.MapOpen,"M to deployment");
         for(int i=0;i<300&&game.Dead;i++)Step();
@@ -250,7 +261,17 @@ internal sealed partial class GameWindow
             Field=new(false,default,null,2650,false),
             Events=new[]{new Dispatch(0,0,3,false,"KITE 24"),new Dispatch(0,2,7,true,"DELTA")},
             Trails=new[]{new Trail(new V(742,334,46),new V(998,433,63),0,0xFFDE81)}};
-        Check(actors.Select(a=>a.Kit).Distinct().Count()>=6,"Distinct squad models");
+        // The role key is shared, but the mesh and title are faction-specific.
+        // Check the actual opening roster rather than counting research keys.
+        foreach(bool machine in new[]{false,true})
+        {
+            var roster=actors.Where(a=>a.IsCt==machine).ToArray();
+            foreach(var role in new[]{"galil","vesper","m3","ump45"})
+                Check(roster.Any(a=>a.Kit==role),$"Missing opening role {role} on side {machine}");
+        }
+        Check(actors.Any(a=>a.IsCt&&a.Kit=="knife")&&
+            actors.Select(a=>WeaponMesh.Get(a.Model,0,a.IsCt)).Distinct().Count()>=9&&
+            actors.Select(a=>Armory.Name(a.Model,a.IsCt)).Distinct().Count()>=9,"Distinct squad models");
         var ridge=new CameraPose(new V(403,-207,185),1.29,-.16);
         frame=scene.Render(0,ridge,trial with{Actors=Array.Empty<ActorView>(),PlayerEye=ridge.Eye,PlayerYaw=ridge.Yaw,Field=Orders.Empty,Trails=Array.Empty<Trail>(),Events=Array.Empty<Dispatch>()});
         Save("ridge");

@@ -120,7 +120,7 @@ internal static class InspectHud
             double modifier=armor.HasValue?Balance.Factor(Balance.Impact(g.Weapon),armor.Value):1;
             string effect=armor.HasValue?(modifier>=.9?L("Эффективно","Effective"):modifier<.5?L("Слабо","Weak"):L("Умеренно","Moderate"))+"  ×"+modifier.ToString("0.##"):
                 g.Weapon.Id=="comet"?L("Усиленный урон","Boosted damage"):L("Обычный урон","Normal damage");
-            info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):g.Weapon.Name+"    /    "+effect;
+            info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):Armory.Name(g.Weapon,Armory.Machine(g))+"    /    "+effect;
             best=t;hp=health;max=capacity;machine=east;
         }
         double Box(V p,double w,double h)=>new ShelterWall(p-new V(w,w,0),p+new V(w,w,h),0).Fraction(eye,end,out _);
