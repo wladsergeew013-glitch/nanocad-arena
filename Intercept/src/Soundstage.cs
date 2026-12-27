@@ -58,6 +58,7 @@ public sealed partial class Combat
         double dt=now.Time-old.Time;
         bool Fresh(double at)=>at>old.Time&&at<=now.Time&&now.Time-at<=.24;
         void Listen(Sound sound,V at,bool loud=false)=>WorldSound(sound,at,loud,1,now.PlayerEye,now.PlayerYaw);
+        GuestDrops(now,old);
         foreach(var wave in now.Incoming)
         {
             bool near=wave.Distance(now.PlayerEye)<wave.Radius+340;
@@ -83,7 +84,8 @@ public sealed partial class Combat
         foreach(var shot in now.Trails)
         {
             if(!Fresh(shot.Time)||shot.Secondary||shot.Kind==TrailKind.Service)continue;
-            if(shot.Gun is {} id&&Kits.TryGetValue(id,out var kit))
+            if(shot.MountedGun)Listen(shot.Machine?Sound.Sentry:Sound.Rotary,shot.Start);
+            else if(shot.Gun is {} id&&Kits.TryGetValue(id,out var kit))
             {
                 if(shot.Source!=now.Viewer)Listen(Armory.Report(kit,shot.Machine),shot.Start);
             }

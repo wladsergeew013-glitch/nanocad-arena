@@ -157,6 +157,7 @@ public sealed partial class Combat
         public List<V> Path=new();public int Waypoint,TargetId,Burst;public double ReactAt,LastSeen,RepathAt,StuckTime,Travel,Speed;public V LastKnown;
         public HashSet<int> Avoid=new();
         public double TorchSoundAt;
+        internal double StationRetry;
         public string WeaponId="ak47";public int Magazine=30,ReserveAmmo=90;public double ReloadUntil;
         public bool Taken,Fragment;public bool Alive=>Health>0&&!Taken&&!Pilot;
     }
@@ -439,6 +440,7 @@ public sealed partial class Combat
         Engines();
         if(Progression)
         {
+            if(pods.Count+crates.Count+postsInPlay.Count!=0)ApproachAudio(dt);
             if(postsInPlay.Count!=0)StationTick();
             if(crates.Count!=0)SupplyTick(dt);
         }

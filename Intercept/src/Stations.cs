@@ -4,6 +4,21 @@ public sealed partial class Combat
     // One side cannot fill every slot, even if nobody uses its emplacements.
     private bool StationSpace(bool east)=>postsInPlay.Count<8&&postsInPlay.Count(x=>x.East==east)<4;
 
+    private bool CanMan(Bot b,Emplacement p)=>b.Alive&&!b.IsCt&&!p.East&&b!=seat&&
+        b.Id!=builder&&!EnRoute(b)&&!b.FallingBack&&b.Tasks.Count==0&&b.Priority==null&&
+        b.Helping<0&&(b.Project==null||b.Role==3&&b.Project.Directed==false)&&
+        (b.Eye-p.Eye).Length<=69&&FireTrace(b.Eye,p.Eye)>.999;
+    private void AbandonSeat(Bot b)
+    {
+        b.StationRetry=Time+3.4;b.DecideAt=b.RepathAt=0;b.Path.Clear();b.Waypoint=0;
+    }
+    private bool TryMount(Bot b,Emplacement p)
+    {
+        if(!scene.CanOccupy(p.Eye)||!SpaceFor(b,p.Eye,true))return false;
+        if(b.Project!=null)StopWork(b,"защита позиции");
+        b.Eye=p.Eye;b.Speed=0;return true;
+    }
+
     private void Retire(int index)
     {
         var p=postsInPlay[index];
@@ -14,20 +29,21 @@ public sealed partial class Combat
             if(p.Hull<=0)Show("Станция разрушена","Station destroyed");
             else Show("Нет зарядов   /   Демонтаж","Empty   /   Folding");
         }
-        postsInPlay[index]=p with{Driver=-1,Fold=Time};
+        postsInPlay[index]=p with{Driver=-1,Claimant=-1,Fold=Time};
         if(p.Hull<=0)
         {
             Remember(new(p.Eye-new V(0,0,63),new V(0,0,1),2,-1,Time+18));
             AddImpact(new(p.Eye,Time,false){Spark=true});
         }
-        if((lastEye-p.Eye).Length<385)Cue(p.Hull==0?Sound.Pulse:Sound.Shift);
+        if(p.Driver==0)Cue(p.Hull==0?Sound.Pulse:Sound.Fold);
+        else WorldSound(p.Hull==0?Sound.Pulse:Sound.Fold,p.Eye,p.Hull==0);
         JournalEvent((p.East?"Автотурель":"Станция")+"   /   "+
             (p.Hull<=0?"разрушена":p.Charge==0?"заряды исчерпаны":"срок службы"));
     }
     private void SpendPulse(int index,double yaw)
     {
         var p=postsInPlay[index];
-        p=p with{Charge=p.Charge-1,Heading=yaw,Next=Time+.25};
+        p=p with{Charge=p.Charge-1,Heading=yaw,Next=Time+.25,VacateAt=Time+7};
         postsInPlay[index]=p;
         if(p.Driver==0)chair=p;
         if(p.Charge==0)Retire(index);
@@ -91,11 +107,16 @@ public sealed partial class Combat
             double diff=Math.IEEERemainder(yaw-p.Heading,Math.Tau);
             if(Math.Abs(diff)>.35)
             {
+                if(Time-p.Turned>=.29)
+                {
+                    WorldSound(Sound.Slew,p.Eye,false,.66f);
+                    p=p with{Turned=Time};
+                }
                 postsInPlay[i]=p with{Heading=p.Heading+Math.Clamp(diff,-.46,.46),Next=Time+.07};
                 continue;
             }
             SpendPulse(i,yaw);
-            TraceLight(origin,goal,0x68FFE0,true,"pulse");
+            EmplacedTrace(origin+(goal-origin).Unit*23,goal,true);
             if(victim!=null)Damage(victim,17,false,goal,item:"SENTRY",source:origin);
             else
             {

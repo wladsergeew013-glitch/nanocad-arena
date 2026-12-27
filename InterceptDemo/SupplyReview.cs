@@ -149,7 +149,13 @@ public sealed partial class Combat
         p.Place(scene,center,0);p.Look(0,164);
         foreach(var b in g.Bots){b.Eye=b.Home;b.NextShot=500;}
         for(int i=0;i<5;i++)g.Earn(null);
-        Keys();Keys('Q','2');Test(g.projecting&&g.clearPad,$"station preview {g.projecting} {g.Menu} {g.projection.X} {g.projection.Y} {g.projection.Z}");
+        Keys();Keys('Q','2');
+        Test(g.projecting&&!g.clearPad&&g.PadConflict(g.projection),"no landing on the flagpole");
+        g.Advance(p,new GameInput(Fire:true),.025);
+        Test(g.postsInPlay.Count==0&&(g.tickets&2)!=0&&g.projecting,"blocked flag retains reward");
+        center=center+new V(113,0,0);
+        p.Place(scene,center,0);p.Look(0,164);Keys();
+        Test(g.projecting&&g.clearPad,$"station preview {g.projecting} {g.Menu} {g.projection.X} {g.projection.Y} {g.projection.Z}");
         g.Advance(p,new GameInput(Fire:true),.025);
         Test(g.postsInPlay.Count==1&&!g.projecting,"station delivery");
         var first=g.postsInPlay.Single();

@@ -143,13 +143,16 @@ public sealed partial class Combat
         public V Destination;
         public int TowerLayout;
         public ShelterWall[]? Walls;
+        public Base? GivePass;
+        public V PassBay,PassAlong,PassEntry;
+        public double LookForGap,PassLimit;
         public double YieldSince=-1,Retry,Adjusted;
         public bool Stalled;
         public void SetTrip(V point)
         {
             Assignment=-1;Standoff=false;Consider=CommitUntil=LastAdvance=0;
             Destination=point;Waypoint=0;Walls=null;Route.Clear();
-            YieldSince=-1;Retry=Adjusted=0;Stalled=false;
+            GivePass=null;LookForGap=0;YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
             Fitted=GearSet,Pods=GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,

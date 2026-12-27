@@ -13,7 +13,7 @@ public sealed partial class Combat
         V floor=spot-BoxHeight;
         if(!scene.CanOccupy(spot)||scene.Trace(caller,floor+new V(0,0,14))<.999)
             return L("Цель за преградой","Blocked view");
-        if(scene.Trace(floor+new V(0,0,10),spot+new V(0,0,280))<.999)
+        if(!scene.OpenColumn(floor+new V(0,0,10)))
             return L("Под крышей","Roof overhead");
         if(!Dead&&!Driving&&Across(lastEye,spot)<40&&Math.Abs(lastEye.Z-spot.Z)<94)
             return L("Слишком близко","Too close");
@@ -26,6 +26,7 @@ public sealed partial class Combat
                     return L("Рядом техника","Vehicle nearby");
         foreach(var s in sectors)if(Across(spot,s.Center)<86)return L("Зона башни","Tower site");
         foreach(var c in grid)if(Across(spot,c.Point)<66)return L("Зона генератора","Generator site");
+        if(PodNearby(spot,73))return L("Сброс капсулы","Pod landing");
         foreach(var p in postsInPlay)if(Across(spot,p.Eye)<66)return L("Рядом станция","Station nearby");
         int count=0;
         foreach(var box in crates)
@@ -49,7 +50,7 @@ public sealed partial class Combat
             if(!c.Airlift)continue;
             double age=Time-c.Ready;
             if(age>=CrateLifetime){crates.RemoveAt(i);continue;}
-            if(age>=0&&age<dt&&(c.Ground-lastEye).Length<430)Cue(Sound.Drop);
+            if(age+1e-8>=0&&age+1e-8<dt)WorldSound(Sound.Pallet,c.Ground+new V(0,0,15));
         }
     }
     private void ConsumeCrate(int index,int id)

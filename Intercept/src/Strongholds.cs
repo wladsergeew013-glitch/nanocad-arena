@@ -18,6 +18,8 @@ public static class Strongholds
     // A separate apron keeps landings clear of the main vehicle exit.
     public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-652:652,0);
     public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
+    // A pod can use the initial cursor, even when the defence tower is up.
+    public static V DropAim(bool east)=>Approach(east)+new V(east?-138:138,-172,0);
     public static V Beacon(bool east)=>Core(east)+new V(0,0,125);
     public static V Defense(bool east)=>Core(east)+new V(0,0,east?136:213);
 

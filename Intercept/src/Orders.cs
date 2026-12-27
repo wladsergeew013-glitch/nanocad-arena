@@ -63,7 +63,7 @@ public sealed partial class Combat
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
         bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
-        cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);incomeAt=Time+WarmupDuration+5;
+        cursor=Strongholds.DropAim(Side<0);incomeAt=Time+WarmupDuration+5;
     }
     private void Command(int key)
     {

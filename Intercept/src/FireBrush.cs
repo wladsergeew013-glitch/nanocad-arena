@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Camera-facing slices stay in BSP order. Split polygons sample the same
 // projected field, so neither the near plane nor a wall restarts the texture.
-internal enum Vapour { Jet, Combustion, Plasma, Smoke, Light }
+internal enum Vapour { Jet, Combustion, Plasma, Smoke, Light, Dust, Powder }
 internal readonly record struct HeatSpot(float X,float Y,float Radius,float DX,float DY,
     float Aspect,float Heat,float Strength,float Phase,float Seed,bool Ionic,Vapour Mode=Vapour.Jet);
 
@@ -27,6 +27,8 @@ internal readonly struct FireBrush
         gradient=mode switch
         {
             Vapour.Smoke=>Colors.Smoke,
+            Vapour.Dust=>Colors.Dust,
+            Vapour.Powder=>Colors.Powder,
             Vapour.Plasma=>Colors.Plasma,
             Vapour.Combustion=>Colors.Gas,
             _=>spot.Ionic?Colors.Ion:Colors.Fuel
@@ -59,7 +61,7 @@ internal readonly struct FireBrush
             int k=Math.Min(255,(int)(value*value*alpha*212));
             if(k<=0)continue;
             int index=(int)(heat+value*98-a*15);
-            if(mode==Vapour.Smoke)index=(int)(heat+110*turbulence+44*a-36*density);
+            if(mode is Vapour.Smoke or Vapour.Dust or Vapour.Powder)index=(int)(heat+110*turbulence+44*a-36*density);
             else if(mode is Vapour.Combustion or Vapour.Plasma)index=(int)(heat+value*76+69*turbulence-21*a);
             int color=gradient[Math.Clamp(index,0,255)];
             int end=Math.Min(stop,x+stepX);
@@ -78,6 +80,8 @@ internal readonly struct FireBrush
         internal static readonly float[] Turbulence=Bake();
         internal static readonly int[] Gas=Ramp(0x282736,0x522725,0xA73112,0xE54C09,0xFF7F0F,0xFFBF33,0xFFE983,0xFFFFEC);
         internal static readonly int[] Plasma=Ramp(0x1D2237,0x273458,0x3444A6,0x265BDA,0x30AEFA,0x77FAFF,0xB6FFFD,0xFCFFFF);
+        internal static readonly int[] Dust=Ramp(0x584D4A,0x897A6A,0xACA194,0xCDC2AC,0xEBDEBC);
+        internal static readonly int[] Powder=Ramp(0x7192A8,0xAAC1D1,0xDCEAF3,0xF5FCFF,0xFFFFFF);
         internal static readonly int[] Smoke=Ramp(0x161D2B,0x30313B,0x434149,0x534D50,0x6C6461,0x897C6E,0xB3A091,0xD6CEC1);
         internal static readonly int[] Fuel=Ramp(0x393246,0x5D3024,0xC62A0B,0xFF4008,0xFF780A,0xFFBC28,0xFFF09B,0xFFFFF1);
         internal static readonly int[] Ion=Ramp(0x262338,0x56243D,0xBD2847,0xF14559,0xFF8364,0xFFC79E,0xC6FAFF,0xFCFEFF);

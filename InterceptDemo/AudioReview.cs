@@ -164,10 +164,24 @@ public sealed partial class GameAudio
         AdvanceTo(28.21,new Voice(Sound.Snap));
         AdvanceTo(28.75,new Voice(Sound.Lob));
         AdvanceTo(29.33,new Voice(Sound.Detonate,.54f,.34f,.78f));
-        AdvanceTo(31.3);
+        AdvanceTo(30.68,new Voice(Sound.Descent,.95f,-.5f));
+        AdvanceTo(31.47,new Voice(Sound.Pallet,.97f,-.68f));
+        AdvanceTo(32.01,new Voice(Sound.Retro,.91f,.6f));
+        AdvanceTo(33.09,new Voice(Sound.Footing,.97f,.4f));
+        AdvanceTo(33.89,new Voice(Sound.Plant,.86f,-.45f));
+        AdvanceTo(34.56,new Voice(Sound.Slew,.81f,-.56f));
+        for(int i=0;i<3;i++)AdvanceTo(34.85+i*.25,new Voice(Sound.Sentry,.92f,-.59f));
+        AdvanceTo(35.9,new Voice(Sound.Seat));
+        for(int i=0;i<7;i++)AdvanceTo(36.35+i*.115,new Voice(Sound.Rotary,.84f,.22f,Speed:1+(i%3)*.016f));
+        AdvanceTo(37.39,new Voice(Sound.Fold,.9f,.24f));
+        AdvanceTo(38.4);
         int peak=data.Max(s=>Math.Abs((int)s));
-        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 31.3 s, peak "+peak);
-        using var wav=new BinaryWriter(File.Create(Path.Combine(folder,"Combat.wav")));
+        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 38.4 s, peak "+peak);
+        Waveform(Path.Combine(folder,"Combat.wav"),data);
+    }
+    internal static void Waveform(string path,List<short> data)
+    {
+        using var wav=new BinaryWriter(File.Create(path));
         wav.Write("RIFF"u8);wav.Write(36+data.Count*2);wav.Write("WAVEfmt "u8);wav.Write(16);
         wav.Write((short)1);wav.Write((short)2);wav.Write(Rate);wav.Write(4*Rate);
         wav.Write((short)4);wav.Write((short)16);wav.Write("data"u8);wav.Write(data.Count*2);

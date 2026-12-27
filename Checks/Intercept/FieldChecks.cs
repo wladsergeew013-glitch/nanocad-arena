@@ -180,7 +180,7 @@ internal static class FieldChecks
         var destination=g.Snapshot().Field.Cursor;
         int fare=g.Money;
         Keys('5',13);
-        Assert(g.Snapshot().Support.Capsule!=null&&g.Dead,$"Human drop ordered {g.Snapshot().Notice}");
+        Assert(g.Snapshot().Support.Capsule!=null&&g.Dead,$"Human drop ordered {g.Snapshot().Notice} at {destination.X:F1},{destination.Y:F1}");
         Park(far,124);
         Assert(!g.Dead&&g.RoundNumber==1&&(p.Eye-destination).Length<100&&g.Money==fare&&g.Snapshot().Posts.Any(post=>post.Hull==0)&&g.Snapshot().Support.Capsule==null,"Drop reached target");
         g.HurtPlayer(500,p);Park(far,850);
@@ -374,7 +374,7 @@ internal static class FieldChecks
             Keys();
             Assert(g.Snapshot().Support.Progress==0&&!mate.Alive,"Aid interrupted");
             Help(82);
-            Assert(mate.Alive&&mate.Health==50,"Player rescues ally");
+            Assert(mate.Alive&&mate.Health==50,$"Player rescues ally {side} mate {mate.Eye} hp {mate.Health} player {p.Eye} progress {g.Snapshot().Support.Progress} {g.Snapshot().Notice} open {scene.CanOccupy(mate.Eye)}");
             // Test manual help without a medic independently taking over the revival.
             foreach(var helper in g.Bots)if(!helper.Enemy&&helper.Role==2)helper.Role=1;
             g.HurtPlayer(500,p);

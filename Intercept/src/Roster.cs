@@ -256,7 +256,17 @@ public sealed partial class Combat
             if(bot.Waypoint<bot.Path.Count)bot.Avoid.Add(scene.Navigation.Nearest(bot.Path[bot.Waypoint]).Id);
             Plan(bot);bot.StuckTime=0;
         }
-        while(bot.Waypoint<bot.Path.Count&&(bot.Path[bot.Waypoint]-bot.Eye).Length<10)bot.Waypoint++;
+        while(bot.Waypoint<bot.Path.Count)
+        {
+            var pivot=bot.Path[bot.Waypoint];
+            if((pivot-bot.Eye).Length>=10)
+            {
+                if((pivot-bot.Eye).Length>67||bot.Waypoint+1>=bot.Path.Count||
+                   !((NearCommander(pivot)&&Across(lastEye,pivot)<BodyWidth)||BodyBlocked(bot,pivot))||
+                   scene.Trace(bot.Eye,bot.Path[bot.Waypoint+1])<.999)break;
+            }
+            bot.Waypoint++;
+        }
         // The pedestrian nav mesh ends at the gate. Continue down the visible
         // access lane under normal hull collision, including the last few metres.
         bool lane=(vehicle.Position-bot.Eye).Length<220&&scene.Trace(bot.Eye,vehicle.Position)>.999;
@@ -271,10 +281,23 @@ public sealed partial class Combat
         for(int i=0;i<pieces;i++)
         {
             var delta=step*(1.0/pieces);
-            if(!scene.TryWalk(bot.Eye,delta,out var p,48)&&
-               !scene.TryWalk(bot.Eye,new V(delta.X,0,0),out p,48)&&
-               !scene.TryWalk(bot.Eye,new V(0,delta.Y,0),out p,48))break;
-            if(FootBlocked(bot.Eye,p))break;
+            bool TryAdvance(V walk,out V pos)
+            {
+                return scene.TryWalk(bot.Eye,walk,out pos,48)&&!FootBlocked(bot.Eye,pos)&&
+                    !BodyBlocked(bot,pos)&&(!NearCommander(pos)||!Closing(bot.Eye,pos,lastEye,BodyWidth));
+            }
+            if(!TryAdvance(delta,out var p))
+            {
+                // A waiting commander can stand on the line to the garage.
+                // Slide along the nearer shoulder without crossing a body.
+                var tangent=new V(delta.Y,-delta.X,0);
+                var push=Spacing(bot);
+                if(NearCommander(bot.Eye)&&Across(lastEye,bot.Eye)<39)push+=(bot.Eye-lastEye).Unit;
+                if(push.Dot(tangent)<-.001)tangent*=-1;
+                if(!TryAdvance(delta*.60+tangent*.8,out p)&&!TryAdvance(tangent,out p)&&
+                   !TryAdvance(delta*.60-tangent*.8,out p)&&!TryAdvance(tangent*(-1),out p)&&
+                   !TryAdvance(tangent*.8-delta*.60,out p))break;
+            }
             bot.Eye=p;
         }
         double moved=(bot.Eye-start).Length;

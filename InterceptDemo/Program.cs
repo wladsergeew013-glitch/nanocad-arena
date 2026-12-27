@@ -31,11 +31,12 @@ internal static class Program
         bool flyer=args.Length==2&&args[0]=="--flyer-test";
         bool timing = flyer||snowHd||args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
         bool strikeTest=args.Length==2&&args[0]=="--strike-test";
+        bool arrivals=args.Length==2&&args[0] is "--arrival-test" or "--arrival-take";
         bool sightsTest=args.Length==2&&args[0]=="--sights-test";
         bool commandTest=args.Length==2&&args[0]=="--command-test";
         bool careTest=args.Length==2&&args[0]=="--care-test";
         bool soundTest=args.Length==2&&args[0]=="--sound-test";
-        bool verify = sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = arrivals || sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -52,7 +53,8 @@ internal static class Program
             if(traffic){Combat.TrafficTest(args[1]);return 0;}
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test",seed);return 0;}
             using var window = new GameWindow(verify);
-            if(sightsTest)window.SightsReview(args[1]);
+            if(arrivals)window.ArrivalReview(args[1],args[0]=="--arrival-take");
+            else if(sightsTest)window.SightsReview(args[1]);
             else if(strikeTest)window.StrikeReview(args[1]);
             else if(commandTest)window.CommandReview(args[1]);
             else if(careTest)window.CareReview(args[1]);

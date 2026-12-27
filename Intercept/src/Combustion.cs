@@ -22,8 +22,9 @@ internal static partial class WorldArt
             double scale=projection.Focal/z;
             double radius=Math.Min(166,size*scale),cx=d.Dot(projection.Right)*scale,cy=d.Dot(projection.Up)*scale;
             if(radius<1||Math.Abs(cx)>800+radius||Math.Abs(cy)>450+radius)return false;
-            spots.Add(new((float)cx,(float)cy,(float)radius,0,1,1.04f,(float)heat,(float)strength,
-                (float)(VapourAge*(kind==Vapour.Smoke?.42:1.75)),(float)seed,false,kind));
+            bool dust=kind is Vapour.Dust or Vapour.Powder;
+            spots.Add(new((float)cx,(float)cy,(float)radius,0,1,dust?1.39f:1.04f,(float)heat,(float)strength,
+                (float)(VapourAge*(kind==Vapour.Smoke||dust?.42:1.75)),(float)seed,false,kind));
             var h=projection.Up*(radius/scale);var w=projection.Right*(radius/scale);
             var vertices=Vertices(4);
             vertices[0]=p-h-w;vertices[1]=p-h+w;vertices[2]=p+h+w;vertices[3]=p+h-w;
@@ -40,7 +41,9 @@ internal static partial class WorldArt
         {
             if(size<.14||opacity<2)return;
             bool smoke=tone is 0x96402B or 0x425283 or 0x3A3941 or 0x384556 or 0x1C2637 or 0x727176;
-            bool dynamic=smoke?Gas(p,size*1.35,tone==0x1C2637?33:101,opacity/169,phase,Vapour.Smoke):
+            bool dynamic=tone is 0xC4D3E5 or 0xB09B82?
+                Gas(p,size*1.48,156,opacity/173,phase,tone==0xC4D3E5?Vapour.Powder:Vapour.Dust):
+                smoke?Gas(p,size*1.35,tone==0x1C2637?33:101,opacity/169,phase,Vapour.Smoke):
                 Gas(p,size*1.3,ColdPlasma?68:104,opacity/218,phase,ColdPlasma?Vapour.Plasma:Vapour.Light);
             var edge=Vertices(10);
             for(int j=0;j<10;j++)

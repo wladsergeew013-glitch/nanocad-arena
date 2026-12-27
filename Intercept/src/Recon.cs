@@ -82,7 +82,7 @@ public sealed partial class Combat
         if(!Intel(mark)||BlockedLanding(mark)||!CommandScreen.OnMap(CommandScreen.MapPoint(mark)))return false;
         var point=scene.Navigation.Nearest(mark).Closest(mark);
         if(Math.Abs(point.X-mark.X)>18||Math.Abs(point.Y-mark.Y)>18||
-            !scene.CanOccupy(point)||!scene.TryWalk(point,new V(),out spot,32)||scene.Trace(spot,spot with{Z=378})<.999||
+            !scene.CanOccupy(point)||!scene.TryWalk(point,new V(),out spot,32)||!scene.OpenColumn(spot)||
             (spot-Strongholds.Position(true)).Length<420||BlockedLanding(spot)||!Intel(spot))return false;
         if(vehicle)
         {

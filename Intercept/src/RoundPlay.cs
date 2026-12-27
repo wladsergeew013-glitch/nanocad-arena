@@ -98,7 +98,7 @@ public sealed partial class Combat
         if(!home.HQ.AutoCrew)nextSeat=Delivery.Reserve;
         patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;
-        cursor=Strongholds.Approach(Side<0)+new V(Side*138,0,0);
+        cursor=Strongholds.DropAim(Side<0);
         workSector=-1;hint="";damageSource=null;damageUntil=0;
         // Transfer one spare slot, keeping every other bot and its orders in place.
         // Do not unseat a driver, a builder or a network participant.

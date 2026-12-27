@@ -155,7 +155,8 @@ public sealed partial class Combat
     {
         if(HelpWindow(victim)<=0)return false;
         var origin=CarePoint(victim);
-        if(!scene.TryWalk(origin,default,out var spot,32)||Math.Abs(spot.Z-origin.Z)>36)return false;
+        var hand=helper==0?lastEye:Bots.Find(b=>b.Id==helper)?.Eye??origin;
+        if(!TryReviveSite(victim,origin,hand,out var spot))return false;
         double waited=Time-(victim?.DeadAt??deadAt);
         if(victim==null)ReturnPlayer(player,spot,true);
         else

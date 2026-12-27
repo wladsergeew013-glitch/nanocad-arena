@@ -38,8 +38,9 @@ public sealed partial class Combat
                 {
                     CrewTick(home,.025);Time+=.025;
                     Check(home.Position==parked,"unoccupied movement");
+                    Check(next.Pilot||Across(next.Eye,lastEye)>=31.99,"relief bypasses commander");
                 }
-                Check(home.Driver==next&&next.Pilot,"replacement entered the vehicle");
+                Check(home.Driver==next&&next.Pilot,$"replacement entered the vehicle. Operator {next.Eye}, commander {lastEye}, bay {bay}, volunteer {home.Pickup?.Eye}, target {(next.Waypoint<next.Path.Count?next.Path[next.Waypoint]:default)}, heading {next.Heading}, stalled {next.StuckTime}");
                 LeaveVehicle(home,false);
                 Check(home.Driver==null,"driver released");
                 waitUntil=0;

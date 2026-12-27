@@ -19,9 +19,10 @@ public sealed partial class Combat
     private void Materialize(V p,bool east,bool local)
     {
         arrivals.Add(new(p,Time,east,local));
-        if(local||Time>=nextWarpSound&&(p-lastEye).Length<430)
+        if(local)Cue(Sound.Warp);
+        else if(Time>=nextWarpSound&&(p-lastEye).Length<430)
         {
-            Cue(Sound.Warp);nextWarpSound=Time+.45;
+            WorldSound(Sound.Warp,p,false,.71f);nextWarpSound=Time+.45;
         }
     }
     private V? factory;
@@ -85,14 +86,14 @@ public sealed partial class Combat
         {
             var d=new V(radius*Math.Cos(i*Math.PI/4),radius*Math.Sin(i*Math.PI/4),0);
             if(!scene.TryWalk(origin,d,out var p,40)||scene.Trace(origin,p)<.999||
-               (!Dead&&(lastEye-p).Length<38))continue;
+               (NearCommander(p)&&Across(lastEye,p)<38))continue;
             bool free=true;
-            foreach(var b in Bots)if(b.Alive&&(b.Eye-p).Length<38){free=false;break;}
+            foreach(var b in Bots)if(b.Alive&&SameLevel(p,false,b.Eye,b==seat&&peerBody?.Crouched==true)&&Across(b.Eye,p)<38){free=false;break;}
             if(free&&!FootBlocked(p,p)&&(!forPod||!BlockedLanding(p)))return p;
         }
         return null;
     }
-    private void ReturnBot(Bot b,V spot,bool help)
+    private void ReturnBot(Bot b,V spot,bool help,bool fromPod=false)
     {
         ClearPatient(b.Id);b.Loss=default;b.BandageAt=0;
         if(!help)ClearTasks(b);
@@ -113,7 +114,8 @@ public sealed partial class Combat
         else {b.WeaponId=KitFor(b,BaseFor(b.IsCt).Mask);Restock(b);}
         b.NextShot=Time+.6;
         b.TargetId=b.Waypoint=b.Burst=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=Time;b.Fragment=false;b.End=EndEffect.None;
-        if(!help)Materialize(spot,b.IsCt,false);
+        b.StationRetry=0;
+        if(!help&&!fromPod)Materialize(spot,b.IsCt,false);
         AssignTask(b);
         if(b==seat)peerBody=null;
     }

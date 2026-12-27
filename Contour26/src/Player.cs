@@ -79,7 +79,7 @@ public sealed class Player
                         next=Eye+d;if(!scene.CanOccupy(next,duck:Crouched))return false;
                     }
 #if INTERCEPT
-                    if(traffic!=null&&traffic.FootBlocked(Eye,next,Crouched))return false;
+                    if(traffic!=null&&traffic.PlayerBlocked(this,Eye,next,Crouched))return false;
 #endif
                     return true;
                 }

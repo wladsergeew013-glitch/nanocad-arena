@@ -80,15 +80,11 @@ public sealed partial class Combat
         {
             foreach(var other in cells)
             {
-                if(b==other||!other.Alive||other.Pilot||Math.Abs(to.Z-other.Eye.Z)>57)continue;
-                double x=to.X-other.Eye.X,y=to.Y-other.Eye.Y,r=x*x+y*y;
-                if(r>=26*26)continue;
-                x=b.Eye.X-other.Eye.X;y=b.Eye.Y-other.Eye.Y;
-                if(r<x*x+y*y-.0001)return true;
+                if(BlockedByBot(b,b.Eye,to,false,other))return true;
             }
             return false;
         }
-        if(!LargeBattle)return Touch(Bots);
+        if(!LargeBattle||activeColumns.Count==0)return Touch(Bots);
         int x=CellAt(to.X),y=CellAt(to.Y);
         for(int i=x-1;i<=x+1;i++)for(int j=y-1;j<=y+1;j++)
             if(columns.TryGetValue((i,j),out var list)&&Touch(list))return true;

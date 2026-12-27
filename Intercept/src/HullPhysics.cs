@@ -69,9 +69,10 @@ public sealed partial class Combat
         FirstHull(from,to,ref f,shooter,target);
         return f;
     }
-    internal bool FootBlocked(V from,V to,bool duck=false)
+    internal bool FootBlocked(V from,V to,bool duck=false,bool atStation=false)
     {
         if(Demolition)return false;
+        if(!atStation&&(postsInPlay.Count!=0||posts.Count!=0)&&StationBody(from,to,duck))return true;
         for(int i=0;i<2;i++)foreach(var v in (i==0?home:rival).Vehicles)
         {
             if(v.Unit==0||v.AirUntil>Time||Math.Abs(v.Position.X-to.X)>136||Math.Abs(v.Position.Y-to.Y)>136)continue;

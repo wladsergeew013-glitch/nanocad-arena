@@ -283,6 +283,19 @@ public sealed partial class Scene
         }
         return 64.03;
     }
+    private static bool AirborneCargo(CombatSnapshot g)
+    {
+        if(g.Pods.Length!=0)return true;
+        foreach(var p in g.Posts)if(g.Time-p.Landed<.9)return true;
+        foreach(var c in g.Front.Crates??Array.Empty<CacheBox>())if(c.Airlift&&g.Time-c.Ready<.9)return true;
+        foreach(var p in g.Calls.Pads??Array.Empty<Emplacement>())if(g.Time-p.Ready<.9)return true;
+        return false;
+    }
+
+    // Both conquest BSPs close the world at Z=386. A support drop
+    // travels through playable air, never through that sky boundary.
+    internal const double DropCeiling=378;
+    internal bool OpenColumn(V p)=>p.Z<DropCeiling&&Trace(p,p with{Z=DropCeiling})>=.999;
     public double Trace(V from,V to)=>Trace(from,to,out _);
     public double Trace(V from,V to,out V normal)
     {
@@ -576,7 +589,7 @@ public sealed partial class Scene
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
         List<HeatSpot>? flames=combat is {Streams.Length:>0} or {Bursts.Length:>0}||
-            combat!=null&&combat.Wrecks.Any(w=>w.Age<2.8)?new(72):null;
+            combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat))?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
         bool outdoor=!Arena.Demolition;
         int Tint(int color,double range)=>outdoor?Mist(color,range,Arena.Snow):color;

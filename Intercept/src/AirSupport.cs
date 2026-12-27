@@ -67,7 +67,7 @@ public sealed partial class Combat
     private bool resolvingStrike;
     private V StrikeContact(V mark,int team)
     {
-        var sky=mark+new V(0,0,244);
+        var sky=mark with{Z=Math.Min(Scene.DropCeiling,mark.Z+244)};
         double t=FirstSolid(sky,mark,team).Fraction;
         return t>=1?mark:sky+(mark-sky)*t+new V(0,0,2.4);
     }

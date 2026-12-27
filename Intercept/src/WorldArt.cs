@@ -552,22 +552,33 @@ internal static partial class WorldArt
         }
         foreach(var p in g.Calls.Pads??Array.Empty<Emplacement>())
         {
-            if(p.Driver==0||Outside(p.Eye,194))continue;
+            if(p.Driver==g.Viewer||Outside(p.Eye,194)&&Outside(p.Eye+Z*190,209))continue;
             var stand=new Mesh(eye,-5840);
             var basePos=p.Eye-Z*64;
             int accent=Banner.Color(p.East);
-            double remain=Math.Max(0,p.Ready-g.Time);
+            double padAge=g.Time-p.Ready;
             double fold=p.Fold==0?0:Math.Clamp((g.Time-p.Fold)/1.2,0,1);
             double scale=1-fold*fold;
             if(p.Hull==0)scale=Math.Pow(scale,7);
             if(scale<.025)continue;
-            var origin=basePos+Z*(remain*remain*110);
+            var origin=basePos+Z*CargoHeight(padAge,basePos.Z,true);
+            stand.LandingShadow(basePos,36*scale,origin.Z-basePos.Z);
+            if(padAge<.9)
+            {
+                stand.VapourView=vapour;stand.VapourAge=padAge+1.6;
+                LandingZone(stand,basePos,vapour,padAge,.94,scene.Arena.Snow,accent);
+                if(padAge<0)for(int j=0;j<4;j++)
+                {
+                    var arm=(j%2==0?x:y)*(j<2?1:-1);
+                    Brake(stand,origin+arm*18+Z*3,arm,vapour,origin.Z-basePos.Z,padAge,.88,p.East,j);
+                }
+            }
             var dir=new V(Math.Sin(p.Heading),Math.Cos(p.Heading),0);
             var side=Z.Cross(dir);
             var upAxis=Z*scale;
             int beacon=p.Blink>g.Time?0xFFFBDC:p.Hull<110?0xFF5F46:accent;
             int shell=p.Hull<110?0x453A42:0x374C61;
-            stand.Round(basePos,basePos+upAxis*2,x,33*scale,33*scale,beacon);
+            if(padAge>=0)stand.Round(basePos,basePos+upAxis*2,x,33*scale,33*scale,beacon);
             stand.Round(origin,origin+upAxis*17,x,29*scale,25*scale,0x243849,.68);
             stand.Round(origin+upAxis*17,origin+upAxis*48,x,10,10,0x485667,.9);
             stand.Round(origin+upAxis*42,origin+upAxis*54,x,16,16,0x243849);
@@ -730,28 +741,11 @@ internal static partial class WorldArt
         {
             V a=box.Ground;
             double age=box.Airlift?g.Time-box.Ready:10;
-            double bounce=age>=0&&age<.34?Math.Abs(Math.Sin(age*18.48))*6*(1-age/.34):0;
-            V pos=a+Z*(age<0?Math.Min(400,-age*148+age*age*47):bounce);
+            V pos=a+Z*CargoHeight(age,a.Z);
             if(Outside(pos,46)&&(age>1||Outside(a,68)))continue;
-            var crate=new Mesh(eye,-5121);
+            var crate=new Mesh(eye,-5121){VapourView=vapour,VapourAge=age+1.6};
             int c=box.Health?0xFF695E:0xFFD055;
-            if(age<.6)
-            {
-                double radius=age<0?34:34+age*52;
-                for(int i=0;i<12;i++)
-                {
-                    V Pt(double t)=>a+(x*Math.Cos(t*Math.PI/6)+y*Math.Sin(t*Math.PI/6))*radius+Z*1.2;
-                    crate.Part(Pt(i),Pt(i+.76),Z,1,1.2,c);
-                }
-                if(age<0)
-                    for(int j=-1;j<=1;j+=2)
-                    {
-                        V exhaust=pos+x*j*15+Z*15;
-                        crate.Round(exhaust-Z*3,exhaust+Z*6,y,3.8,3.8,0x26374A,.86);
-                        double flare=Math.Min(34,Math.Min(6+(1.6+age)*19,Math.Max(0,pos.Z-a.Z)));
-                        if(flare>2)crate.Round(exhaust,exhaust-Z*flare+x*j*4,y,2.7,2.7,0x74E8FF,.09);
-                    }
-            }
+            if(box.Airlift)CargoRig(crate,a,pos,age,vapour,scene.Arena.Snow,c);
             DrawKit(crate,pos,box.Health,box.Uses,c,(pos-eye).Length<430,false);
             foreach(var p in crate.Sorted())yield return p;
         }
@@ -809,39 +803,18 @@ internal static partial class WorldArt
         {
             V a=post.Position-Z*64;
             if((a-eye).Length>1350)continue;
-            var shell=new Mesh(eye,-5280);
-            if(post.Hull>0)
-            {
-                shell.Round(a,a+Z*15,x,25,25,0x293848,.8);
-                shell.Round(a+Z*15,a+Z*45,x,21,21,0xD65936,.66);
-                shell.Round(a+Z*45,a+Z*51,x,15,15,0xFFF29F);
-                shell.Round(a+Z*51,a+Z*65,x,14,14,0x45596C,.74);
-                V d=new(Math.Cos(g.Time*1.6),Math.Sin(g.Time*1.6),0);
-                shell.Round(a+Z*60,a+Z*60+d*31,Z,4,4,0x283544);
-                for(int i=0;i<3;i++)
-                {
-                    V dir=new(Math.Cos(i*Math.Tau/3),Math.Sin(i*Math.Tau/3),0);
-                    shell.Part(a+dir*31,a+Z*31+dir*16,Z.Cross(dir),6,4,0x788FA0);
-                }
-            }
-            else
-            {
-                double t=Math.Clamp((6-post.Expire+g.Time)*2,0,1);
-                for(int i=0;i<8;i++)
-                {
-                    V dir=new(Math.Cos(i*Math.Tau/8),Math.Sin(i*Math.Tau/8),0);
-                    V p=a+dir*(8+(i%3+1)*11*t)+Z*(3+Math.Sin(t*Math.PI)*(33+7*i));
-                    shell.Part(p,p+dir*11+Z*(7-5*t),Z.Cross(dir),5,3,i%2==0?0xB65435:0x344256);
-                }
-            }
+            if(Outside(a+Z*38,140))continue;
+            var shell=new Mesh(eye,-5280){VapourView=vapour,VapourAge=g.Time-post.Landed+3};
+            bool broken=post.Hull<=0&&post.Guarded;
+            LandingShell(shell,a,eye,broken?g.Time-post.Expire+6:g.Time-post.Landed,0,post.Hull>0,broken,
+                post.Heading,g.Time-post.Fired,vapour,scene.Arena.Snow);
             foreach(var p in shell.Sorted())yield return p;
         }
         foreach(var pod in g.Pods)
         {
             var drop=pod.Position;
-            var ship=new Mesh(eye,-5021);
+            var ship=new Mesh(eye,-5021){VapourView=vapour,VapourAge=g.Time-pod.Arrival+3};
             V ground=drop-Z*63;
-            double t=pod.Remaining(g.Time);
             V body=ground+Z*pod.Height(g.Time);
             if(pod.Id==0&&g.Front.Flight.HasValue)
             {
@@ -854,30 +827,8 @@ internal static partial class WorldArt
                 foreach(var p in ship.Sorted())yield return p;
                 continue;
             }
-            ship.Round(body,body+Z*14,x,18,18,0x242E40,1.35,true);
-            ship.Round(body+Z*14,body+Z*52,x,24,24,pod.Guarded?0xD89E43:0xC65237,.65,true);
-            ship.Round(body+Z*52,body+Z*58,x,16,16,0xFFD98C,.8,true);
-            ship.Round(body+Z*58,body+Z*68,x,13,13,0x48576C,.57);
-            for(int i=0;i<12;i++)
-            {
-                double a=i*Math.PI/6;
-                V d=new(Math.Cos(a),Math.Sin(a),0),u=Z.Cross(d);
-                var pt=ground+d*46;
-                ship.Part(pt-u*8,pt+u*8,Z,1,3,0xFFD970);
-                if(i%3!=0)continue;
-                ship.Part(body+Z*3+d*24,body+Z*55+d*15,u,6,5,0x394659,.68);
-                var nozzle=body+Z*3+d*24;
-                ship.Bevel(nozzle,nozzle+Z*20-d*3,u,5.3,5,0x62768A,.82);
-                ship.Part(nozzle+Z*13,nozzle+Z*16,u,5.7,5.3,0xFFC368);
-                var plume=nozzle-Z*Math.Min(37+4*Math.Sin(g.Time*37+i),Math.Max(0,body.Z-ground.Z))+d*5;
-                ship.Round(nozzle,plume,u,4,4,0xFF8129,.12);
-                ship.Round(nozzle+d,nozzle+(plume-nozzle)*.58+d,u,3,3,0xFFF9DA,.22);
-                if(t<.34)
-                {
-                    var dust=ground+d*(35+(.34-t)*122)+Z*3;
-                    ship.Part(dust,dust+d*13+Z*7,u,6,2,0xB2977E,.18);
-                }
-            }
+            if(Outside(body,107)&&Outside(ground,122))continue;
+            LandingShell(ship,ground,eye,g.Time-pod.Arrival,pod.Height(g.Time),pod.Guarded,false,0,20,vapour,scene.Arena.Snow);
             foreach(var p in ship.Sorted())yield return p;
         }
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})

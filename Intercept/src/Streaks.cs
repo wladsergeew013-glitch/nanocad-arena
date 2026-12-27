@@ -2,6 +2,11 @@ namespace CadDustLab;
 public readonly record struct Emplacement(V Eye,bool East,double Ready,double Ends,int Driver,double Heading,int Charge)
 {
     public const int Capacity=90,Strength=360;
+    internal bool Landed {get;init;}=false;
+    public double Turned {get;init;}=-1;
+    internal double VacateAt {get;init;}=0;
+    internal int Claimant {get;init;}=-1;
+    internal double ApproachBy {get;init;}=0;
     public int Hull {get;init;}=Strength;
     public double Fold {get;init;}=0;
     public double Blink {get;init;}=0;
@@ -77,20 +82,23 @@ public sealed partial class Combat
         problem=callSlot>=3?Airspace(camera.Eye,projection):StationProblem(camera.Eye,projection);
         clearPad=problem.Length==0;
     }
-    private string StationProblem(V observer,V spot)
+    private string StationProblem(V observer,V spot,Bot? caller=null)
     {
         string L(string a,string b)=>Language.Pick(a,b);
-        if(!StationSpace(Side<0))return L("Уже 4 станции","4 active stations");
+        if(!StationSpace(caller?.IsCt??Side<0))return L("Уже 4 станции","4 active stations");
         if(postsInPlay.Any(post=>Across(spot,post.Eye)<112))return L("Рядом станция","Station nearby");
-        if(sectors.Any(s=>s.Hull>0&&Across(spot,s.Center)<122))return L("Рядом редут","Outpost nearby");
+        if(PodNearby(spot,106))return L("Сброс капсулы","Pod landing");
+        if(sectors.Any(s=>Across(spot,s.Center)<(s.Hull>0?122:66)))return L("Рядом редут","Outpost nearby");
         if(crates.Any(b=>Across(spot,b.Ground)<66))return L("Рядом ящик","Crate nearby");
-        if(Bots.Any(b=>b.Alive&&(b.Eye-spot).Length<44))return L("Зона занята","Area occupied");
+        if(caller!=null&&NearCommander(spot)&&Across(lastEye,spot)<44||
+           Bots.Any(b=>b!=caller&&(b.Alive||HelpWindow(b)>0)&&SameLevel(spot,false,b.Eye)&&Across(b.Eye,spot)<44)||
+           HelpWindow(null)>0&&Across(CarePoint(null),spot)<44)return L("Зона занята","Area occupied");
         for(int i=0;i<2;i++)foreach(var v in (i==0?home:rival).Vehicles)
             if(v.Unit>0&&v.AirUntil<=Time&&Math.Abs(v.Position.Z-spot.Z)<110&&Across(v.Position,spot)<Clearance(v.Unit)+24)
                 return L("Рядом техника","Vehicle nearby");
         if(!scene.CanOccupy(spot)||FireTrace(observer,spot-new V(0,0,38))<.999)
             return L("Цель за преградой","Blocked view");
-        if(scene.Trace(spot,spot+new V(0,0,288))<.999)return L("Под крышей","Roof overhead");
+        if(!scene.OpenColumn(spot))return L("Под крышей","Roof overhead");
         return "";
     }
     private void ConfirmPad()
@@ -151,16 +159,13 @@ public sealed partial class Combat
              n==3?"Streak 3   /   Q  1   "+(dominion?"Icebreaker":"RIFT"):dominion?"Streak 5   /   Q  2   Station":"Streak 5   /   Q  2   Sentry");
         Cue(Sound.Order);
     }
-    private bool StationClear(V spot)=>
-        !postsInPlay.Any(p=>Across(spot,p.Eye)<112)&&
-        !sectors.Any(s=>s.Hull>0&&Across(spot,s.Center)<122);
     private bool PlaceStation(V eye,double yaw,Bot? driver)
     {
-        if(!StationSpace(driver?.IsCt??Side<0)||crates.Any(b=>Across(eye,b.Ground)<66)||!StationClear(eye)||
-            !scene.TryWalk(eye,new(),out var spot,64)||Math.Abs(spot.Z-eye.Z)>5||
-            scene.Trace(spot,spot+new V(0,0,288))<.999)return false;
+        if(!scene.TryWalk(eye,new(),out var spot,64)||Math.Abs(spot.Z-eye.Z)>5||
+            StationProblem(driver?.Eye??lastEye,spot,driver).Length!=0)return false;
         bool auto=driver?.IsCt??Side<0;
-        postsInPlay.Add(new(spot,auto,Time+1.6,auto?Time+51.6:0,auto?-1:driver?.Id??-1,yaw,Emplacement.Capacity));
+        postsInPlay.Add(new(spot,auto,Time+1.6,auto?Time+51.6:0,-1,yaw,Emplacement.Capacity)
+            {Claimant=auto?-1:driver?.Id??-1,ApproachBy=Time+2.35});
         return true;
     }
     private void StationTick()
@@ -174,6 +179,22 @@ public sealed partial class Combat
                 continue;
             }
             if(p.Charge<=0||p.East&&Time>=p.Ends){Retire(i);continue;}
+            if(!p.Landed&&Time>=p.Ready)
+            {
+                if(Time-p.Ready<.24)WorldSound(Sound.Plant,p.Eye);
+                p=postsInPlay[i]=p with{Landed=true};
+            }
+            if(p.Claimant>0)
+            {
+                var operatorBot=Bots.Find(b=>b.Id==p.Claimant);
+                if(operatorBot==null||!CanMan(operatorBot,p)||Time>p.ApproachBy)
+                {
+                    if(operatorBot is {Alive:true})AbandonSeat(operatorBot);
+                    p=postsInPlay[i]=p with{Claimant=-1};
+                }
+                else if(p.Active(Time)&&TryMount(operatorBot,p))
+                    p=postsInPlay[i]=p with{Driver=operatorBot.Id,Claimant=-1,VacateAt=Time+7};
+            }
             if(p.Driver==0&&chair!=null)chair=postsInPlay[i]=p with{Heading=lastYaw};
             if(p.Driver>0&&!Bots.Any(b=>b.Id==p.Driver&&b.Alive&&b.IsCt==p.East&&!b.Pilot&&(b.Eye-p.Eye).Length<60))
                 postsInPlay[i]=p with{Driver=-1};
@@ -186,6 +207,8 @@ public sealed partial class Combat
         {
             var p=postsInPlay[i];
             if(p.Fold>0||p.East||Side<0||p.Driver!=-1||(lastEye-p.Eye).Length>85||scene.Trace(lastEye,p.Eye)<.999)continue;
+            if(p.Claimant>0||!SpaceFor(null,p.Eye,true))
+            {hint=Language.Pick("Место стрелка занято","Operator position occupied");return true;}
             if(Time<p.Ready){hint=Language.Pick("СБРОС   /   ","INBOUND   /   ")+Math.Ceiling(p.Ready-Time);return true;}
             hint=Language.Pick("E   ЗАНЯТЬ ТУРЕЛЬ","E   MAN STATION")+$"   /   {p.Hull} HP    ·    {p.Charge}";
             if(tap)
@@ -193,7 +216,7 @@ public sealed partial class Combat
                 if(!scene.CanOccupy(p.Eye))return true;
                 player.Place(scene,p.Eye,lastYaw);lastEye=player.Eye;
                 postsInPlay[i]=p with{Driver=0,Heading=lastYaw};
-                chair=postsInPlay[i];hint="";Scoped=WeaponHidden=false;reloadEnds=0;Cue(Sound.Order);
+                chair=postsInPlay[i];hint="";Scoped=WeaponHidden=false;reloadEnds=0;Cue(Sound.Seat);
             }
             return true;
         }
@@ -270,9 +293,8 @@ public sealed partial class Combat
         V point=a+dir*(hit*2250);
         if(trails.Count>=24)trails.RemoveAt(0);
         var muzzle=a+dir*26+new V(Math.Cos(camera.Yaw),-Math.Sin(camera.Yaw),0)*((chair!.Value.Charge&1)==0?6:-6)-new V(0,0,7);
-        trails.Add(new(muzzle,point,Time,0x5EFFE5){Size=3});
+        EmplacedTrace(muzzle,point,false,true);
         nextShot=Time+.115;Shots++;lastShot=Time;
-        Cue(Sound.Heavy);
         if(chair is {} seat)
         {
             int i=postsInPlay.IndexOf(seat);
@@ -287,33 +309,46 @@ public sealed partial class Combat
     private bool BotCall(Bot b,Player player)
     {
         if(b.Id==builder||b.Pilot||b==seat)return false;
-        if((b.Rewards&48)!=0&&Time>=b.NextStrikeAt&&BotStrike(b,player))return true;
-        // The disposable tube is a reward, independent of the regular armoury.
-        if((b.Rewards&1)!=0&&Time>=b.NextShot&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
+        int n=-1;
+        for(int i=0;i<postsInPlay.Count;i++)
         {
-            var target=UnitCenter(enemy);
-            if((target-b.Eye).Length<920&&InSight(enemy,b.Eye,b.IsCt?-1:1))
-            {
-                JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
-                b.Rewards&=~1;
-                LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
-                b.NextShot=Time+.7;return true;
-            }
+            var pad=postsInPlay[i];
+            if(pad.Claimant==b.Id)return true;
+            if(pad.Driver==b.Id){n=i;break;}
         }
         if(!b.Enemy&&b.Priority.HasValue)
         {
-            int occupied=postsInPlay.FindIndex(x=>x.Driver==b.Id);
-            if(occupied>=0)postsInPlay[occupied]=postsInPlay[occupied] with{Driver=-1};
+            if(n>=0)postsInPlay[n]=postsInPlay[n] with{Driver=-1};
             return false;
         }
-        if((b.Rewards&2)!=0&&StationSpace(b.IsCt)&&sectors.Any(s=>s.Contains(b.Eye))&&PlaceStation(b.Eye,b.Heading,b))
-        {b.Rewards&=~2;JournalEvent($"#{b.Id}   /   "+(b.IsCt?"Автотурель":"Станция"));}
-        int n=postsInPlay.FindIndex(x=>x.Driver==b.Id);
-        if(n<0&&!b.IsCt&&(b.Project==null||b.Role==3&&b.Project.Directed==false)&&b.Tasks.Count==0&&Time>=b.NextShot)
+        // A gunner can earn a second ticket while firing. Keep it until
+        // dismount so a launcher or another pad cannot fire from the seat.
+        if(n<0)
+        {
+            if((b.Rewards&48)!=0&&Time>=b.NextStrikeAt&&BotStrike(b,player))return true;
+            // The disposable tube is a reward, independent of the regular armoury.
+            if((b.Rewards&1)!=0&&Time>=b.NextShot&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
+            {
+                var target=UnitCenter(enemy);
+                if((target-b.Eye).Length<920&&InSight(enemy,b.Eye,b.IsCt?-1:1))
+                {
+                    JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
+                    b.Rewards&=~1;
+                    LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
+                    b.NextShot=Time+.7;return true;
+                }
+            }
+            if((b.Rewards&2)!=0&&StationSpace(b.IsCt)&&sectors.Any(s=>s.Contains(b.Eye))&&PlaceStation(b.Eye,b.Heading,b))
+            {
+                b.Rewards&=~2;JournalEvent($"#{b.Id}   /   "+(b.IsCt?"Автотурель":"Станция"));
+                if(!b.IsCt)return true;
+            }
+        }
+        if(n<0&&Time>=b.StationRetry&&!b.IsCt&&(b.Project==null||b.Role==3&&b.Project.Directed==false)&&b.Tasks.Count==0&&Time>=b.NextShot)
             for(int j=0;j<postsInPlay.Count;j++)
             {
                 var ready=postsInPlay[j];
-                if(ready.East||!ready.Active(Time)||ready.Driver!=-1||(ready.Eye-b.Eye).Length>54||
+                if(ready.East||!ready.Active(Time)||ready.Driver!=-1||ready.Claimant>0||(ready.Eye-b.Eye).Length>68||
                    scene.Trace(b.Eye,ready.Eye)<.999||Side>0&&!Dead&&(lastEye-ready.Eye).Length<120)continue;
                 n=j;break;
             }
@@ -336,18 +371,18 @@ public sealed partial class Combat
         if(best>=670)
         {
             if(guest)return false;
-            if(Time-post.Ready>7){postsInPlay[n]=post with{Driver=-1};return false;}
+            if(Time>Math.Max(post.Ready+7,post.VacateAt)){postsInPlay[n]=post with{Driver=-1};AbandonSeat(b);return false;}
             return true;
         }
         if(guest)
         {
-            if(!scene.CanOccupy(post.Eye)||BodyBlocked(b,post.Eye))return false;
-            if(b.Project is {Directed:false})StopWork(b,"защита позиции");
-            b.Eye=post.Eye;postsInPlay[n]=post with{Driver=b.Id};
+            if(!CanMan(b,post)||!SpaceFor(b,post.Eye,true)){AbandonSeat(b);return false;}
+            postsInPlay[n]=post with{Claimant=b.Id,ApproachBy=Time+.55};
+            return true;
         }
         b.Heading=Math.Atan2(aim.X-b.Eye.X,aim.Y-b.Eye.Y);b.NextShot=Time+.25;
         SpendPulse(n,b.Heading);
-        TraceLight(b.Eye,aim,0xFFE080,true);
+        EmplacedTrace(b.Eye+(aim-b.Eye).Unit*26,aim,false);
         if(victim!=null)Damage(victim,17,false,aim,b,"STATION");
         else HurtPlayer(17,player,b.Eye);
         if(victim==null?Dead:!victim.Alive)

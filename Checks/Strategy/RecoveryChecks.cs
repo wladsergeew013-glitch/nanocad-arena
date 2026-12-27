@@ -69,6 +69,9 @@ public sealed partial class Combat
         unit.Loss=LossKind.Cabin;
         Require(!g.RestoreAt(player,unit,medic.Id),"fatal casualty");
         unit.Loss=LossKind.Ordinary;
+        medic.Eye=unit.Eye+new V(0,82,0);
+        Require(!g.RestoreAt(player,unit,medic.Id)&&!unit.Alive,"no revival inside a vehicle");
+        vehicle.Position=Strongholds.Bay(east);
         Require(g.RestoreAt(player,unit,medic.Id)&&unit.Health==50,"ordinary casualty");
         Require(!g.RestoreAt(player,unit,medic.Id),"repeat revival");
         survey.Step(g);

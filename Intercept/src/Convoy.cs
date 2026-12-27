@@ -104,31 +104,51 @@ public sealed partial class Combat
     {
         if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
         bool driver=b==home&&Driving;
-        if(!driver&&(b.Driver==null&&!b.Autonomous||b.Stalled||b.Waypoint>=b.Route.Count))return false;
+        if(!driver&&(b.Driver==null&&!b.Autonomous||!b.Stalled&&b.Waypoint>=b.Route.Count))return false;
         var delta=bot.Eye-b.Position;
         double safe=Clearance(b.Unit);
         if(delta.X*delta.X+delta.Y*delta.Y>(safe+120)*(safe+120))return false;
-        var path=driver?Heading(b.Course)*driveSpeed:b.Route[b.Waypoint]-b.Position;
+        // Do not freeze infantry during the route retry. Clear the
+        // vehicle’s nose, even if the crowd blocked every road portal.
+        var path=driver?Heading(b.Course)*driveSpeed:b.Stalled?Heading(b.Course):b.Route[b.Waypoint]-b.Position;
         var dir=(path with{Z=0}).Unit;
         if(driver?Math.Abs(driveSpeed)<2:path.Length<.2)return false;
         double distance=delta.Dot(dir);
         if(distance< -safe*.6||distance>safe+110)return false;
         var across=new V(-dir.Y,dir.X,0);
         double lateral=delta.Dot(across);
-        if(Math.Abs(lateral)>safe+15)return false;
         across*=lateral>0||lateral==0&&bot.Id%2==0?1:-1;
-        V before=bot.Eye;
-        double length=Math.Min(dt*210*BotPace(bot),safe+17-Math.Abs(lateral));
-        // Stay in the walkable volume and keep the player's space clear.
-        for(int i=0;i<3;i++)
+        double shoulder=safe+17;
+        if(Math.Abs(lateral)>safe+15)
         {
-            var step=(i==0?across:i==1?(dir+across).Unit:dir)*length;
+            // The outside rank may be pinning a second soldier against
+            // the bumper. Leave exactly one more body width for the row.
+            if(Math.Abs(lateral)>safe+15+BodyWidth)return false;
+            bool crowded=false;
+            foreach(var peer in Bots)
+            {
+                if(peer==bot||!peer.Alive||Across(bot.Eye,peer.Eye)>BodyWidth+16)continue;
+                double offset=(peer.Eye-b.Position).Dot(across);
+                if(offset>0&&offset<safe+10&&offset+12<Math.Abs(lateral)){crowded=true;break;}
+            }
+            if(!crowded)return false;
+            shoulder+=BodyWidth;
+        }
+        V before=bot.Eye;
+        double length=Math.Min(dt*210*BotPace(bot),shoulder-Math.Abs(lateral));
+        // Stay in the walkable volume and keep the player's space clear.
+        for(int i=0;i<8;i++)
+        {
+            var step=((i%4) switch {0=>across,1=>(dir+across).Unit,2=>(across-dir).Unit,_=>dir})*
+                (i<4?length:length*.3);
             if(!scene.TryWalk(before,step,out var next,32)||scene.Trace(before,next)<.999||
                 FootBlocked(before,next)||!Dead&&!Driving&&Closing(before,next,lastEye,40))continue;
             bool busy=false;
-            foreach(var peer in Bots)if(peer.Alive&&peer!=bot&&Closing(before,next,peer.Eye,28)){busy=true;break;}
+            foreach(var peer in Bots)if(BlockedByBot(bot,before,next,false,peer)){busy=true;break;}
             if(busy)continue;
-            bot.Eye=next;bot.Speed=length/dt;bot.WalkPhase+=length/100;bot.Travel+=length;
+            double stride=Across(before,next);
+            StepSound(before,next,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
+            bot.Eye=next;bot.Speed=stride/dt;bot.WalkPhase+=stride/100;bot.Travel+=stride;
             return true;
         }
         return false;
@@ -152,9 +172,10 @@ public sealed partial class Combat
             if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;
             RouteAround(b);
         }
-        if(b.Route.Count==0)return;
+        if(b.Waypoint>=b.Route.Count)return;
         bool air=b.Unit==3;
         while(b.Waypoint<b.Route.Count-1&&Across(b.Position,b.Route[b.Waypoint])<.1)b.Waypoint++;
+        if(PullAside(b,dt,driver))return;
         var d=b.Route[b.Waypoint]-b.Position;
         var flat=d with{Z=0};double gap=flat.Length;
         bool last=b.Waypoint==b.Route.Count-1;
@@ -235,7 +256,7 @@ public sealed partial class Combat
             for(int sideIndex=0;sideIndex<2;sideIndex++)
             foreach(var other in (sideIndex==0?home:rival).Vehicles)
             {
-                if(other==b||other.Unit is 0 or 3||other.AirUntil>Time)continue;
+                if(other==b||other.Unit is 0 or 3||other.AirUntil>Time||other.GivePass==b)continue;
                 var rel=other.Position-b.Position;
                 double ahead=rel.Dot(lane),side=rel.Dot(lateral),safe=Clearance(b.Unit)+Clearance(other.Unit);
                 if(ahead<0||ahead>safe+150||Math.Abs(side)>safe+16||Math.Abs(rel.Z)>84)continue;

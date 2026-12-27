@@ -10,6 +10,8 @@ public sealed partial class Combat
     {
         if(args.Length==2&&args[0]=="--placement-check")return CheckPads(args[1]);
         if(args.Length==1&&args[0]=="--support-fire")return SupportFire();
+        if(args.Length==1&&args[0]=="--column-check")return ColumnChecks();
+        if(args.Length==1&&args[0]=="--crowd-check")return CrowdChecks();
         if(args.Length==1&&args[0]=="--armor-check")return ArmorTests();
         if(args.Length==1&&args[0]=="--room-fire-check")return CheckRoomFire();
         if(args.Length==1&&args[0]=="--trajectory-check")return CheckTrajectories();

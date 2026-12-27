@@ -18,7 +18,13 @@ public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guar
         return new(Position+new V(0,0,Height(time)),Math.PI/2,-1.57+1.50*tilt);
     }
 }
-public readonly record struct Outpost(V Position,int Hull,double Next,double Expire);
+public readonly record struct Outpost(V Position,int Hull,double Next,double Expire)
+{
+    public double Landed {get;init;}=-100;
+    public double Heading {get;init;}=0;
+    public double Fired {get;init;}=-100;
+    public bool Guarded {get;init;}=false;
+}
 public sealed partial record CombatSnapshot
 {
     public DropPod[] Pods {get;init;}=Array.Empty<DropPod>();
@@ -41,25 +47,39 @@ public sealed partial class Combat
         }
     }
 
-    private enum PadStatus { Open,Unknown,Covered,Busy,Contested,NoExit }
+    private enum PadStatus { Open,Unknown,Covered,Busy,Obstructed,Contested,NoExit }
+    private bool PodNearby(V spot,double radius)
+    {
+        foreach(var p in pods)if(Across(p.Position,spot)<radius)return true;
+        foreach(var p in posts)if((p.Hull>0||p.Expire>Time)&&Across(p.Position,spot)<radius)return true;
+        return false;
+    }
+    private bool PadConflict(V spot)
+    {
+        foreach(var p in postsInPlay)if(Across(p.Eye,spot)<106)return true;
+        foreach(var c in crates)if(Across(c.Ground,spot)<73)return true;
+        foreach(var s in sectors)if(Across(s.Center,spot)<(s.Hull>0?116:65))return true;
+        return false;
+    }
     private PadStatus CheckPad(V mark,out V spot)
     {
         spot=default;
         if(!Intel(mark))return PadStatus.Unknown;
         if(BlockedLanding(mark))return PadStatus.Contested;
         if(!LandingPoint(mark,false,out spot))return PadStatus.Covered;
-        foreach(var p in pods)if((p.Position-spot).Length<100)return PadStatus.Busy;
-        foreach(var p in posts)if(p.Hull>0&&(p.Position-spot).Length<85)return PadStatus.Busy;
+        if(PodNearby(spot,100))return PadStatus.Busy;
+        if(PadConflict(spot))return PadStatus.Obstructed;
         return PodExit(spot).HasValue?PadStatus.Open:PadStatus.NoExit;
     }
     private V? PodExit(V spot)
     {
-        if(BlockedLanding(spot)||scene.Trace(spot,spot with{Z=378})<.999)return null;
+        if(BlockedLanding(spot)||PadConflict(spot)||!scene.OpenColumn(spot))return null;
         return FreeExit(spot,true);
     }
     private string PadMessage(PadStatus result)=>result switch
     {
         PadStatus.Unknown=>Language.Pick("Туман войны. Выберите открытую зону","Fog of war. Pick a visible area"),
+        PadStatus.Obstructed=>Language.Pick("Рядом флаг, турель или ящик. Сместите метку","Move away from the flag, turret or crate"),
         PadStatus.Busy=>Language.Pick("Площадка занята другой капсулой","Another pod is using this site"),
         PadStatus.Contested=>Language.Pick("Точка под атакой. Смените место","Point under attack. Choose another site"),
         PadStatus.NoExit=>Language.Pick("Нет места для выхода. Выберите другую метку","No room to exit. Choose another site"),
@@ -107,7 +127,7 @@ public sealed partial class Combat
             if(pod.Id==0)
             {
                 if(!Dead||!landingPlayer)continue;
-                if(arrived)ReturnPlayer(player,exit!.Value,false);
+                if(arrived)ReturnPlayer(player,exit!.Value,false,inCabin:true);
                 else
                 {
                     RefundPod(pod);landingPlayer=false;
@@ -115,10 +135,11 @@ public sealed partial class Combat
                     continue;
                 }
             }
-            else if(arrived&&b!=null&&!b.Alive&&!b.Pilot&&!b.Taken&&PurchaseReplacement(b))ReturnBot(b,exit!.Value,false);
+            else if(arrived&&b!=null&&!b.Alive&&!b.Pilot&&!b.Taken&&PurchaseReplacement(b))ReturnBot(b,exit!.Value,false,fromPod:true);
             else {RefundPod(pod);continue;}
-            posts.Add(new(pod.Position,pod.Guarded?265:0,Time+.55,pod.Guarded?0:Time+6));
-            Cue(pod.Guarded?Sound.Order:Sound.Pulse);
+            posts.Add(new(pod.Position,pod.Guarded?265:0,Time+.55,pod.Guarded?0:Time+6)
+                {Landed=Time,Guarded=pod.Guarded});
+            if(pod.Id==0)Cue(Sound.Footing);else WorldSound(Sound.Footing,pod.Position,true);
         }
         for(int i=posts.Count-1;i>=0;i--)
         {
@@ -130,22 +151,28 @@ public sealed partial class Combat
             var target=Bots.FirstOrDefault(t=>t.Alive&&t.IsCt&&(t.Eye-source).Length<395&&FireTrace(source,t.Eye)>.999);
             if(target!=null)
             {
-                TraceLight(source,target.Eye,0xFFC55C,true);
+                FirePod(i,source,target.Eye);
                 Damage(target,9,false,target.Eye,item:"POD",source:source);
             }
             else if(!Dead&&Side<0&&(player.Eye-source).Length<395&&scene.Trace(source,player.Eye)>.999)
             {
-                TraceLight(source,player.Eye,0xFFC55C,true);
+                FirePod(i,source,player.Eye);
                 HurtPlayer(9,player,source);
                 if(Dead)Record(-1,0,false,"POD");
             }
         }
     }
+    private void FirePod(int index,V source,V target)
+    {
+        var line=target-source;
+        posts[index]=posts[index] with{Heading=Math.Atan2(line.Y,line.X),Fired=Time};
+        EmplacedTrace(source+line.Unit*26,target,false);
+    }
     private void HitPost(int index,double damage)
     {
         var p=posts[index];int hp=Math.Max(0,p.Hull-(int)Math.Ceiling(damage));
         posts[index]=p with{Hull=hp,Expire=hp==0?Time+6:0};
-        if(hp==0)Cue(Sound.Pulse);
+        if(hp==0)WorldSound(Sound.Pulse,p.Position,true);
     }
     private bool AttackPost(Bot b)
     {
