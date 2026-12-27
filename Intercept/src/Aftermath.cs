@@ -1,5 +1,10 @@
 namespace CadDustLab;
-public readonly record struct Remnant(V Base,V Normal,int Kind,int Slot,double Ends);
+public readonly record struct Remnant(V Base,V Normal,int Kind,int Slot,double Ends)
+{
+    public Purchase Structure {get;init;}=default;
+    public bool East {get;init;}=false;
+    public double Start {get;init;}=0;
+}
 public sealed partial record CombatSnapshot { public Remnant[] Debris {get;init;}=Array.Empty<Remnant>(); }
 public sealed partial class Combat
 {
@@ -12,17 +17,46 @@ public sealed partial class Combat
         if(t<=0||t>=1||normal.Z<.55)return;
         Remember(new(eye+(end-eye)*t+normal*.42,normal,machine?1:0,-1,Time+39));
     }
-    private void Rubble(V ground,int slot)
+    private void ClearRuins(int slot,V pos)
     {
-        debris.RemoveAll(x=>x.Slot==slot);
-        Remember(new(ground+new V(0,0,.4),new V(0,0,1),2,slot,Time+30));
+        // A plant can be moved. Keep a remote pad's debris when appropriate.
+        debris.RemoveAll(x=>x.Slot==slot&&(slot!=StructureSite.Plant||Across(pos,x.Base)<100));
+    }
+    private void Rubble(V ground,int slot,Purchase type,bool east)
+    {
+        ClearRuins(slot,ground);
+        Remember(new(ground+new V(0,0,.4),new V(0,0,1),2,slot,Time+StructureSite.Lifetime)
+            {Structure=type,Start=Time,East=east});
+        WorldSound(Sound.Collapse,ground+SocketHeight,true);
+    }
+    private void WorkSound(V position,double before,double next,double duration,CombatSnapshot? listener=null)
+    {
+        if(!SoundOn||duration<=0||next<=before||next>=duration)return;
+        int pulse=(int)(next*10/duration);
+        if(pulse<1||pulse==(int)(before*10/duration))return;
+        WorldSound(pulse is 1 or 3 or 6 or 8?Sound.Rivet:Sound.WeldArc,position,
+            power:.66f,listener:listener?.PlayerEye,facing:listener?.PlayerYaw);
+    }
+    private void StartFacility(int slot,V at,bool east,Purchase kind)
+    {
+        if(slot<0)return;
+        ClearRuins(slot,at);
+        var ground=kind==Purchase.Tower?Strongholds.Defense(east)-new V(0,0,28):at-SocketHeight;
+        Remember(new(ground,new V(0,0,1),3,slot,Time+.95){Structure=kind,Start=Time,East=east});
+        WorldSound(east?Sound.OnlineEast:Sound.OnlineWest,at);
     }
     private void Remember(Remnant r)
     {
-        if(debris.Count>=32)debris.RemoveAt(0);
+        // A firefight on snow must not evict an entire destroyed laboratory.
+        if(debris.Count>=32)debris.RemoveAll(x=>x.Ends<=Time);
+        int count=0,oldest=-1;
+        for(int i=0;i<debris.Count;i++)
+            if((debris[i].Kind<2)==(r.Kind<2)){if(oldest<0)oldest=i;count++;}
+        if(count>=(r.Kind<2?32:44))debris.RemoveAt(oldest);
         debris.Add(r);
     }
-    private bool VisibleRemnant(Remnant x)=>x.Ends>Time&&(x.Slot<0||x.Slot>=Sector.Facilities||(shelterMask&(1<<x.Slot))==0);
+    private bool VisibleRemnant(Remnant x)=>x.Ends>Time&&(x.Kind!=2||x.Slot<0||x.Slot>=Sector.Facilities||
+        (shelterMask&(1<<x.Slot))==0);
     private Remnant[] DebrisView()
     {
         if(debris.Count==0)return Array.Empty<Remnant>();
@@ -32,7 +66,7 @@ public sealed partial class Combat
 
 internal static partial class WorldArt
 {
-    private static IEnumerable<Patch> Remains(V eye,Remnant p)
+    private static IEnumerable<Patch> Remains(V eye,Remnant p,double time,PlumeView air,bool snow)
     {
         var grid=p.Base;var n=p.Normal;V u=Tangent(new(1,0,0),n),v=n.Cross(u);
         int seed=(int)Math.Abs(grid.X*3+grid.Y)%13;
@@ -46,17 +80,6 @@ internal static partial class WorldArt
             }
             yield break;
         }
-        var pile=new Mesh(eye,-5890);
-        pile.Round(grid,grid+n*1.7,u,54,51,0x293543,.86);
-        for(int i=0;i<10;i++)
-        {
-            double a=seed+i*2.39;
-            V d=u*Math.Cos(a)+v*Math.Sin(a),side=n.Cross(d);
-            V start=grid+d*(14+5*(i%7))+n*(3+i%3);
-            V end=start+side*(12+i%4*6)+n*(i==1?32:i%3*4);
-            pile.Part(start,end,d,6+i%4,4,i%4==0?0xB96538:i%3==0?0x596574:0x394756,.75);
-            if(i%3==1)pile.Part(end,end+side*7+n*15,d,1,1,0x1C2836);
-        }
-        foreach(var part in pile.Sorted())yield return part;
+        foreach(var part in RuinModel(eye,p,time-p.Start,seed,air,snow))yield return part;
     }
 }

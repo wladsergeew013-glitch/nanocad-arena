@@ -111,7 +111,7 @@ public sealed partial class Combat
     {
         public V Normal {get;init;}=default;
     }
-    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false)
+    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false,double radius=0)
     {
         // Trace uses 1 for an empty segment. Probe only the final boundary
         // by a millionth of a world unit, then clamp the contact to the real end.
@@ -128,7 +128,24 @@ public sealed partial class Combat
         {
             var move=current-previous;
             if(move.Length>90)move=default;
-            double f=HitBox(a+move*(1-u),b+move*(1-v),current);
+            V start=a+move*(1-u),finish=b+move*(1-v);
+            double f=HitBox(start,finish,current);
+            if(radius>0&&f>=first)
+            {
+                // The tracked position is the leading tip. Sweep the casing
+                // behind it, without extending the range past the tip.
+                var offset=line.Unit*radius;
+                double graze=HitBox(start-offset,finish-offset,current,radius);
+                if(graze<first)
+                {
+                    var q=a+(b-a)*graze-offset;
+                    var head=current-move*(1-u-(v-u)*graze);
+                    var d=q-head;
+                    var edge=head+new V(Math.Clamp(d.X,-13,13),Math.Clamp(d.Y,-13,13),Math.Clamp(d.Z,-64,7));
+                    // A thin wall or a vehicle separating the two still wins.
+                    if(FirstSolid(q,edge,ownerSide,u,v).Fraction>=1)f=graze;
+                }
+            }
             if(f>=first)return;
             first=f;id=actor?.Id??0;kind=side==ownerSide?MossTarget.Ally:MossTarget.Actor;
             victim=actor;eye=current-move*(1-u-(v-u)*f);

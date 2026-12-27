@@ -19,8 +19,7 @@
   <ItemGroup>
     <Using Include="System.Drawing" />
     <Compile Remove="../Intercept/src/GameShot.cs" />
-    <Compile Include="../InterceptDemo/BandRaster.cs;../InterceptDemo/Adviser.cs;../Checks/Intercept/Replay.cs" />
-    <EmbeddedResource Include="../Intercept/assets/voices-ru.bin" LogicalName="Radio.Russian" />
+    <Compile Include="../InterceptDemo/BandRaster.cs;../Checks/Intercept/Replay.cs" />
     <None Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../InterceptDemo/Intercept.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Linux.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

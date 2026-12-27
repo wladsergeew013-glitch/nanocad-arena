@@ -1,7 +1,10 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
+    internal const double PlantSeconds=8;
     private V? buildSite;
+    private bool AssemblingPlant=>buildSite.HasValue&&plantTouch>Time-.1;
+    private double plantTouch=-1;
     private int builder=-1,workSector=-1;
     private double building,factoryReady,constructionUntil;
     private readonly double[] pointZap=new double[Sector.Count];
@@ -21,7 +24,7 @@ public sealed partial class Combat
             if(bot==null){if(local)Show("Нужен инженер на площадке","Engineer required on site");return false;}
             StopWork(bot,"мини-завод");builder=bot.Id;
         }
-        autoPlant=planning;buildSite=spot;building=0;constructionUntil=Time+35;
+        autoPlant=planning;buildSite=spot;building=0;plantTouch=-1;constructionUntil=Time+43;
         return true;
     }
     private void BuildTick(double dt)
@@ -38,11 +41,16 @@ public sealed partial class Combat
             return;
         }
         var pos=bot?.Eye??lastEye;
-        if((pos-spot).Length>84||scene.Trace(pos,spot)<.999){building=0;return;}
+        if((pos-spot).Length>84||scene.Trace(pos,spot)<.999||
+            (bot==null?damageUntil>Time:bot.HitUntil>Time))return;
+        if(building==0)ClearRuins(StructureSite.Plant,spot);
+        plantTouch=Time;
+        WorkSound(spot,building,building+dt,PlantSeconds);
         building+=dt;
-        if(building<5)return;
+        if(building<PlantSeconds)return;
         if(!Pay(team,Purchase.Transit,FactoryCost,20,automatic:autoPlant,worker:builder))return;
         factory=spot;factoryHull=260;
+        StartFacility(StructureSite.Plant,spot,true,Purchase.Transit);
         buildSite=null;building=0;builder=-1;Cue(Sound.Order);
         if(local)Show("Мини-завод запущен","Assembly plant online");
     }
@@ -105,9 +113,8 @@ public sealed partial class Combat
         if(hp==0)
         {
             TowerState(i,false);
-            Rubble(s.Center-new V(0,0,64),Sector.Facilities+i);
+            Rubble(s.Center-new V(0,0,64),Sector.Facilities+i,Purchase.Flag,s.Owner<0);
             foreach(var b in Bots)if(b.Claim==i)b.DecideAt=0;
-            Cue(Sound.Pulse);
         }
     }
     private bool ContestTower(Bot b)
@@ -128,7 +135,7 @@ public sealed partial class Combat
     }
     private void Interact(Player player,GameInput input,double dt)
     {
-        hint="";
+        hint="";yardNumber=0;
         if(releaseTool){hold=0;return;}
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
         if(Progression&&patient==0&&input.UseHeld&&NearbyPatient()!=null){hold=0;return;}

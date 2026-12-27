@@ -69,7 +69,7 @@ public sealed partial class Combat
                     Language.Pick("Точка под атакой или выход занят","Point under attack or exit occupied");
         }
         return new(pointer,deployIndex,classId,available,crates.ToArray(),Math.Max(0,supplyAt-Time),
-            buildSite,building/5,Math.Max(0,factoryReady-Time),hint,hold,paint){Target=target,Pinned=dropPin!=null,Issue=issue,Flight=Inbound};
+            buildSite,building/PlantSeconds,Math.Max(0,factoryReady-Time),hint,hold,paint){Target=target,Pinned=dropPin!=null,Issue=issue,Flight=Inbound};
     }
     private void OpenCommand()
     {

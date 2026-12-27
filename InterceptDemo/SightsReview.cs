@@ -14,6 +14,7 @@ internal sealed partial class GameWindow
             int w=map.Snow?1600:1280;
             using var bitmap=new Bitmap(w,w*9/16);
             using var graphics=Graphics.FromImage(bitmap);
+            canvas.Resize(bitmap.Size);
             var field=Scene.Load(map);
             var game=new Combat(field,true,new CombatPreferences(9,1,4,10,side,UiLanguage.Russian,false));
             game.SightReview(new Player(field),report,(name,frame)=>{
@@ -52,7 +53,7 @@ public sealed partial class Combat
         }
         void Picture(string name)
         {
-            if(!scene.Arena.Snow||name=="aim"||name=="awp"||name=="arc-flying"||name=="precision")
+            if(!scene.Arena.Snow||name=="integral"||name=="aim"||name=="awp"||name=="arc-flying"||name=="precision")
                 save(tag+name,scene.Render(Time,RenderCamera(body),Snapshot()));
         }
         xp=350;TeamCredits=1150;home.Mask= (1<<20)-1;
@@ -89,7 +90,36 @@ public sealed partial class Combat
             Step(new GameInput(Aim:true));Require(ZoomLevel==2&&Fov<=24,"second optic "+id);Picture(id+"-high");
             Step(new GameInput(Aim:true));Require(!Scoped,"exit "+id);
         }
-        Key('B');Key('4');Key('4');Key('B');Key('E');Key('1');Key('X');Key('B');
+        Key('B');Key('4');Key('4');
+        for(int i=0;i<9;i++)Step();
+        Step(new GameInput(Aim:true));
+        Require(Scoped&&Installed==Module.None&&Weapon.Id=="aug","stock sight active");
+        Picture("integral");
+        Step(new GameInput(Aim:true));
+        foreach(var kit in Catalog.Where(w=>w.Shape is not ("knife" or "sniper")))
+        foreach(var attachment in new[]{Module.None,Module.Focus})
+        {
+            var panels=WorldArt.FirstPerson(kit,0,Side<0,true,attachment,false,default,out _);
+            bool Crosses(V[] points,double x,double y)
+            {
+                bool odd=false;
+                for(int j=0,k=points.Length-1;j<points.Length;k=j++)
+                {
+                    var p=points[j];var q=points[k];
+                    if((p.Y>y)!=(q.Y>y)&&p.X+(q.X-p.X)*(y-p.Y)/(q.Y-p.Y)>x)odd=!odd;
+                }
+                return odd;
+            }
+            int radius=kit.Id=="aug"&&Side>0&&attachment==Module.None?96:8;
+            bool clear=true;
+            for(int j=0;j<=16;j++)
+            {
+                double theta=Math.Tau*j/16;
+                if(panels.Any(panel=>Crosses(panel.Points,j==16?0:Math.Sin(theta)*radius,j==16?0:Math.Cos(theta)*radius)))clear=false;
+            }
+            Require(clear,"sight clearance "+kit.Id+" "+attachment);
+        }
+        Key('B');Key('E');Key('1');Key('X');Key('B');
         drops.Clear();ownDropsUnderfoot.Clear();
         Require(Installed==(Module.Focus|Module.Arc)&&Weapon.Id=="aug","two fitted modules");
         for(int i=0;i<14;i++)Step();
@@ -119,6 +149,54 @@ public sealed partial class Combat
         for(int i=0;i<155;i++)Step();
         Require(Ammo==ammo&&signals.Contains(Side>0?Sound.Ready:Sound.Seal)&&signals.Contains(Side>0?Sound.Chamber:Sound.FluxReady),"synchronised reload");
         ShotsForReview();
+        TestArmoryRecall();
+        void TestArmoryRecall()
+        {
+            RestartRound(body,true);Time=freezeEnds+3;
+            autoEconomy=false;incomeAt=aiAt=planAt=9999;
+            Bots.Clear();xp=400;TeamCredits=1800;home.Mask=(1<<20)-1;
+            body.Place(scene,street,facing);lastEye=body.Eye;
+            suit=2;
+            Require(Buy(Kits["aug"])&&Buy(Kits["cyclone"]),"buy two rifles");
+            int credits=TeamCredits;
+            foreach(var (id,number) in new[]{("galil",1),("cyclone",0),("knife",4),("aug",2)})
+            {
+                Key('0'+number);
+                Require(Weapon.Id==id&&HasOrb,"key "+number);
+            }
+            Key('3');string sidearm=Weapon.Id;Require(Weapon.Category==1,"sidearm");
+            Key('0');
+            HurtPlayer(10000,body);
+            int discarded=drops.Count;
+            Require(Dead&&(!Owns("cyclone")||Side<0),"death clears held human weapon");
+            ReturnPlayer(body,street,false);
+            Require(Ammo==Weapon.Magazine&&Weapon.Id=="cyclone"&&Owns("aug")&&Owns("galil")&&
+                drops.Count==discarded&&TeamCredits==credits,"full kit, no duplicate pickup or debit");
+            Key('B');Picture("issue");Key('B');
+            Key('3');HurtPlayer(10000,body);ReturnPlayer(body,street,false);
+            Require(Weapon.Id==sidearm,"last sidearm");
+            Key('0');Key(8);
+            Require(!Owns("cyclone"),"drop heavy");
+            HurtPlayer(10000,body);ReturnPlayer(body,street,false);
+            Require(!Owns("cyclone")&&Owns("aug"),"manual discard persists");
+            body.Place(scene,street,facing);lastEye=body.Eye;lastYaw=facing;
+            Key('2');tickets|=1;Key('Q');Key('1');
+            Require(singleReady&&!EscapeHandledBySupport,"hip keeps launcher on pause");
+            Step(new GameInput(Aim:true));for(int i=0;i<17;i++)Step();
+            Require(EscapeHandledBySupport&&sightUp&&TubeZoom>.8,"optic");
+            Key(27);Require(singleReady&&!sightUp&&!EscapeHandledBySupport,"escape lowers sight without loss");
+            Key('Q');Key('Q');Key('1');Require(singleReady,"stowed and recalled");
+            for(int i=0;i<18;i++)Step();
+            var target=new Bot{Id=6,Health=120,Vest=100,IsCt=Side>0,Enemy=true,Rank=2,WeaponId="glock"};
+            target.Eye=body.Eye+new V(Math.Sin(facing),Math.Cos(facing),0)*354;
+            Bots.Add(target);
+            int oldShots=Shots;
+            Require(Fire(body.Camera),"real launcher action");
+            for(int i=0;i<100&&roundsInFlight.Count!=0;i++){BeginMossFrame();Time+=.025;TickRounds(body,.025);}
+            Require(Shots==oldShots+1&&Snapshot().RocketHit is {Health:120,Shield:72,Destroyed:true,Target:6},"direct rocket "+rocketHit);
+            Time+=.124;Picture("rocket-hit");Time+=1.55;
+            Require(Snapshot().RocketHit==default,"hit fades");
+        }
         void ShotsForReview()
         {
             var target=crew.First(x=>x.Enemy);

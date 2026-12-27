@@ -272,7 +272,12 @@ internal static class Shop
         }
         Box(-752,-412,175,63,hover=='B'?shade:card);Box(-563,-412,175,63,hover=='0'?shade:card);
         T(-731,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);
-        T(-367,-387,game.Notice,15,gold);
+        if(!game.Bomb.Enabled&&game.Pilot.Suit!=3&&Combat.Kits.TryGetValue(game.Belt.Next??"",out var deploy))
+        {
+            T(-367,-362,L("ПРИ ВЫСАДКЕ   ","ON RESPAWN   ")+Armory.Name(deploy,east),18,mint);
+            T(-367,-392,game.Notice.Length>0?game.Notice:L("Выбери ствол клавишей слота, чтобы запомнить его","Use a slot key to remember your issued weapon"),14,game.Notice.Length>0?gold:soft);
+        }
+        else T(-367,-387,game.Notice,15,gold);
         if(!game.Bomb.Enabled&&!mods&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
         if(!game.Bomb.Enabled)
         {

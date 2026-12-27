@@ -56,14 +56,14 @@ public sealed partial class Combat
             scene.Navigation.Path(spot,Strongholds.Approach(true)).Count==0)
         {Note("Выберите свободную площадку вдали от базы врага","Pick open ground away from the rival base");return;}
         if(!StartFactory(spot,local))return;
-        Note(builder==0?"Стойте рядом 5 секунд":"Механик направлен на стройку",builder==0?"Stay for 5 seconds":"Builder dispatched");
+        Note(builder==0?"Стойте рядом 8 секунд":"Механик направлен на стройку",builder==0?"Stay for 8 seconds":"Builder dispatched");
         if(local&&!planning){CloseMenu();Cue(Sound.Order);}
     }
     private void HitFactory(double damage)
     {
         if(factory==null)return;
         factoryHull=Math.Max(0,factoryHull-(int)Math.Ceiling(damage));
-        if(factoryHull==0){Rubble(factory.Value-new V(0,0,64),18);factory=null;factoryReady=Time+32;Cue(Sound.Pulse);Show("Мини-завод разрушен","Assembly plant lost");}
+        if(factoryHull==0){Rubble(factory.Value-new V(0,0,64),StructureSite.Plant,Purchase.Transit,true);factory=null;factoryReady=Time+32;Show("Мини-завод разрушен","Assembly plant lost");}
     }
     private bool AttackFactory(Bot b)
     {
@@ -135,7 +135,7 @@ public sealed partial class Combat
         else
         {
             HasOrb=true;
-            if(primary.Length==0&&Side>0)primary="galil";
+            SupplyKit();
             if(secondary.Length==0)secondary=Side>0?"glock":"usp";
             foreach(string id in stored.Concat(new[]{primary,secondary}))
             {
@@ -146,7 +146,9 @@ public sealed partial class Combat
             }
         }
         lostKits.Clear();
-        var equip=Infiltrator?"knife":help&&Owns(lastKit)?lastKit:primary.Length>0?primary:secondary.Length>0?secondary:"knife";
+        var equip=Infiltrator?"knife":help&&Owns(lastKit)?lastKit:
+            !help&&nextWeapon.Length!=0&&Owns(nextWeapon)?nextWeapon:
+            primary.Length>0?primary:secondary.Length>0?secondary:"knife";
         veilEnd=0;Equip(Kits[equip],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);

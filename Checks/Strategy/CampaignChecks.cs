@@ -16,6 +16,25 @@ public sealed partial class Combat
         g.Time=g.freezeEnds+1;
         Check(g.Bots.Count==9&&g.Bots.Count(b=>b.Enemy)==5&&g.Manpower(g.home)==0&&g.Manpower(g.rival)==0,"five per side");
         int held=g.Side;
+        Check(ProductionBonus(0,true,9,false)==0&&ProductionBonus(3,true,9,true)==0&&
+            ProductionBonus(1,false,9,false)==0&&ProductionBonus(2,true,1,false)==0,"no bonus in competitive, network, practice or easy");
+        Check(g.OpponentBonus==10&&g.TeamCredits==g.enemyCredits,"normal difficulty, equal start");
+        for(int i=0;i<g.sectors.Length;i++)g.sectors[i]=new(i,0,0,false);
+        g.sectors[1]=new(1,-held,-held,false);
+        g.sectors[2]=new(2,held,held,false);
+        g.yards[0]=g.yards[0] with{Owner=held,Lift=held};
+        g.yards[1]=g.yards[1] with{Owner=-held,Lift=-held};
+        g.grid[0]=g.grid[0] with{Owner=held,Tier=1};
+        g.grid[1]=g.grid[1] with{Owner=-held,Tier=1};
+        Check(Math.Abs(g.Generation(-held)/g.Generation(held)-1.10)<1e-8,"generator bonus");
+        int beforeAI=g.rival.HQ.Metal,beforeUs=g.home.HQ.Metal,friendly=0,enemy=0;
+        for(int turn=0;turn<10;turn++){friendly+=g.PayProduction(held,g.home.HQ);enemy+=g.PayProduction(-held,g.rival.HQ);}
+        Check(friendly==1190&&enemy==1285&&g.home.HQ.Metal==beforeUs+120&&g.rival.HQ.Metal==beforeAI+129,"exact fractional bonus on captured production");
+        g.sectors[1]=g.sectors[1] with{Contested=true};
+        g.yards[1]=g.yards[1] with{Disputed=true};
+        Check(g.PayProduction(-held,g.rival.HQ)==24&&g.rival.HQ.Metal==beforeAI+132,"no bonus when cut off");
+        g.RestartRound(player,true);
+        g.Time=g.freezeEnds+1;
         foreach(int topic in new[]{3,18,19,20})
         {
             g.Time+=100;int before=g.Bots.Count;

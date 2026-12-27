@@ -35,7 +35,7 @@ internal static partial class WorldArt
     }
 
     private static void FitWeapon(Mesh mesh,WeaponMesh plan,V origin,V along,V right,
-        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false)
+        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false,bool throughGlass=false)
     {
         V up=right.Cross(along);
         V Axis(V v)=>right*v.X+along*v.Y+up*v.Z;
@@ -43,7 +43,7 @@ internal static partial class WorldArt
         foreach(ref readonly var p in plan.Parts.AsSpan())
         {
             if(p.Detail>lod)break;
-            if(p.Stock==Stock.FactorySight&&(attachments&Module.Focus)!=0)continue;
+            if(p.Stock==Stock.FactorySight&&(throughGlass||(attachments&Module.Focus)!=0))continue;
             if(p.Stock==(arm?Stock.Shoulder:Stock.Link))continue;
             var a=At(motion.Apply(p.A,p.Motion));var b=At(motion.Apply(p.B,p.Motion));
             var x=Axis(p.Across);
@@ -52,6 +52,34 @@ internal static partial class WorldArt
             else mesh.Part(a,b,x,p.Width,p.Depth,p.Color,p.Tip);
         }
         if(plan.Blade)return;
+        if(throughGlass)
+        {
+            // At eye relief the rear lens images the scene. The external glass,
+            // reflection and opaque objective used in the world must stay out of this view.
+            V axis=origin+up*WeaponMesh.IlosAxis;
+            const int count=32;
+            V Dial(int i,double radius,double depth)
+            {
+                double a=(i+.5)*Math.Tau/count;
+                return axis+along*depth+(right*Math.Cos(a)+up*Math.Sin(a))*radius;
+            }
+            void Ring(double a,double b,double z,int top,int bottom)
+            {
+                for(int i=0;i<count;i++)mesh.Quad(Dial(i,a,z),Dial(i,b,z),Dial(i+1,b,z),Dial(i+1,a,z),i<count/2?top:bottom);
+            }
+            // The mounting saddle ends at the lower edge of the aperture.
+            mesh.Bevel(origin+along*13.9+up*1.41,origin+along*13.9+up*3.65,right,1.08,1.01,0x293949,1.18);
+            Ring(1.63,1.73,12.86,0x86A7B3,0x314858);
+            Ring(1.54,1.65,12.84,0x466376,0x1B2C40);
+            Ring(1.27,1.56,12.81,0x121F2C,0x0A1522);
+            Ring(1.21,1.29,12.79,0x243849,0x41586B);
+            Ring(1.18,1.22,12.77,0x255461,0x79B4BC);
+            for(int i=0;i<4;i++)
+            {
+                int k=i*8-1;
+                mesh.Quad(Dial(k,1.34,12.65),Dial(k,1.46,12.65),Dial(k+1,1.46,12.65),Dial(k+1,1.34,12.65),i==1?0xFF9255:0x6E8797);
+            }
+        }
         if((attachments&Module.Focus)!=0)
         {
             // The lens axis is shared with the ADS camera. The open centre
@@ -159,7 +187,13 @@ internal static partial class WorldArt
             eye+=new V(-1.6,-2.16,-4.43)*blend;focal-=blend*38;
         }
         double rise=lift/18d;
-        if(rocket&&lift>0)
+        bool throughGlass=ads&&plan.IntegralScope&&(attachments&Module.Focus)==0;
+        if(throughGlass)
+        {
+            eye=new(0,6.6,WeaponMesh.IlosAxis);
+            focal=675;
+        }
+        else if(rocket&&lift>0)
         {
             // Align the eye to the eyepiece first, then approach the glass.
             var glass=machine?new V(0,14.4,0):new V(-5.25,13.83,5.5);
@@ -177,13 +211,20 @@ internal static partial class WorldArt
         var center=new V(0,plan.Center,0);
         var mesh=new Mesh(eye,-6105,pivot:center);
         V forward=new(0,1,0),right=new(1,0,0);
-        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher);
+        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher,throughGlass);
         if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,(attachments&Module.Arc)!=0);
         tip=project(launcher?plan.LauncherRoot+forward*8.64:plan.Mouth);
         var output=new List<ScreenPolygon>(240);
         foreach(var face in mesh.Sorted(true))
         {
             var poly=face.Points;
+            // A real magnified image comes from beyond the front objective.
+            // Keep the receiver and front sight out of the optical channel.
+            if(throughGlass&&poly.Any(p=>p.Y>12.9))
+            {
+                poly=Clip(poly,p=>(eye.Z-p.Z)*focal-(p.Y-eye.Y)*134);
+                if(poly.Length<3)continue;
+            }
             if(poly.Any(p=>p.Y<eye.Y+1.8))poly=Clip(poly,p=>p.Y-eye.Y-1.8);
             if(poly.Length<3)continue;
             var vertices=Array.ConvertAll(poly,project);

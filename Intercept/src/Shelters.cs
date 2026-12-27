@@ -71,8 +71,13 @@ public sealed partial class Combat
         bool node=Sector.IsGrid(slot);
         endurance[slot]=0;
         if(salvaged)damagedUntil[slot]=0;
-        else Rubble(node?grid[slot-Sector.GridStart].Point-new V(0,0,64):
-            Sector.IsCampus(slot)?CampusPad(slot):RecoverySpot(slot)-SocketHeight,slot);
+        else
+        {
+            bool east=node?grid[slot-Sector.GridStart].Owner<0:scene.Shelters.Any(w=>w.Slot==slot&&w.Side<0);
+            var kind=StructureSite.Type(slot);
+            Rubble(node?grid[slot-Sector.GridStart].Point-new V(0,0,64):
+                Sector.IsCampus(slot)?CampusPad(slot):RecoverySpot(slot)-SocketHeight,slot,kind,east);
+        }
         scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).ToArray();
         shelterMask&=~(1<<slot);
         if(Sector.IsCampus(slot))DisableCampus(slot);
@@ -89,7 +94,13 @@ public sealed partial class Combat
             if(slot>=Sector.Count)gateHold[slot-Sector.Count]=0;
             if(slot<sentryTips.Length)SetSentryTip(slot,default);
         }
-        if(!salvaged)Cue(Sound.Pulse);
+        // An upgrade cannot outlive the structure it was attached to.
+        if(slot<Sector.GridStart||node)
+        {
+            var k=node?Purchase.Grid:slot<Sector.Count?Purchase.Upgrade:Purchase.Embrasure;
+            int id=node?slot-Sector.GridStart:slot%Sector.Count;
+            construction.Remove((false,k,id));construction.Remove((true,k,id));
+        }
     }
     private void HitCover(V contact,double value)
     {

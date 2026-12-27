@@ -13,7 +13,7 @@ internal static partial class WorldArt
         private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
         private void Add(V[] vertices,int color)
             =>surfaces.Add(scratch?.Facet(vertices,color,id)??new(vertices,color,FaceId:id));
-        private void Quad(V a,V b,V c,V d,int color)
+        public void Quad(V a,V b,V c,V d,int color)
         {
             var points=Vertices(4);
             points[0]=a;points[1]=b;points[2]=c;points[3]=d;
@@ -428,7 +428,8 @@ internal static partial class WorldArt
                 foreach(var polygon in ScrapYard(yard,eye,g.Time))yield return polygon;
         foreach(var job in g.Projects)
         {
-            if(job.Progress<=0||job.Kind==Purchase.Transit||job.Kind==Purchase.Reclaim&&job.Slot<0||Outside(job.Target,180)||(eye-job.Target).Length>950)continue;
+            if(job.Kind==Purchase.Reclaim&&(job.Slot<0||job.Slot>=Sector.Facilities)||
+                job.Progress<=0&&job.East!=g.Economy.Home.East||Outside(job.Target,195)||(eye-job.Target).Length>1660)continue;
             foreach(var part in Assembly(job,g.Time,eye))yield return part;
         }
         foreach(var jet in g.Streams)
@@ -654,13 +655,17 @@ internal static partial class WorldArt
             }
             foreach(var m in stand.Sorted())yield return m;
         }
-        foreach(var p in g.Debris)if((p.Base-eye).Length<900&&!Outside(p.Base,110))
-            foreach(var part in Remains(eye,p))yield return part;
+        foreach(var p in g.Debris)if((p.Base-eye).Length<(p.Kind<2?900:1660)&&!Outside(p.Base,p.Kind<2?110:260))
+            foreach(var part in Remains(eye,p,g.Time,vapour,scene.Arena.Snow))yield return part;
         foreach(var part in Cover(g,eye))yield return part;
         for(int i=0;i<g.Grid.Length;i++)
         {
             var c=g.Grid[i];
             if(c.Tier>0||(c.Point-eye).Length>900||Outside(c.Point,85))continue;
+            bool underway=false;
+            foreach(var job in g.Projects)
+                if(job.Kind==Purchase.Grid&&job.Slot==i&&job.Progress>0){underway=true;break;}
+            if(underway)continue;
             var floor=c.Point-Z*64;
             var pad=new Mesh(eye,-5680-i);
             pad.Round(floor+Z*.4,floor+Z*2,x,42,42,0xF5BA4A,.96);
@@ -738,17 +743,6 @@ internal static partial class WorldArt
             if(box.Airlift)CargoRig(crate,a,pos,age,vapour,scene.Arena.Snow,c);
             DrawKit(crate,pos,box.Health,box.Uses,c,(pos-eye).Length<430,false);
             foreach(var p in crate.Sorted())yield return p;
-        }
-        if(g.Front.Site is {} site)
-        {
-            var builder=new Mesh(eye,-5122);V p=site-Z*64;
-            builder.Round(p,p+Z*(5+50*g.Front.Assembly),x,31,31,0x315563,.69);
-            for(int i=0;i<4;i++)
-            {
-                var d=(i%2==0?x:y)*(i<2?28:-28);
-                builder.Part(p+d,p+d+Z*(14+56*g.Front.Assembly),Z.Cross(d),2,2,0x89FCEC);
-            }
-            foreach(var part in builder.Sorted())yield return part;
         }
         if(g.Support.Factory is {} plant)
         {

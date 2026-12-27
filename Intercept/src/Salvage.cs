@@ -1,12 +1,16 @@
 namespace CadDustLab;
 
-public readonly record struct MetalYard(V Point,int Owner,double Lift,bool Disputed);
+public readonly record struct MetalYard(V Point,int Owner,double Lift,bool Disputed)
+{
+    public bool Locked {get;init;}=default;
+}
 public readonly record struct ScrapHull(int Key,bool East,int Model,V Origin,V Point,double Course,double Age,int Value)
 {
     internal ScrapPath[]? Paths {get;init;}=default;
 }
 public sealed partial record CombatSnapshot
 {
+    public int YardNumber {get;init;}
     public MetalYard[] Yards {get;init;}=Array.Empty<MetalYard>();
     public ScrapHull[] Wrecks {get;init;}=Array.Empty<ScrapHull>();
 }
@@ -28,10 +32,13 @@ public sealed partial class Combat
     }
     internal static int MetalIncome(MetalYard[] sites,int side)
     {
-        int rate=3; // A team pushed back to spawn can still build basic cover.
-        foreach(var m in sites)if(!m.Disputed&&m.Owner==side)rate+=9;
+        int rate=BaseMetal; // A team pushed back to spawn can still build basic cover.
+        foreach(var m in sites)if(!m.Disputed&&m.Owner==side)rate+=YardYield;
         return rate;
     }
+    private int yardNumber;
+    private bool InYard(V eye,MetalYard yard)=>Math.Abs(eye.Z-yard.Point.Z)<62&&
+        Across(eye,yard.Point)<=YardRadius&&scene.Trace(eye,yard.Point)>.999;
     private void SalvageTick(double dt,Player player)
     {
         for(int i=salvage.Count-1;i>=0;i--)
@@ -43,8 +50,8 @@ public sealed partial class Combat
         for(int i=0;i<yards.Length;i++)
         {
             var m=yards[i];int teams=0;
-            bool Inside(V p)=>Math.Abs(p.Z-m.Point.Z)<62&&Across(p,m.Point)<=YardRadius&&scene.Trace(p,m.Point)>.999;
-            if(!Dead&&!Driving&&Inside(player.Eye))teams=Side>0?1:2;
+            bool Inside(V p)=>InYard(p,m);
+            if(!Dead&&!Driving&&!landingPlayer&&Inside(player.Eye))teams=Side>0?1:2;
             foreach(var b in Bots)if(b.Alive&&!b.Pilot&&!b.Taken&&Inside(b.Eye))teams|=b.IsCt?2:1;
             int side=teams==1?1:teams==2?-1:0;
             int owner=m.Owner;
@@ -60,7 +67,7 @@ public sealed partial class Combat
                 if(owner==Side)Cue(Sound.Zone);
                 if(reviewHost!=null)JournalEvent(UiLanguage.Russian.Faction(owner<0)+" · Площадка М"+(i+1)+" · +9 М / 5 с");
             }
-            yards[i]=m with{Owner=owner,Lift=lift,Disputed=teams==3||owner!=0&&side!=0&&side!=owner};
+            yards[i]=m with{Owner=owner,Lift=lift,Locked=teams==3,Disputed=teams==3||owner!=0&&side!=0&&side!=owner};
         }
     }
 

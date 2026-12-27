@@ -19,7 +19,10 @@ public sealed partial class Combat
         saved.Level==job.Level?saved.Built:0;
     private double AssembleSite(bool east,Work job,double dt)
     {
-        double seconds=Math.Min(job.Duration,ProgressAt(east,job)+dt);
+        double before=ProgressAt(east,job);
+        if(before==0&&dt>0)ClearRuins(StructureSite.Key(job.Kind,job.Slot,east),job.Site);
+        double seconds=Math.Min(job.Duration,before+dt);
+        WorkSound(JobTarget(job.Kind,job.Slot,east),before,seconds,job.Duration);
         construction[(east,job.Kind,job.Slot)]=(job.Level,seconds);
         return seconds;
     }
@@ -69,7 +72,7 @@ public sealed partial class Combat
             return L("Ждёт штаб","Pending HQ");
         return Army.Name(Deployed(bot),bot.IsCt,Language);
     }
-    private bool OnSite(Bot bot)=>bot.Alive&&(bot.Id==builder&&building>0||bot.WorkTime>0&&bot.Project!=null);
+    private bool OnSite(Bot bot)=>bot.Alive&&(bot.Id==builder&&AssemblingPlant||bot.WorkTime>0&&bot.Project!=null);
     private int WorkProgress(Bot bot,bool world=false)
     {
         if(bot.Enemy&&!world||!bot.Alive)return -1;
@@ -78,7 +81,7 @@ public sealed partial class Combat
             var h=BaseFor(bot.IsCt).HQ;
             return (int)(100*h.Built/h.Duration);
         }
-        if(bot.Id==builder)return Math.Clamp((int)(building*20),0,100);
+        if(bot.Id==builder)return Math.Clamp((int)(100*building/PlantSeconds),0,99);
         if(bot.Project is {Kind:Purchase.Reclaim,Slot:<0} site)
         {
             double progress=yards[-site.Slot-1].Lift*(bot.IsCt?-1:1);
@@ -86,7 +89,7 @@ public sealed partial class Combat
         }
         if(bot.Project is not {} work)return -1;
         double built=work.Kind==Purchase.Reclaim?bot.WorkTime:ProgressAt(bot.IsCt,work);
-        return Math.Clamp((int)(built*100/work.Duration),0,100);
+        return Math.Clamp((int)(built*100/work.Duration),0,99);
     }
     private void WorkEvent(Bot bot,Work work,string stage)
     {
@@ -385,6 +388,7 @@ public sealed partial class Combat
         }
         bool east=bot?.IsCt??(Side<0);
         construction.Remove((east,work.Kind,n));
+        StartFacility(StructureSite.Key(work.Kind,n,east),JobTarget(work.Kind,n,east),east,work.Kind);
         ObserveBuild(east,work.Kind,n);
         if(bot!=null)FinishWork(bot,work);
         return true;

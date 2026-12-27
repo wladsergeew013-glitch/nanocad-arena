@@ -6,9 +6,9 @@ public readonly record struct JobView(int Worker,bool East,V Feet,V Target,Purch
     int Level,int Progress,bool Directed,bool Paused,int Cash,int Energy)
 {
     internal string Title(UiLanguage lang)=>WorkSpecs.Title(Kind,Slot,Level,lang,East);
-    internal string State(UiLanguage lang)=>Paused?lang.Pick("Пауза","Paused"):
+    internal string State(UiLanguage lang)=>Paused?lang.Pick("Пауза ","Paused ")+Progress+"%":
         Progress==0?lang.Pick("В пути","En route"):(Kind==Purchase.Reclaim?
-        Slot<0?lang.Pick("Захват ","Capture "):lang.Pick("Разбор ","Recover "):lang.Pick("Монтаж ","Build "))+Progress+"%";
+        Slot<0?lang.Pick("Захват ","Capture "):lang.Pick("Разбор ","Recover "):StructureSite.Stage(Progress,lang)+" ")+Progress+"%";
 }
 internal readonly record struct BuildView(bool Delegated,int Engineer,string State,string Location,
     V? Target,bool Ready,int Cash,int Energy,bool CanCancel);
@@ -96,18 +96,48 @@ public sealed partial class Combat
             int slot=plant?0:b.Project!.Slot;
             int level=plant?1:b.Project!.Level;
             var target=JobTarget(kind,slot,b.IsCt);
-            int pct=plant?(int)(building*20):WorkProgress(b,true);
+            int pct=plant?(int)(100*building/PlantSeconds):WorkProgress(b,true);
             var (cost,power)=WorkSpecs.Price(kind,level);
             // No map, HUD or order data for the opposing team. A scaffold
             // under construction can still be seen in the world at the site.
-            (jobs??=new(2)).Add(new(b.Id,b.IsCt,b.Eye,target,kind,slot,level,Math.Clamp(pct,0,100),
-                plant?!autoPlant:b.Project!.Directed,!plant&&(b.HitUntil>Time||pct>0&&!OnSite(b)),cost,power));
+            (jobs??=new(2)).Add(new(b.Id,b.IsCt,b.Eye,target,kind,slot,level,Math.Clamp(pct,0,99),
+                plant?!autoPlant:b.Project!.Directed,plant?!AssemblingPlant&&pct>0:b.HitUntil>Time||pct>0&&!OnSite(b),cost,power));
         }
         if(toolSite is {} site&&!Dead&&!Driving)
         {
             var (cost,power)=WorkSpecs.Price(site.Kind,site.Level);
-            int pct=(int)(ProgressAt(Side<0,site)*100/site.Duration);
+            int pct=Math.Min(99,(int)(ProgressAt(Side<0,site)*100/site.Duration));
             (jobs??=new(2)).Add(new(0,Side<0,lastEye,site.Site,site.Kind,site.Slot,site.Level,pct,true,toolTick<Time-.1,cost,power));
+        }
+        if(builder==0&&buildSite is {} pad)
+            (jobs??=new(2)).Add(new(0,true,lastEye,pad,Purchase.Transit,0,1,
+                Math.Clamp((int)(building*100/PlantSeconds),0,99),true,!AssemblingPlant,FactoryCost,20));
+        // A job is keyed by the site. Its physical frame stays up when its
+        // assigned engineer is killed, leaves, or gets another order.
+        for(int side=0;side<2;side++)
+        {
+            bool east=side==1;
+            var h=BaseFor(east).HQ;
+            if(h.Expansion is not {} kind||h.Builder!=0)continue;
+            int k=CampusSlot(east,kind==Purchase.Lab);
+            var target=JobTarget(kind,k,east);
+            bool mine=east==(Side<0)&&!Dead&&Time-h.Touch<=.1;
+            (jobs??=new(2)).Add(new(mine?0:-1,east,mine?lastEye:target,target,kind,k,
+                ExpectedLevel(kind,k,east),Math.Min(99,(int)(100*h.Built/h.Duration)),false,!mine,0,0));
+        }
+        foreach(var entry in construction)
+        {
+            var (east,kind,k)=entry.Key;
+            var (level,built)=entry.Value;
+            if(built<=0||level!=ExpectedLevel(kind,k,east))continue;
+            bool exists=false;
+            if(jobs!=null)foreach(var other in jobs)
+                if(other.Kind==kind&&other.Slot==k&&other.East==east){exists=true;break;}
+            if(exists)continue;
+            var target=JobTarget(kind,k,east);
+            var order=new Work(kind,k,target,false,level);
+            (jobs??=new(2)).Add(new(-1,east,target,target,kind,k,level,
+                Math.Clamp((int)(100*built/order.Duration),1,99),false,true,0,0));
         }
         return jobs?.ToArray()??Array.Empty<JobView>();
     }

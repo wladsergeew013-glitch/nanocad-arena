@@ -128,6 +128,14 @@ internal static class StrikeScreen
         }
     }
 
+    private static void Contact(List<ScreenPolygon> list,V p,double r,int c)
+    {
+        var up=new V(0,r,0);var right=new V(r,0,0);
+        list.Add(new(new[]{p+up*1.3,p+right*1.3,p-up*1.3,p-right*1.3},night));
+        list.Add(new(new[]{p+up,p+right,p-up,p-right},c));
+    }
+    internal static bool Plotted(CombatSnapshot g,ActorView actor)=>actor.Fall==0&&
+        (actor.IsCt==(g.PlayerTeam==Team.CT)||actor.Veil<.6&&g.Seen(actor.Eye));
     internal static Frame Render(PlanDrawing plan,CombatSnapshot g)
     {
         var list=new List<ScreenPolygon>(768);
@@ -150,6 +158,13 @@ internal static class StrikeScreen
         T(242,311,L("Серия    ","Streak    ")+g.Calls.Run,27);
         Symbol(list,new V(696,340,0),line,gold);
         bool east=g.PlayerTeam==Team.CT;
+        // Preserve the faction palette on HQs, flags, troops and vehicles.
+        // Shape, not another red/green convention, distinguishes allegiance.
+        MapIcons.Infantry(list,new V(-237,323,0),8,Banner.Color(east));
+        T(-218,316,L("Свои","Allies"),17,Banner.Color(east));
+        Contact(list,new V(-126,323,0),9,Banner.Color(!east));
+        T(-108,316,L("Враг","Enemy"),17,Banner.Color(!east));
+        Arrow(list,new(-9,316,0),new(2,331,0),ink);T(16,316,L("Вы","You"),17);
         int first=list.Count,firstText=labels.Count;
         var picture=g with{Field=g.Field with{View=view}};
         plan.Terrain.Paint(list,picture);
@@ -169,22 +184,25 @@ internal static class StrikeScreen
         }
         foreach(var a in g.Actors)
         {
-            if(a.Fall>0||a.IsCt!=east&&(a.Veil>=.6||!g.Seen(a.Eye)))continue;
+            if(!Plotted(g,a))continue;
             V p=Plot(a.Eye);
-            R(p.X-3,p.Y-3,6,6,a.IsCt==east?mint:red);
+            if(a.IsCt==east)MapIcons.Infantry(list,p,5,Banner.Color(east));
+            else Contact(list,p,6.6,Banner.Color(!east));
         }
         void Unit(BaseView unit)
         {
             if(unit.Unit==0||unit.East!=east&&!g.Seen(unit.Position))return;
             var at=Plot(unit.Position);
-            int c=unit.East==east?mint:red;
-            R(at.X-5,at.Y-5,10,10,c);R(at.X-3,at.Y-3,6,6,night);
+            int c=Banner.Color(unit.East);
+            if(unit.East!=east)Contact(list,at,15,c);
+            MapIcons.Vehicle(list,at,9,unit.Unit,c);
         }
         Unit(g.Economy.Home);Unit(g.Economy.Rival);
         foreach(var unit in g.OtherVehicles)Unit(unit);
         var you=Plot(g.PlayerEye);
         var forward=new V(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
-        Arrow(list,you-forward*4,you+forward*13,ink);
+        Arc(list,you,13,night);Arc(list,you,11,ink);
+        Arrow(list,you-forward*5,you+forward*14,ink);
         Incoming(list,g,view);
         if((target.From??target.Hover) is {} firstMark)
         {

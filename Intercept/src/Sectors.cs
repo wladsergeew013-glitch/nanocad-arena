@@ -20,6 +20,7 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public static bool IsGrid(int slot)=>slot>=GridStart&&slot<StationStart;
     public static int Slot(int id,int type)=>type==2?StationStart+id:type*Count+id;
     public const double MapScale=718.0/TacticalView.Width;
+    public int IncomeValue(bool includeTower=true)=>(IncomePoint(Id)?95:65)+(includeTower&&Hull>0?20:0);
     public static bool IncomePoint(int id)=>id is 1 or 2 or 5 or 6;
     public static int SpawnSite(int key)=>key switch{1=>1,2=>2,3=>5,4=>6,_=>-1};
     public static int SpawnKey(int id)=>id switch{1=>1,2=>2,5=>3,6=>4,_=>-1};
@@ -89,12 +90,12 @@ public sealed partial class Combat
         foreach(var s in flags)if(s.Owner==side&&s.Secure)count++;
         return count;
     }
-    internal static double ScienceRate(int mask,int count)=>(Tech.Has(mask,13)?1.5:1)+count*.15;
-    private double Wave(int side)=>10-Held(sectors,side)*.5;
+    internal static double ScienceRate(int mask,int count)=>(Tech.Has(mask,13)?1.5:1)+count*SciencePerSector;
+    private double Wave(int side)=>10-Held(sectors,side)*WavePerSector;
     internal static int Revenue(Sector[] flags,int side)
     {
-        int amount=24;
-        foreach(var s in flags)if(s.Owner==side&&s.Secure)amount+=(Sector.IncomePoint(s.Id)?95:65)+(s.Hull>0?20:0);
+        int amount=BaseInfluence;
+        foreach(var s in flags)if(s.Owner==side&&s.Secure)amount+=s.IncomeValue();
         return amount;
     }
     internal static int IncomeFor(Sector[] flags,int side,int bots)=>Revenue(flags,side)+(bots<3?216:0); // Keep the 1v1 vehicle sandbox usable.

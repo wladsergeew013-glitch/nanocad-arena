@@ -6,8 +6,8 @@ public sealed partial class Combat
         static void Test(bool pass,string step){if(!pass)throw new InvalidOperationException("Steel / "+step);}
         foreach(bool east in new[]{false,true})
         {
-            Test(RadioVoice.CachedLine("Закладка на точке A.",east,UiLanguage.Russian)?.Length>5000,"offline voice");
-            Test(RadioVoice.Synthesize("Закладка на точке A.",east,UiLanguage.Russian).Levels.Max()>.25,"radio envelope");
+            Test(RadioVoice.CachedLine(RadioBank.Cue(east,"plant0"),east,UiLanguage.Russian)?.Length>5000,"offline voice");
+            Test(RadioVoice.Synthesize(RadioBank.Cue(east,"plant0"),east,UiLanguage.Russian).Levels.Max()>.25,"radio envelope");
         }
         var scene=Scene.Load(ArenaDefinition.Port);
         var p=new Player(scene);

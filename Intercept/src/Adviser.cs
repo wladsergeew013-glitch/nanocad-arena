@@ -1,5 +1,6 @@
 namespace CadDustLab;
 
+public sealed partial record CombatSnapshot { internal Bulletin? Transmission {get;init;} }
 internal sealed record Bulletin(string Key,string Head,string Text,string Line,int Priority,double At);
 // A short, replaceable queue. It consumes snapshots on both sides of a co-op
 // game and never changes decisions, input, or the simulation's random stream.
@@ -11,6 +12,7 @@ internal sealed class Adviser
     private CombatSnapshot? last;
     private readonly Dictionary<string,double> expires=new();
     private readonly List<Bulletin> pending=new(4);
+    internal static readonly string[] Callsigns={"Альфа","Браво","Чарли","Дельта","Эхо","Фокстрот","Гольф"};
     private double urgentAfter;
     public void Clear()
     {
@@ -33,6 +35,16 @@ internal sealed class Adviser
         {
             pending.RemoveAll(m=>m.Key==key);
             if(expires.TryGetValue(key,out double until)&&now<until)return;
+            if(g.Language==UiLanguage.Russian)
+            {
+                string cue=key;
+                if(key=="site")cue="plant"+g.Bomb.Site;
+                else if(key.StartsWith("take"))cue="taken"+key[4..];
+                else if(key.StartsWith("flag"))cue="under"+key[4..];
+                else if(key.StartsWith("call")&&int.TryParse(key[4..],out int bits))
+                    cue=(bits&32)>0?"line":(bits&16)>0?"air":(bits&2)>0?"turret":(bits&1)>0?"launcher":(bits&4)>0?"med":"ammo";
+                line=RadioBank.Cue(east,cue);
+            }
             pending.Add(new(key,head,text,line,priority,now));
             if(pending.Count>3)pending.Remove(pending.MinBy(m=>m.Priority)!);
         }
@@ -61,6 +73,8 @@ internal sealed class Adviser
                 Sector prev=old.Sectors[s.Id];
                 var key="flag"+s.Id;
                 var point=L("ТОЧКА ","POINT ")+s.Name;
+                if(g.Language==UiLanguage.Russian&&s.Id is >=0 and <7)
+                    point+="   "+Callsigns[s.Id];
                 if(s.Owner!=prev.Owner)
                 {
                     pending.RemoveAll(m=>m.Key==key);
@@ -78,7 +92,11 @@ internal sealed class Adviser
                 if(s.Owner==side)pending.RemoveAll(m=>m.Key=="lost"+s.Id);
                 else pending.RemoveAll(m=>m.Key=="take"+s.Id);
             }
+            if(g.Rescue is {Called:true,Medic:>0}&&old.Rescue is not {Called:true,Medic:>0})
+                Send("care",L("СИГНАЛ ПРИНЯТ","REQUEST ACCEPTED"),east?L("Механик в пути","Mechanic on the way"):L("Медик в пути","Medic on the way"),"Help is on the way.",4);
+            if(!g.Rescue.Called||g.Rescue.Medic<=0)pending.RemoveAll(m=>m.Key=="care");
             int prize=g.Calls.Tickets&~old.Calls.Tickets;
+            if(old.Calls.Single)prize&=~1;
             if(prize!=0)
             {
                 bool station=(prize&2)!=0;
@@ -95,7 +113,7 @@ internal sealed class Adviser
                         med?L("Доступна аптечка.","Medkit ready."):L("Доступен боезапас.","Ammo ready."),1);
                 }
                 else
-                Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),station?(g.PlayerTeam==Team.CT?L("Автотурель   Q  2","Sentry   Q  2"):L("Станция   Q  2","Station   Q  2")):L("Ледокол   Q  1","Icebreaker   Q  1"),
+                Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),station?(g.PlayerTeam==Team.CT?L("Автотурель   Q  2","Sentry   Q  2"):L("Станция   Q  2","Station   Q  2")):east?"RIFT   Q  1":L("Ледокол   Q  1","Icebreaker   Q  1"),
                     station?L("Доступна турель.","Station available."):L("Доступен Ледокол.","Icebreaker ready."),2);
             }
             int changed=h.Mask&~was.Mask;
@@ -103,7 +121,7 @@ internal sealed class Adviser
             {
                 var what=i switch{
                     0=>L("Усилена броня","Armor improved"),1=>L("Открыты бастионы","Bastions ready"),2=>L("Цитадель готова","Citadel ready"),
-                    3=>L("Логистика готова","Logistics ready"),4=>L("Открыт KITE 24","KITE 24 unlocked"),5=>L("Открыт ORION 6","ORION 6 unlocked"),
+                    3=>L("Логистика готова","Logistics ready"),4 or 5=>L("Открыт ","Unlocked ")+Tech.Topic(i,east,g.Language),
                     6=>L("Батарея готова","Battery ready"),7=>east?L("Открыта «Сота»","Hive unlocked"):L("Доступен танк","Tank unlocked"),
                     8=>east?L("Открыт «Свод»","Vault unlocked"):L("Доступен «Летун»","Flyer unlocked"),
                     _=>Tech.Topic(i,east,g.Language)};
@@ -114,7 +132,7 @@ internal sealed class Adviser
         pending.RemoveAll(m=>now-m.At>(m.Key.StartsWith("tech")?14:7));
         if(pending.Count==0)return null;
         var next=pending.MaxBy(m=>m.Priority)!;
-        if(now-Started<5.4&&!(next.Priority==4&&now>=urgentAfter&&now-Started>1.3))return null;
+        if(now-Started<5.4&&!(next.Priority==4&&now>=urgentAfter&&now-Started>2.25))return null;
         pending.Remove(next);
         expires[next.Key]=now+(next.Priority>=3?24:11);
         if(next.Priority==4)urgentAfter=now+20;

@@ -78,8 +78,8 @@ public sealed partial class GameAudio
         }
         string path=Path.Combine(folder,"volume.json");
         Check(b.Save(path)&&MixLevels.Read(path)==b&&b.Toggle().Toggle()==b,"roundtrip");
-        var speech=RadioVoice.Synthesize("Закладка на точке A.",false,UiLanguage.Russian,b.Gain(4));
-        var mute=RadioVoice.Synthesize("Закладка на точке A.",false,UiLanguage.Russian,0);
+        var speech=RadioVoice.Synthesize(RadioBank.Cue(false,"plant0"),false,UiLanguage.Russian,b.Gain(4));
+        var mute=RadioVoice.Synthesize(RadioBank.Cue(false,"plant0"),false,UiLanguage.Russian,0);
         Check(speech.Wave.Skip(44).Any(x=>x!=0)&&!mute.Wave.Skip(44).Any(x=>x!=0)&&speech.Levels.SequenceEqual(mute.Levels),"Radio PCM");
         File.WriteAllText(Path.Combine(folder,"mix.txt"),"Master 50%, footsteps 30%, effects 20%, ambience 10%, voice channel and save/load OK.");
     }

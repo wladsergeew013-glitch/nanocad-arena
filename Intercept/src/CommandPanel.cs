@@ -46,13 +46,17 @@ internal static partial class CommandScreen
             double fill=visible?Math.Abs(f.Lift):f.Owner!=0?1:0;
             string detail=visible&&f.West+f.East>0?f.Numbers:f.Contested?L("БОЙ","HOT"):
                 f.Hull>0?"+"+f.Hull:fill>0?fill.ToString("0%"):i==Sector.Control?L("ЦЕЛЬ","GOAL"):"–";
-            T(x+40,196,detail,14,f.Contested||i==next?gold:ink);
+            T(x+38,205,detail,14,f.Contested||i==next?gold:ink);
+            bool mine=f.Owner==(east?-1:1);
+            T(x+38,184,"+"+f.IncomeValue(mine||g.Seen(f.Center)),16,mine&&f.Secure?gold:soft);
             R(x,176,90,4,muted);
             if(fill>0)R(x,176,90*fill,4,f.Owner==0&&visible?Banner.Owner(f.Capturing):tone);
         }
-        T(84,146,L("ШТАБ","OPERATIONS"),17,soft);
-        T(282,146,L("Доход энергии","Power income"),16,soft);
-        T(457,146,"+"+Combat.PowerRate(g.Grid,east?-1:1,h.Mask).ToString("0.##")+L(" Э/с"," E/s"),16,cold);
+        Resources.Icon(shapes,Resources.Cash,96,152,11);
+        T(119,146,L("за 5 с удержания","per 5 s held"),16,gold);
+        Resources.Icon(shapes,Resources.Science,340,153,11);
+        T(361,146,L("+0,15/с с лаб.","+0.15/s with lab"),16,blue);
+        T(560,146,L("−0,5 с до высадки","−0.5 s deploy"),16,cold);
         void Facility(int key,int icon,string name,string detail,int tone)
         {
             int k=key-3,x=82+k%2*338,y=63-k/2*80;

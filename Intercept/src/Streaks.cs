@@ -39,6 +39,9 @@ public sealed partial record CombatSnapshot { public SupportCalls Calls {get;ini
 public sealed partial class Combat
 {
     private int run,tickets;
+    // Escape lowers an active optic. At the hip it pauses the game,
+    // leaving the unspent one-shot weapon in the operator's hands.
+    internal bool EscapeHandledBySupport=>projecting||(singleReady&&sightUp)||WatchingShot||chair!=null;
     internal bool InSupport=>projecting||singleReady||WatchingShot||chair!=null;
     private V callPointer;
     private int callSlot;
@@ -244,9 +247,22 @@ public sealed partial class Combat
             LowerTube();
             if(key is 'Q' or 27)return true;
         }
-        if(singleReady&&key is 'G' or 'Q' or 27)
+        if(singleReady&&key==27)
         {
-            singleReady=false;ClearSight();tickets|=1;return true;
+            if(sightUp)Cue(Sound.Snap);
+            sightUp=false;focus=null;focusTime=0;
+            return true;
+        }
+        if(singleReady&&key=='Q')
+        {
+            singleReady=false;ClearSight();tickets|=1;
+            Show(Side>0?"Ледокол   ·   Вернуть Q 1":"RIFT   ·   Вернуть Q 1",Side>0?"Icebreaker   ·   Equip Q 1":"RIFT   ·   Equip Q 1");
+            return true;
+        }
+        if(singleReady&&key is '1' or '2' or '3' or '4' or '0')
+        {
+            singleReady=false;ClearSight();tickets|=1;
+            SelectSlot(key-'0');return true;
         }
         if(singleReady)return true;
         if(callsOpen&&strike.Slot>0)return StrikeKey(key);
@@ -266,7 +282,7 @@ public sealed partial class Combat
         }
         if(cost==1)
         {
-            ClearSight();spentLauncher=-5;singleReady=true;Scoped=false;WeaponHidden=false;reloadEnds=0;
+            ClearSight();noticeUntil=0;spentLauncher=-5;singleReady=true;Scoped=false;WeaponHidden=false;reloadEnds=0;
         }
         else
         {

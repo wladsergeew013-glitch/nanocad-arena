@@ -94,8 +94,21 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh", "Intercept.advisors.mesh", "Intercept.gallery.mesh", "Intercept.falls.json", "Intercept.field-audio.bin" }),
-    "Self-contained maps, field audio and license notices");
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh", "Intercept.advisors.mesh", "Intercept.gallery.mesh", "Intercept.falls.json", "Intercept.field-audio.bin", "Radio.Russian" }),
+    "Self-contained maps, field audio, radio and license notices");
+using (var radio = new System.IO.Compression.ZipArchive(assembly.GetManifestResourceStream("Radio.Russian")!))
+{
+    Require(radio.GetEntry("lines.json") != null, "Commander cue list");
+    using var script = radio.GetEntry("lines.json")!.Open();
+    var lines = System.Text.Json.JsonSerializer.Deserialize<Dictionary<string,string>[]>(script)!;
+    Require(lines.Length == 2 && lines[0].Count >= 56 && lines[1].Count >= 52, "Both commander scripts");
+    for (int side = 0; side < lines.Length; side++)
+        foreach (var cue in lines[side])
+        {
+            var key = System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes(cue.Value));
+            Require(radio.GetEntry(side + "-" + Convert.ToHexString(key))?.Length > 44, "Commander clip " + side + " " + cue.Key);
+        }
+}
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 CheckDemolition();

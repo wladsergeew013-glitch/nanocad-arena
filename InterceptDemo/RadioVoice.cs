@@ -42,13 +42,7 @@ internal sealed class RadioVoice : IDisposable
     internal static byte[]? CachedLine(string text,bool east,UiLanguage language)
     {
         if(language!=UiLanguage.Russian)return null;
-        using var pack=typeof(RadioVoice).Assembly.GetManifestResourceStream("Radio.Russian");
-        if(pack==null)return null;
-        using var files=new System.IO.Compression.ZipArchive(pack);
-        var name=(east?"1-":"0-")+Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(Encoding.UTF8.GetBytes(text)));
-        if(files.GetEntry(name) is not {} resource)return null;
-        using var source=resource.Open();
-        var data=new byte[checked((int)resource.Length)];source.ReadExactly(data);return data;
+        return RadioBank.Sample(east,text);
     }
     public static Clip Synthesize(string text,bool east,UiLanguage language,float gain=1)
     {
@@ -56,6 +50,7 @@ internal sealed class RadioVoice : IDisposable
         static void Free(object? value){if(value!=null&&Marshal.IsComObject(value))Marshal.FinalReleaseComObject(value);}
         dynamic? voice=null,memory=null,format=null,tokens=null,token=null;
         byte[]? pcm=CachedLine(text,east,language);
+        if(pcm==null&&language==UiLanguage.Russian)throw new InvalidDataException("Missing Russian cue");
         if(pcm==null)try
         {
             voice=Create("SpVoice");
@@ -81,7 +76,7 @@ internal sealed class RadioVoice : IDisposable
             double sample=samples[i];
             levels[i/n]+=(float)(sample*sample/n);
             peak=Math.Max(peak,levels[i/n]);
-            if(east)sample=sample*(.69+.28*Math.Cos(i*Math.Tau*57/rate))+(i>442?samples[i-442]*.19:0);
+            if(east&&language!=UiLanguage.Russian)sample=sample*(.69+.28*Math.Cos(i*Math.Tau*57/rate))+(i>442?samples[i-442]*.19:0);
             samples[i]=(short)Math.Clamp(sample*.82,-31000,31000);
         }
         if(peak<100)throw new InvalidDataException("Empty speech");

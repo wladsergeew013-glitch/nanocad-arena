@@ -19,7 +19,11 @@ public sealed partial class Combat
         var delta=point-origin;
         double distance=delta.Length;
         bool electric=kind is Sound.Evaporate or Sound.Reactor;
-        double reach=kind==Sound.Approach?580:blast?3850:electric?1760:3010;
+        double reach=kind switch
+        {
+            Sound.Approach=>580,Sound.WeldArc or Sound.Rivet=>652,
+            Sound.OnlineEast or Sound.OnlineWest=>935,_=>blast?3850:electric?1760:3010
+        };
         if(distance>reach)return;
         double yaw=facing??HearingYaw;
         var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
@@ -27,7 +31,7 @@ public sealed partial class Combat
         int bearing=((int)Math.Floor(Math.Atan2(across,ahead)*4/Math.PI+.5)+8)%8;
         int band=blast?3:electric?2:distance>790?1:0;
         int slot=band*8+bearing;
-        if(kind is not (Sound.Flyby or Sound.Approach or Sound.Footing)&&Time<heardUntil[slot])return;
+        if(kind is not (Sound.Flyby or Sound.Approach or Sound.Footing or Sound.Collapse)&&Time<heardUntil[slot])return;
         double gain=(blast?.96:.81)*Math.Pow(1-distance/reach,1.08)/(1+distance/(blast?1510:590));
         bool covered=distance>42&&distance<1580&&scene.Trace(origin,point)<.988;
         if(covered)gain*=blast?.65:.47;
@@ -59,6 +63,16 @@ public sealed partial class Combat
         bool Fresh(double at)=>at>old.Time&&at<=now.Time&&now.Time-at<=.24;
         void Listen(Sound sound,V at,bool loud=false)=>WorldSound(sound,at,loud,1,now.PlayerEye,now.PlayerYaw);
         GuestDrops(now,old);
+        foreach(var job in now.Projects)
+        {
+            if(job.Paused||job.Kind==Purchase.Reclaim||job.Progress<10||dt>.35)continue;
+            foreach(var prior in old.Projects)
+            {
+                if(prior.Kind!=job.Kind||prior.Slot!=job.Slot||prior.East!=job.East||prior.Level!=job.Level)continue;
+                WorkSound(job.Target,prior.Progress,job.Progress,100,now);
+                break;
+            }
+        }
         foreach(var wave in now.Incoming)
         {
             bool near=wave.Distance(now.PlayerEye)<wave.Radius+340;
@@ -91,6 +105,12 @@ public sealed partial class Combat
             }
             else if(shot.Kind==TrailKind.Shell&&shot.Size>4)Listen(shot.Machine?Sound.Reactor:Sound.Cannon,shot.Start,true);
             else Listen(shot.Machine||shot.Kind is TrailKind.Plasma or TrailKind.Laser?Sound.Lattice:Sound.Coax,shot.Start);
+        }
+        foreach(var ruin in now.Debris)
+        {
+            if(ruin.Kind<2||!Fresh(ruin.Start))continue;
+            Listen(ruin.Kind==2?Sound.Collapse:ruin.East?Sound.OnlineEast:Sound.OnlineWest,
+                ruin.Base+SocketHeight,ruin.Kind==2);
         }
         foreach(var burst in now.Bursts)
             if(Fresh(burst.Start))Listen(burst.Rocket?Sound.Detonate:Sound.Pulse,burst.Center,true);

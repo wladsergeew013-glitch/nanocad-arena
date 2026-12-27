@@ -1,5 +1,5 @@
 namespace CadDustLab;
-public enum DamageType { Standard, Rapid, Plasma, Siege, Air, Heat, Acid, Collision, Blade, Ambush }
+public enum DamageType { Standard, Rapid, Plasma, Siege, Air, Heat, Acid, Collision, Blade, Ambush, RocketContact }
 public enum Plating { Light, Medium, Heavy, Scout, Tank, Flyer }
 public readonly record struct Pilot(int Suit,int Licenses,int Points,int Skills,int XP,int Capacity,string[] Stored,bool Open);
 public sealed partial record CombatSnapshot { public Pilot Pilot {get;init;} }
@@ -16,7 +16,10 @@ public static class Balance
         {.79,.90,1.12,.96,.87,.83},
         {1,.62,.32,0,0,0},
         {1,.76,.52,.52,.20,0},
-        {1,1,1,.52,.20,0}
+        {1,1,1,.52,.20,0},
+        // Nose of a single-use rocket striking an operator. Near misses
+        // and anti-vehicle damage still use the Siege row.
+        {1.15,1.10,.79,1.33,1.54,.56}
     };
     public static double Factor(DamageType type,Plating armor)=>impact[(int)type,(int)armor];
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
@@ -37,7 +40,7 @@ public static class Balance
         int drain=Math.Max(1,GuardLoss(kind,(int)Math.Ceiling(raw)));
         int spent=Math.Min(shield,drain);
         shield-=spent;
-        double intercept=kind switch{DamageType.Plasma=>.40,DamageType.Acid=>.15,_=>.28};
+        double intercept=kind switch{DamageType.Plasma=>.40,DamageType.Acid=>.15,DamageType.RocketContact=>.18,_=>.28};
         double hit=raw*Factor(kind,suit)*(1-intercept*spent/drain);
         return hit<=0?0:Math.Max(1,(int)Math.Round(hit,MidpointRounding.AwayFromZero));
     }
@@ -67,7 +70,7 @@ public sealed partial class Combat
     private readonly List<string> stored=new(2);
     private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
     private Pilot PilotView()=>new(suit,licenses,points,skills,xp,Capacity,stored.ToArray(),suitOpen);
-    private static int SuitArmor(int level)=>level==2?160:level==1?100:level==3?50:0;
+    internal static int SuitArmor(int level)=>level==2?160:level==1?100:level==3?50:0;
     private double Mobility=>Demolition?1:Infiltrator?1.32:(suit==2?.45:suit==1?.9:1)*((skills&1)!=0?1.09:1);
     private void Train(int amount)
     {
@@ -97,7 +100,7 @@ public sealed partial class Combat
             points--;skills|=bit;Cue(Sound.Buy);return;
         }
         if(Progression&&n!=2&&HeavyEquipped)
-        {Show("Сначала снимите тяжёлое снаряжение   /   G","Remove heavy gear first   /   G");return;}
+        {Show("Сначала снимите тяжёлое снаряжение   /   Backspace","Remove heavy gear first   /   Backspace");return;}
         int cost=(licenses&(1<<n))!=0?0:n==1?650:1800;
         if(cost>0&&!Attained(n==2?100:0))return;
         licenses|=1<<n;
@@ -105,14 +108,6 @@ public sealed partial class Combat
         else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
         bool restore=Infiltrator;veilEnd=0;suit=n;if(restore)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
         Show("Костюм выбран. Заряд при выходе в бой","Suit selected. Recharges on deployment");
-    }
-    private void SwitchPrimary()
-    {
-        if(stored.Count>0&&Weapon.Id==primary)
-        {
-            string next=stored[0];stored.RemoveAt(0);
-            stored.Add(primary);primary=next;
-        }
     }
     private void ResetPilot()
     {

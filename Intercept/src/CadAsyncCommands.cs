@@ -240,6 +240,7 @@ internal sealed class Walk:IDisposable
     private bool menuLatch;
     private Combat? combat;
     private readonly GameAudio audio=new();
+    private readonly Adviser adviser=new();
     private readonly CameraSmoother camera=new();
     private InputCapture? input;
     private LatestWorker<RenderRequest,PreparedFrame>? worker;
@@ -519,6 +520,17 @@ internal sealed class Walk:IDisposable
             if(active||changed||refreshRequested)
             {
                 var state=combat is null?null:combat.ViewState() with{Paused=!active,Fps=showFps?fps:0};
+                if(!benchmark&&state!=null)
+                {
+                    if(!active||!state.SoundOn||state.Levels.Radio==0)audio.SilenceRadio();
+                    if(active)
+                    {
+                        var message=adviser.Read(state);
+                        if(message!=null&&state.SoundOn&&state.Levels.Radio>0&&state.Language==UiLanguage.Russian)
+                            audio.Say(message,adviser.East);
+                        if(adviser.Current is {} note)state=state with{Transmission=note};
+                    }
+                }
                 if(worksTrial!=null&&state!=null)pose=worksTrial.Observe(state);
                 if(prismTrial&&state!=null){state=FrameTrial.Prisms(state,trialStep);pose=FrameTrial.PrismCamera;}
                 if(fallTrial&&state!=null){state=FrameTrial.Falls(state,trialStep);pose=FrameTrial.FallCamera;}

@@ -152,7 +152,7 @@ public sealed partial class Combat
         if(Dead||MenuOpen||reloadEnds>Time||WeaponHidden||!CanAim)return;
         int levels=Weapon.Shape=="sniper"?2:1;
         ZoomLevel=levels==0?0:(ZoomLevel+1)%(levels+1);
-        if(Weapon.Shape=="sniper"||(Installed&Module.Focus)!=0)Cue(Sound.Snap);
+        if(Weapon.Shape=="sniper"||Weapon.Id=="aug"||(Installed&Module.Focus)!=0)Cue(Sound.Snap);
     }
     public void RestartRound(Player player,bool manual=false)
     {
@@ -193,7 +193,7 @@ public sealed partial class Combat
         }
         if(Progression&&!survived)
         {
-            primary="galil";Weapon=Kits[primary];suit=1;licenses=3;Armor=SuitArmor(suit);
+            primary="galil";Weapon=Kits[primary];StartKit();suit=1;licenses=3;Armor=SuitArmor(suit);
             magazines[primary]=Weapon.Magazine;reserves[Weapon.Rule.Ammo.Id]=70;
         }
         squadPage=scorePage=0;ClearMarch();
@@ -323,6 +323,7 @@ public sealed partial class Combat
             if(Weapon.Category!=5){Show("Орудие встроено в платформу","Integrated into platform");return false;}
             Show("Тяжёлый модуль отключён","Heavy module detached");
         }
+        Unissue(Weapon.Id);
         DropOwned(Weapon.Id,lastEye,lastYaw,1.2);
         if(Demolition||PlayerTeam==Team.T)ownDropsUnderfoot.Add(nextDrop);
         if(primary.Length==0&&stored.Count>0){primary=stored[0];stored.RemoveAt(0);}

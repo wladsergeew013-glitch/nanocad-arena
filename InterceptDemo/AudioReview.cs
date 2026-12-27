@@ -218,6 +218,47 @@ public sealed partial class GameAudio
         int peak=data.Max(s=>Math.Abs((int)s));
         check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 47.1 s, peak "+peak);
         Waveform(Path.Combine(folder,"Combat.wav"),data);
+        RadioCheck(folder,data,check);
+    }
+    private static void RadioCheck(string folder,List<short> combat,Action<bool,string> check)
+    {
+        foreach(bool east in new[]{false,true})
+        {
+            var script=RadioBank.Script(east);
+            foreach(string k in new[]{"base","shield","plant0","plant1","air","line","care","turret","launcher"}
+                .Concat(Enumerable.Range(0,7).SelectMany(i=>new[]{"taken"+i,"lost"+i,"under"+i}))
+                .Concat(Enumerable.Range(0,Tech.Count).Select(i=>"tech"+i)))
+                check(script.ContainsKey(k),"event "+east+" "+k);
+            foreach(var pair in script)
+            {
+                var clip=RadioVoice.Synthesize(pair.Value,east,UiLanguage.Russian);
+                check(clip.Levels.Max()>.7&&clip.Wave.Length>12844&&clip.Wave.Length<132344,"speech "+east+" "+pair.Key);
+            }
+        }
+        var result=new List<short>();
+        foreach(var (east,key,from) in new (bool,string,double)[]{
+            (false,"taken0",0),(false,"under3",2.5),(false,"care",10.9),
+            (true,"base",12.48),(true,"lost1",16.3),(true,"tech7",32.1),(true,"launcher",34.43)})
+        {
+            var source=RadioBank.Sample(east,RadioBank.Cue(east,key))!;
+            var voice=System.Runtime.InteropServices.MemoryMarshal.Cast<byte,short>(source.AsSpan()).ToArray();
+            int pos=0;
+            var silence=new short[voice.Length];
+            MixSpeech(silence,false,voice,ref pos,new MixLevels(Radio:0));
+            check(pos==voice.Length&&silence.All(n=>n==0),"muted "+key);
+            int begin=(int)(from*Rate),frames=Rate*5/2;
+            var bed=combat.Skip(begin*2).Take(frames*2).Select(v=>(short)(v*.42)).ToArray();
+            for(int i=0;i<frames;i++)
+            {
+                double gain=Math.Min(1,Math.Min(i,frames-i)/2400d);
+                bed[2*i]=(short)(bed[2*i]*gain);bed[2*i+1]=(short)(bed[2*i+1]*gain);
+            }
+            pos=0;
+            MixSpeech(bed,true,voice,ref pos,MixLevels.Default);
+            check(pos==voice.Length&&bed.Count(n=>Math.Abs((int)n)>=32000)<45,"dispatch "+key);
+            result.AddRange(bed);
+        }
+        Waveform(Path.Combine(folder,"Radio.wav"),result);
     }
     internal static void Waveform(string path,List<short> data)
     {

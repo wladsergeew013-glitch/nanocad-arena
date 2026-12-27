@@ -24,11 +24,9 @@ public sealed partial class Combat
         for(int i=0;i<yards.Length;i++)
         {
             var m=yards[i];
-            if((lastEye-m.Point).Length>YardRadius||scene.Trace(lastEye,m.Point)<.999)continue;
-            hint="M"+(i+1)+"   /   "+(m.Owner==Side?m.Disputed?Language.Pick("ДОБЫЧА ОСТАНОВЛЕНА","MINING PAUSED"):
-                Language.Pick("МЕТАЛЛ   +9 М / 5 с","METAL   +9 M / 5 s"):
-                (m.Lift*Side<0?Language.Pick("НЕЙТРАЛИЗАЦИЯ   ","NEUTRALIZING "):Language.Pick("ЗАХВАТ ПЛОЩАДКИ   ","CLAIMING YARD   "))+
-                (int)(100*(m.Lift*Side<0?1+m.Lift*Side:m.Lift*Side))+"%");
+            if(!InYard(lastEye,m))continue;
+            yardNumber=i+1;
+            hint=Language.Pick("Сбор металла  М","Scrap yard  M")+yardNumber;
             return true;
         }
         if(StationAt(lastEye,Side)>=0)

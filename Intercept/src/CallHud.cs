@@ -97,9 +97,15 @@ internal static class CallHud
         if(!p.Seated&&!p.Single)
         {
             if(g.Scoped||g.Freeze>0||g.MatchComplete)return;
-            int supportY=g.Weapon.Shape=="knife"&&!g.Hidden?-354:-208;
-            R(488,supportY,278,34,navy);
-            T(502,supportY+10,L("Q  ПОДДЕРЖКА    ","Q  SUPPORT     ")+p.Run+(p.Tickets!=0?L("   ГОТОВО","   READY"):dominion&&p.Run<2?" / 2":p.Run<3?" / 3":dominion&&p.Run<4?" / 4":p.Run<5?" / 5":p.Run<7?" / 7":p.Run<9?" / 9":""),16,p.Tickets==0?white:gold);
+            int supportY=g.Weapon.Shape=="flare"?-254:(g.Modules&Module.Arc)!=0?g.ArcMode?-241:-261:-308;
+            int goal=dominion&&p.Run<2?2:p.Run<3?3:dominion&&p.Run<4?4:p.Run<5?5:p.Run<7?7:9;
+            int ready=System.Numerics.BitOperations.PopCount((uint)p.Tickets);
+            int color=ready>0?mint:0xA6BED0;
+            R(438,supportY,328,40,navy);
+            R(444,supportY+6,30,28,color);T(454,supportY+12,"Q",17,navy);
+            T(483,supportY+13,L("ГОТОВО  ","READY  ")+ready,16,color);
+            T(700,supportY+13,p.Run+" / "+goal,16,gold);
+            for(int i=0;i<goal;i++)R(601+10*i,supportY+15,7,10,i<p.Run?gold:steel);
             return;
         }
         int c=p.Single?gold:mint;

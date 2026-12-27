@@ -10,6 +10,7 @@ public readonly record struct BlastView(int Id,V Center,double Start,int Side,bo
 }
 public sealed partial record CombatSnapshot
 {
+    public RocketReport RocketHit {get;init;}
     public double ShotMeters {get;init;}
     public bool OutOfReach {get;init;}
     public MossTarget Contact {get;init;}
@@ -42,6 +43,7 @@ public sealed partial class Combat
         }
     }
     private int flightSerial;
+    private RocketReport rocketHit;
     private double distanceUntil,shotDistance;
     private MossTarget contact;
     private bool guardHit;
@@ -62,7 +64,7 @@ public sealed partial class Combat
     }
     private void ClearOrdnance()
     {
-        distanceUntil=0;roundsInFlight.Clear();bursts.Clear();ClearSight();
+        rocketHit=default;distanceUntil=0;roundsInFlight.Clear();bursts.Clear();ClearSight();
     }
     private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage)
     {
@@ -121,7 +123,8 @@ public sealed partial class Combat
                     }
                 }
                 V b=a+r.Axis*(step*r.Speed);
-                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.Model.Range-1e-7);
+                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.Model.Range-1e-7,
+                    r.Model.Id=="icebreaker"?2.88:0);
                 if(r.Owner!=null&&r.Rocket&&r.Travel>=65)
                     PassingRocket(a,a+(b-a)*hit.Fraction,HearingEye,HearingYaw);
                 if(hit.Fraction<1)
@@ -134,6 +137,7 @@ public sealed partial class Combat
                 if(r.Travel>=r.Model.Range-1e-7)
                 {
                     if(r.Owner==null)RangeReport(r.Travel,MossTarget.Range);
+                    if(r.Rocket)ReportRocket(r,MossTarget.Range,-1,0,0,false,0,0);
                     AddImpact(new(r.Center,Time,false){Spark=true});
                     done=true;break;
                 }
@@ -157,11 +161,13 @@ public sealed partial class Combat
         WorldSound(r.Rocket?Sound.Detonate:Sound.Pulse,p,true);
         bool personal=r.Owner==null;
         bool credited=false;
+        int hp=0,guard=0,bystanders=0,secondaryLoss=0;
+        bool fatal=false;
         if(hit.Kind==MossTarget.Actor)
         {
             double direct=r.Power;
             if(!r.Rocket&&personal&&hit.Eye.Z-r.Center.Z<10)direct*=2.5;
-            StrikeInfantry(hit.Victim,direct);
+            StrikeInfantry(hit.Victim,direct,true);
         }
         else if(hit.Kind!=MossTarget.Ally)
         {
@@ -181,6 +187,9 @@ public sealed partial class Combat
                     MossTarget.Hull=>100,MossTarget.Flag=>195,MossTarget.Base=>275,MossTarget.Factory=>185,_=>180};
                 changed=StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,r.Side,r.Model,amount,personal);
             }
+            hp=Math.Max(0,changed.Before-Math.Max(0,changed.After));
+            guard=Math.Max(0,changed.Guard-changed.Remaining);
+            fatal=hp>0&&changed.After<=0;
             if(changed.Before>changed.After&&personal)
             {
                 if(hit.Kind is not (MossTarget.Hull or MossTarget.Station or MossTarget.Base))
@@ -202,6 +211,7 @@ public sealed partial class Combat
         if(destroyed&&bursts.Count>0)bursts[^1]=bursts[^1] with{Breach=true};
         if(watchId==r.Id)watchResult=destroyed?LaunchResult.Destroyed:credited?LaunchResult.Hit:LaunchResult.Impact;
         if(credited)Hits++;
+        if(r.Rocket)ReportRocket(r,hit.Kind,hit.Id,hp,guard,fatal,bystanders,secondaryLoss);
         void Splash(Bot? victim,V eye)
         {
             var chest=eye-new V(0,0,18);
@@ -209,12 +219,19 @@ public sealed partial class Combat
             if(distance>=108||FirstSolid(p,chest,r.Side).Fraction<.99999)return;
             StrikeInfantry(victim,(r.Model.Id=="salvo"?66:86)*(1-distance/108));
         }
-        void StrikeInfantry(Bot? victim,double power)
+        void StrikeInfantry(Bot? victim,double power,bool direct=false)
         {
+            var type=direct&&r.Model.Id=="icebreaker"?DamageType.RocketContact:Balance.Impact(r.Model);
+            double before=victim?.Health??Health;
+            int shield=victim?.Vest??Armor;
             if(victim!=null)
-                Damage(victim,power,personal,r.Center,r.Owner,source:r.Origin,fired:r.Model,shotModules:r.Mods);
-            else HurtPlayer(power,player,r.Origin,Balance.Impact(r.Model),FinishEffect(r.Model.Shape));
-            credited=personal;
+                Damage(victim,power,personal,r.Center,r.Owner,source:r.Origin,fired:r.Model,shotModules:r.Mods,impact:type);
+            else HurtPlayer(power,player,r.Origin,type,FinishEffect(r.Model.Shape));
+            double after=Math.Max(0,victim?.Health??Health);
+            int loss=(int)Math.Ceiling(before-after),spent=Math.Max(0,shield-(victim?.Vest??Armor));
+            if(direct){hp=loss;guard=spent;fatal=after==0;}
+            else if(loss+spent>0){bystanders++;secondaryLoss+=loss;}
+            if(loss+spent>0&&personal)credited=true;
             if(r.Owner is {} killer&&(victim==null?Dead:!victim.Alive))
             {
                 if(victim==null){Earn(killer);Record(killer.Id,0,killer.IsCt,Armory.Name(r.Model,!Demolition&&killer.IsCt));}

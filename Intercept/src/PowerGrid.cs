@@ -43,7 +43,13 @@ public sealed partial class Combat
             grid[i]=new(pos,0,0);grid[5-i]=new(new V(1728-pos.X,1344-pos.Y,64.03),0,0);
         }
     }
-    private double Generation(int side)=>PowerRate(grid,side,(side==Side?home:rival).Mask);
+    private double Generation(int side)
+    {
+        int mask=(side==Side?home:rival).Mask;
+        double rate=PowerRate(grid,side,mask);
+        double baseRate=Tech.Has(mask,14)?ReactorRate:0;
+        return rate+(side==Side?0:(rate-baseRate)*OpponentBonus/100d);
+    }
     internal const double ReactorRate=.30;
     internal static double GeneratorRate(int level,int mask)
         =>(level switch {1=>.60,2=>.85,3=>1.10,_=>0})*(Tech.Has(mask,12)?1.25:1);

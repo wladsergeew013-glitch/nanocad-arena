@@ -67,6 +67,34 @@ internal static partial class CommandScreen
     }
     private static int SectorColor(Sector f,CombatSnapshot game)=>f.Contested?gold:Banner.Owner(f.Owner);
 
+    private static string OutputHint(CombatSnapshot g)
+    {
+        var p=g.Front.Pointer;
+        int side=g.PlayerTeam==Team.CT?-1:1;
+        string L(string a,string b)=>g.Language.Pick(a,b);
+        bool inMap=OnMap(p);
+        int hit=!inMap&&!g.Field.Direct&&!g.Dead&&g.Field.Build==0?PanelHit(p,side<0)-Region:-1;
+        var view=g.Field.View;
+        foreach(var s in g.Sectors)
+        {
+            if(hit!=s.Id&&!(inMap&&(view.Plot(s.Center)-p).Length<=Math.Max(16,Sector.Radius*view.Scale)))continue;
+            bool paid=s.Secure&&s.Owner==side;
+            string header=s.Name+L("   "+Adviser.Callsigns[s.Id],"")+"   /   "+ControlText(s,g);
+            string rate="+"+s.IncomeValue(s.Owner==side||g.Seen(s.Center))+L(" ВЛ за 5 с"," INF in 5 s");
+            return header+(paid?L("    Доход   ","    Income   "):L("    За удержание   ","    Hold for   "))+rate+
+                L("    +0,15 ОИ/с с лабораторией    −0,5 с до высадки","    +0.15 RP/s with lab    −0.5 s deployment");
+        }
+        if(!inMap)return "";
+        for(int i=0;i<g.Yards.Length;i++)
+        {
+            var yard=g.Yards[i];
+            if((view.Plot(yard.Point)-p).Length>Math.Max(17,Combat.YardRadius*view.Scale))continue;
+            return L("Сбор металла  М","Scrap yard  M")+(i+1)+"    +"+Combat.YardYield+
+                L(" металла за 5 с"," scrap per 5 s")+(yard.Disputed?L("    Добыча остановлена","    Production paused"):
+                yard.Owner==side?L("    Работает","    Online"):L("    Займите площадку пехотой","    Capture on foot"));
+        }
+        return "";
+    }
     private static string Inspect(TacticalTerrain terrain,CombatSnapshot g,out int color)
     {
         string L(string a,string b)=>g.Language.Pick(a,b);

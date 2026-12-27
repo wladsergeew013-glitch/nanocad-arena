@@ -1,37 +1,33 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    // One trace finds the receiving plane. The BSP cuts the contact patch to
-    // terrain and cover. It shares the hull's draw group and goes underneath it.
+    // Only the hover jets illuminate the ground. Opaque discs looked like
+    // solid platforms under walkers and changed shape when a slope clipped them.
     private static IEnumerable<Patch> VehicleLight(Scene scene,BaseView b,V v,V eye,CombatSnapshot game)
     {
         if(b.AirTime>0||(v-eye).Length>950)yield break;
         var front=new V(Math.Cos(b.Course),Math.Sin(b.Course),0);
         var side=Z.Cross(front);
         int id=b.East?-5010:-5011;
-        V a=v+Z*6;
-        double t=scene.Trace(a,a-Z*350,out V n);
-        if(t<1&&n.Z>.72)
+        if(b.East&&b.Unit==1&&(eye-v).Length<550)
         {
-            V floor=a-Z*(350*t)+n*.65;
-            V r=(front-n*n.Dot(front)).Unit;
-            V u=n.Cross(r);
-            Patch Oval(V p,double l,double w,int color)
+            V a=v+Z*6;
+            double t=scene.Trace(a,a-Z*350,out V n);
+            if(t<1&&n.Z>.72)
             {
-                var outline=new V[12];
-                for(int j=0;j<12;j++)
+                V floor=a-Z*(350*t)+n*.65;
+                V r=(front-n*n.Dot(front)).Unit;
+                V u=n.Cross(r);
+                Patch Oval(V p,double l,double w,int color)
                 {
-                    double theta=j*Math.Tau/12;
-                    outline[j]=p+r*(Math.Cos(theta)*l)+u*(Math.Sin(theta)*w);
+                    var outline=new V[12];
+                    for(int j=0;j<12;j++)
+                    {
+                        double theta=j*Math.Tau/12;
+                        outline[j]=p+r*(Math.Cos(theta)*l)+u*(Math.Sin(theta)*w);
+                    }
+                    return new(outline,color,FaceId:id);
                 }
-                return new(outline,color,FaceId:id);
-            }
-            double length=b.Unit==1?53:64,width=b.Unit==1?38:b.Unit==2?47:54;
-            length*=Strongholds.Scale(b.Unit);width*=Strongholds.Scale(b.Unit);
-            yield return Oval(floor,length,width,0x263646);
-            yield return Oval(floor+n*.12,length*.86,width*.78,0x172637);
-            if(b.East&&b.Unit==1&&(eye-v).Length<550)
-            {
                 double pulse=Math.Sin(game.Time*5);
                 foreach(int k in new[]{-1,1})
                 foreach(int j in new[]{-1,1})

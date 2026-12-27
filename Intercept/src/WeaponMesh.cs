@@ -55,7 +55,9 @@ internal sealed partial class WeaponMesh
     internal bool Collective {get;}
     internal V LauncherRoot=>new(0,Math.Max(13,Math.Min(Rest.Y-.89,Mouth.Y-9.67)),-Radius-1.42);
     internal V LauncherGrip=>LauncherRoot+new V(-1.28,.85,1.14);
-    internal double LensLine=>!Collective&&gun.Id=="aug"?6.35:Sight+2.35;
+    internal bool IntegralScope=>!Collective&&gun.Id=="aug";
+    internal const double IlosAxis=5.27;
+    internal double LensLine=>IntegralScope?6.35:Sight+2.35;
     internal bool Pistol=>gun.Category==1;
     internal bool Blade=>gun.Category==0;
     internal bool Heavy=>gun.Category==5;

@@ -134,7 +134,7 @@ public sealed partial class GameAudio : IDisposable
             int next=0;
             while(!queue.IsCompleted)
             {
-                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;Admit(voices,first,clips,Levels);}
+                if(!SpeechReady()&&voices.Count==0){if(!queue.TryTake(out var first,35))continue;Admit(voices,first,clips,Levels);}
                 var p=ring[next];next=(next+1)%ring.Count;
                 while((Marshal.PtrToStructure<Header>(p).Flags&16)!=0)Thread.Sleep(2);
                 while(queue.TryTake(out var sound))
@@ -142,6 +142,7 @@ public sealed partial class GameAudio : IDisposable
                     Admit(voices,sound,clips,Levels);
                 }
                 RenderBlock(voices,pcm,stereo,Levels);
+                MixSpeech(pcm,stereo,speech,ref spoken,Levels);
                 Marshal.Copy(pcm,0,p+size,length);
                 if(waveOutWrite(h,p,size)!=0)return;
             }

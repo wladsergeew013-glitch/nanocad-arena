@@ -148,7 +148,9 @@ internal sealed partial class GameWindow
         OnMouseUp(new(MouseButtons.Left,1,1,1,0));
         Check(game.Snapshot().Trails.Length>0,"Trace");
         game.HurtPlayer(28,player,player.Eye+new V(42,0,0));Step();Save("damage");
-        Tap(Keys.D4);Step();Check(!game.HasOrb&&game.Pulse.HasValue,"Pulse");
+        Tap(Keys.D4);Step();Check(game.HasOrb&&!game.Pulse.HasValue,"Slot 4 never throws grenades");
+        var carried=game.Weapon.Id;
+        Tap(Keys.G);Step();Check(!game.HasOrb&&game.Pulse.HasValue&&game.Weapon.Id==carried,"G throws grenade and keeps weapon");
         double yaw = player.Yaw;
         TickGame(.025, 15, 3);
         Check(player.Yaw != yaw, "Look");

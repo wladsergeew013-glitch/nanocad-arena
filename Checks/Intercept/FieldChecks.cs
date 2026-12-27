@@ -220,9 +220,9 @@ internal static class FieldChecks
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         far=rival.Home;Keys('8');Park(far,323);
         p.Place(scene,new V(-120,672,64.03),Math.PI/2);
-        Keys('5');Park(far,120);
-        Assert(g.Snapshot().Support.Factory==null&&g.Snapshot().Front.Assembly>.5,"Assembly requires a mechanic on site");
-        Park(far,88);
+        Keys('5');Park(far,202);
+        Assert(g.Snapshot().Support.Factory==null&&g.Snapshot().Front.Assembly is >.5 and <.75,"Assembly requires a mechanic for eight seconds");
+        Park(far,126);
         var plant=g.Snapshot().Support.Factory;
         Assert(plant!=null&&g.Snapshot().Support.Hull>0,"Plant completed");
         p.Place(scene,Strongholds.Approach(true));rival.NextShot=0;

@@ -94,6 +94,45 @@ public sealed partial class Combat
         best.Add(7,MossTarget.Surface,false);best.Add(90,MossTarget.Actor,true);best.Add(21,MossTarget.Surface,false);
         Test(best.Kind==MossTarget.Actor&&best.Guard&&best.Distance==90,"pellet priority");
         Console.WriteLine("PASS 18 hitscan boundaries, six attenuation curves and pellet priority");
+        int rockets=0;
+        foreach(bool east in new[]{false,true})
+        foreach(double dt in new[]{.08,.025,1d/120})
+        foreach(bool zoom in new[]{false,true})
+        foreach(double distance in new[]{30d,328d,1970d})
+        foreach(int suit in new[]{0,1,2})
+        foreach(double offset in new[]{0d,15d,17d})
+        {
+            var g=Range(scene,east,out var p);
+            var bot=new Bot{Id=7,Health=130,Vest=suit==0?0:suit==1?100:160,IsCt=!east,Enemy=true,
+                Rank=suit==0?0:2,Commission=suit==2?Troop.Heavy:Troop.Line,WeaponId="glock"};
+            g.Bots.Add(bot);
+            // Cross the lane at constant speed. For grazing shots keep
+            // lateral offset fixed through the entire frame.
+            V Target(double t)=>origin+new V(distance,offset==0?(t-(distance-13)/1070)*260:offset,16);
+            bot.Eye=Target(0);
+            g.lastEye=origin;g.singleReady=true;
+            if(zoom){g.sightUp=true;g.liftTime=1;}
+            g.ShootTube(origin,axis);
+            string info=$"Icebreaker {distance}/{offset} {dt} CT={east} optic={zoom} suit={suit}";
+            double start=g.Time;
+            for(int i=1;i<500&&g.roundsInFlight.Count!=0;i++)
+            {
+                g.BeginMossFrame();bot.Eye=Target(i*dt);
+                g.Time=start+i*dt;
+                g.TickRounds(p,dt);
+            }
+            var hit=g.rocketHit;
+            Test(hit.Until>g.Time&&g.roundsInFlight.Count==0&&g.Shots==1,info+" / confirmation");
+            if(offset<16)
+            {
+                Test(hit.Kind==MossTarget.Actor&&hit.Target==7&&g.Hits==1&&g.bursts.Count==1,info+" / contact "+hit.Kind);
+                Test(hit.Health==(suit<2?130:94)&&hit.Shield==(suit==0?0:72)&&hit.Destroyed==(suit<2)&&
+                    hit.Splash==0&&hit.Others==0&&bot.Alive==(suit==2),info+" / damage "+hit);
+            }
+            else Test(hit.Kind==MossTarget.Range&&bot.Health==130&&g.Hits==0,info+" / near miss");
+            rockets++;
+        }
+        Console.WriteLine($"PASS {rockets} rocket shots, 3 ranges, 3 suits, crossing, edge, miss, optic, both sides");
         var drill=Range(scene,false,out var pilot);
         Bot Place(int id,V eye,bool ally=false)
         {

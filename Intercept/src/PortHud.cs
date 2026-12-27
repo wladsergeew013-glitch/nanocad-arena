@@ -222,47 +222,16 @@ internal static class PortHud
             Dashboard.Draw(shapes,labels,game,view);
             if(!game.Drive.Active)
             {
-            Rect(-766,-391,304,76,Panel);
-            Rect(-748,-364,10,31,Mint);
-            Rect(-758,-354,30,10,Mint);
-            Text(-706,-362,game.Health.ToString(),32,game.Health<30?Coral:Ink);
-            Text(-609,-359,duel?L("БРОНЯ","ARM"):game.Pilot.Suit switch{
-                2=>L("ТЯЖ.","HVY"),1=>L("СРЕД.","MED"),_=>L("ЛЁГК.","LGT")},16,game.Pilot.Suit==2?Yellow:Muted);
-            Text(-545,-362,game.Armor.ToString(),25);
-            Rect(-750,-381,271,6,Raised);
-            Rect(-750,-381,271*Math.Min(100,game.Health)/100.0,6,game.Health<30?Coral:Mint);
-            if(!duel&&!game.Dead&&game.Rescue is {Restored:>0} link)
+            FieldMeters.Defense(shapes,labels,game);
+            if(!duel&&game.Rescue is {Restored:>0} link)
             {
-                Rect(-766,-434,304,37,Panel);
-                Rect(-766,-434,4,37,Mint);
-                Text(-751,-422,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),16,Ink);
-                Text(-576,-423,"+"+link.Restored+" HP",19,Mint);
+                Rect(-766,-438,304,27,Panel);
+                Rect(-766,-438,4,27,Mint);
+                Text(-751,-433,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),16,Ink);
+                Text(-576,-433,"+"+link.Restored+" HP",17,Mint);
             }
             if(!game.Calls.Seated&&!game.Calls.Single)
-            {
-            bool knife=game.Weapon.Shape=="knife"&&game.Pilot.Suit!=3&&!game.Hidden;
-            if(knife)
-            {
-                Rect(488,-396,278,38,Panel);
-                Rect(488,-396,4,38,game.PlayerTeam==Team.T?Coral:Mint);
-                Text(502,-383,Armory.Machine(game)?L("КЛИНКИ","BLADES"):L("НОЖ","KNIFE"),16,Ink);
-                Text(623,-383,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
-            }
-            else Rect(488,-391,278,76,Panel);
-            if(game.Pilot.Suit==3)
-            {
-                Text(502,-347,Combat.EdgeName(game.EdgeKit,game.Language),18,Mint);
-                Text(502,-374,L("1-3   Сменить модуль","1-3   Change kit"),16,Ink);
-            }
-            else if(!knife)
-            {
-                Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):Armory.Name(game.Weapon,Armory.Machine(game)),17,Muted);
-            Text(502,-374,game.Weapon.Shape=="flare"&&!game.Hidden?L("КОЛЕСО  ±","WHEEL  ±"):game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
-            Text(626,-363,game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
-            Text(695,-359,$"/ {game.Reserve}",16,Muted);
-            }
-            if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
-            }
+                FieldMeters.Supply(shapes,labels,game);
             if(!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
                 double width=Math.Clamp(game.Notice.Length*10+42,176,770);
@@ -275,14 +244,9 @@ internal static class PortHud
         {
         if(game.AtBase&&!game.Network.StartsWith("P2"))
         {
-            Rect(-766,-305,304,56,Panel);Rect(-766,-305,5,56,Yellow);
+            Rect(-766,-298,304,45,Panel);Rect(-766,-298,4,45,Yellow);
             Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
             Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
-        }
-        if(!duel&&game.Weapon.Shape!="knife"&&game.Pilot.Capacity>1&&!game.Dead&&!game.Calls.Seated&&!game.Calls.Single)
-        {
-            Rect(488,-254,278,36,Panel);
-            Text(502,-242,L("1  СМЕНА   /   ","1  SWAP   /   ")+(game.Pilot.Stored.Length+1)+" / "+game.Pilot.Capacity,16,Mint);
         }
         if(!game.Hidden&&!game.Calls.Seated&&!game.Calls.Single&&game.Weapon.Shape=="flare")
         {
@@ -313,8 +277,12 @@ internal static class PortHud
         }
         if(!game.Calls.Seated&&!game.Calls.Single&&!string.IsNullOrEmpty(game.Front.Hint))
         {
-            Rect(-330,-245,660,54,Panel);Text(-307,-224,game.Front.Hint,18,Yellow);
-            Rect(-330,-245,660*game.Front.Hold,5,Mint);
+            if(game.YardNumber>0&&game.YardNumber<=game.Yards.Length)FieldMeters.Yard(shapes,labels,game);
+            else
+            {
+                Rect(-330,-245,660,54,Panel);Text(-307,-224,game.Front.Hint,18,Yellow);
+                Rect(-330,-245,660*game.Front.Hold,5,Mint);
+            }
         }
         if(!duel&&game.Front.Site!=null&&home.East)
         {

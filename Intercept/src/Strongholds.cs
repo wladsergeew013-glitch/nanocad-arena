@@ -61,7 +61,11 @@ public sealed partial class Combat
         // but cannot become a second full shield on each rebuild.
         var absorbed=Math.Min(b.Tower,amount/2);
         b.Tower-=absorbed;
-        if(absorbed>0&&b.Tower==0){b.TowerTier=0;b.Rebuild=Time+16;Cue(Sound.Pulse);}
+        if(absorbed>0&&b.Tower==0)
+        {
+            b.TowerTier=0;b.Rebuild=Time+16;
+            Rubble(Strongholds.Core(east),StructureSite.Key(Purchase.Tower,0,east),Purchase.Tower,east);
+        }
         b.Integrity=Math.Max(0,b.Integrity-(amount-absorbed));
         b.AlertUntil=Time+5;
         if(personal)Confirm(amount,false);

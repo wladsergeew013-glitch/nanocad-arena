@@ -29,7 +29,7 @@ foreach ($row in $items) {
 | Корпус «Призмы» | [Prism.blend](Prism.blend) и [prism.mesh](../assets/prism.mesh) | Сцена Blender и готовая геометрия для двух версий игры |
 | Остальные объекты, техника, эффекты, материалы и интерфейс | [Исходники игры](../src), [общие модули](../../Contour26/src), [отрисовка EXE](../../InterceptDemo) | Геометрия и оформление создаются игровым кодом. Сохраняйте все три каталога вместе. |
 | Значок окна и ярлыка | [Intercept.svg](../../InterceptDemo/Intercept.svg) и [Intercept.ico](../../InterceptDemo/Intercept.ico) | Для преобразования SVG в ICO предусмотрен [icon.cjs](../tools/icon.cjs) с Node.js и sharp. |
-| Радиосообщения EXE | [voices-ru.bin](../assets/voices-ru.bin) | В архиве 72 готовые реплики. Повторный синтез выполняет [render_radio.py](../tools/render_radio.py) с внешними моделями Piper. Ссылки на модели приведены в [THIRD-PARTY.txt](../../THIRD-PARTY.txt). |
+| Радио в трёх сборках | [voices-ru.bin](../assets/voices-ru.bin) | 108 готовых реплик. [Утилита](../tools/render_radio.py) извлекает итоговые WAV и текст ключом `--extract` и собирает архив из такой же папки без этого ключа. |
 | Просмотр записей | [review.html](../assets/review.html) | Шаблон встроен в игру. Каждая партия записывается локально. |
 
 ## Как заново экспортировать модель

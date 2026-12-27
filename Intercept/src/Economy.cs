@@ -52,8 +52,9 @@ public sealed partial class Combat
     {
         public readonly Treasury Funds=new();
         public int Metal=InitialMetal;
+        public int CashRemainder,MetalRemainder;
         public int Lab,Works;
-        public double Built,Duration,DispatchAt;
+        public double Built,Duration,DispatchAt,Touch=-1;
         public int Builder;
         public Purchase? Expansion;
         public bool ReplaceLosses=true;
@@ -262,10 +263,8 @@ public sealed partial class Combat
             JournalEvent("Урон по открытой базе ×"+Strongholds.Pressure(Remaining));
         if(Time>=incomeAt)
         {
-            TeamCredits=Math.Min(5000,TeamCredits+Income(Side));
-            enemyCredits=Math.Min(5000,enemyCredits+Income(-Side));
-            home.HQ.Metal+=MetalIncome(yards,Side);
-            rival.HQ.Metal+=MetalIncome(yards,-Side);
+            TeamCredits=Math.Min(5000,TeamCredits+PayProduction(Side,home.HQ));
+            enemyCredits=Math.Min(5000,enemyCredits+PayProduction(-Side,rival.HQ));
             if(!Dead)Train(Tech.Has(home.Mask,3)?12:8);
             foreach(var bot in Bots)
                 if(bot.Alive||bot.Pilot)PayBot(bot,55+BaseFor(bot.IsCt).Gear*10);

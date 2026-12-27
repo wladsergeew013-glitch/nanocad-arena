@@ -773,6 +773,17 @@ public sealed partial class Scene
                 if(!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
+                if(combat is {Paused:false,Score:false,Menu:<0,Calls.Open:false,Field.Open:false,Transmission:{} note})
+                {
+                    var east=combat.PlayerTeam==Team.CT&&!combat.Bomb.Enabled;
+                    int tint=east?Banner.Machine:Banner.Human;
+                    PortHud.Box(polygons,-755,31,415,96,0x0B1926);
+                    PortHud.Box(polygons,-755,31,4,96,tint);
+                    labels.Add(new(new V(-736,92,90),combat.Language.AdviserName(east)+"   /   "+note.Head,15,tint));
+                    labels.Add(new(new V(-736,53,90),note.Text,20,0xF0F6FF));
+                }
+                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false,RocketHit.Until:>0})
+                    RocketHud.Draw(polygons,labels,combat);
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0))
                     StrikeScreen.Warning(polygons,labels,combat);
             }

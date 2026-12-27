@@ -83,7 +83,7 @@ internal static class BuildPanel
                 double x=Math.Clamp(target.X-48,-730,-121),y=target.Y>145?target.Y-58:target.Y+32;
                 PortHud.Box(shapes,x,y,107,22,Bg);
                 PortHud.Box(shapes,x,y,4,22,color);
-                string text=(job.Worker==0?g.Language.Pick("Вы","You"):"#"+job.Worker)+"  "+(job.Paused?g.Language.Pick("Пауза","Pause"):job.Progress>0?
+                string text=job.Worker<0?g.Language.Pick("Пауза ","Paused ")+job.Progress+"%":(job.Worker==0?g.Language.Pick("Вы","You"):"#"+job.Worker)+"  "+(job.Paused?g.Language.Pick("Пауза","Pause"):job.Progress>0?
                     job.Progress+"%":g.Language.Pick("В пути","En route"));
                 labels.Add(new(new V(x+9,y+6,90),text,14,color));
             }

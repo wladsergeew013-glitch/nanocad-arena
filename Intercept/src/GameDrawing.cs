@@ -57,7 +57,7 @@ public static class GameDrawing
             Optics.Draw(shapes,labels,game);
         if(!game.Dead&&!game.Score&&game.Menu<0&&!game.Drive.Active&&!game.Calls.Open&&!game.Calls.Seated)
         {
-            if(game.ShotMeters>0)
+            if(game.ShotMeters>0&&game.RocketHit.Until==0)
             {
                 var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
                 bool shield=game.GuardHit||game.Contact==MossTarget.Shield;
@@ -68,18 +68,31 @@ public static class GameDrawing
                     MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),
                     MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
                 };
-                int x=game.Scoped&&game.Weapon.Shape!="sniper"?132:36;
+                int x=game.Scoped&&game.Weapon.Shape!="sniper"?218:36;
                 int tint=shield?0x6EDEFF:blocked?0xFFB05D:0x98EAD0;
                 var label=verdict+"   "+value;
                 Rect(x,-74,label.Length*10+21,26,0x0B1926);
                 Rect(x,-74,3,26,tint);
                 Text(x+10,-68,label,15,tint);
             }
-            if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&game.Weapon.Shape!="sniper"&&(game.Modules&Module.Focus)!=0)
+            if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&game.Weapon.Shape!="sniper")
             {
+                bool reflex=(game.Modules&Module.Focus)!=0;
+                bool ilos=!Armory.Machine(game)&&game.Weapon.Id=="aug"&&!reflex;
                 int hot=Armory.Machine(game)?0x72FFF3:0xFF5223;
+                if(ilos)
+                {
+                    for(int s=-1;s<=1;s+=2)
+                    {
+                        Rect(s>0?42:-121,-1,79,2,0x12212B);
+                        Rect(s>0?86:-121,-2,35,4,0x12212B);
+                    }
+                    Rect(-1,-121,2,93,0x12212B);
+                    Rect(-2,-121,4,39,0x12212B);
+                    for(int i=1;i<=3;i++)Rect(-4-2*i,-20*i-5,8+4*i,2,0x12212B);
+                }
                 Rect(-3,-3,6,6,0x141C25);Rect(-2,-2,4,4,hot);Rect(-1,-1,2,2,0xFFF6A7);
-                for(int s=-1;s<=1;s+=2){Rect(14*s-4,-1.5,8,3,0x152B35);Rect(14*s-3,-.74,6,1.48,hot);}
+                if(reflex||ilos)for(int s=-1;s<=1;s+=2){Rect(14*s-4,-1.5,8,3,0x152B35);Rect(14*s-3,-.74,6,1.48,hot);}
             }
         }
         if(!game.Calls.Open&&game.HeatResult is {} heat&&!game.Score&&game.Menu<0&&!game.Dead)
@@ -121,7 +134,7 @@ public static class GameDrawing
         else if(!game.Calls.Open&&game.HitMarker&&!game.Score&&game.Menu<0&&!game.Dead)
         {
             int hit=game.Elimination?0xFF704B:0xFFEFAC;
-            if(game.Menu<0&&!game.Score)Text(26,21,(game.Elimination?Pick("ВЫБЫЛ ","OUT "):"")+game.Dealt,20,hit);
+            if(game.Menu<0&&!game.Score&&game.RocketHit.Until==0)Text(26,21,(game.Elimination?Pick("ВЫБЫЛ ","OUT "):"")+game.Dealt,20,hit);
             Shape(hit,-16,-13,-13,-16,-4,-7,-7,-4);Shape(hit,16,-13,13,-16,4,-7,7,-4);
             Shape(hit,-16,13,-13,16,-4,7,-7,4);Shape(hit,16,13,13,16,4,7,7,4);
         }

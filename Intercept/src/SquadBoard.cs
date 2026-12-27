@@ -56,6 +56,8 @@ internal static class SquadBoard
             {
                 T(x+22,218,L("В строю  ","Active  ")+(team.Foot+team.Pilots),17);
                 T(x+197,218,L("Вне строя  ","Out  ")+(team.Returning+team.Wounded),17,Muted);
+                if(g.OpponentBonus>0)
+                    T(x+380,218,L("Добыча ИИ с точек  +","AI production bonus  +")+g.OpponentBonus+"%",17,Gold);
             }
             R(x,154,width,48,Bar);
             T(x+17,171,L("КТО","ID"),15,Muted);T(x+113,171,L("КЛАСС","CLASS"),15,Muted);

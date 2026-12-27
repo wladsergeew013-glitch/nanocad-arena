@@ -14,6 +14,7 @@ internal sealed partial class GameWindow
             int w=map.Snow?1600:1280;
             using var bitmap=new Bitmap(w,w*9/16);
             using var graphics=Graphics.FromImage(bitmap);
+            canvas.Resize(bitmap.Size);
             var scene=Scene.Load(map);
             var battle=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false));
             battle.AirSupportReview(new Player(scene),report,(name,frame)=>{
@@ -95,7 +96,18 @@ public sealed partial class Combat
         Require(callsOpen&&strike.Slot==5,"area by mouse");
         Select(center);
         Require(strike.Ready&&tickets==earned,"preview does not spend");
-        Picture("area");
+        var sample=Snapshot();
+        var friend=new ActorView(11,center+new V(-191,11,0),Side<0,0,0,false);
+        var foe=friend with{Id=12,Eye=center+new V(12,56,0),IsCt=Side>0};
+        var hidden=foe with{Id=13,Veil=1};
+        var unknown=foe with{Id=14,Eye=new V(30000,30000,0)};
+        Require(StrikeScreen.Plotted(sample,friend)&&StrikeScreen.Plotted(sample,foe)
+            &&!StrikeScreen.Plotted(sample,hidden)&&!StrikeScreen.Plotted(sample,unknown)
+            &&!StrikeScreen.Plotted(sample,foe with{Fall=.1}),"only allies and known live contacts");
+        var preview=scene.Render(Time,RenderCamera(pilot),sample with{Actors=new[]{friend,foe,hidden,unknown}});
+        Require(preview.Labels.Any(t=>t.Text==Language.Pick("Свои","Allies")&&t.Color==Banner.Color(Side<0))
+            &&preview.Labels.Any(t=>t.Text==Language.Pick("Враг","Enemy")&&t.Color==Banner.Color(Side>0)),"consistent strike map sides");
+        if(Language==UiLanguage.Russian)save(tag+"area",preview);
         Key(27);
         Require(!callsOpen&&strike.Slot==0&&attacks.Count==0&&tickets==earned,"escape refunds");
         Key('Q');Key('6');

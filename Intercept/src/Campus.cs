@@ -69,7 +69,7 @@ public sealed partial class Combat
         var price=WorkSpecs.Price(kind,n);
         if(!Pay(team,kind,price.Cash,price.Energy,item:n,automatic:staff))
             return Reject(L("Проверьте ресурсы и резервы","Check resources and reserves"));
-        h.Expansion=kind;h.Built=h.DispatchAt=0;h.Builder=0;
+        h.Expansion=kind;h.Built=h.DispatchAt=0;h.Builder=0;h.Touch=-1;
         h.Duration=(lab?12:16)+4*(n-1);
         DispatchCampus(team);
         if(!staff){string name=WorkSpecs.Title(kind,0,n,Language,false);string note=L("Заказано   ","Ordered   ")+name;Show(note,note);Cue(Sound.Order);}
@@ -80,7 +80,7 @@ public sealed partial class Combat
     private void DispatchCampus(Base team)
     {
         var h=team.HQ;
-        if(h.Expansion is not {} kind||h.Builder!=0||Time<h.DispatchAt)return;
+        if(h.Expansion is not {} kind||h.Builder!=0||Time<h.DispatchAt||Time-h.Touch<.12)return;
         h.DispatchAt=Time+1;
         bool east=h==BaseFor(true).HQ;
         int slot=CampusSlot(east,kind==Purchase.Lab);
@@ -123,6 +123,9 @@ public sealed partial class Combat
     {
         var h=team.HQ;
         if(h.Expansion is not {} kind||h.Builder!=(worker?.Id??0)||worker is {Alive:false})return;
+        h.Touch=worker==null?Time:-1;
+        if(h.Built==0&&dt>0)ClearRuins(CampusSlot(h==BaseFor(true).HQ,kind==Purchase.Lab),default);
+        WorkSound(CampusPad(CampusSlot(h==BaseFor(true).HQ,kind==Purchase.Lab))+SocketHeight,h.Built,h.Built+dt,h.Duration);
         h.Built=Math.Min(h.Duration,h.Built+dt);
         if(h.Built<h.Duration)return;
         bool lab=kind==Purchase.Lab,east=h==BaseFor(true).HQ;
@@ -154,6 +157,7 @@ public sealed partial class Combat
         if(lab)h.Lab=n;else h.Works=n;
         scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).Concat(parts).ToArray();
         shelterMask|=1<<slot;h.Expansion=null;h.Builder=0;
+        StartFacility(slot,pos+SocketHeight,east,kind);
         ObserveBuild(east,kind,slot);
         if(worker!=null)FinishWork(worker,worker.Project!);
         if(Allied(team))

@@ -69,7 +69,7 @@ internal sealed partial class GameWindow
         var a=g with{Time=11,Freeze=0,Notice="",Sectors=flags};
         var b=a with{Time=12,Economy=a.Economy with{Home=a.Economy.Home with{Alert=true}}};
         var ad=new Adviser();
-        Check(ad.Read(g)==null&&ad.Read(a)!=null&&ad.Read(b)==null&&ad.Read(b with{Time=13})?.Priority==4,"Alert priority");
+        Check(ad.Read(g)==null&&ad.Read(a)!=null&&ad.Read(b)==null&&ad.Read(b with{Time=13})==null&&ad.Read(b with{Time=13.35})?.Priority==4,"Alert priority");
         Check(ad.Read(b with{Time=19})==null,"Repeat alert");
         var done=b with{Time=20,Economy=b.Economy with{Home=b.Economy.Home with{Mask=1<<7}}};
         Check(ad.Read(done)?.Key=="tech7","Research call");

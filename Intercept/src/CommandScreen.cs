@@ -317,7 +317,8 @@ internal static partial class CommandScreen
         T(128,band,L("Высадка  ","Deploy  ")+size.Returning,17,soft);
         T(355,band,L("TAB   Состав","TAB   Roster"),17,cold);
         if(!field.Tree&&!field.Direct&&field.Build==0)T(590,band,L("R   Отряд","R   Squad"),17,cold);
-        T(-742,-435,g.Notice,17,gold);
+        string detail=field.Tree?"":OutputHint(g);
+        T(-742,-435,detail.Length>0?detail:g.Notice,17,gold);
         T(483,-435,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
         Header(g,shapes,labels);
         V tip=front.Pointer;

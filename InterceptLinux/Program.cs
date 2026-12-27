@@ -140,7 +140,7 @@ internal sealed class Program : IDisposable
                     return;
                 }
                 if(key==0x75||(!playing&&key is 13 or 27)||
-                    (key==27&&!game.MenuOpen&&!game.InSupport)){Play(!playing);return;}
+                    (key==27&&!game.MenuOpen&&!game.EscapeHandledBySupport)){Play(!playing);return;}
             }
         }
         if(menu!=null)

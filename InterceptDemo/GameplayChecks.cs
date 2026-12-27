@@ -66,9 +66,9 @@ public sealed partial class Combat
         HurtPlayer(10000,body);
         Check(Dead&&run==0&&tickets==0&&drops.Count>count&&!Owns("aug"),"Lost kit on death");
         ReturnPlayer(body,new V(824,405,64.03),false);
-        Check(Owns("galil")&&!Owns("aug"),"New basic kit");
+        Check(Owns("aug")&&Weapon.Id=="aug","Reissue selected rifle on redeployment");
         ChangeTeam(Team.CT,body);count=drops.Count;
         HurtPlayer(10000,body);
-        Check(Dead&&drops.Count==count&&Owns("galil"),"Machine keeps equipment");
+        Check(Dead&&drops.Count==count&&Owns("aug"),"Machine keeps equipment");
     }
 }

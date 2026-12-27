@@ -175,7 +175,7 @@ public sealed partial class Combat
                 level=b.Project?.Level??1,
                 x=Q(JobTarget(b.Project?.Kind??Purchase.Transit,b.Project?.Slot??0,b.IsCt).X),
                 y=Q(JobTarget(b.Project?.Kind??Purchase.Transit,b.Project?.Slot??0,b.IsCt).Y),
-                progress=b.Id==builder?Q(building*20):WorkProgress(b,true)}).ToArray(),
+                progress=b.Id==builder?Q(100*building/PlantSeconds):WorkProgress(b,true)}).ToArray(),
             tasks=Bots.Where(b=>b.Tasks.Count>0&&!b.Enemy).Select(b=>new{i=b.Id,
                 route=b.Tasks.Select(t=>new[]{Q(t.Point.X),Q(t.Point.Y),t.Hold?1:0}).ToArray()}).ToArray(),
             units=new[]{Unit(BaseFor(false),Side>0,Driving),Unit(BaseFor(true),Side<0,Driving)},
