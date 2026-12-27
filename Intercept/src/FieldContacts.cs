@@ -4,10 +4,13 @@ public sealed partial class Combat
 {
     // One world query for travelling drops and the visible edge of a stream.
     // Fraction=1 is clear. Vehicles are interpolated only for swept queries.
-    private readonly record struct SolidContact(double Fraction,MossTarget Kind,int Id,Base? Vehicle);
+    private readonly record struct SolidContact(double Fraction,MossTarget Kind,int Id,Base? Vehicle)
+    {
+        public V Normal {get;init;}=default;
+    }
     private SolidContact FirstSolid(V a,V b,int side,double u=1,double v=1)
     {
-        double first=scene.Trace(a,b);
+        double first=scene.Trace(a,b,out var normal);
         var kind=MossTarget.Surface;
         int id=-1;
         Base? vehicle=null;
@@ -15,7 +18,7 @@ public sealed partial class Combat
         bool Select(double f,MossTarget what,int index=-1,bool tie=false)
         {
             if(f>=1||f<0||f>first||(!tie&&f==first))return false;
-            first=f;kind=what;id=index;return true;
+            first=f;kind=what;id=index;vehicle=null;return true;
         }
         if(!Demolition)
         {
@@ -52,7 +55,7 @@ public sealed partial class Combat
                 Select(station.Intersect(a,b),MossTarget.Station,j);
             }
         }
-        return new(first,kind,id,vehicle);
+        return new(first,kind,id,vehicle){Normal=normal};
     }
     private int CoveringStation(int driver,V origin)
     {

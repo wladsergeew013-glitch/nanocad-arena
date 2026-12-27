@@ -91,7 +91,16 @@ public sealed partial class GameAudio : IDisposable
 #endif
     private readonly System.Collections.Concurrent.BlockingCollection<Voice> queue=new(64);
     private Thread? worker;
-    public void Play(Sound sound)=>Enqueue(new(sound));
+    private int delivery;
+    // Small shot-to-shot changes are local to playback. Do not advance combat
+    // RNG or repitch looped emitters, which have their own speed and lifetime.
+    internal static Voice TriggerVoice(Sound sound,int serial)
+    {
+        if(sound is not (>=Sound.Lark and <=Sound.Comet or >=Sound.Flux and <=Sound.Nova))return new(sound);
+        int n=(serial*53+(int)sound*23)&127;
+        return new(sound,.962f+.00054f*((n*37)&127),Speed:.969f+n*.00049f);
+    }
+    public void Play(Sound sound)=>Enqueue(TriggerVoice(sound,System.Threading.Interlocked.Increment(ref delivery)));
     internal void Enqueue(Voice sound)
     {
         EnsureWorker();

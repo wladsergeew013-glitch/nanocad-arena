@@ -129,6 +129,30 @@ public sealed partial class GameAudio
                     if(p.Mode==Tone.Flux)v+=.73*power*a*Math.Sin(phase*.24)+.36*(mid+tone)*arc;
                     if(p.Mode==Tone.Crack)v+=(crack*.68+Math.Sin(phase*1.25)*.37)*arc+.35*body*b;
                     if(p.Mode==Tone.Beam)v+=.21*Math.Sin(phase*1.069)*a+Math.Sin(phase*.731)*.25*arc;
+                if(kind==Sound.Glint)
+                {
+                    // A very narrow, bright discharge with a short glass tail.
+                    v=v*.34+(.52*crack+.34*Math.Sin(t*18200)+.27*Math.Sin(t*22743))*Pulse(t,37)
+                        +.46*Math.Sin(t*11233+1.3*Math.Sin(t*945))*Pulse(t-.024,15);
+                }
+                else if(kind==Sound.Zenith)
+                {
+                    // The slow bank discharges once and rings in the bass.
+                    v=v*.3+(.74*thud+body*.3)*Pulse(t,9)
+                        +.67*Math.Sin(t*333+18*(1-Math.Exp(-44*t)))*Pulse(t,6)
+                        +.21*Math.Sin(t*2473+2.6*Math.Sin(t*521))*Pulse(t-.045,8);
+                }
+                else if(kind==Sound.Pulsar)
+                {
+                    // Three brief pulses. These are one shot and one voice.
+                    v*=.26;
+                    for(int j=0;j<3;j++)
+                    {
+                        double at=t-j*.079;
+                        if(at>=0)v+=(.62*Math.Sin(at*(6100+1370*j)+16*(1-Math.Exp(-140*at)))+.39*body+.32*thud)
+                            *Pulse(at,47-j*6)*(1-j*.12);
+                    }
+                }
                     break;
                 case Tone.Swipe:
                     double pass=Math.Pow(Math.Sin(Math.PI*u),1.52);

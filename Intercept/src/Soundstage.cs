@@ -9,7 +9,7 @@ public sealed partial class Combat
     private void ResetSoundstage()
     {
         Array.Clear(heardUntil,0,heardUntil.Length);
-        nearMissAt=shieldSoundAt=ambienceAt=motorAt=0;
+        impactAt=nearMissAt=shieldSoundAt=ambienceAt=motorAt=0;
         Array.Clear(engines,0,engines.Length);
     }
     private void WorldSound(Sound kind,V point,bool blast=false,float power=1,V? listener=null,double? facing=null,int emitter=0)

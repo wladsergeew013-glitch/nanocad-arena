@@ -84,10 +84,8 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
     };
     internal static bool Visible(WeaponSpec gun,double age)=>age>=0&&age<Math.Min(.068,gun.Interval*.64);
 
-    internal static double Retained(WeaponSpec gun,double distance)
-    {
-        // Same curve for the player, network partner and soldiers.
-        (double near,double far,double minimum)=gun.Shape switch
+    // The shop and the simulation use the same curve.
+    internal static (double near,double far,double minimum) Decay(WeaponSpec gun)=>gun.Shape switch
         {
             "smg" when gun.Id=="ump45"=>(430,1420,.56),
             "smg"=>(340,1270,.42),
@@ -95,6 +93,9 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
             "pistol" when gun.Id!="deagle"=>(595,1320,.65),
             _=>(0,1,1)
         };
+    internal static double Retained(WeaponSpec gun,double distance)
+    {
+        var (near,far,minimum)=Decay(gun);
         return 1-(1-minimum)*Math.Clamp((distance-near)/(far-near),0,1);
     }
 }

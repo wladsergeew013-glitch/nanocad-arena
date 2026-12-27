@@ -102,14 +102,14 @@ internal sealed partial class WeaponMesh
         Tube(25.46,39,1.21,Alloy);
         Tube(27.1,31.76,1.64,Iron);
         Muzzle(37.37,41.12,1.38,true);
-        Strut(P(14.03,1.18),P(16.01,4.31),X,1.64,1.13,c);
-        Strut(P(24.82,1.42),P(21.63,4.46),X,1.54,1.31,c);
-        Tube(12.77,25.46,1.41,Seal,z:5.27);
-        Tube(12.86,16.3,1.71,Alloy,z:5.27);
-        Tube(12.7,12.88,1.37,Black,z:5.27,level:1);
-        Tube(12.58,12.74,.91,0x236586,z:5.27,level:1);
-        Tube(12.55,12.57,.35,Lamp,z:5.53,x:-.24,level:2);
-        Tube(22.6,25.55,1.79,c,z:5.27);
+        Strut(P(14.03,1.18),P(16.01,4.31),X,1.64,1.13,c,mount:Stock.FactorySight);
+        Strut(P(24.82,1.42),P(21.63,4.46),X,1.54,1.31,c,mount:Stock.FactorySight);
+        Tube(12.77,25.46,1.41,Seal,z:5.27,mount:Stock.FactorySight);
+        Tube(12.86,16.3,1.71,Alloy,z:5.27,mount:Stock.FactorySight);
+        Tube(12.7,12.88,1.37,Black,z:5.27,level:1,mount:Stock.FactorySight);
+        Tube(12.58,12.74,.91,0x236586,z:5.27,level:1,mount:Stock.FactorySight);
+        Tube(12.55,12.57,.35,Lamp,z:5.53,x:-.24,level:2,mount:Stock.FactorySight);
+        Tube(22.6,25.55,1.79,c,z:5.27,mount:Stock.FactorySight);
         Catch(19.33,1.45,-1,2.32);
     }
     private void Kite()

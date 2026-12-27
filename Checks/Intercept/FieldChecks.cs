@@ -234,9 +234,11 @@ internal static class FieldChecks
         rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;far=rival.Home;Park(far,330);
         Keys('B','4','4');
         Assert(g.Weapon.Id=="aug"&&g.Installed==0,"Stock rifle without modules");
-        Keys('B','E','X','B','X');Park(far,25);
+        Keys('B','E','X','B','X');
+        Assert(!g.Snapshot().ArcMode,"X outside shop no longer activates the launcher");
+        g.Advance(p,new GameInput{Middle=true},.025);Park(far,25);
         Assert(g.Snapshot().ArcMode&&g.Fire(p.Camera)&&g.Pulse!=null&&g.HasOrb,$"Independent launcher {g.Snapshot().ArcMode}/{g.Installed} {g.Weapon.Id} {g.Snapshot().Notice} {g.Menu}");
-        Keys('X');Park(far,24);
+        g.Advance(p,new GameInput{Middle=true},.025);Park(far,24);
         Assert(!g.Snapshot().ArcMode&&g.Fire(p.Camera)&&g.Ammo==29,"Back to standard mode");
         Keys('7');g.HurtPlayer(55,p);Keys('5');Keys('E');
         Assert(g.Health==100&&g.Snapshot().Front.Crates.Single().Uses==3,"Medkit");

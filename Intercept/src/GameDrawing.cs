@@ -53,50 +53,34 @@ public static class GameDrawing
             ViewModels.Draw(shapes,game);
             Refraction.Hand(shapes,start,game);
         }
+        if(game.Scoped&&!game.Dead&&!game.Calls.Single&&game.Weapon.Shape=="sniper")
+            Optics.Draw(shapes,labels,game);
         if(!game.Dead&&!game.Score&&game.Menu<0&&!game.Drive.Active&&!game.Calls.Open&&!game.Calls.Seated)
         {
             if(game.ShotMeters>0)
             {
                 var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
-                var label=game.OutOfReach?Pick("ПРЕДЕЛ  ","LIMIT  ")+value:value;
-                Rect(26,-60,label.Length*11+19,26,0x0B1926);
-                Text(35,-54,label,16,game.OutOfReach?0xFFB05D:0xA9CBDB);
+                bool shield=game.GuardHit||game.Contact==MossTarget.Shield;
+                bool blocked=game.Contact is MossTarget.Surface or MossTarget.Ally or MossTarget.Range;
+                string verdict=shield?Pick("ЩИТ","SHIELD"):game.Contact switch
+                {
+                    MossTarget.Range=>Pick("ПРЕДЕЛ","LIMIT"),MossTarget.Surface=>Pick("ПРЕГРАДА","COVER"),
+                    MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),
+                    MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
+                };
+                int x=game.Scoped&&game.Weapon.Shape!="sniper"?132:36;
+                int tint=shield?0x6EDEFF:blocked?0xFFB05D:0x98EAD0;
+                var label=verdict+"   "+value;
+                Rect(x,-74,label.Length*10+21,26,0x0B1926);
+                Rect(x,-74,3,26,tint);
+                Text(x+10,-68,label,15,tint);
             }
             if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&game.Weapon.Shape!="sniper"&&(game.Modules&Module.Focus)!=0)
             {
-                Rect(-5,-1,10,2,0xE64217);Rect(-1,-5,2,10,0xE64217);Rect(-2,-2,4,4,0xFFDA77);
+                int hot=Armory.Machine(game)?0x72FFF3:0xFF5223;
+                Rect(-3,-3,6,6,0x141C25);Rect(-2,-2,4,4,hot);Rect(-1,-1,2,2,0xFFF6A7);
+                for(int s=-1;s<=1;s+=2){Rect(14*s-4,-1.5,8,3,0x152B35);Rect(14*s-3,-.74,6,1.48,hot);}
             }
-        }
-        if(game.Scoped&&!game.Dead&&!game.Calls.Single&&game.Weapon.Shape=="sniper")
-        {
-            // Opaque outside a circular optic; native white CAD reticle inside.
-            double radius=game.Weapon.Id=="scout"?341:game.Weapon.Id=="orion"?324:310;
-            var rim=new V[48];
-            for(int i=0;i<rim.Length;i++)
-            {
-                double a=i*Math.PI/24,b=(i+1)*Math.PI/24;
-                V Inner(double v)=>new(Math.Cos(v)*radius,Math.Sin(v)*radius,0);
-                V Outer(double v){double c=Math.Cos(v),s=Math.Sin(v),r=Math.Min(800/Math.Max(.00001,Math.Abs(c)),450/Math.Max(.00001,Math.Abs(s)));return new(c*r,s*r,0);}
-                shapes.Add(new(new[]{Inner(a),Outer(a),Outer(b),Inner(b)},DraftGeometry.Black));
-                rim[i]=Inner(a) with{Z=85};
-            }
-            strokes.Add(new(rim,true,ink,18));
-            Line(-radius,0,-6,0);Line(6,0,radius,0);Line(0,-radius,0,-6);Line(0,6,0,radius);
-            if(game.Weapon.Id=="orion")
-            {
-                for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2)
-                {
-                    Rect(s*92-2,t*67,4,30*t,0x75F4EA);
-                    Rect(s*92,t*97,-28*s,4,0x75F4EA);
-                }
-            }
-            else if(game.Weapon.Id=="awp")
-            {
-                Rect(-310,-3,175,6,paper);Rect(135,-3,175,6,paper);Rect(-3,-310,6,175,paper);
-                for(int k=1;k<=4;k++)Rect(-k*9,-45*k,18*k,2,0xFFAF52);
-            }
-            Rect(-2,-2,4,4,0xFF6037);
-            foreach(int x in new[]{-120,-60,60,120}){Line(x,-5,x,5);Line(-5,x,5,x);}
         }
         if(!game.Calls.Open&&game.HeatResult is {} heat&&!game.Score&&game.Menu<0&&!game.Dead)
         {

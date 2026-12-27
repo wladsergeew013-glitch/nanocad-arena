@@ -257,8 +257,9 @@ internal static class PortHud
             }
             if(!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
-                Rect(-385,-381,770,44,Panel);
-                Text(-365,-367,game.Notice,17);
+                double width=Math.Clamp(game.Notice.Length*10+42,176,770);
+                Rect(-width*.5,-391,width,39,Panel);
+                Text(-width*.5+16,-378,game.Notice,17);
             }
             }
         }
@@ -294,8 +295,13 @@ internal static class PortHud
         }
         else if(!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
         {
-            Rect(488,-305,278,41,game.ArcMode?Mint:Panel);
-            Text(502,-291,game.ArcMode?L("СКМ  ГРАНАТОМЁТ","MMB  LAUNCHER")+(game.ArcWait>0?$"  {game.ArcWait:0.0}":""):L("СКМ   ПОДСТВОЛЬНИК","MMB   LAUNCHER"),17,game.ArcMode?Panel:Mint);
+            bool active=game.ArcMode;
+            Rect(488,-309,278,active?61:41,Panel);
+            Rect(488,-309,4,active?61:41,active?Yellow:Mint);
+            Text(503,active?-273:-294,active?L("СКМ  ГРАНАТОМЁТ","MMB  LAUNCHER"):L("СКМ   ПОДСТВОЛЬНИК","MMB   LAUNCHER"),16,active?Yellow:Mint);
+            if(active)Text(503,-296,game.ArcWait>0?L("ЗАРЯДКА   ","CYCLING   ")+game.ArcWait.ToString("0.0")+L(" с"," s"):
+                 L("ГОТОВ   /   20 м","READY   /   20 m"),15,game.ArcWait>0?Muted:Mint);
+            Rect(494,-309,272*(1-game.ArcWait/Combat.ArcDelay),3,game.ArcWait>0?Yellow:Mint);
         }
         if(!game.Calls.Seated&&!game.Calls.Single&&!string.IsNullOrEmpty(game.Front.Hint))
         {

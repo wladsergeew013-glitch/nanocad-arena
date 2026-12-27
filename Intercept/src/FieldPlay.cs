@@ -4,7 +4,7 @@ namespace CadDustLab;
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
     Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
-    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin, HelpPing, HelpReply, HelpCare, Panel, Locked, Salvo, Triad, AirAlert, Flyby, Passing }
+    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin, HelpPing, HelpReply, HelpCare, Panel, Locked, Salvo, Triad, AirAlert, Flyby, Passing, Chips, Kinetic, Ground, Ready, Chamber, FluxReady, Breech, Seal, Lob, IonLob, Snap, PulseHit, AcidHit }
 public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service, Bullet }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
@@ -19,7 +19,13 @@ public readonly record struct Trail(V Start,V End,double Time,int Color)
     public double Duration=>Life>0?Life:Kind==TrailKind.Service?.34:Kind==TrailKind.Laser?.18:Size>4?.285:Size>1?.19:.145;
 }
 public readonly record struct Dispatch(double Time,int Source,int Victim,bool SourceEast,string Item);
-public readonly record struct Orb(V Position,double Age,bool Burst);
+public readonly record struct Orb(V Position,double Age,bool Burst)
+{
+    public V Tail {get;init;}=default;
+    public V Axis {get;init;}=default;
+    public bool Launched {get;init;}=false;
+    public bool Ionic {get;init;}=false;
+}
 public sealed partial record CombatSnapshot
 {
     public string Network {get;init;}="";
@@ -65,9 +71,9 @@ public sealed partial class Combat
     private void ChangeMode()
     {
         if((Installed&Module.Arc)==0){Show("Модуль Дуга   B / E / X","Arc module   B / E / X");return;}
-        if(WeaponHidden||Time-shiftStart<.5)return;
+        if(WeaponHidden||Time-shiftStart<.5||reloadEnds>Time)return;
         arcMode=!arcMode;Scoped=false;shiftStart=Time;nextShot=Math.Max(nextShot,Time+.5);
-        Cue(Sound.Shift);
+        Cue(Sound.Snap);
         Show(arcMode?"ДУГА   /   ГРАНАТОМЁТ":"Основной режим",arcMode?"ARC   /   LAUNCHER":"Primary fire");
     }
     public bool Sprinting {get;private set;}
@@ -76,7 +82,7 @@ public sealed partial class Combat
     internal void EnableSound(bool on)=>SoundOn=on;
     public bool HasOrb {get;private set;}=true;
     public Orb? Pulse {get;private set;}
-    public bool CanAim=>Weapon.Shape!="knife";
+    public bool CanAim=>Weapon.Shape!="knife"&&!arcMode;
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
     public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1)*(Progression?Tech.ReloadScale(home.Mask):1);
     public event Action<Sound>? Played;
@@ -210,60 +216,5 @@ public sealed partial class Combat
         if(!CanFight||!HasOrb||Dead||MenuOpen||Pulse.HasValue)return;
         HasOrb=false;Scoped=false;
         Launch(player.Camera,false);
-    }
-    private void Launch(CameraPose c,bool arc)
-    {
-        orbAt=Time;
-        orbOrigin=c.Eye-new V(0,0,9);
-        var aim=new V(Math.Sin(c.Yaw)*Math.Cos(c.Pitch),Math.Cos(c.Yaw)*Math.Cos(c.Pitch),Math.Sin(c.Pitch));
-        orbEnd=orbOrigin+aim*(arc?720:420)-new V(0,0,23);
-        Pulse=new(orbOrigin,0,false);Cue(arc?Sound.Arc:Sound.Throw);
-    }
-    private void UpdateOrb()
-    {
-        if(Pulse is not {} orb)return;
-        double age=Time-orbAt;
-        if(orb.Burst){Pulse=age>.46?null:orb with {Age=age};return;}
-        double u=Math.Min(1,age/.72);
-        var target=orbOrigin+(orbEnd-orbOrigin)*u+new V(0,0,248*u*(1-u));
-        double t=FireTrace(orb.Position,target);
-        if(t>=.999 && u<1){Pulse=new(target,age,false);return;}
-        var p=orb.Position+(target-orb.Position)*Math.Max(0,t-.05);
-        Pulse=new(p,0,true);orbAt=Time;ShellBurst(p,Side);
-        if(!Demolition)
-            foreach(var s in sectors)
-                if(s.Hull>0&&s.Owner!=Side&&(s.Center-p).Length<155&&FireTrace(p,s.Center)>.999)BreakTower(s.Id,240);
-        if(!Demolition&&Side<0)
-            for(int j=0;j<posts.Count;j++)
-                if(posts[j].Hull>0&&(posts[j].Position-p).Length<155&&FireTrace(p,posts[j].Position)>.999)HitPost(j,200);
-        if(!Demolition&&shelterMask!=0)
-        {
-            int visited=0;
-            foreach(var wall in scene.Shelters)
-            {
-                if((visited&(1<<wall.Slot))!=0||!Sector.IsGrid(wall.Slot)&&wall.Side==Side)continue;
-                var center=(wall.Low+wall.High)*.5;
-                if((p-center).Length>155||FireTrace(p,center)+.001<wall.Fraction(p,center,out _))continue;
-                visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250);
-            }
-        }
-        for(int j=0;j<postsInPlay.Count;j++)
-        {
-            var post=postsInPlay[j];
-            if(post.East!=(Side>0)||post.Driver>=0)continue;
-            if((post.Eye-p).Length<155&&FireTrace(p,post.Eye)>.999)HitStation(j,150,true);
-        }
-        var baseCenter=Strongholds.Beacon(Side>0);
-        if(!Demolition&&(baseCenter-p).Length<175&&FireTrace(p,baseCenter)>.999)StrikeBase(Side>0,370,true);
-        if(!Demolition&&Side>0&&factory is {} plant&&(plant-p).Length<165&&FireTrace(p,plant)>.999)HitFactory(175);
-        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&(UnitCenter(v)-p).Length<155&&FireTrace(p,UnitCenter(v),target:v)>.999)HitUnit(v,140,true);
-        foreach(var b in Bots)
-        {
-            if(!b.Alive||!b.Enemy)continue;
-            var center=b.Eye-new V(0,0,24);
-            double distance=(p-center).Length;
-            if(distance<155 && FireTrace(p,center)>.999)
-                Damage(b,120-distance*.64,true,center,item:"PULSE",source:p,impact:DamageType.Siege);
-        }
     }
 }

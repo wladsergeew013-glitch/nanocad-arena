@@ -12,6 +12,8 @@ public sealed partial record CombatSnapshot
 {
     public double ShotMeters {get;init;}
     public bool OutOfReach {get;init;}
+    public MossTarget Contact {get;init;}
+    public bool GuardHit {get;init;}
     public MissileView[] Flights {get;init;}=Array.Empty<MissileView>();
     public BlastView[] Bursts {get;init;}=Array.Empty<BlastView>();
 }
@@ -41,12 +43,14 @@ public sealed partial class Combat
     }
     private int flightSerial;
     private double distanceUntil,shotDistance;
-    private bool fellShort;
-    private void RangeReport(double length,bool missed)
+    private MossTarget contact;
+    private bool guardHit;
+    private void RangeReport(double length,MossTarget kind,bool shield=false,bool acid=false)
     {
-        shotDistance=length/36;
-        fellShort=missed;
-        distanceUntil=Time+.66;
+        shotDistance=Math.Max(.01,length/36);
+        contact=kind;guardHit=shield;
+        distanceUntil=Time+.81;
+        ContactSound(kind,shield,length,acid);
     }
     private readonly List<RoundFlight> roundsInFlight=new();
     private readonly List<BlastView> bursts=new();
@@ -117,19 +121,19 @@ public sealed partial class Combat
                     }
                 }
                 V b=a+r.Axis*(step*r.Speed);
-                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v);
+                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.Model.Range-1e-7);
                 if(r.Owner!=null&&r.Rocket&&r.Travel>=65)
                     PassingRocket(a,a+(b-a)*hit.Fraction,HearingEye,HearingYaw);
                 if(hit.Fraction<1)
                 {
-                    r.Center=a+(b-a)*hit.Fraction;
+                    r.Center=a+(b-a)*hit.Fraction;r.Travel+=step*r.Speed*hit.Fraction;
                     Detonate(r,hit,player,t+step*hit.Fraction);
                     done=true;break;
                 }
                 r.Travel+=step*r.Speed;r.Center=b;t+=step;
                 if(r.Travel>=r.Model.Range-1e-7)
                 {
-                    if(r.Owner==null)RangeReport(r.Travel,true);
+                    if(r.Owner==null)RangeReport(r.Travel,MossTarget.Range);
                     AddImpact(new(r.Center,Time,false){Spark=true});
                     done=true;break;
                 }
@@ -148,7 +152,7 @@ public sealed partial class Combat
         if(bursts.Count>=32)bursts.RemoveAt(0);
         // Keep the explosion on the exposed side of the impact plane.
         var p=r.Center-r.Axis*.9;
-        if(r.Owner==null)RangeReport((r.Center-r.Origin).Length,false);
+        if(r.Owner==null)RangeReport(r.Travel,hit.Kind,hit.Kind==MossTarget.Actor&&hit.Victim is {Vest:>0});
         bursts.Add(new(r.Id,p,at,r.Side,r.Rocket));
         WorldSound(r.Rocket?Sound.Detonate:Sound.Pulse,p,true);
         bool personal=r.Owner==null;

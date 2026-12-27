@@ -275,6 +275,15 @@ internal static partial class WorldArt
             V shoulder=chest+ax*s*(marine?12:machine?11:9.2);
             V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
             V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(s<0&&!plan.Pistol?51+plan.Rest.Z-bob:48-bob);
+            if(s<0&&(actor.Attachments&Module.Arc)!=0)
+            {
+                double u=actor.HandTransfer;
+                u=u*u*(3-2*u);
+                double hold=actor.Launcher?u:1-u;
+                var at=plan.LauncherGrip;
+                var under=mount+f*(at.Y-2.6)+r*(at.X-.64)+Z*(at.Z-1.83);
+                wrist+=(under-wrist)*hold-r*(5*hold*(1-hold));
+            }
             if(s<0&&(plan.Pistol||plan.Blade))
             {
                 wrist=plan.Blade?foot+f*20-r*6+Z*(49-bob):foot+f*10-r*8+Z*(35-bob);
@@ -1105,16 +1114,9 @@ internal static partial class WorldArt
                 foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods))yield return p;
             }
         }
-        if(g.Pulse is {} orb)
-        {
-            var p=orb.Position;double radius=orb.Burst?7+orb.Age*310:5;
-            for(int i=0;i<14;i++)
-            {
-                V Ray(int k)=>right*Math.Cos(k*Math.PI/7)+up*Math.Sin(k*Math.PI/7);
-                double inner=orb.Burst?radius*.88:0;
-                yield return new(new[]{p+Ray(i)*radius,p+Ray(i+1)*radius,p+Ray(i+1)*inner,p+Ray(i)*inner},
-                    i%2==0?0x72FFE8:0xFFE599,FaceId:-5014);
-            }
-        }
+        // A grenade's detonation is already in Bursts; never put the old
+        // flat HUD ring on top of the volumetric flash.
+        if(g.Pulse is {Burst:false} orb)
+            foreach(var part in OrbArt(orb,eye,right,up))yield return part;
     }
 }

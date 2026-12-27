@@ -5,7 +5,7 @@ namespace CadDustLab;
 public static partial class ViewModels
 {
     private sealed record Model(ScreenPolygon[] Panels,V Tip);
-    private readonly record struct Pose(string Id,int Paint,bool Machine,bool Ads,Module AddOns,bool Launcher,WeaponMotion Motion,int Lift=0);
+    private readonly record struct Pose(string Id,int Paint,bool Machine,bool Ads,Module AddOns,bool Launcher,WeaponMotion Motion,int Lift=0,int Grip=0);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Pose,Model> Models=new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<Pose> Order=new();
 
@@ -13,7 +13,7 @@ public static partial class ViewModels
     {
         if(Models.TryGetValue(pose,out var cached))return cached;
         var panels=WorldArt.FirstPerson(WeaponMesh.Resolve(pose.Id),pose.Paint,pose.Machine,pose.Ads,pose.AddOns,
-            pose.Launcher,pose.Motion,out var tip,pose.Lift);
+            pose.Launcher,pose.Motion,out var tip,pose.Lift,pose.Grip);
         var fresh=new Model(panels,tip);
         if(Models.TryAdd(pose,fresh))
         {
@@ -24,9 +24,12 @@ public static partial class ViewModels
     }
     private static Model Select(CombatSnapshot g)
     {
+        double u=Math.Clamp(g.Shift,0,1);
+        u=u*u*(3-2*u);
+        int grip=(g.Modules&Module.Arc)==0?0:(int)Math.Round((g.ArcMode?u:1-u)*16);
         return Render(new(g.Weapon.Id,Math.Clamp(g.Front.Paint,0,3),!g.Bomb.Enabled&&g.PlayerTeam==Team.CT,g.Scoped,
             g.Modules&(Module.Arc|Module.Focus),g.ArcMode,WeaponMotion.At(g.Weapon,g.Time,g.Recoil),
-            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0));
+            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip));
     }
     public static void WarmUp()
     {
@@ -59,7 +62,7 @@ public static partial class ViewModels
         if(game.Pilot.Suit==3||game.Weapon.Id=="knife"&&Armory.Machine(game)){WorldArt.EdgeView(shapes,game);return;}
         var model=Select(game);
         var pose=Position(game);
-        double shift=game.Shift is >0 and <1?Math.Sin(game.Shift*Math.PI):0;
+        double shift=(game.Modules&Module.Arc)!=0&&game.Shift is >0 and <1?Math.Sin(game.Shift*Math.PI):0;
         var tip=pose.Move(model.Tip);
         if(game.Weapon.Shape!="knife")Flare(shapes,game,tip);
         if(shift==0&&pose.Static)
@@ -70,8 +73,8 @@ public static partial class ViewModels
         for(int index=0;index<model.Panels.Length;index++)
         {
             var panel=model.Panels[index];
-            // The fitted launcher stays attached while the whole weapon dips.
-            V offset=new V(-18*shift,-46*shift,0);
+            // A small dip follows the offhand shifting between the two grips.
+            V offset=new V(-8*shift,-13*shift,0);
             var points=new V[panel.Points.Length];
             for(int i=0;i<points.Length;i++)points[i]=pose.Move(panel.Points[i])+offset;
             AddPanel(shapes,panel with{Points=points});

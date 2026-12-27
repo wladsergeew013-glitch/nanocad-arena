@@ -43,6 +43,7 @@ internal static partial class WorldArt
         foreach(ref readonly var p in plan.Parts.AsSpan())
         {
             if(p.Detail>lod)break;
+            if(p.Stock==Stock.FactorySight&&(attachments&Module.Focus)!=0)continue;
             if(p.Stock==(arm?Stock.Shoulder:Stock.Link))continue;
             var a=At(motion.Apply(p.A,p.Motion));var b=At(motion.Apply(p.B,p.Motion));
             var x=Axis(p.Across);
@@ -53,28 +54,64 @@ internal static partial class WorldArt
         if(plan.Blade)return;
         if((attachments&Module.Focus)!=0)
         {
-            V window=origin+along*(plan.Pistol?15.6:18)+up*(plan.Sight+1.4);
-            var low=window-up*1.35;
-            mesh.Part(low-up*.92,low,right,1.96,1.37,WeaponMesh.Seal);
+            // The lens axis is shared with the ADS camera. The open centre
+            // remains transparent in the CAD renderer as well as on desktop.
+            V window=origin+along*(plan.Pistol?15.6:18)+up*plan.LensLine;
+            int enamel=plan.Collective?0x50F4EC:0xFF8A41;
+            V low=window-up*2.15;
+            // A clamped bridge replaces a factory tube. Tall receivers need
+            // a riser down to the actual rail, including on short carbines.
+            mesh.Bevel(low-along*2.26-up*.64,low+along*4.08-up*.64,right,1.74,.34,WeaponMesh.Iron);
+            for(int i=0;i<2;i++)
+            {
+                V lug=low+along*(i==0?-1.28:3.18);
+                mesh.Part(lug-up*.53,lug-up*2.44,right,1.39,.83,WeaponMesh.Seal);
+            }
+            mesh.Bevel(low-along*1.65,low+along*2.54,right,2.77,.57,WeaponMesh.Seal);
+            mesh.Part(low-along*1.76,low-along*1.65,right,1.58,.22,WeaponMesh.Iron);
             for(int s=-1;s<=1;s+=2)
             {
-                V edge=window+right*(1.68*s);
-                mesh.Part(edge-up*1.6,edge+up*1.42,right,.37,.79,WeaponMesh.Alloy);
-                if(lod>0)mesh.Part(edge-up*.32,edge+up*.22,right,.24,.71,WeaponMesh.Lamp);
+                V column=window+right*(2.33*s);
+                V toe=column-up*1.92;
+                mesh.Part(toe,column+up*1.44,right,.36,.91,WeaponMesh.Iron);
+                V crown=window+right*(1.46*s)+up*2.14;
+                mesh.Part(column+up*1.25,crown,along,.91,.36,WeaponMesh.Iron);
+                if(lod==0)continue;
+                V rail=column+right*(.28*s);
+                mesh.Part(rail-up*1.61,rail+up*.84,right,.16,1.02,WeaponMesh.Alloy);
+                mesh.Part(column-along*.93-up*1.44,column-along*.93+up*1.22,right,.27,.11,WeaponMesh.Seal);
+                mesh.Part(crown-along*.96,column+up*1.22-along*.96,along,.08,.23,WeaponMesh.Seal);
+                mesh.Part(rail-along*1.04-up*.74,rail-along*1.04-up*.26,right,.11,.08,enamel);
+                mesh.Part(low+right*2*s-along*1.86,low+right*2*s-along*1.62,right,.13,.18,WeaponMesh.Alloy);
             }
-            mesh.Part(window+up*1.55-right*1.92,window+up*1.55+right*1.92,along,.72,.34,WeaponMesh.Plate);
+            mesh.Part(window+up*2.14-right*1.61,window+up*2.14+right*1.61,along,.91,.36,WeaponMesh.Iron);
+            if(lod>0)
+            {
+                mesh.Part(window+up*2.14-right*1.54-along*.96,window+up*2.14+right*1.54-along*.96,along,.08,.23,WeaponMesh.Seal);
+                mesh.Part(low-along*1.83-right*.47,low-along*1.83+right*.47,along,.08,.11,enamel);
+                mesh.Round(low+right*2.55,low+right*3.23,up,.72,.72,WeaponMesh.Iron);
+                mesh.Round(low+right*3.22,low+right*3.31,up,.43,.43,WeaponMesh.Alloy);
+            }
         }
         if((attachments&Module.Arc)!=0)
         {
-            V m=origin+along*16-up*(plan.Radius+1.5);
-            mesh.Round(m,m+along*8.46,right,1.65,1.65,WeaponMesh.Seal);
-            mesh.Round(m+along*7.1,m+along*8,right,1.77,1.77,launcher?WeaponMesh.Lamp:WeaponMesh.Alloy);
+            V m=At(plan.LauncherRoot);
+            mesh.Bevel(m+up*1.55-along*1.13,m+up*1.55+along*6,right,1.22,.81,WeaponMesh.Iron);
+            mesh.Round(m-along*.35,m+along*8.46,right,1.65,1.65,WeaponMesh.Seal);
+            mesh.Round(m+along*8.35,m+along*8.61,right,1.49,1.49,WeaponMesh.Alloy);
+            mesh.Round(m+along*8.61,m+along*8.65,right,1.18,1.18,0x0C1726);
+            mesh.Round(m+along*7.1,m+along*8,right,1.77,1.77,WeaponMesh.Alloy);
             if(lod>0)
             {
                 for(int j=0;j<3;j++)
                     mesh.Round(m+along*(.6+j*1.5),m+along*(1.32+j*1.5),right,1.76,1.76,
-                        launcher?0x55D4D3:WeaponMesh.Iron);
-                mesh.Round(m-along*.1,m-along*.02,right,1.06,1.06,launcher?WeaponMesh.Lamp:WeaponMesh.Iron);
+                        WeaponMesh.Iron);
+                mesh.Round(m-along*.41,m-along*.35,right,1.06,1.06,WeaponMesh.Iron);
+                var strip=m-right*1.66+up*.16;
+                int accent=plan.Collective?0x50F4EC:0xFF8A41;
+                mesh.Bevel(strip+along*4.77,strip+along*7.14,up,.83,.33,WeaponMesh.Seal);
+                mesh.Part(strip+along*5.2-right*.35,strip+along*6.86-right*.35,up,.24,.09,launcher?WeaponMesh.Lamp:accent);
+                mesh.Round(m+along*6.76,m+along*7.03,right,1.83,1.83,accent);
             }
         }
     }
@@ -103,17 +140,24 @@ internal static partial class WorldArt
     }
 
     internal static ScreenPolygon[] FirstPerson(WeaponSpec kit,int paint,bool machine,bool ads,
-        Module attachments,bool launcher,WeaponMotion motion,out V tip,int lift=0)
+        Module attachments,bool launcher,WeaponMotion motion,out V tip,int lift=0,int gripStep=0)
     {
         var plan=WeaponMesh.Get(kit,paint,machine);
         bool shortArm=kit.Category==3;
         if(plan.Blade&&!plan.Collective)return KnifeView(plan,motion,out tip);
         bool drum=plan.Hip&&!plan.SideGrip;
-        if(plan.Hip)ads=false;
+        if(plan.Hip&&(attachments&Module.Focus)==0)ads=false;
         bool rocket=kit.Shape=="rocket";
         V eye=rocket?new(-17.4,-3,11.8):plan.Blade?new(-13.68,-2,6.27):drum?new(-16.6,-4.88,27.56):plan.SideGrip?new(-9.85,-6.8,17.42):plan.Pistol?new(-10.52,-.65,6.72):plan.Heavy?new(-15,-4,14.4):
             shortArm?new(-11,-1,8.35):new(-12.2,-1,9.3);
         double focal=rocket?470:plan.Blade?514:drum?548:plan.SideGrip?565:plan.Pistol?490:plan.Heavy?545:585;
+        if(!ads&&gripStep>0)
+        {
+            // The operator brings the forward sleeve into view. Keep the
+            // muzzle in the same weapon space through the whole transition.
+            double blend=gripStep/16d;
+            eye+=new V(-1.6,-2.16,-4.43)*blend;focal-=blend*38;
+        }
         double rise=lift/18d;
         if(rocket&&lift>0)
         {
@@ -125,17 +169,17 @@ internal static partial class WorldArt
         }
         else if(ads)
         {
-            eye=new(0,1,plan.Sight+((attachments&Module.Focus)!=0?1.4:0));
+            eye=new(0,1,(attachments&Module.Focus)!=0?plan.LensLine:plan.Sight);
             focal=675;
         }
-        V project(V p)=>new((p.X-eye.X)*focal/(p.Y-eye.Y)-(drum?81:rocket?44*(1-rise):0),
+        V project(V p)=>new((p.X-eye.X)*focal/(p.Y-eye.Y)-(ads?0:drum?81:rocket?44*(1-rise):0),
             (p.Z-eye.Z)*focal/(p.Y-eye.Y)+(ads?0:drum?106:plan.SideGrip?32:-16*(1-rise)),0);
         var center=new V(0,plan.Center,0);
         var mesh=new Mesh(eye,-6105,pivot:center);
         V forward=new(0,1,0),right=new(1,0,0);
         FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher);
-        if(!ads)GunHands(mesh,plan,machine,motion,launcher);
-        tip=project(launcher?new(0,24.46,-plan.Radius-1.5):plan.Mouth);
+        if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,(attachments&Module.Arc)!=0);
+        tip=project(launcher?plan.LauncherRoot+forward*8.64:plan.Mouth);
         var output=new List<ScreenPolygon>(240);
         foreach(var face in mesh.Sorted(true))
         {
@@ -149,7 +193,7 @@ internal static partial class WorldArt
         }
         return output.ToArray();
     }
-    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion,bool launcher)
+    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion,double transfer,bool fitted)
     {
         V forward=new(0,1,0),across=new(1,0,0);
         const int recess=0x172637,glove=0x2F516F,cap=0x4C799F,light=0x92B6D2;
@@ -195,9 +239,14 @@ internal static partial class WorldArt
         m.Round(wrist-across*1.64+Z,thumb,Z,1.22,1.31,glove,.68,true);
         m.Round(thumb-forward*.35,thumb+forward*1.54+Z*.24,across,.8,.82,cap,.77,true);
         if(gun.Pistol||gun.Blade)return;
-        var edgeL=launcher?new V(0,19,-gun.Radius-1.5):gun.Rest;
+        // The support glove releases the handguard, clears the module
+        // on its outer side and closes on the ridged sleeve under the barrel.
+        var normal=fitted?gun.Rest+new V(-.82,1.8,-.4):gun.Rest;
+        V saddle=gun.LauncherGrip;
+        double open=4*transfer*(1-transfer);
+        var edgeL=normal+(saddle-normal)*transfer+new V(-2.2,-1.35,-1.93)*open;
         V l=edgeL+new V(-gun.Radius*.85,-1.24,-3.44);
-        V bend=l+new V(-8.1,-13.1,-6.7);
+        V bend=l+new V(-8.1-transfer*2.91,-13.1,-6.7+transfer*1.53);
         V Band(double t)=>bend+(l-bend)*t;
         void Cuff(double a,double b,double r,int c)=>m.Round(Band(a),Band(b),across,r,r*.995,c,.945,true);
         Cuff(.02,.58,4.6,0x224265);

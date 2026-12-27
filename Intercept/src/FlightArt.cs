@@ -9,6 +9,34 @@ internal static partial class WorldArt
             loop[i]=center+(right*Math.Cos(i*Math.PI/4)+up*Math.Sin(i*Math.PI/4))*radius;
         return new(loop,color,FaceId:-6122);
     }
+    private static IEnumerable<Patch> OrbArt(Orb orb,V eye,V right,V up)
+    {
+        if((orb.Position-eye).Length<18)yield break;
+        var axis=orb.Axis;
+        var side=Math.Abs(axis.Z)>.95?right:axis.Cross(Z).Unit;
+        var spin=side*Math.Cos(17*orb.Age)+axis.Cross(side)*Math.Sin(17*orb.Age);
+        V front=orb.Position,rear=front-axis*(orb.Launched?10:7);
+        int band=orb.Ionic?0x5DFAEC:0xFF9235,ring=orb.Ionic?0xA6ECFF:0xFFE599;
+        var shell=new Mesh(eye,-5014);
+        double r=orb.Launched?2.45:3.85;
+        shell.Round(rear,front-axis*2,spin,r,r,orb.Ionic?0x356097:0x2F4252,1,true);
+        shell.Round(front-axis*2,front,spin,r,r,band,.43,true);
+        shell.Round(rear+axis,rear+axis*2,spin,r+.24,r+.24,band,1,true);
+        shell.Round(rear-axis*.45,rear,spin,r*.74,r*.74,ring,1,true);
+        if(!orb.Launched)shell.Part(rear+spin*r,front+spin*(r-.5),axis.Cross(spin),1.23,.62,0xCCD7D8);
+        foreach(var part in shell.Sorted())yield return part;
+        if(!orb.Launched)yield break;
+        // A small wake follows the real chord, shrinking to the cartridge.
+        if((front-orb.Tail).Length>12)
+        {
+            var n=axis.Cross(eye-orb.Tail);
+            n=n.Length>.2?n.Unit:right;
+            yield return new(new[]{orb.Tail,rear-n*1.6,rear+n*1.6},band,FaceId:-5015){Opacity=133};
+            yield return new(new[]{(rear+orb.Tail)*.5,rear-n*.72,rear+n*.72},ring,FaceId:-5015);
+        }
+        yield return Flare(rear-axis*.85,right,up,1.52,ring);
+    }
+
     private static IEnumerable<Patch> FlightArt(MissileView flight,double time,V eye,V right,V up,bool local)
     {
         V c=flight.Center,axis=flight.Axis;

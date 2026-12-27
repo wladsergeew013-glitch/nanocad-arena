@@ -1,0 +1,137 @@
+namespace CadDustLab;
+
+public sealed partial class Combat
+{
+    private static int CheckTrajectories()
+    {
+        int cases=0;
+        var scene=Scene.Load(ArenaDefinition.Glacier);
+        var origin=new V(-1090,1220,394);
+        var axis=new V(1,0,0);
+        void Test(bool ok,string s)
+        {
+            if(!ok)throw new InvalidOperationException("Trajectory / "+s);
+        }
+        bool Lane()
+        {
+            for(int z=479;z>=169;z-=25)
+            for(int y=500;y<=2700;y+=50)
+            {
+                V q=new(-1090,y,z);
+                if(scene.Trace(q,q+axis*4100)<1||scene.Trace(q+new V(0,0,48),q+axis*4100+new V(0,0,48))<1||
+                    scene.Trace(q-new V(0,0,33),q+axis*4100-new V(0,0,33))<1)continue;
+                origin=q;return true;
+            }
+            return false;
+        }
+        Test(Lane(),"empty lane");
+        Console.WriteLine($"Lane at {origin.X:F0}, {origin.Y:F0}, {origin.Z:F0}");
+        foreach(bool east in new[]{false,true})
+        foreach(double dt in new[]{.08,.025,1d/120})
+        foreach(string weapon in new[]{"moss","comet","salvo","grenade","throw"})
+        foreach(bool moves in new[]{false,true})
+        foreach(double over in new[]{-1d,0d,1d})
+        {
+            bool hand=weapon=="throw",orb=hand||weapon=="grenade";
+            var battle=Range(scene,east,out var p);
+            battle.lastEye=origin;
+            var kit=Kits[orb?"aug":weapon];
+            double max=orb?hand?420:720:kit.Range;
+            double seconds=orb?OrbLife:weapon=="moss"?MossDuration:max/(weapon=="salvo"?1070:1680);
+            string info=$"{weapon} CT={east} dt={dt:F4} moving={moves} limit +{over}";
+            battle.Equip(kit,true);
+            var bot=new Bot{IsCt=!east,Enemy=true,Id=2,Health=800};
+            battle.Bots.Add(bot);
+            V Target(double t)=>origin+new V(max+over+13,moves?470*(t-seconds):0,orb?0:16);
+            bot.Eye=Target(0);
+            if(orb)battle.Launch(new(origin,Math.PI/2,0),!hand);
+            else if(kit.Shape=="acid")battle.LaunchMoss(null,origin,axis,kit.Damage);
+            else battle.LaunchRound(null,origin,axis,null,kit,kit.Damage);
+            double start=battle.Time;
+            bool fired=false;
+            for(int i=1;i<2000;i++)
+            {
+                battle.BeginMossFrame();
+                bot.Eye=Target(i*dt);
+                battle.Time=start+i*dt;
+                battle.UpdateOrb(dt);battle.TickMoss(p,dt);battle.TickRounds(p,dt);
+                if(battle.distanceUntil>0)
+                {
+                    bool hit=battle.contact==MossTarget.Actor;
+                    Test(hit==(over<=0),info+" / contact "+battle.contact);
+                    Test(Math.Abs(battle.shotDistance*36-(max+Math.Min(0,over)))<1,info+" / range "+battle.shotDistance*36);
+                    if(hit)Test(bot.Health<800,info+" direct damage");
+                    if(!hit&&!orb)Test(bot.Health==800,info+" no damage past limit");
+                    Test(battle.roundsInFlight.Count+battle.mossBolts.Count==0&&battle.Pulse is null or {Burst:true},info+" consumed");
+                    fired=true;break;
+                }
+                if(orb&&battle.Pulse is {} body)
+                    Test((body.Position-battle.OrbPath((battle.Time-start)/seconds,!hand)).Length<.001,info+" shell position");
+                if(!orb&&weapon!="moss")
+                    Test(Math.Abs((battle.FlightView().Single().Center-origin).Length-max*i*dt/seconds)<.001,info+" plasma/rocket position");
+                else if(!orb)
+                    Test((battle.VisibleMoss().Single().Center-battle.mossBolts.Single().At(i*dt)).Length<.001,info+" acid position");
+            }
+            Test(fired,info+" terminated");
+            cases++;
+        }
+        Console.WriteLine($"PASS {cases} swept flights / direct, crossing, +/-1 and exact range, 12.5/40/120 Hz");
+        foreach(string id in new[]{"glock","m3","tmp","ump45","scout","phase"})
+        {
+            var weapon=Kits[id];
+            var (near,far,min)=Discharge.Decay(weapon);
+            Test(Discharge.Retained(weapon,near)==1&&Math.Abs(Discharge.Retained(weapon,far)-min)<.00001&&
+                Math.Abs(Discharge.Retained(weapon,(near+far)/2)-(1+min)*.5)<.00001,id+" attenuation");
+            foreach(double over in new[]{-.001,0,.001})
+            {
+                var g=Range(scene,false,out var body);
+                g.Bots.Add(new Bot{Id=8,Eye=origin+new V(weapon.Range+13+over,0,16),Health=800,IsCt=true,Enemy=true});
+                var cue=g.FirstContact(origin,origin+axis*weapon.Range,1,null,origin,null,1,1,true);
+                Test((cue.Kind==MossTarget.Actor)==(over<=0),id+" instant endpoint "+over);
+            }
+        }
+        ShotReport best=default;
+        best.Add(7,MossTarget.Surface,false);best.Add(90,MossTarget.Actor,true);best.Add(21,MossTarget.Surface,false);
+        Test(best.Kind==MossTarget.Actor&&best.Guard&&best.Distance==90,"pellet priority");
+        Console.WriteLine("PASS 18 hitscan boundaries, six attenuation curves and pellet priority");
+        var drill=Range(scene,false,out var pilot);
+        Bot Place(int id,V eye,bool ally=false)
+        {
+            var member=new Bot{Id=id,Enemy=!ally,IsCt=!ally,Health=800,Eye=eye};
+            drill.Bots.Add(member);return member;
+        }
+        var nearVictim=Place(1,origin+new V(35,0,24));
+        var farVictim=Place(2,origin+new V(0,116,24));
+        var outside=Place(3,origin+new V(0,155,24));
+        var friend=Place(4,origin+new V(0,14,24),true);
+        var direct=Place(5,origin+new V(0,13,24));
+        drill.BurstOrb(origin,new(.8,MossTarget.Actor,5,null,direct,direct.Eye),MossTarget.Actor);
+        Test(direct.Health<nearVictim.Health&&nearVictim.Health<farVictim.Health&&farVictim.Health<800&&
+            outside.Health==800&&friend.Health==800,"one direct hit and fading splash");
+        Test(drill.Hits==1,"one credit per trigger");
+        var once=direct.Health;
+        drill.Bots.Clear();
+        var blocker=drill.home;
+        blocker.Unit=2;blocker.Hull=400;blocker.AirUntil=0;
+        blocker.Position=origin;
+        var center=UnitCenter(blocker);
+        var behind=Place(6,center+new V(66,0,24));
+        var burst=center-new V(65,0,0);
+        Test(drill.FireTrace(burst,behind.Eye-new V(0,0,24))<1,"vehicle occludes blast lane");
+        drill.BurstOrb(burst,default,MossTarget.Surface);
+        Test(behind.Health==800&&blocker.Hull==400,"allied vehicle occlusion");
+        Console.WriteLine($"PASS frag hit {800-once:F0}, decreasing splash, allies and cover");
+        foreach(int count in new[]{5,8,11,12,24,32,64})
+        {
+            Test(MarksmanSlots(count,false)==count/12,"enlistment cap");
+            var list=Range(scene,false,out var p);
+            for(int n=0;n<count;n++)list.Bots.Add(new Bot{Id=n+1,Health=100,WeaponId="glock"});
+            int slots=Math.Max(1,count/12);
+            foreach(var member in list.Bots)
+                if(list.WantsPrecision(member))member.WeaponId="scout";
+            Test(list.Bots.Count(b=>b.WeaponId=="scout")==slots,count+" no over-looting");
+        }
+        Console.WriteLine("PASS automatic sniper slots for 5..64, salvage allowance");
+        return 0;
+    }
+}

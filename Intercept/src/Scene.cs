@@ -340,11 +340,18 @@ public sealed partial class Scene
         if(score==double.MaxValue)throw new InvalidOperationException($"No standing ground near {hint}");
         return best;
     }
-    public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)
+    internal bool ConstructionAt(V eye,bool duck=false)
+    {
+        if(TowerMask!=0&&InTower(eye,duck))return true;
+        foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return true;
+        return false;
+    }
+    public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)=>
+        !ConstructionAt(eye,duck)&&CanOccupyTerrain(eye,limitArea,duck);
+
+    public bool CanOccupyTerrain(V eye,bool limitArea=true,bool duck=false)
     {
         if(limitArea&&(eye.X<minimum.X||eye.X>maximum.X||eye.Y<minimum.Y||eye.Y>maximum.Y))return false;
-        if(TowerMask!=0&&InTower(eye,duck))return false;
-        foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return false;
         // Original GoldSrc standing-player hull: 32x32x72, eye 28 above origin.
         var center=eye-new V(0,0,duck?12:28);
         var grid=duck?crouchGrid:standingGrid;
@@ -624,7 +631,7 @@ public sealed partial class Scene
                 var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
                 {
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
-                    Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,
+                    Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
                     GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
                     Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,LeftEdge=combat.LeftEdge,EdgeTime=combat.Time,Life=combat.Health
                 };

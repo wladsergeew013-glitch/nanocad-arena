@@ -305,7 +305,7 @@ public sealed partial class Combat
         lastSent=Time;
         var source=Snapshot();
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
-        if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Class=Infiltrator?Specialty.Prism:Specialty.Commander,Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Paint=source.Front.Paint,Attachments=source.Modules,Launcher=source.ArcMode,
+        if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Class=Infiltrator?Specialty.Prism:Specialty.Commander,Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Paint=source.Front.Paint,Attachments=source.Modules,Launcher=source.ArcMode,HandTransfer=source.Shift,
             GunMotion=WeaponMotion.At(Weapon,Time,source.Recoil),Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,LeftEdge=source.LeftEdge,EdgeTime=Time,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
         // The guest can see active construction, but has no orders panel and

@@ -78,6 +78,8 @@ public sealed partial class GameAudio
         var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
         var voices=new List<Channel>();
         var levels=MixLevels.Default;
+        check(Enumerable.Range(0,12).Select(i=>TriggerVoice(Sound.Cyclone,i).Speed).Distinct().Count()==12&&
+            TriggerVoice(Sound.Torch,17).Speed==1&&TriggerVoice(Sound.Motor,33).Speed==1,"trigger variation without loop jitter");
         foreach(var v in stereo)Admit(voices,v,clips,levels.Set(3,0));
         check(voices.Count==0,"world slider");
         for(int i=0;i<90;i++)Admit(voices,new(Sound.Distant,.1f,World:true),clips,levels);
@@ -129,7 +131,7 @@ public sealed partial class GameAudio
         AdvanceTo(2.06,stereo);
         for(int i=0;i<3;i++)AdvanceTo(2.12+i*.135,new Voice(Sound.Motor,.35f,-.79f+.15f*i,Speed:.84f+i*.08f));
         AdvanceTo(2.49,new Voice(Sound.Spin,.65f));
-        for(int i=0;i<12;i++)AdvanceTo(2.62+.059*i,new Voice(Sound.Cyclone,.72f,-.2f,Speed:1+(i%3-1)*.025f));
+        for(int i=0;i<12;i++)AdvanceTo(2.62+.059*i,TriggerVoice(Sound.Cyclone,i) with{Gain=.72f,Pan=-.2f});
         for(int i=0;i<2;i++)AdvanceTo(3.38+i*.14,new Voice(Sound.Motor,.52f,.45f+.21f*i,Speed:1.04f-i*.11f));
         for(int i=0;i<4;i++)AdvanceTo(3.69+i*.137,new Voice(Sound.Coax,.73f,-.51f),new Voice(Sound.Coax,.72f,.55f,Speed:1.04f));
         AdvanceTo(4.53,new Voice(Sound.Cannon));
@@ -147,9 +149,24 @@ public sealed partial class GameAudio
         for(int i=0;i<5;i++)AdvanceTo(13.83+i*.31,new Voice(i%2==0?Sound.BootA:Sound.BootB,.55f,-.72f+i*.21f));
         AdvanceTo(15.84,new Voice(Sound.Flyby,.93f,-.68f));
         for(int i=0;i<5;i++)AdvanceTo(16.73+i*.222,new Voice(Sound.Detonate,.54f,-.8f+.41f*i,.78f,Speed:1+(i%3-1)*.059f));
-        AdvanceTo(19.77);
+        AdvanceTo(19.55,new Voice(Sound.Snap));
+        AdvanceTo(19.79,new Voice(Sound.Span,.91f,-.37f));
+        AdvanceTo(19.93,new Voice(Sound.Ground,.48f));
+        AdvanceTo(20.64,new Voice(Sound.Glint,.85f,.48f));
+        AdvanceTo(21.54,new Voice(Sound.SpanHeavy,.94f,-.5f));
+        AdvanceTo(21.72,new Voice(Sound.Kinetic,.47f));
+        AdvanceTo(22.83,new Voice(Sound.Zenith,.88f,.5f));
+        AdvanceTo(24.07,new Voice(Sound.Orion,.88f,-.44f));
+        AdvanceTo(25.08,new Voice(Sound.Pulsar,.84f,.47f));
+        AdvanceTo(26.1,new Voice(Sound.Reload,.92f));
+        AdvanceTo(27.29,new Voice(Sound.Chamber));
+        AdvanceTo(27.86,new Voice(Sound.Ready));
+        AdvanceTo(28.21,new Voice(Sound.Snap));
+        AdvanceTo(28.75,new Voice(Sound.Lob));
+        AdvanceTo(29.33,new Voice(Sound.Detonate,.54f,.34f,.78f));
+        AdvanceTo(31.3);
         int peak=data.Max(s=>Math.Abs((int)s));
-        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 19.77 s, peak "+peak);
+        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 31.3 s, peak "+peak);
         using var wav=new BinaryWriter(File.Create(Path.Combine(folder,"Combat.wav")));
         wav.Write("RIFF"u8);wav.Write(36+data.Count*2);wav.Write("WAVEfmt "u8);wav.Write(16);
         wav.Write((short)1);wav.Write((short)2);wav.Write(Rate);wav.Write(4*Rate);

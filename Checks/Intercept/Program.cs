@@ -335,7 +335,14 @@ for(int tick=0;tick<30*60/dt && !game.MatchComplete;tick++)
         foreach(var bot in game.Bots)
         {
             movement=Math.Max(movement,(bot.Eye-bot.Home).Length);
-            Require(scene.CanOccupy(bot.Eye), $"Bot left the port t={game.Time:F2} id={bot.Id} pilot={bot.Pilot} pos={bot.Eye} hp={bot.Health}");
+            // The position in a vacant roster slot is historical. A tower
+            // built after the wave may occupy it but must not bury an actor.
+            if(!scene.CanOccupy(bot.Eye))
+            {
+                Require(bot.Health<=0&&bot.DeadAt>=0&&game.Time>=bot.DeadAt+bot.WaveDelay&&
+                    scene.CanOccupyTerrain(bot.Eye)&&!game.Snapshot().Actors.Any(a=>a.Id==bot.Id),
+                    $"Invalid bot position t={game.Time:F2} id={bot.Id} pilot={bot.Pilot} pos={bot.Eye} hp={bot.Health}");
+            }
         }
         var leader=game.Bots.FirstOrDefault(b=>b.Alive);
         if(leader is not null && game.CanFight)

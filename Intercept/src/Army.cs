@@ -95,6 +95,7 @@ public sealed partial class Combat
         {
             if(peer.IsCt!=b.IsCt||peer==b||!InStrength(peer))continue;
             other++;
+            if(Deployed(peer)!=Troop.Marksman&&Kits[peer.WeaponId].Shape=="sniper")sniper++;
             switch(Deployed(peer))
             {
                 case Troop.Medic:medic++;break;
@@ -110,10 +111,26 @@ public sealed partial class Combat
         if(other>=2&&medic<teams)return Troop.Medic;
         if(guard<teams&&team.AlertUntil>Time)return Troop.Guard;
         if(other>=2&&heavy<teams&&Army.Open(Troop.Heavy,b.IsCt,team.Mask))return Troop.Heavy;
-        if(other>=7&&sniper<(other+1)/8&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
+        if(sniper<MarksmanSlots(other+1,false)&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
         if(other>=3&&b.IsCt&&prism<teams)return Troop.Prism;
         if(other>=3&&guard<teams)return Troop.Guard;
         return Troop.Line;
+    }
+    // Only autonomous purchases count here. A commander's explicit template
+    // remains an order, even when it takes the team over its usual doctrine.
+    internal static int MarksmanSlots(int count,bool planted)=>planted?Math.Max(1,count/9):count/12;
+    private bool WantsPrecision(Bot actor)
+    {
+        if(!Demolition&&(actor.Template==1||Deployed(actor)==Troop.Marksman))return true;
+        int others=0,precision=0;
+        foreach(var b in Bots)
+        {
+            if(b==actor||b.IsCt!=actor.IsCt||b==seat)continue;
+            others++;
+            if(b.Alive&&Kits[b.WeaponId].Shape=="sniper")precision++;
+        }
+        // Even a small squad may salvage one precision rifle.
+        return precision<Math.Max(1,MarksmanSlots(others+1,Demolition));
     }
     private bool PurchaseReplacement(Bot b)
     {

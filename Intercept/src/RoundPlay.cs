@@ -58,10 +58,12 @@ public sealed partial class Combat
         if(actor.Alive&&Kits[actor.WeaponId].Category>1)return actor.WeaponId;
         // A small reserve makes saving for a preferred kit possible after a lost round.
         var pick=Kits[SquadKits[(actor.Id-1)%SquadKits.Length]];
+        bool precision=WantsPrecision(actor);
+        if(!precision&&pick.Shape=="sniper")pick=Kits["m4a1"];
         if(pick.Price>actor.Wallet)
         {
             if(actor.Id%3==0)return actor.Alive?actor.WeaponId:basic;
-            pick=Catalog.Where(w=>w.Category is >=2 and <=4&&w.Price>0&&w.Price<=actor.Wallet-150)
+            pick=Catalog.Where(w=>w.Category is >=2 and <=4&&w.Price>0&&w.Price<=actor.Wallet-150&&(precision||w.Shape!="sniper"))
                 .OrderByDescending(w=>w.Price).FirstOrDefault();
         }
         if(pick==null||actor.Alive&&pick.Id==actor.WeaponId)return actor.Alive?actor.WeaponId:basic;
@@ -150,6 +152,7 @@ public sealed partial class Combat
         if(Dead||MenuOpen||reloadEnds>Time||WeaponHidden||!CanAim)return;
         int levels=Weapon.Shape=="sniper"?2:1;
         ZoomLevel=levels==0?0:(ZoomLevel+1)%(levels+1);
+        if(Weapon.Shape=="sniper"||(Installed&Module.Focus)!=0)Cue(Sound.Snap);
     }
     public void RestartRound(Player player,bool manual=false)
     {
@@ -338,6 +341,7 @@ public sealed partial class Combat
         {
             if(item.PickupAt>Time||item.Expires<=Time||item.Magazine+item.Reserve==0||
                 (item.Position-foot).Length>78||!Demolition&&Kits[item.Weapon].Category==5&&BotArmor(b)!=Plating.Heavy)continue;
+            if(Kits[item.Weapon].Shape=="sniper"&&!WantsPrecision(b))continue;
             int value=Worth(item.Weapon);
             if(value<=score||scene.Trace(b.Eye,item.Position+new V(0,0,8))<.999)continue;
             pick=item;score=value;

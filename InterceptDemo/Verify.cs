@@ -108,6 +108,9 @@ internal sealed partial class GameWindow
         Tap(Keys.D4);Step();Check(game.Weapon.Id=="aug"&&game.Installed==0,"Stock ILOS");Save("ilos");
         Tap(Keys.B);Tap(Keys.E);Step();Save("modules");
         Tap(Keys.X);Step();Tap(Keys.B);Step();Tap(Keys.X);Step();
+        Check(!game.Snapshot().ArcMode,"Infantry X reserved for module slot");
+        OnMouseDown(new(MouseButtons.Middle,1,1,1,0));Step();
+        OnMouseUp(new(MouseButtons.Middle,1,1,1,0));Step();
         Check(game.Snapshot().ArcMode,"Launcher mode");
         for(int i=0;i<22;i++)Step();
         Save("arc");
