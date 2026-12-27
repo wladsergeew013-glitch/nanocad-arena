@@ -48,6 +48,7 @@ public sealed partial class Combat
     private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
     private bool EnRoute(Bot b)
     {
+        foreach(var pod in posts)if(pod.Rider==b.Id)return true;
         foreach(var v in BaseFor(b.IsCt).Vehicles)if(v.Pickup==b)return true;
         return false;
     }

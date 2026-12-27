@@ -7,7 +7,7 @@ internal sealed class BandRaster
     private const int Rows=48;
     private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,7)};
     private PointF[] vertices=new PointF[16384];
-    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire);
+    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire,ushort Mirage);
     private sealed class Band
     {
         internal readonly List<Job> Jobs=new(384);
@@ -16,11 +16,24 @@ internal sealed class BandRaster
         {
             if(fine&&coverage.Length<width+2)coverage=new int[width+2];
             pixels.AsSpan(y0*width,(y1-y0)*width).Fill(Background);
+            bool refracting=false;
             foreach(var job in Jobs)
             {
                 var pts=data.AsSpan(job.Offset,job.Size);
                 if(intersections.Length<pts.Length)Array.Resize(ref intersections,pts.Length);
                 int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
+                if(job.Mirage!=0)
+                {
+                    if(!refracting)
+                    {
+                        int needed=(y1-y0)*width;
+                        if(behind.Length<needed)behind=new int[needed];
+                        else Array.Clear(behind,0,needed);
+                        refracting=true;
+                    }
+                    Refract(pts,first,end,width,job.Ink,pixels,y0,job.Mirage);
+                    continue;
+                }
                 if(job.Fire!=0)
                 {
                     ref readonly var brush=ref lights[job.Fire-1];
@@ -54,6 +67,45 @@ internal sealed class BandRaster
                         int x0=Math.Max(0,(int)MathF.Ceiling(intersections[i-1]-.5f));
                         int x1=Math.Min(width,(int)MathF.Ceiling(intersections[i]-.5f));
                         if(x1>x0)pixels.AsSpan(y*width+x0,x1-x0).Fill(job.Ink);
+                    }
+                }
+            }
+        }
+
+        // Each worker reads only its own row. Save the original colour at a
+        // touched pixel so a dozen overlapping plates cannot amplify the tint
+        // or smear the background. Allocated only for bands containing a cloak.
+        private int[] behind=Array.Empty<int>();
+        private static readonly int[] Bend=Enumerable.Range(0,256)
+            .Select(i=>(int)Math.Round(96*Math.Sin(i*Math.Tau/256)+34*Math.Cos(3*i*Math.Tau/256))).ToArray();
+        private void Refract(ReadOnlySpan<PointF> pts,int first,int end,int width,int rgba,int[] pixels,
+            int startY,ushort mirage)
+        {
+            int strength=mirage>>8,alpha=(int)((uint)rgba>>24);
+            int inv=256-strength,keep=256-alpha,rb=(rgba&0xff00ff)*alpha+0x800080,g=(rgba&0xff00)*alpha+0x8000;
+            for(int y=first;y<end;y++)
+            {
+                int n=Crossings(pts,y+.5f);
+                if(n<2)continue;
+                int wave=Bend[(y*4+mirage)&255]+Bend[(y*9-mirage*2)&255]/2;
+                int shift=(wave*(strength+110)*Math.Clamp(width,800,2304))>>24;
+                if(shift==0)shift=wave>0?1:-1;
+                int line=y*width,local=(y-startY)*width;
+                for(int j=1;j<n;j+=2)
+                {
+                    int x0=Math.Max(0,(int)MathF.Ceiling(intersections[j-1]-.5f));
+                    int x1=Math.Min(width,(int)MathF.Ceiling(intersections[j]-.5f));
+                    for(int x=x0;x<x1;x++)
+                    {
+                        if(behind[local+x]!=0)continue;
+                        int d=behind[local+x]=pixels[line+x];
+                        int sample=Math.Clamp(x+shift,0,width-1);
+                        int c=behind[local+sample];
+                        if(c==0)c=pixels[line+sample];
+                        int redBlue=(((d&0xff00ff)*inv+(c&0xff00ff)*strength+0x800080)>>8)&0xff00ff;
+                        int green=(((d&0xff00)*inv+(c&0xff00)*strength+0x8000)>>8)&0xff00;
+                        pixels[line+x]=unchecked((int)0xff000000)|(((redBlue*keep+rb)>>8)&0xff00ff)
+                            |(((green*keep+g)>>8)&0xff00);
                     }
                 }
             }
@@ -185,7 +237,7 @@ internal sealed class BandRaster
             int first=Math.Max(0,(int)(fine?MathF.Floor(min):MathF.Ceiling(min-.5f)));
             int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
             if(end<=first)continue;
-            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer);
+            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer,poly.Mirage);
             // Opaque sky and full-width panel rectangles can replace the clear
             // color on complete bands. Preserve partial bands, fractional coverage
             // in fine mode and the serial reference used by the pixel tests.

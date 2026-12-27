@@ -240,17 +240,25 @@ internal static class PortHud
             }
             if(!game.Calls.Seated&&!game.Calls.Single)
             {
-            Rect(488,-391,278,76,Panel);
+            bool knife=game.Weapon.Shape=="knife"&&game.Pilot.Suit!=3&&!game.Hidden;
+            if(knife)
+            {
+                Rect(488,-396,278,38,Panel);
+                Rect(488,-396,4,38,game.PlayerTeam==Team.T?Coral:Mint);
+                Text(502,-383,Armory.Machine(game)?L("КЛИНКИ","BLADES"):L("НОЖ","KNIFE"),16,Ink);
+                Text(623,-383,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
+            }
+            else Rect(488,-391,278,76,Panel);
             if(game.Pilot.Suit==3)
             {
                 Text(502,-347,Combat.EdgeName(game.EdgeKit,game.Language),18,Mint);
                 Text(502,-374,L("1-3   Сменить модуль","1-3   Change kit"),16,Ink);
             }
-            else
+            else if(!knife)
             {
-            Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):Armory.Name(game.Weapon,Armory.Machine(game)),17,Muted);
+                Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):Armory.Name(game.Weapon,Armory.Machine(game)),17,Muted);
             Text(502,-374,game.Weapon.Shape=="flare"&&!game.Hidden?L("КОЛЕСО  ±","WHEEL  ±"):game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
-            Text(626,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
+            Text(626,-363,game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
             Text(695,-359,$"/ {game.Reserve}",16,Muted);
             }
             if(game.Reload>0)Rect(488,-391,278*game.Reload,5,Yellow);
@@ -271,7 +279,7 @@ internal static class PortHud
             Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
             Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
         }
-        if(!duel&&game.Pilot.Capacity>1&&!game.Dead&&!game.Calls.Seated&&!game.Calls.Single)
+        if(!duel&&game.Weapon.Shape!="knife"&&game.Pilot.Capacity>1&&!game.Dead&&!game.Calls.Seated&&!game.Calls.Single)
         {
             Rect(488,-254,278,36,Panel);
             Text(502,-242,L("1  СМЕНА   /   ","1  SWAP   /   ")+(game.Pilot.Stored.Length+1)+" / "+game.Pilot.Capacity,16,Mint);
@@ -337,7 +345,7 @@ internal static class PortHud
             Rect(329,y,437,39,e.Source==0||e.Victim==0?Raised:Panel);
             Rect(329,y,5,39,e.SourceEast?Mint:Coral);
             Text(345,y+13,Name(e.Source,e.SourceEast),17,e.SourceEast?Mint:Coral);
-            Text(487,y+13,e.Item,15,Muted);
+            Text(487,y+13,e.Item=="DROP"?L("КАПСУЛА","POD IMPACT"):e.Item,15,Muted);
             Text(625,y+13,Name(e.Victim,!e.SourceEast),17,e.SourceEast?Coral:Mint);
         }
         if(!bomb.Enabled&&game.RoundResult.Length==0&&!game.Network.StartsWith("P2")&&(game.Dead||game.Support.Patient!=0))

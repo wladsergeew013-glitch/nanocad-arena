@@ -87,7 +87,7 @@ public sealed partial class Combat
         string L(string a,string b)=>Language.Pick(a,b);
         if(!StationSpace(caller?.IsCt??Side<0))return L("Уже 4 станции","4 active stations");
         if(postsInPlay.Any(post=>Across(spot,post.Eye)<112))return L("Рядом станция","Station nearby");
-        if(PodNearby(spot,106))return L("Сброс капсулы","Pod landing");
+        if(PodNearby(spot,CapsuleHull.Turret))return L("Сброс капсулы","Pod landing");
         if(sectors.Any(s=>Across(spot,s.Center)<(s.Hull>0?122:66)))return L("Рядом редут","Outpost nearby");
         if(crates.Any(b=>Across(spot,b.Ground)<66))return L("Рядом ящик","Crate nearby");
         if(caller!=null&&NearCommander(spot)&&Across(lastEye,spot)<44||

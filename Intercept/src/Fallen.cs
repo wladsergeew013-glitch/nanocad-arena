@@ -61,6 +61,32 @@ internal static partial class WorldArt
     {
         int id=-2000-actor.Id, seed=(actor.Id*3+actor.Variant)&15;
         int pose=seed%4, sign=(seed&1)==0?1:-1;
+        if(actor.End==EndEffect.Crushed)
+        {
+            // The plate has already reached the floor. A standing ragdoll
+            // would clip back up through the cabin, including its passenger.
+            var time=actor.FallAge;
+            if(time>2.8)yield break;
+            var debris=new Mesh(eye,id,scratch:scratch);
+            var origin=Ground(scene,actor.Eye-Z*64,out _);
+            for(int i=0;i<(crowded?7:13);i++)
+            {
+                double theta=seed*.61+i*2.39996;
+                V direction=new(Math.Cos(theta),Math.Sin(theta),0),side=Z.Cross(direction);
+                double speed=118+((seed*19+i*11)%7)*19;
+                double travel=speed*(1-Math.Exp(-2.61*time))/2.61;
+                double arc=.21+.05*(i%4);
+                double bounce=time<=arc?time*(arc-time)*424:
+                    time<arc*1.35?(time-arc)*(arc*1.35-time)*390:0;
+                V hub=origin+direction*(5+travel)+Z*(1.9+bounce);
+                var axis=direction*Math.Cos(Math.Min(1,time/arc)*17+theta)+side*Math.Sin(Math.Min(1,time/arc)*17+theta);
+                int paint=i%4==0?(actor.IsCt?0x59F6E1:0xFFA457):
+                    i%2==0?0x253546:actor.IsCt?0x148A8A:0xC75536;
+                debris.Part(hub-axis*3,hub+axis*(3+i%3),Z,1.3,1.5+i%3,paint,.47);
+            }
+            foreach(var shard in debris.Sorted())yield return shard;
+            yield break;
+        }
         var profile=preview??FallProfile.For(!demolition&&actor.IsCt,actor.End);
         double age=(actor.FallAge>0?actor.FallAge:actor.Fall*.6)*(600.0/profile.DurationMs);
         if(actor.End==EndEffect.Mist)

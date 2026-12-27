@@ -412,7 +412,7 @@ public sealed partial class Combat
     }
     private void Equip(WeaponSpec weapon,bool buy)
     {
-        distanceUntil=0;arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;lastShot=-100;spentCases.Clear();handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+(Demolition?SwitchDelay:.12);
+        bladeAt=null;distanceUntil=0;arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;lastShot=-100;spentCases.Clear();handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+(Demolition?SwitchDelay:.12);
         if(buy){Acquire(weapon);magazines[weapon.Id]=weapon.Magazine;
             if(Progression||Demolition&&Rounds)Supply(weapon);
             var title=Infiltrator&&weapon.Id=="knife"?EdgeName(edgeKit,Language):Armory.Name(weapon,!Demolition&&Side<0);
@@ -432,7 +432,10 @@ public sealed partial class Combat
     public void Step(double dt,Player player,GameInput input)
     {
         BeginMossFrame();
-        dt=Compat.Clamp(dt,0,.08);Time+=dt;score=input.Score&&!landingPlayer;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;
+        dt=Compat.Clamp(dt,0,.08);
+        if(veilEnd>Time&&veilEnd<=Time+dt&&Infiltrator&&!Dead)
+        {CloseSound(Sound.Reveal,player.Eye,true);veilEnd=0;}
+        Time+=dt;score=input.Score&&!landingPlayer;walkPhase=player.WalkPhase;moveSpeed=player.Grounded?player.Speed:0;lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;
         shotSpeed=player.Speed;shotGrounded=player.Grounded;shotCrouched=player.Crouched;lastCrouched=player.Crouched;handling.Step(Weapon,dt);
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
@@ -523,6 +526,7 @@ public sealed partial class Combat
             else if(input.Aim&&chair==null&&!WatchingShot&&!DroppingTube)ToggleScope();
             if(input.Fire&&!latchFire&&CanFight&&!WeaponHidden)Fire(player.Camera);
         }
+        ResolveCut(player.Camera);
         while(drops.Count>0&&drops[0].Expires<=Time)
         {
             ownDropsUnderfoot.Remove(drops[0].Id);drops.RemoveAt(0);
@@ -551,8 +555,9 @@ public sealed partial class Combat
     public bool Fire(CameraPose camera)
     {
         if(Driving||Dead||WatchingShot||DroppingTube||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time+1e-9<nextShot)return false;
+        if(veilEnd>Time)CloseSound(Sound.Reveal,camera.Eye,true);
         veilEnd=0;
-        if(Infiltrator)return Swipe(camera);
+        if(Infiltrator)return BeginCut(camera);
         if(SupportFire(camera))return true;
         if(arcMode&&(Installed&Module.Arc)!=0)
         {
@@ -560,10 +565,11 @@ public sealed partial class Combat
             Launch(camera,true);arcReady=Time+ArcDelay;nextShot=Time+.5;lastShot=Time;Shots++;return true;
         }
         if(Ammo<=0){Reload();return false;}
+        if(Weapon.Shape=="knife")return BeginCut(camera);
         if(Weapon.Shape=="flare")return EmitAurora(camera);
         if(Weapon.Id=="cyclone"&&Time-lastShot>.34)Cue(Side>0||Demolition?Sound.Spin:Sound.Whine);
         nextShot=Weapon.Interval<.155&&Time-lastShot<Weapon.Interval*1.9?HeatNext(nextShot,Weapon.Interval):Time+Weapon.Interval;
-        lastShot=Time;Shots++;if(Weapon.Shape!="knife")magazines[Weapon.Id]--;else leftEdge=!leftEdge;
+        lastShot=Time;Shots++;magazines[Weapon.Id]--;
         if(!Demolition&&Side<0||arcMode)spentCases.Clear();else Spent(Weapon);
         var aim=handling.Aim(camera);double spread=BulletSpread;
         ShotReport report=default;
@@ -601,8 +607,7 @@ public sealed partial class Combat
                 if(change.Before>change.After&&kind is not (MossTarget.Hull or MossTarget.Station or MossTarget.Base))
                     Confirm(change.Before-change.After,change.After==0);
             }
-            if(Weapon.Shape!="knife")
-                report.Add(distance,kind,kind==MossTarget.Actor&&hit.Victim!.Vest<shield);
+            report.Add(distance,kind,kind==MossTarget.Actor&&hit.Victim!.Vest<shield);
         }
         if(report.Any)RangeReport(report.Distance,report.Kind,report.Guard);
         handling.Kick(Weapon,shotSpeed,shotGrounded,shotCrouched);
@@ -657,7 +662,7 @@ public sealed partial class Combat
         StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?model?.Shape:null;
-        bot.End=critical?EndEffect.Helmet:item is "PULSE" or "STRIKE"?EndEffect.Burst:FinishEffect(visual);
+        bot.End=critical?EndEffect.Helmet:item=="DROP"?EndEffect.Crushed:item is "PULSE" or "STRIKE"?EndEffect.Burst:FinishEffect(visual);
         bot.Loss=Injury(bot.End);LogLoss(bot.Id,bot.IsCt,bot.Loss);
         ReleaseCare(bot);
         if(Progression&&HelpWindow(bot)<=0)EndPersonalOrder(bot);
@@ -767,6 +772,7 @@ public sealed partial class Combat
                 }
                 continue;
             }
+            if(Progression&&pods.Count>0&&EvadePod(bot,player,dt))continue;
             if(Progression&&attacks.Count>0&&EvadeStrike(bot,player,dt))continue;
             bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
@@ -1024,7 +1030,7 @@ public sealed partial class Combat
             }
         }
         double moved=(bot.Eye-before).Length;
-        StepSound(before,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
+        StepSound(before,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:Fade(bot.VeilEnd-Time)>.5,walker:bot);
         bot.Travel+=moved;bot.WalkPhase+=moved/100;bot.Speed=moved/dt;
         if(moved<speed*dt*.15)bot.StuckTime+=dt;else bot.StuckTime=Math.Max(0,bot.StuckTime-dt);
         if(bot.StuckTime>.7||Progression&&Circling(bot,dt))
@@ -1074,7 +1080,7 @@ public sealed partial class Combat
         Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,ShoulderView=UseShoulder,PlayerEye=lastEye,PlayerYaw=lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,
-        ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
+        ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot-Windup,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
         Limits=Progression?LimitsFor(home):default,OrdersForHQ=home.HQ.Training.ToArray(),ReplaceLosses=home.HQ.ReplaceLosses,
         OpenPositions=Progression?FallenCount(Side<0)+Math.Max(0,Manpower(home)-home.HQ.Additions):0,

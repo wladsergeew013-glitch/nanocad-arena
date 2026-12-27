@@ -33,6 +33,20 @@ internal static class PreviewChecks
             if(k==0||!Key(k))throw new InvalidOperationException($"Gallery hit {x} {y}");
         }
         bool Label(string value)=>Draw(.41).Labels.Any(l=>l.Text.Contains(value));
+        Click(130,442);Click(115,660);Click(115,251);
+        Key(8);Key(8);Click(130,532);
+        Test(Label("Удар ножом")&&!Label("Перезарядка"),"Knife action instead of reload");
+        Click(130,250);
+        Snap("knife-rest",.45);
+        Click(130,443);
+        Snap("knife-sweep",.45);
+        Click(1380,176);
+        var tipAtRest=Draw(.1).Polygons.Where(x=>x.FaceId< -1).SelectMany(x=>x.Points).ToArray();
+        var tipAtReach=Draw(.46).Polygons.Where(x=>x.FaceId< -1).SelectMany(x=>x.Points).ToArray();
+        Test(tipAtRest.Length>120&&!tipAtRest.SequenceEqual(tipAtReach),"Knife model moves in first person");
+        Test(tipAtRest.SequenceEqual(Draw(.99).Polygons.Where(x=>x.FaceId< -1).SelectMany(x=>x.Points)),"Knife returns to exact grip");
+        Snap("knife-hands",.1);Snap("knife-contact",.46);
+        gallery=Activator.CreateInstance(type,flags,null,new object[]{UiLanguage.Russian,scene},null)!;
         Snap("gallery-team",.62);
         Test(Label("Броня")&&!Label("Падения")&&!Label("Образцы модулей"),"Infantry branch");
         Click(130,345);Click(130,440);Test(Label("Тяжёлая"),"Armor");

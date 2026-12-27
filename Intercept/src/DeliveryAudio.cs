@@ -11,6 +11,8 @@ public sealed partial class Combat
             WorldSound(Sound.Descent,c.Ground+new V(0,0,146),false,.8f);
         foreach(var p in postsInPlay)if(Crossing(p.Ready-.79))
             WorldSound(Sound.Descent,p.Eye+new V(0,0,70));
+        foreach(var p in pods)if(p.Id!=0&&Crossing(p.Arrival-1.56))
+            WorldSound(Sound.Approach,p.Position);
         foreach(var p in pods)if(Crossing(p.Arrival-1.08))
         {
             if(p.Id==0)Cue(Sound.Retro);
@@ -36,6 +38,7 @@ public sealed partial class Combat
                 WorldSound(Sound.Slew,p.Eye,false,.66f,now.PlayerEye,now.PlayerYaw);
             if(p.Fold>0&&Fresh(p.Fold))At(p.Hull<=0?Sound.Pulse:Sound.Fold,p.Eye,p.Hull<=0);
         }
+        foreach(var p in now.Pods)if(Fresh(p.Arrival-1.56))At(Sound.Approach,p.Position);
         foreach(var p in now.Pods)if(Fresh(p.Arrival-1.08))
             At(Sound.Retro,p.Position+new V(0,0,p.Height(now.Time)));
         foreach(var p in now.Posts)if(Fresh(p.Landed))At(Sound.Footing,p.Position,true);

@@ -154,8 +154,31 @@ public sealed partial class GameAudio
         }
         return pcm;
     }
+    // A weight transfer, then an independent drive on each leg. Keep
+    // the layer of snow underneath the boot rather than replacing it.
+    private static short[] HeavyFoot(Sound sound)
+    {
+        bool machine=sound is Sound.StrideA or Sound.StrideB or Sound.ServoStep;
+        bool landing=sound is Sound.LoadStep or Sound.ServoStep;
+        bool snow=sound is Sound.DriftA or Sound.DriftB;
+        bool right=sound is Sound.TreadB or Sound.DriftB or Sound.StrideB;
+        var floor=landing?Sound.Land:snow?Sound.CrunchA:machine?Sound.ServoA:Sound.BootA;
+        if(right)floor++;
+        return Layers(landing?.53:.4,FootClip(floor),snow?1.16:.76,
+            new Layer(Sample.Boot,machine?.34:snow?.42:.72,right?.73:.68),
+            new Layer(Sample.Piston,machine?.81:snow?.31:.44,machine?right?.86:.72:right?.64:.68,Delay:right?.032:.019),
+            new Layer(Sample.Piston,machine?.32:.24,right?1.12:1.28,.052,right?.116:.1),
+            new Layer(machine?Sample.Spin:Sample.Brass,machine?.33:snow?.077:.135,machine?1.46:.93,
+                machine?.1:.066,landing?.107:.055));
+    }
     private static short[] FieldClip(Sound sound)=>sound switch
     {
+        >=Sound.TreadA and <=Sound.ServoStep=>HeavyFoot(sound),
+        Sound.Scrape=>Layers(.34,RingEdge(),.89,new Layer(Sample.Piston,.74,1.62),new Layer(Sample.Brass,.57,1.61,.09,.019),
+            new Layer(Sample.Boot,.5,1.62,Delay:.014)),
+        Sound.EdgeHit=>Layers(.28,null,0,new Layer(Sample.Boot,.61,1.04),new Layer(Sample.Field,.55,2.1,.02),
+            new Layer(Sample.Ions,.28,2.3,.12,.044)),
+        Sound.Cloak or Sound.Reveal=>VeilClip(sound==Sound.Reveal),
         Sound.Sentry=>Layers(.31,ArmamentClip(Sound.Flux),.42,new Layer(Sample.Field,.83,1.56),
             new Layer(Sample.Ions,.5,1.92,.025,.014),new Layer(Sample.Piston,.21,1.85,.012,.048)),
         Sound.Rotary=>Layers(.39,ArmamentClip(Sound.Cyclone),.45,new Layer(Sample.Cannon,.64,1.86),
@@ -175,7 +198,9 @@ public sealed partial class GameAudio
         Sound.Plant=>Layers(.69,null,0,new Layer(Sample.Piston,.72,.7),new Layer(Sample.Boot,.67,.53),
             new Layer(Sample.Spin,.37,.84,.08,.063),new Layer(Sample.Piston,.49,1.42,.011,.259),
             new Layer(Sample.Piston,.43,1.31,.017,.336)),
-        Sound.Footing=>Layers(1.18,null,0,new Layer(Sample.Cannon,.57,.67,.012),new Layer(Sample.Boot,.83,.44),
+        Sound.Approach=>PodSignal(),
+        Sound.Footing=>Layers(1.23,null,0,new Layer(Sample.Cannon,.72,.56,.012),new Layer(Sample.Boot,.86,.44),
+            new Layer(Sample.Spin,.42,1.31,.16,.047),new Layer(Sample.Piston,.64,1.29,.033,.08),
             new Layer(Sample.Rubble,.66,1.09,.012,.035),new Layer(Sample.Piston,.57,.85,Delay:.16),
             new Layer(Sample.Fuel,.36,1.7,.32,.21),new Layer(Sample.Piston,.51,.73,Delay:.42)),
         Sound.Chips=>Layers(.23,null,0,new Layer(Sample.Rubble,.66,1.51,.15),new Layer(Sample.Boot,.4,1.64,.046,.048)),
@@ -205,7 +230,6 @@ public sealed partial class GameAudio
             new Layer(Sample.Fuel,.63,1.72),new Layer(Sample.Piston,.67,1.12,Delay:.67),new Layer(Sample.Brass,.3,1.35,Delay:.78)),
         Sound.Triad=>Layers(.99,ArmamentClip(sound),.79,new Layer(Sample.Ions,.61,1.35),new Layer(Sample.Field,.42,1.63,Delay:.024),
             new Layer(Sample.Field,.39,1.43,Delay:.079),new Layer(Sample.Field,.37,1.19,Delay:.144)),
-        Sound.Harbour=>HarbourWind(),
         Sound.AirAlert=>AirWarning(),
         Sound.Passing=>Layers(.32,null,0,new Layer(Sample.Fuel,.61,1.43,.18),new Layer(Sample.Spin,.44,1.36,.33),
             new Layer(Sample.Brass,.16,.68,Delay:.051)),
@@ -215,6 +239,44 @@ public sealed partial class GameAudio
         _=>throw new ArgumentOutOfRangeException(nameof(sound))
     };
 
+    private static short[] RingEdge()
+    {
+        var data=new short[(int)(Rate*.34)];
+        for(int i=0;i<data.Length;i++)
+        {
+            double t=i/(double)Rate;
+            double hit=Math.Sin(Math.Tau*t*(246-850*t))*Math.Exp(-50*t);
+            double flex=Math.Sin(8450*t)*Math.Exp(-18*t)+.57*Math.Sin(14283*t)*Math.Exp(-14*t)+
+                .42*Math.Sin(24410*t)*Math.Exp(-26*t);
+            data[i]=(short)(Math.Min(1,t*1680)*(10300*hit+4120*flex));
+        }
+        return data;
+    }
+    private static short[] VeilClip(bool release)
+    {
+        // A short descending comb with a scattered ion tail when the
+        // field collapses. The opening sound rises over the fade-in.
+        double length=release?.34:.56;
+        var data=new short[(int)(Rate*length)];
+        double phase=0,mod=0,low=0,high=0;
+        var grain=new Random(release?132:321);
+        for(int i=0;i<data.Length;i++)
+        {
+            double t=i/(double)data.Length;
+            double x=release?1-t:t;
+            double env=Math.Sin(Math.PI*Math.Sqrt(t))*(release?1-t*t:.9);
+            double n=grain.NextDouble()*2-1;
+            high+=(n-high)*(.5-.28*x);
+            low+=(n-low)*(.26-.24*x);
+            phase+=Math.Tau*(285+285*x*x)/Rate;
+            mod+=Math.Tau*(1190+862*x)/Rate;
+            double ripples=Math.Sin(phase)+.53*Math.Sin(phase*1.013)+.4*Math.Sin(mod+2.7*Math.Sin(phase*.14));
+            data[i]=(short)(env*((high-low)*(6040+2180*Math.Cos(phase*.063))+
+                ripples*1510+Math.Sin(phase*.48)*1430));
+        }
+        return Layers(length,data,.92,new Layer(Sample.Field,release?.28:.16,release?1.25:.85,.087),
+            new Layer(Sample.Ions,.21,release?1.77:1.41,.2,release?.019:.11));
+    }
     // A soft key travel, a delayed latch for accepted commands, and a
     // different low rubber stop on refusal. Kept well below gunfire.
     private static short[] ConsoleSwitch(Sound kind)
@@ -240,6 +302,23 @@ public sealed partial class GameAudio
             double body=Tick(t,stopped?207:accepted?535:638,stopped?58:91);
             double tip=stopped?Tick(t-.061,134,49):accepted?Tick(t-.037,1160,52):Tick(t-.013,985,136)*.32;
             pcm[i]=(short)((body+.78*tip)*(accepted?5850:stopped?5490:3080));
+        }
+        return pcm;
+    }
+
+    // A close beacon on the ground, separate from the descending jets.
+    private static short[] PodSignal()
+    {
+        var pcm=new short[(int)(Rate*1.22)];
+        foreach(double start in new[]{.0,.48,.84,1.08})
+        {
+            for(int i=0;i<Rate*.131;i++)
+            {
+                double t=i/(double)Rate;
+                double level=Math.Min(1,t*150)*Math.Min(1,(.131-t)*25)*Math.Exp(-7*t);
+                double phase=Math.Tau*t*(860-970*t);
+                pcm[(int)(start*Rate)+i]=(short)(8800*level*(Math.Sin(phase)+.27*Math.Sin(1.51*phase)));
+            }
         }
         return pcm;
     }
@@ -300,25 +379,5 @@ public sealed partial class GameAudio
             pcm[i]=(short)((care?3650:7500)*env*(Math.Sin(a)+.21*Math.Sin(1.997*a)+noise*(care?.75:.11)));
         }
         return pcm;
-    }
-
-    // Gusts through the cranes, hull wash and a loose wire in the wind.
-    private static short[] HarbourWind()
-    {
-        var random=new Random(345630);
-        var data=new short[(int)(Rate*3.6)];
-        double slow=0,air=0,surf=0;
-        for(int i=0;i<data.Length;i++)
-        {
-            double t=i/(double)Rate;
-            double n=random.NextDouble()*2-1;
-            slow+=.012*(n-slow);air+=.11*(n-air);surf+=.39*(n-surf);
-            double wet=Math.Max(0,Math.Sin(t*2.35-.13));
-            double swell=.59+.21*Math.Sin(1.7*t)+.18*Math.Sin(4.7*t+.4);
-            double wave=slow*5*swell+air*.46+surf*wet*.38+
-                .043*Math.Cos(t*855+Math.Sin(6*t)*2.1)*swell;
-            data[i]=(short)(Math.Clamp(wave,-1,1)*3300*Math.Sin(Math.PI*i/data.Length));
-        }
-        return data;
     }
 }

@@ -22,6 +22,9 @@ internal sealed record FallProfile(int DurationMs,int Drift,int Roll,int Rebound
         foreach(var side in new[]{false,true})
         foreach(var kind in Enum.GetValues<EndEffect>())
         {
+            // The pod leaves only ballistic fragments at touchdown.
+            // There is no standing rig or animator clip for this event.
+            if(kind==EndEffect.Crushed)continue;
             string key=Key(side,kind);
             if(!items.TryGetValue(key,out var p)||p is not {DurationMs:>=300 and <=1200,Drift:>=0 and <=200,Roll:>=0 and <=180,Rebound:>=0 and <=200})
                 throw new InvalidDataException("Bad fall profile "+key);

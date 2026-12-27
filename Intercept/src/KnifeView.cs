@@ -1,6 +1,53 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
+    // Axis along the grip points from the little finger towards the guard.
+    // The wrist stays behind the knuckles in the same right-handed frame
+    // in the hand camera, on a soldier and on the turntable.
+    private readonly record struct CutPose(V Hand,V Forward,V Lateral,GripFrame Frame,double Reach,double Pass);
+    private static CutPose DirectGrip(WeaponMotion motion,V origin,V x,V y,bool first)
+    {
+        double t=1-motion.Kick;
+        double Ease(double start,double end)
+        {
+            double u=Math.Clamp((t-start)/(end-start),0,1);
+            return u*u*(3-2*u);
+        }
+        double wind=Ease(0,.16)-Ease(.16,.36);
+        double reach=Ease(.14,.41)-Ease(.50,.93);
+        double pass=Ease(.36,.63)-Ease(.63,1);
+        double settle=Ease(.56,.78)-Ease(.78,1);
+        double shift=-6.1*reach-11.9*pass+2.25*wind;
+        double push=7.6*reach-1.6*wind+2.6*pass;
+        double rise=5.96*reach-1.82*pass+1.25*wind-1.1*settle;
+        var center=first?new V(14.86+shift,19.8+push,-10.58+rise):
+            origin+x*(8.4+.84*shift)+y*(16.8+.76*push)+Z*(48.6+rise);
+        double yaw=-1.195+.72*reach-.27*pass+.23*wind+.15*settle;
+        double slope=.105+.091*reach-.34*pass+.17*wind-.092*settle;
+        var lateral=x*Math.Cos(yaw)-y*Math.Sin(yaw);
+        var along=(y*Math.Cos(yaw)+x*Math.Sin(yaw))*Math.Cos(slope)+Z*Math.Sin(slope);
+        var up=lateral.Cross(along);
+        double roll=.62+.13*reach+.48*pass+.18*wind;
+        var knuckles=lateral*Math.Cos(roll)+up*Math.Sin(roll);
+        var palm=new GripFrame(center,along,knuckles,knuckles.Cross(along));
+        return new(center,along,lateral,palm,reach,pass);
+    }
+    private static void GuardHand(Mesh m,V wrist,V forward,V side,bool detail)
+    {
+        const int cloth=0x20344D,pad=0x476A8B;
+        V hand=wrist+forward*4+side*1.2+Z*.8;
+        m.Round(wrist-forward,hand,side,2.88,2.27,cloth,1.08,detail);
+        if(!detail){m.Round(hand,hand+forward*3,side,3.07,1.71,pad,.7);return;}
+        m.Bevel(wrist+Z*1.92,hand+Z*1.91,side,2.31,.74,pad);
+        m.Round(wrist+side*2,hand+side*4.75-Z,forward,1.18,1.47,cloth,.7);
+        for(int j=0;j<4;j++)
+        {
+            V a=hand+side*(2.25-1.54*j),b=a+forward*(3.28-.34*j)+side*(1.12-.46*j);
+            m.Round(a-forward*.7,b,side,.88,1.1,pad,.81);
+            m.Round(b-forward*.17,b+forward*1.12-Z*1.53,side,.72,.92,cloth,.71);
+        }
+    }
+
     // One rigid blade held in a bent right wrist. The off hand has its own
     // shoulder target so it can recover independently through the strike.
     private static ScreenPolygon[] KnifeView(WeaponMesh weapon,WeaponMotion motion,out V tip)
@@ -8,15 +55,9 @@ internal static partial class WorldArt
         const int cuff=0x20344D,cloth=0x213044,rubber=0x131E2D,pad=0x365574,armor=0x53789C,
             trim=0xD5763D,light=0xADC7D5;
         V x=new(1,0,0),y=new(0,1,0);
-        double t=1-motion.Kick;
-        // Wind up on the right, sweep across the centre and recover below the blade.
-        double Ease(double x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
-        double drive=Ease((t-.12)/.35)*(1-Ease((t-.52)/.48));
-        double cut=Math.Sin(t*Math.Tau)*Math.Sin(t*Math.PI);
-        double wind=Ease(t/.13)*(1-Ease((t-.13)/.16));
-        V fist=new(16.55+2.4*wind-16*drive+4.8*cut,23.2+6*drive-1.6*wind,-10.78+6.6*drive+4.7*cut);
-        V along=new V(-.81+.46*drive+.33*wind,.59+.38*drive,.072+.33*cut+.18*wind).Unit;
-        V right=new V(along.Y,-along.X,0).Unit,up=right.Cross(along);
+        var cut=DirectGrip(motion,default,x,y,true);
+        var fist=cut.Hand;var along=cut.Forward;var right=cut.Lateral;var up=right.Cross(along);
+        double drive=cut.Reach+.74*cut.Pass;
         V zero=fist-along*14.77;
         V P(double d,double z,double s=0)=>zero+along*d+up*z+right*s;
         Mesh hand=new(default,-6110,pivot:fist);
@@ -35,9 +76,8 @@ internal static partial class WorldArt
             Ring(.916,1.04,3.98,rubber,.77);
         }
         // Dorsum toward the viewer. The fingers curl away, over the handle.
-        var knuckles=(right*.76+up*.65).Unit;
-        var glove=new GripFrame(fist,along,knuckles,along.Cross(knuckles));
-        SleeveBand(hand,new(21.3,9,-19.54),glove.Wrist);
+        var glove=cut.Frame;
+        SleeveBand(hand,new(21.3-7*cut.Reach-8.8*cut.Pass,9+3.1*cut.Reach,-19.54-3.1*cut.Pass),glove.Wrist);
         Fist(hand,glove,true);
         // The relaxed left hand opens towards the centre of the frame.
         V heel=new(-15.27-2.6*drive,19.92,-12.58-2.55*drive);

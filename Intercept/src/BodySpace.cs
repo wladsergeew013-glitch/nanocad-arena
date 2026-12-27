@@ -27,7 +27,7 @@ public sealed partial class Combat
     {
         foreach(var pod in posts)
             if((pod.Hull>0||pod.Guarded==false&&pod.Expire>Time)&&SameLevel(to,duck,pod.Position)&&
-                (to==from?Across(to,pod.Position)<44:Closing(from,to,pod.Position,44)))return true;
+                (to==from?Across(to,pod.Position)<CapsuleHull.Body:Closing(from,to,pod.Position,CapsuleHull.Body)))return true;
         foreach(var p in postsInPlay)
             if(p.Active(Time)&&SameLevel(to,duck,p.Eye)&&
                (to==from?Across(to,p.Eye)<38:Closing(from,to,p.Eye,38)))return true;

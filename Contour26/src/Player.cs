@@ -26,6 +26,10 @@ public sealed class Player
     public void Look(double dx,double dy)
     {Yaw=Math.IEEERemainder(Yaw+dx*.0024,Math.PI*2);Pitch=Compat.Clamp(Pitch-dy*.0024,-1.45,1.45);}
 #if INTERCEPT
+    internal void Disembark(V eye)
+    {
+        Eye=eye;Crouched=false;Grounded=true;VerticalSpeed=0;StopMotion();
+    }
     internal void Mounted(V eye,double yaw)
     {
         Eye=eye;Yaw=yaw;Pitch=0;Crouched=false;Grounded=true;VerticalSpeed=0;StopMotion();

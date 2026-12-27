@@ -179,7 +179,7 @@ internal static class InspectHud
                 active?(w.Side<0?"REPAIR RELAY":"SENTRY BUNKER"):k<Sector.Count?"BUNKER":k<Sector.GridStart?"COVER":"GENERATOR",aid);
         }
         if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
-        foreach(var pod in g.Posts)if(pod.Hull>0)Pick(Box(pod.Position-new V(0,0,64),26,84),pod.Hull,265,false,"КАПСУЛА","POD");
+        foreach(var pod in g.Posts)if(pod.Hull>0)Pick(CapsuleHull.Hit(eye,end,pod.Position),pod.Hull,265,false,"КАПСУЛА","POD");
         void Vehicle(BaseView b)
         {
             if(b.Unit==0||b.AirTime>0||g.Drive.Active&&b.PilotId==-1)return;
@@ -202,7 +202,7 @@ internal static class InspectHud
         foreach(var b in g.OtherVehicles)Vehicle(b);
         foreach(var a in g.Actors)
         {
-            if(a.Fall>0||a.Life<=0||a.Veil>.6&&a.IsCt!=g.Economy.Home.East&&(eye-a.Eye).Length>155)continue;
+            if(a.Fall>0||a.Life<=0||a.Veil>=.6&&a.IsCt!=g.Economy.Home.East)continue;
             var name=g.Language.BotName(a.IsCt,a.Id)+"   /   "+a.Job;
             double prior=best;
             Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(100,a.Life),a.IsCt,name,name,

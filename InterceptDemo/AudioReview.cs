@@ -78,6 +78,15 @@ public sealed partial class GameAudio
         var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
         var voices=new List<Channel>();
         var levels=MixLevels.Default;
+        foreach(var step in Enum.GetValues<Sound>().Where(Footfall))
+        {
+            Admit(voices,new(step),clips,levels.Set(1,0));
+            check(voices.Count==0&&levels.Set(3,0).Gain(step)>0&&levels.Set(2,0).Gain(step)>0,
+                step+" on footsteps bus only");
+        }
+        check(!clips[(int)Sound.TreadA].SequenceEqual(clips[(int)Sound.TreadB])&&
+            !clips[(int)Sound.TreadA].SequenceEqual(clips[(int)Sound.DriftA])&&
+            !clips[(int)Sound.DriftA].SequenceEqual(clips[(int)Sound.StrideA]),"independent surfaces and drives");
         check(Enumerable.Range(0,12).Select(i=>TriggerVoice(Sound.Cyclone,i).Speed).Distinct().Count()==12&&
             TriggerVoice(Sound.Torch,17).Speed==1&&TriggerVoice(Sound.Motor,33).Speed==1,"trigger variation without loop jitter");
         foreach(var v in stereo)Admit(voices,v,clips,levels.Set(3,0));
@@ -114,6 +123,24 @@ public sealed partial class GameAudio
         }
         RenderBlock(voices,stress,true);
         check(voices.Count==0&&stress[^1]==0,"continuous motor under acceleration and clean stop");
+        foreach(var room in new[]{Sound.Harbour,Sound.Furnace,Sound.Ice})
+        {
+            var bed=new short[Rate/4*2];
+            int min=int.MaxValue,max=0;
+            long separation=0;
+            for(int i=0;i<48;i++)
+            {
+                Admit(voices,new(room),clips,levels);
+                RenderBlock(voices,bed,true);
+                int level=bed.Max(s=>Math.Abs((int)s));
+                min=Math.Min(min,level);max=Math.Max(max,level);
+                for(int k=0;k<bed.Length;k+=2)separation+=Math.Abs(bed[k]-bed[k+1]);
+                if(voices.Count!=1)throw new InvalidOperationException("stacked ambient loop");
+            }
+            RenderBlock(voices,stress,true);
+            check(min>=240&&max<3500&&separation>20000000&&voices.Count==0&&stress[^1]==0,
+                room+" 12s stereo, single layer, continuous and release "+min+".."+max);
+        }
         var data=new List<short>();
         void AdvanceTo(double at,params Voice[] add)
         {
@@ -166,6 +193,7 @@ public sealed partial class GameAudio
         AdvanceTo(29.33,new Voice(Sound.Detonate,.54f,.34f,.78f));
         AdvanceTo(30.68,new Voice(Sound.Descent,.95f,-.5f));
         AdvanceTo(31.47,new Voice(Sound.Pallet,.97f,-.68f));
+        AdvanceTo(31.53,new Voice(Sound.Approach,.6f,.46f));
         AdvanceTo(32.01,new Voice(Sound.Retro,.91f,.6f));
         AdvanceTo(33.09,new Voice(Sound.Footing,.97f,.4f));
         AdvanceTo(33.89,new Voice(Sound.Plant,.86f,-.45f));
@@ -174,9 +202,21 @@ public sealed partial class GameAudio
         AdvanceTo(35.9,new Voice(Sound.Seat));
         for(int i=0;i<7;i++)AdvanceTo(36.35+i*.115,new Voice(Sound.Rotary,.84f,.22f,Speed:1+(i%3)*.016f));
         AdvanceTo(37.39,new Voice(Sound.Fold,.9f,.24f));
-        AdvanceTo(38.4);
+        for(int i=0;i<4;i++)AdvanceTo(38.4+i*.357,new Voice(i%2==0?Sound.TreadA:Sound.TreadB,.83f,-.89f+.22f*i));
+        for(int i=0;i<4;i++)AdvanceTo(40.03+i*.344,new Voice(i%2==0?Sound.DriftA:Sound.DriftB,.75f,-.17f+.26f*i));
+        for(int i=0;i<4;i++)AdvanceTo(41.55+i*.387,new Voice(i%2==0?Sound.StrideA:Sound.StrideB,.84f,.86f-.23f*i));
+        AdvanceTo(43.2,new Voice(Sound.Cloak,.81f));
+        AdvanceTo(43.92,new Voice(Sound.ServoB,.095f,.22f));
+        AdvanceTo(44.24,new Voice(Sound.ServoA,.069f,.29f));
+        AdvanceTo(44.61,new Voice(Sound.Reveal,.71f,.49f));
+        AdvanceTo(44.78,new Voice(Sound.Shard,.82f,.42f));
+        AdvanceTo(45,new Voice(Sound.EdgeHit,.82f,.34f));
+        AdvanceTo(45.65,new Voice(Sound.Blade,.93f));
+        AdvanceTo(46.24,new Voice(Sound.Blade,.93f));
+        AdvanceTo(46.395,new Voice(Sound.Scrape,.77f));
+        AdvanceTo(47.1);
         int peak=data.Max(s=>Math.Abs((int)s));
-        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 38.4 s, peak "+peak);
+        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 47.1 s, peak "+peak);
         Waveform(Path.Combine(folder,"Combat.wav"),data);
     }
     internal static void Waveform(string path,List<short> data)

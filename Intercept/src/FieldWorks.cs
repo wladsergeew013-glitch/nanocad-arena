@@ -9,8 +9,8 @@ public sealed partial class Combat
     // a casualty, a living soldier or a vehicle passing through the work site.
     private bool FreeBuildSpace(ShelterWall piece)
     {
-        foreach(var pod in pods)if(piece.Overlaps(pod.Position,false))return false;
-        foreach(var g in posts)if((g.Hull>0||g.Expire>Time)&&piece.Overlaps(g.Position,false))return false;
+        foreach(var pod in pods)if(CapsuleHull.Intersects(pod.Position,piece))return false;
+        foreach(var g in posts)if((g.Hull>0||g.Expire>Time)&&CapsuleHull.Intersects(g.Position,piece))return false;
         foreach(var post in postsInPlay)if(post.Fold<=0&&piece.Overlaps(post.Eye,false))return false;
         if(!Dead&&!Driving&&piece.Overlaps(lastEye,false)||
            HelpWindow(null)>0&&piece.Overlaps(CarePoint(null),false))return false;

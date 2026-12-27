@@ -180,74 +180,70 @@ internal static partial class WorldArt
         V ax=r,face=f;
         V up=(head-neck).Unit;
         V spine=chest-hip;
-        mesh.Round(hip-spine*.16,hip+spine*.22,ax,6.6,4.7,cloth,1.08);
-        mesh.Round(hip+spine*.1,hip+spine*.21,ax,7.5,5.6,matte);
-        mesh.Round(hip+spine*.2,chest,ax,7.6,5.5,shell,machine?1.49:1.26,detail);
-        mesh.Round(chest,chest+(neck-chest)*.71,ax,machine?11.2:9.6,6.7,shell,.54,detail);
-        mesh.Round(chest,neck+up*2,ax,4.2,3.8,matte,.82);
-        // Jaw, temple and crown use different tapers. The visor wraps around
-        // the eye line and leaves the lower mask and brow visible in profile.
-        int mask=machine?0x152637:0x263344;
-        var collar=neck;
-        V brow=neck+up*7;
-        mesh.Round(neck+face*.7,brow,ax,3.15,3.95,mask,1.43,detail);
-        mesh.Round(brow,head,ax,4.7,5.3,mask,.72,detail);
-        mesh.Round(neck+up*4.6+face*3.1,brow+face*3.2,ax,4.25,2.9,0x111E2A,1.05,detail);
-        mesh.Round(neck+up*5.2+face*4.2,brow+face*4.3,ax,3.8,2.15,glow,1,detail);
-        if(machine)
-        {
-            mesh.Part(brow-up*.5,head+up*2.7,ax,5.1,5.5,0x378785,.63);
-            var lens=neck+up*5.5+face*5.5;
-            mesh.Round(lens,lens+face*2,ax,3.8,3.8,matte,.82);
-            mesh.Round(lens+face*2,lens+face*2.6,ax,2.1,2.1,0xACFFF2);
-            mesh.Round(hip+spine*.78+face*6,hip+spine*.78+face*9,ax,4.6,4.6,matte,.7);
-            mesh.Round(hip+spine*.78+face*9,hip+spine*.78+face*9.5,ax,2.6,2.6,glow);
-        }
+        bool heavy=!demolition&&actor.Suit==2;
+        bool scout=!demolition&&actor.Suit==0;
+        int paint=actor.Hit?0xFFCE94:Orange;
+        if(heavy)Mantle(mesh,hip,chest,ax,face,up,paint,detail);
         else
         {
-            int helmet=demolition?(actor.IsCt?0x40556D:0x695342):0x536879;
-            mesh.Round(brow,head-up*1.6,ax,5.8,6.35,helmet,.91,detail);
-            mesh.Round(head-up*1.6,head+up*.65,ax,5.28,5.78,helmet,.52,detail);
-            mesh.Round(brow+face*.5,brow+face*.5+up*.76,ax,6,6.65,matte,1,detail);
-        }
-        bool marine=!machine;
-        if(marine)
-        {
-            mesh.Round(hip+spine*.22,chest+up*2,ax,8.6,6.6,0x354459,1.35);
-            mesh.Round(chest-face*9-up*15,chest-face*9+up*6,ax,8.4,4.1,0x273546,.85);
-            mesh.Round(chest+face*4.5-up*8,chest+face*4.5+up,ax,8,4,shell,1.25);
-            mesh.Part(chest+face*9-up*4,chest+face*9-up*2,ax,4,.65,0xFFF2C6);
-            mesh.Round(collar-up*2,collar+up*3,ax,9.3,8.4,0x7991A0,.92,detail);
-            mesh.Round(neck+up*2,brow+up*.9,ax,6.8,7.9,0x162336,1.04,detail);
-            mesh.Round(brow+up*.9,head+up*3,ax,7.3,8.3,0xB6CDCE,.62,detail);
-            mesh.Round(brow-up*4.2+face*3.2,brow+up*.7+face*3.2,ax,6.9,6.5,demolition&&actor.IsCt?0x26789D:0xF08F26,.88,detail);
-            mesh.Round(brow+face*3,brow+up*2.1+face*3,ax,6,6.2,demolition&&actor.IsCt?0x66D2FF:0xFFCC52,.64,detail);
-            mesh.Round(brow-up*6,brow-up*4,ax,7.7,8.3,0x172C45,1.09,detail);
-            mesh.Part(chest+face*9-up*7,chest+face*10,ax,2.7,1.1,0xEFB750,.49);
-            mesh.Round(brow-up*.8+face*5,brow+face*5,ax,5.5,4.25,demolition&&actor.IsCt?0xA5F0FF:0xFFDE83,.91,detail);
-            for(int k=-1;k<=1;k+=2)
+            mesh.Round(hip-spine*.16,hip+spine*.22,ax,6.6,4.7,cloth,1.08);
+            mesh.Round(hip+spine*.1,hip+spine*.21,ax,7.5,5.6,matte);
+            mesh.Round(hip+spine*.2,chest,ax,7.6,5.5,shell,machine?1.49:1.26,detail);
+            mesh.Round(chest,chest+(neck-chest)*.71,ax,machine?11.2:9.6,6.7,shell,.54,detail);
+            mesh.Round(chest,neck+up*2,ax,4.2,3.8,matte,.82);
+            // Jaw, temple and crown use different tapers. The visor wraps around
+            // the eye line and leaves the lower mask and brow visible in profile.
+            int mask=machine?0x152637:0x263344;
+            var collar=neck;
+            V brow=neck+up*7;
+            mesh.Round(neck+face*.7,brow,ax,3.15,3.95,mask,1.43,detail);
+            mesh.Round(brow,head,ax,4.7,5.3,mask,.72,detail);
+            mesh.Round(neck+up*4.6+face*3.1,brow+face*3.2,ax,4.25,2.9,0x111E2A,1.05,detail);
+            mesh.Round(neck+up*5.2+face*4.2,brow+face*4.3,ax,3.8,2.15,glow,1,detail);
             {
-                V pod=chest-face*9+ax*(k*6);
-                mesh.Round(pod-up*13,pod+up*8,ax,3.55,3.75,0x71899B,.86);
-                mesh.Round(pod+up*8,pod+up*10,ax,3,3,glow);
-                if(detail)mesh.Round(brow-up*2+ax*(k*6),brow-up*2+ax*(k*7.7),face,3,3,matte);
+                int helmet=demolition?(actor.IsCt?0x40556D:0x695342):0x536879;
+                mesh.Round(brow,head-up*1.6,ax,5.8,6.35,helmet,.91,detail);
+                mesh.Round(head-up*1.6,head+up*.65,ax,5.28,5.78,helmet,.52,detail);
+                mesh.Round(brow+face*.5,brow+face*.5+up*.76,ax,6,6.65,matte,1,detail);
             }
-        }
-        if(detail)
-        {
-            mesh.Round(hip-face*6+spine*.38,chest-face*6,ax,5.85,3.2,matte,.89);
-            mesh.Part(hip+face*6+spine*.53,chest+face*6,ax,5.6,1.3,matte,.78);
-            mesh.Part(chest+face*7.4-up*2,chest+face*7.4-up*.72,ax,3.1,.42,glow);
-            mesh.Round(neck+face*4+up,neck+face*4+up*4,ax,2.6,1.8,0x35485B,.78);
-            for(int s=-1;s<=1;s+=2)
             {
-                mesh.Round(neck+ax*s*4.7+up*3,brow+ax*s*4.7,ax,1.1,2.2,matte);
-                mesh.Part(hip+spine*.27+face*5.7+ax*s*3,hip+spine*.52+face*6+ax*s*3,ax,2.6,1.6,0x344454);
+                mesh.Round(hip+spine*.22,chest+up*2,ax,8.6,6.6,0x354459,1.35);
+                mesh.Round(chest-face*9-up*15,chest-face*9+up*6,ax,8.4,4.1,0x273546,.85);
+                mesh.Round(chest+face*4.5-up*8,chest+face*4.5+up,ax,8,4,shell,1.25);
+                mesh.Part(chest+face*9-up*4,chest+face*9-up*2,ax,4,.65,0xFFF2C6);
+                mesh.Round(collar-up*2,collar+up*3,ax,9.3,8.4,0x7991A0,.92,detail);
+                mesh.Round(neck+up*2,brow+up*.9,ax,6.8,7.9,0x162336,1.04,detail);
+                mesh.Round(brow+up*.9,head+up*3,ax,7.3,8.3,0xB6CDCE,.62,detail);
+                mesh.Round(brow-up*4.2+face*3.2,brow+up*.7+face*3.2,ax,6.9,6.5,demolition&&actor.IsCt?0x26789D:0xF08F26,.88,detail);
+                mesh.Round(brow+face*3,brow+up*2.1+face*3,ax,6,6.2,demolition&&actor.IsCt?0x66D2FF:0xFFCC52,.64,detail);
+                mesh.Round(brow-up*6,brow-up*4,ax,7.7,8.3,0x172C45,1.09,detail);
+                mesh.Part(chest+face*9-up*7,chest+face*10,ax,2.7,1.1,0xEFB750,.49);
+                mesh.Round(brow-up*.8+face*5,brow+face*5,ax,5.5,4.25,demolition&&actor.IsCt?0xA5F0FF:0xFFDE83,.91,detail);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    V pod=chest-face*9+ax*(k*6);
+                    mesh.Round(pod-up*13,pod+up*8,ax,3.55,3.75,0x71899B,.86);
+                    mesh.Round(pod+up*8,pod+up*10,ax,3,3,glow);
+                    if(detail)mesh.Round(brow-up*2+ax*(k*6),brow-up*2+ax*(k*7.7),face,3,3,matte);
+                }
+            }
+            if(detail)
+            {
+                mesh.Round(hip-face*6+spine*.38,chest-face*6,ax,5.85,3.2,matte,.89);
+                mesh.Part(hip+face*6+spine*.53,chest+face*6,ax,5.6,1.3,matte,.78);
+                mesh.Part(chest+face*7.4-up*2,chest+face*7.4-up*.72,ax,3.1,.42,glow);
+                mesh.Round(neck+face*4+up,neck+face*4+up*4,ax,2.6,1.8,0x35485B,.78);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    mesh.Round(neck+ax*s*4.7+up*3,brow+ax*s*4.7,ax,1.1,2.2,matte);
+                    mesh.Part(hip+spine*.27+face*5.7+ax*s*3,hip+spine*.52+face*6+ax*s*3,ax,2.6,1.6,0x344454);
+                }
             }
         }
         var kit=actor.Model;
         var plan=WeaponMesh.Get(kit,actor.Paint);
         double reach=plan.Pistol?16:plan.Rest.Y;
+        var knife=plan.Blade?DirectGrip(actor.GunMotion,foot-Z*bob,r,f,false):default;
         bool braced=plan.Hip&&!actor.Working&&actor.CareGoal==null;
         V mount=braced?foot+Z*((plan.SideGrip?38:29)-bob)+r*(plan.SideGrip?8.7:11.2)+f*(4.4-actor.GunMotion.Kick*.53):
             foot+Z*(52-bob)+r*2;
@@ -266,13 +262,17 @@ internal static partial class WorldArt
                 knee+=(s<0?f*9-Z*2:f*2-Z*12)*bend;
                 ankle+=f*((s<0?11:-17)*bend);
             }
-            var thigh=hip+ax*s*3.8;
-            mesh.Round(thigh,knee+(knee-thigh)*.08,ax,4.55,5,cloth,.75);
-            mesh.Round(knee+(knee-ankle)*.08,ankle,ax,3.55,3.82,cloth,.68);
-            mesh.Round(ankle,ankle+(knee-ankle)*.36,ax,3.05,3.2,matte,1.04);
-            mesh.Round(ankle-f*2.7-Z,ankle+f*7-Z*1.4,ax,3.05,2.9,matte,.84);
-            if(detail)mesh.Round(knee-Z*3+face*2.6,knee+Z*3+face*2.6,ax,2.6,1.8,0x39495D,1.15);
-            V shoulder=chest+ax*s*(marine?12:machine?11:9.2);
+            var thigh=hip+ax*s*(heavy?6.1:3.8);
+            if(heavy){knee+=r*s*3.8;ankle+=r*s*4.52;}
+            else
+            {
+                mesh.Round(thigh,knee+(knee-thigh)*.08,ax,4.55,5,cloth,.75);
+                mesh.Round(knee+(knee-ankle)*.08,ankle,ax,3.55,3.82,cloth,.68);
+                mesh.Round(ankle,ankle+(knee-ankle)*.36,ax,3.05,3.2,matte,1.04);
+                mesh.Round(ankle-f*2.7-Z,ankle+f*7-Z*1.4,ax,3.05,2.9,matte,.84);
+                if(detail)mesh.Round(knee-Z*3+face*2.6,knee+Z*3+face*2.6,ax,2.6,1.8,0x39495D,1.15);
+            }
+            V shoulder=chest+ax*s*(heavy?13.5:scout?10:12);
             V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
             V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(s<0&&!plan.Pistol?51+plan.Rest.Z-bob:48-bob);
             if(s<0&&(actor.Attachments&Module.Arc)!=0)
@@ -286,11 +286,14 @@ internal static partial class WorldArt
             }
             if(s<0&&(plan.Pistol||plan.Blade))
             {
-                wrist=plan.Blade?foot+f*20-r*6+Z*(49-bob):foot+f*10-r*8+Z*(35-bob);
+                wrist=plan.Blade?foot+f*(14.2-6*knife.Pass)-r*(13.9+3.1*knife.Pass)+Z*(41-bob-4*knife.Reach):foot+f*10-r*8+Z*(35-bob);
                 elbow=foot-r*13+f*6+Z*(40-bob);
             }
             if(s>0&&plan.Blade)
-                wrist=foot+f*(13+5*actor.GunMotion.Cycle)+r*(8-6*actor.GunMotion.Cycle)+Z*(48-bob);
+            {
+                wrist=knife.Frame.Wrist;
+                elbow+=r*(2.1-5.8*knife.Reach-5.35*knife.Pass)+f*(5.72*knife.Reach+6.6*knife.Pass);
+            }
             if(actor.Working)
             {
                 elbow=foot+r*s*14+f*7+Z*32;
@@ -307,57 +310,48 @@ internal static partial class WorldArt
                 wrist=hand.Wrist;
                 elbow=foot+r*(s<0?-13.9:17.2)+f*(s<0?8.75:-3.67)+Z*((s<0?37.46:35.65)-bob);
             }
-            V arm=elbow-shoulder;
-            mesh.Round(shoulder,elbow+arm*.07,ax,3.92,4.2,shell,.7);
-            mesh.Round(shoulder-arm*.23,shoulder+arm*.18,ax,2.98,3.27,shell,1.38,detail);
-            mesh.Round(shoulder+arm*.18,shoulder+arm*.38,ax,4.15,4.51,shell,.88);
-            mesh.Round(shoulder+arm*.39,shoulder+arm*.50,ax,3.71,3.99,outline??glow,.96);
-            if(machine)
+            if(heavy)
             {
-                mesh.Part(shoulder-arm*.18,shoulder+arm*.28,ax,5.2,5.6,0x81BFC3,.86);
-                mesh.Round(knee-ax*4,knee+ax*4,face,3.2,3.2,matte);
-                mesh.Round(elbow-ax*3,elbow+ax*3,face,3.3,3.3,matte);
-                if(detail)mesh.Round(knee+ax*(4*s),knee+ax*(4.6*s),face,1.9,1.9,glow);
+                elbow+=r*s*(braced?1.52:2.73);
+                FrameLimb(mesh,shoulder,elbow,wrist,thigh,knee,ankle,ax,f,up,s,paint,detail);
             }
-            if(marine)
+            else
             {
-                var pad=shoulder+ax*(s*1.6);
-                mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
-                mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
-                mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
-                mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
-                mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
-                mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
-                mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
-                mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
-                mesh.Round(thigh,knee,ax,5.4,5.6,0x566C80,.9);
-                mesh.Round(ankle,knee,ax,4.1,4.55,0x52667C,1.2);
-                mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
-                mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
-            }
-            if(actor.Suit>0)
-            {
-                double w=actor.Suit==1?7.4:9;
-                mesh.Round(shoulder-arm*.2,shoulder+arm*.31,ax,w,w,actor.Suit==1?0x566C80:0x273748,.9);
-                mesh.Round(shoulder+arm*.03,shoulder+arm*.12,ax,w+.4,w+.3,glow,.96);
-                if(actor.Suit==2)
+                V arm=elbow-shoulder;
+                mesh.Round(shoulder,elbow+arm*.07,ax,3.92,4.2,shell,.7);
+                mesh.Round(shoulder-arm*.23,shoulder+arm*.18,ax,2.98,3.27,shell,1.38,detail);
+                mesh.Round(shoulder+arm*.18,shoulder+arm*.38,ax,4.15,4.51,shell,.88);
+                mesh.Round(shoulder+arm*.39,shoulder+arm*.50,ax,3.71,3.99,outline??glow,.96);
+                if(scout)
                 {
-                    if(marine)
-                    {
-                        var plate=shoulder+ax*(s*3.6);
-                        mesh.Bevel(plate-up*6,plate+up*10,ax,11,11,0x263855,.86);
-                        mesh.Bevel(plate+up*6,plate+up*9,ax,10.6,10.7,0xFFAB54,.94);
-                        mesh.Bevel(plate+up*9,plate+up*12,ax,9.3,9.6,0xC1D0DB,.82);
-                        var tank=chest-face*11+ax*(s*7);
-                        mesh.Bevel(tank-up*7,tank+up*14,ax,5.4,6.1,0x263347,.93);
-                        mesh.Part(tank+up*12,tank+up*14,ax,5.6,6.3,glow);
-                    }
-                    mesh.Part(chest+face*8-up*11+ax*(s*5),chest+face*8+up*2+ax*(s*6),ax,6.1,3.8,0x8294A3,.86);
-                    mesh.Part(ankle+face*3,knee+face*4,ax,5.2,4.7,0x35485B,1.23);
+                    mesh.Bevel(shoulder-up*4,shoulder+up*4.3,ax,5.64,6.45,shell,.74);
+                    mesh.Part(shoulder+up,shoulder+up*1.65,ax,5.17,5.9,glow);
+                    mesh.Round(knee-up*2.9+f*2,knee+up*3.8+f*2,ax,3.54,2.4,0x243849,.81);
                 }
+                else
+                {
+                    var pad=shoulder+ax*(s*1.6);
+                    mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
+                    mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
+                    mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
+                    mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
+                    mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
+                    mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
+                    mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
+                    mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
+                    mesh.Round(thigh,knee,ax,5.4,5.6,0x566C80,.9);
+                    mesh.Round(ankle,knee,ax,4.1,4.55,0x52667C,1.2);
+                    mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
+                    mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
+                }
+                mesh.Round(elbow,wrist,ax,scout?3.44:4.9,scout?3.81:5.3,scout?cloth:0x61778B,.75);
             }
-            if(marine)mesh.Round(elbow,wrist,ax,4.9,5.3,0x61778B,.75);
-            mesh.Round(elbow,wrist,ax,3.15,3.25,cloth,.7);
+            if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
+            {
+                if(s>0)Fist(mesh,knife.Frame,detail&&(eye-wrist).Length<155);
+                else GuardHand(mesh,wrist,f,r,detail&&(eye-wrist).Length<209);
+                continue;
+            }
             if(braced)
             {
                 Fist(mesh,hand,detail&&(eye-wrist).Length<180);
@@ -374,11 +368,7 @@ internal static partial class WorldArt
         int lod=WeaponDetail(detail,eye,mount);
         if(plan.Blade)
         {
-            double u=actor.GunMotion.Cycle;
-            V dir=(f*(.65+.55*u)-r*(.8-.5*u)+Z*.22).Unit;
-            V lateral=dir.Cross(Z).Unit;
-            V grip=foot+f*(15+5*u)+r*(8-6*u)+Z*(49-bob);
-            FitWeapon(mesh,plan,grip-dir*14.77,dir,lateral,actor.GunMotion,lod,false);
+            FitWeapon(mesh,plan,knife.Hand-knife.Forward*14.77,knife.Forward,knife.Lateral,actor.GunMotion,lod,false);
         }
         else FitWeapon(mesh,plan,mount,f,r,actor.GunMotion,lod,false,actor.Attachments,actor.Launcher);
         return mesh.Sorted(lod==2);
@@ -803,33 +793,39 @@ internal static partial class WorldArt
         {
             V a=post.Position-Z*64;
             if((a-eye).Length>1350)continue;
-            if(Outside(a+Z*38,140))continue;
-            var shell=new Mesh(eye,-5280){VapourView=vapour,VapourAge=g.Time-post.Landed+3};
+            if(Outside(a+Z*64,162))continue;
+            var shell=new Mesh(eye,-5280,pivot:a+Z*63){VapourView=vapour,VapourAge=g.Time-post.Landed+3};
             bool broken=post.Hull<=0&&post.Guarded;
             LandingShell(shell,a,eye,broken?g.Time-post.Expire+6:g.Time-post.Landed,0,post.Hull>0,broken,
-                post.Heading,g.Time-post.Fired,vapour,scene.Arena.Snow);
-            foreach(var p in shell.Sorted())yield return p;
+                post.Heading,g.Time-post.Fired,vapour,scene.Arena.Snow,(post.Exit-post.Position).Unit,post.Elevation);
+            foreach(var p in shell.Sorted(true))yield return p;
         }
         foreach(var pod in g.Pods)
         {
             var drop=pod.Position;
-            var ship=new Mesh(eye,-5021){VapourView=vapour,VapourAge=g.Time-pod.Arrival+3};
-            V ground=drop-Z*63;
+            var ship=new Mesh(eye,-5021,pivot:drop+Z*pod.Height(g.Time)){VapourView=vapour,VapourAge=g.Time-pod.Arrival+3};
+            V ground=CapsuleHull.Ground(drop);
             V body=ground+Z*pod.Height(g.Time);
+            if(Outside(body+Z*62,146)&&Outside(ground,150))continue;
+            double eta=pod.Arrival-g.Time;
+            int hot=eta<1.08?0xFF512C:0xFFC354;
+            for(int i=0;i<8;i++)
+            {
+                V a=ground+CapsuleHull.Corner(i)+Z*1.6,b=ground+CapsuleHull.Corner(i+1)+Z*1.6;
+                ship.Part(a,b,Z,1.1,1.65,hot);
+                if(i%2==1||eta>1.5)continue;
+                V ledge=(a+b)*.5;
+                V inner=ledge+((ground-ledge) with{Z=0}).Unit*(13+Math.Sin(eta*13)*4);
+                ship.Part(ledge+(a-b)*.19,inner,Z,1,1.9,0xFFE9AC);
+                ship.Part(ledge+(b-a)*.19,inner,Z,1,1.9,0xFFE9AC);
+            }
             if(pod.Id==0&&g.Front.Flight.HasValue)
             {
-                for(int i=0;i<16;i++)
-                {
-                    double a=i*Math.PI/8;
-                    V d=new(Math.Cos(a),Math.Sin(a),0),u=Z.Cross(d),p=ground+d*46;
-                    ship.Part(p-u*7,p+u*7,Z,1,3,i%4==0?0xFFF9E5:0xFFA452);
-                }
-                foreach(var p in ship.Sorted())yield return p;
+                foreach(var p in ship.Sorted(true))yield return p;
                 continue;
             }
-            if(Outside(body,107)&&Outside(ground,122))continue;
             LandingShell(ship,ground,eye,g.Time-pod.Arrival,pod.Height(g.Time),pod.Guarded,false,0,20,vapour,scene.Arena.Snow);
-            foreach(var p in ship.Sorted())yield return p;
+            foreach(var p in ship.Sorted(true))yield return p;
         }
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
         {

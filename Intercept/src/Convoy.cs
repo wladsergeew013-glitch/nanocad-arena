@@ -147,7 +147,7 @@ public sealed partial class Combat
             foreach(var peer in Bots)if(BlockedByBot(bot,before,next,false,peer)){busy=true;break;}
             if(busy)continue;
             double stride=Across(before,next);
-            StepSound(before,next,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
+            StepSound(before,next,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:Fade(bot.VeilEnd-Time)>.5,walker:bot);
             bot.Eye=next;bot.Speed=stride/dt;bot.WalkPhase+=stride/100;bot.Travel+=stride;
             return true;
         }

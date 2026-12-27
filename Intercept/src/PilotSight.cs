@@ -28,7 +28,7 @@ public sealed partial class Combat
             if(s.Hull>0&&s.Owner!=Side)Pick(HitBox(eye,end,s.Center+new V(0,0,29)),ContactKind.Flag,s.Id);
         if(Side>0&&factory is {} site)Pick(HitBox(eye,end,site),ContactKind.Factory);
         if(Side<0)for(int i=0;i<posts.Count;i++)
-            if(posts[i].Hull>0)Pick(HitBox(eye,end,posts[i].Position),ContactKind.Post,i);
+            if(posts[i].Hull>0)Pick(CapsuleHull.Hit(eye,end,posts[i].Position),ContactKind.Post,i);
         int station=TraceStation(eye,end,ref t);
         if(station>=0){kind=ContactKind.Station;n=station;}
         return new(eye+(end-eye)*t,normal,kind,n,actor,vehicle);

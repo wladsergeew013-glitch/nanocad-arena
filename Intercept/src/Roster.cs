@@ -301,7 +301,7 @@ public sealed partial class Combat
             bot.Eye=p;
         }
         double moved=(bot.Eye-start).Length;
-        StepSound(start,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:bot.VeilEnd>Time);
+        StepSound(start,bot.Eye,bot.Id,bot.IsCt,bot.Travel,dt,false,veiled:Fade(bot.VeilEnd-Time)>.5,walker:bot);
         bot.WalkPhase+=moved/100;bot.Travel+=moved;bot.Speed=moved/dt;
         bot.StuckTime=moved<dt*35?bot.StuckTime+dt:0;
     }

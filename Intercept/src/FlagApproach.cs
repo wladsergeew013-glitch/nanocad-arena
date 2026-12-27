@@ -24,7 +24,7 @@ public sealed partial class Combat
     private bool FoundationClear(int id)
     {
         V c=Sector.Location(id);
-        if(PodNearby(c,116))return false;
+        if(PodNearby(c,CapsuleHull.Tower))return false;
         foreach(var post in postsInPlay)if(post.Fold<=0&&Across(post.Eye,c)<122)return false;
         if(!Dead&&!Driving&&Scene.OverTower(lastEye,c))return false;
         // A downed unit still owns its revive location until it redeploys.

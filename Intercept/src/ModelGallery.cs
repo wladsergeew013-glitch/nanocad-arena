@@ -52,8 +52,9 @@ internal sealed partial class ModelGallery
         Page.Edges=>L("Ближний бой","Melee"),Page.Chassis=>L("Шасси","Chassis"),Page.Slots=>L("Оснащение","Equipment"),
         Page.Parts=>Rig.Socket(slot,Unit,east,language),_=>L("Образцы модулей","Module samples")};
     private string BladeName=>Combat.EdgeName(edge,language);
-    private string EdgeAction=>edge switch{0=>L("Двойной удар","Double cut"),1=>L("Выпад","Lunge"),_=>L("Взмах","Sweep")};
-    private string ClipName=>tab==3?Fall(selection[3]):Blade&&swinging?EdgeAction:tab==2&&!Blade?L("Перезарядка","Reload"):walking?L("Ходьба","Walk"):L("Стойка","Idle");
+    private bool CloseWeapon=>Kit.Shape=="knife";
+    private string EdgeAction=>!Blade?(east?L("Удар клинками","Blade attack"):L("Удар ножом","Knife attack")):edge switch{0=>L("Двойной удар","Double cut"),1=>L("Выпад","Lunge"),_=>L("Взмах","Sweep")};
+    private string ClipName=>tab==3?Fall(selection[3]):CloseWeapon&&swinging?EdgeAction:tab==2&&!CloseWeapon?L("Перезарядка","Reload"):walking?L("Ходьба","Walk"):L("Стойка","Idle");
     internal ModelGallery(UiLanguage lang,Scene? field=null){language=lang;scene=field;}
     private Row[] Options()
     {
@@ -67,9 +68,9 @@ internal sealed partial class ModelGallery
             case Page.Armor:return Enumerable.Range(0,east?4:3).Select(i=>new Row(Suit(i),Id:i,Chosen:i==selection[0])).ToArray();
             case Page.Edges:return Enumerable.Range(0,3).Select(i=>new Row(Combat.EdgeName(i,language),
                 i switch{0=>L("Быстрая серия","Quick strikes"),1=>L("Дальний выпад","Long reach"),_=>L("Удар по группе","Area sweep")},Id:i,Chosen:i==edge)).ToArray();
-            case Page.Animation:if(Blade)return new Row[]{new(L("Стойка","Idle"),Id:0,Chosen:tab!=3&&!swinging&&!walking),
+            case Page.Animation:if(CloseWeapon)return new Row[]{new(L("Стойка","Idle"),Id:0,Chosen:tab!=3&&!swinging&&!walking),
                 new(L("Ходьба","Walk"),Id:1,Chosen:tab!=3&&!swinging&&walking),
-                new(EdgeAction,BladeName,Id:2,Chosen:tab!=3&&swinging),Open(Page.Falls,tab==3?Fall(selection[3]):"")};
+                new(EdgeAction,Blade?BladeName:Armory.Name(Kit,east),Id:2,Chosen:tab!=3&&swinging),Open(Page.Falls,tab==3?Fall(selection[3]):"")};
                 return new Row[]{new(L("Стойка","Idle"),Id:0,Chosen:tab==0&&!walking),new(L("Ходьба","Walk"),Id:1,Chosen:tab==0&&walking),
                 new(L("Перезарядка","Reload"),L("От первого лица","First person"),Id:2,Chosen:tab==2),Open(Page.Falls,tab==3?Fall(selection[3]):"")};
             case Page.Falls:return Enumerable.Range(0,6).Select(i=>new Row(Fall(i),Id:i,Chosen:tab==3&&selection[3]==i)).ToArray();
@@ -149,14 +150,16 @@ internal sealed partial class ModelGallery
                 break;
             case Page.Edges:edge=id;swinging=true;walking=false;break;
             case Page.Animation:
-                walking=id==1;swinging=Blade&&id==2;
-                View(Blade?(tab==2?2:0):id==2?2:0);break;
+                walking=id==1;swinging=CloseWeapon&&id==2;
+                View(CloseWeapon?(tab==2?2:0):id==2?2:0);break;
             case Page.Falls:selection[3]=id;if(tab!=3)View(3);break;
             case Page.Chassis:selection[1]=id;break;
             case Page.Parts:rigs[RigId]=Gear.With(slot,new(id,1));break;
             case Page.Samples:selection[4]=id;break;
             case Page.Arsenal:
                 weapon=id;
+                swinging=CloseWeapon;
+                if(swinging)walking=false;
                 if(Combat.Catalog[id].Category==5)selection[0]=2;
                 if(tab==3)View(0);
                 break;
@@ -247,6 +250,7 @@ internal sealed partial class ModelGallery
                 else if(!Blade)
                 {
                     weapon=(weapon+1)%Combat.Catalog.Length;
+                    swinging=CloseWeapon;if(swinging)walking=false;
                     if(Kit.Category==5)selection[0]=2;
                     else if(selection[0]==3&&Kit.Category!=0)selection[0]=1;
                 }
@@ -430,8 +434,10 @@ internal sealed partial class ModelGallery
         var kit=Kit;
         double age=kit.Shape=="rotor"&&tick<.94?tick%kit.Interval:tick;
         bool melee=kit.Id=="knife";
-        double hit=melee?Math.Clamp(1-(tick%1.25-.3)/.37,0,1):Math.Max(0,1-age/Discharge.RecoilTime(kit));
-        double motion=Blade&&swinging&&tab!=3?Combat.SweepPose(tick%1.25-.48,edge):
+        double since=tick%1.25-.3;
+        bool cut=melee&&(swinging||root==Page.Arms)&&tab!=3;
+        double hit=melee&&(!cut||since<0)?0:Math.Max(0,1-(melee?since:age)/Discharge.RecoilTime(kit));
+        double motion=Blade&&cut?Combat.SweepPose(since-Combat.Windup,edge):
             !Blade&&melee?Math.Sin(hit*Math.PI):0;
         bool left=tick>=1.25;
         var fall=(EndEffect)selection[3];
@@ -439,8 +445,8 @@ internal sealed partial class ModelGallery
         {
             var snap=new CombatSnapshot(t,Array.Empty<ActorView>(),Array.Empty<Impact>(),kit,kit.Magazine,
                 !melee&&tick>1.3?(tick-1.3)/1.2:0,hit,!melee&&Discharge.Visible(kit,age),false,100,100,0,-1,false,false,"",Array.Empty<string>())
-                {ShotAge=age,ShotIndex=(int)(t/kit.Interval),SpentBrass=!east&&age<.52?new[]{age}:Array.Empty<double>(),
-                 PlayerTeam=east?Team.CT:Team.T,MoveSpeed=Blade&&!walking?0:60,WalkPhase=t*.9,
+                {ShotAge=age,ShotIndex=(int)(t/kit.Interval),SpentBrass=!melee&&!east&&age<.52?new[]{age}:Array.Empty<double>(),
+                 PlayerTeam=east?Team.CT:Team.T,MoveSpeed=melee&&!walking?0:60,WalkPhase=t*.9,
                  Pilot=new Pilot(Blade?3:selection[0],0,0,0,0,1,Array.Empty<string>(),false),EdgeKit=Blade?edge:0,EdgeMotion=motion,LeftEdge=left};
             var parts=new List<ScreenPolygon>();ViewModels.Draw(parts,snap);
             foreach(var part in parts)

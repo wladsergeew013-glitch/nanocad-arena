@@ -26,7 +26,7 @@ public sealed partial class Combat
                     return L("Рядом техника","Vehicle nearby");
         foreach(var s in sectors)if(Across(spot,s.Center)<86)return L("Зона башни","Tower site");
         foreach(var c in grid)if(Across(spot,c.Point)<66)return L("Зона генератора","Generator site");
-        if(PodNearby(spot,73))return L("Сброс капсулы","Pod landing");
+        if(PodNearby(spot,CapsuleHull.Box))return L("Сброс капсулы","Pod landing");
         foreach(var p in postsInPlay)if(Across(spot,p.Eye)<66)return L("Рядом станция","Station nearby");
         int count=0;
         foreach(var box in crates)

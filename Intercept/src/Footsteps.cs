@@ -6,7 +6,7 @@ public sealed partial class Combat
 {
     internal event Action<GameAudio.Voice>? Stepped;
 
-    private void StepSound(V from,V at,int id,bool east,double phase,double dt,bool soft,bool landing=false,bool veiled=false,CombatSnapshot? listener=null)
+    private void StepSound(V from,V at,int id,bool east,double phase,double dt,bool soft,bool landing=false,bool veiled=false,CombatSnapshot? listener=null,int suitIndex=1,Bot? walker=null)
     {
         if(Stepped==null||!SoundOn||planning||dt<=0)return;
         if(listener==null?(Dead&&FieldCamera==null)||Driving||landingPlayer||!CanFight:listener.Dead||listener.Freeze>0)return;
@@ -27,15 +27,24 @@ public sealed partial class Combat
         bool mech=!Demolition&&east;
         var kind=landing?Sound.Land:mech?Sound.ServoA:scene.Arena.Snow?Sound.CrunchA:
             metal?Sound.GrateA:Sound.BootA;
+        if(!Demolition&&walker!=null)suitIndex=(int)BotArmor(walker);
+        bool heavy=!Demolition&&suitIndex==(int)Plating.Heavy;
+        if(heavy)kind=landing?mech?Sound.ServoStep:Sound.LoadStep:
+            mech?Sound.StrideA:scene.Arena.Snow?Sound.DriftA:Sound.TreadA;
         if((beat&1)!=0&&!landing)kind++;
         double gain=veiled?.14:landing?1.06:soft?.18:Math.Clamp(speed/207,.38,1.08);
+        if(heavy&&!veiled&&!soft)gain=Math.Min(1.11,gain*1.27+.16);
+        // Keep the cadence tied to travelled distance. Vary timbre without
+        // consuming the simulation random stream or retuning other emitters.
+        float pitch=(float)(1+.037*Math.Sin(beat*4.5+id*13.7)+
+            (heavy?-.038:!Demolition&&suitIndex==0?.046:0));
         if(self)
         {
-            Stepped(new(kind,(float)(gain*.36),0,1));
+            Stepped(new(kind,(float)(gain*.36),0,1,Speed:pitch));
             return;
         }
         double away=delta.Length;
-        double range=soft?310:Demolition?1180:900;
+        double range=veiled?155:soft?310:Demolition?1180:heavy?1010:900;
         if(away>=range)return;
         var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         var facing=new V(-right.Y,right.X,0);
@@ -54,7 +63,7 @@ public sealed partial class Combat
             filter=overhead?.23:.12;
         }
         if(delta.Dot(facing)<0)filter*=.63;
-        if(gain>=.012)Stepped(new(kind,(float)gain,(float)pan,(float)filter));
+        if(gain>=.012)Stepped(new(kind,(float)gain,(float)pan,(float)filter,Speed:pitch));
     }
 }
 
@@ -62,6 +71,7 @@ public sealed partial class GameAudio
 {
     internal readonly record struct Voice(Sound Kind,float Gain=1,float Pan=0,float Filter=1,
         bool World=false,int Delay=0,float Speed=1,int Emitter=0);
+    internal static bool Footfall(Sound kind)=>kind is >=Sound.BootA and <=Sound.Land or >=Sound.TreadA and <=Sound.ServoStep;
     // Each surface has alternating heel and toe transients. The steel
     // gallery rings after the contact. Snow gets a softer, longer crunch.
     private static short[] FootClip(Sound kind)
@@ -116,7 +126,7 @@ public sealed partial class GameAudio
         private readonly bool engine;
         private int ramp;
         private readonly int emitter;
-        private readonly bool continuous;
+        private readonly bool continuous,environment;
         private int sustain;
         private float envelope=1;
         internal readonly bool World;
@@ -132,8 +142,9 @@ public sealed partial class GameAudio
             World=voice.World;
             emitter=voice.Emitter;
             engine=IsEngine(Kind);
-            continuous=engine||Kind is Sound.Torch or Sound.Flare;
-            if(engine)envelope=0;
+            environment=IsAmbience(Kind);
+            continuous=engine||environment||Kind is Sound.Torch or Sound.Flare;
+            if(engine||environment)envelope=0;
             index=-256*Math.Clamp(voice.Delay,0,Rate/4);
             Tune(voice);
         }
@@ -146,27 +157,29 @@ public sealed partial class GameAudio
         private void Tune(Voice voice)
         {
             float pan=Math.Clamp(voice.Pan,-1,1);
-            left=voice.Gain*MathF.Sqrt(1-Math.Max(0,pan));
-            right=voice.Gain*MathF.Sqrt(1+Math.Min(0,pan));
+            // Keep headroom for quiet map details in the source clip.
+            float gain=environment?voice.Gain*.5f:voice.Gain;
+            left=gain*MathF.Sqrt(1-Math.Max(0,pan));
+            right=gain*MathF.Sqrt(1+Math.Min(0,pan));
             lagL=(int)(Math.Max(0,pan)*12);lagR=(int)(Math.Max(0,-pan)*12);
             filter=Math.Clamp(voice.Filter,.025f,1);
             targetStep=(int)Math.Round(256*Math.Clamp(voice.Speed,.75f,1.25f));
             if(!engine||step==0)step=targetStep;
-            sustain=engine?Rate*28/100:World?Rate*26/100:Rate*19/100;
-            weight=voice.Gain*(Kind is Sound.AirAlert or Sound.HelpReply?2.45f:Kind==Sound.Flyby?1.64f:
-                Kind is >=Sound.BootA and <=Sound.Land?1.8f:
-                Kind is Sound.Ice or Sound.Harbour or Sound.Furnace?.14f:World?1:2.1f);
+            sustain=environment?Rate*53/100:engine?Rate*28/100:World?Rate*26/100:Rate*19/100;
+            weight=voice.Gain*(Kind is Sound.AirAlert or Sound.HelpReply or Sound.Approach?2.45f:Kind==Sound.Flyby?1.64f:
+                Footfall(Kind)?1.8f:
+                environment?.14f:World?1:2.1f);
         }
         internal bool Sample(ref float l,ref float r)
         {
             if(continuous&&index>=0)
             {
-                if(index>=data.Length*256)index-=(data.Length-(engine?0:JetLoop))*256;
+                if(index>=data.Length*256)index-=(data.Length-(engine||environment?0:JetLoop))*256;
                 if(engine&&step!=targetStep&&--ramp<=0)
                 {step+=Math.Sign(targetStep-step);ramp=24;}
                 if(--sustain<0)
                 {
-                    envelope-=1f/(Rate*.12f);
+                    envelope-=1f/(Rate*(environment?.24f:.12f));
                     if(envelope<=0)return false;
                 }
                 else if(envelope<1)envelope=Math.Min(1,envelope+.001f);
@@ -180,7 +193,11 @@ public sealed partial class GameAudio
                 return fraction==0||i+1==data.Length?value:value+fraction*(data[i+1]-value);
             }
             loL+=filter*(At(k-lagL)-loL);
-            loR+=filter*(At(k-lagR)-loR);
+            // Decorrelate only the ambience. Keep a shared centre so
+            // mono downmixing never erases a cue or an entire sound.
+            float ear=At(k-lagR);
+            if(environment&&k>=0)ear=ear*.39f+At((k+Rate*3/7)%data.Length)*.74f;
+            loR+=filter*(ear-loR);
             float scale=Gain*envelope;
             l+=loL*left*scale;r+=loR*right*scale;
             index+=step;
@@ -191,7 +208,7 @@ public sealed partial class GameAudio
     private static void Admit(List<Channel> voices,Voice signal,short[][] clips,MixLevels levels)
     {
         if(signal.Gain<=0||(signal.World?levels.Gain(3):levels.Gain(signal.Kind))<=0)return;
-        if(IsEngine(signal.Kind)||signal.Kind is Sound.Torch or Sound.Flare)
+        if(IsEngine(signal.Kind)||IsAmbience(signal.Kind)||signal.Kind is Sound.Torch or Sound.Flare)
             foreach(var active in voices)if(active.Renew(signal))return;
         var next=new Channel(signal,clips[(int)signal.Kind]);
         if(voices.Count<Channels){voices.Add(next);return;}

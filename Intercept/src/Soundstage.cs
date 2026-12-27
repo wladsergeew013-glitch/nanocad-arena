@@ -19,7 +19,7 @@ public sealed partial class Combat
         var delta=point-origin;
         double distance=delta.Length;
         bool electric=kind is Sound.Evaporate or Sound.Reactor;
-        double reach=blast?3850:electric?1760:3010;
+        double reach=kind==Sound.Approach?580:blast?3850:electric?1760:3010;
         if(distance>reach)return;
         double yaw=facing??HearingYaw;
         var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
@@ -27,13 +27,13 @@ public sealed partial class Combat
         int bearing=((int)Math.Floor(Math.Atan2(across,ahead)*4/Math.PI+.5)+8)%8;
         int band=blast?3:electric?2:distance>790?1:0;
         int slot=band*8+bearing;
-        if(kind!=Sound.Flyby&&Time<heardUntil[slot])return;
+        if(kind is not (Sound.Flyby or Sound.Approach or Sound.Footing)&&Time<heardUntil[slot])return;
         double gain=(blast?.96:.81)*Math.Pow(1-distance/reach,1.08)/(1+distance/(blast?1510:590));
         bool covered=distance>42&&distance<1580&&scene.Trace(origin,point)<.988;
         if(covered)gain*=blast?.65:.47;
         gain*=power;
         if(gain<.014)return;
-        heardUntil[slot]=Time+(blast?.084:distance<530?.038:distance<1060?.076:.19);
+        if(kind!=Sound.Approach)heardUntil[slot]=Time+(blast?.084:distance<530?.038:distance<1060?.076:.19);
         if(Stepped==null){Cue(kind);return;}
         double filter=covered?.18:Math.Clamp(1-distance/1970,.16,.99);
         if(ahead<0)filter*=.63;
@@ -99,7 +99,7 @@ public sealed partial class Combat
                 (int)(old.Time/.15)!=(int)(now.Time/.15))
                 WorldSound(fire.Ionic?Sound.Flare:Sound.Torch,fire.Origin,false,1,now.PlayerEye,now.PlayerYaw,fire.Source);
         if(dt>.24||now.Dead||old.Dead||now.Viewer!=old.Viewer)return;
-        StepSound(old.PlayerEye,now.PlayerEye,0,now.PlayerTeam==Team.CT,old.WalkPhase*100,dt,false,listener:now);
+        StepSound(old.PlayerEye,now.PlayerEye,0,now.PlayerTeam==Team.CT,old.WalkPhase*100,dt,false,veiled:now.Veil>.5,listener:now,suitIndex:now.Pilot.Suit);
         foreach(var actor in now.Actors)
         {
             if(actor.Id==now.Viewer)continue;
@@ -111,8 +111,16 @@ public sealed partial class Combat
                 if(actor.End==EndEffect.Mist)Listen(Sound.Evaporate,actor.Eye);
                 continue;
             }
+            if(actor.Kit=="knife")
+            {
+                if(actor.Veil>0&&prior.Veil<=0)CloseSound(Sound.Cloak,actor.Eye,listener:now);
+                if(actor.Veil<=0&&prior.Veil>0)CloseSound(Sound.Reveal,actor.Eye,listener:now);
+                if(actor.LeftEdge!=prior.LeftEdge||actor.EdgeMotion<0&&prior.EdgeMotion>=0)
+                    CloseSound(!now.Bomb.Enabled&&actor.IsCt?actor.EdgeKit switch
+                        {1=>Sound.Lance,2=>Sound.Cleaver,_=>Sound.Shard}:Sound.Blade,actor.Eye,listener:now);
+            }
             StepSound(prior.Eye,actor.Eye,actor.Id==0?-1:actor.Id,actor.IsCt,prior.WalkPhase*100,dt,
-                false,veiled:actor.Veil>0,listener:now);
+                false,veiled:actor.Veil>.5,listener:now,suitIndex:actor.Suit);
         }
     }
     private readonly (double At,double Travel)[] engines=new (double,double)[10];

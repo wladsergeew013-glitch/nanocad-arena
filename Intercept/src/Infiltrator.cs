@@ -25,18 +25,16 @@ public sealed partial class Combat
         if(Menu==0&&key=='8'){suitOpen=true;return true;}
         if(key is >= '1' and <= '3')
         {
-            edgeKit=key-'1';CloseMenu();Cue(Sound.Shift);
+            bladeAt=null;edgeKit=key-'1';CloseMenu();Cue(Sound.Shift);
             nextShot=Math.Max(nextShot,Time+.22);return true;
         }
         if(key=='0')CloseMenu();
         return true;
     }
-    private bool Swipe(CameraPose camera)
+    private void Swipe(CameraPose camera)
     {
         var kit=Edges[edgeKit];var front=new V(Math.Sin(camera.Yaw),Math.Cos(camera.Yaw),0);
-        nextShot=Time+kit.Delay;lastShot=Time;Shots++;veilEnd=0;
-        if(edgeKit==0)leftEdge=!leftEdge;
-        Cue(edgeKit switch{1=>Sound.Lance,2=>Sound.Cleaver,_=>Sound.Shard});
+        bool contact=false;
         bool Visible(V p,Base? victim=null)
         {
             var d=p-camera.Eye;
@@ -47,12 +45,12 @@ public sealed partial class Combat
             if(!Visible(b.Eye))continue;
             bool ambush=(camera.Eye-b.Eye).Unit.Dot(new V(Math.Sin(b.Heading),Math.Cos(b.Heading),0))<-.6;
             Damage(b,ambush?kit.Power*2.15:kit.Power,true,b.Eye,item:EdgeName(edgeKit,Language),impact:ambush?DamageType.Ambush:DamageType.Blade);
-            Hits++;if(edgeKit!=2)break;
+            contact=true;Hits++;if(edgeKit!=2)break;
         }
-        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v))HitUnit(v,kit.Power*.48,true);
-        foreach(var s in sectors)if(s.Owner==-Side&&s.Hull>0&&Visible(s.Center))BreakTower(s.Id,kit.Power*.6);
-        if(Visible(BaseContact(camera.Eye)))StrikeBase(false,kit.Power*.5,true);
-        return true;
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v)){contact=true;HitUnit(v,kit.Power*.48,true);}
+        foreach(var s in sectors)if(s.Owner==-Side&&s.Hull>0&&Visible(s.Center)){contact=true;BreakTower(s.Id,kit.Power*.6);}
+        if(Visible(BaseContact(camera.Eye))){contact=true;StrikeBase(false,kit.Power*.5,true);}
+        if(contact)CloseSound(Sound.EdgeHit,camera.Eye,true);
     }
     // Contact the actual plinth on the accessible side. The distant routing
     // waypoint is not a damageable part of the building.
@@ -87,6 +85,8 @@ public sealed partial class Combat
         if(b.SlashTarget==0)
         {
             if(Math.Abs(error)>.48||b.NextShot>Time)return true;
+            if(b.VeilEnd>Time)CloseSound(Sound.Reveal,b.Eye);
+            CloseSound(Sound.Shard,b.Eye);
             b.VeilEnd=0;b.SlashTarget=target;b.LeftEdge=!b.LeftEdge;b.SlashAt=Time+Windup;b.NextShot=b.SlashAt+.36;
         }
         else if(b.SlashTarget!=target||Time-b.SlashAt>.19)b.SlashTarget=0;
@@ -96,7 +96,7 @@ public sealed partial class Combat
             if(Math.Abs(error)>.48)return true;
             if(site<0)StrikeBase(false,Edges[0].Power*.5,false);
             else BreakTower(site,Edges[0].Power*.6);
-            RemoteAudio(b.Eye,contact,false);
+            CloseSound(Sound.EdgeHit,contact);
         }
         return true;
     }
@@ -119,7 +119,7 @@ public sealed partial class Combat
     // Frontal cuts must clear the armour. A successful ambush bypasses the plate.
     internal static double BladeHit(double power,Plating armor,bool rear)=>
         power*Balance.Factor(rear?DamageType.Ambush:DamageType.Blade,armor);
-    private const double Windup=.22;
+    internal const double Windup=.22;
     private void CloseFighter(Bot b,Player p,V target,Bot? victim)
     {
         int id=victim?.Id??-1;
@@ -129,6 +129,8 @@ public sealed partial class Combat
         if(b.SlashTarget==0)
         {
             if(!reachable||Time<b.NextShot||Time<b.ReactAt)return;
+            if(b.VeilEnd>Time)CloseSound(Sound.Reveal,b.Eye);
+            CloseSound(Sound.Shard,b.Eye);
             b.VeilEnd=0;b.SlashTarget=id;b.LeftEdge=!b.LeftEdge;b.SlashAt=Time+Windup;
             b.NextShot=b.SlashAt+.36;
             return;
@@ -151,6 +153,6 @@ public sealed partial class Combat
             HurtPlayer(rear?113:46,p,b.Eye,rear?DamageType.Ambush:DamageType.Blade);
             if(Dead){Earn(b);b.Kills++;PayBot(b,280);Record(b.Id,0,b.IsCt,"PRISM");}
         }
-        RemoteAudio(b.Eye,target,false);
+        CloseSound(Sound.EdgeHit,target);
     }
 }

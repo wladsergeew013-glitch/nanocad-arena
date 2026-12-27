@@ -85,6 +85,17 @@ internal static class StrikeScreen
 
     internal static void Warning(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot g)
     {
+        if(!g.Drive.Active)foreach(var pod in g.Pods)
+        {
+            if(!CapsuleHull.Under(pod.Position,g.PlayerEye,false))continue;
+            double remaining=Math.Max(0,pod.Arrival-g.Time);
+            PortHud.Box(list,-226,199,452,46,night);
+            PortHud.Box(list,-226,199,5,46,red);
+            PortHud.Box(list,-221,199,447*Math.Clamp(remaining/DropPod.Duration,0,1),3,red);
+            labels.Add(new(new(-204,215,90),g.Language.Pick("КАПСУЛА   /   ОТОЙДИТЕ","DROP POD   /   GET CLEAR"),18,red));
+            labels.Add(new(new(135,215,90),remaining.ToString("0.0")+g.Language.Pick(" с"," s"),18,ink));
+            return;
+        }
         bool friendly=true;
         AirPass? nearest=null;
         double distance=double.MaxValue;

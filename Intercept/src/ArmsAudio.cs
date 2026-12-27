@@ -33,7 +33,7 @@ public sealed partial class GameAudio
         Sound.Comet=>new(Tone.Flux,.699,616,61,.58,.9,.122,14600),
         Sound.Moss=>new(Tone.Spray,.38,581,134,.8,.55,.084,13400),
         Sound.Phase=>new(Tone.Beam,.61,1990,260,.27,.87,.116,11300),
-        Sound.Blade=>new(Tone.Swipe,.249,85,365,.57,.23,.041,12300),
+        Sound.Blade=>new(Tone.Swipe,.23,85,365,.57,.23,.041,10300),
 
         Sound.Flux=>new(Tone.Beam,.157,1474,367,.33,.41,.031,9800),
         Sound.VeilRay=>new(Tone.Beam,.139,1070,590,.15,.28,.041,7100),
@@ -157,8 +157,15 @@ public sealed partial class GameAudio
                 case Tone.Swipe:
                     double pass=Math.Pow(Math.Sin(Math.PI*u),1.52);
                     v=(.48*body+.36*thud+crack*hard*.48)*pass+.31*crack*c;
-                    if(kind!=Sound.Blade)
-                        v+=power*pass*(.65*tone+.27*Math.Sin(phase*.51))+
+                    if(kind==Sound.Blade)
+                    {
+                        // Pulse of air across the edge, with the point of
+                        // maximum speed just ahead of physical contact.
+                        double rush=Math.Exp(-Math.Pow((u-.444)/.235,2));
+                        v=(thud*.37+body*.295+crack*.052)*rush+
+                            (.44*slow+.038*crack)*pass+.065*body*c;
+                    }
+                    else v+=power*pass*(.65*tone+.27*Math.Sin(phase*.51))+
                            .32*Math.Sin(phase*1.98)*Pulse(t-p.Length*.46,19);
                     break;
                 case Tone.Spray:

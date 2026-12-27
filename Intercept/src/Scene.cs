@@ -26,6 +26,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal double SortKey;
     // Atmosphere travels with its world polygon when a BSP plane splits it.
     internal byte Opacity {get;set;}=255;
+    internal ushort Mirage {get;set;}
     // One-based index into this frame's projected particles. Negative means vector fallback.
     internal int FireLayer {get;set;}
     public DraftMark[]? Marks {get;init;}
@@ -36,7 +37,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal void Reuse(V[] points,int color,int face)
     {
         System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
-        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Center=CenterOf(points);SortKey=0;
+        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Mirage=0;Center=CenterOf(points);SortKey=0;
     }
 }
 // Thousands of faces per view. Store their immutable descriptors in the list
@@ -45,6 +46,7 @@ public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1)
 {
     // Optional atmospheric pass. Solid geometry always carries the silhouette.
     public byte Opacity {get;init;}=255;
+    internal ushort Mirage {get;init;}=0;
     internal int FireLayer {get;init;}=0;
 }
 public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918)
@@ -504,7 +506,7 @@ public sealed partial class Scene
         var points=ClipPlane(source.Points,plane,sign);
         Patch part=scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
             :new(points,source.Color,source.Normal,source.FaceId);
-        part.Opacity=source.Opacity;part.FireLayer=source.FireLayer;
+        part.Opacity=source.Opacity;part.Mirage=source.Mirage;part.FireLayer=source.FireLayer;
         return part;
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
@@ -624,7 +626,7 @@ public sealed partial class Scene
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
             double range=delta.Length;
-            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity,FireLayer=patch.FireLayer});visiblePatches++;
+            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
@@ -665,7 +667,7 @@ public sealed partial class Scene
                         Insert(root,patch,actors);
                     continue;
                 }
-                int? outline=combat.TeamColorOutlines?Banner.Color(actor.IsCt):null;
+                int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
                 // Keep the same 3D loadout at any range. Resolve fine trim when
                 // one world unit covers at least one pixel on the 1600x900 plane.
                 bool detail=(center-eye).Dot(forward)<=focal;
@@ -771,7 +773,7 @@ public sealed partial class Scene
                 if(!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
-                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false,Incoming.Length:>0})
+                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
             if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
@@ -818,7 +820,7 @@ public sealed partial class Scene
         }
         foreach(var actor in combat.Actors)
         {
-            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT):actor.IsCt!=combat.Economy.Home.East&&!combat.Seen(actor.Eye))continue;
+            if(combat.Bomb.Enabled?actor.IsCt!=(combat.PlayerTeam==Team.CT):actor.IsCt!=combat.Economy.Home.East&&(actor.Veil>=.6||!combat.Seen(actor.Eye)))continue;
             var p=P(actor.Eye);bool alive=actor.Fall==0;
             if(alive)
             {

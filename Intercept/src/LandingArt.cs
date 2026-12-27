@@ -86,7 +86,7 @@ internal static partial class WorldArt
     }
 
     private static void LandingShell(Mesh m,V ground,V eye,double age,double height,bool guard,bool ruined,
-        double heading,double shot,PlumeView air,bool snow)
+        double heading,double shot,PlumeView air,bool snow,V exitDir=default,double pitch=0)
     {
         V x=new(1,0,0);
         bool close=(ground-eye).Length<530;
@@ -101,79 +101,112 @@ internal static partial class WorldArt
             }
             return;
         }
-        int shell=guard?0xF19A37:0xDE5932,ink=0x172734,steel=0x788DA5;
-        m.LandingShadow(ground,38,height);
-        LandingZone(m,ground,air,age,1,snow,shell);
-        double open=EaseInOut((age-.032)/.48),deploy=EaseInOut((age+.89)/.73);
-        double spring=age>0&&age<.41?4*Math.Sin(age*16)*Math.Exp(-7*age):0;
+        int shell=guard?0xF09A31:0xDA5831,ink=0x152432,steel=0x839BB0;
         var bottom=ground+Z*height;
-        var core=bottom+Z*(7-spring);
-        m.Round(bottom,bottom+Z*9,x,17,17,ink,1.19,close);
-        m.Round(core,core+Z*5,x,21,21,steel,.95,close);
-        m.Round(core+Z*5,core+Z*47,x,17,17,0x293944,.85,close);
-        m.Round(core+Z*47,core+Z*55,x,15,15,0x101C29,.87,close);
-        m.Round(core+Z*53,core+Z*57,x,13,13,0xFFCE76,.97,close);
-        m.Round(core+Z*57,core+Z*68,x,14,14,0x394F67,.51,close);
-        if(close)m.Round(core+Z*68,core+Z*69,x,6.6,6.6,0xC4DDE8);
+        m.LandingShadow(ground,68,height);
+        LandingZone(m,ground,air,age,1.26,snow,shell);
+        double deploy=EaseInOut((age+.85)/.72),open=EaseInOut((age+.025)/.198);
+        double spring=age>0&&age<.41?4*Math.Sin(age*16)*Math.Exp(-7*age):0;
+        var core=bottom-Z*spring;
+        const double half=CapsuleHull.Half,floor=CapsuleHull.Floor,lintel=CapsuleHull.Lintel;
+        // A hollow pressure cell. The real passenger walks through a clear
+        // opening between diagonal struts while the five leaves stack above.
+        m.Bevel(bottom,core+Z*floor,x,half,half,ink);
+        m.Bevel(core+Z*(floor-2),core+Z*floor,x,half+.8,half+.8,steel);
+        m.Bevel(core+Z*lintel,core+Z*106,x,half+1,half+1,0x243849);
+        m.Bevel(core+Z*106,core+Z*117,x,half,half,0x566C80,.65);
+        m.Round(core+Z*117,core+Z*121,x,26,26,ink,.88,close);
+        m.Round(core+Z*121,core+Z*123,x,23,23,0xFFC368,.96,close);
+        m.Round(core+Z*123,core+Z*CapsuleHull.Height,x,22,22,steel,.8,close);
         for(int i=0;i<4;i++)
         {
-            double angle=i*Math.PI*.5;
-            V d=new(Math.Cos(angle),Math.Sin(angle),0),cross=Z.Cross(d);
-            V hinge=core+d*19+Z*4;
-            V panel=(Z*(1-.98*open)+d*(open*.96-.11)).Unit;
-            V normal=cross.Cross(panel).Unit;
-            double length=46-24*open;
-            var tip=hinge+panel*length;
-            m.Bevel(hinge,tip,cross,15,4.6,0x2F4251,.84);
-            V slab=hinge+normal*4.4;
-            m.Bevel(slab+panel*3.1,slab+panel*(length*.73),cross,12.7,1.67,shell,.91);
-            for(int j=0;j<2;j++)
+            V d=CapsuleHull.Axis(i),cross=Z.Cross(d);
+            bool door=exitDir.Dot(d)>.9;
+            double lift=door?open:0;
+            V rim=core+d*42;
+            if(door&&lift>.025)
             {
-                V stripe=slab+normal*1.8+panel*(length*(.31+j*.115));
-                m.Part(stripe-cross*5-panel*1.8,stripe+cross*5+panel*1.8,normal,.7,1.48,0xFDE4AB);
+                V pad=rim+Z*(floor-.7);
+                m.Bevel(pad,pad+d*(28*lift)-Z*(5.6*lift),cross,35,1.15,0x657988,.91);
+                if(close)for(int j=0;j<3;j++)
+                {
+                    var p=pad+Z*1.24+(d*7-Z*1.4)*((j+1)*lift);
+                    m.Part(p-cross*31,p+cross*31,d,1.6,.38,j==2?0xF3BA5D:0x334557);
+                }
             }
-            m.Part(hinge+panel*(length*.75)+normal*4.5,tip+normal*4,cross,9.7,.77,0x283D4D,.81);
-            if(close)
+            if(door||close)
             {
-                m.Part(tip+normal*5-panel*5.4,tip+normal*5-panel*3.5,cross,5.6,.57,0xFFEFAC);
+                for(int j=0;j<5;j++)
+                {
+                    double step=(lintel-floor)/5;
+                    V a=rim+Z*(floor+j*step+(lintel-floor-j*step)*lift)+d*(lift*(j-1)*3.2);
+                    V b=a+Z*step;
+                    m.Bevel(a,b,cross,39.5,1.45,0x283B4C);
+                    V front=a+d*1.46;
+                    double w=j==4?25:j==0?30:34;
+                    m.Bevel(front+Z*.6,front+Z*(step-.65),cross,w,1.24,j==4?ink:shell);
+                    if(j==4)
+                    {
+                        V bar=front+d*1.4+Z*9;
+                        m.Part(bar-cross*13,bar+cross*13,Z,1.5,.4,age<0?0xFF8753:0xFFEAAB);
+                    }
+                    if(j==1||j==2)
+                    {
+                        V stripe=front+d*1.36+Z*11;
+                        for(int k=-1;k<=1;k+=2)
+                            m.Part(stripe+Z*3,stripe+cross*(k*14)-Z*3,d,.6,2.1,0xFFF1CF);
+                    }
+                }
+            }
+            else
+            {
+                m.Bevel(rim+Z*floor,rim+Z*lintel,cross,40,2.7,shell,.9);
+                m.Part(rim+d*3+Z*82,rim+d*3+Z*98,cross,25,.75,ink);
+            }
+            if(close&&exitDir.Dot(d)<-.9)
+            {
+                var chair=core+d*35;
+                m.Bevel(chair+Z*17,chair+Z*79,cross,19,6,0x0C1928,.74);
+                m.Bevel(chair+Z*76,chair+Z*89,cross,14,7,0x708495);
                 for(int k=-1;k<=1;k+=2)
                 {
-                    var rail=hinge+cross*(k*13)+normal*3.2;
-                    m.Part(rail,rail+panel*(length*.88)-cross*(k*1.9),cross,1.2,1.67,0x829BA8);
-                    V seam=core+d*16+Z*11+cross*(k*6);
-                    m.Part(seam,seam+Z*30,cross,1.35,1.2,0x405969);
+                    V belt=chair+cross*(k*10)-d*6;
+                    m.Part(belt+Z*25,belt+Z*74,cross,2.7,1.4,0xEC7E39);
                 }
-                var band=hinge+normal*4.7+panel*2;
-                m.Part(band,band+panel*3,cross,11,.56,0xF5DB9D);
-                m.Round(hinge-cross*13,hinge+cross*13,panel,3.8,3.8,ink);
             }
-            // Diagonal hydraulic outriggers leave an unobstructed door.
-            d=(d+cross).Unit;cross=Z.Cross(d);
-            V boot=bottom+d*(19+13*deploy)+Z*(14-12*deploy);
-            V nozzle=core+Z*13+d*23;
-            m.Bevel(boot+Z*3,core+d*16+Z*44,cross,4.6,4.4,0x465B6F,.82);
-            m.Round(boot,boot+Z*5,cross,6.4,6.4,ink,.68);
-            m.Bevel(nozzle,nozzle+Z*21-d*3,cross,5.1,5.1,steel,.74);
-            m.Round(nozzle-Z*4,nozzle+Z*3,cross,5.9,5.9,ink,.75);
-            m.Round(nozzle-Z*2,nozzle+Z*.4,cross,6,6,age<0?0xFFB343:shell);
+            V axis=(d+cross).Unit,rail=Z.Cross(axis);
+            V frame=core+axis*65;
+            V boot=bottom+axis*(58+10*deploy)+Z*(19-19*deploy);
+            V nozzle=core+Z*29+axis*68;
+            m.Bevel(frame+Z*8,frame+Z*101,rail,6,6,0x293F53,.95);
+            m.Bevel(boot+Z*4,frame+Z*89,rail,6.8,5.1,steel,.72);
+            m.Round(boot,boot+Z*7,rail,9,9,ink,.63);
+            m.Bevel(nozzle,nozzle+Z*44-axis*3,rail,8,7.8,0x334759,.8);
+            m.Round(nozzle-Z*8,nozzle+Z*3,rail,8.9,8.9,ink,.75);
+            m.Round(nozzle-Z*6,nozzle-Z*3,rail,8.9,8.9,age<0?0xFFAB3C:shell,.91);
+            m.Bevel(frame+Z*72,frame+Z*100-axis*8,rail,8.3,8.4,shell,.8);
             if(close)
             {
-                var valve=core+Z*27+d*25;
-                m.Round(valve,valve+d*3,Z,3.8,3.8,ink);
-                m.Round(valve+d*3,valve+d*3.7,Z,2.4,2.4,0xFFBD5C);
-                m.Part(boot+Z*4,core+Z*29+d*19,cross,1.9,1.95,0xC6D9E7);
+                V valve=nozzle+Z*32+axis*6;
+                m.Round(valve,valve+axis*3,Z,4.7,4.7,ink);
+                m.Round(valve+axis*3,valve+axis*4,Z,2.8,2.8,0xFFCE8B);
+                m.Part(boot+Z*7+rail*5.8,frame+Z*46+rail*6,rail,1.9,2,0xC6D9E7);
+                m.Bevel(frame+Z*98-axis*5,core+axis*29+Z*116,rail,6.3,4,0x233D50,.55);
             }
-            Brake(m,nozzle-Z*4,d,air,height,age,1,false,i);
+            Brake(m,nozzle-Z*8,axis,air,height,age,1.55,false,i);
         }
         if(guard&&open>.03)
         {
-            V dir=new(Math.Cos(heading),Math.Sin(heading),0);
-            V gun=core+Z*(52+19*open);
-            m.Bevel(gun-dir*10,gun+dir*7,Z,6,10,ink,.87);
-            m.Round(gun+dir*6,gun+dir*(8+23*open),Z,3.4,3.4,steel,.82);
-            m.Round(gun+dir*(7+23*open),gun+dir*(10+23*open),Z,4,4,ink);
+            double deployGun=EaseInOut((age-.05)/.42);
+            V dir=new(Math.Cos(heading)*Math.Cos(pitch),Math.Sin(heading)*Math.Cos(pitch),Math.Sin(pitch));
+            V gun=core+Z*(119+(CapsuleHull.Cannon-119)*deployGun);
+            m.Round(core+Z*116,gun,x,14,14,ink,.78,close);
+            m.Bevel(gun-dir*15,gun+dir*11,Z,8,12,ink,.88);
+            m.Bevel(gun-dir*10+Z*3,gun+dir*6+Z*3,Z,6,12.7,shell,.88);
+            m.Round(gun+dir*8,gun+dir*(13+25*deployGun),Z,3.8,3.8,steel,.81);
+            m.Round(gun+dir*(12+25*deployGun),gun+dir*(17+25*deployGun),Z,4.5,4.5,ink);
             if(shot>=0&&shot<.089)
-                m.Round(gun+dir*33,gun+dir*(51-136*shot),Z,5,5,0xFFF1A4,.1);
+                m.Round(gun+dir*42,gun+dir*(67-178*shot),Z,6,6,0xFFF1A4,.1);
         }
     }
 

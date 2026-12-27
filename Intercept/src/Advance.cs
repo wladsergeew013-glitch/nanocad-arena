@@ -29,7 +29,7 @@ public sealed partial class Combat
         else player.StopMotion();
 
         if(player.Grounded&&CanMove)
-            StepSound(startEye,player.Eye,0,PlayerTeam==Team.CT,distanceBefore,dt,player.Crouched,airborne);
+            StepSound(startEye,player.Eye,0,PlayerTeam==Team.CT,distanceBefore,dt,player.Crouched,airborne,veiled:Veil>.5,suitIndex:suit);
         int round = RoundNumber;
         bool dead = Dead, deathCamera = ShowingFall;
 #if NANOCAD26

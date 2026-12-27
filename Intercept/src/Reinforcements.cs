@@ -79,17 +79,23 @@ public sealed partial class Combat
         }
         return true;
     }
-    private V? FreeExit(V origin,bool forPod=false)
+    private V? FreeExit(V origin,bool forPod=false,bool final=false)
     {
-        double radius=scene.InTower(origin)?112:49;
-        for(int i=0;i<8;i++)
+        int first=0;
+        if(forPod&&Side>0&&!Dead&&Across(origin,lastEye)<420)
         {
-            var d=new V(radius*Math.Cos(i*Math.PI/4),radius*Math.Sin(i*Math.PI/4),0);
+            var delta=lastEye-origin;
+            first=Math.Abs(delta.X)>Math.Abs(delta.Y)?delta.X>0?0:2:delta.Y>0?3:1;
+        }
+        double radius=forPod?CapsuleHull.Exit:scene.InTower(origin)?112:49;
+        for(int i=0;i<(forPod?4:8);i++)
+        {
+            var d=forPod?CapsuleHull.Axis((first+i)%4)*radius:new V(radius*Math.Cos(i*Math.PI/4),radius*Math.Sin(i*Math.PI/4),0);
             if(!scene.TryWalk(origin,d,out var p,40)||scene.Trace(origin,p)<.999||
                (NearCommander(p)&&Across(lastEye,p)<38))continue;
             bool free=true;
             foreach(var b in Bots)if(b.Alive&&SameLevel(p,false,b.Eye,b==seat&&peerBody?.Crouched==true)&&Across(b.Eye,p)<38){free=false;break;}
-            if(free&&!FootBlocked(p,p)&&(!forPod||!BlockedLanding(p)))return p;
+            if(free&&!FootBlocked(p,p)&&(!forPod||(final||!BlockedLanding(p))&&RampClear(origin,p)))return p;
         }
         return null;
     }

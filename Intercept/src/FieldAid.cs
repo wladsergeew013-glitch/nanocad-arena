@@ -19,7 +19,7 @@ public sealed partial class Combat
     private static LossKind Injury(EndEffect end)=>end switch
     {
         EndEffect.Helmet=>LossKind.Critical,
-        EndEffect.Burst=>LossKind.Blast,
+        EndEffect.Burst or EndEffect.Crushed=>LossKind.Blast,
         EndEffect.Acid or EndEffect.Mist=>LossKind.Dissolved,
         _=>LossKind.Ordinary
     };

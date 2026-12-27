@@ -47,7 +47,7 @@ public sealed partial class Combat
             }
             if(east&&factory is {} spot)Select(HitBox(a,b,spot),MossTarget.Factory,0);
             if(!east)for(int j=0;j<posts.Count;j++)
-                if(posts[j].Hull>0)Select(HitBox(a,b,posts[j].Position),MossTarget.Post,j);
+                if(posts[j].Hull>0)Select(CapsuleHull.Hit(a,b,posts[j].Position),MossTarget.Post,j);
             for(int j=0;j<postsInPlay.Count;j++)
             {
                 var station=postsInPlay[j];

@@ -55,6 +55,22 @@ public sealed partial class Combat
         return true;
     }
 
+    private bool EvadePod(Bot b,Player player,double dt)
+    {
+        if(b.Pilot||b.Project!=null||b.Helping>=0||b.Id==builder)return false;
+        foreach(var pod in pods)
+        {
+            // Different reaction times. A late crossing can still be fatal.
+            if(pod.Arrival-Time>1.41-b.Id%5*.119||!SameLevel(b.Eye,false,pod.Position))continue;
+            var away=(b.Eye-pod.Position) with{Z=0};
+            if(away.Dot(away)>82*82)continue;
+            if(away.Length<4)away=CapsuleHull.Axis(b.Id%4);
+            WalkBot(b,player,dt,away.Unit,190);
+            return true;
+        }
+        return false;
+    }
+
     private bool EvadeStrike(Bot b,Player player,double dt)
     {
         if(b.Pilot||b.Project!=null||b.Helping>=0||b.Id==builder)return false;

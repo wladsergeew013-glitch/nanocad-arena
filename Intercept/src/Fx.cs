@@ -1,5 +1,5 @@
 namespace CadDustLab;
-public enum EndEffect { None, Helmet, Burst, Heat, Acid, Mist }
+public enum EndEffect { None, Helmet, Burst, Heat, Acid, Mist, Crushed }
 internal static partial class WorldArt
 {
     private static void Emit(Mesh mesh,V p,double t,int tint,int count)
