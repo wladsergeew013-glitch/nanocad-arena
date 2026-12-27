@@ -20,8 +20,8 @@ public sealed partial class Combat
     {
         int percent=side==Side?0:OpponentBonus;
         hq.Metal+=WithBonus(MetalIncome(yards,side),BaseMetal,percent,ref hq.MetalRemainder);
-        return WithBonus(Income(side),BaseInfluence,percent,ref hq.CashRemainder);
+        return WithBonus(Income(side),HeadquartersIncome(BotCount,hq.Mask),percent,ref hq.CashRemainder);
     }
-    internal const int BaseMetal=3,BaseInfluence=24,YardYield=9;
+    internal const int BaseMetal=3,BaseInfluence=320,YardYield=9;
     internal const double SciencePerSector=.15,WavePerSector=.5;
 }

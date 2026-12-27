@@ -92,7 +92,7 @@ public sealed partial class Combat
                     Check(Sector.SpawnKey(i)==key&&Sector.IncomePoint(i),"deployment on economic flag");
                     sim.sectors[i]=new(i,side,side,false);
                 }
-                Check(sim.Income(side)==income+4*95,"four income flags");
+                Check(sim.Income(side)==income+4*225,"four income flags");
             }
             view=new Player(s);game.RestartRound(view);
             var landscape=new TacticalView(2,0,0).CenterAt(map.Snow?new V(887,879,0):new V(1740,1360,0));

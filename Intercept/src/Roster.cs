@@ -58,7 +58,7 @@ public sealed partial class Combat
         // like a replacement. Empty positions are retried by EconomyTick.
         if(!PurchaseReplacement(bot))return 0;
         Bots.Add(bot);team.HQ.Additions++;
-        team.HQ.EnlistAt=Time+(link!=null?2.5:team.HQ.Additions<=3?6:5);
+        team.HQ.EnlistAt=Time+(link!=null?2.5:1.55);
         bot.Taken=false;ReturnBot(bot,BarracksExit(east,bot.SquadSlot)??bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
         bot.JoinedUntil=Time+16;

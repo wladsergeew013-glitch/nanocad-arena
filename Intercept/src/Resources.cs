@@ -21,7 +21,7 @@ internal static class Resources
         int side=b.East?-1:1;
         double amount=id switch
         {
-            Cash=>Math.Min(5000-g.Field.Budget,Combat.IncomeFor(g.Sectors,side,g.BotCount)),
+            Cash=>Math.Min(5000-g.Field.Budget,Combat.IncomeFor(g.Sectors,side,g.BotCount,b.Mask)),
             Power=>Combat.PowerRate(g.Grid,side,b.Mask),
             Metal=>Combat.MetalIncome(g.Yards,side),
             _=>b.Campus.Lab==0?0:Combat.ScienceRate(b.Mask,Combat.Held(g.Sectors,side))

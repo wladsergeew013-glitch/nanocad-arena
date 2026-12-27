@@ -87,7 +87,15 @@ public sealed partial class Combat
         double paid=home.Science;
         Require(Tech.Has(home.Mask,3)&&Math.Abs(paid-108+Tech.Price(3))<1,"confirm logistics");
         Click(461,-293);Require(home.Science>=paid,"duplicate confirm is free");
-        Click(-683,-343);Require(topic==Tech.Autopilot,"last node");Snap("autopilot");
+        Click(-683,-343);Require(topic==Tech.Autopilot,"autopilot node");Snap("autopilot");
+        Click(53,-329);Click(461,-293);
+        Require(topic==Tech.InfluenceII&&!Tech.Has(home.Mask,Tech.InfluenceII),"influence prerequisite");
+        int rate=Income(Side),slots=Manpower(home);
+        Click(-273,-329);Require(topic==Tech.InfluenceI&&Income(Side)==rate,"income preview is free");Snap("income");
+        Click(461,-293);
+        Require(Income(Side)==rate+240&&Manpower(home)==slots,"influence I without new slots");
+        Click(53,-329);Click(461,-293);
+        Require(Income(Side)==rate+480&&Manpower(home)==slots,"influence II without new slots");Snap("income-ready");
         Select(Desk.Map);
         Require(mapView.Equals(view)&&!direct&&!garageOpen&&!treeOpen&&buildMode==0,"same camera on return");
         Click(-656,335);

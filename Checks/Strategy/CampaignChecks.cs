@@ -29,10 +29,10 @@ public sealed partial class Combat
         Check(Math.Abs(g.Generation(-held)/g.Generation(held)-1.10)<1e-8,"generator bonus");
         int beforeAI=g.rival.HQ.Metal,beforeUs=g.home.HQ.Metal,friendly=0,enemy=0;
         for(int turn=0;turn<10;turn++){friendly+=g.PayProduction(held,g.home.HQ);enemy+=g.PayProduction(-held,g.rival.HQ);}
-        Check(friendly==1190&&enemy==1285&&g.home.HQ.Metal==beforeUs+120&&g.rival.HQ.Metal==beforeAI+129,"exact fractional bonus on captured production");
+        Check(friendly==5450&&enemy==5675&&g.home.HQ.Metal==beforeUs+120&&g.rival.HQ.Metal==beforeAI+129,"exact fractional bonus on captured production");
         g.sectors[1]=g.sectors[1] with{Contested=true};
         g.yards[1]=g.yards[1] with{Disputed=true};
-        Check(g.PayProduction(-held,g.rival.HQ)==24&&g.rival.HQ.Metal==beforeAI+132,"no bonus when cut off");
+        Check(g.PayProduction(-held,g.rival.HQ)==320&&g.rival.HQ.Metal==beforeAI+132,"no bonus when cut off");
         g.RestartRound(player,true);
         g.Time=g.freezeEnds+1;
         foreach(int topic in new[]{3,18,19,20})
@@ -43,15 +43,31 @@ public sealed partial class Combat
             g.home.Mask|=1<<topic;
             int extra=topic switch{3=>3,18=>11,19=>27,_=>59};
             Check(g.Manpower(g.home)==extra&&g.Manpower(g.rival)==0,"only the researched side grows");
+            Check(HeadquartersIncome(g.BotCount,g.home.Mask)==320,"population grants no influence");
         }
+        g.home.Mask=0;g.home.Science=44;g.home.HQ.Lab=1;
+        for(int i=0;i<g.sectors.Length;i++)g.sectors[i]=new(i,0,0,false);
+        int original=g.Income(held);
+        g.Study(g.home,Tech.InfluenceII,true);
+        Check(g.home.Mask==0&&g.home.Science==44,"no shortcut to influence II");
+        g.Study(g.home,Tech.InfluenceI,true);
+        Check(g.home.Science==28&&g.Income(held)==original+240&&g.Manpower(g.home)==0,"income I without population");
+        g.Study(g.home,Tech.InfluenceI,true);g.Study(g.home,Tech.InfluenceII,true);
+        Check(g.home.Science==28&&g.Income(held)==original+240,"no duplicate payment or lab bypass");
+        g.home.HQ.Lab=2;g.Study(g.home,Tech.InfluenceII,true);
+        Check(g.home.Science==0&&g.Income(held)==original+480&&g.Manpower(g.home)==0,"income II without population");
+        g.rival.HQ.Lab=2;g.rival.Science=44;g.Study(g.rival,Tech.InfluenceII,false);
+        Check(g.rival.Mask==0&&g.rival.Science==44,"income II requires income I even in a level two lab");
+        g.Study(g.rival,Tech.InfluenceI,false);g.Study(g.rival,Tech.InfluenceII,false);
+        Check(g.PayProduction(-held,g.rival.HQ)==800,"no difficulty multiplier on HQ grants");
         g.RestartRound(player,true);
         g.Time=g.freezeEnds+1;
         for(int i=0;i<g.sectors.Length;i++)g.sectors[i]=new(i,0,0,false);
-        Check(g.Income(held)==24&&g.Income(-held)==24,"economy with no income points");
+        Check(g.Income(held)==320&&g.Income(-held)==320,"economy with no income points");
         g.sectors[1]=new(1,held,held,true);
-        Check(g.Income(held)==24&&Held(g.sectors,held)==0,"contested income paused");
+        Check(g.Income(held)==320&&Held(g.sectors,held)==0,"contested income paused");
         g.sectors[1]=g.sectors[1] with{Contested=false};
-        Check(g.Income(held)>80&&Held(g.sectors,held)==1,"secure flags support replacements");
+        Check(g.Income(held)==545&&Held(g.sectors,held)==1,"secure flags support replacements");
         g.sectors[1]=new(1,0,0,false);
         var peer=g.Bots.First(b=>!b.Enemy);
         foreach(var grade in new[]{Plating.Light,Plating.Medium,Plating.Heavy})

@@ -96,7 +96,7 @@ public sealed partial class Combat
             int first=g.TeamCredits;
             g.Record(1,2,false,"TEST");
             Require(g.TeamCredits==first,"kills do not finance new troops");
-            Require(Revenue(Array.Empty<Sector>(),1)==24,"four income ticks cover a basic soldier");
+            Require(IncomeFor(Array.Empty<Sector>(),1,9,0)==320,"base income covers four basic soldiers per tick");
             Require(!Tech.Eligible(0,18)&&Tech.Eligible(1<<3,18),"reserves depend on logistics");
             home.Science=600;
             g.Study(home,3,true);
@@ -110,7 +110,7 @@ public sealed partial class Combat
             Require(g.Bots.Count==9&&home.HQ.Training.Count==1&&g.TeamCredits==119,"manual specialist waits for full pay");
             g.TeamCredits=120;g.Time+=1.1;g.ExpandForce(home,true);
             Require(g.Bots.Count==10&&Deployed(g.Bots.Last())==Troop.Engineer&&g.TeamCredits==0&&home.HQ.Training.Count==0,"one engineer, one payment");
-            g.TeamCredits=500;g.Time+=2.4;g.ExpandForce(home,true);
+            g.TeamCredits=500;g.Time+=1.5;g.ExpandForce(home,true);
             Require(g.Bots.Count==10&&g.TeamCredits==500,"enlistment interval");
             g.Time+=.2;home.HQ.ReplaceLosses=false;g.ExpandForce(home,true);
             Require(g.Bots.Count==10&&g.TeamCredits==500,"automatic intake paused");
@@ -123,7 +123,7 @@ public sealed partial class Combat
                 Require(g.Snapshot().Strength(false).Limit==step.Item2,"tech limit "+step.Item2);
                 for(int i=g.Snapshot().Strength(false).Count;i<step.Item2;i++)
                 {
-                    g.TeamCredits=1000;g.Time+=6.1;
+                    g.TeamCredits=1000;g.Time+=1.6;
                     g.ExpandForce(home,true);
                     var b=g.Bots.Last();
                     Require(b.Alive&&!b.Enemy&&g.TeamCredits==1000-Army.Cost(Deployed(b),home.Mask)&&g.Snapshot().Strength(false).Count==i+1,"paid recruitment "+i);

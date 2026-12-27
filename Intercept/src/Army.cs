@@ -167,7 +167,7 @@ public sealed partial class Combat
         if(b!=seat)
         {
             int flags=Held(sectors,b.IsCt?-1:1);
-            team.HQ.ReplacementAt=Time+(flags==0?14:Math.Max(2,8-1.5*flags));
+            team.HQ.ReplacementAt=Time+(flags==0?2.5:Math.Max(.55,1.55-.25*flags));
         }
         b.Taken=false;
         ReturnToDuty(b);

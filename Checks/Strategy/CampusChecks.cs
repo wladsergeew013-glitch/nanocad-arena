@@ -132,10 +132,14 @@ public sealed partial class Combat
         Check(g.TeamCredits==0&&steel==h.Metal&&g.home.Power==power&&h.Training.Count==0&&g.InfantryUse(g.home)==starting+2,"one influence payment; heavy costs three slots");
         g.Command('3');Fall();g.Time+=9;g.TeamCredits=500;g.RefillSlot(unit);
         Check(!unit.Alive&&!h.ReplaceLosses&&g.TeamCredits==500,"manual-only mode respected");
-        g.Command('3');g.Time+=1;g.TeamCredits=80;g.RefillSlot(unit);
+        g.Command('3');g.Time+=1;g.TeamCredits=80;
+        Check(h.ReplacementAt<g.Time,"previous call cleared during casualty recovery");
+        h.ReplacementAt=g.Time+.95;
+        g.RefillSlot(unit);
         Check(!unit.Alive&&g.TeamCredits==80,"shared replacement delay");
-        g.Time+=5;g.RefillSlot(unit);
+        g.Time+=1;g.RefillSlot(unit);
         Check(unit.Alive&&Deployed(unit)==Troop.Line&&g.TeamCredits==0,"automatic HQ may replace lost heavy with cheaper rifleman");
+        Check(Math.Abs(h.ReplacementAt-g.Time-2.5)<.001,"two and a half seconds between replacements without flags");
         int cap=g.InfantryCap(g.home);g.home.Mask|=1<<3;
         Check(g.InfantryCap(g.home)==cap+5,"logistics opens three places and five weight points");
         Check(!Army.Open(Troop.Prism,false,0)&&Army.Open(Troop.Prism,true,0)&&Army.Kit(Troop.Prism,0,0)=="knife","Collective melee only");

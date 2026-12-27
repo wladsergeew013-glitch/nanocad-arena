@@ -2,7 +2,9 @@ namespace CadDustLab;
 
 internal static class Tech
 {
-    internal const int Autopilot=21,Count=Autopilot+1;
+    internal const int Autopilot=21,InfluenceI=22,InfluenceII=23,Count=InfluenceII+1;
+    internal const int IncomeStep=240;
+    internal static bool IsInfluence(int index)=>index is InfluenceI or InfluenceII;
     internal static bool Uncrewed(bool east,int mask)=>east||Has(mask,Autopilot);
     internal static double ReloadScale(int mask)=>Has(mask,20)?.75:Has(mask,19)?.85:1;
     internal static int Recruits(int mask)=>!Has(mask,3)?0:Has(mask,18)?2:1;
@@ -32,14 +34,19 @@ internal static class Tech
             15=>east?L("Наниты","Nanites"):L("Медпункт","First aid"),16=>L("Рембригада","Service team"),
             17=>L("Реконструкция","Restoration"),
             18=>L("Резерв","Reserves"),19=>L("Синхронизация","Sync"),
-            20=>L("Автоматика","Automation"),Autopilot=>L("Автопилот","Autopilot"),_=>"?"
+            20=>L("Автоматика","Automation"),Autopilot=>L("Автопилот","Autopilot"),
+            InfluenceI=>L("Влияние I","Influence I"),InfluenceII=>L("Влияние II","Influence II"),_=>"?"
         };
     }
-    internal static int Price(int index)=>index==18?68:index==19?150:index==20?260:index==Autopilot?48:(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
-    internal static int LabTier(int index)=>index==Autopilot?3:1+index%3;
+    internal static int Price(int index)=>index switch
+    {
+        18=>22,19=>34,20=>64,Autopilot=>48,InfluenceI=>16,InfluenceII=>28,
+        _=>(index%3==0?12:index%3==1?24:38)+(index>=9?10:0)
+    };
+    internal static int LabTier(int index)=>index switch{Autopilot=>3,InfluenceI=>1,InfluenceII=>2,_=>1+index%3};
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
-    internal static int Previous(int index)=>index==18?3:index==Autopilot?7:index%3==0?-1:index-1;
+    internal static int Previous(int index)=>index switch{18=>3,Autopilot=>7,InfluenceI=>-1,InfluenceII=>InfluenceI,_=>index%3==0?-1:index-1};
     internal static bool Eligible(int mask,int index)=>Previous(index)<0||Has(mask,Previous(index));
     internal static int Unlock(string id)=>id switch{"kite"=>4,"orion"=>5,_=>-1};
 }
@@ -71,7 +78,7 @@ public sealed partial class Combat
             else Note("Исследование завершено","Research complete");
         }
     }
-    private static readonly int[] Development={3,6,0,7,4,1,18,9,15,8,5,12,19,Tech.Autopilot,2,10,13,16,20,11,14,17};
+    private static readonly int[] Development={3,18,6,Tech.InfluenceI,19,0,7,Tech.InfluenceII,4,1,20,9,15,8,5,12,Tech.Autopilot,2,10,13,16,11,14,17};
     private string KitFor(Bot b,int mask)
     {
         if(Progression)return Army.Kit(Deployed(b),mask,b.Rank);

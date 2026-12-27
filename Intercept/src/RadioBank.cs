@@ -15,7 +15,15 @@ internal static class RadioBank
     {
         using var pack=new ZipArchive(Open());
         using var script=pack.GetEntry("lines.json")!.Open();
-        return JsonSerializer.Deserialize<Dictionary<string,string>[]>(script)!;
+        var bank=JsonSerializer.Deserialize<Dictionary<string,string>[]>(script)!;
+        foreach(var faction in bank)
+        {
+            // The Collective uses its existing "Reserves available" cue.
+            string cue=faction.TryGetValue("research",out var generic)?generic:faction["tech18"];
+            faction.TryAdd("tech"+Tech.InfluenceI,cue);
+            faction.TryAdd("tech"+Tech.InfluenceII,cue);
+        }
+        return bank;
     }
     internal static IReadOnlyDictionary<string,string> Script(bool east)=>lines.Value[east?1:0];
     internal static string Cue(bool east,string id)=>Script(east).TryGetValue(id,out var text)?text:"";
