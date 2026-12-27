@@ -50,7 +50,7 @@ public sealed partial class Combat
     {
         // Explicit orders, factory exchange and the player's controls take priority.
         if(b.Returning||pilot?.Priority!=null)return;
-        if(Allied(b)&&rally is {} mark)
+        if(Allied(b)&&(pilot==null?rally:RallyFor(pilot)) is {} mark)
         {
             if(b.Autonomous&&b.Destination!=mark)b.SetTrip(mark);
             return;

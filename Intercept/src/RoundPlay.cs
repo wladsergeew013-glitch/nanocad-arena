@@ -87,7 +87,7 @@ public sealed partial class Combat
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
         foreach(var engineer in Bots)if(engineer.Project?.Directed==true)StopWork(engineer,"смена команды");
-        ClearOrder();ResetDelivery();CancelCare();lostKits.Clear();
+        ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
         EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
@@ -132,7 +132,7 @@ public sealed partial class Combat
             Scoped=false;handling.Reset();Sprinting=false;
             if(FreezeRemaining<=0&&!Demolition)Materialize(lastEye,east,true);
         }
-        else if(!Demolition){playerLoss=LossKind.Transferred;DeathScene.Reset();OpenCommand();}
+        else if(!Demolition){playerLoss=LossKind.Transferred;DeathScene.Reset();lostAnchor=BaseSpawn;fallElevation=.55;fallAzimuth=east?-Math.PI/2:Math.PI/2;OpenCommand();}
         else Observer.Begin(player.Camera,Bots);
         if(Demolition){if(armed<0)ResetBomb();else ResetSight();StartOrders();}
         Show("Команда изменена. Матч продолжается","Team changed. Match in progress");
@@ -225,7 +225,7 @@ public sealed partial class Combat
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
             bot.JoinedUntil=0;bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=0;bot.Rank=bot.Template=0;bot.Pilot=false;
-            bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
@@ -273,7 +273,7 @@ public sealed partial class Combat
         ReportDamage(shieldBefore,taken);
         Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
-        playerLoss=Injury(ending);LogLoss(0,Side<0,playerLoss);lostKits.Clear();lastKit=Weapon.Id;
+        ClearPatient(0);StartObservation(player);ResetFieldCall();playerLoss=Injury(ending);LogLoss(0,Side<0,playerLoss);lostKits.Clear();lastKit=Weapon.Id;
         veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
         dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;playerWave=Wave(Side);Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
@@ -368,8 +368,8 @@ public sealed partial class Combat
         }
         return false;
     }
-    internal bool ShowingFall=>DeathScene.Active||Progression&&Dead&&DeathScene.HasBody&&!landingPlayer;
-    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
+    internal bool ShowingFall=>FieldCamera.HasValue||DeathScene.Active||Progression&&Dead&&DeathScene.HasBody&&!landingPlayer;
+    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?FieldCamera??DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
 }
 
 public enum SpectatorMode {Chase,Free,Plan}

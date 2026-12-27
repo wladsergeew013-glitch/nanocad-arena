@@ -2,7 +2,7 @@ namespace CadDustLab;
 public sealed partial class Combat
 {
     private double careAt;
-    private enum AidSource { Ward, Flag, Crate, Relay, Revive, Service, RelayRepair, Station, Depot }
+    private enum AidSource { Ward, Flag, Crate, Relay, Revive, Service, RelayRepair, Station, Depot, Medic }
     partial void ObserveAid(bool east,AidSource source,int id,double amount);
 
     private void HealFoot(Bot bot,int points,int limit,AidSource source)

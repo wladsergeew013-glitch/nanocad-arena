@@ -2,6 +2,16 @@ using System.Drawing.Imaging;
 namespace CadDustLab;
 internal sealed partial class GameWindow
 {
+    internal void CareReview(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using var bitmap=new Bitmap(1280,720);
+        using var painter=Graphics.FromImage(bitmap);
+        AidChecks.Run(folder,(name,shot)=>{
+            canvas.Paint(painter,shot,false,null);
+            bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+        });
+    }
     internal void CockpitReview(string folder)
     {
         Directory.CreateDirectory(folder);

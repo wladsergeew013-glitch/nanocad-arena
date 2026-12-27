@@ -51,6 +51,7 @@ public sealed partial class Combat
                 CheckSalvage(scene,east);
                 CheckCampus(scene,east);
                 CheckCampaign(scene,east);
+                CheckCommander(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }

@@ -44,7 +44,7 @@ public sealed partial class Combat
                     else reinforcements=true;
                 }
                 else if(uncovered&&b.Role==2&&b.Id!=sim.builder&&b.Project==null&&b.Priority==null&&
-                        b.Helping<0&&!sim.EnRoute(b)&&(b.Enemy||sim.rally==null))available=true;
+                        b.Helping<0&&!sim.EnRoute(b)&&(b.Enemy||sim.RallyFor(b)==null))available=true;
             }
             previousLive=live;
             if(!uncovered)return;

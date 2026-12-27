@@ -58,7 +58,7 @@ public sealed partial class Combat
             void Select(int slot)=>Click(-749+(slot+.5)*847/Rig.Slots[g.bench].Length,-185);
             void Option(int variant)=>Click(385,209-80*variant);
             void Buy()=>Click(474,-371);
-            void Back()=>Click(-681,372);
+            void Back()=>Click(-681,341);
             void CheckSlot(int slot,int type)
             {
                 Select(Array.IndexOf(Rig.Slots[g.bench],slot));Option(type);
@@ -329,7 +329,12 @@ public sealed partial class Combat
             Keys('7');
             Test(g.home.Unit==1&&g.home.Order==3,"selection leaves queue intact");
             Wait(1.2);
-            Test(g.Driving&&g.home.Unit==3&&g.home.Order==0&&g.Health==61&&g.Armor==17&&!g.MenuOpen,"living pilot, no free heal");
+            // The medic on the snow map may land a dressing tick before
+            // boarding. Account only for logged aid and never for a seat bonus.
+            int care=g.treatedBy>0?g.restored:0;
+            Test(g.Driving&&g.home.Unit==3&&g.home.Order==0&&g.Health==61+care&&care<=6&&care%3==0&&g.Armor==17&&!g.MenuOpen,"living pilot, no free heal");
+            Wait(.66);
+            Test(g.Health==61+care,"field medic cannot heal through the cockpit");
             Test(g.Snapshot().Drive.Cockpit&&g.home.Driver==null&&reserve.Pickup==null&&g.TeamCredits==5000-Prices[8]-Prices[9],"single payment and crew isolation");
             Picture("flight");
 

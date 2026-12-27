@@ -29,7 +29,7 @@ public sealed partial class Combat
     private readonly List<DropPod> pods=new();
     private readonly List<Outpost> posts=new();
     private readonly Dictionary<int,double> podReady=new();
-    private const int Fare=450,GuardFee=600,GuardPower=15;
+    internal const int Fare=450,GuardFee=600,GuardPower=15;
     private double Ready(int id)=>podReady.GetValueOrDefault(id);
     private DropPod? Inbound
     {

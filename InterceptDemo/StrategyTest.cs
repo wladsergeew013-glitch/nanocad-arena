@@ -84,8 +84,8 @@ public sealed partial class Combat
 #endif
         private readonly int[] waves=new int[(int)WaveExit.Fallback+1];
         private readonly int[] waveTick=new int[(int)WaveExit.Fallback+1];
-        private readonly double[] care=new double[(int)AidSource.Depot+1];
-        private readonly double[] careTick=new double[(int)AidSource.Depot+1];
+        private readonly double[] care=new double[(int)AidSource.Medic+1];
+        private readonly double[] careTick=new double[(int)AidSource.Medic+1];
         private bool hasEvents;
         private uint patients;
         private int treatedTicks;
@@ -94,7 +94,7 @@ public sealed partial class Combat
         {
             careTick[(int)source]+=amount;
             hasEvents=true;
-            if(source is AidSource.Ward or AidSource.Flag or AidSource.Crate or AidSource.Relay or AidSource.Station or AidSource.Depot)
+            if(source is AidSource.Ward or AidSource.Flag or AidSource.Crate or AidSource.Relay or AidSource.Station or AidSource.Depot or AidSource.Medic)
             {
                 if(id is <1 or >31)throw new InvalidOperationException("Unexpected patient slot");
                 patients|=1u<<id; // Same roster limit as the duel runner's death counter.
@@ -196,7 +196,7 @@ public sealed partial class Combat
         using var support=new StreamWriter(Path.Combine(folder,"support.tsv"),false){AutoFlush=true};
         using var builds=new StreamWriter(Path.Combine(folder,"construction.tsv"),false);
         builds.WriteLine("map\tstart\tfaction\tseed\tside\tseconds\tkind\tslot");
-        support.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\ttreated_ticks\tward_hp\tflag_hp\tcrate_hp\trelay_hp\trevives\tservice_hull\trelay_hull\tstation_hp\tdepot_hp");
+        support.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\ttreated_ticks\tward_hp\tflag_hp\tcrate_hp\trelay_hp\trevives\tservice_hull\trelay_hull\tstation_hp\tdepot_hp\tmedic_hp");
         flanks.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\towned_flanks\tsafe_flanks\tsafe_ticks\tfoot_ticks\tlow_hp_ticks\tplant_ticks");
         using var traffic=new StreamWriter(Path.Combine(folder,"fleets.tsv"),false){AutoFlush=true};
         traffic.WriteLine("map\tstart\tfaction\tside\tempty_s\tcrew_s\tdelay_s\toncoming_s\tdetours\tshield_s\tsector_s\tautopilot_s");

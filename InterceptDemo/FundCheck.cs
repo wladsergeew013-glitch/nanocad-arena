@@ -38,7 +38,7 @@ public sealed partial class Combat
             Tap(-547,22-i*56);
             Check(!WithinLimits(home,(Purchase)i)&&WithinLimits(rival,(Purchase)i),"permission "+i);
         }
-        Key('Y');Key('6');Key('5');Key('1');Key('0');
+        Key('Y');Key('6');Key('5');Key('1');Key('\r');Key('0');
         Time=freezeEnds+1;planAt=incomeAt=aiAt=Time+30;
         // Direct construction respects the same site check, but the commander
         // is allowed to spend the reserve at the physical node.

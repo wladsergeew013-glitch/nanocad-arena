@@ -62,16 +62,16 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         // Don't use At here. Its small playable-area inset would cause drift on the outer border.
         return view.CenterAt(Center+(anchor-Mid)*(1/Scale-1/view.Scale));
     }
-    internal static readonly V OverviewCenter=new(-375,367,0);
-    internal const double SmallScale=81.6/Height;
+    internal static readonly V OverviewCenter=new(-730,337,0);
+    internal const double SmallScale=50/Height;
     internal static V Small(V point)=>OverviewCenter+((point-WorldMid) with {Z=0})*SmallScale;
-    internal static bool OverMini(V p)=>Math.Abs(p.X-OverviewCenter.X)<=65&&Math.Abs(p.Y-OverviewCenter.Y)<=41;
+    internal static bool OverMini(V p)=>Math.Abs(p.X-OverviewCenter.X)<=40&&Math.Abs(p.Y-OverviewCenter.Y)<=25;
     internal static V MiniWorld(V p)=>WorldMid+(p-OverviewCenter)*(1/SmallScale);
     internal static int Control(V p)
     {
-        if(p.X< -297||p.X> -195)return 0;
-        if(p.Y>=326&&p.Y<=363)return 8;
-        if(p.Y>=371&&p.Y<=408)return p.X< -249?KeyActions.NextWeapon:p.X>=-243?KeyActions.PreviousWeapon:0;
+        if(p.Y<318||p.Y>=362)return 0;
+        if(p.X>=-574&&p.X< -492)return 8;
+        if(p.X>=-683&&p.X< -581)return p.X< -635?KeyActions.NextWeapon:p.X>=-629?KeyActions.PreviousWeapon:0;
         return 0;
     }
 }
@@ -102,7 +102,7 @@ public sealed partial class Combat
         if(!zoom)move+=keys;
         else if(dragOrigin==null&&dragTask==null&&!miniHeld)
             mapView=mapView.CenterAt(mapView.Center+keys*(1/mapView.Scale));
-        pointer=new(Math.Clamp(pointer.X+move.X,-775,775),Math.Clamp(pointer.Y+move.Y,-420,420),0);
+        pointer=new(Math.Clamp(pointer.X+move.X,-775,775),Math.Clamp(pointer.Y+move.Y,-432,438),0);
         LocatePointer();
     }
     private bool MapNavigation(int key)

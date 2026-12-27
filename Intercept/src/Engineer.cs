@@ -145,7 +145,7 @@ public sealed partial class Combat
         if(work.Campus)return bot.Alive&&bot.Role==3&&bot.Priority==null&&bot!=seat&&bot.Id!=builder&&
             b.HQ.Builder==bot.Id&&b.HQ.Expansion==work.Kind&&Time>=damagedUntil[work.Slot]&&!EnRoute(bot);
         if(!bot.Alive||bot.Id==builder||bot.Priority.HasValue&&!bot.Enemy||bot==seat||EnRoute(bot)||
-           !work.Directed&&!bot.Enemy&&(!b.HQ.Engineers||rally!=null)||!bot.Enemy&&!b.Funds.Permits(work.Kind))return false;
+           !work.Directed&&!bot.Enemy&&(!b.HQ.Engineers||RallyFor(bot)!=null)||!bot.Enemy&&!b.Funds.Permits(work.Kind))return false;
         int n=work.Slot;
         if(!bot.Enemy&&!work.Directed&&SiteReserved(work.Kind,n))return false;
         if(work.Level>0&&ExpectedLevel(work.Kind,n,bot.IsCt)!=work.Level)return false;
@@ -188,7 +188,7 @@ public sealed partial class Combat
     {
         foreach(var b in Bots)
         {
-            if(b.IsCt!=east||b.Role!=3||!b.Alive||NeedsRecovery(b)||b.Project!=null||b==seat||
+            if(b.IsCt!=east||b.Role!=3||RallyFor(b)!=null||!b.Alive||NeedsRecovery(b)||b.Project!=null||b==seat||
                b.Id==builder||EnRoute(b)||b.Priority.HasValue||!b.Enemy&&!home.HQ.Engineers)continue;
             if(NewSite(b,Purchase.Tower,0,false) is not {} work)continue;
             StartJob(b,work);return;
@@ -197,11 +197,11 @@ public sealed partial class Combat
     private void ExpandGrid(bool local)
     {
         bool east=local?Side<0:Side>0;
-        if(local&&(!home.HQ.Engineers||rally!=null||!WithinLimits(home,Purchase.Grid,600)))return;
+        if(local&&(!home.HQ.Engineers||!WithinLimits(home,Purchase.Grid,600)))return;
         Bot? worker=null;
         foreach(var b in Bots)
         {
-            if(b.IsCt!=east||b.Role!=3)continue;
+            if(b.IsCt!=east||b.Role!=3||RallyFor(b)!=null)continue;
             if(!b.Alive||NeedsRecovery(b)||b.Project!=null||b==seat||b.Id==builder||EnRoute(b)||local&&b.Priority.HasValue||JoiningAssault(b)&&BaseFor(east).Generator!=0)continue;
             worker=b;break;
         }
@@ -303,7 +303,7 @@ public sealed partial class Combat
         if(bot.Project is {} current&&(Time>bot.WorkLimit||!SiteValid(bot,current)))
         {
             StopWork(bot,Time>bot.WorkLimit?"истекло время":!bot.Enemy&&!current.Directed&&!home.HQ.Engineers?"стройка отключена":
-                !bot.Enemy&&!home.Funds.Permits(current.Kind)?"лимит штаба":!bot.Enemy&&(bot.Priority.HasValue||!current.Directed&&rally!=null)?
+                !bot.Enemy&&!home.Funds.Permits(current.Kind)?"лимит штаба":!bot.Enemy&&(bot.Priority.HasValue||!current.Directed&&RallyFor(bot)!=null)?
                 "новый приказ":current.Kind==Purchase.Grid&&!Intel(grid[current.Slot].Point,bot.IsCt)?"потерян обзор узла":
                 !current.Campus&&current.Kind is not (Purchase.Grid or Purchase.Tower or Purchase.Reclaim)&&sectors[current.Slot].Contested?"сектор оспаривается":"площадка изменилась");
         }

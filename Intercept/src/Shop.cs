@@ -117,7 +117,11 @@ internal static class Shop
         T(-748,307,mods?L("МОДУЛИ","MODULES"):menu==0?L("АРСЕНАЛ","ARSENAL"):groups[menu].ToUpperInvariant(),39);
         T(-746,259,mods?L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"):L("ЛКМ   ВЫБРАТЬ      /      ПКМ   НАЗАД      /      1-9   БЫСТРЫЙ ВЫБОР","CLICK   SELECT      /      RIGHT CLICK   BACK      /      1-9   QUICK SELECT"),18,soft);
         T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
-        if(!game.Bomb.Enabled)T(560,299,game.Field.Budget+L(" ВЛ"," INF"),23,gold);
+        if(!game.Bomb.Enabled)
+        {
+            Resources.Icon(shapes,Resources.Cash,571,311,15);
+            T(601,299,game.Field.Budget.ToString(),23,gold);
+        }
         T(329,293,game.Bomb.Enabled?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",36,gold);
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
@@ -158,7 +162,11 @@ internal static class Shop
             int fee=game.Bomb.Enabled?0:Army.EquipmentCost(w.Id);
             if(reason==""&&fee>game.Field.Budget)reason=L("Не хватает влияния","Insufficient influence");
             T(337,-184,reason==""?L("ДОСТУПНО","AVAILABLE"):reason,17,reason==""?mint:orange);
-            if(fee>0)T(337,-211,L("Выдача из штаба   −","HQ issue   −")+fee+L(" ВЛ"," INF"),16,gold);
+            if(fee>0)
+            {
+                T(337,-211,L("Выдача из штаба","HQ issue"),16,soft);
+                Resources.Price(game,shapes,labels,552,-211,fee,cursor:game.ShopPointer);
+            }
         }
         else
         {
@@ -230,6 +238,13 @@ internal static class Shop
         T(-731,-387,"B   "+L("ЗАКРЫТЬ","CLOSE")+"      0   "+L("НАЗАД","BACK"),18,soft);
         T(-367,-387,game.Notice,15,gold);
         if(!game.Bomb.Enabled&&!mods&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
+        if(!game.Bomb.Enabled)
+        {
+            var p=game.ShopPointer;
+            string? hint=p.X is >=550 and <=740&&p.Y is >=290 and <=337?Resources.Detail(game,Resources.Cash):
+                labels.Find(t=>t.Tooltip!=null)?.Tooltip;
+            if(hint!=null)T(-725,-439,hint,16,mint);
+        }
         Pointer(shapes,game.ShopPointer);
         if(game.Fps>0)T(641,386,game.Fps+" FPS",17,game.Fps<30?orange:mint);
     }

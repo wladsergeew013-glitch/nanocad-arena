@@ -7,8 +7,8 @@ internal static partial class CommandScreen
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
         void Text(double x,double y,string text,int size,int c)=>labels.Add(new(new V(x,y,90),text,size,c));
-        R(-442,324,134,86,bg);R(-440,326,130,82,0x203D4E);
-        if(g.Snow)R(-379,326,8,82,0x326884);
+        R(-772,310,84,54,bg);R(-770,312,80,50,0x203D4E);
+        if(g.Snow)R(-733,312,6,50,0x326884);
         foreach(var f in g.Sectors)
         {
             V m=TacticalView.Small(f.Center);
@@ -42,18 +42,18 @@ internal static partial class CommandScreen
         R(c.X-w/2,c.Y-h/2,2,h,line);R(c.X+w/2-2,c.Y-h/2,2,h,line);
         for(int i=0;i<2;i++)
         {
-            int x=-297+i*54;
+            int x=-683+i*54;
             bool enabled=i==0?view.Level>0:view.Level<TacticalView.MaxLevel;
             bool over=TacticalView.Control(ptr)==(i==0?KeyActions.NextWeapon:KeyActions.PreviousWeapon);
             int tone=enabled?over?bg:cold:0x52728A;
-            R(x,371,48,37,over&&enabled?cold:raised);
-            R(x+14,388,20,3,tone);
-            if(i==1)R(x+22,380,3,19,tone);
+            R(x,318,48,44,over&&enabled?cold:raised);
+            R(x+14,338,20,3,tone);
+            if(i==1)R(x+22,330,3,19,tone);
         }
         bool reset=TacticalView.Control(ptr)==8;
-        R(-297,326,102,37,reset?cold:raised);
+        R(-574,318,82,44,reset?cold:raised);
         string scale=reset?L("ОБЗОР","RESET"):"x"+view.Zoom.ToString("0.##");
-        Text(-246-5.8*scale.Length,338,scale,18,reset?bg:ink);
+        Text(-533-5.8*scale.Length,332,scale,18,reset?bg:ink);
         int meters=view.Level switch{0=>20,1=>10,2=>8,3=>5,_=>4};
         double length=meters*36*view.Scale;
         R(-59-length,223,length,2,soft);

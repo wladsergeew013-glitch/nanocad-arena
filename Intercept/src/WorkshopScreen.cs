@@ -5,7 +5,7 @@ internal static class WorkshopScreen
     internal static int Hit(V p,int unit,int slot,bool built,bool pending)
     {
         bool At(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
-        if(At(-754,347,158,62))return 'V';
+        if(At(-772,318,158,44))return 'V';
         if(At(-749,44,55,80))return 37;
         if(At(37,44,54,80))return 39;
         var slots=Rig.Slots[unit];
@@ -55,16 +55,9 @@ internal static class WorkshopScreen
         int selected=Array.IndexOf(slots,slot);
         string title=Combat.ChassisName(unit,east,lang).ToUpperInvariant();
         R(-800,-450,1600,900,bg);
-        R(-754,347,158,62,hover=='V'?0x2F516C:card);
-        T(-735,370,L("<  ПАРК   V","<  FLEET  V"),18,mint);
-        R(-566,352,5,50,accent);
-        T(-541,366,title,33);
-        T(-180,373,L("МАСТЕРСКАЯ","WORKSHOP"),19,soft);
-        T(145,376,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);
-        T(287,368,g.Field.Budget.ToString(),27,gold);
-        T(476,376,L("ЭНЕРГИЯ","ENERGY"),17,soft);
-        T(608,368,head.Power.ToString(),27,mint);
-
+        R(-772,318,158,44,hover=='V'?0x2F516C:card);
+        T(-754,331,L("<   Парк   V","<   Fleet  V"),18,mint);
+        T(-595,332,title,Math.Min(18,156d/title.Length),accent);
         // A live projected vehicle with model-space callouts. The selected
         // socket is turned towards the viewer before applying manual rotation.
         R(-749,-118,840,435,0x0C2030);
@@ -171,7 +164,7 @@ internal static class WorkshopScreen
         int paint=pending?gold:blocked?soft:bg;
         R(-749,-413,840,70,pending||blocked?card:hover=='B'?0xA1FFED:queued?gold:mint);
         T(-729,-386,(pending||blocked?"":"B   ")+bottom,21,paint);
-        if(!built)T(-214,-384,Combat.Prices[unit+6]+L(" ВЛ    /    "," INF    /    ")+Combat.Energy[unit+6]+L(" Э"," E"),18,paint);
+        if(!built)Resources.Price(g,shapes,text,-214,-384,Combat.Prices[unit+6],Combat.Energy[unit+6],size:18);
         // Choices are previews. Only the separate confirmation debits influence.
         R(145,260,607,57,0x183246);
         T(163,280,"0"+(selected+1)+"   /   "+Rig.Socket(slot,unit,east,lang).ToUpperInvariant(),20,mint);
@@ -222,7 +215,8 @@ internal static class WorkshopScreen
         }
         else if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
             T(255,y+15,hint,15,soft);
-            T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):w.Prices[i]==0?L("ОТКРЫТО","OWNED"):w.Prices[i]+L(" ВЛ"," INF"),16,installed?mint:w.Prices[i]==0?soft:gold);
+            if(installed||w.Prices[i]==0)T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):L("ОТКРЫТО","OWNED"),16,installed?mint:soft);
+            else Resources.Price(g,shapes,text,586,y+30,w.Prices[i]);
         }
         if(slot==4)
         {
@@ -282,8 +276,9 @@ internal static class WorkshopScreen
         int color=w.Locked?soft:poor?gold:ink;
         R(145,-413,607,70,start);
         T(164,-385,caption,20,color);
-        if(!w.Locked&&w.Fee>0)T(503,-385,w.Fee+L(" ВЛ"," INF"),19,color);
+        if(!w.Locked&&w.Fee>0)Resources.Price(g,shapes,text,503,-385,w.Fee,size:19);
         if(!w.Locked)T(660,-384,"ENTER",15,color);
+        CommandScreen.Header(g,shapes,text);
         Poly(bg,tip+new V(-2,3,0),tip+new V(7,-28,0),tip+new V(14,-15,0),tip+new V(28,-11,0));
         Poly(ink,tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0));
         return new(shapes,g.PlayerEye,0,0){Labels=text,Strokes=new()};

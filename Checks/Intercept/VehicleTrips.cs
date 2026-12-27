@@ -59,7 +59,7 @@ internal static class VehicleTrips
                 Check(after.Construction==null&&(key=='1'?after.Lab:after.Works)==level,"complete campus "+(char)key+" tier "+level);
             }
             Build('1',1);
-            Keys('C','5','7','0','C');
+            Keys('C','5','7',13,'0','C');
             Build('2',1);
             Build('1',2);
             if(tier==3)
@@ -74,7 +74,7 @@ internal static class VehicleTrips
                 $"vehicle budget {g.TeamCredits} INF {bank.Power} E");
             Check(!g.Dead,"pilot survived research");
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('C','5','8');if(tier==3)Keys('9');
+            Keys('C','5','8',13);if(tier==3)Keys('9',13);
             Keys('0','V','6'+tier,'F','C');
             Check(g.Snapshot().Economy.Home.Unit==tier,"build from hangar");
             var built=g.Snapshot().Economy.Home;

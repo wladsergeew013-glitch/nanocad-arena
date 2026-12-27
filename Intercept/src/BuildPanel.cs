@@ -142,8 +142,7 @@ internal static class BuildPanel
             Glyph(shapes,new V(x+37,y+27,0),i,color);
             T(x+74,y+30,titles[i],17,selected?Mint:Ink);
             T(x+297,y+30,(i+1).ToString(),16,Muted);
-            T(x+74,y+8,WorkSpecs.Cost(WorkSpecs.Items[i],cash,energy,g.Language),14,
-                h.Metal<WorkSpecs.Metal(WorkSpecs.Items[i])?0xFF8557:Gold);
+            Resources.Price(g,shapes,labels,x+74,y+8,cash,energy,WorkSpecs.Metal(WorkSpecs.Items[i]),15);
             if(i>=4)T(x+282,y+8,L("ИНЖ","ENG"),13,Mint);
         }
         int tone=state.CanCancel?Gold:state.Ready?Mint:Muted;

@@ -94,7 +94,7 @@ public sealed partial class Combat
     }
     private void ReturnBot(Bot b,V spot,bool help)
     {
-        ClearPatient(b.Id);b.Loss=default;
+        ClearPatient(b.Id);b.Loss=default;b.BandageAt=0;
         if(!help)ClearTasks(b);
         if(Progression)b.Vest=help?0:SuitArmor((int)BotArmor(b));
         b.SlashTarget=0;b.SlashAt=-100;
@@ -121,7 +121,7 @@ public sealed partial class Combat
     {
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
-        ClearPatient(0);playerLoss=default;
+        ClearPatient(0);ResetFieldCall();casualtyCamera=null;playerLoss=default;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
         if(help)RecoverCarriedKit();
         else
@@ -154,7 +154,10 @@ public sealed partial class Combat
         if(Time>=scanCareAt)
         {
             scanCareAt=Time+.25;
+            FindResponder();
             DispatchCare();
+            DispatchLiving();
         }
+        ConfirmMedic();
     }
 }

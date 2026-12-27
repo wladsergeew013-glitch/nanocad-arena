@@ -101,14 +101,18 @@ internal static class AidChecks
             Check(g.Dead&&g.MapOpen&&Self().Stage==CareStage.Waiting&&Self().Seconds>8,"fall opens deployment once");
             Key('0');Key('7');Key('M');Step(68);
             Check(!g.MapOpen&&g.Dead&&!g.DeathScene.Active&&g.Snapshot().DeathCamera&&
-                g.RenderCamera(p)==g.DeathScene.Camera,"M keeps the camera at the body");
+                (g.RenderCamera(p).Eye-origin).Length<188,"M keeps the camera at the body");
             var after=g.RenderCamera(p);
             g.Advance(p,new GameInput(1,0,false,284,190,true,true),.05);
-            Check(g.Dead&&!g.MapOpen&&after==g.RenderCamera(p)&&g.Shots==0,"camera is not a roaming spectator");
+            var turned=g.RenderCamera(p);
+            Check(g.Dead&&!g.MapOpen&&after.Yaw!=turned.Yaw&&after.Pitch!=turned.Pitch&&g.Shots==0&&
+                (turned.Eye-origin).Length<188,"mouse orbits body, no movement or firing");
             Check(Shot("waiting").Labels.Any(l=>l.Text.Contains("КАРТА")),"field shortcut");
             Key('M');
             Check(g.MapOpen&&g.Snapshot().Front.ClassId==1,"M returns to previous selection");
-            Key('M');Step(170);
+            Key('M');
+            Check(g.RenderCamera(p).Yaw==turned.Yaw&&g.RenderCamera(p).Pitch==turned.Pitch,"map preserves both orbit angles");
+            Step(170);
             Check(g.Dead&&!g.MapOpen&&Self().Seconds is >1.9 and <3,"aid lasts until wave");
             Step(120);
             Check(g.Dead&&!g.MapOpen&&Self().Stage==CareStage.Deploy&&Self().Seconds==0,"no spontaneous deployment");
@@ -194,6 +198,36 @@ internal static class AidChecks
             g.RestartRound(p,true);
             Check(!g.Dead&&Self()==default&&!g.Snapshot().Actors.Any(x=>x.Aid.Open),"restart clears aid");
 
+            Start();g.HurtPlayer(500,p);Step(56);Key('M');
+            var heard=new List<Sound>();
+            g.Played+=heard.Add;
+            Put(g,"SoundOn",true);
+            Key('Q');Key('Q');
+            Check(heard.Count(s=>s==Sound.HelpPing)==1&&Self().Stage==CareStage.Waiting&&
+                Shot("request").Labels.Any(l=>l.Text.Contains("Нет свободных")),"one request, no available medic");
+            var far=Bot(4,181,true);var near=Bot(8,67,true);
+            Step(13);Key('Q');
+            Check(Self().Helper==8&&(int)Read(far,"Helping")==-1&&heard.Count(s=>s==Sound.HelpReply)==1,"nearest free medic, one radio answer");
+            Down(near);Step(14);
+            Check(Self().Helper==4&&(int)Read(near,"Helping")==-1,"signal passes to surviving medic");
+            Shot("incoming");
+            for(int i=0;i<200&&g.Dead;i++)Step();
+            Check(!g.Dead&&g.DeathScene.HasBody==false&&g.RenderCamera(p).Eye==p.Eye&&Self()==default,"restored aim after field rescue");
+            Start();Bot(1,50,true);Bot(4,80,true);
+            Put(g,"Health",51);
+            Put(g,"damageUntil",g.Time+1);
+            Step(34);Check(g.Health==51,"incoming fire delays healing");
+            Step(67);
+            Check(g.Health is >=57 and <=60&&g.Snapshot().Actors.Count(x=>x.CareGoal!=null)==1&&
+                Shot("dress").Labels.Any(l=>l.Text.StartsWith("+")&&l.Text.Contains("HP")),"one active dressing and visible healing");
+            Step(140);
+            Check(g.Health==75,"maximum 24 health per patient per treatment");
+            Step(90);Check(g.Health==75,"second medic cannot skip recipient cooldown");
+            Start();var cut=Bot(4,71,true);Put(g,"Health",61);Step(36);
+            int partialHP=g.Health;cut.HitUntil=g.Time+2;Step(80);
+            Check(partialHP==64&&g.Health==partialHP&&(int)Read(cut,"Helping")==-1,"wounded medic stops active treatment");
+            Start();var allyPatient=Bot(1,73);allyPatient.Health=52;Bot(3,154,true);Step(48);
+            Check(allyPatient.Health==58,"healing a living ally");
             Start();var critical=Bot(1,47);Down(critical,true);
             Check(Status(1).Loss==LossKind.Critical&&!Status(1).Open,"critical casualty excluded");
             critical.End=EndEffect.None;Step(85,true);

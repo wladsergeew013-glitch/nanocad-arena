@@ -10,7 +10,7 @@ public sealed partial class Combat
         if(medic.Role!=2||!Siege(medic)||!Strongholds.Open(sectors,medic.IsCt))return false;
         var gate=sectors[Strongholds.Gate(medic.IsCt)];
         bool Free(Bot b)=>b.Role==2&&b.Alive&&b.Id!=builder&&b.Id!=rescuer&&b!=seat&&
-            b.Helping<0&&b.Project==null&&!EnRoute(b)&&(b.Enemy||b.Priority==null&&rally==null);
+            b.Helping<0&&b.Project==null&&!EnRoute(b)&&(b.Enemy||b.Priority==null&&RallyFor(b)==null);
         if(!Free(medic))return false;
         double distance=Across(medic.Eye,gate.Center);
         if(distance>1250)return false; // Covers the rear landing beside the gate.

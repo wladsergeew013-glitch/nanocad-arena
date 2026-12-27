@@ -126,7 +126,7 @@ public sealed partial class Combat
     private void OpenBuild(bool assign)
     {
         namedEngineer=direct&&assign?Squad().FirstOrDefault(b=>b.Role==3&&Picked(b))?.Id??0:0;
-        ClearGroup();direct=false;
+        dragTask=null;dragOrigin=null;direct=false;
         buildMode=1;delegateWork=assign||Dead||Foreman()?.Project?.Directed==true;noticeUntil=0;
     }
     private void SwitchBuilder()

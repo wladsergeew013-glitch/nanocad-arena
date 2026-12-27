@@ -104,11 +104,13 @@ internal static class SquadChecks
             Tick(false,'M');Tick(false,'5');Tick(true,'4');
             Check(g.Snapshot().Strength(east).Count==5&&g.Snapshot().Field.Tree,"Tab blocks commands beneath the board");
             Tick(false,'4');
+            Check(g.Snapshot().Strength(east).Count==5,"previewing logistics does not recruit");
+            Tick(false,13);
             var tree=g.Snapshot();
-            Check(tree.Field.Tree&&tree.Strength(east) is {Count:6,Start:5,Limit:8,Next:18},"M 5 4 opens three places and pays for one ally");
+            Check(tree.Field.Tree&&tree.Strength(east) is {Count:6,Start:5,Limit:8,Next:18},"M 5 4 Enter opens three places and pays for one ally");
             Check(tree.Strength(!east).Count==5&&tree.Scores.Count(x=>x.Joining)==1,"one friendly recruit only");
             Shot("tree",tree);
-            Tick(false,'4');
+            Tick(false,'4',13);
             Check(g.Snapshot().Strength(east).Count==6,"research cannot be bought twice");
             Tick(false,'0');
             Shot("map",g.Snapshot());

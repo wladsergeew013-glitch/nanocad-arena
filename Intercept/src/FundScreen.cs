@@ -8,8 +8,8 @@ internal static class FundScreen
     internal static int Action(V p)
     {
         bool Rect(int x,int y,int w,int h)=>p.X>=x&&p.X<x+w&&p.Y>=y&&p.Y<y+h;
-        if(Rect(320,335,233,62))return 'T';
-        if(Rect(570,335,198,62))return 'Y';
+        if(Rect(320,308,233,54))return 'T';
+        if(Rect(570,308,198,54))return 'Y';
         for(int i=0;i<3;i++)
         {
             if(Rect(X(i)+343,213,57,51))return -Key(i);
@@ -34,35 +34,16 @@ internal static class FundScreen
             T(x+(w-text.Length*size*.61)/2,y+(height-size)/2+1,text,size,key==hover?bg:color);
         }
         Box(-800,-450,1600,900,bg);
-        Box(-768,319,7,93,h.East?cold:hot);
-        T(-738,365,L("БЮДЖЕТ ШТАБА","HQ BUDGET"),32);
-        T(-738,331,g.Language.Side(h.East),17,h.East?cold:hot);
-        T(-334,370,L("РЕЗЕРВ КОМАНДИРА","COMMANDER RESERVE"),19,gold);
-        T(-334,336,L("Только вы можете тратить резерв","Only you can spend the reserve"),17,soft);
-        Button(320,335,233,62,'T',g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),g.Automatic?cold:gold);
-        Button(570,335,198,62,'Y',L("Y   НАЗАД","Y   BACK"));
+        Box(-768,308,6,54,h.East?cold:hot);
+        T(-738,325,L("Бюджет штаба","HQ Budget"),23);
+        T(-462,328,L("Резерв доступен только вам","Only you can spend the reserve"),18,gold);
+        Button(320,308,233,54,'T',g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),g.Automatic?cold:gold);
+        Button(570,308,198,54,'Y',L("Y   НАЗАД","Y   BACK"));
         void Reserve(int i,string title,int stock,int reserve,int increment,int tone)
         {
             int x=X(i),free=Math.Max(0,stock-reserve);
             Box(x,140,496,153,card);
-            // The symbols are screen geometry, so the same indicators scale in both hosts.
-            if(i==0)
-            {
-                for(int level=0;level<2;level++)
-                {
-                    int y=247+level*10;
-                    shapes.Add(new(new V[]{new(x+20,y+6,0),new(x+31,y+1,0),new(x+42,y+6,0),
-                        new(x+42,y+12,0),new(x+31,y+7,0),new(x+20,y+12,0)},tone));
-                }
-            }
-            else if(i==1)
-                shapes.Add(new(new V[]{new(x+33,274,0),new(x+21,258,0),new(x+30,258,0),
-                    new(x+26,245,0),new(x+43,263,0),new(x+34,263,0),new(x+40,274,0)},tone));
-            else
-            {
-                Box(x+28,247,6,25,tone);Box(x+19,257,24,5,tone);
-                Box(x+25,253,12,13,card);Box(x+28,256,6,7,tone);
-            }
+            Resources.Icon(shapes,i==2?Resources.Science:i,x+30,260);
             T(x+57,252,title,17,tone);T(x+22,211,reserve.ToString(),30);
             T(x+122,214,L("В фонде  ","Total  ")+stock,18,soft);
             int k=Key(i);
@@ -106,8 +87,15 @@ internal static class FundScreen
         Button(583,52,66,50,0xBC,"<",f.Page==0?soft:cold);
         Button(666,52,66,50,0xBE,">",f.Page+1==f.Pages?soft:cold);
         T(-145,17,L("БОЙ","TIME"),15,soft);T(-54,17,L("КТО","WHO"),15,soft);
-        T(64,17,L("ЗАКАЗ","ORDER"),15,soft);T(429,17,L("ВЛ","INF"),15,gold);
-        T(508,17,L("ЭН.","EN."),15,cold);T(588,17,L("МЕТАЛЛ","METAL"),15,0xF5C38C);T(693,17,L("ОИ","RP"),15,blue);
+        T(64,17,L("ЗАКАЗ","ORDER"),15,soft);
+        void Column(int x,int id)
+        {
+            Resources.Icon(shapes,id,x+12,25,11);
+            var p=g.Front.Pointer;
+            if(p.X>=x-9&&p.X<x+51&&p.Y>=10&&p.Y<=42)
+                T(-718,-437,Resources.Detail(g,id),15,Resources.Color(id));
+        }
+        Column(428,Resources.Cash);Column(508,Resources.Power);Column(588,Resources.Metal);Column(693,Resources.Science);
         if(f.Total==0)
         {
             T(63,-136,L("Расходов пока нет","No purchases yet"),22);
@@ -136,6 +124,7 @@ internal static class FundScreen
                                "HQ is paused. Engineers respect these limits. Toggle them in the garage with N."):
             L("Штаб на паузе. Разрешения вступят в силу при включении автоматики.",
               "HQ is paused. Permissions take effect when automation is enabled."),16,g.Automatic?soft:gold);
+        CommandScreen.Header(g,shapes,labels);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=new()};
     }

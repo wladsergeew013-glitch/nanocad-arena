@@ -95,7 +95,7 @@ public sealed partial class Combat
         if(wreck)
         {
             pilot.Loss=LossKind.Cabin;LogLoss(pilot.Id,pilot.IsCt,pilot.Loss);ReleaseCare(pilot);
-            pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.WaveDelay=Wave(pilot.IsCt?-1:1);pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
+            EndPersonalOrder(pilot);pilot.LostInCabin=true;pilot.Streak=pilot.Rewards=0;pilot.Health=0;pilot.Deaths++;pilot.DeadAt=Time;pilot.WaveDelay=Wave(pilot.IsCt?-1:1);pilot.Fragment=true;pilot.End=EndEffect.Burst;pilot.DroppedPackage=-1;
             return;
         }
         pilot.Eye=exit!.Value;
@@ -231,7 +231,7 @@ public sealed partial class Combat
             bot.Goal=vehicle.Destination;
             if(Allied(vehicle))
             {
-                if((bot.Priority??rally) is {} goal)DriveOrder(bot,goal);
+                if((bot.Priority??RallyFor(bot)) is {} goal)DriveOrder(bot,goal);
                 Cue(Sound.Shift);
             }
             return;

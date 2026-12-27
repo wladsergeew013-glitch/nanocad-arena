@@ -154,8 +154,60 @@ public sealed partial class GameAudio
         Sound.Ricochet=>Layers(.24,BasicClip(Sound.Fizz),.34,new Layer(Sample.Field,.6,1.64)),
         Sound.Spin=>Layers(.53,null,0,new Layer(Sample.Spin,.26,1.18,.16),new Layer(Sample.Piston,.17,1.3)),
         Sound.Harbour=>HarbourWind(),
+        Sound.HelpPing or Sound.HelpReply or Sound.HelpCare=>MedicSignal(sound),
         _=>throw new ArgumentOutOfRangeException(nameof(sound))
     };
+
+    // A soft key travel, a delayed latch for accepted commands, and a
+    // different low rubber stop on refusal. Kept well below gunfire.
+    private static short[] ConsoleSwitch(Sound kind)
+    {
+        bool stopped=kind==Sound.Locked,accepted=kind==Sound.Order;
+        var pcm=new short[(int)(Rate*(stopped?.186:accepted?.149:.082))];
+        var random=new Random(1381);
+        double prev=0,lo=0;
+        for(int i=0;i<pcm.Length;i++)
+        {
+            double t=i/(double)Rate;
+            double n=random.NextDouble()*2-1;
+            lo+=.31*(n-lo);
+            double edge=n-prev;prev=n;
+            double Tick(double sec,double hz,double decay)
+            {
+                if(sec<=0)return 0;
+                double phase=Math.Tau*hz*sec;
+                double attack=Math.Min(1,sec*1450);
+                return attack*Math.Exp(-decay*sec)*(.55*Math.Sin(phase)+.25*Math.Sin(phase*1.83)+
+                    (.24*edge+lo)*Math.Exp(-95*sec));
+            }
+            double body=Tick(t,stopped?207:accepted?535:638,stopped?58:91);
+            double tip=stopped?Tick(t-.061,134,49):accepted?Tick(t-.037,1160,52):Tick(t-.013,985,136)*.32;
+            pcm[i]=(short)((body+.78*tip)*(accepted?5850:stopped?5490:3080));
+        }
+        return pcm;
+    }
+
+    private static short[] MedicSignal(Sound kind)
+    {
+        bool care=kind==Sound.HelpCare,reply=kind==Sound.HelpReply;
+        var pcm=new short[(int)(Rate*(care?.48:reply?.32:.21))];
+        var random=new Random(145);
+        double noise=0;
+        for(int i=0;i<pcm.Length;i++)
+        {
+            double t=i/(double)Rate;
+            bool second=reply&&t>.135;
+            double phase=second?t-.135:t;
+            double length=care?.48:reply&&!second?.11:reply?.17:.21;
+            double u=Math.Min(1,phase/length);
+            double env=Math.Sin(Math.PI*Math.Sqrt(u));
+            double hz=care?455:second?1020:reply?805:1190;
+            double a=Math.Tau*phase*(hz+(care?90:reply?12:-210)*u);
+            noise+=.46*(random.NextDouble()*2-1-noise);
+            pcm[i]=(short)((care?3650:7500)*env*(Math.Sin(a)+.21*Math.Sin(1.997*a)+noise*(care?.75:.11)));
+        }
+        return pcm;
+    }
 
     // Gusts through the cranes, hull wash and a loose wire in the wind.
     private static short[] HarbourWind()

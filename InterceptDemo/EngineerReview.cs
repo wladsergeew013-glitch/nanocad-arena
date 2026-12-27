@@ -323,7 +323,7 @@ public sealed partial class Combat
         var panel=Snapshot();
         var office=scene.Render(Time,player.Camera,panel);
         Require(panel.OrdersForHQ.Length==2&&panel.Economy.Home.Campus.Lab==2&&panel.Economy.Home.Campus.Works==1&&
-            office.Labels.Any(x=>x.Text=="ПОПОЛНЕНИЕ")&&office.Labels.Any(x=>x.Text=="БАЗА И ВОЙСКА"),"HQ and reinforcements rendered");
+            office.Labels.Any(x=>x.Text=="ПОПОЛНЕНИЕ")&&office.Labels.Any(x=>x.Text=="Штаб"),"HQ and reinforcements rendered");
         save(id+"-office",office);
         var transfer=System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new FolderMatch.World(player.Camera,panel),options);
         var remote=System.Text.Json.JsonSerializer.Deserialize<FolderMatch.World>(transfer,options)!.Frame;

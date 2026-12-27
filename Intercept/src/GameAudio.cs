@@ -7,6 +7,7 @@ public sealed partial class GameAudio : IDisposable
     const int Rate=22050;
     public static short[] Clip(Sound sound)
     {
+        if(sound is Sound.Order or Sound.Panel or Sound.Locked)return ConsoleSwitch(sound);
         if(IsEngine(sound))return EngineClip(sound);
         if(sound>Sound.Shard)return FieldClip(sound);
         var dry=sound>Sound.Land?ArmamentClip(sound):sound>=Sound.BootA?FootClip(sound):BasicClip(sound);

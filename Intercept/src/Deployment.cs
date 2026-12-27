@@ -40,7 +40,7 @@ public sealed partial class Combat
         int available=1;
         V? target=null;
         string issue="";
-        if(Dead&&!Demolition&&MapOpen&&!direct&&!treeOpen&&!garageOpen)
+        if(Dead&&!Demolition&&MapOpen)
         {
             if(Side>0)
             {
@@ -92,7 +92,7 @@ public sealed partial class Combat
         }
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251){Command('Y');return;}
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
-        if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&pointer.X>=-240&&pointer.X<=-5&&pointer.Y>=-290&&pointer.Y<=-251){Command('V');return;}
+        if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&CommandScreen.PriorityButton(pointer)){TogglePriority();return;}
         if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
         {Command('R');return;}
         if(buildMode>0)
@@ -127,7 +127,9 @@ public sealed partial class Combat
         if(treeOpen)
         {
             int index=CommandScreen.NodeAt(pointer);
-            if(index>=0)Study(home,index,true);
+            if(index>=0){if(topic!=index)Cue(Sound.Panel);topic=index;noticeUntil=0;}
+            else if(CommandScreen.ConfirmStudy(pointer))Study(home,topic,true);
+            else if(CommandScreen.LabButton(pointer))OpenDesk(Desk.HQ);
             return;
         }
         if(CommandScreen.OnMap(pointer))
@@ -151,6 +153,7 @@ public sealed partial class Combat
             {garageOpen=true;ViewVehicle(closest.Unit);return;}
             if((pointer-mapView.Plot(Strongholds.Bay(Side<0))).Length<=14)
             {Command('V');return;}
+            if(FocusAt(pointer))return;
             if(!Dead)
             {
                 if(PickAtPointer())return;
@@ -177,11 +180,21 @@ public sealed partial class Combat
         {
             if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314){Command('N');return;}
             if(pointer.X<70||pointer.X>755)return;
-            if(pointer.Y>=-305&&pointer.Y<=-219){DeployKey(13);return;}
+            if(pointer.Y>=-305&&pointer.Y<=-219)
+            {
+                if(pointer.X>=386&&HelpWindow(null)>0)CallMedic();
+                else DeployKey(13);
+                return;
+            }
             if(Side>0&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}
-            if(pointer.Y>=-174&&pointer.Y<=-70){SelectClass(Math.Clamp((int)((pointer.X-86)/166),0,3));return;}
-            int choice=(int)Math.Floor((213-pointer.Y)/37);
-            if(choice>=0&&choice<=5&&(Side>0||choice is 0 or 5))deployIndex=choice;
+            if(pointer.Y>=-119&&pointer.Y< -51&&pointer.X>=85&&pointer.X<745)
+            {
+                int cell=(int)(pointer.X-85);
+                if(cell%167<159)SelectClass(cell/167);
+                return;
+            }
+            int choice=CommandScreen.SpawnHit(pointer,Side<0);
+            if(choice>=0)deployIndex=choice;
         }
         else if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314)Command('N');
         else
@@ -194,7 +207,8 @@ public sealed partial class Combat
             }
             else if(hit>=CommandScreen.Region)
             {
-                V flag=sectors[hit-CommandScreen.Region].Center;
+                focusSector=hit-CommandScreen.Region;
+                V flag=sectors[focusSector].Center;
                 mapView=new TacticalView(Math.Max(2,mapView.Level),0,0).CenterAt(flag);
                 cursor=flag;
             }

@@ -15,13 +15,13 @@ public sealed partial class Combat
     private void WorldSound(Sound kind,V point,bool blast=false,float power=1,V? listener=null,double? facing=null,int emitter=0)
     {
         if(!SoundOn||planning||Stepped==null&&Played==null)return;
-        var origin=listener??lastEye;
+        var origin=listener??HearingEye;
         var delta=point-origin;
         double distance=delta.Length;
         bool electric=kind is Sound.Evaporate or Sound.Reactor;
         double reach=blast?3850:electric?1760:3010;
         if(distance>reach)return;
-        double yaw=facing??lastYaw;
+        double yaw=facing??HearingYaw;
         var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         double across=delta.Dot(right),ahead=delta.Dot(new V(-right.Y,right.X,0));
         int bearing=((int)Math.Floor(Math.Atan2(across,ahead)*4/Math.PI+.5)+8)%8;

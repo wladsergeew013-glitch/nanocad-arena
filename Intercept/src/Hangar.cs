@@ -18,7 +18,7 @@ internal static class Hangar
             if(p.X>=54&&p.X<374)return 'P';
             if(p.X>=386&&p.X<740)return 'N';
         }
-        if(p.Y>=280&&p.Y<=326&&p.X>=275&&p.X<738)return 'X';
+        if(p.Y>=280&&p.Y<318&&p.X>=275&&p.X<738)return 'X';
         return 0;
     }
     internal static Frame Draw(CombatSnapshot g)
@@ -35,11 +35,6 @@ internal static class Hangar
         var plan=g.Plan;
         int accent=Banner.Color(east);
         R(-800,-450,1600,900,bg);
-        R(-740,397,66,7,accent);
-        T(-740,334,L("ЗАВОД ТЕХНИКИ","VEHICLE FACTORY"),34);
-        T(-247,345,L("ВЛИЯНИЕ   ","INFLUENCE   ")+g.Field.Budget,21,gold);
-        T(95,345,L("ЭНЕРГИЯ   ","ENERGY   ")+b.Power,21,mint);
-        T(410,345,L("ИССЛЕДОВАНИЯ   ","RESEARCH   ")+b.Science,21,0x80C6FF);
         string Crew(BaseView u)=>u.AirTime>0?L("СБРОС","INBOUND") :
             u.PilotId<0?L("ВЫ","YOU"):u.PilotId>0?L("ПИЛОТ #","PILOT #")+u.PilotId:
             plan?.Status[u.Unit] is {Length:>0} label?label:
@@ -83,7 +78,11 @@ internal static class Hangar
                 T(x+70,-22,slot.Hull+" HP",18,signal);
                 T(x-158,-54,Combat.Loadout(slot.Module,tier,g.Language),17,soft);
             }
-            else T(x-159,-15,price+L(" ВЛ"," INF")+"  /  "+energy+L(" Э"," E")+"  /  "+Combat.Seats(tier,east)+L(" мест."," slots"),16,gold);
+            else
+            {
+                Resources.Price(g,shapes,text,x-159,-15,price,energy,size:18);
+                T(x+27,-15,Combat.Seats(tier,east)+L(" мест."," slots"),16,soft);
+            }
             int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
             string missing=Combat.ProductionBlock(b.Campus,g.Limits,tier,g.Language) is {Length:>0} block?block:
                 b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
@@ -148,6 +147,7 @@ internal static class Hangar
                 L("Клавиши 6–9 используют получателя слева. Мастерская по умолчанию откроется с вариантом «Мне».","Keys 6–9 use quick delivery. The workshop opens with Me selected.")};
         T(-739,-425,note,16,hover!=0||g.Notice.Length>0?gold:soft);
         T(467,-425,L("M   Карта      Y   Бюджет","M   Map      Y   Budget"),16,soft);
+        CommandScreen.Header(g,shapes,text);
         shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=text,Strokes=new()};
     }

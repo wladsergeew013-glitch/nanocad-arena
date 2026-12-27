@@ -25,7 +25,7 @@ public sealed partial class Combat
             using var returns=new StringWriter();
             survey.Write(StreamWriter.Null,StreamWriter.Null,"map\t4\tT\t16044",phase,returns,support);
             string row=support.ToString().TrimEnd();
-            Require(row.EndsWith("\t"+phase+"\t"+expected+"\t0\t0",StringComparison.Ordinal),row);
+            Require(row.EndsWith("\t"+phase+"\t"+expected+"\t0\t0\t0",StringComparison.Ordinal),row);
             Require(returns.ToString().TrimEnd().EndsWith("\t0\t0\t0\t0\t0\t0\t0\t0\t0",StringComparison.Ordinal),"revive counted as wave");
         }
         const string none="0\t0\t0\t0\t0\t0\t0\t0";

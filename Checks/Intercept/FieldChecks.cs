@@ -85,7 +85,7 @@ internal static class FieldChecks
         Assert(g.Snapshot().Pilot.Suit==1&&g.Armor==100,"Heavy suit gated by XP");
         // Earn the unlock in play before the first autonomous raid reaches spawn.
         ReadyBuilding("Lab",1);
-        Keys('B','M','T','5','4','C');
+        Keys('B','M','T','5','4',13,'C');
         foreach(var b in g.Bots)b.NextShot=double.PositiveInfinity;
         for(int i=0;i<3100&&!g.Dead&&g.Snapshot().Pilot.XP<100;i+=20)Wait(20);
         Assert(!g.Dead&&g.Snapshot().Pilot.XP>=100,"Training before heavy suit");
@@ -98,10 +98,10 @@ internal static class FieldChecks
                Balance.Factor(DamageType.Air,Plating.Tank)==0,"Fictional damage profiles");
         g.RestartRound(p,true);
         int originalCount=g.Bots.Count;
-        Keys('C','5','4');
+        Keys('C','5','4',13);
         Assert(g.Bots.Count==originalCount&&g.TeamCredits==2400&&g.Snapshot().Economy.Home.Science==12,
             "Without a lab, research cannot spend points or fill a new slot");
-        ReadyBuilding("Lab",1);Keys('4');
+        ReadyBuilding("Lab",1);Keys('4',13);
         Assert(g.Bots.Count==originalCount+1&&g.Bots.Last().Alive&&g.TeamCredits==2320,
             "Research opens a slot and HQ pays for the line replacement");
         g.RestartRound(p,true);
@@ -119,7 +119,7 @@ internal static class FieldChecks
         Keys('C','8');
         Assert(g.MapOpen&&g.TeamCredits==2400,"Vehicle locked");
         ReadyBuilding("Lab",1);
-        Keys('4','6','5','1');
+        Keys('4','6','5','1',13);
         Assert(g.Snapshot().Field.Tree&&g.Snapshot().Economy.Home.Science==0,"Study node");
         Keys('0');
         var home=g.Snapshot().Economy.Home;
@@ -351,9 +351,9 @@ internal static class FieldChecks
         Assert(g.Snapshot().Economy.Home.Generator==3,"Independent generators");
         Node(3);Node(4);Node(5);
         Assert(g.Snapshot().Economy.Home.Generator==6&&g.Snapshot().Grid.All(v=>v.Owner==1),"All six generators accepted");
-        Keys('N','5','7','0','C');
+        Keys('N','5','7',13,'0','C');
         p.Place(scene,Strongholds.Approach(false),0);Park(rival.Home,1010);
-        Keys('C','5','8','0','N','3');Node(0);
+        Keys('C','5','8',13,'0','N','3');Node(0);
         Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==6,$"Upgrade without adding a station. {g.Snapshot().Notice}");
         Keys('N','C');
         g.RestartRound(p,true);

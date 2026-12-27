@@ -40,9 +40,9 @@ public sealed partial class Combat
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
         Decide(bot);
     }
-    private bool Siege(Bot b)=>Progression&&!b.FallingBack&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
+    private bool Siege(Bot b)=>Progression&&!Assaulting(b)&&!b.FallingBack&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
         (!LargeBattle||Column(b.SquadSlot) is 0 or 3 or 7)&&
-        b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&rally==null);
+        b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&RallyFor(b)==null);
     private void Decide(Bot b)
     {
         b.DecideAt=Time+.5+(LargeBattle?.005*(b.Id*13%59):.07*(b.Id%4));
@@ -61,14 +61,14 @@ public sealed partial class Combat
             if(b.Tasks.Count>0)b.Watch=b.Tasks[0].Window;
         }
         else if(b.Project is {Directed:true} ordered)target=ordered.Site;
-        else if(!b.Enemy&&rally is {} mark)
+        else if(RallyFor(b) is {} mark)
             target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
         else if(b.Project is {} task)target=task.Site;
 #if STRATEGY_LAB
         else if(trialGateRelief&&RelieveGuard(b))
             target=sectors[Strongholds.Gate(b.IsCt)].Center;
 #endif
-        else if(SplitFront&&!Siege(b))target=FrontGoal(b);
+        else if(Assaulting(b)||SplitFront&&!Siege(b))target=FrontGoal(b);
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
         else if(Strongholds.Open(sectors,!b.IsCt)&&(b.Role==0||b.Role!=1&&along>825))
@@ -115,7 +115,7 @@ public sealed partial class Combat
                 _=>opposite+new V(-sign*74,offset*4,0)};
             if(Time-b.LastSeen<1.6&&b.TargetId==0&&(b.LastKnown-b.Eye).Length<390)target=b.LastKnown;
         }
-        if(Scout(b)&&Strongholds.Open(sectors,false)&&b.Priority==null&&(b.Enemy||rally==null)&&
+        if(Scout(b)&&Strongholds.Open(sectors,false)&&b.Priority==null&&(b.Enemy||RallyFor(b)==null)&&
             Across(target,opposite)<170)target=Strongholds.Core(false)+new V(111,0,64.03);
         target=FlagApproach(b,target);
         if((target-b.Goal).Length<10)return;

@@ -143,7 +143,7 @@ public sealed partial class Combat
     {
         var team=BaseFor(b.IsCt);
         if(HelpWindow(b)>0)return;
-        if(b.Tasks.Count!=0||b.Priority!=null){ClearTasks(b);b.Path.Clear();b.Waypoint=0;}
+        if(b.Tasks.Count!=0||b.Priority!=null||b.Path.Count!=0||rallyUnits.Contains(b.Id)||assaultGroup.Contains(b.Id))EndPersonalOrder(b);
         if(Time<b.RequisitionAt||b!=seat&&Time<team.HQ.ReplacementAt)return;
         b.RequisitionAt=Time+.66;
         if(!PurchaseReplacement(b))return;

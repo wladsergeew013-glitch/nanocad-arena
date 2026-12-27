@@ -132,7 +132,8 @@ public sealed partial class Combat
         public double WaveDelay=10;
         internal LossKind Loss;
         internal int Helping=-1;
-        internal double Treating,NextCare,BlockedCare;
+        internal double Treating,NextCare,BlockedCare,DressUntil,BandageAt;
+        internal bool Dressing;
         public bool Pilot;
         public EndEffect End;
         public V? Priority;
@@ -270,6 +271,7 @@ public sealed partial class Combat
     public void Handle(int key)
     {
         if(landingPlayer)return;
+        if(Progression&&Dead&&key=='Q'&&!MenuOpen){CallMedic();return;}
         if(Demolition&&Rounds)
         {
             if(MapOpen)
@@ -497,6 +499,7 @@ public sealed partial class Combat
         else if(Dead)
         {
             DeathScene.Step(scene,dt);
+            ObserveFall(input,!MenuOpen&&!inMenu&&!choosingLanguage);
             if(Rounds){if(Demolition&&!choosingLanguage&&!MenuOpen&&!inMenu&&
                 (Observer.Step(scene,Bots,player,dt,input,!DeathScene.Active)||input.Actions?.Contains((int)'E')==true))
                 TakeOver(player);}
@@ -669,7 +672,7 @@ public sealed partial class Combat
         if(fired?.Shape is not ("acid" or "flare")&&(item!=null||model?.Shape!="vapor"))AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player&&fired?.Shape!="flare")Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
-        LeaveRecovery(bot);
+        LeaveRecovery(bot);ClearPatient(bot.Id);
         for(int i=0;i<postsInPlay.Count;i++)if(postsInPlay[i].Driver==bot.Id)
             postsInPlay[i]=postsInPlay[i] with{Driver=-1};
         StopWork(bot,"потеря инженера");
@@ -678,6 +681,7 @@ public sealed partial class Combat
         bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
         bot.Loss=Injury(bot.End);LogLoss(bot.Id,bot.IsCt,bot.Loss);
         ReleaseCare(bot);
+        if(Progression&&HelpWindow(bot)<=0)EndPersonalOrder(bot);
         bot.Fragment=bot.End==EndEffect.Burst||bot.End==EndEffect.None&&damage>65;
         bot.Streak=bot.Rewards=bot.DroppedPackage=0;
         if(Demolition||!bot.IsCt)
@@ -798,7 +802,7 @@ public sealed partial class Combat
                 }
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
-                bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:rally!=null&&holdRally);
+                bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:RallyFor(bot)!=null&&holdRally);
                 bool ordered=!bot.Enemy&&bot.Tasks.Count>0;
                 if(!Scout(bot)&&ordered&&bot.Tasks[0].Node>=0&&AttackFacility(bot,Sector.GridStart+bot.Tasks[0].Node))continue;
                 if(!Scout(bot)&&!defend&&Across(bot.Goal,Strongholds.Approach(!bot.IsCt))<180&&AttackBase(bot))continue;
@@ -1066,7 +1070,7 @@ public sealed partial class Combat
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
                 Aid=BotAid(b),Class=SpecialtyOf(b),Medic=Progression&&b.Role==2,CareGoal=careGoal,
-                CareProgress=careGoal!=null?(b.Id==rescuer?aid:b.Treating)/AidSeconds:0,
+                CareProgress=careGoal!=null?(b.Id==rescuer?aid:b.Treating)/(b.Dressing?DressingDuration:AidSeconds):0,
                 GunMotion=b.Alive&&Time-b.FiredAt<=.53?WeaponMotion.At(Kits[b.WeaponId],Time,
                     Math.Max(0,1-(Time-b.FiredAt)/Discharge.RecoilTime(Kits[b.WeaponId]))):default,
                 LeftEdge=b.LeftEdge,EdgeTime=Time,EdgeMotion=Scout(b)&&b.Alive&&(b.SlashTarget!=0||Time>=b.SlashAt)?SweepPose(Time-b.SlashAt,0):0,
@@ -1100,7 +1104,7 @@ public sealed partial class Combat
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
-        DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
+        Rescue=LinkView(),DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
         Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
         Scores=ScoreRows()
     };

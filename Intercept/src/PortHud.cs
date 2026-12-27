@@ -231,6 +231,13 @@ internal static class PortHud
             Text(-545,-362,game.Armor.ToString(),25);
             Rect(-750,-381,271,6,Raised);
             Rect(-750,-381,271*Math.Min(100,game.Health)/100.0,6,game.Health<30?Coral:Mint);
+            if(!duel&&!game.Dead&&game.Rescue is {Restored:>0} link)
+            {
+                Rect(-766,-434,304,37,Panel);
+                Rect(-766,-434,4,37,Mint);
+                Text(-751,-422,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),16,Ink);
+                Text(-576,-423,"+"+link.Restored+" HP",19,Mint);
+            }
             if(!game.Calls.Seated&&!game.Calls.Single)
             {
             Rect(488,-391,278,76,Panel);

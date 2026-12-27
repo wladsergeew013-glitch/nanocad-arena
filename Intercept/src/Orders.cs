@@ -8,6 +8,9 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public V? Ping {get;init;}=default;
     public RadioCall Signal {get;init;}=default;
     public int Build {get;init;}=default;
+    internal int Focus {get;init;}=-1;
+    internal int Priority {get;init;}=-1;
+    internal int Topic {get;init;}=default;
     public int[] Groups {get;init;}=Array.Empty<int>();
     public int Moving {get;init;}=default;
     public bool Direct {get;init;}=default;
@@ -42,9 +45,14 @@ public sealed partial class Combat
     private int Side=>PlayerTeam==Team.CT?-1:1;
     private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?home.Groups.Select(group=>group.Word).ToArray():Array.Empty<int>(),
         LocalGroups=direct&&LargeBattle?(Formation[])home.Groups.Clone():null,LocalUnits=LargeBattle?selectedMask:null,Page=direct?squadPage:0,
-        Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask.Word,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+        Focus=focusSector,Priority=attackSector,Topic=topic,Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask.Word,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
+    private void ResetCommander()
+    {
+        ResetFieldCall();casualtyCamera=null;rallyUnits=0;topic=0;focusSector=attackSector=-1;assaultGroup=0;chooseAssaultAt=0;
+    }
     private void ResetOrders(bool manual)
     {
+        ResetCommander();
         delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
@@ -68,14 +76,12 @@ public sealed partial class Combat
         if(key=='T'){ToggleEconomy();return;}
         if(key=='J')
         {
-            bool wasOpen=buildMode==OfficePage;
-            OpenCommand();noticeUntil=0;
-            if(!wasOpen)buildMode=OfficePage;
+            OpenDesk(buildMode==OfficePage?Desk.Map:Desk.HQ);
             return;
         }
         if(key=='M')
         {
-            if(direct||treeOpen||garageOpen||buildMode!=0){OpenCommand();return;}
+            if(direct||treeOpen||garageOpen||buildMode!=0){OpenDesk(Desk.Map);return;}
             CloseMenu();return;
         }
         if(buildMode==OfficePage){OfficeCommand(key);return;}
@@ -94,7 +100,7 @@ public sealed partial class Combat
             return;
         }
         if(!treeOpen&&!garageOpen&&key=='N'){OpenBuild(direct||Dead);return;}
-        if(!treeOpen&&!garageOpen&&key=='R'){direct=!direct;squadPage=0;ClearGroup();return;}
+        if(!treeOpen&&!garageOpen&&key=='R'){OpenDesk(direct?Desk.Map:Desk.Orders);return;}
         if(direct){DispatchKey(key);return;}
         if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
         if(garageOpen)
@@ -143,7 +149,8 @@ public sealed partial class Combat
         {
             if(key=='C'){MapOpen=treeOpen=false;return;}
             if(key=='0'||key==27){treeOpen=false;return;}
-            if(key>='1'&&key<='9')Study(home,key-'1',true);
+            if(key>='1'&&key<='9'){topic=key-'1';noticeUntil=0;}
+            if(key==13)Study(home,topic,true);
             return;
         }
         if(key==27||key=='C'){MapOpen=false;return;}
@@ -159,12 +166,12 @@ public sealed partial class Combat
         if(key=='6'){Invest(6,true);return;}
         if(key=='3'){QuickSite(6);return;}
         if(key!='1'&&key!='2')return;
-        holdRally=false;
-        rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;
+        attackSector=-1;DistributeAssault(true);
+        SetRally(key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null,false,Squad());
         foreach(var b in Bots.Where(b=>!b.Enemy))
         {
             if(EnRoute(b)||b.Priority.HasValue||b==seat||b.Id==builder||b.Project is {Directed:true})continue;
-            if(b.Pilot){DriveOrder(b,rally);continue;}
+            if(b.Pilot){DriveOrder(b,RallyFor(b));continue;}
             b.Path.Clear();b.RepathAt=0;b.Avoid.Clear();AssignTask(b);
         }
         MapOpen=false;Cue(Sound.Order);

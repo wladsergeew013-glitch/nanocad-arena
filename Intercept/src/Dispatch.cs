@@ -26,7 +26,7 @@ public sealed partial class Combat
     private IEnumerable<Bot> Squad()=>Bots.Where(b=>!b.Enemy&&!b.Taken&&b!=seat);
     private SquadMember[] Roster()=>!MapOpen||!direct?Array.Empty<SquadMember>():
         Squad().Select(b=>new SquadMember(b.Id,b.Eye,b.Goal,b.Role,b.Alive,b.Priority.HasValue,
-           b.Priority.HasValue?b.Defend:rally!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Armory.Name(Kits[b.WeaponId],!Demolition&&b.IsCt))
+           b.Priority.HasValue?b.Defend:RallyFor(b)!=null?holdRally:b.Role==1,b.Pilot,b.Template,b.Rank,b.Wallet,Scout(b)?EdgeName(0,Language):Armory.Name(Kits[b.WeaponId],!Demolition&&b.IsCt))
            {ProjectPercent=WorkProgress(b),TaskName=JobName(b),Route=b.Tasks.ToArray(),OnWatch=b.Watch>=0,Health=Math.Max(0,(int)b.Health)}).ToArray();
 
     private double pingUntil;
@@ -57,6 +57,7 @@ public sealed partial class Combat
         if(!canSelect)dragOrigin=null;
         if(!MapOpen)return;
         if(NavigationClick(input))return;
+        if(input.Fire&&!mouseHeld&&dragOrigin==null&&dragTask==null&&TabClick(pointer))return;
         if(fundOpen)
         {
             if(input.Fire&&!mouseHeld)
@@ -109,7 +110,7 @@ public sealed partial class Combat
     }
     private void DispatchKey(int key)
     {
-        if(key==27){direct=false;ClearGroup();return;}
+        if(key==27){OpenDesk(Desk.Map);return;}
         if(key=='C'){CloseMenu();return;}
         if(LargeBattle&&key is 'Z' or 'Q'){TurnSquadPage(key=='Q'?1:-1);return;}
         if(key>='0'&&key<='9')
@@ -155,7 +156,7 @@ public sealed partial class Combat
     {
         if(CommandScreen.OnMap(pointer))
         {
-            if(!PickAtPointer())Show("ПКМ   Приказ    /    B   Оборона","RMB   Order    /    B   Defend");
+            if(!PickAtPointer()&&!FocusAt(pointer))Show("ПКМ   Приказ    /    B   Оборона","RMB   Order    /    B   Defend");
         }
         else if(LargeBattle&&pointer.Y>=230&&pointer.Y<274&&
                 (pointer.X is >=466 and <559 or >=655 and <748))TurnSquadPage(pointer.X<607?-1:1);
@@ -166,7 +167,7 @@ public sealed partial class Combat
 
     private OrderStop Destination(V point,bool hold,int index,int count,bool pilot)
     {
-        // Anchor a task to its objective. Spacing is part of the task and survives respawns.
+        // Spacing is part of this life’s order. A revival retains it, a replacement starts fresh.
         var offset=count<2?default:new V(Math.Sin(index*Math.Tau/count),Math.Cos(index*Math.Tau/count),0)*57;
         foreach(var s in sectors)if(s.Contains(point))return new(s.Center+offset,hold,s.Id);
         for(int i=0;i<grid.Length;i++)
@@ -196,14 +197,14 @@ public sealed partial class Combat
         {
             buildSite=null;builder=-1;building=0;factoryReady=Time+6;
         }
-        if(b.Pilot){DriveOrder(b,b.Priority??rally);return;}
+        if(b.Pilot){DriveOrder(b,b.Priority??RallyFor(b));return;}
         b.DecideAt=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=0;b.Waypoint=0;
         if(b.Alive&&!b.FallingBack)Decide(b);
     }
     private void GiveOrder(int key)
     {
         bool clear=key=='X',hold=key=='B',append=!clear&&extendOrder;
-        var group=Squad().Where(b=>selectedMask==0?b.Priority==null&&b.Project?.Directed!=true:Picked(b)).ToArray();
+        var group=Squad().Where(b=>(b.Alive||b.Pilot)&&(selectedMask==0?b.Priority==null&&b.Project?.Directed!=true:Picked(b))).ToArray();
         if(group.Length==0&&(!clear||selectedMask!=0))
         {Show("Нет свободных бойцов","No available units");return;}
         if(append&&group.Any(b=>b.Tasks.Count>=MaxOrders))
@@ -217,14 +218,14 @@ public sealed partial class Combat
             foreach(var b in group)
             {
                 mask|=Bit(b);
-                if(append&&rally is {} mark)b.Tasks.Add(Destination(mark,holdRally,0,1,b.Pilot) with{Batch=prior});
+                if(append&&RallyFor(b) is {} mark)b.Tasks.Add(Destination(mark,holdRally,0,1,b.Pilot) with{Batch=prior});
             }
             SelectGroup(mask);
         }
         if(selectedMask==0)
         {
-            holdRally=hold;
-            rally=clear?null:Destination(cursor,hold,0,1,true).Point;
+            attackSector=-1;DistributeAssault(true);
+            SetRally(clear?null:Destination(cursor,hold,0,1,true).Point,hold,group);
         }
         int n=0;
         foreach(var b in group)

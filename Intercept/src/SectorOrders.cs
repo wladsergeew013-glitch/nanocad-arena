@@ -22,7 +22,7 @@ public sealed partial class Combat
     private SectorOrder OrderFor(Bot b)
     {
         if(!Progression||b.Enemy||!b.Alive||b.FallingBack||b.Id==builder||b.Project!=null||b.Helping>=0||
-            b.Watch>=0||b.Priority!=null||rally!=null||EnRoute(b))return default;
+            b.Watch>=0||b.Priority!=null||RallyFor(b)!=null||EnRoute(b))return default;
         if(b.Covering>=0)return new(b.ApproachSite==b.Covering?SectorTask.Sweep:SectorTask.Cover,b.Covering);
         foreach(var s in sectors)
         {
@@ -55,9 +55,9 @@ public sealed partial class Combat
         if(b.Id==builder&&buildSite is {} site)return site;
         if(!b.Enemy&&b.Priority is {} personal)return personal;
         if(b.Project is {Directed:true} directJob)return directJob.Site;
-        if(!b.Enemy&&rally is {} mark)return mark;
+        if(RallyFor(b) is {} mark)return mark;
         if(b.Project is {} job)return job.Site;
-        if(SplitFront&&!Siege(b))return sectors[FrontObjective(b)].Center;
+        if(Assaulting(b)||SplitFront&&!Siege(b))return sectors[FrontObjective(b)].Center;
         if(b.Role==1||HomeDuty(b))return sectors[Strongholds.Gate(b.IsCt)].Center;
         if(Strongholds.Open(sectors,!b.IsCt))return Strongholds.Approach(!b.IsCt);
         if(!Siege(b)&&b.Role==2&&SelectSector(b) is {} flank)return flank;

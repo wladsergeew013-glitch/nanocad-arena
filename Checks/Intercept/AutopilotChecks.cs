@@ -54,7 +54,7 @@ internal static class AutopilotChecks
             }
             else
             {
-                Keys('7','8');
+                Keys('7',13,'8',13);
                 Check(Home().Science==64&&Home().Mask==192,"battery and tank");
                 Picture("ready");
                 Keys('0','V');Wait(500);
@@ -65,8 +65,10 @@ internal static class AutopilotChecks
                 Keys('5');
                 int points=Home().Science;
                 Click(-280,-340);
+                Check((Home().Mask&(1<<21))==0&&Home().Science==points,"preview native autonomy without spending");
+                Click(500,-292);
                 Check((Home().Mask&(1<<21))!=0&&points-Home().Science is 47 or 48,"one research payment");
-                points=Home().Science;Click(-280,-340);
+                points=Home().Science;Click(500,-292);
                 Check(Home().Science>=points,"no duplicate payment");
                 Wait(30);
                 Check(Home().Autonomous&&Home().PilotId==0&&man.Alive&&man.Deaths==losses,"pilot returned alive");

@@ -9,7 +9,7 @@ public sealed partial class Combat
     private void StepSound(V from,V at,int id,bool east,double phase,double dt,bool soft,bool landing=false,bool veiled=false,CombatSnapshot? listener=null)
     {
         if(Stepped==null||!SoundOn||planning||dt<=0)return;
-        if(listener==null?Dead||Driving||landingPlayer||!CanFight:listener.Dead||listener.Freeze>0)return;
+        if(listener==null?(Dead&&FieldCamera==null)||Driving||landingPlayer||!CanFight:listener.Dead||listener.Freeze>0)return;
         double dx=at.X-from.X,dy=at.Y-from.Y;
         double distance=Math.Sqrt(dx*dx+dy*dy);
         double speed=distance/dt;
@@ -20,8 +20,8 @@ public sealed partial class Combat
         if(!landing&&(int)Math.Floor(start/stride)==beat)return;
         bool self=id==0;
         var source=at-new V(0,0,self&&soft?23:56);
-        V head=listener?.PlayerEye??lastEye;
-        double yaw=listener?.PlayerYaw??lastYaw;
+        V head=listener?.PlayerEye??HearingEye;
+        double yaw=listener?.PlayerYaw??HearingYaw;
         var delta=source-head;
         bool metal=Demolition&&source.Z>15;
         bool mech=!Demolition&&east;

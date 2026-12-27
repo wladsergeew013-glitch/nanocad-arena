@@ -64,7 +64,7 @@ public sealed partial class Combat
     }
     private bool StrikeSite(Bot b,double dt)
     {
-        if(b.Covering>=0||b.Priority!=null&&b.Defend||!b.Enemy&&b.Priority==null&&holdRally&&rally!=null)return false;
+        if(b.Covering>=0||b.Priority!=null&&b.Defend||!b.Enemy&&b.Priority==null&&holdRally&&RallyFor(b)!=null)return false;
         int site=-1;
         V contact=BaseContact(b.Eye);
         if(!Strongholds.Open(sectors,false)||Across(b.Goal,Strongholds.Core(false))>330)

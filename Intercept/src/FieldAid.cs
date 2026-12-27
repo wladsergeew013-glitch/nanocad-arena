@@ -44,6 +44,12 @@ public sealed partial class Combat
         if(!b.Alive||!Progression)return null;
         if(b.Id==rescuer&&aid>0&&HelpWindow(null)>0)return CarePoint(null);
         if(b.Helping<0||b.Treating<=0)return null;
+        if(b.Dressing)
+        {
+            if(b.Helping==0)return !Dead?lastEye:null;
+            foreach(var v in Bots)if(v.Id==b.Helping&&v.Alive)return v.Eye;
+            return null;
+        }
         if(b.Helping==0)return HelpWindow(null)>0?CarePoint(null):null;
         foreach(var v in Bots)if(v.Id==b.Helping&&HelpWindow(v)>0)return v.Eye;
         return null;
@@ -164,7 +170,12 @@ public sealed partial class Combat
     private void ReleaseCare(Bot b,double cooldown=0)
     {
         if(b.Helping<0)return;
-        b.Helping=-1;b.Treating=b.BlockedCare=0;b.NextCare=Time+cooldown;
+        if(b.Dressing&&b.Treating>=.5)
+        {
+            if(b.Helping==0)bandageAt=Time+6;
+            else foreach(var v in Bots)if(v.Id==b.Helping){v.BandageAt=Time+6;break;}
+        }
+        b.Dressing=false;b.Helping=-1;b.Treating=b.BlockedCare=0;b.NextCare=Time+cooldown;
         if(!b.Pilot&&!EnRoute(b)&&b.Id!=builder&&b.Project==null)
         {
             b.Path.Clear();b.Waypoint=b.TargetId=0;b.StuckTime=b.DecideAt=b.RepathAt=0;
@@ -179,6 +190,7 @@ public sealed partial class Combat
     {
         patient=rescuer=0;aid=0;
         foreach(var b in Bots)ReleaseCare(b);
+        ResetFieldCall();casualtyCamera=null;
     }
     private bool ReadyMedic(Bot b)=>b.Role==2&&!NeedsRecovery(b)&&b.Id!=rescuer&&b.NextCare<=Time&&
         (!b.Priority.HasValue||b.Enemy)&&CanHelp(b);
@@ -206,18 +218,16 @@ public sealed partial class Combat
                 if(cost>=best)return;
                 id=who;best=cost;destination=point;
             }
-            if(!b.Enemy&&Dead)Consider(null);
+            if(!b.Enemy&&Dead&&!requestedCare)Consider(null);
             foreach(var v in Bots)if(!v.Alive&&v.IsCt==b.IsCt)Consider(v);
             if(id<0)continue;
-            b.Helping=id;b.Treating=b.BlockedCare=b.StuckTime=0;
-            b.TargetId=b.Burst=b.Waypoint=0;b.Goal=destination;
-            b.Avoid.Clear();b.Path.Clear();
+            List<V>? path=null;
             if(!CloseEnough(b.Eye,destination))
             {
-                b.Path=scene.Navigation.Path(b.Eye,destination);
-                if(b.Path.Count==0){ReleaseCare(b,1);continue;}
+                path=scene.Navigation.Path(b.Eye,destination);
+                if(path.Count==0){b.NextCare=Time+1;continue;}
             }
-            if(reviewHost!=null)JournalEvent($"Помощь  #{b.Id} → #{id}  ·  в пути");
+            AssignPatient(b,id,destination,path);
         }
     }
     private bool FollowPatient(Bot medic,Player player,double dt)
@@ -229,6 +239,7 @@ public sealed partial class Combat
             if(victim==null||victim.IsCt!=medic.IsCt){ReleaseCare(medic);return false;}
         }
         else if(medic.Enemy){ReleaseCare(medic);return false;}
+        if(medic.Dressing)return Dress(medic,victim,player,dt);
         double left=HelpWindow(victim);
         if(!ReadyMedic(medic)||left<=0||left+dt+1e-6<AidSeconds-medic.Treating)
         {ReleaseCare(medic,.8);return false;}

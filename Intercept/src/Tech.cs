@@ -39,7 +39,8 @@ internal static class Tech
     internal static int LabTier(int index)=>index==Autopilot?3:1+index%3;
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
-    internal static bool Eligible(int mask,int index)=>index==18?Has(mask,3):index==Autopilot?Has(mask,7):index%3==0||Has(mask,index-1);
+    internal static int Previous(int index)=>index==18?3:index==Autopilot?7:index%3==0?-1:index-1;
+    internal static bool Eligible(int mask,int index)=>Previous(index)<0||Has(mask,Previous(index));
     internal static int Unlock(string id)=>id switch{"kite"=>4,"orion"=>5,_=>-1};
 }
 public sealed partial class Combat
@@ -47,15 +48,16 @@ public sealed partial class Combat
     private void Study(Base b,int index,bool local)
     {
         void Note(string ru,string en){if(local)Show(ru,en);}
+        void Block(string ru,string en){if(local)Cue(Sound.Locked);Note(ru,en);}
         if(index<0||index>=Tech.Count)return;
-        if(index==Tech.Autopilot&&b.HQ==BaseFor(true).HQ){Note("Встроен в технику Коллектива","Built into Collective vehicles");return;}
-        if(Tech.Has(b.Mask,index)){Note("Уже изучено","Already researched");return;}
+        if(index==Tech.Autopilot&&b.HQ==BaseFor(true).HQ){Block("Встроен в технику Коллектива","Built into Collective vehicles");return;}
+        if(Tech.Has(b.Mask,index)){Block("Уже изучено","Already researched");return;}
         if(b.HQ.Lab<Tech.LabTier(index))
-        {Note($"Нужна лаборатория {Tech.LabTier(index)}   /   M → J",$"Requires laboratory {Tech.LabTier(index)}   /   M → J");return;}
-        if(index==18&&!Tech.Has(b.Mask,3)){Note("Сначала изучите логистику","Research Logistics first");return;}
-        if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
+        {Block($"Нужна лаборатория {Tech.LabTier(index)}   /   M → J",$"Requires laboratory {Tech.LabTier(index)}   /   M → J");return;}
+        if(index==18&&!Tech.Has(b.Mask,3)){Block("Сначала изучите логистику","Research Logistics first");return;}
+        if(!Tech.Eligible(b.Mask,index)){Block("Сначала откройте предыдущий узел","Requires previous node");return;}
         int cost=Tech.Price(index);
-        if(b.Science<cost){Note("Не хватает очков исследований","Need more research points");return;}
+        if(b.Science<cost){Block("Не хватает очков исследований","Need more research points");return;}
         if(!Pay(b,Purchase.Study,0,research:cost,item:index))return;
         b.Mask|=1<<index;
         if(index<3){b.MaxIntegrity+=400;b.Integrity+=400;}

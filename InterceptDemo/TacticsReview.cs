@@ -76,8 +76,8 @@ public sealed partial class Combat
             Key(down);
             Require(mapView.Level==Math.Max(0,4-i)&&DeltaXY(cursor,pivot)<.001,"wheel pivot -");
         }
-        Tap(new(-219,390,0));Require(mapView.Level==1,"zoom button");
-        Tap(new(-276,390,0));Require(mapView.Level==0,"zoom out button");
+        Tap(new(-608,340,0));Require(mapView.Level==1,"zoom button");
+        Tap(new(-655,340,0));Require(mapView.Level==0,"zoom out button");
         Point(TacticalView.OverviewCenter,true);
         var mini=TacticalView.OverviewCenter+new V(14,6,0);
         Point(mini,true);Point(mini);
@@ -95,7 +95,7 @@ public sealed partial class Combat
             var corner=bound.Center+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0)*(1/bound.Zoom);
             Require(DeltaXY(corner,TacticalView.WorldMid+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0))<.01,"bounds");
         }
-        Tap(new(-245,342,0));Require(mapView==default,"overview button");
+        Tap(new(-538,340,0));Require(mapView==default,"overview button");
         for(int i=0;i<Sector.Count;i++)
         {
             Tap(new(127+96*i,203,0));

@@ -116,7 +116,6 @@ internal static partial class CommandScreen
             int tier=lab?c.Lab:c.Works,cap=lab?3:2;
             var price=WorkSpecs.Price(kind,tier+1);
             bool active=c.Construction==kind;
-            bool enough=h.Metal>=WorkSpecs.Metal(kind)&&h.Power>=price.Energy&&g.Field.Budget>=price.Cash;
             int tone=active?gold:lab?blue:cold;
             R(x,94,328,113,Face('1'+i));R(x,94,4,113,tone);
             TechIcon(shapes,new V(x,131,0),lab?12+Math.Max(0,tier-1):6+Math.Max(0,tier-1),tone);
@@ -134,7 +133,7 @@ internal static partial class CommandScreen
             else
             {
                 T(x+17,114,tier==0?L("Строить","Build"):L("Улучшить","Upgrade"),15,soft);
-                T(x+108,114,WorkSpecs.Cost(kind,price.Cash,price.Energy,g.Language),15,enough?gold:hot);
+                Resources.Price(g,shapes,labels,x+108,114,price.Cash,price.Energy,WorkSpecs.Metal(kind),16);
             }
         }
         T(84,51,L("ПОПОЛНЕНИЕ","REINFORCEMENTS"),17);
@@ -154,8 +153,12 @@ internal static partial class CommandScreen
             T(x+57,y+37,Army.Name(kind,h.East,g.Language),18,unlocked?ink:soft);
             T(x+301,y+38,(i+4).ToString(),15,soft);
             int points=Army.Weight(kind);
-            string price=Army.Cost(kind,h.Mask)+L(" ВЛ"," INF")+"  ·  "+points+(points==1?L(" место"," slot"):L(" места"," slots"));
-            T(x+57,y+12,unlocked?price:L("Нужна наука   ","Research   ")+Tech.Topic(Army.Requires(kind),h.East,g.Language),15,unlocked?gold:hot);
+            if(unlocked)
+            {
+                Resources.Price(g,shapes,labels,x+57,y+12,Army.Cost(kind,h.Mask));
+                T(x+146,y+12,points+(points==1?L(" место"," slot"):L(" места"," slots")),15,soft);
+            }
+            else T(x+57,y+12,L("Нужна наука   ","Research   ")+Tech.Topic(Army.Requires(kind),h.East,g.Language),15,hot);
         }
         T(83,-225,L("Очередь","Queue"),16,soft);
         R(606,-238,142,36,Face('X'));T(617,-225,L("X   Отменить","X   Undo"),14,ink);

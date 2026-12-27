@@ -47,7 +47,10 @@ public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1)
     public byte Opacity {get;init;}=255;
     internal int FireLayer {get;init;}=0;
 }
-public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
+public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918)
+{
+    internal string? Tooltip {get;init;}
+}
 public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x171918,int Weight=30);
 public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
 {

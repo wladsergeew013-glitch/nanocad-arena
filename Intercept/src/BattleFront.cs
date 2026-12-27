@@ -15,6 +15,7 @@ public sealed partial class Combat
     private bool SplitFront=>Progression&&link==null&&Bots.Count>=7;
     private int FrontObjective(Bot b)
     {
+        if(Assaulting(b))return attackSector;
         int side=b.IsCt?-1:1,gate=Strongholds.Gate(b.IsCt),enemy=Strongholds.Gate(!b.IsCt);
         int column=Column(b.SquadSlot),near=b.IsCt?6:5,far=b.IsCt?5:6;
         int upper=b.IsCt?1:2,lower=b.IsCt?2:1;
@@ -57,7 +58,7 @@ public sealed partial class Combat
         var site=sectors[id];
         bool attack=id==Strongholds.Gate(!b.IsCt)&&Strongholds.Open(sectors,!b.IsCt);
         V destination=attack?Strongholds.Approach(!b.IsCt):site.Center;
-        if(RaidIndustry(b) is {} raid)return raid;
+        if(!Assaulting(b)&&RaidIndustry(b) is {} raid)return raid;
         if(b.Claim>=0&&sectors[b.Claim].Hull>0&&Across(b.Eye,sectors[b.Claim].Center)<565)
             return sectors[b.Claim].Center;
         if(id==Strongholds.Gate(b.IsCt)&&b.Role==1&&GuardHouse(b) is {} watch)

@@ -20,7 +20,7 @@ internal static class AidHud
             _=>L("ТОЛЬКО ВЫСАДКА","DEPLOY ONLY")
         };
     }
-    private static string Hint(CombatSnapshot g)
+    internal static string Hint(CombatSnapshot g)
     {
         string L(string ru,string en)=>g.Language.Pick(ru,en);
         var a=g.Support.Self;
@@ -32,6 +32,9 @@ internal static class AidHud
                 LossKind.Ordinary=>L("Время помощи истекло","Aid window closed"),
                 _=>L("Невозможно восстановить","Cannot recover here")
             };
+        if(g.Rescue is {Medic:>0} link)
+            return g.Language.BotName(g.PlayerTeam==Team.CT,link.Medic)+"   ·   "+link.Metres+L(" м"," m");
+        if(g.Rescue.Called)return g.PlayerTeam==Team.CT?L("Нет свободных механиков","No mechanic available"):L("Нет свободных медиков","No medic available");
         if(a.Stage==CareStage.Treating)return L("Готово   ","Progress   ")+a.Progress.ToString("0%");
         if(g.Support.Patient>0)return L("Удерживай E   /   2 с","Hold E   /   2 s");
         if(a.Stage==CareStage.Coming)return L("Союзник идёт к тебе","Ally approaching");
@@ -47,7 +50,7 @@ internal static class AidHud
         int accent=Color(a);
         void R(double x,double y,double w,double h,int color)=>PortHud.Box(list,x,y,w,h,color);
         void T(double x,double y,string str,double size,int color)=>labels.Add(new(new(x,y,90),str,size,color));
-        string state=Status(a,east,game.Language);
+        string state=game.Rescue.Called&&a.Stage==CareStage.Coming?L("ИДУ К ТЕБЕ","ON MY WAY"):Status(a,east,game.Language);
         if(map)
         {
             R(386,-296,351,65,Ink);
@@ -62,7 +65,24 @@ internal static class AidHud
         R(left,-389,664,123,Ink);
         R(left,-389,5,123,accent);
         R(75,-367,2,80,0x263F51);
-        if(a.Open)MapIcons.Care(list,new(-282,-318,0),24,east,accent);
+        if(a.Open)
+        {
+            var p=new V(-282,-322,0);
+            MapIcons.Care(list,p,17,east,accent);
+            if(game.Rescue is {Medic:>0} link)
+            {
+                V dir=new(Math.Sin(link.Bearing),Math.Cos(link.Bearing),0);
+                V wing=new(dir.Y*8,-dir.X*8,0);
+                list.Add(new(new[]{p+dir*37,p+dir*24+wing,p+dir*24-wing},accent));
+            }
+            if(a.Stage!=CareStage.Treating)
+            {
+                R(left,-258,664,40,Ink);
+                string call=game.Rescue.Called?L("СИГНАЛ ПРИНЯТ","SIGNAL RECEIVED"):east?L("Q   ПОЗВАТЬ МЕХАНИКА","Q   CALL MECHANIC"):L("Q   ПОЗВАТЬ МЕДИКА","Q   CALL MEDIC");
+                T(left+23,-245,game.Rescue.Called&&game.Rescue.Medic==0?L("ИЩЕМ СОЮЗНИКА","FINDING AN ALLY"):call,17,Mint);
+                T(98,-245,L("Мышь   Осмотр","Mouse   Look"),16,Quiet);
+            }
+        }
         int start=a.Open?-239:-301;
         T(start,-311,state,21,accent);
         T(start,-345,Hint(game),18,White);

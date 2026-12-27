@@ -81,6 +81,7 @@ public sealed partial class Combat
             sectors[i]=s with{Owner=control,Lift=lift,West=west,East=east,
                 Capturing=lift==side?0:side,Contested=west==east&&west!=0};
         }
+        DistributeAssault();
     }
     internal static int Held(Sector[] flags,int side)
     {
