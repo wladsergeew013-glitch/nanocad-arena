@@ -110,7 +110,7 @@ internal static partial class WorldArt
         if(plan.Blade&&!plan.Collective)return KnifeView(plan,motion,out tip);
         bool drum=plan.Hip&&!plan.SideGrip;
         if(plan.Hip)ads=false;
-        bool rocket=kit.Id==WeaponMesh.Icebreaker.Id;
+        bool rocket=kit.Shape=="rocket";
         V eye=rocket?new(-17.4,-3,11.8):plan.Blade?new(-13.68,-2,6.27):drum?new(-16.6,-4.88,27.56):plan.SideGrip?new(-9.85,-6.8,17.42):plan.Pistol?new(-10.52,-.65,6.72):plan.Heavy?new(-15,-4,14.4):
             shortArm?new(-11,-1,8.35):new(-12.2,-1,9.3);
         double focal=rocket?470:plan.Blade?514:drum?548:plan.SideGrip?565:plan.Pistol?490:plan.Heavy?545:585;

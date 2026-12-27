@@ -67,6 +67,8 @@ public sealed partial class GameAudio
         Sound.Acquired=>new(Tone.Click,.141,1490,2094,.11,.73,.069,9950),
         Sound.ServoLoad=>new(Tone.Click,.38,491,1008,.27,.65,.244,10800),
         Sound.Whine=>new(Tone.MotorStart,.37,106,524,.16,.58,.067,8600),
+        Sound.Salvo=>new(Tone.Launch,.71,290,56,.93,.97,.073,15300),
+        Sound.Triad=>new(Tone.Launch,.83,1071,132,.72,.95,.083,13400),
         Sound.Ignition=>new(Tone.Launch,.873,443,70,.85,.87,.158,14100),
         Sound.Rift=>new(Tone.Launch,.848,1330,123,.73,.91,.117,13500),
         Sound.Detonate=>new(Tone.Explosion,1.254,178,38,.96,.93,.146,15000),
@@ -155,7 +157,7 @@ public sealed partial class GameAudio
                 case Tone.Launch:
                     v=power*(.81*thud+.52*body+.41*tone)*a+hard*edge+
                         (.42*crack+.18*thud+.41*mid)*Math.Pow(Math.Sin(Math.PI*u),.91)*.68;
-                    if(kind==Sound.Rift)v+=Math.Sin(phase*.81)*.69*Pulse(t-.037,6);
+                    if(kind is Sound.Rift or Sound.Triad)v+=Math.Sin(phase*.81)*.69*Pulse(t-.037,6);
                     break;
                 default:
                     v=.96*edge+.71*(tone+thud+body)*b+(.68*thud+.42*body)*Pulse(t-.045,5.6)

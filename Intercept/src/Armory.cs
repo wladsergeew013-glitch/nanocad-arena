@@ -33,6 +33,7 @@ internal static class Armory
         "moss"=>new("LYSIS IX",0xBBFF3D,"Кислотный сгусток   /   По дуге","Corrosive glob   /   Arcing shot"),
         "phase"=>new("NULL",0x59D6FF,"Луч распада   /   Тяжёлая цель","Decay beam   /   Heavy target"),
         "knife"=>new("SHARD",0x91FFEB,"Парные энергоклинки","Twin energy blades"),
+        "salvo"=>new("TRIAD",0x98B7FF,"Три пуска   /   180 по технике","Three charges   /   180 vs vehicle"),
         "icebreaker"=>new("RIFT",0xAA8CFF,"Разовый заряд по технике","Disposable anti-vehicle charge"),
         _=>throw new ArgumentOutOfRangeException(nameof(key),key,null)
     };
@@ -63,6 +64,7 @@ internal static class Armory
         "moss"=>machine?Sound.Lysis:Sound.Moss,
         "phase"=>machine?Sound.NullRay:Sound.Phase,
         "knife"=>machine?Sound.Shard:Sound.Blade,
+        "salvo"=>machine?Sound.Triad:Sound.Salvo,
         "icebreaker"=>machine?Sound.Rift:Sound.Ignition,
         _=>throw new ArgumentOutOfRangeException(nameof(model),model.Id,null)
     };

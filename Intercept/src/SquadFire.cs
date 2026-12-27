@@ -63,7 +63,7 @@ public sealed partial class Combat
         var aim=unit*gap+error+new V(0,0,d.Z-(occupied!=null?0:18));
         double power=(skill.Damage+BaseFor(b.IsCt).Gear*2+b.Rank*2)*gun.Damage/30;
         if(gun.Shape=="acid"){LaunchMoss(b,b.Eye,aim,power);return;}
-        if(gun.Id=="comet"){LaunchRound(b,b.Eye,aim.Unit,null,gun,power);return;}
+        if(gun.Id is "comet" or "salvo"){LaunchRound(b,b.Eye,aim.Unit,null,gun,power);return;}
         double total=0;
         var contact=target;
         for(int pellet=0;pellet<gun.Pellets;pellet++)

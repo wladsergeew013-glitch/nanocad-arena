@@ -37,6 +37,7 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
                 "aurora"=>new(ShotShape.Heat,light,29,4,.28),
                 "moss"=>new(ShotShape.Fluid,light,24,2.3,.15),
                 "phase"=>new(ShotShape.Lance,light,64,3.54,.275),
+                "salvo"=>new(ShotShape.Rocket,light,73,4,.21),
                 "icebreaker"=>new(ShotShape.Rocket,light,88,6,.24),
                 "knife"=>new(ShotShape.Edge,light,0,0,0),
                 _=>throw new ArgumentOutOfRangeException(nameof(gun))
@@ -68,6 +69,7 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
             "aurora"=>new(ShotShape.Heat,0xFF7C26,33,4,.28),
             "moss"=>new(ShotShape.Fluid,0xACF629,25,2.3,.15),
             "phase"=>new(ShotShape.Lance,0x53DDFF,61,3.54,.269),
+            "salvo"=>new(ShotShape.Rocket,0xFFB038,76,4.8,.21),
             "icebreaker"=>new(ShotShape.Rocket,0xFF8733,87,6,.24),
             "knife"=>new(ShotShape.Edge,0xFF8A41,0,0,0),
             _=>throw new ArgumentOutOfRangeException(nameof(gun))
@@ -77,7 +79,7 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
     internal static double RecoilTime(WeaponSpec gun)=>gun.Id switch
     {
         "knife"=>.37,"m3"=>.52,"awp" or "scout"=>.45,"cyclone"=>.073,"m249"=>.116,
-        "deagle"=>.219,"xm1014"=>.205,"phase" or "comet"=>.29,"aurora"=>.105,
+        "deagle"=>.219,"xm1014"=>.205,"phase" or "comet"=>.29,"salvo"=>.38,"aurora"=>.105,
         _=>Math.Clamp(gun.Interval*1.08,.085,.157)
     };
     internal static bool Visible(WeaponSpec gun,double age)=>age>=0&&age<Math.Min(.068,gun.Interval*.64);

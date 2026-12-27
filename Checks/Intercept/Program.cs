@@ -282,6 +282,14 @@ foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
     var trial=new Combat(training,false);
     trial.RestartRound(player);
     trial.Step(dt,player,new GameInput(Actions:new[]{(int)'B','0'+item.Category,'0'+item.MenuSlot}));
+    if(item.Id=="salvo")
+    {
+        // Foundry has no heavy chassis. Both Conquest purchase routes and
+        // live shots are covered in StrikeReview and ArsenalChecks.
+        Require(!trial.Owns(item.Id)&&trial.Weapon!=item&&trial.Money==Combat.StartMoney&&trial.MenuOpen,
+            "No heavy cassette launcher in demolition or training");
+        continue;
+    }
     Require(trial.Weapon==item && trial.Money==Combat.StartMoney-item.Price && !trial.MenuOpen,"Shop route for "+item.Id);
     Require(trial.BuyAmmo(item.Category!=1) && trial.Reserve>0,"Ammo for "+item.Id);
     foreach(var bot in trial.Bots)bot.NextShot=double.PositiveInfinity;

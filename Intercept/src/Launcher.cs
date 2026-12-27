@@ -3,6 +3,46 @@ namespace CadDustLab;
 internal sealed partial class WeaponMesh
 {
     internal static readonly WeaponSpec Icebreaker=new("icebreaker","ICEBREAKER",5,0,1,145,.65,0,"rocket",0xFFA14E,1,2250);
+    // A broad refillable pack with a triangular cassette and three
+    // individual exhaust collars. The bridge and rear stops stay fixed.
+    private void Salvo()
+    {
+        Dock(45.8,24.5,5.08,5.68,7.36,2.52);
+        Shell(2,8.85,-.71,5.27,3.98,Seal,tip:1.04);
+        Shell(8.7,27.8,-.52,5.77,4.27,0x405265);
+        Shell(13.5,16.3,-.48,6.12,4.51,Alloy);
+        Shell(19.2,25.17,-.47,6.24,4.69,c);
+        Shell(25.15,27.36,-.47,6.2,4.68,Seal);
+        foreach(var (x,z) in new[]{(0d,2.52),(-3d,-2.14),(3d,-2.14)})
+        {
+            double muzzle=x==0?45.8:43.6;
+            Tube(7.46,muzzle-3.17,2.48,Iron,z,x);
+            Tube(16.43,29.3,2.63,0x6C808D,z,x);
+            Tube(25.17,27.65,2.68,Seal,z,x,level:1);
+            Tube(32.17,muzzle-4.1,2.57,Plate,z,x,level:1);
+            Tube(muzzle-4.1,muzzle-2.94,2.75,c,z,x);
+            Tube(muzzle-2.94,muzzle-.26,2.78,Seal,z,x,tip:1.04);
+            Tube(muzzle-.31,muzzle,2.9,Alloy,z,x,level:1);
+            Tube(muzzle,muzzle+.04,2.3,Black,z,x,level:1);
+            Tube(muzzle+.04,muzzle+.09,1.58,0x465059,z,x,level:2);
+            Tube(1.71,8.09,2.54,Alloy,z,x);
+            Tube(1.64,3.05,2.7,Iron,z,x);
+            Tube(1.53,1.65,2.23,Black,z,x,level:2);
+        }
+        foreach(int s in new[]{-1,1})
+        {
+            Strut(P(30.52,-2.87,s*5.45),P(30.52,5.26,s*1.04),Y,1.52,.62,Seal);
+            Box(16.3,24.85,.72,.26,1.16,Iron,x:s*6.19);
+            for(int i=0;i<3;i++)
+                Box(17.39+i*2.35,18.79+i*2.35,.72,.32,.61,Lamp,x:s*6.24,level:1,drive:Mechanism.Cell);
+        }
+        // Low open notch and a matching front post, clear above the shroud.
+        Box(13.3,21,5.11,1.13,.37,Seal);
+        Box(35.3,36,6.08,.22,1.03,Seal);
+        Box(35.3,36,7.03,.22,.11,Brass,level:1);
+        for(int s=-1;s<=1;s+=2)Box(14.1,15.7,6.13,.33,.79,Iron,x:s*.84);
+        Strut(P(23.1,-4.18),P(22.18,-9.6),X,1.29,1.57,Seal,.89,0,Stock.Shoulder);
+    }
     private void Launcher()
     {
         Dock(47.6,26,4.52,4.56,8);

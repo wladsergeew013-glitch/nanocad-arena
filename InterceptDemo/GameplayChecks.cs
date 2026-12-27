@@ -26,8 +26,10 @@ public sealed partial class Combat
         foreach(var b in Bots.Where(b=>b.Enemy&&b.Alive).ToArray())Damage(b,999,true,b.Eye);
         Check(run==5&&tickets==15,"Streak thresholds");
         Check(!Buy(Kits["m249"]),"Suit required");
+        SuitAction('1');
         Key('Q');Check(callsOpen,"Q key");save("calls");
-        Key('1');Check(!singleReady&&tickets==15,"Suit gate on ticket");
+        Key('1');Check(singleReady&&tickets==14&&suit==0,"One-shot reward in light armour");
+        Key('Q');Check(!singleReady&&tickets==15,"Stow unused reward");
         Key('B');Key('8');Key('3');Key('B');
         Check(suit==2&&Mobility==.45&&Buy(Kits["m249"]),"Suit and weapon");
         SuitAction('1');Check(suit==2,"Cannot carry a heavy item in light armor");

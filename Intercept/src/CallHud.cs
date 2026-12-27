@@ -3,11 +3,12 @@ internal static class CallHud
 {
     internal static int Hit(V pt,bool dominion)
     {
-        int row=(dominion?281:174)-276;
+        int row=(dominion?368:281)-276;
         if(Math.Abs(pt.X)<9||Math.Abs(pt.X)>468)return 0;
         int column=pt.X<0?1:2;
         if(pt.Y>=row&&pt.Y<=row+190)return column;
-        return dominion&&pt.Y>=row-207&&pt.Y<=row-17?column+2:0;
+        if(pt.Y>=row-207&&pt.Y<=row-17)return column+(dominion?2:4);
+        return dominion&&pt.Y>=row-414&&pt.Y<=row-224?column+4:0;
     }
     internal static void Draw(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot g)
     {
@@ -30,29 +31,32 @@ internal static class CallHud
         }
         if(p.Open)
         {
-            int top=dominion?281:174,bottom=dominion?-275:-169;
+            int top=dominion?368:281,bottom=dominion?-388:-275;
             int hot=Hit(p.Pointer,dominion);
             R(-499,bottom,998,top-bottom,0x081521);
             R(-499,top-5,998,5,mint);
             T(-465,top-57,L("ПОЛЕВАЯ ПОДДЕРЖКА","FIELD SUPPORT"),30,white);
             T(264,top-54,L("СЕРИЯ   /   ","STREAK   /   ")+p.Run,21,mint);
-            for(int slot=1;slot<=(dominion?4:2);slot++)
+            for(int slot=1;slot<=6;slot++)
             {
-                bool single=slot==1,med=slot==3,drop=slot>=3;
-                int required=slot switch{1=>3,2=>5,3=>2,_=>4};
-                bool ready=(p.Tickets&(1<<(slot-1)))!=0,heavy=single&&g.Pilot.Suit!=2;
-                bool active=ready&&!heavy,hover=hot==slot;
-                int x=slot%2==1?-468:9,y=top-276-(drop?207:0);
+                if(!dominion&&slot is 3 or 4)continue;
+                bool single=slot==1,med=slot==3,drop=slot is 3 or 4,air=slot>=5;
+                int required=slot switch{1=>3,2=>5,3=>2,4=>4,5=>7,_=>9};
+                bool ready=(p.Tickets&(1<<(slot-1)))!=0;
+                bool active=ready,hover=hot==slot;
+                int x=slot%2==1?-468:9,y=top-276-(air&&dominion?414:drop||air?207:0);
                 int ink=active?mint:ready?gold:0xA3B5C9;
                 R(x,y,459,190,hover?ink:steel);
                 R(x+2,y+2,455,186,hover?0x243E53:0x132537);
                 R(x+19,y+133,37,37,active?mint:steel);
                 T(x+31,y+142,slot.ToString(),20,active?navy:white);
                 T(x+73,y+139,slot switch{1=>dominion?L("ЛЕДОКОЛ","ICEBREAKER"):"RIFT",2=>dominion?L("СТАНЦИЯ","STATION"):L("АВТОТУРЕЛЬ","SENTRY"),
-                    3=>L("АПТЕЧКА","MEDKIT"),_=>L("БОЕЗАПАС","AMMUNITION")},24,white);
+                    3=>L("АПТЕЧКА","MEDKIT"),4=>L("БОЕЗАПАС","AMMUNITION"),
+                    5=>L("НАЛЁТ","AREA STRIKE"),_=>L("ПРОХОД","STRAFING RUN")},24,white);
                 int symbol=slot switch{1=>0xFF9B6B,2=>0x70D5FF,3=>0xFF7667,_=>gold};
                 int cx=x+405,cy=y+144;
-                if(drop)MapIcons.Supplies(list,new V(cx,cy,0),22,med,symbol);
+                if(air)StrikeScreen.Symbol(list,new V(cx,cy,0),slot==6,symbol);
+                else if(drop)MapIcons.Supplies(list,new V(cx,cy,0),22,med,symbol);
                 else
                 {
                     R(cx-28,cy-27,56,55,navy);
@@ -75,11 +79,13 @@ internal static class CallHud
                 }
                 T(x+20,y+94,slot switch{1=>L("Один заряд против техники","Single vehicle breaker"),
                     2=>dominion?L("Защита спереди    /    360 HP","Front shield    /    360 HP"):L("Автономная    /    360 HP","Autonomous    /    360 HP"),
-                    3=>L("+50 здоровья за применение","+50 health per use"),_=>L("+2 магазина в резерв","+2 magazines in reserve")},19,white);
-                T(x+20,y+63,drop?L("4 заряда    /    60 секунд","4 charges    /    60 seconds"):
-                    single?L("Нужен тяжёлый костюм","Requires heavy suit"):dominion?L("E    Занять    /    90 зарядов","E    Man    /    90 charges"):L("90 зарядов    /    50 секунд","90 charges    /    50 seconds"),16,0xB6CDDF);
+                    3=>L("+50 здоровья за применение","+50 health per use"),4=>L("+2 магазина в резерв","+2 magazines in reserve"),
+                    5=>L("Удар по площади   ·   радиус 7 м","Area strike   ·   7 m radius"),
+                    _=>L("Полоса шириной 7 м","Strike along a 7 m lane")},19,white);
+                T(x+20,y+63,air?L("На карте    /    3,6 с на отход","On map    /    3.6 s warning"):drop?L("4 заряда    /    60 секунд","4 charges    /    60 seconds"):
+                    single?L("Любая броня    /    ПКМ   Захват","Any suit    /    RMB   Lock"):dominion?L("E    Занять    /    90 зарядов","E    Man    /    90 charges"):L("90 зарядов    /    50 секунд","90 charges    /    50 seconds"),16,0xB6CDDF);
                 string status=!ready?p.Run>=required?L("ИСПОЛЬЗОВАНО","USED"):L("НУЖНА СЕРИЯ    ","STREAK NEEDED    ")+required:
-                    heavy?L("НУЖЕН КОСТЮМ 3","NEEDS SUIT 3"):hover?L("ВЫБРАТЬ","SELECT"):L("ГОТОВО","READY");
+                    hover?L("ВЫБРАТЬ","SELECT"):L("ГОТОВО","READY");
                 T(x+20,y+21,status,17,ink);
                 for(int j=0;j<required;j++)R(x+411-(required-j-1)*21,y+25,16,8,p.Run>j?ink:steel);
             }
@@ -92,7 +98,7 @@ internal static class CallHud
         {
             if(g.Scoped||g.Freeze>0||g.MatchComplete)return;
             R(488,-208,278,34,navy);
-            T(502,-198,L("Q  ПОДДЕРЖКА    ","Q  SUPPORT     ")+p.Run+(p.Tickets!=0?L("   ГОТОВО","   READY"):dominion&&p.Run<2?" / 2":p.Run<3?" / 3":dominion&&p.Run<4?" / 4":p.Run<5?" / 5":""),16,p.Tickets==0?white:gold);
+            T(502,-198,L("Q  ПОДДЕРЖКА    ","Q  SUPPORT     ")+p.Run+(p.Tickets!=0?L("   ГОТОВО","   READY"):dominion&&p.Run<2?" / 2":p.Run<3?" / 3":dominion&&p.Run<4?" / 4":p.Run<5?" / 5":p.Run<7?" / 7":p.Run<9?" / 9":""),16,p.Tickets==0?white:gold);
             return;
         }
         int c=p.Single?gold:mint;

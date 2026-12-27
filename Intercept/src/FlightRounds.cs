@@ -1,7 +1,13 @@
 namespace CadDustLab;
 
-public readonly record struct MissileView(int Id,int Source,V Center,V Axis,double Travel,int Side,bool Rocket,bool Guided);
-public readonly record struct BlastView(int Id,V Center,double Start,int Side,bool Rocket,bool Breach=false);
+public readonly record struct MissileView(int Id,int Source,V Center,V Axis,double Travel,int Side,bool Rocket,bool Guided)
+{
+    public bool Cassette {get;init;}=false;
+}
+public readonly record struct BlastView(int Id,V Center,double Start,int Side,bool Rocket,bool Breach=false)
+{
+    public bool Air {get;init;}=false;
+}
 public sealed partial record CombatSnapshot
 {
     public double ShotMeters {get;init;}
@@ -24,6 +30,7 @@ public sealed partial class Combat
         public double Travel;
         public Base? Tracking;
         public bool Rocket=>Model.Shape=="rocket";
+        public int AntiArmor=>Model.Id=="salvo"?180:270;
         public double Speed=>Rocket?1070:1680;
         public RoundFlight(int id,int side,Bot? owner,V origin,V axis,Base? target,WeaponSpec model,
             double power,Module mods,double time)
@@ -43,10 +50,10 @@ public sealed partial class Combat
     }
     private readonly List<RoundFlight> roundsInFlight=new();
     private readonly List<BlastView> bursts=new();
-    private void ShellBurst(V point,int side)
+    private void ShellBurst(V point,int side,bool air=false)
     {
         if(bursts.Count>=32)bursts.RemoveAt(0);
-        bursts.Add(new(++flightSerial,point,Time,side,true));
+        bursts.Add(new(++flightSerial,point,Time,side,true){Air=air});
         WorldSound(Sound.Detonate,point,true);
     }
     private void ClearOrdnance()
@@ -61,9 +68,9 @@ public sealed partial class Combat
         roundsInFlight.Add(round);
         if(owner==null)
         {
-            if(round.Rocket)Cue(Side>0?Sound.Ignition:Sound.Rift);
+            if(kit.Id=="icebreaker")Cue(Side>0?Sound.Ignition:Sound.Rift);
         }
-        else if(round.Rocket)RemoteAudio(origin,track==null?origin:UnitCenter(track),true);
+        else if(kit.Id=="icebreaker")WorldSound(team>0?Sound.Ignition:Sound.Rift,origin,true);
         else NearbyShot(owner,origin+round.Axis*110,kit);
         return round.Id;
     }
@@ -75,7 +82,7 @@ public sealed partial class Combat
         for(int i=0;i<count;i++)
         {
             var r=roundsInFlight[i];
-            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null);
+            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null){Cassette=r.Model.Id=="salvo"};
         }
         return views;
     }
@@ -111,6 +118,8 @@ public sealed partial class Combat
                 }
                 V b=a+r.Axis*(step*r.Speed);
                 var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v);
+                if(r.Owner!=null&&r.Rocket&&r.Travel>=65)
+                    PassingRocket(a,a+(b-a)*hit.Fraction,HearingEye,HearingYaw);
                 if(hit.Fraction<1)
                 {
                     r.Center=a+(b-a)*hit.Fraction;
@@ -157,14 +166,14 @@ public sealed partial class Combat
             {
                 var target=hit.Vehicle!;
                 int before=target.Hull;
-                HitUnit(target,270,personal,r.Model);
+                HitUnit(target,r.AntiArmor,personal,r.Model);
                 changed=new(before,target.Hull,0,0);
             }
             else
             {
                 // Preserve the heavy weapon's structure damage when replacing
                 // its former instant trace. Only one object takes a direct hit.
-                double amount=r.Rocket?270:hit.Kind switch{
+                double amount=r.Rocket?r.AntiArmor:hit.Kind switch{
                     MossTarget.Hull=>100,MossTarget.Flag=>195,MossTarget.Base=>275,MossTarget.Factory=>185,_=>180};
                 changed=StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,r.Side,r.Model,amount,personal);
             }
@@ -194,7 +203,7 @@ public sealed partial class Combat
             var chest=eye-new V(0,0,18);
             double distance=(chest-p).Length;
             if(distance>=108||FirstSolid(p,chest,r.Side).Fraction<.99999)return;
-            StrikeInfantry(victim,86*(1-distance/108));
+            StrikeInfantry(victim,(r.Model.Id=="salvo"?66:86)*(1-distance/108));
         }
         void StrikeInfantry(Bot? victim,double power)
         {

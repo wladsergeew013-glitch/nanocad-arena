@@ -248,6 +248,7 @@ internal static partial class CommandScreen
                 }
             }
             MarkPriority(g,shapes);
+            StrikeScreen.Incoming(shapes,g,view);
             MapCrop.Apply(shapes,start,labels,firstText);
             Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
             Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);

@@ -549,6 +549,8 @@ public sealed partial class Scene
             Shop.Draw(tiles,texts,combat);
             return new(tiles,combat.PlayerEye,0,0){Labels=texts,Strokes=new()};
         }
+        if(combat is {Calls.Open:true,Calls.Strike.Slot:>0,Paused:false,Score:false})
+            return StrikeScreen.Render(plan.Value,combat);
         if(combat is {Field.Open:true,Paused:false,Score:false})
             return combat.Bomb.Enabled?plan.Value.Workshops(combat):CommandScreen.Render(plan.Value,combat);
         if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false,Paused:false})return RenderPlan(combat);
@@ -728,7 +730,12 @@ public sealed partial class Scene
         }
         if(camera is not null&&!HideInterface)
         {
-            if(combat is not null)
+            if(combat is {Calls.Open:true,Paused:false,Score:false,Dead:false})
+            {
+                polygons.Add(new ScreenPolygon(new[]{new V(-800,-450,0),new V(800,-450,0),new V(800,450,0),new V(-800,450,0)},0x040D17){Opacity=123});
+                CallHud.Draw(polygons,labels,combat);
+            }
+            else if(combat is not null)
             {
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
@@ -744,6 +751,8 @@ public sealed partial class Scene
                 if(!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
                 if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
+                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false,Incoming.Length:>0})
+                    StrikeScreen.Warning(polygons,labels,combat);
             }
             if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {

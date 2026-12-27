@@ -82,7 +82,13 @@ internal sealed class Adviser
             if(prize!=0)
             {
                 bool station=(prize&2)!=0;
-                if((prize&3)==0)
+                if((prize&48)!=0)
+                {
+                    bool line=(prize&32)!=0;
+                    Send("call"+prize,L("АВИАЦИЯ","AIR SUPPORT"),line?L("Проход   Q  6","Strafing run   Q  6"):L("Налёт   Q  5","Area strike   Q  5"),
+                        line?L("Проход готов.","Strafing run available."):L("Авиация на связи.","Air support ready."),2);
+                }
+                else if((prize&3)==0)
                 {
                     bool med=(prize&4)!=0;
                     Send("call"+prize,L("ПОДДЕРЖКА","SUPPORT"),med?L("Аптечка   Q  3","Medkit   Q  3"):L("Боезапас   Q  4","Ammo   Q  4"),

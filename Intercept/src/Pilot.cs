@@ -53,7 +53,7 @@ public sealed partial class Combat
         "vesper" or "scout" or "m249" or "arc"=>60,
         "awp" or "comet" or "aurora"=>100,
         "kite" or "cyclone" or "moss"=>150,
-        "orion" or "phase"=>210,
+        "orion" or "phase"=>210,"salvo"=>250,
         _=>0
     };
     internal static int ModuleXP(int slot)=>slot switch{2=>35,3=>70,4=>70,_=>0};
@@ -125,10 +125,15 @@ public sealed partial class Combat
         if(next.Category>1&&stored.Count+1<Capacity){stored.Add(previous);primary="";}
         else DropOwned(previous,lastEye,lastYaw,0);
     }
-    private bool HeavyEquipped=>(primary!=""&&Kits[primary].Category==5)||stored.Any(id=>id!=""&&Kits[id].Category==5)||singleReady;
+    private bool HeavyEquipped=>(primary!=""&&Kits[primary].Category==5)||stored.Any(id=>id!=""&&Kits[id].Category==5);
     private bool Fits(WeaponSpec model,bool warn)
     {
         if(Infiltrator&&model.Shape!="knife")return false;
+        if(model.Id=="salvo"&&!Progression)
+        {
+            if(warn)Show("Доступна в «Завоевании»","Conquest only");
+            return false;
+        }
         if(!Progression||model.Category!=5||suit==2)return true;
         if(warn)Show("Нужен тяжёлый костюм    B / 8 / 3","Heavy suit required    B / 8 / 3");
         return false;

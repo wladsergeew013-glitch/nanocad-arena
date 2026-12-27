@@ -7,7 +7,7 @@ internal static class Army
 {
     internal static int EquipmentCost(string weapon)=>weapon switch
     {
-        "phase"=>280,"orion"=>195,"cyclone"=>160,"comet"=>145,"moss" or "aurora"=>120,
+        "phase"=>280,"salvo"=>330,"orion"=>195,"cyclone"=>160,"comet"=>145,"moss" or "aurora"=>120,
         "awp"=>115,"m249"=>90,"kite"=>60,"scout"=>55,_=>0
     };
     internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+(kind switch

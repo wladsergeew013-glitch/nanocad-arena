@@ -8,6 +8,7 @@ public sealed partial class Combat
     // Match the desktop duel runner. With no arguments only the fast checks run.
     static int Main(string[] args)
     {
+        if(args.Length==2&&args[0]=="--placement-check")return CheckPads(args[1]);
         if(args.Length==1&&args[0]=="--support-fire")return SupportFire();
         if(args.Length==1&&args[0]=="--armor-check")return ArmorTests();
         if(args.Length==1&&args[0]=="--room-fire-check")return CheckRoomFire();
@@ -31,7 +32,7 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [--armor-check | --support-fire | --room-fire-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);

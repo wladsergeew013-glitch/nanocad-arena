@@ -143,6 +143,13 @@ public sealed partial class PlanDrawing
         else
         {
             Recon.Shade(output,game.Sight,Map,25);
+            foreach(var pass in game.Incoming)
+            {
+                var a=Map(pass.From);var b=Map(pass.To);
+                int warning=pass.Side==(game.PlayerTeam==Team.T?1:-1)?0xFFCE73:0xFF735A;
+                if(pass.Line)DraftGeometry.AddLine(output,a,b,warning,2);
+                MapIcons.Signal(output,Map(pass.Impacts[pass.Done]),7,warning,game.Time);
+            }
             foreach(var m in game.Yards)
             {
                 var q=Map(m.Point);

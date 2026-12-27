@@ -57,7 +57,7 @@ public sealed partial class Combat
             Keys('Q');g.Earn(null);g.Earn(null);
             Test(g.tickets==13,"independent ammo ticket");
             g.TeamCredits=0;g.home.Power=0;
-            Keys('Q');Mouse(dx:-210,dy:105);Picture("calls");
+            Keys('Q');Mouse(dx:-210,dy:35);Picture("calls");
             int shots=g.Shots;
             Mouse(true);Mouse(true);
             Test(g.projecting&&g.callSlot==3&&g.crates.Count==0&&g.Shots==shots,"click cannot double confirm");

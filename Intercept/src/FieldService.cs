@@ -121,6 +121,8 @@ internal static class InspectHud
             double modifier=armor.HasValue?Balance.Factor(Balance.Impact(g.Weapon),armor.Value):1;
             string effect=armor.HasValue?(modifier>=.9?L("Эффективно","Effective"):modifier<.5?L("Слабо","Weak"):L("Умеренно","Moderate"))+"  ×"+modifier.ToString("0.##"):
                 g.Weapon.Id=="comet"?L("Усиленный урон","Boosted damage"):L("Обычный урон","Normal damage");
+            if(armor is Plating.Scout or Plating.Tank or Plating.Flyer&&g.Weapon.Id=="salvo")
+                effect=L("До 180 по корпусу","Up to 180 hull damage");
             info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):Armory.Name(g.Weapon,Armory.Machine(g))+"    /    "+effect;
             best=t;hp=health;max=capacity;machine=east;
         }

@@ -52,7 +52,7 @@ public sealed partial class Combat
                 ExpectArms(soldier.Length>20&&soldier.All(p=>double.IsFinite(p.Center.Length)),label+" third person");
             }
         }
-        ExpectArms(clips.Count==52&&geometries.Count==52,"26 weapon pairs");
+        ExpectArms(clips.Count==2*(Catalog.Length+1)&&geometries.Count==clips.Count,"unique weapon pairs");
         ExpectArms(WeaponMesh.Get(Kits["aurora"]).SideGrip&&WeaponMesh.Get(Kits["cyclone"]).Hip&&
             !WeaponMesh.Get(Kits["cyclone"]).SideGrip,"carry handles");
         ExpectArms(Discharge.Retained(Kits["tmp"],50)==1&&Discharge.Retained(Kits["tmp"],1400)<.5&&
@@ -81,6 +81,7 @@ public sealed partial class Combat
         }
         CheckFieldWeapons(scene);
         CheckRockets(scene);
+        foreach(bool east in new[]{false,true})CheckHeavyPods(scene,east);
         return 0;
     }
     private static Combat Range(Scene scene,bool east,out Player player)
@@ -116,14 +117,64 @@ public sealed partial class Combat
         ExpectArms(snap.SpentBrass.Length==0,"no shell after switching");
         Console.WriteLine("PASS delayed acid and plasma vs armour");
     }
+    private static void CheckHeavyPods(Scene scene,bool east)
+    {
+        var g=Range(scene,east,out var player);
+        var kit=Kits["salvo"];
+        g.xp=260;g.TeamCredits=1250;g.licenses|=7;
+        foreach(int suit in new[]{0,1})
+        {
+            g.suit=suit;
+            ExpectArms(!g.Buy(kit)&&g.TeamCredits==1250&&!g.Owns(kit.Id),"no free launcher");
+        }
+        g.SuitAction('3');
+        ExpectArms(g.suit==2&&g.Buy(kit)&&g.TeamCredits==1250-Army.EquipmentCost(kit.Id),"heavy purchase");
+        g.SuitAction('1');
+        ExpectArms(g.suit==2&&g.Ammo==3&&g.Reserve==6,"carry restriction");
+        player.Place(scene,new(888,1395,64),0);
+        g.lastEye=player.Eye;
+        var enemy=g.rival;
+        enemy.Unit=2;enemy.Hull=600;enemy.Position=player.Eye+new V(0,389,0);
+        enemy.NextAttack=enemy.ReassignAt=enemy.ReservedUntil=1e6;
+        g.nextShot=0;
+        var aim=player.Camera with{Yaw=0,Pitch=Math.Asin((UnitCenter(enemy)-player.Eye).Unit.Z)};
+        for(int i=1;i<=3;i++)
+        {
+            int before=enemy.Hull;
+            ExpectArms(g.Fire(aim)&&!g.Fire(aim)&&g.Ammo==3-i&&g.FlightView() is [{Rocket:true,Guided:false}],
+                "one dumb rocket at a time");
+            ExpectArms(before==enemy.Hull,"missile travel");
+            for(int step=0;step<40;step++)g.Advance(player,new GameInput(),1d/30);
+            ExpectArms(enemy.Hull==before-180&&g.Hits==i,$"pod impact {i} / {before} -> {enemy.Hull}");
+        }
+        ExpectArms(!g.Fire(aim)&&g.reloadEnds>g.Time&&g.Ammo==0,"empty cassette");
+        g.Time=g.reloadEnds-.1;g.Advance(player,default,.04);
+        ExpectArms(!g.Fire(aim)&&g.Ammo==0,"await reload");
+        g.Advance(player,default,.075);
+        ExpectArms(g.Ammo==3&&g.Reserve==3&&g.Shots==3,"reload from reserve");
+        ExpectArms(g.DropCurrent()&&!g.Owns("salvo"),"drop or detach");
+        g.SuitAction('1');g.Time+=1.3;
+        ExpectArms(g.suit==0,"light allowed after detach");
+        if(east)ExpectArms(g.Drops.All(d=>d.Weapon!="salvo"),"platform stays integrated");
+        else
+        {
+            var pod=g.Drops.Single(d=>d.Weapon=="salvo");
+            ExpectArms(!g.PickupNearby(true,true,pod),"no light pickup");
+            g.SuitAction('3');
+            ExpectArms(g.PickupNearby(true,true,pod)&&g.Ammo==3&&g.Reserve==3,"heavy pickup and reserve");
+        }
+        Console.WriteLine("PASS "+Armory.Name(kit,east)+" 3 flights, 540 armour, 3 reserve after reload, outfit and recovery");
+    }
     private static void CheckRockets(Scene scene)
     {
         // This straight stretch of frozen canal is long enough for an
         // unassisted round to miss a laterally moving vehicle.
+        for(int armor=0;armor<=2;armor++)
         foreach(var mode in new[]{"direct","lock","air","lost","armour","rift"})
         {
             bool east=mode=="rift",direct=mode=="direct";
             var g=Range(scene,east,out var player);
+            g.suit=armor;
             g.tickets=1;g.CallKey('Q');g.CallKey('1');g.nextShot=0;
             var enemy=g.rival;
             enemy.Unit=mode=="air"?3:2;enemy.Hull=mode=="armour"?550:255;
@@ -150,7 +201,7 @@ public sealed partial class Combat
                     dropped|=tracking&&g.roundsInFlight[0].Tracking==null;
                 }
             }
-            string report=$"{mode} / {g.Shots} shot / {g.Hits} hits / {enemy.Hull} HP / {g.salvage.Count} wrecks";
+            string report=$"{mode} / armor {armor} / {g.Shots} shot / {g.Hits} hits / {enemy.Hull} HP / {g.salvage.Count} wrecks";
             ExpectArms(g.Shots==1&&!g.singleReady&&raised!=direct&&locked!=direct&&tracking!=direct,report+" scope");
             if(mode=="lost")ExpectArms(dropped&&g.Hits==0,report+" no reacquire on replacement");
             else if(direct)ExpectArms(g.Hits==0&&enemy.Hull==255,report+" evasion");

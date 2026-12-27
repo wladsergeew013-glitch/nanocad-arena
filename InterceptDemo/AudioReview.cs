@@ -49,6 +49,22 @@ public sealed partial class Combat
         g.HearRoom(next);g.HearRoom(next);
         Check(heard.Count==1&&heard[0].Kind==Sound.Strut&&heard[0].Pan>.6,
             "guest hearing, reversed view, no local shot echo or repeated packet");
+        heard.Clear();
+        var radio=new List<Sound>();
+        g.Played+=radio.Add;
+        var path=new AirPass(77,1,left,left,false,g.Time+.94,new[]{left},0);
+        g.Time+=.1;
+        var warning=next with{Time=g.Time,Trails=Array.Empty<Trail>(),Incoming=new[]{path}};
+        g.HearRoom(warning);g.HearRoom(warning);
+        g.Time+=.04;g.HearRoom(warning with{Time=g.Time});
+        Check(radio.Count(x=>x==Sound.AirAlert)==1&&heard.Count(v=>v.Kind==Sound.Flyby&&v.Pan>.5)==1,
+            "guest receives air warning and directional flyby once");
+        g.Time+=.37;heard.Clear();
+        var near=origin+new V(49,0,0);
+        g.PassingRocket(near-new V(0,43,0),near-new V(0,10,0),origin,0);
+        Check(heard.Count==0,"no crossing while rocket approaches");
+        g.PassingRocket(near-new V(0,10,0),near+new V(0,13,0),origin,0);
+        Check(heard.Count==1&&heard[0].Pan>.8&&heard[0].Kind==Sound.Passing,"rocket crossing to the right");
         GameAudio.CombatDemo(folder,stereo,Check);
     }
 }
@@ -121,9 +137,19 @@ public sealed partial class GameAudio
         AdvanceTo(6.39,new Voice(Sound.Phase,.84f));
         AdvanceTo(6.55,new Voice(Sound.Evaporate,.86f,-.4f));
         for(int i=0;i<8;i++)AdvanceTo(7.76+.145*i,new Voice(Sound.Torch));
-        AdvanceTo(9.26);
+        AdvanceTo(9.26,new Voice(Sound.HelpPing));
+        AdvanceTo(9.65,new Voice(Sound.HelpReply));
+        AdvanceTo(10.03,new Voice(Sound.HelpCare,.82f,.42f));
+        AdvanceTo(10.69,new Voice(Sound.Salvo,.84f,-.41f));
+        AdvanceTo(11.42,new Voice(Sound.Passing,.67f,.83f));
+        AdvanceTo(11.93,new Voice(Sound.Triad,.87f,.52f));
+        AdvanceTo(13.13,new Voice(Sound.AirAlert));
+        for(int i=0;i<5;i++)AdvanceTo(13.83+i*.31,new Voice(i%2==0?Sound.BootA:Sound.BootB,.55f,-.72f+i*.21f));
+        AdvanceTo(15.84,new Voice(Sound.Flyby,.93f,-.68f));
+        for(int i=0;i<5;i++)AdvanceTo(16.73+i*.222,new Voice(Sound.Detonate,.54f,-.8f+.41f*i,.78f,Speed:1+(i%3-1)*.059f));
+        AdvanceTo(19.77);
         int peak=data.Max(s=>Math.Abs((int)s));
-        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 9.26 s, peak "+peak);
+        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 19.77 s, peak "+peak);
         using var wav=new BinaryWriter(File.Create(Path.Combine(folder,"Combat.wav")));
         wav.Write("RIFF"u8);wav.Write(36+data.Count*2);wav.Write("WAVEfmt "u8);wav.Write(16);
         wav.Write((short)1);wav.Write((short)2);wav.Write(Rate);wav.Write(4*Rate);

@@ -18,7 +18,7 @@ internal sealed record MixLevels(int Master=100,int Steps=100,int Effects=100,in
     }
     internal MixLevels Toggle()=>Audible?this with{Enabled=false}:this with{Enabled=true,Master=Master==0?100:Master};
     internal float Gain(int row)=>Audible?Master*Value(row)*.0001f:0;
-    internal float Gain(Sound kind)=>Gain(kind is Sound.HelpPing or Sound.HelpReply?4:kind is >=Sound.BootA and <=Sound.Land?1:kind is Sound.Ice or Sound.Furnace or Sound.Harbour?3:2);
+    internal float Gain(Sound kind)=>Gain(kind is Sound.HelpPing or Sound.HelpReply or Sound.AirAlert?4:kind is >=Sound.BootA and <=Sound.Land?1:kind is Sound.Ice or Sound.Furnace or Sound.Harbour?3:2);
     private static string FileName=>Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Intercept","volume.json");
     internal static MixLevels Read(string? path=null)
     {

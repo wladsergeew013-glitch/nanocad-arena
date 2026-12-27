@@ -438,6 +438,18 @@ internal static partial class WorldArt
         foreach(var flight in g.Flights)
             if(!Outside(flight.Center,140))
                 foreach(var fx in FlightArt(flight,g.Time,eye,right,up,flight.Source==g.Viewer))yield return fx;
+        foreach(var pass in g.Incoming)
+        for(int i=pass.Done;i<pass.Impacts.Length;i++)
+        {
+            double left=pass.When(i)-g.Time;
+            if(left<0||left>.81)continue;
+            double distance=421*Math.Pow(left/.81,.84);
+            V axis=new V(.16*pass.Side,.058,-1).Unit;
+            V p=pass.Impacts[i]-axis*distance;
+            if(Outside(p,150))continue;
+            var shell=new MissileView(pass.Id*16+i,-1,p,axis,421-distance,pass.Side,true,false);
+            foreach(var fx in FlightArt(shell,g.Time,eye,right,up,false))yield return fx;
+        }
         var vapour=new PlumeView(right,up,focal,flames);
         foreach(var burst in g.Bursts)
             if(!Outside(burst.Center,175))

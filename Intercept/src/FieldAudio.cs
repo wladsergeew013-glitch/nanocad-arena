@@ -153,7 +153,18 @@ public sealed partial class GameAudio
         Sound.Reactor=>Layers(.86,ArmamentClip(Sound.Helios),.81,new Layer(Sample.Ions,.62,1.22),new Layer(Sample.Cannon,.39,1.52)),
         Sound.Ricochet=>Layers(.24,BasicClip(Sound.Fizz),.34,new Layer(Sample.Field,.6,1.64)),
         Sound.Spin=>Layers(.53,null,0,new Layer(Sample.Spin,.26,1.18,.16),new Layer(Sample.Piston,.17,1.3)),
+        // The cassette indexes after the report. The Collective's cells
+        // close with a sequence of short ion discharges instead.
+        Sound.Salvo=>Layers(1.09,ArmamentClip(sound),.77,new Layer(Sample.Cannon,.54,1.48),
+            new Layer(Sample.Fuel,.63,1.72),new Layer(Sample.Piston,.67,1.12,Delay:.67),new Layer(Sample.Brass,.3,1.35,Delay:.78)),
+        Sound.Triad=>Layers(.99,ArmamentClip(sound),.79,new Layer(Sample.Ions,.61,1.35),new Layer(Sample.Field,.42,1.63,Delay:.024),
+            new Layer(Sample.Field,.39,1.43,Delay:.079),new Layer(Sample.Field,.37,1.19,Delay:.144)),
         Sound.Harbour=>HarbourWind(),
+        Sound.AirAlert=>AirWarning(),
+        Sound.Passing=>Layers(.32,null,0,new Layer(Sample.Fuel,.61,1.43,.18),new Layer(Sample.Spin,.44,1.36,.33),
+            new Layer(Sample.Brass,.16,.68,Delay:.051)),
+        Sound.Flyby=>Layers(1.13,AirRush(),.96,new Layer(Sample.Fuel,.43,1.08,Delay:.34),
+            new Layer(Sample.Spin,.32,1.32,.19,.61)),
         Sound.HelpPing or Sound.HelpReply or Sound.HelpCare=>MedicSignal(sound),
         _=>throw new ArgumentOutOfRangeException(nameof(sound))
     };
@@ -183,6 +194,42 @@ public sealed partial class GameAudio
             double body=Tick(t,stopped?207:accepted?535:638,stopped?58:91);
             double tip=stopped?Tick(t-.061,134,49):accepted?Tick(t-.037,1160,52):Tick(t-.013,985,136)*.32;
             pcm[i]=(short)((body+.78*tip)*(accepted?5850:stopped?5490:3080));
+        }
+        return pcm;
+    }
+
+    // Two radio squelches, each with a rising alarm.
+    private static short[] AirWarning()
+    {
+        var pcm=new short[(int)(Rate*.57)];
+        var rng=new Random(701);
+        for(int i=0;i<pcm.Length;i++)
+        {
+            double t=i/(double)Rate;
+            if(t>=.294)t-=.294;
+            double u=Math.Min(1,t/.207);
+            double a=Math.Tau*t*(408+194*u);
+            double env=Math.Min(1,t*150)*Math.Min(1,(1-u)*7);
+            double hiss=.25*(rng.NextDouble()-.5)*Math.Exp(-19*t);
+            pcm[i]=(short)(6150*env*(Math.Sin(a)+.31*Math.Sin(1.98*a)+hiss));
+        }
+        return pcm;
+    }
+    // Air pressure peaks at t = 0.89 s. The first impact takes over.
+    private static short[] AirRush()
+    {
+        var pcm=new short[(int)(Rate*1.13)];
+        var rng=new Random(615);
+        double phase=0,wind=0,low=0;
+        for(int i=0;i<pcm.Length;i++)
+        {
+            double t=i/(double)Rate,u=Math.Min(1,t/.89);
+            phase+=Math.Tau*(1450-1190*u*u+8*Math.Cos(t*85))/Rate;
+            wind+=.27*(2*rng.NextDouble()-1-wind);
+            low+=.032*(wind-low);
+            double env=Math.Pow(u,.84)*Math.Exp(-12*Math.Max(0,t-.89));
+            double whistle=(Math.Sin(phase)+.35*Math.Sin(phase*1.065))*(1-u*.77);
+            pcm[i]=(short)(17500*Math.Tanh(env*(wind*.77+low*3.25+whistle*.44)));
         }
         return pcm;
     }

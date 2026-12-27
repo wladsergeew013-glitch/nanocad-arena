@@ -134,6 +134,7 @@ public sealed partial class FolderMatch : IDisposable
                            f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&
                            f.SpentBrass is {Length:<=10}&&f.SpentBrass.All(x=>x>=0&&x<.56)&&
                            f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
+                           f.Incoming is {Length:<=4}&&f.Incoming.All(x=>x.Valid())&&
                            f.Flights is {Length:<=128}&&f.Bursts is {Length:<=32}&&f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32}&&f.OtherVehicles is {Length:<=6})
                         {world=view;Interlocked.Exchange(ref received,Environment.TickCount64);}
                     }
@@ -271,7 +272,7 @@ public sealed partial class Combat
             peerCases.Enqueue(Time);
         }
         if(spec.Shape=="acid"){LaunchMoss(b,b.Eye,direction,spec.Damage);return;}
-        if(spec.Id=="comet"){LaunchRound(b,b.Eye,direction,null,spec,spec.Damage);return;}
+        if(spec.Id is "comet" or "salvo"){LaunchRound(b,b.Eye,direction,null,spec,spec.Damage);return;}
         for(int pellet=0;pellet<spec.Pellets;pellet++)
         {
             var end=b.Eye+Fan(spec,direction,b.Heading,peerSequence,pellet)*spec.Range;
@@ -313,7 +314,7 @@ public sealed partial class Combat
             .Select(job=>job.East==b.IsCt?job:job with{Cash=0,Energy=0,Directed=false}).ToArray();
         var camera=lastPeer?.Shoulder==true&&b.Alive&&!peerAim&&!peerBody.Crouched?ShoulderPose(peerBody.Camera,b):null;
         while(peerCases.TryPeek(out double t)&&(t>Time||Time-t>.55))peerCases.Dequeue();
-        var state=source with{ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var state=source with{ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),

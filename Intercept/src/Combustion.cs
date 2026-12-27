@@ -219,7 +219,7 @@ internal static partial class WorldArt
     private static IEnumerable<Patch> BlastArt(BlastView burst,double time,V eye,PlumeView plume)
     {
         var m=new Mesh(eye,-6123){VapourView=plume};
-        Eruption(m,burst.Center,eye,time-burst.Start,burst.Id,burst.Breach?.62:burst.Rocket?1.3:.81,
+        Eruption(m,burst.Center,eye,time-burst.Start,burst.Id,burst.Breach?.62:burst.Air?1.58:burst.Rocket?1.3:.81,
             false,burst.Rocket&&burst.Side>0,!burst.Rocket&&burst.Side>0,burst.Breach);
         return m.Sorted();
     }

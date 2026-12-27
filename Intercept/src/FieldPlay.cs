@@ -4,7 +4,7 @@ namespace CadDustLab;
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
     Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
-    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin, HelpPing, HelpReply, HelpCare, Panel, Locked }
+    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin, HelpPing, HelpReply, HelpCare, Panel, Locked, Salvo, Triad, AirAlert, Flyby, Passing }
 public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service, Bullet }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {

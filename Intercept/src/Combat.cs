@@ -92,6 +92,7 @@ public sealed partial class Combat
         new("aurora","AURORA",5,4,50,14,.08,2.4,"flare",0xFF7536,1,432){CustomRule=new(2350,221,new("Solar",80,25,150))},
         new("moss","MOSS IX",5,5,14,47,.34,2.3,"acid",0xABEF34,1,710){CustomRule=new(2780,215,new("Moss",90,14,56))},
         new("phase","PHASE",5,6,6,114,1.05,2.75,"vapor",0x59D6FF){CustomRule=new(3950,209,new("Phase",120,6,24))},
+        new("salvo","SALVO M3",5,7,3,118,1.26,4.2,"rocket",0xEEAF44,1,2088){CustomRule=new(5200,176,new("Pod",600,3,6))},
         new("knife","UTILITY BLADE",0,0,1,39,.46,0,"knife",0xA4B4B5,1,76)
     };
     internal static readonly Dictionary<string,WeaponSpec> Kits=Catalog.ToDictionary(w=>w.Id);
@@ -105,7 +106,7 @@ public sealed partial class Combat
     }
     public sealed class Bot
     {
-        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter;
+        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter,NextStrikeAt;
         public int Lane,Role;
         internal Troop Commission;
         internal double RequisitionAt;
@@ -211,7 +212,7 @@ public sealed partial class Combat
     }
     internal void SetSensitivity(int value)=>MouseSensitivity=Math.Clamp(value,1,MaximumSensitivity);
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -529,6 +530,7 @@ public sealed partial class Combat
         }
         TickMoss(player,dt);
         TickRounds(player,dt);
+        StrikeTick(player);
         FinishAuroraFrame(player,input.Fire&&!latchFire&&!wasDriving&&!inMenu&&!choosingLanguage);
         if(Rounds)UpdateRound(player,dt,input.UseHeld&&!input.Fire&&!MenuOpen);
         if(MatchComplete&&!Demolition)CancelCare();
@@ -560,7 +562,7 @@ public sealed partial class Combat
             var direction=handling.Direction(aim,spread);
             if(pellet>0)direction=Fan(Weapon,direction,aim.Yaw,Shots,pellet);
             LastShotDirection=direction;
-            if(Weapon.Id=="comet"){LaunchRound(null,camera.Eye,direction,null,Weapon,damage);continue;}
+            if(Weapon.Id is "comet" or "salvo"){LaunchRound(null,camera.Eye,direction,null,Weapon,damage);continue;}
             if(Weapon.Shape=="acid"){LaunchMoss(null,camera.Eye,direction,damage);continue;}
             var end=camera.Eye+direction*Weapon.Range;double fraction=scene.Trace(camera.Eye,end,out var surfaceNormal);Bot? victim=null;double hit=fraction;
             foreach(var bot in Bots.Where(b=>b.Alive))
@@ -678,7 +680,7 @@ public sealed partial class Combat
         StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?model?.Shape:null;
-        bot.End=critical?EndEffect.Helmet:item=="PULSE"?EndEffect.Burst:FinishEffect(visual);
+        bot.End=critical?EndEffect.Helmet:item is "PULSE" or "STRIKE"?EndEffect.Burst:FinishEffect(visual);
         bot.Loss=Injury(bot.End);LogLoss(bot.Id,bot.IsCt,bot.Loss);
         ReleaseCare(bot);
         if(Progression&&HelpWindow(bot)<=0)EndPersonalOrder(bot);
@@ -788,6 +790,7 @@ public sealed partial class Combat
                 }
                 continue;
             }
+            if(Progression&&attacks.Count>0&&EvadeStrike(bot,player,dt))continue;
             bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
             if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
@@ -798,7 +801,7 @@ public sealed partial class Combat
                 if(Progression)
                 {
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt&&Deployed(bot) is Troop.Line or Troop.Guard)Scavenge(bot);
-                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&3)!=0)&&BotCall(bot,player))continue;
+                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&51)!=0)&&BotCall(bot,player))continue;
                 }
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
@@ -1097,7 +1100,7 @@ public sealed partial class Combat
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
+        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,

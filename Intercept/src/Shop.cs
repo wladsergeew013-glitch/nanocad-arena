@@ -135,6 +135,7 @@ internal static class Shop
                 "shotgun"=>L("Веер дроби   /   "+w.Pellets+" следов","Spread   /   "+w.Pellets+" trails"),
                 "acid"=>L("Кислота   /   Урон при контакте","Acid   /   Damage on contact"),
                 "flare"=>L("Колесо   /   Дальше и уже","Wheel   /   Reach vs width"),
+                "rocket"=>L("Прямой пуск   /   180 по технике","Direct fire   /   180 vs vehicle"),
                 "pulse"=>L("Плазма против тяжёлой брони","Plasma against armor"),
                 "vapor"=>L("Луч   /   Дезинтеграция","Beam   /   Disintegration"),
                 "smg"=>L("Быстрые очереди   /   Лёгкие цели","Rapid bursts   /   Light targets"),
@@ -204,7 +205,7 @@ internal static class Shop
         {
             bool root=menu==0;
             var model=root?(i<=5?Combat.Catalog.First(t=>t.Category==i&&(i!=5||t.Shape=="rotor")):null):Combat.Catalog.FirstOrDefault(t=>t.Category==menu&&t.MenuSlot==i);
-            if(!root&&model==null)continue;
+            if(!root&&(model==null||game.Bomb.Enabled&&model.Id=="salvo"))continue;
             int x=-748+(i-1)%3*349,y=65-(i-1)/3*183;
             bool owned=!root&&game.Owned.Contains(model!.Id);
             int unlock=root?-1:Tech.Unlock(model!.Id);

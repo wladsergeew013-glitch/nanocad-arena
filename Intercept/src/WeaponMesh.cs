@@ -98,6 +98,7 @@ internal sealed partial class WeaponMesh
             case "aurora":Torch();break;
             case "knife":UtilityBlade();break;
             case "icebreaker":Launcher();break;
+            case "salvo":Salvo();break;
             case "glock":case "usp":case "deagle":case "arc":Sidearm();break;
             case "m249":Weld();break;
             case "comet":Comet();break;

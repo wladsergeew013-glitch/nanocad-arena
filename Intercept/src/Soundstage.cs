@@ -27,7 +27,7 @@ public sealed partial class Combat
         int bearing=((int)Math.Floor(Math.Atan2(across,ahead)*4/Math.PI+.5)+8)%8;
         int band=blast?3:electric?2:distance>790?1:0;
         int slot=band*8+bearing;
-        if(Time<heardUntil[slot])return;
+        if(kind!=Sound.Flyby&&Time<heardUntil[slot])return;
         double gain=(blast?.96:.81)*Math.Pow(1-distance/reach,1.08)/(1+distance/(blast?1510:590));
         bool covered=distance>42&&distance<1580&&scene.Trace(origin,point)<.988;
         if(covered)gain*=blast?.65:.47;
@@ -58,6 +58,28 @@ public sealed partial class Combat
         double dt=now.Time-old.Time;
         bool Fresh(double at)=>at>old.Time&&at<=now.Time&&now.Time-at<=.24;
         void Listen(Sound sound,V at,bool loud=false)=>WorldSound(sound,at,loud,1,now.PlayerEye,now.PlayerYaw);
+        foreach(var wave in now.Incoming)
+        {
+            bool near=wave.Distance(now.PlayerEye)<wave.Radius+340;
+            if(near&&!old.Incoming.Any(x=>x.Id==wave.Id&&x.Distance(old.PlayerEye)<x.Radius+340))Cue(Sound.AirAlert);
+            if(Fresh(wave.At-.89))Listen(Sound.Flyby,wave.Nearest(now.PlayerEye)+new V(0,0,67),true);
+        }
+        if(dt<=.24)foreach(var missile in now.Flights)
+        {
+            if(missile.Source==now.Viewer)continue;
+            var prior=Array.Find(old.Flights,p=>p.Id==missile.Id);
+            if(prior.Id==missile.Id)
+            {
+                if(missile.Rocket&&prior.Travel>65)
+                    PassingRocket(prior.Center,missile.Center,now.PlayerEye,now.PlayerYaw);
+            }
+            else if(missile.Travel<260)
+            {
+                Sound cue=missile.Rocket?missile.Cassette?missile.Side>0?Sound.Salvo:Sound.Triad:
+                    missile.Side>0?Sound.Ignition:Sound.Rift:missile.Side>0?Sound.Comet:Sound.Nova;
+                Listen(cue,missile.Center-missile.Axis*missile.Travel,missile.Rocket);
+            }
+        }
         foreach(var shot in now.Trails)
         {
             if(!Fresh(shot.Time)||shot.Secondary||shot.Kind==TrailKind.Service)continue;
@@ -145,6 +167,22 @@ public sealed partial class Combat
             }
         }
         Fleet(home);Fleet(rival);
+    }
+    private void PassingRocket(V start,V end,V listener,double yaw)
+    {
+        if(Stepped==null||!SoundOn||planning||Time<nearMissAt)return;
+        // The crossing must be in this segment. An approaching missile
+        // does not play a new sound at every simulation substep.
+        var line=end-start;
+        double d=line.Dot(line);
+        if(d<1e-8)return;
+        double t=(listener-start).Dot(line)/d;
+        if(t<0||t>=1)return;
+        var delta=start+line*t-listener;
+        if(delta.Length is <11 or >165||scene.Trace(listener,listener+delta)<.998)return;
+        double pan=delta.Unit.Dot(new V(Math.Cos(yaw),-Math.Sin(yaw),0));
+        nearMissAt=Time+.17;
+        Stepped(new(Sound.Passing,(float)(.77*(1-delta.Length/194)),(float)pan,.91f,true));
     }
     private void FlyBy(V start,V end)
     {

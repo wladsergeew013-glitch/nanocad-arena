@@ -204,6 +204,26 @@ internal sealed partial class WeaponMesh
                 Collar(14,3.1,1.38);
                 // The two live edges are posed by WorldArt.Shard.
                 break;
+            case "salvo":
+                Socket(44.6,4.58,7.2);
+                // Open triangular rails focus three visible cells.
+                for(int i=0;i<3;i++)
+                {
+                    double a=i*Math.PI*2/3;
+                    V normal=X*Math.Sin(a)+Z*Math.Cos(a);
+                    V tangent=X*Math.Cos(a)-Z*Math.Sin(a);
+                    var root=P(19.68)+normal*3.47;
+                    var peak=P(30.87)+normal*6.83;
+                    var end=P(44.6)+normal*3.48;
+                    Strut(root,peak,tangent,2.75,1.14,c,.84,sides:8);
+                    Strut(peak,end,tangent,2.34,1.06,c,.24,sides:8);
+                    Strut(peak-normal*1.18,end-normal*.51,tangent,1.75,.39,signal,.15,1);
+                    Strut(root-normal*.72,peak-normal*1.19,tangent,1.8,.47,signal,.91,1);
+                    Strut(P(22.5)+normal*1.6,P(36.8)+normal*1.42,tangent,1.1,1.18,signal,.16,drive:Mechanism.Cell,sides:8);
+                }
+                Collar(25.32,5.66,1.05);
+                Nucleus(34.15,2.38,1.73);
+                break;
             case "icebreaker":
                 Socket(47.6,4.33,8);
                 Petals(3,18.3,47.6,4.18,1.62);

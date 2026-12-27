@@ -153,7 +153,8 @@ public sealed partial class GameAudio
             targetStep=(int)Math.Round(256*Math.Clamp(voice.Speed,.75f,1.25f));
             if(!engine||step==0)step=targetStep;
             sustain=engine?Rate*28/100:World?Rate*26/100:Rate*19/100;
-            weight=voice.Gain*(Kind is >=Sound.BootA and <=Sound.Land?1.8f:
+            weight=voice.Gain*(Kind is Sound.AirAlert or Sound.HelpReply?2.45f:Kind==Sound.Flyby?1.64f:
+                Kind is >=Sound.BootA and <=Sound.Land?1.8f:
                 Kind is Sound.Ice or Sound.Harbour or Sound.Furnace?.14f:World?1:2.1f);
         }
         internal bool Sample(ref float l,ref float r)
