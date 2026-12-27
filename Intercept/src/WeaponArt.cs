@@ -53,20 +53,20 @@ internal static partial class WorldArt
         if(plan.Blade)return;
         if((attachments&Module.Focus)!=0)
         {
-            V window=origin+along*(plan.Pistol?15.6:18)+up*plan.Sight;
+            V window=origin+along*(plan.Pistol?15.6:18)+up*(plan.Sight+1.4);
             var low=window-up*1.35;
             mesh.Part(low-up*.92,low,right,1.96,1.37,WeaponMesh.Seal);
             for(int s=-1;s<=1;s+=2)
             {
                 V edge=window+right*(1.68*s);
-                mesh.Part(edge-up*1.6,edge+up*1.42,right,.23,.69,WeaponMesh.Alloy);
+                mesh.Part(edge-up*1.6,edge+up*1.42,right,.37,.79,WeaponMesh.Alloy);
                 if(lod>0)mesh.Part(edge-up*.32,edge+up*.22,right,.24,.71,WeaponMesh.Lamp);
             }
-            mesh.Part(window+up*1.55-right*1.92,window+up*1.55+right*1.92,along,.68,.21,WeaponMesh.Plate);
+            mesh.Part(window+up*1.55-right*1.92,window+up*1.55+right*1.92,along,.72,.34,WeaponMesh.Plate);
         }
         if((attachments&Module.Arc)!=0)
         {
-            V m=origin+along*16-right*(plan.Radius+1.12)-up*.81;
+            V m=origin+along*16-up*(plan.Radius+1.5);
             mesh.Round(m,m+along*8.46,right,1.65,1.65,WeaponMesh.Seal);
             mesh.Round(m+along*7.1,m+along*8,right,1.77,1.77,launcher?WeaponMesh.Lamp:WeaponMesh.Alloy);
             if(lod>0)
@@ -125,7 +125,7 @@ internal static partial class WorldArt
         }
         else if(ads)
         {
-            eye=new(0,1,plan.Sight);
+            eye=new(0,1,plan.Sight+((attachments&Module.Focus)!=0?1.4:0));
             focal=675;
         }
         V project(V p)=>new((p.X-eye.X)*focal/(p.Y-eye.Y)-(drum?81:rocket?44*(1-rise):0),
@@ -134,8 +134,8 @@ internal static partial class WorldArt
         var mesh=new Mesh(eye,-6105,pivot:center);
         V forward=new(0,1,0),right=new(1,0,0);
         FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher);
-        if(!ads)GunHands(mesh,plan,machine,motion);
-        tip=project(launcher?new(-plan.Radius-1.12,24.46,-.81):plan.Mouth);
+        if(!ads)GunHands(mesh,plan,machine,motion,launcher);
+        tip=project(launcher?new(0,24.46,-plan.Radius-1.5):plan.Mouth);
         var output=new List<ScreenPolygon>(240);
         foreach(var face in mesh.Sorted(true))
         {
@@ -149,7 +149,7 @@ internal static partial class WorldArt
         }
         return output.ToArray();
     }
-    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion)
+    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion,bool launcher)
     {
         V forward=new(0,1,0),across=new(1,0,0);
         const int recess=0x172637,glove=0x2F516F,cap=0x4C799F,light=0x92B6D2;
@@ -195,7 +195,7 @@ internal static partial class WorldArt
         m.Round(wrist-across*1.64+Z,thumb,Z,1.22,1.31,glove,.68,true);
         m.Round(thumb-forward*.35,thumb+forward*1.54+Z*.24,across,.8,.82,cap,.77,true);
         if(gun.Pistol||gun.Blade)return;
-        var edgeL=gun.Rest;
+        var edgeL=launcher?new V(0,19,-gun.Radius-1.5):gun.Rest;
         V l=edgeL+new V(-gun.Radius*.85,-1.24,-3.44);
         V bend=l+new V(-8.1,-13.1,-6.7);
         V Band(double t)=>bend+(l-bend)*t;

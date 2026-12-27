@@ -68,7 +68,7 @@ public sealed partial class Combat
         }
         if(!StationSpace(Side<0))problem=Language.Pick("Уже 4 станции","4 active stations");
         clearPad=walked&&scene.Trace(camera.Eye,projection)>.999&&
-            !crates.Any(b=>Across(projection,b.Ground)<66)&&StationSpace(Side<0)&&!postsInPlay.Any(p=>(projection-p.Eye).Length<90)&&
+            !crates.Any(b=>Across(projection,b.Ground)<66)&&StationSpace(Side<0)&&StationClear(projection)&&
             scene.Trace(projection,projection with{Z=352})>.999&&!Bots.Any(b=>b.Alive&&(b.Eye-projection).Length<44);
     }
     private void ConfirmPad()
@@ -117,9 +117,12 @@ public sealed partial class Combat
              n==3?"Streak 3   /   Q  1   "+(dominion?"Icebreaker":"RIFT"):dominion?"Streak 5   /   Q  2   Station":"Streak 5   /   Q  2   Sentry");
         Cue(Sound.Order);
     }
+    private bool StationClear(V spot)=>
+        !postsInPlay.Any(p=>Across(spot,p.Eye)<112)&&
+        !sectors.Any(s=>s.Hull>0&&Across(spot,s.Center)<122);
     private bool PlaceStation(V eye,double yaw,Bot? driver)
     {
-        if(!StationSpace(driver?.IsCt??Side<0)||crates.Any(b=>Across(eye,b.Ground)<66)||postsInPlay.Any(p=>(eye-p.Eye).Length<90)||
+        if(!StationSpace(driver?.IsCt??Side<0)||crates.Any(b=>Across(eye,b.Ground)<66)||!StationClear(eye)||
             !scene.TryWalk(eye,new(),out var spot,64)||Math.Abs(spot.Z-eye.Z)>5||
             scene.Trace(spot,spot with{Z=352})<.999)return false;
         bool auto=driver?.IsCt??Side<0;
@@ -296,7 +299,7 @@ public sealed partial class Combat
         }
         if(guest)
         {
-            if(!scene.CanOccupy(post.Eye))return false;
+            if(!scene.CanOccupy(post.Eye)||BodyBlocked(b,post.Eye))return false;
             if(b.Project is {Directed:false})StopWork(b,"защита позиции");
             b.Eye=post.Eye;postsInPlay[n]=post with{Driver=b.Id};
         }

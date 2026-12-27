@@ -24,7 +24,15 @@ public readonly record struct AuroraJet(int Source,double At,V Origin,V Axis,V A
     internal V Line(int ray)=>Axis+Across*disk[ray].X+Up*disk[ray].Y;
     public V End(int ray)=>Origin+Line(ray)*(Reach[ray]/65535.0);
     internal bool Valid()=>Reach is {Length:Rays}&&Contacts is {Length:<=ContactLimit}&&
-        Origin.Length<50000&&Axis.Length is >1 and <500&&Across.Length<100&&Up.Length<100&&Contacts.All(v=>v.Length<50000);
+        Origin.Length<50000&&Axis.Length is >1 and <722&&Across.Length<=108.01&&Up.Length<=108.01&&Contacts.All(v=>v.Length<50000);
+}
+// All three hosts, including the co-op guest, use the same end plane.
+internal static class Nozzle
+{
+    internal const int Min=4,Default=12,Max=20;
+    internal static int Clamp(int metres)=>Math.Clamp(metres,Min,Max);
+    internal static double Width(int metres)=>4+(Default-Clamp(metres))*.25;
+    internal static int Scroll(int metres,int key)=>Clamp(metres+(key==KeyActions.PreviousWeapon?1:key==KeyActions.NextWeapon?-1:0));
 }
 public readonly record struct AuroraResult(int Count,int Loss,bool Shield,bool Knockout,double At);
 public sealed partial record CombatSnapshot
@@ -32,10 +40,12 @@ public sealed partial record CombatSnapshot
     public AuroraJet[] Streams {get;init;}=Array.Empty<AuroraJet>();
     public AuroraResult? HeatResult {get;init;}
     public int Viewer {get;init;}
+    public int FlameMetres {get;init;}=Nozzle.Default;
 }
 
 public sealed partial class Combat
 {
+    private int flameMetres=Nozzle.Default;
     private readonly List<AuroraJet> streams=new(4);
     private readonly Dictionary<(MossTarget,int),SolidContact> heated=new();
     private readonly V[] heatContacts=new V[AuroraJet.ContactLimit];
@@ -46,6 +56,7 @@ public sealed partial class Combat
 
     private void ResetAurora()
     {
+        flameMetres=Nozzle.Default;
         streams.Clear();heated.Clear();
         heatResult=peerHeatResult=null;
         torchSoundAt=torchHitAt=remoteTorchAt=0;
@@ -95,7 +106,7 @@ public sealed partial class Combat
             if(!held||Dead||Driving||MenuOpen||WeaponHidden||Weapon.Shape!="flare"||reloadEnds>Time||arcMode)
             {streams.RemoveAt(i);continue;}
             // Follow camera movement on intermediate frames without another charge.
-            if(stream.At<Time&&((stream.Origin+stream.Axis-player.Eye-HeatDirection(player.Camera)*Weapon.Range).Length>.02))
+            if(stream.At<Time&&((stream.Origin+stream.Axis-player.Eye-HeatDirection(player.Camera)*(flameMetres*36)).Length>.02))
                 CastAurora(null,null,player.Eye,HeatDirection(player.Camera),Scoped,0);
         }
     }
@@ -112,8 +123,10 @@ public sealed partial class Combat
         var up=right.Cross(axis).Unit;
         var offset=scoped?up*(-2):right*5.8-up*3.5;
         var origin=eye+offset*Math.Max(0,FireTrace(eye,eye+offset)-.001);
-        var jet=new AuroraJet(source,apply?Time:streams[previous].At,origin,eye+axis*spec.Range-origin,
-            right*72,up*72,new ushort[AuroraJet.Rays],Array.Empty<V>()){Ionic=side<0&&!Demolition,Bearing=owner?.Heading??lastYaw};
+        int metres=owner==null?flameMetres:owner==seat?Nozzle.Clamp(lastPeer?.NozzleMetres??Nozzle.Default):Nozzle.Default;
+        double reach=metres*36,radius=Nozzle.Width(metres)*18;
+        var jet=new AuroraJet(source,apply?Time:streams[previous].At,origin,eye+axis*reach-origin,
+            right*radius,up*radius,new ushort[AuroraJet.Rays],Array.Empty<V>()){Ionic=side<0&&!Demolition,Bearing=owner?.Heading??lastYaw};
         Span<V> ends=stackalloc V[AuroraJet.Rays];
         heated.Clear();
         for(int i=0;i<ends.Length;i++)
@@ -158,16 +171,16 @@ public sealed partial class Combat
         // all obstructions before changing any of them, including a destroyed wall.
         foreach(var b in Bots)
         {
-            if(!b.Alive||b==owner||(b.IsCt?-1:1)==side||!HeatContact(origin,axis,ends,b.Eye,out var point)||Shielded(b.Id))continue;
+            if(!b.Alive||b==owner||(b.IsCt?-1:1)==side||!HeatContact(origin,axis,reach,radius,ends,b.Eye,out var point)||Shielded(b.Id))continue;
             double before=b.Health;
             Damage(b,power,owner==null,point,owner,source:origin,fired:spec);
             Note(before,b.Health,point);
             if(!b.Alive)Reward(false);
         }
-        if(player!=null&&side!=Side&&!Dead&&!Driving&&!landingPlayer&&HeatContact(origin,axis,ends,player.Eye,out var direct)&&!Shielded(0))
+        if(player!=null&&side!=Side&&!Dead&&!Driving&&!landingPlayer&&HeatContact(origin,axis,reach,radius,ends,player.Eye,out var direct)&&!Shielded(0))
         {
             int before=Health;
-            HurtPlayer((int)Math.Ceiling(power),player,origin,DamageType.Heat,EndEffect.Heat);
+            HurtPlayer(power,player,origin,DamageType.Heat,EndEffect.Heat);
             Note(before,Health,direct);
             if(Dead)Reward(true);
         }
@@ -211,14 +224,14 @@ public sealed partial class Combat
         }
     }
 
-    private static bool HeatContact(V origin,V axis,ReadOnlySpan<V> ends,V target,out V contact)
+    private static bool HeatContact(V origin,V axis,double reach,double radius,ReadOnlySpan<V> ends,V target,out V contact)
     {
         contact=default;
         var delta=target-new V(0,0,28)-origin;
         double depth=delta.Dot(axis);
-        if(depth< -42||depth>Kits["aurora"].Range+42)return false;
+        if(depth< -42||depth>reach+42)return false;
         var side=delta-axis*depth;
-        if(side.Dot(side)>128*128)return false;
+        if(side.Dot(side)>(radius+56)*(radius+56))return false;
         foreach(var end in ends)
         {
             double f=HitBox(origin,end,target);

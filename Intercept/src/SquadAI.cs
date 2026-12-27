@@ -116,7 +116,7 @@ public sealed partial class Combat
             if(Time-b.LastSeen<1.6&&b.TargetId==0&&(b.LastKnown-b.Eye).Length<390)target=b.LastKnown;
         }
         if(Scout(b)&&Strongholds.Open(sectors,false)&&b.Priority==null&&(b.Enemy||rally==null)&&
-            Across(target,opposite)<170)target=Strongholds.Position(false)+new V(111,0,64.03);
+            Across(target,opposite)<170)target=Strongholds.Core(false)+new V(111,0,64.03);
         target=FlagApproach(b,target);
         if((target-b.Goal).Length<10)return;
         b.Goal=target;b.RepathAt=0;b.Avoid.Clear();b.Path.Clear();b.Waypoint=0;
@@ -140,7 +140,6 @@ public sealed partial class Combat
         foreach(var s in sectors)
         {
             if(s.Owner==(b.IsCt?-1:1)&&!s.Contested)continue;
-            if(s.Id==Strongholds.Gate(!b.IsCt)&&Strongholds.Objective(sectors,b.IsCt)==Sector.Control)continue;
             double cost=(s.Center-b.Eye).Length;
             if(s.Id==Sector.Control&&b.Role==2)cost*=1.6;
             if(s.Contested)cost*=.66;
@@ -165,6 +164,6 @@ public sealed partial class Combat
     }
     private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
         b.FallingBack?b.Resting:
-        (b.Goal-b.Eye).Length<(Scout(b)&&b.Covering<0&&(Across(b.Goal,Strongholds.Position(false))<170||
+        (b.Goal-b.Eye).Length<(Scout(b)&&b.Covering<0&&(Across(b.Goal,Strongholds.Core(false))<170||
             scene.TowerMask!=0&&sectors.Any(s=>s.Hull>0&&s.Owner>0&&s.Contains(b.Goal)))?23:b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
 }

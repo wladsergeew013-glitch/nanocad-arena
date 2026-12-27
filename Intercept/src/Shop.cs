@@ -117,19 +117,20 @@ internal static class Shop
         T(-748,307,mods?L("МОДУЛИ","MODULES"):menu==0?L("АРСЕНАЛ","ARSENAL"):groups[menu].ToUpperInvariant(),39);
         T(-746,259,mods?L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"):L("ЛКМ   ВЫБРАТЬ      /      ПКМ   НАЗАД      /      1-9   БЫСТРЫЙ ВЫБОР","CLICK   SELECT      /      RIGHT CLICK   BACK      /      1-9   QUICK SELECT"),18,soft);
         T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
+        if(!game.Bomb.Enabled)T(560,299,game.Field.Budget+L(" ВЛ"," INF"),23,gold);
         T(329,293,game.Bomb.Enabled?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",36,gold);
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
         T(335,129,Armory.Name(w,east),32);
         KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east);
         T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+w.Magazine,18,soft);
-        if(!game.Bomb.Enabled)T(518,-54,L("СЛОТЫ ","SLOTS ")+game.Pilot.Capacity,17,mint);
+        T(532,-54,w.Shape=="flare"?L("4–20 М","4–20 M"):L("ДО  ","MAX  ")+(w.Range/36).ToString("0.#")+L(" М"," M"),17,mint);
         if(preview!=null)
         {
             string note=w.Shape switch{
                 "shotgun"=>L("Веер дроби   /   "+w.Pellets+" следов","Spread   /   "+w.Pellets+" trails"),
                 "acid"=>L("Кислота   /   Урон при контакте","Acid   /   Damage on contact"),
-                "flare"=>L("Поток огня   /   По группе","Fire stream   /   Area"),
+                "flare"=>L("Колесо   /   Дальше и уже","Wheel   /   Reach vs width"),
                 "pulse"=>L("Плазма против тяжёлой брони","Plasma against armor"),
                 "vapor"=>L("Луч   /   Дезинтеграция","Beam   /   Disintegration"),
                 "smg"=>L("Быстрые очереди   /   Лёгкие цели","Rapid bursts   /   Light targets"),
@@ -142,6 +143,10 @@ internal static class Shop
                 var cell=Armory.Collective(w.Id);
                 note=L(cell.Ru,cell.En);
             }
+            if(w.Shape=="sniper")note=w.Id switch{
+                "scout"=>L("Разведка  /  быстрый повтор","Scout  /  quick follow-up"),
+                "awp"=>L("Тяжёлая  /  пробитие в голову","Heavy  /  lethal headshot"),
+                _=>L("Энергия  /  цифровая сетка","Energy  /  digital reticle")};
             T(337,-95,note,17,ink);
             T(337,-136,L("Урон  ","Damage  ")+(w.Pellets>1?w.Pellets+"×":"")+w.Damage+"    "+L("Пауза  ","Interval  ")+w.Interval+" s",16,soft);
             int gate=Tech.Unlock(w.Id);
@@ -150,7 +155,10 @@ internal static class Shop
                 game.Owned.Contains(w.Id)?L("Уже в комплекте","Owned"):
                 !game.Bomb.Enabled&&game.Pilot.XP<Combat.UnlockXP(w.Id)?L("Нужно ","Requires ")+Combat.UnlockXP(w.Id)+" XP":
                 game.Bomb.Enabled&&game.Money<w.Price?L("Нужно ","Requires ")+w.Price+L(" КР"," CR"):"";
-            T(337,-184,reason==""?L("ДОСТУПНО","AVAILABLE"):reason,18,reason==""?mint:orange);
+            int fee=game.Bomb.Enabled?0:Army.EquipmentCost(w.Id);
+            if(reason==""&&fee>game.Field.Budget)reason=L("Не хватает влияния","Insufficient influence");
+            T(337,-184,reason==""?L("ДОСТУПНО","AVAILABLE"):reason,17,reason==""?mint:orange);
+            if(fee>0)T(337,-211,L("Выдача из штаба   −","HQ issue   −")+fee+L(" ВЛ"," INF"),16,gold);
         }
         else
         {
@@ -163,7 +171,7 @@ internal static class Shop
         if(mods)
         {
             string[] names={L("Фокус","Focus"),L("Темп","Tempo"),L("Контракт","Bounty"),L("Регенерация","Recovery"),L("Сборщик","Salvage"),L("Дуга","Arc")};
-            string[] desc={L("Коллиматор и увеличение","Sight and extra zoom"),L("Перезарядка быстрее на 26%","Reload time reduced by 26%"),game.Bomb.Enabled?L("+350 кр. за устранение","+350 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),L("+15 HP за устранение","+15 HP per elimination"),L("+1 магазин за устранение","+1 magazine per elimination"),L("X   Гранатомёт   /   8 с","X   Launcher   /   8 s")};
+            string[] desc={L("Коллиматор и увеличение","Sight and extra zoom"),L("Перезарядка быстрее на 26%","Reload time reduced by 26%"),game.Bomb.Enabled?L("+350 кр. за устранение","+350 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),L("+15 HP за устранение","+15 HP per elimination"),L("+1 магазин за устранение","+1 magazine per elimination"),L("СКМ   Подствольник   /   8 с","MMB   Launcher   /   8 s")};
             for(int i=0;i<6;i++)
             {
                 int x=-748+i%2*522,y=101-i/2*144;
@@ -197,7 +205,8 @@ internal static class Shop
             bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
             int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             bool over=hover=='0'+i;
-            bool unavailable=needsSuit||locked||!root&&price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)&&!owned;
+            int fee=root||game.Bomb.Enabled||owned?0:Army.EquipmentCost(model!.Id);
+            bool unavailable=fee>game.Field.Budget||needsSuit||locked||!root&&price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)&&!owned;
             Box(x,y,335,167,over?0x28485D:unavailable?0x16232F:owned?shade:card);
             if(over)Box(x,y,335,4,mint);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
@@ -205,6 +214,7 @@ internal static class Shop
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:Armory.Name(model!,east),19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
+            if(fee>0&&!locked&&price<=game.Pilot.XP)tag=fee+L(" ВЛ"," INF");
             if(needsSuit)tag=L("НУЖЕН ТЯЖЁЛЫЙ КОСТЮМ","HEAVY SUIT REQUIRED");
             if(unavailable)
             {

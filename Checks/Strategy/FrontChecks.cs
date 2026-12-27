@@ -94,9 +94,13 @@ public sealed partial class Combat
             Require(g.BotCount==9&&g.Bots.Count==9&&g.Bots.Count(b=>!b.Enemy)==4&&g.Bots.Count(b=>b.Enemy)==5,tag+" starting population");
             var home=g.home;
             int first=g.TeamCredits;
-            home.Science=250;
+            g.Record(1,2,false,"TEST");
+            Require(g.TeamCredits==first,"kills do not finance new troops");
+            Require(Revenue(Array.Empty<Sector>(),1)==24,"four income ticks cover a basic soldier");
+            Require(!Tech.Eligible(0,18)&&Tech.Eligible(1<<3,18),"reserves depend on logistics");
+            home.Science=600;
             g.Study(home,3,true);
-            Require(home.Mask==0&&g.TeamCredits==first&&home.Science==250&&g.Bots.Count==9,"no laboratory");
+            Require(home.Mask==0&&g.TeamCredits==first&&home.Science==600&&g.Bots.Count==9,"no laboratory");
             home.HQ.Lab=1;g.TeamCredits=0;
             g.Study(home,3,true);
             var size=g.Snapshot().Strength(false);
@@ -119,10 +123,10 @@ public sealed partial class Combat
                 Require(g.Snapshot().Strength(false).Limit==step.Item2,"tech limit "+step.Item2);
                 for(int i=g.Snapshot().Strength(false).Count;i<step.Item2;i++)
                 {
-                    g.TeamCredits=1000;g.Time+=2.6;
+                    g.TeamCredits=1000;g.Time+=6.1;
                     g.ExpandForce(home,true);
                     var b=g.Bots.Last();
-                    Require(b.Alive&&!b.Enemy&&g.TeamCredits==1000-Army.Cost(Deployed(b))&&g.Snapshot().Strength(false).Count==i+1,"paid recruitment "+i);
+                    Require(b.Alive&&!b.Enemy&&g.TeamCredits==1000-Army.Cost(Deployed(b),home.Mask)&&g.Snapshot().Strength(false).Count==i+1,"paid recruitment "+i);
                 }
             }
             g.Time+=3;int saved=g.TeamCredits;g.ExpandForce(home,true);

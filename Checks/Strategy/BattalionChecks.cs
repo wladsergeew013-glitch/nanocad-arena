@@ -32,7 +32,7 @@ public sealed partial class Combat
                     g.Study(team,3,ally);
                     g.ExpandForce(team,ally);
                     Require(team.HQ.Additions==1,"reinforcements respect the production interval");
-                    g.Time+=2.6;g.ExpandForce(team,ally);
+                    g.Time+=6.1;g.ExpandForce(team,ally);
                 }
             }
             Require(g.Bots.Count==127&&g.Bots.Count(b=>b.Enemy)==64&&g.Squad().Count()==63,"127 bots plus the commander");

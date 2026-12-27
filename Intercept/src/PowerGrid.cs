@@ -53,21 +53,96 @@ public sealed partial class Combat
         foreach(var cell in grid)if(cell.Owner==side)rate+=GeneratorRate(cell.Tier,mask);
         return rate;
     }
+    private Work? toolSite;
+    private double toolTick;
+    private bool releaseTool;
+    private void QuickSite(int mode,bool nearest=false)
+    {
+        bool saved=delegateWork;
+        int previous=buildMode;
+        V anchor=cursor;
+        if(nearest)
+        {
+            V depot=Strongholds.Position(Side<0);
+            double best=double.MaxValue;
+            foreach(var node in grid)
+            {
+                double d=Across(depot,node.Point);
+                if(d>=best||node.Owner!=0||!Intel(node.Point,Side<0))continue;
+                best=d;cursor=node.Point;
+            }
+            if(best==double.MaxValue){Show("Нет свободных узлов в зоне обзора","No free visible nodes");return;}
+        }
+        buildMode=mode;
+        delegateWork=mode>4||Dead||Foreman() is {Alive:true,Priority:null,Pilot:false,Project:null}&&home.HQ.Engineers;
+        BuildAtMark();
+        cursor=anchor;buildMode=previous;delegateWork=saved;
+    }
     private void BuildAtMark()
     {
         if(delegateWork){AssignSite();return;}
-        var state=PreviewBuild(Language,out _,out _);
+        var state=PreviewBuild(Language,out _,out int n);
         if(!state.Ready){Show(state.State,state.State);return;}
-        if(Dead||!CanFight){Show("Дождитесь начала боя","Wait for deployment");return;}
-        if(buildMode==3){BuildGrid(true,true);return;}
-        if(buildMode==4)
+        if(Dead||!CanFight||state.Target is not {} site||buildMode is <1 or >4)return;
+        var kind=WorkSpecs.Items[buildMode-1];
+        MarkTool(kind,n,site);
+    }
+    private void MarkTool(Purchase kind,int n,V site)
+    {
+        toolSite=new(kind,n,site,true,ExpectedLevel(kind,n,Side<0));
+        SelectClass(2);Cue(Sound.Order);
+        string name=WorkSpecs.Title(kind,n,toolSite.Level,Language,Side<0);
+        Show(name+"   /   Подойдите к метке и удерживайте E",name+"   /   Approach the marker and hold E");
+    }
+    // A personal blueprint is a marker, never a remote purchase. Validate
+    // ownership, line of sight, clearance and budget again at the actual pad.
+    private bool UseTool(bool use,double dt)
+    {
+        if(toolSite is not {} w)return false;
+        int n=w.Slot;
+        bool cell=w.Kind==Purchase.Grid;
+        if(ExpectedLevel(w.Kind,n,Side<0)!=w.Level||SiteReserved(w.Kind,n)||
+           (cell?grid[n].Owner==-Side:sectors[n].Owner!=Side)||
+           w.Kind==Purchase.Flag&&sectors[n].Hull>0||
+           w.Kind==Purchase.Bunker&&endurance[n]>0||
+           w.Kind==Purchase.Cover&&endurance[n+Sector.Count]>0||
+           w.Kind==Purchase.Upgrade&&((improved&(1<<n))!=0||!HasWall(n,Side)))
+        {toolSite=null;return false;}
+        if(classId!=2)return false;
+        string L(string a,string b)=>Language.Pick(a,b);
+        string name=WorkSpecs.Title(w.Kind,n,w.Level,Language,Side<0);
+        var target=w.Site;
+        double d=(lastEye-target).Length;
+        if(d>(cell?154:185))return false;
+        if(!cell&&sectors[n].Contested||damageUntil>Time)
+        {hint=name+L("   /   Монтаж приостановлен","   /   Construction paused");return true;}
+        double offset=w.Kind switch{Purchase.Grid=>65,Purchase.Flag=>48,Purchase.Cover=>35,_=>100};
+        if(d<offset){hint=L("Освободите основание","Step off the pad");return true;}
+        if(scene.Trace(lastEye,target+(lastEye-target).Unit*offset)<.999)
+        {hint=L("Подойдите к площадке","Reach the site");return true;}
+        var (cash,energy)=WorkSpecs.Price(w.Kind,w.Level);
+        var held=MaterialsHeld();
+        bool budget=TeamCredits-held.Cash>=cash&&home.Power-held.Energy>=energy&&home.HQ.Metal-held.Metal>=WorkSpecs.Metal(w.Kind);
+        if(!budget)
+        {hint=L("Нужно   ","Need   ")+WorkSpecs.Cost(w.Kind,cash,energy,Language);return true;}
+        if(w.Kind==Purchase.Flag&&(sectors[n].Rebuild>Time||!FoundationClear(n)))
+        {hint=L("Освободите основание башни","Clear the tower pad");return true;}
+        if(use)
         {
-            var f=sectors.OrderBy(s=>(s.Center-cursor).Length).First();
-            if((f.Center-cursor).Length>235||f.Owner!=Side||f.Contested||endurance[f.Id]==0)
-            {Show("Выберите наш бункер у безопасного флага","Select our bunker near a secure flag");return;}
-            UpgradeOutpost(f.Id);return;
+            toolTick=Time;
+            if(AssembleSite(Side<0,w,dt)>=w.Duration)
+            {
+                if(CompleteProject(w,null))
+                {
+                    toolSite=null;releaseTool=true;Cue(Sound.Buy);hint="";
+                    Show("Готово   /   "+name,"Completed   /   "+name);
+                }
+                else hint=L("Освободите площадку или проверьте требования","Clear the pad or check prerequisites");
+                return true;
+            }
         }
-        BuildShelter(buildMode-1);
+        hint=name+L("   /   Удерживайте E   ","   /   Hold E   ")+(int)(100*ProgressAt(Side<0,w)/w.Duration)+"%";
+        return true;
     }
     private void BuildGrid(bool local,bool marked,int worker=0)
     {
@@ -88,7 +163,6 @@ public sealed partial class Combat
         var cell=grid[n];
         if(!Intel(cell.Point,side<0)||cell.Owner==-side||Time<damagedUntil[Sector.GridStart+n])
         {Note("Узел занят или вне обзора","Occupied or outside sight");return;}
-        if(cell.Tier==0&&team.Generator>=3){Note("Лимит 3 генератора","Three generators maximum");return;}
         if(cell.Tier>=3||cell.Tier>0&&team.Research<=cell.Tier)
         {Note("Нужен следующий уровень техники","Research next vehicle tier");return;}
         if((local?TeamCredits:enemyCredits)<600){Note("Нужно 600 ВЛ","Need 600 influence");return;}

@@ -31,10 +31,10 @@ public sealed partial class Combat
                 HitUnit(unit,value*Balance.Factor(flavor,Balance.Chassis(unit.Unit)),true);break;
             case ContactKind.Actor:
                 var b=target.Actor!;
-                Hits++;Damage(b,value*Balance.Factor(flavor,BotArmor(b)),true,point,item:"DRIVE",source:origin);
+                Hits++;Damage(b,value,true,point,item:"DRIVE",source:origin,impact:flavor);
                 if(echo)foreach(var other in Bots)
                     if(other!=b&&other.Enemy&&other.Alive&&(other.Eye-point).Length<87&&FireTrace(point,other.Eye,home)>.999)
-                        Damage(other,.45*value*Balance.Factor(flavor,BotArmor(other)),true,other.Eye,item:"ECHO",source:point);
+                        Damage(other,.45*value,true,other.Eye,item:"ECHO",source:point,impact:flavor);
                 break;
             case ContactKind.Base:StrikeBase(Side>0,value,true);break;
             case ContactKind.Flag:BreakTower(target.Index,value);Confirm(value,false);break;
@@ -48,6 +48,19 @@ public sealed partial class Combat
                     AddImpact(new(point,Time,false){Normal=target.Normal});
                 }
                 break;
+        }
+        if(home.Unit==2&&heavy&&(target.Kind!=ContactKind.World||(point-chase.Eye).Length<1639.99))
+        {
+            var blast=point+(origin-point).Unit*2;
+            ShellBurst(blast,Side);
+            foreach(var other in Bots)
+            {
+                if(!other.Enemy||!other.Alive||other==target.Actor)continue;
+                var body=other.Eye-new V(0,0,20);
+                double force=1-(body-blast).Length/104;
+                if(force>0&&FireTrace(blast,body,home)>.999)
+                    Damage(other,value*.56*force,true,body,item:"DRIVE",source:blast,impact:flavor);
+            }
         }
         VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
         Cue(heavy?Sound.Pulse:Sound.Arc);

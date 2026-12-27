@@ -10,13 +10,19 @@ public sealed partial class Combat
         int price=100*(1+bot.Rank);
         if(bot.Rank>=3||bot.Wallet<price)return;
         bot.Rank++;
-        if(bot.Alive){bot.WeaponId=KitFor(bot,BaseFor(bot.IsCt).Mask);Restock(bot);}
+        if(bot.Alive)
+        {
+            var kit=KitFor(bot,BaseFor(bot.IsCt).Mask);
+            if(Army.EquipmentCost(kit)>Army.EquipmentCost(bot.WeaponId))return;
+            bot.WeaponId=kit;Restock(bot);
+        }
     }
     private int Manpower(Base team)=>!Progression?0:Math.Min(BattleSize.Extra(BotCount,link!=null),
         Tech.Places(team.Mask,link!=null));
     private void ExpandForce(Base team,bool local)
     {
         if(Time<team.HQ.EnlistAt||team.HQ.Additions>=Manpower(team))return;
+        if(local&&team.Order>0&&team.HQ.Training.Count==0&&ProductionReady(team,team.Order))return;
         // Failed attempts never create unpaid slots or consume an order.
         if(team.HQ.Training.Count==0&&(!team.HQ.ReplaceLosses||local&&!autoEconomy))return;
         int topic=Tech.Has(team.Mask,20)?20:Tech.Has(team.Mask,19)?19:Tech.Has(team.Mask,18)?18:3;
@@ -52,8 +58,8 @@ public sealed partial class Combat
         // like a replacement. Empty positions are retried by EconomyTick.
         if(!PurchaseReplacement(bot))return 0;
         Bots.Add(bot);team.HQ.Additions++;
-        team.HQ.EnlistAt=Time+2.5;
-        bot.Taken=false;ReturnBot(bot,bot.Home,false);
+        team.HQ.EnlistAt=Time+(link!=null?2.5:team.HQ.Additions<=3?6:5);
+        bot.Taken=false;ReturnBot(bot,BarracksExit(east,bot.SquadSlot)??bot.Home,false);
         bot.NextShot=Math.Max(bot.NextShot,freezeEnds+.5);
         bot.JoinedUntil=Time+16;
         if(reviewHost!=null)recruits.Add(new[]{bot.Id,east?-1:1,topic});
@@ -94,7 +100,7 @@ public sealed partial class Combat
         }
         pilot.Eye=exit!.Value;
         pilot.NextShot=Time+.5;pilot.Speed=0;
-        if(pilot.Template>0)pilot.WeaponId=KitFor(pilot,vehicle.Mask);
+        if(!Progression&&pilot.Template>0)pilot.WeaponId=KitFor(pilot,vehicle.Mask);
         vehicle.ReservedUntil=Time+15;vehicle.Lock=0;vehicle.Seeker=null;
     }
     private void CancelPickup(Base b)

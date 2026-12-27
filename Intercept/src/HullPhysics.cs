@@ -109,8 +109,7 @@ public sealed partial class Combat
         }
         else
         {
-            int amount=(int)Math.Ceiling(raw*Balance.Factor(DamageType.Collision,BotArmor(victim)));
-            Damage(victim,amount,personal,eye-new V(0,0,26),v.Driver,label,source:source,shotModules:default(Module));
+            Damage(victim,raw,personal,eye-new V(0,0,26),v.Driver,label,source:source,shotModules:default(Module),impact:DamageType.Collision);
             if(!victim.Alive&&v.Driver!=null)v.Driver.Kills++;
         }
         Cue(Sound.Heavy);

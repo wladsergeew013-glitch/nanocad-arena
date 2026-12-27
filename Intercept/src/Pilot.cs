@@ -1,5 +1,5 @@
 namespace CadDustLab;
-public enum DamageType { Standard, Rapid, Plasma, Siege, Air, Heat, Acid, Collision }
+public enum DamageType { Standard, Rapid, Plasma, Siege, Air, Heat, Acid, Collision, Blade, Ambush }
 public enum Plating { Light, Medium, Heavy, Scout, Tank, Flyer }
 public readonly record struct Pilot(int Suit,int Licenses,int Points,int Skills,int XP,int Capacity,string[] Stored,bool Open);
 public sealed partial record CombatSnapshot { public Pilot Pilot {get;init;} }
@@ -14,7 +14,9 @@ public static class Balance
         {0,0,0,0,0,1.72},
         {1.31,.68,.30,.32,.07,.29},
         {.79,.90,1.12,1.16,1.38,.83},
-        {1,.62,.32,0,0,0}
+        {1,.62,.32,0,0,0},
+        {1,.76,.52,.52,.20,0},
+        {1,1,1,.52,.20,0}
     };
     public static double Factor(DamageType type,Plating armor)=>impact[(int)type,(int)armor];
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
@@ -25,6 +27,20 @@ public static class Balance
         DamageType.Heat=>(value+3)/4,DamageType.Acid=>value+(value+3)/4,
         DamageType.Plasma=>value,_=>value/2
     };
+    // Armour remains effective even after the shield has discharged.
+    // Shield overflow is proportional, so a last point cannot stop a heavy hit.
+    internal static int InfantryHit(double raw,DamageType kind,Plating suit,ref int shield)
+    {
+        if(raw<=0||Factor(kind,suit)==0)return 0;
+        if(kind is DamageType.Ambush or DamageType.Blade or DamageType.Collision)
+            return Math.Max(1,(int)Math.Round(raw*Factor(kind,suit),MidpointRounding.AwayFromZero));
+        int drain=Math.Max(1,GuardLoss(kind,(int)Math.Ceiling(raw)));
+        int spent=Math.Min(shield,drain);
+        shield-=spent;
+        double intercept=kind switch{DamageType.Plasma=>.40,DamageType.Acid=>.15,_=>.28};
+        double hit=raw*Factor(kind,suit)*(1-intercept*spent/drain);
+        return hit<=0?0:Math.Max(1,(int)Math.Round(hit,MidpointRounding.AwayFromZero));
+    }
     internal static Plating Chassis(int unit)=>unit is 2 or 4?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
 }
 public sealed partial class Combat

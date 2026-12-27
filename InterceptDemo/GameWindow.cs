@@ -34,7 +34,14 @@ internal sealed partial class GameWindow : Form
         Invalidate();
     }
     private readonly DisplayProjection projection=new();
-    private double last, fpsStart, escapeAt;
+    private double last, fpsStart;
+    private double? escapeAt;
+    private bool HoldPause(double now)=>escapeAt is double start&&down.Contains(Keys.Escape)&&now-start>=.65;
+    private void PauseFromEscape()
+    {
+        SetPlaying(false);
+        down.Add(Keys.Escape); // Ignore OS repeats until key-up, even across a pause.
+    }
     private int frames;
     private string fps = "— FPS";
     private bool autoPaused, playing, fire, fireTap, aimTap, rightHeld, middleHeld, middleTap, jumpTap, showFps=true, full, fineTimer;
@@ -167,7 +174,7 @@ internal sealed partial class GameWindow : Form
     private void SetPlaying(bool active,bool automatic=false)
     {
         if (playing == active) return;
-        playing = active;pauseTab=0;pauseHover=-1;
+        escapeAt=null;playing = active;pauseTab=0;pauseHover=-1;
         SelectBuffer();
         autoPaused = !active&&automatic;
         if(active)briefing=false;
@@ -281,7 +288,7 @@ internal sealed partial class GameWindow : Form
             case Keys.F11: ToggleFull(); return;
             case Keys.F6: SetPlaying(!playing); down.Add(Keys.F6); return;
             case Keys.Escape:
-                if (!game.MenuOpen&&!game.InSupport) { SetPlaying(false); return; }
+                if (!game.MenuOpen&&!game.InSupport) { PauseFromEscape(); return; }
                 escapeAt = clock.Elapsed.TotalSeconds;
                 break;
             case Keys.Space: jumpTap = playing; break;
@@ -291,6 +298,7 @@ internal sealed partial class GameWindow : Form
 
     protected override void OnKeyUp(KeyEventArgs e)
     {
+        if(e.KeyCode==Keys.Escape)escapeAt=null;
         bool seen=down.Remove(e.KeyCode);
         if(!seen&&!e.Alt&&e.KeyCode==Keys.PrintScreen&&ContainsFocus)TakeShot();
     }
@@ -420,7 +428,7 @@ internal sealed partial class GameWindow : Form
         {
             double now = clock.Elapsed.TotalSeconds;
             if (now - last < 1d / 120) { Thread.Sleep(1); continue; }
-            if (down.Contains(Keys.Escape) && now - escapeAt >= .65) { SetPlaying(false); return; }
+            if (HoldPause(now)) { PauseFromEscape(); return; }
             var p = timing?center:Cursor.Position;
             if (!timing && p != center) Cursor.Position = center;
             if(timing)framesMs.Add((now-last)*1000);

@@ -196,7 +196,7 @@ internal static class PreviewChecks
                 return (bool)strikeSite.Invoke(spar,new object[]{scout,.08})!;
             }
             scout.Heading=-Math.PI*.5;scout.Covering=-1;
-            var contact=Strongholds.Position(false)+new V(111,0,64.03);
+            var contact=Strongholds.Core(false)+new V(111,0,64.03);
             Set(scout,"Goal",contact);
             scout.Eye=contact;
             Test(scene.CanOccupy(contact)&&!ContactSite(55)&&HP()==3200,"Closed gate blocks scout");

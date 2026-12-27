@@ -60,7 +60,8 @@ public sealed partial class Combat
         b.Consider=next;
         bool east=side<0;
         var back=sectors[Strongholds.Gate(east)];
-        var forward=sectors[Strongholds.Objective(sectors,east)];
+        // Escort the central push before committing a vehicle to the final approach.
+        var forward=sectors[sectors[Sector.Control].Owner==side?Strongholds.Gate(!east):Sector.Control];
         bool open=Strongholds.Open(sectors,!east);
         bool urgent=back.Owner==-side||back.Capturing==-side;
         // A damaged hull backs off. A real repair bay is required to send it
@@ -70,8 +71,8 @@ public sealed partial class Combat
         int goal;
         if(hurt&&Tech.Has(b.Mask,16))goal=ServiceOrder;
         else if(open)goal=Sector.Count;
-        else if(urgent||back.Contested&&Across(b.Position,back.Center)<820)goal=back.Id;
-        else if(back.Owner==0&&Across(b.Position,back.Center)<1040&&!back.Contested&&
+        else if(urgent||back.Attacked(side)&&Across(b.Position,back.Center)<820)goal=back.Id;
+        else if(back.Owner==0&&Across(b.Position,back.Center)<1040&&!back.Attacked(side)&&
                 HasGroundTeam(back,east))goal=back.Id;
         else
         {

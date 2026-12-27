@@ -225,7 +225,7 @@ public sealed partial class Combat
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
             bot.JoinedUntil=0;bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=0;bot.Rank=bot.Template=0;bot.Pilot=false;
-            bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
@@ -243,7 +243,7 @@ public sealed partial class Combat
     {
         "rocket"=>EndEffect.Burst, "vapor"=>EndEffect.Mist, "acid"=>EndEffect.Acid, "flare"=>EndEffect.Heat, _=>EndEffect.None
     };
-    public void HurtPlayer(int damage,Player player,V? from=null,DamageType kind=DamageType.Standard,
+    public void HurtPlayer(double damage,Player player,V? from=null,DamageType kind=DamageType.Standard,
         EndEffect ending=EndEffect.None)
     {
         if(Dead)return;
@@ -262,13 +262,13 @@ public sealed partial class Combat
         int taken;
         if(Demolition)
         {
-            int vest=Armor;taken=Absorb(damage,kind,ref vest);Armor=vest;
+            int vest=Armor;taken=Absorb((int)Math.Ceiling(damage),kind,ref vest);Armor=vest;
         }
         else
         {
-            double factor=Balance.Factor(kind,kind==DamageType.Collision&&suit==3?Plating.Light:Armor>0?(suit==2?Plating.Heavy:Plating.Medium):Plating.Light);
-            taken=(int)Math.Ceiling(damage*factor);
-            Armor=Math.Max(0,Armor-Balance.GuardLoss(kind,damage));
+            int shield=Armor;
+            taken=Balance.InfantryHit(damage,kind,suit switch{2=>Plating.Heavy,1=>Plating.Medium,_=>Plating.Light},ref shield);
+            Armor=shield;
         }
         Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
@@ -276,7 +276,8 @@ public sealed partial class Combat
         veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
         dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;playerWave=Wave(Side);Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
-        EndRun();MarkGround(player.Eye,PlayerTeam==Team.CT);
+        EndRun();
+        if(ending!=EndEffect.Mist)MarkGround(player.Eye,PlayerTeam==Team.CT);
         if(Demolition||PlayerTeam==Team.T)
         {
             while(stored.Count>0)

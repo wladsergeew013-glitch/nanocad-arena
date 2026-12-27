@@ -14,7 +14,10 @@ public static class DraftGeometry
     {
         var edges=new Dictionary<string,List<Edge>>();var outlines=faces.ToDictionary(f=>f.Id,_=>new List<DraftMark>());
         var materials=faces.ToDictionary(f=>f.Id,f=>f.Texture);
+        // Ground is a continuous surface. BSP edges are not expansion joints.
+        // Authored paint (terminal outlines, steps) is appended by PortGraphics.
         foreach(var face in faces)
+        if(face.Texture!="dock"||face.Normal.Z<.9)
         for(int i=0;i<face.Points.Length;i++)
         {
             var a=face.Points[i];var b=face.Points[(i+1)%face.Points.Length];var direction=(b-a).Unit;
@@ -77,12 +80,6 @@ public static class DraftGeometry
         }
         // Freight.Bake supplies the panel artwork. Retain the perimeter only.
         if(name is "cargo" or "frost" or "crate")return result;
-        else if(name=="dock")
-        {
-            Lines(1,0,216,0,0x485865,1,false);
-            Lines(0,1,216,0,0x485865,1,false);
-            Lines(1,1,72,0,0x415360,.6);
-        }
         else if(name is "tower" or "hangar" or "signal" or "quay")
         {
             Lines(1,0,145,0,0x2C394F,1.4,false);

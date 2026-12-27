@@ -21,7 +21,7 @@ public sealed partial class Combat
                 Delayed+=dt;
                 if(b.YieldSince>=0&&b.Encounter)Traffic+=dt;
             }
-            if(AtStop(b)&&!Strongholds.Open(flags,!east)&&Across(b.Position,Strongholds.Position(!east))<430)Shield+=dt;
+            if(AtStop(b)&&!Strongholds.Open(flags,!east)&&Across(b.Position,Strongholds.Core(!east))<430)Shield+=dt;
             foreach(var sector in flags)if(sector.Contains(b.Position)){OnSite+=dt;break;}
         }
         public string Row()=>FormattableString.Invariant($"{Empty:F2}\t{Crewed:F2}\t{Delayed:F2}\t{Traffic:F2}\t{Bypasses}\t{Shield:F2}\t{OnSite:F2}\t{Automatic:F2}");

@@ -39,7 +39,7 @@ internal static class SquadChecks
             }
             void Tick(bool tab=false,params int[] actions)=>g.Advance(p,new GameInput(Score:tab,Actions:actions),.025);
             void Study(bool own,int i)=>typeof(Combat).GetMethod("Study",Flags)!.Invoke(g,new object[]{HQ(own),i,own});
-            void NextIntake()=>typeof(Combat).GetProperty("Time",Flags)!.SetValue(g,g.Time+2.6);
+            void NextIntake()=>typeof(Combat).GetProperty("Time",Flags)!.SetValue(g,g.Time+6.1);
             Frame Shot(string key,CombatSnapshot frame)
             {
                 var picture=s.Render(g.Time,g.RenderCamera(p),frame);
@@ -82,7 +82,7 @@ internal static class SquadChecks
                 {
                     flags[1]=new(1,1,1,false);flags[2]=new(2,1,1,false);
                     V Exit()=>(V)typeof(Combat).GetMethod("ExitFor",Flags)!.Invoke(g,new object[]{guard})!;
-                    Check(flags[1].Contains(Exit()),"ordered objective outranks flag index");
+                    Check((Exit()-Strongholds.Rear(false)).Length<420&&!flags[1].Contains(Exit()),"new infantry marches from HQ even on a forward order");
                     flags[1]=flags[1] with{Contested=true};
                     Check(!flags[1].Contains(Exit()),"disputed spawn excluded");
                 }
@@ -129,8 +129,9 @@ internal static class SquadChecks
             Prepare(1);Study(true,3);Study(false,18);
             Check(g.Bots.Count==1&&g.Snapshot().Strength(east) is {Limit:1,Next:-1},"practice cap");
             Prepare(15);
-            foreach(int topic in new[]{18,3}){NextIntake();foreach(bool ours in new[]{true,false})Study(ours,topic);}
-            Check(g.Snapshot().Strength(east) is {Count:10,Start:8,Limit:19}&&g.Snapshot().Strength(!east).Count==10,"reverse unlock order and ten current members");
+            Study(true,18);Check(g.Snapshot().Strength(east).Limit==8,"reserve requires logistics");
+            foreach(int topic in new[]{3,18}){NextIntake();foreach(bool ours in new[]{true,false})Study(ours,topic);}
+            Check(g.Snapshot().Strength(east) is {Count:10,Start:8,Limit:19}&&g.Snapshot().Strength(!east).Count==10,"ordered research and ten current members");
             var helpers=g.Bots.Where(b=>!b.Enemy&&b.Role==2).ToArray();
             Check(helpers.Length>=2&&!Protected(helpers[0]),"additional medic may board");
             var driver=helpers[1];
@@ -148,7 +149,7 @@ internal static class SquadChecks
             at.Eye=previous;
             var infantry=g.Bots.Where(b=>!b.Enemy&&b.Alive&&b.Role!=2).Take(2).ToArray();
             void Down(Combat.Bot b,bool critical)=>typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,
-                new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null});
+                new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null});
             Down(infantry[0],false);Down(infantry[1],true);Down(g.Bots.First(b=>b.Enemy),false);
             var board=g.Snapshot() with{Score=true};
             Check(board.Strength(east) is {Count:10,Foot:7,Pilots:1,Wounded:1,Returning:1},"exclusive duty buckets");
@@ -162,7 +163,7 @@ internal static class SquadChecks
             for(int i=0;i<56;i++)Tick();
             Check(g.Dead&&g.MapOpen&&g.Snapshot().Strength(east).Wounded>0,"commander is counted on fall");
             var deploy=Shot("deploy",g.Snapshot());
-            var tagLabel=deploy.Labels.Single(l=>l.Text==(east?"ЯДРО":"ШТАБ")&&
+            var tagLabel=deploy.Labels.Single(l=>l.Text=="ШТАБ"&&(l.Position.X>-370)==east&&
                 l.Position.X<0&&l.Position.Y>=-247&&l.Position.Y<=211);
             typeof(Combat).GetField("deployIndex",Flags)!.SetValue(g,5);
             var aim=tagLabel.Position+new V(tagLabel.Text.Length*5.2,6.5,-90)-g.Snapshot().Front.Pointer;
@@ -179,7 +180,7 @@ internal static class SquadChecks
         string demo=Path.Combine(folder,"squad-demo");
         game.RecordMatches("Benchmark",demo);
         bool seen=false;
-        for(int i=0;i<2000&&!game.MatchComplete;i++)
+        for(int i=0;i<5600&&!game.MatchComplete;i++)
         {
             game.Advance(player,game.Dead&&game.MapOpen&&game.Snapshot().Support.Respawn<=0?
                 new GameInput(Actions:new[]{13}):default,.05);

@@ -9,6 +9,16 @@ internal static class ProjectionCheck
     internal static int Run()
     {
         int cases=0;
+        // A transparent plume must not delete the scene underneath it.
+        static ScreenPolygon Quad(int r,int id,byte opacity)=>new(new V[]{new(-r,-r,0),new(r,-r,0),new(r,r,0),new(-r,r,0)},0,id){Opacity=opacity};
+        var tiles=new Frame(Enumerable.Range(0,164).Select(i=>Quad(14,i,255)).ToList(),default,0,0);
+        tiles.Polygons.Add(Quad(144,164,92));
+        if(OpaqueTiles.Cull(tiles).Polygons.Count!=165)throw new Exception("Glass hides background");
+        tiles.Polygons.Add(Quad(200,165,255));
+        if(OpaqueTiles.Cull(tiles).Polygons.Count>=165)throw new Exception("Opaque culling disabled");
+        var floor=DraftGeometry.Build(new[]{new DraftFace(0,Quad(720,0,255).Points,new V(0,0,1),"dock",
+            new[]{1d,0,0,0},new[]{0d,1,0,0})});
+        if(floor[0].Length!=0)throw new Exception("Grid visible on ground");
         foreach(var arena in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier,ArenaDefinition.Foundry})
         {
             var scene=Scene.Load(arena);

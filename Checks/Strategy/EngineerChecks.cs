@@ -62,7 +62,7 @@ public sealed partial class Combat
             for(int i=0;i<20;i++){g.Time+=.08;g.BuildAsEngineer(worker,.08);}
             Check(worker.WorkTime>0&&Cash()==current,"montage must take time");
             if(interrupt)g.sectors[id]=g.sectors[id] with{Contested=true};
-            for(int i=0;i<24&&worker.Project!=null;i++){g.Time+=.08;g.BuildAsEngineer(worker,.08);}
+            for(int i=0;i<130&&worker.Project!=null;i++){g.Time+=.08;g.BuildAsEngineer(worker,.08);}
             Check(worker.Project==null,"project closed");
             if(interrupt)
             {

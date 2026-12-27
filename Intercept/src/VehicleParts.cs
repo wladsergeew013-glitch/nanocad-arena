@@ -180,7 +180,7 @@ public sealed partial class Combat
         string L(string ru,string en)=>Language.Pick(ru,en);
         int key=unit+6;
         var needs=new List<string>(4);
-        if(FactoryBlock(home,unit,Language) is {Length:>0} block)return block;
+        if(FactoryBlock(home,unit,Language) is {Length:>0} block)needs.Add(block);
         if(home.Generator==0)needs.Add(L("генератор","generator"));
         if(home.Research<MinimumTech(unit))
         {

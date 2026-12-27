@@ -32,8 +32,9 @@ def opposite(box):
     return Box((width-b[0], height-b[1], a[2]), (width-a[0], height-a[1], b[2]), box.material)
 
 half = [
-    # The two objective plinths also block movement and line of sight.
+    # Separate headquarters and shielded core. Both foundations are solid.
     obstacle(-1522, 610, -1398, 734, 72, 'stronghold'),
+    obstacle(-1124, 903, -1000, 1027, 72, 'stronghold'),
     # Open vehicle works. The static walls belong to the same BSP as the terrain.
     obstacle(-1632, 322, -1616, 608, 148, 'slate'),
     obstacle(-1616, 322, -1409, 338, 148, 'hangar'),
@@ -59,10 +60,10 @@ half = [
     Box((278, 464, 212), (588, 828, 234), 'canopy'),
     Box((345, 484, 200), (430, 794, 212), 'light'),
 ]
-half[:5]=[translate(b,-flank) for b in half[:5]]
+half[:6]=[translate(b,-flank) for b in half[:6]]
 # The west warehouse district gives way to a dry dock and container crane.
 # Short roofed routes run through the shipping shed. Vehicles skirt the hull.
-boxes = half + [opposite(box) for box in half[:5]] + [
+boxes = half + [opposite(box) for box in half[:6]] + [
     obstacle(442,830,584,969,248,'tower'),
     Box((428,816,248),(598,983,266),'light'),
     Box((416,804,266),(610,995,287),'canopy'),
@@ -203,7 +204,7 @@ if __name__ == '__main__':
                  ground='dock', ceiling='night', prefix='port-', step=96,
                  route=[(-2976,670,64.03),(-2340,68,64.03),(-1752,60,64.03),(-864,548,64.03), (-824,433,64.03), (199,423,64.03), (531,403,64.03),
                         (625,406,64.03), (816,417,64.03), (864,336,64.03)],
-                 labels=[['HQ', 'ШТАБ', -3188, 672], ['CORE', 'ЯДРО', 4916, 672],
+                 labels=[['HQ', 'ШТАБ', -3188, 672], ['HQ', 'ШТАБ', 4916, 672],
                          ['SILOS','ЭЛЕВАТОР',-1980,585],['LIFT','ПОДЪЁМНИК',3420,1500],
                          ['RIDGE', 'ГРЕБЕНЬ', 364, -206], ['SHIP', 'СУДНО', 1740, 1360],
                          ['TOWER', 'ВЫШКА', 510, 900], ['PIER', 'ПИРС', 98, 869],

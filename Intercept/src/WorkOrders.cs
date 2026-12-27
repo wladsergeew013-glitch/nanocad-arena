@@ -6,7 +6,7 @@ public readonly record struct JobView(int Worker,bool East,V Feet,V Target,Purch
     int Level,int Progress,bool Directed,bool Paused,int Cash,int Energy)
 {
     internal string Title(UiLanguage lang)=>WorkSpecs.Title(Kind,Slot,Level,lang,East);
-    internal string State(UiLanguage lang)=>Paused?lang.Pick("Под огнём","Paused"):
+    internal string State(UiLanguage lang)=>Paused?lang.Pick("Пауза","Paused"):
         Progress==0?lang.Pick("В пути","En route"):(Kind==Purchase.Reclaim?
         Slot<0?lang.Pick("Захват ","Capture "):lang.Pick("Разбор ","Recover "):lang.Pick("Монтаж ","Build "))+Progress+"%";
 }
@@ -72,11 +72,13 @@ public sealed partial class Combat
     private int namedEngineer;
     private int ExpectedLevel(Purchase kind,int n,bool east)=>kind switch
     {
+        Purchase.Lab=>BaseFor(east).HQ.Lab+1,Purchase.Works=>BaseFor(east).HQ.Works+1,
         Purchase.Grid=>grid[n].Tier+1,Purchase.Tower=>BaseFor(east).TowerTier+1,
         Purchase.Upgrade or Purchase.Embrasure=>2,_=>1
     };
     private V JobTarget(Purchase kind,int n,bool east)=>kind switch
     {
+        Purchase.Lab or Purchase.Works=>CampusPad(n)+new V(0,0,64.03),
         Purchase.Reclaim=>RecoverySpot(n),Purchase.Grid=>grid[n].Point,Purchase.Tower=>Strongholds.Defense(east),
         Purchase.Flag=>sectors[n].Center,Purchase.Transit=>buildSite??default,
         _=>Facility(n,kind switch{Purchase.Cover or Purchase.Embrasure=>1,Purchase.Station=>2,_=>0})+new V(0,0,64.03)
@@ -94,12 +96,18 @@ public sealed partial class Combat
             int slot=plant?0:b.Project!.Slot;
             int level=plant?1:b.Project!.Level;
             var target=JobTarget(kind,slot,b.IsCt);
-            int pct=plant?(int)(building*20):WorkProgress(b);
+            int pct=plant?(int)(building*20):WorkProgress(b,true);
             var (cost,power)=WorkSpecs.Price(kind,level);
             // No map, HUD or order data for the opposing team. A scaffold
             // under construction can still be seen in the world at the site.
             (jobs??=new(2)).Add(new(b.Id,b.IsCt,b.Eye,target,kind,slot,level,Math.Clamp(pct,0,100),
-                plant?!autoPlant:b.Project!.Directed,!plant&&b.HitUntil>Time,cost,power));
+                plant?!autoPlant:b.Project!.Directed,!plant&&(b.HitUntil>Time||pct>0&&!OnSite(b)),cost,power));
+        }
+        if(toolSite is {} site&&!Dead&&!Driving)
+        {
+            var (cost,power)=WorkSpecs.Price(site.Kind,site.Level);
+            int pct=(int)(ProgressAt(Side<0,site)*100/site.Duration);
+            (jobs??=new(2)).Add(new(0,Side<0,lastEye,site.Site,site.Kind,site.Slot,site.Level,pct,true,toolTick<Time-.1,cost,power));
         }
         return jobs?.ToArray()??Array.Empty<JobView>();
     }
@@ -139,7 +147,9 @@ public sealed partial class Combat
     }
     private void CancelAssignment()
     {
-        if(!delegateWork||Foreman() is not {Project:{Directed:true}} worker)return;
+        if(!delegateWork){toolSite=null;return;}
+        if(Foreman() is not {Project:{Directed:true}} worker)return;
+        if(worker.Project.Campus){Show("Заказ уже оплачен штабом","HQ order already paid");return;}
         StopWork(worker,"отозван командиром");Cue(Sound.Order);
         Show("Заказ отозван. Расходов нет","Cancelled. No charge");
     }
@@ -196,7 +206,6 @@ public sealed partial class Combat
         else if(item==Purchase.Grid)
         {
             if(grid[n].Owner==-Side)return State(L("Узел занят врагом","Enemy node"));
-            if(grid[n].Tier==0&&home.Generator>=3)return State(L("Лимит в три генератора","Three generators maximum"));
             if(level>3){title=WorkSpecs.Title(item,n,3,lang,east);return State(L("Третий уровень уже открыт","Maximum level reached"));}
             if(level>1&&level>home.Research)return State(L("Изучите следующий уровень техники","Research next vehicle tier"));
             if(Time<damagedUntil[Sector.GridStart+n])return State(L("Площадка восстанавливается","Pad cooling down"));
@@ -245,7 +254,7 @@ public sealed partial class Combat
         var held=MaterialsHeld();
         if(TeamCredits-held.Cash<cash||home.Power-held.Energy<power||home.HQ.Metal-held.Metal<metal)
             return State(L("Часть ресурсов отложена инженеру","Resources reserved for construction"));
-        if(!delegateWork)return State(L("ЛКМ или Enter   /   Построить","Click or Enter   /   Build"),true);
+        if(!delegateWork)return State(L("Отметьте место. На площадке удерживайте E","Mark the site. Hold E on location"),true);
         if(b==null)return State(L("В отряде нет инженера","No engineer in this squad"));
         if(b.Pilot||EnRoute(b))return State(L("Инженер назначен пилотом","Engineer assigned as pilot"));
         if(!b.Alive)return State(L("Инженер ждёт высадки","Engineer awaiting deployment"));

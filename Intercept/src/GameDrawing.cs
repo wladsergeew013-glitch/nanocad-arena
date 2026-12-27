@@ -53,10 +53,24 @@ public static class GameDrawing
             ViewModels.Draw(shapes,game);
             Refraction.Hand(shapes,start,game);
         }
+        if(!game.Dead&&!game.Score&&game.Menu<0&&!game.Drive.Active&&!game.Calls.Open&&!game.Calls.Seated)
+        {
+            if(game.ShotMeters>0)
+            {
+                var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
+                var label=game.OutOfReach?Pick("ПРЕДЕЛ  ","LIMIT  ")+value:value;
+                Rect(26,-60,label.Length*11+19,26,0x0B1926);
+                Text(35,-54,label,16,game.OutOfReach?0xFFB05D:0xA9CBDB);
+            }
+            if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&game.Weapon.Shape!="sniper"&&(game.Modules&Module.Focus)!=0)
+            {
+                Rect(-5,-1,10,2,0xE64217);Rect(-1,-5,2,10,0xE64217);Rect(-2,-2,4,4,0xFFDA77);
+            }
+        }
         if(game.Scoped&&!game.Dead&&!game.Calls.Single&&game.Weapon.Shape=="sniper")
         {
             // Opaque outside a circular optic; native white CAD reticle inside.
-            const double radius=310;
+            double radius=game.Weapon.Id=="scout"?341:game.Weapon.Id=="orion"?324:310;
             var rim=new V[48];
             for(int i=0;i<rim.Length;i++)
             {
@@ -67,7 +81,21 @@ public static class GameDrawing
                 rim[i]=Inner(a) with{Z=85};
             }
             strokes.Add(new(rim,true,ink,18));
-            Line(-310,0,310,0);Line(0,-310,0,310);
+            Line(-radius,0,-6,0);Line(6,0,radius,0);Line(0,-radius,0,-6);Line(0,6,0,radius);
+            if(game.Weapon.Id=="orion")
+            {
+                for(int s=-1;s<=1;s+=2)for(int t=-1;t<=1;t+=2)
+                {
+                    Rect(s*92-2,t*67,4,30*t,0x75F4EA);
+                    Rect(s*92,t*97,-28*s,4,0x75F4EA);
+                }
+            }
+            else if(game.Weapon.Id=="awp")
+            {
+                Rect(-310,-3,175,6,paper);Rect(135,-3,175,6,paper);Rect(-3,-310,6,175,paper);
+                for(int k=1;k<=4;k++)Rect(-k*9,-45*k,18*k,2,0xFFAF52);
+            }
+            Rect(-2,-2,4,4,0xFF6037);
             foreach(int x in new[]{-120,-60,60,120}){Line(x,-5,x,5);Line(-5,x,5,x);}
         }
         if(!game.Calls.Open&&game.HeatResult is {} heat&&!game.Score&&game.Menu<0&&!game.Dead)

@@ -117,6 +117,8 @@ public sealed partial class Combat
             home.Generator==0&&(!f.Permits(Purchase.Grid)||f.Cash+600>5000)||
             home.Research<MinimumTech(goal)&&!f.Permits(Purchase.Study);
     }
+    private bool ProductionReady(Base b,int goal)=>b.Research>=MinimumTech(goal)&&
+        FactoryBlock(b,goal,Language).Length==0&&WithinLimits(b,Purchase.Vehicle,Prices[goal+6],Energy[goal+6]);
     private void PlanEconomy(bool local)
     {
         Base b=local?home:rival;
@@ -132,13 +134,20 @@ public sealed partial class Combat
             if(goal>0)
             {
                 for(int i=6;i<6+MinimumTech(goal);i++)if(!Tech.Has(b.Mask,i)){topic=i;break;}
+                // Do not spend the requested vehicle's budget on an unrelated HQ upgrade.
+                if(topic<0&&b.Generator>0&&ProductionReady(b,goal)&&CanExchange)
+                {
+                    if(Chassis(b,goal)!=null)b.HQ.Queue.RemoveAt(0);
+                    else Invest(goal+6,true);
+                    return;
+                }
             }
             else foreach(int i in Development)if(!(i==Tech.Autopilot&&east)&&!Tech.Has(b.Mask,i)){topic=i;break;}
             if(PlanCampus(b,topic,goal))return;
             if(topic>=0&&Allowed(Purchase.Study))Study(b,topic,local);
             if(b.Generator==0&&Allowed(Purchase.Grid)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Grid))
             {
-                Invest(4,local);
+                ExpandGrid(local);
             }
             else if(goal!=0)
             {
@@ -151,13 +160,13 @@ public sealed partial class Combat
                 Invest(6+wanted,local);
             else if(b.Tower==0&&Time>=b.Rebuild&&before>=1350&&Allowed(Purchase.Tower)&&!Bots.Any(x=>x.IsCt==east&&x.Project?.Kind==Purchase.Tower))
             {
-                BuildDefense(local);
+                DispatchCoreDefense(east);
             }
             else if(b.Gear<Math.Max(1,Tech.Level(b.Mask,1))&&Allowed(Purchase.Gear))
             {
                 Invest(6,local);
             }
-            else if(b.Generator<3&&before>=1800&&Allowed(Purchase.Grid))
+            else if(grid.Any(cell=>cell.Owner==0)&&before>=1800&&Allowed(Purchase.Grid))
             {
                 ExpandGrid(local);
             }

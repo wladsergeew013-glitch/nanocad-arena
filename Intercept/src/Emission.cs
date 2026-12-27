@@ -43,6 +43,15 @@ internal static partial class WorldArt
         if(u>=1||toward.Length<5)yield break;
         double scale=Math.Min(1,toward.Length/170);
         var p=mark.Point+toward.Unit*(scale*2);
+        if(mark.Kind==MossTarget.Range)
+        {
+            for(int i=0;i<5;i++)
+            {
+                double a=i*Math.Tau/5;
+                yield return Bead(p+(right*Math.Cos(a)+up*Math.Sin(a))*(2+u*11)-up*(u*u*10),right,up,2.7*(1-u),0x92C546);
+            }
+            yield break;
+        }
         int color=mark.Blocked?0x52BFFF:mark.Loss>0?0xB7FE39:0x91CE38;
         var burst=scale*(1-u);
         if(u<.55)yield return Bead(p,right,up,8*burst,mark.Blocked?0xD8FAFF:0xE2FF92);

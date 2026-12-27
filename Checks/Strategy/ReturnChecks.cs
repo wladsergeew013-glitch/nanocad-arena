@@ -36,9 +36,13 @@ public sealed partial class Combat
         // A return in the first tick of phase 180 must not leak into phase 0.
         survey.Step(g);
         unit.Priority=Sector.Location(1);
+        bool blockCrew=true;
         void Revive()
         {
             unit.Health=0;unit.DeadAt=g.Time-10;
+            // Put a new routing hint on this test wave only. The previous
+            // soldier's hint must be cleared on return, even in a reused slot.
+            if(unit.Priority==null&&blockCrew)unit.Priority=Sector.Location(1);
             g.ReturnToDuty(unit);
             Require(unit.Alive,"unit did not return");
         }
@@ -67,7 +71,7 @@ public sealed partial class Combat
             unit.Priority=target;
             g.sectors[id]=new(id,faction,faction,false);
             var expected=Enum.Parse<WaveExit>(g.sectors[id].Name);
-            Expect(east&&!trial?WaveExit.Rear:expected,east&&!trial?rear:target);
+            Expect(!trial?WaveExit.Rear:expected,!trial?rear:target);
             g.sectors[id]=g.sectors[id] with{Contested=true};
             Expect(WaveExit.Rear,rear);
             g.sectors[id]=new(id,-faction,-faction,false);
@@ -93,9 +97,9 @@ public sealed partial class Combat
         }
         else
         {
-            unit.Priority=null;
+            blockCrew=false;unit.Priority=null;
             Require(g.NeedsCrewAtHome(unit),"crew setup");
-            Expect(WaveExit.Crew,unit.Home);
+            Expect(WaveExit.Crew,unit.Home);blockCrew=true;
             unit.Priority=site;
             g.sectors[1]=new(1,1,1,false);
         }
@@ -104,7 +108,8 @@ public sealed partial class Combat
         Expect(WaveExit.Rear,rear);
         unit.Health=0;
         Block(rear);
-        Expect(WaveExit.Fallback,unit.Home);
+        Revive();survey.Step(g);Flush(survey,690,WaveExit.Rear);
+        Require(Across(unit.Eye,rear)<550&&!g.sectors[Strongholds.Gate(east)].Contains(unit.Eye),"adjacent unblocked HQ exit");
         // Direct materialisation (hire / pod) and field aid bypass ReturnToDuty.
         g.ReturnBot(unit,unit.Home,false);
         g.ReturnBot(unit,unit.Home,true);

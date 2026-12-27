@@ -168,7 +168,8 @@ public sealed partial class Combat
             worker.HitUntil=Time+.5;
             Require(!BuildAsEngineer(worker,.1)&&worker.WorkTime==0&&Snapshot().Projects.Any(p=>p.Worker==worker.Id&&p.Paused),"pause on hit");
             worker.HitUntil=0;
-            BuildAsEngineer(worker,AssemblyTime*.64);
+            Require(ProgressAt(worker.IsCt,task)==1,"hit does not erase foundation");
+            BuildAsEngineer(worker,worker.Project!.Duration*.64-1);
             var job=Snapshot().Projects.Single(p=>p.Worker==worker.Id);
             Require(job.Progress==64&&job.Directed,"published progress");
             if(type==3)
@@ -184,7 +185,7 @@ public sealed partial class Combat
                 Command('F');Shot(type==3?"progress":"post");Command('C');
                 WorldShot(job,type==3?"generator":"flag");
             }
-            BuildAsEngineer(worker,AssemblyTime*.4);
+            BuildAsEngineer(worker,worker.Project!.Duration*.4);
             Require(worker.Project==null&&credits-TeamCredits==state.Cash&&power-home.Power==state.Energy&&
                 MaterialsHeld()==default&&home.Funds.Entries[0].Worker==worker.Id&&home.Funds.Entries[0].Kind==kind,$"{kind} exact charge");
         }
@@ -247,7 +248,11 @@ public sealed partial class Combat
         Require(worker.Project?.Kind==Purchase.Flag&&MaterialsHeld()==(800,15,46),"reserve three resources");
         Require(!Pay(home,Purchase.Vehicle,500,186,automatic:false)&&!Pay(home,Purchase.Vehicle,500,186,automatic:true),"energy protected");
         Command('R');Command('3');cursor=grid[node].Point;Command(13);
-        Require(worker.Project?.Kind==Purchase.Flag&&grid[node].Tier==1&&TeamCredits==4400,"independent HQ project remains possible");
+        Require(worker.Project?.Kind==Purchase.Flag&&grid[node].Tier==0&&TeamCredits==5000&&toolSite?.Kind==Purchase.Grid,
+            "personal blueprint does not spend remotely");
+        lastEye=grid[node].Point+new V(107,0,0);
+        Require(UseTool(true,6.01)&&grid[node].Tier==1&&TeamCredits==4400&&MaterialsHeld()==(800,15,46),
+            "personal on-site work honours engineer reserve");
         Command('M');Command('2');
         Require(worker.Project?.Directed==true,"squad rally preserves construction");
         ChangeTeam(Side>0?Team.CT:Team.T,player);
@@ -274,7 +279,7 @@ public sealed partial class Combat
             Command(13);
             Require(worker.Project?.Kind==WorkSpecs.Items[type-1],"new job "+type);
             worker.Eye=worker.Project!.Site;worker.HitUntil=0;
-            BuildAsEngineer(worker,AssemblyTime+.1);
+            BuildAsEngineer(worker,worker.Project!.Duration+.1);
             Require(worker.Project==null&&home.Funds.Entries[0].Kind==WorkSpecs.Items[type-1],"new charge "+type);
             worker.Eye=Strongholds.Rear(worker.IsCt);
         }
@@ -306,7 +311,10 @@ public sealed partial class Combat
             Command(key);
             var expected=key=='1'?Purchase.Lab:Purchase.Works;
             Require(home.HQ.Expansion==expected,"start "+expected);
-            Time=home.HQ.BuildEnd+.01;BuildCampus(home);
+            Time+=1.1;DispatchCampus(home);
+            var foreman=Bots.Single(b=>b.Id==home.HQ.Builder);
+            foreman.Eye=foreman.Project!.Site;
+            BuildAsEngineer(foreman,home.HQ.Duration+.1);
             Require(home.HQ.Expansion==null,"build "+expected);
         }
         Develop('1');Develop('2');Develop('1');

@@ -65,7 +65,7 @@ public sealed partial class Combat
         else
         {
             if(Dead)return;
-            HurtPlayer((int)Math.Ceiling(total),player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
+            HurtPlayer(total,player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
             if(!Dead)return;
             Earn(b);Record(b.Id,0,b.IsCt,Armory.Name(gun,!Demolition&&b.IsCt));
         }

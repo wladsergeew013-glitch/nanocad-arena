@@ -61,7 +61,8 @@ public sealed partial class Combat
             worker.Eye=worker.Project!.Site;worker.HitUntil=0;
             Require(g.BuildAsEngineer(worker,1)&&money==g.TeamCredits,"physical installation");
             if(abort)g.sectors[id]=g.sectors[id] with{Contested=true};
-            g.Time+=3.4;g.BuildAsEngineer(worker,2.4);
+            double remaining=worker.Project!.Duration-.98;
+            g.Time+=remaining;g.BuildAsEngineer(worker,remaining);
             Require(worker.Project==null&&g.MaterialsHeld()==default,"project ended");
             if(abort)
             {

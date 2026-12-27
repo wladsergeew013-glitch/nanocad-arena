@@ -95,6 +95,8 @@ public sealed partial class Combat
     private void ReturnBot(Bot b,V spot,bool help)
     {
         ClearPatient(b.Id);b.Loss=default;
+        if(!help)ClearTasks(b);
+        if(Progression)b.Vest=help?0:SuitArmor((int)BotArmor(b));
         b.SlashTarget=0;b.SlashAt=-100;
         b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
         if(help)

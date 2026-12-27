@@ -44,6 +44,7 @@ public sealed partial class Combat
         0=>Pad(number),
         // The snow map has a facade directly south of D and rubble at F.
         // Use the same clear corners in both maps so the two HUDs agree.
+        2 when number==0=>Sector.Location(number)+new V(168,188,-64.03),
         2 when number is 3 or 5=>Sector.Location(number)+new V(160,-144,-64.03),
         2=>Sector.Location(number)+new V(0,number switch{0 or 2 or 4 or 6=>210,_=>-210},-64.03),
         _=>Sector.Location(number)+new V(number<2||number==5?117:-117,0,-64.03)
@@ -219,7 +220,6 @@ public sealed partial class Combat
         {Show("Выберите безопасный флаг команды","Select a secure friendly sector");return;}
         int slot=Sector.Slot(s.Id,type);
         if(type==2&&worker==0)return;
-        if(type==0&&worker==0&&buildMode==0&&endurance[slot]>0){UpgradeOutpost(s.Id,local);return;}
         if(endurance[slot]>0){Show("Уже построено","Already built");return;}
         if(Time<damagedUntil[slot]){Show("Площадка восстанавливается","Pad cooling down");return;}
         Purchase kind=type switch{0=>Purchase.Bunker,1=>Purchase.Cover,_=>Purchase.Station};

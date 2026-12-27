@@ -4,6 +4,8 @@ public readonly record struct MissileView(int Id,int Source,V Center,V Axis,doub
 public readonly record struct BlastView(int Id,V Center,double Start,int Side,bool Rocket,bool Breach=false);
 public sealed partial record CombatSnapshot
 {
+    public double ShotMeters {get;init;}
+    public bool OutOfReach {get;init;}
     public MissileView[] Flights {get;init;}=Array.Empty<MissileView>();
     public BlastView[] Bursts {get;init;}=Array.Empty<BlastView>();
 }
@@ -31,11 +33,25 @@ public sealed partial class Combat
         }
     }
     private int flightSerial;
+    private double distanceUntil,shotDistance;
+    private bool fellShort;
+    private void RangeReport(double length,bool missed)
+    {
+        shotDistance=length/36;
+        fellShort=missed;
+        distanceUntil=Time+.66;
+    }
     private readonly List<RoundFlight> roundsInFlight=new();
     private readonly List<BlastView> bursts=new();
+    private void ShellBurst(V point,int side)
+    {
+        if(bursts.Count>=32)bursts.RemoveAt(0);
+        bursts.Add(new(++flightSerial,point,Time,side,true));
+        if((point-lastEye).Length<2200&&Time>=boomAt){boomAt=Time+.2;Cue(Sound.Detonate);}
+    }
     private void ClearOrdnance()
     {
-        roundsInFlight.Clear();bursts.Clear();ClearSight();
+        distanceUntil=0;roundsInFlight.Clear();bursts.Clear();ClearSight();
     }
     private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage)
     {
@@ -102,7 +118,12 @@ public sealed partial class Combat
                     done=true;break;
                 }
                 r.Travel+=step*r.Speed;r.Center=b;t+=step;
-                if(r.Travel>=r.Model.Range-1e-7){done=true;break;}
+                if(r.Travel>=r.Model.Range-1e-7)
+                {
+                    if(r.Owner==null)RangeReport(r.Travel,true);
+                    AddImpact(new(r.Center,Time,false){Spark=true});
+                    done=true;break;
+                }
             }
             if(!done){i++;continue;}
             if(watchId==r.Id)
@@ -118,6 +139,7 @@ public sealed partial class Combat
         if(bursts.Count>=32)bursts.RemoveAt(0);
         // Keep the explosion on the exposed side of the impact plane.
         var p=r.Center-r.Axis*.9;
+        if(r.Owner==null)RangeReport((r.Center-r.Origin).Length,false);
         bursts.Add(new(r.Id,p,at,r.Side,r.Rocket));
         if((p-lastEye).Length<2200&&Time>=boomAt)
         {
@@ -181,7 +203,7 @@ public sealed partial class Combat
         {
             if(victim!=null)
                 Damage(victim,power,personal,r.Center,r.Owner,source:r.Origin,fired:r.Model,shotModules:r.Mods);
-            else HurtPlayer((int)Math.Ceiling(power),player,r.Origin,Balance.Impact(r.Model),FinishEffect(r.Model.Shape));
+            else HurtPlayer(power,player,r.Origin,Balance.Impact(r.Model),FinishEffect(r.Model.Shape));
             credited=personal;
             if(r.Owner is {} killer&&(victim==null?Dead:!victim.Alive))
             {

@@ -115,7 +115,7 @@ internal sealed partial class GameWindow
         Tap(Keys.X);Tap(Keys.R);Step();
         Tap(Keys.V);Step();Check(game.Snapshot().Field.Garage,"Garage");Save("fleet");Tap(Keys.D4);Step();Save("air");Tap(Keys.D1);Step();Tap(Keys.V);Step();
         Tap(Keys.D5);Step();Save("tech");Tap(Keys.D1);Step();Check(game.Snapshot().Economy.Home is {Mask:0,Campus.Lab:0},"Research locked before laboratory");Tap(Keys.D0);Step();
-        Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==1,"Generator");
+        Tap(Keys.D4);Step();Check(game.Snapshot().Economy.Home.Generator==0,"No instant generator in warmup");
         Tap(Keys.D7);Step();Check(game.Snapshot().Economy.Home.Unit==1,"Vehicle");
         Tap(Keys.C);Step();
         Tap(Keys.B); Tap(Keys.NumPad9); Step();
@@ -198,7 +198,14 @@ internal sealed partial class GameWindow
         Click(989,372);Tap(Keys.R);Tap(Keys.Enter);Check(game.Levels==MixLevels.Default,"Restore audio");
         Click(274,508);Save("controls");
         Click(268,681);Check(pauseTab==4,"Confirm quit");Click(808,662);Check(pauseTab==0,"Cancel quit");
-        Tap(Keys.Escape);Check(playing&&!autoPaused&&!fireTap,"Resume without firing");
+        OnKeyDown(new(Keys.Escape));OnKeyDown(new(Keys.Escape));
+        Check(playing&&!autoPaused&&!fireTap&&!HoldPause(clock.Elapsed.TotalSeconds+1),"Resume without firing or a second pause");
+        OnKeyUp(new(Keys.Escape));
+        OnKeyDown(new(Keys.Escape));OnKeyDown(new(Keys.Escape));
+        Check(!playing,"Escape repeat cannot resume");
+        OnKeyUp(new(Keys.Escape));Click(300,425);Check(pauseTab==1,"Open pause settings");
+        OnKeyDown(new(Keys.Escape));Check(playing&&!HoldPause(clock.Elapsed.TotalSeconds+2),"Settings resume stays in match");
+        OnKeyUp(new(Keys.Escape));
         Tap(Keys.F5); Step();
         Check(playing && !autoPaused && game.FreezeRemaining > 7 && game.Money == 0, "Resume and restart");
         // Exercise the real key queue from the normal spawn without moving the test player by hand.
@@ -293,7 +300,12 @@ internal sealed partial class GameWindow
             var eye=Strongholds.Approach(east);
             var cam=new CameraPose(eye,east?Math.PI/2:-Math.PI/2,.27);
             frame=scene.Render(0,cam,support with{Support=default,Pods=Array.Empty<DropPod>(),PlayerEye=eye,PlayerYaw=cam.Yaw});
-            Save(east?"core":"hq");
+            Save(east?"east-hq":"hq");
+            eye=Strongholds.Core(east)+new V(east?-226:226,123,107);
+            var coreView=Strongholds.Beacon(east)-eye;
+            cam=new CameraPose(eye,Math.Atan2(coreView.X,coreView.Y),Math.Asin(coreView.Unit.Z));
+            frame=scene.Render(0,cam,support with{Support=default,Pods=Array.Empty<DropPod>(),PlayerEye=eye,PlayerYaw=cam.Yaw});
+            Save(east?"core":"west-core");
             var exit=Strongholds.Bay(east);
             eye=exit+new V(east?-197:197,46,0);
             cam=new CameraPose(eye,east?1.8:-1.8,-.08);

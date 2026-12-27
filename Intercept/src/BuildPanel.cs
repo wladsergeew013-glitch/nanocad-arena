@@ -83,7 +83,7 @@ internal static class BuildPanel
                 double x=Math.Clamp(target.X-48,-730,-121),y=target.Y>145?target.Y-58:target.Y+32;
                 PortHud.Box(shapes,x,y,107,22,Bg);
                 PortHud.Box(shapes,x,y,4,22,color);
-                string text="#"+job.Worker+"  "+(job.Paused?g.Language.Pick("Пауза","Pause"):job.Progress>0?
+                string text=(job.Worker==0?g.Language.Pick("Вы","You"):"#"+job.Worker)+"  "+(job.Paused?g.Language.Pick("Пауза","Pause"):job.Progress>0?
                     job.Progress+"%":g.Language.Pick("В пути","En route"));
                 labels.Add(new(new V(x+9,y+6,90),text,14,color));
             }
@@ -112,7 +112,7 @@ internal static class BuildPanel
         void R(double x,double y,double w,double h,int paint)=>PortHud.Box(shapes,x,y,w,h,paint);
         void T(double x,double y,string text,int height=16,int c=Ink)=>labels.Add(new(new V(x,y,90),text,height,c));
         T(84,248,L("СТРОИТЕЛЬСТВО","CONSTRUCTION"),21);
-        T(85,226,L("Генераторы  ","Generators  ")+h.Generator+" / 3",15,Gold);
+        T(85,226,L("Генераторы  ","Generators  ")+h.Generator+" / "+g.Grid.Length,15,Gold);
         R(420,225,329,46,g.Field.Build==9?0x503E23:hover=='9'?0x394552:Panel);
         R(420,225,4,46,Gold);
         T(441,242,L("9    Металл   /   Разбор","9    Metal   /   Salvage"),18,Gold);
@@ -122,7 +122,7 @@ internal static class BuildPanel
             int x=X(k),color=selected?Mint:Muted;
             R(x,169,329,49,selected?0x205261:hover==Direct+k?0x325877:Panel);
             R(x,169,329,3,color);
-            T(x+15,187,k==0?L("Штаб   /   Сразу","HQ   /   Instant"):L("Инженер","Engineer")+
+            T(x+15,187,k==0?L("Своими руками","Field tool"):L("Инженер","Engineer")+
                 (state.Engineer>0?"   #"+state.Engineer:""),18,g.Dead&&k==0?0x70869A:color);
             T(x+288,187,"R",15,Muted);
         }
@@ -150,7 +150,7 @@ internal static class BuildPanel
         R(82,-182,667,99,Bg);R(82,-182,5,99,tone);
         if(active)
         {
-            T(101,-116,"#"+job.Worker+"   /   "+job.Title(g.Language),18,Mint);
+            T(101,-116,(job.Worker==0?L("Вы","You"):"#"+job.Worker)+"   /   "+job.Title(g.Language),18,Mint);
             T(509,-116,job.State(g.Language),16,Gold);
             string price=WorkSpecs.Cost(job.Kind,job.Cash,job.Energy,g.Language);
             T(101,-150,job.Kind==Purchase.Reclaim?L("Инженер на задании","Field assignment"):
@@ -185,7 +185,7 @@ internal static class BuildPanel
         R(82,-317,667,57,state.Ready?(hover==13?0x94FCE8:Mint):0x243B50);
         string go=state.CanCancel?L("Заказ в работе","Order active"):
             !state.Ready?state.State:state.Delegated?L("Назначить    /    ","Assign    /    ")+state.Location:
-            L("Построить    /    ","Build    /    ")+state.Location;
+            L("Отметить    /    ","Mark    /    ")+state.Location;
         T(104,-295,go,state.Ready||state.CanCancel?19:16,state.Ready?Bg:state.CanCancel?Gold:Ink);
         if(state.Ready)T(667,-295,"ENTER",16,Bg);
     }

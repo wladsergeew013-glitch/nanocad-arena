@@ -4,28 +4,27 @@ public static class Strongholds
 {
     public static int Gate(bool east)=>east?3:0;
     public static bool Open(Sector[] sectors,bool east)=>sectors.Length>Gate(east)&&sectors[Gate(east)].Owner==(east?1:-1);
-    public static int Objective(Sector[] sectors,bool east)=>
-        sectors.Length>Sector.Control&&sectors[Sector.Control].Owner!=(east?-1:1)&&!Open(sectors,!east)
-            ?Sector.Control:Gate(!east);
+    public static int Objective(Sector[] sectors,bool east)=>Gate(!east);
     // Keep new arrivals behind their base. Initial deployment is still near the factory.
-    public static V Rear(bool east)=>Position(east)+new V(east?750:-750,0,64.03);
+    public static V Rear(bool east)=>Position(east)+new V(east?168:-168,0,64.03);
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.
     public static int Pressure(double elapsed)=>elapsed>=1200?6:elapsed>=720?3:1;
     public static V Position(bool east)=>new(east?4916:-3188,672,0);
+    public static V Core(bool east)=>east?new(4518,379,0):new(-2790,965,0);
     public static V Bay(bool east)=>Position(east)+new V(east?-6:6,east?207:-207,64.03);
     internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // A separate apron keeps landings clear of the main vehicle exit.
-    public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-412:412,0);
+    public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-652:652,0);
     public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
-    public static V Beacon(bool east)=>Position(east)+new V(0,0,125);
-    public static V Defense(bool east)=>Position(east)+new V(0,0,213);
+    public static V Beacon(bool east)=>Core(east)+new V(0,0,125);
+    public static V Defense(bool east)=>Core(east)+new V(0,0,east?136:213);
 
     // Mirror the solid plinth in the Port BSP and the upper structure in WorldArt.
     internal static double Intersect(V a,V b,bool east)
     {
-        var p=a-Position(east);var d=b-a;
+        var p=a-Core(east);var d=b-a;
         double Box(double half,double floor,double top)
         {
             double near=0,far=1;
@@ -49,10 +48,8 @@ public sealed partial class Combat
         if(Demolition||!CanFight||!Rounds)return;
         if(!Strongholds.Open(sectors,east))
         {
-            if(personal&&Strongholds.Objective(sectors,!east)==Sector.Control)
-                Show("Сначала захватите центр E","Capture central E first");
-            else if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит штаба    /    Захватите A",
-                             east?"Core shield    /    Capture D":"HQ shield    /    Capture A");
+            if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит ядра    /    Захватите A",
+                             east?"Core shield    /    Capture D":"Core shield    /    Capture A");
             return;
         }
         var b=BaseFor(east);
@@ -101,7 +98,8 @@ public sealed partial class Combat
     private void DefenseTick(bool east,Player player)
     {
         var b=BaseFor(east);
-        if(b.Tower<=0||Time<b.NextZap)return;
+        if(b.Tower<=0){b.HQ.DischargeAt=0;return;}
+        if(Time<b.NextZap)return;
         var origin=Strongholds.Defense(east);
         b.NextZap=Time+.35;
         double nearest=540;
@@ -114,11 +112,27 @@ public sealed partial class Combat
             target=unit;nearest=distance;
         }
         bool you=!Dead&&SpotPlayer(origin)&&east!=(Side<0)&&(player.Eye-origin).Length<nearest&&FireTrace(origin,player.Eye)>.999;
-        if(!you&&target==null)return;
+        if(!you&&target==null){b.HQ.DischargeAt=0;return;}
         var dest=you?player.Eye:target!.Eye;
         b.Turn=Math.Atan2(dest.X-origin.X,dest.Y-origin.Y);
-        TraceLight(origin,dest,east?0x5EFFE6:0xFF8A61,true);
-        int cost=6+b.TowerTier*2;
+        if(east)
+        {
+            if(b.HQ.DischargeAt==0){b.HQ.DischargeAt=Time+.58;b.NextZap=b.HQ.DischargeAt;return;}
+            b.HQ.DischargeAt=0;b.NextZap=Time+.47;
+            TraceLight(origin,dest,0xCFFFFF,true,"vapor");
+            var cross=(dest-origin).Unit.Cross(new V(0,0,1));
+            V last=origin;
+            for(int j=1;j<=6;j++)
+            {
+                V point=origin+(dest-origin)*(j/6.0);
+                if(j<6)point+=cross*(Math.Sin(j*8+Time*19)*17)+new V(0,0,Math.Cos(j*5+Time*13)*11);
+                TraceLight(last,point,0x56E7FF);
+                if(j==2||j==4)TraceLight(point,point+(dest-origin)*.08+cross*(j==2?24:-24),0x6EABFF);
+                last=point;
+            }
+        }
+        else TraceLight(origin,dest,0xFF8A61,true);
+        int cost=(6+b.TowerTier*2)*(east?3:1);
         if(you){HurtPlayer(cost,player,origin);if(Dead)Record(-1,0,east,"NODE");}
         else Damage(target!,cost,false,dest,item:"NODE",source:origin);
     }

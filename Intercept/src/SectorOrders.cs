@@ -67,9 +67,22 @@ public sealed partial class Combat
     private enum WaveExit { Rear, Plant, B, C, F, G, Crew, Fallback }
     partial void ObserveWave(bool east,WaveExit source);
 
+    private V? BarracksExit(bool east,int index)
+    {
+        var rear=Strongholds.Rear(east);
+        if(FreeExit(rear) is {} open)return open;
+        for(int i=0;i<20;i++)
+        {
+            int k=(i+index)%20;
+            var anchor=rear+new V((east?1:-1)*85*(1+k/5),(east?-1:1)*86*(k%5-2),0);
+            if(scene.TryGroundAt(anchor,out var at)&&FreeExit(at) is {} slot&&
+                !sectors[Strongholds.Gate(east)].Contains(slot))return slot;
+        }
+        return null;
+    }
     private V ExitFor(Bot b)
     {
-        V? best=FreeExit(Strongholds.Rear(b.IsCt));
+        V? best=BarracksExit(b.IsCt,b.SquadSlot);
         var source=WaveExit.Rear;
         V target=ReturnTarget(b);
         double cost=best is {} start?Across(start,target):double.MaxValue;
@@ -82,14 +95,14 @@ public sealed partial class Combat
             if(score<cost){best=spot;cost=score;source=via;}
         }
         if(b.IsCt&&factory is {} plant&&!Threat(plant,true,190))Consider(plant,WaveExit.Plant);
-        bool useFlanks=!b.IsCt;
+        // Ordinary reinforcements leave HQ. Forward operations require a
+        // paid pod or a staffed field factory, never just ownership of a flag.
 #if STRATEGY_LAB
-        useFlanks|=trialCollectiveFlanks;
-#endif
-        if(useFlanks)foreach(var s in sectors)
+        if(trialCollectiveFlanks)foreach(var s in sectors)
             if(Sector.IncomePoint(s.Id)&&SafeSector(s.Id,b.IsCt))
                 Consider(s.Center,s.Id switch {1=>WaveExit.B,2=>WaveExit.C,5=>WaveExit.F,6=>WaveExit.G,
                     _=>throw new InvalidOperationException("Unknown reinforcement site")});
+#endif
         ObserveWave(b.IsCt,best.HasValue?source:WaveExit.Fallback);
         return best??FreeExit(b.Home)??b.Home;
     }

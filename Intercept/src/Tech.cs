@@ -5,11 +5,11 @@ internal static class Tech
     internal const int Autopilot=21,Count=Autopilot+1;
     internal static bool Uncrewed(bool east,int mask)=>east||Has(mask,Autopilot);
     internal static double ReloadScale(int mask)=>Has(mask,20)?.75:Has(mask,19)?.85:1;
-    internal static int Recruits(int mask)=>(Has(mask,3)?1:0)+(Has(mask,18)?1:0);
+    internal static int Recruits(int mask)=>!Has(mask,3)?0:Has(mask,18)?2:1;
     // Capacities, never free units. The small shared-folder protocol keeps its
     // two extra slots per team. The solo tree opens 5 -> 8 -> 16 -> 32 -> 64.
     internal static int Places(int mask,bool network)=>network?Recruits(mask):
-        (Has(mask,3)?3:0)+(Has(mask,18)?8:0)+(Has(mask,19)?16:0)+(Has(mask,20)?32:0);
+        !Has(mask,3)?0:!Has(mask,18)?3:!Has(mask,19)?11:!Has(mask,20)?27:59;
     internal static int NextManpower(int mask,bool network)=>!Has(mask,3)?3:!Has(mask,18)?18:
         network?-1:!Has(mask,19)?19:!Has(mask,20)?20:-1;
     internal static string RosterSize(int bots,bool rounds)
@@ -35,11 +35,11 @@ internal static class Tech
             20=>L("Автоматика","Automation"),Autopilot=>L("Автопилот","Autopilot"),_=>"?"
         };
     }
-    internal static int Price(int index)=>index==Autopilot?48:(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
+    internal static int Price(int index)=>index==18?68:index==19?150:index==20?260:index==Autopilot?48:(index%3==0?12:index%3==1?24:38)+(index>=9?10:0);
     internal static int LabTier(int index)=>index==Autopilot?3:1+index%3;
     internal static int Level(int mask,int row)=>System.Numerics.BitOperations.PopCount((uint)(mask>>(row*3))&7u);
     internal static bool Has(int mask,int index)=>(mask&(1<<index))!=0;
-    internal static bool Eligible(int mask,int index)=>index==Autopilot?Has(mask,7):index%3==0||Has(mask,index-1);
+    internal static bool Eligible(int mask,int index)=>index==18?Has(mask,3):index==Autopilot?Has(mask,7):index%3==0||Has(mask,index-1);
     internal static int Unlock(string id)=>id switch{"kite"=>4,"orion"=>5,_=>-1};
 }
 public sealed partial class Combat
@@ -52,6 +52,7 @@ public sealed partial class Combat
         if(Tech.Has(b.Mask,index)){Note("Уже изучено","Already researched");return;}
         if(b.HQ.Lab<Tech.LabTier(index))
         {Note($"Нужна лаборатория {Tech.LabTier(index)}   /   M → J",$"Requires laboratory {Tech.LabTier(index)}   /   M → J");return;}
+        if(index==18&&!Tech.Has(b.Mask,3)){Note("Сначала изучите логистику","Research Logistics first");return;}
         if(!Tech.Eligible(b.Mask,index)){Note("Сначала откройте предыдущий узел","Requires previous node");return;}
         int cost=Tech.Price(index);
         if(b.Science<cost){Note("Не хватает очков исследований","Need more research points");return;}
@@ -68,7 +69,7 @@ public sealed partial class Combat
             else Note("Исследование завершено","Research complete");
         }
     }
-    private static readonly int[] Development={3,18,6,0,19,7,4,1,20,Tech.Autopilot,8,5,2,9,10,12,15,13,16,11,14,17};
+    private static readonly int[] Development={3,6,0,7,4,1,18,9,15,8,5,12,19,Tech.Autopilot,2,10,13,16,20,11,14,17};
     private string KitFor(Bot b,int mask)
     {
         if(Progression)return Army.Kit(Deployed(b),mask,b.Rank);

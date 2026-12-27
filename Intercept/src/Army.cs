@@ -5,11 +5,16 @@ namespace CadDustLab;
 public enum Troop { Line,Guard,Medic,Engineer,Marksman,Heavy,Prism }
 internal static class Army
 {
-    internal static int Cost(Troop kind)=>kind switch
+    internal static int EquipmentCost(string weapon)=>weapon switch
+    {
+        "phase"=>280,"orion"=>195,"cyclone"=>160,"comet"=>145,"moss" or "aurora"=>120,
+        "awp"=>115,"m249"=>90,"kite"=>60,"scout"=>55,_=>0
+    };
+    internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+(kind switch
     {
         Troop.Guard=>100,Troop.Medic=>110,Troop.Engineer=>120,Troop.Marksman=>155,
         Troop.Heavy=>230,Troop.Prism=>170,_=>80
-    };
+    });
     internal static int Weight(Troop kind)=>kind switch
     {
         Troop.Heavy=>3,Troop.Line or Troop.Guard=>1,_=>2
@@ -101,11 +106,11 @@ public sealed partial class Combat
             }
         }
         int teams=1+other/10;
-        if(other>0&&engineer<teams&&team.HQ.Engineers)return Troop.Engineer;
+        if((other>0||team.HQ.Expansion!=null)&&engineer<teams&&team.HQ.Engineers)return Troop.Engineer;
         if(other>=2&&medic<teams)return Troop.Medic;
         if(guard<teams&&team.AlertUntil>Time)return Troop.Guard;
         if(other>=2&&heavy<teams&&Army.Open(Troop.Heavy,b.IsCt,team.Mask))return Troop.Heavy;
-        if(other>=2&&sniper<teams&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
+        if(other>=7&&sniper<(other+1)/8&&Army.Open(Troop.Marksman,b.IsCt,team.Mask))return Troop.Marksman;
         if(other>=3&&b.IsCt&&prism<teams)return Troop.Prism;
         if(other>=3&&guard<teams)return Troop.Guard;
         return Troop.Line;
@@ -120,8 +125,8 @@ public sealed partial class Combat
         Troop kind=ordered?team.HQ.Training[0]:Replacement(team,b);
         int room=InfantryCap(team)-InfantryUse(team);
         bool Affordable(Troop t)=>room>=Army.Weight(t)&&Army.Open(t,b.IsCt,team.Mask)&&
-            (Allied(team)?TeamCredits:enemyCredits)>=Army.Cost(t)&&
-            (ordered||WithinLimits(team,Purchase.Infantry,Army.Cost(t)));
+            (Allied(team)?TeamCredits:enemyCredits)>=Army.Cost(t,team.Mask)&&
+            (ordered||WithinLimits(team,Purchase.Infantry,Army.Cost(t,team.Mask)));
         // A manual order waits for its own cost. The AI can fall back to
         // a cheaper line soldier when it cannot afford another specialist.
         if(!Affordable(kind))
@@ -129,16 +134,24 @@ public sealed partial class Combat
             if(ordered||!Affordable(Troop.Line))return false;
             kind=Troop.Line;
         }
-        if(!Pay(team,Purchase.Infantry,Army.Cost(kind),item:(int)kind,automatic:!ordered))return false;
+        if(!Pay(team,Purchase.Infantry,Army.Cost(kind,team.Mask),item:(int)kind,automatic:!ordered))return false;
         if(ordered)team.HQ.Training.RemoveAt(0);
         FitTroop(b,kind);
         return true;
     }
     private void RefillSlot(Bot b)
     {
-        if(Time<b.RequisitionAt)return;
+        var team=BaseFor(b.IsCt);
+        if(HelpWindow(b)>0)return;
+        if(b.Tasks.Count!=0||b.Priority!=null){ClearTasks(b);b.Path.Clear();b.Waypoint=0;}
+        if(Time<b.RequisitionAt||b!=seat&&Time<team.HQ.ReplacementAt)return;
         b.RequisitionAt=Time+.66;
         if(!PurchaseReplacement(b))return;
+        if(b!=seat)
+        {
+            int flags=Held(sectors,b.IsCt?-1:1);
+            team.HQ.ReplacementAt=Time+(flags==0?14:Math.Max(2,8-1.5*flags));
+        }
         b.Taken=false;
         ReturnToDuty(b);
     }

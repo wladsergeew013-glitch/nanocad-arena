@@ -7,12 +7,12 @@ internal sealed class BandRaster
     private const int Rows=48;
     private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,7)};
     private PointF[] vertices=new PointF[16384];
-    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink);
+    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire);
     private sealed class Band
     {
         internal readonly List<Job> Jobs=new(384);
         internal int Background;
-        internal void Draw(int[] pixels,int width,int y0,int y1,PointF[] data,bool fine)
+        internal void Draw(int[] pixels,int width,int y0,int y1,PointF[] data,bool fine,FireBrush[] lights)
         {
             if(fine&&coverage.Length<width+2)coverage=new int[width+2];
             pixels.AsSpan(y0*width,(y1-y0)*width).Fill(Background);
@@ -21,6 +21,21 @@ internal sealed class BandRaster
                 var pts=data.AsSpan(job.Offset,job.Size);
                 if(intersections.Length<pts.Length)Array.Resize(ref intersections,pts.Length);
                 int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
+                if(job.Fire!=0)
+                {
+                    ref readonly var brush=ref lights[job.Fire-1];
+                    for(int y=first;y<end;y++)
+                    {
+                        int n=Crossings(pts,y+.5f);
+                        for(int j=1;j<n;j+=2)
+                        {
+                            int x0=Math.Max(0,(int)MathF.Ceiling(intersections[j-1]-.5f));
+                            int x1=Math.Min(width,(int)MathF.Ceiling(intersections[j]-.5f));
+                            if(x1>x0)brush.Shade(pixels,width,y,x0,x1);
+                        }
+                    }
+                    continue;
+                }
                 if((uint)job.Ink<0xff000000U)
                 {
                     BlendSpan(pts,first,end,width,job.Ink,pixels);
@@ -138,6 +153,7 @@ internal sealed class BandRaster
     }
 
     private readonly List<Band> bands=new();
+    private FireBrush[] lights=Array.Empty<FireBrush>();
     public void Draw(Frame frame,int[] pixels,int width,int height,float left,float top,float scale,bool fine,bool serial=false)
     {
         int count=(height+Rows-1)/Rows;
@@ -147,9 +163,15 @@ internal sealed class BandRaster
             bands[i].Jobs.Clear();
             bands[i].Background=unchecked((int)0xFF0C161D);
         }
+        if(frame.Flames is {} spots)
+        {
+            if(lights.Length<spots.Count)Array.Resize(ref lights,Math.Max(96,spots.Count*2));
+            for(int i=0;i<spots.Count;i++)lights[i]=new FireBrush(spots[i],left,top,scale);
+        }
         int at=0;
         foreach(var poly in frame.Polygons)
         {
+            if(poly.FireLayer<0)continue;
             int n=poly.Points.Length;
             if(n<3)continue;
             if(at+n>vertices.Length)Array.Resize(ref vertices,Math.Max(at+n,2*vertices.Length));
@@ -163,7 +185,7 @@ internal sealed class BandRaster
             int first=Math.Max(0,(int)(fine?MathF.Floor(min):MathF.Ceiling(min-.5f)));
             int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
             if(end<=first)continue;
-            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff));
+            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer);
             // Opaque sky and full-width panel rectangles can replace the clear
             // color on complete bands. Preserve partial bands, fractional coverage
             // in fine mode and the serial reference used by the pixel tests.
@@ -182,7 +204,7 @@ internal sealed class BandRaster
                 else band.Jobs.Add(job);
             }
         }
-        void Paint(int i)=>bands[i].Draw(pixels,width,i*Rows,Math.Min(height,(i+1)*Rows),vertices,fine);
+        void Paint(int i)=>bands[i].Draw(pixels,width,i*Rows,Math.Min(height,(i+1)*Rows),vertices,fine,lights);
         if(serial||parallel.MaxDegreeOfParallelism==1||frame.Polygons.Count<100||height<360)
             for(int i=0;i<count;i++)Paint(i);
         else Parallel.For(0,count,parallel,Paint);

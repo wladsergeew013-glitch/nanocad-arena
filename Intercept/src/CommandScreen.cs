@@ -32,7 +32,7 @@ internal static partial class CommandScreen
         T(-738,365,field.Build==Combat.OfficePage?L("БАЗА И ВОЙСКА","BASE AND TROOPS"):field.Build>0?L("ПОСТРОЙКИ","BUILD"):field.Direct?L("ОТРЯД","SQUAD"):g.Dead?L("ВЫСАДКА","DEPLOY"):field.Tree?L("ИССЛЕДОВАНИЯ","RESEARCH"):L("КОМАНДОВАНИЕ","COMMAND"),31);
         T(-738,331,(g.Snow?L("КВАРТАЛ    /    ","QUARTER    /    "):L("ПОРТ 17    /    ","PORT 17    /    "))+g.Language.Side(h.East),18,h.East?cold:hot);
         T(-171,377,L("ВЛИЯНИЕ","INFLUENCE"),17,soft);T(-171,331,field.Budget.ToString(),30,gold);
-        T(-63,336,"+"+Combat.Revenue(g.Sectors,h.East?-1:1)+L(" / 5 С"," / 5 S"),16,gold);
+        T(-63,336,"+"+(Combat.IncomeFor(g.Sectors,h.East?-1:1,g.BotCount))+L(" / 5 С"," / 5 S"),16,gold);
         T(119,377,L("ЭНЕРГИЯ","ENERGY"),17,soft);T(119,331,h.Power.ToString(),29,cold);
         T(245,377,L("МЕТАЛЛ","METAL"),17,soft);T(245,331,h.Metal.ToString(),29,0xF5C38C);
         T(329,336,"+"+Combat.MetalIncome(g.Yards,h.East?-1:1)+L(" / 5 С"," / 5 S"),15,0xF5C38C);
@@ -84,7 +84,7 @@ internal static partial class CommandScreen
                 TechIcon(shapes,p,i,open?tone:0x618096);
                 T(p.X+78,p.Y+55,(i+1)+"   /   "+branches[i/3],14,tone);
                 T(p.X+318,p.Y+55,owned?L("ГОТОВО","DONE"):open?Tech.Price(i)+L(" ОИ"," RP"):
-                    h.Campus.Lab<Tech.LabTier(i)?L("J  ЛАБ. ","J  LAB ")+Tech.LabTier(i):L("НУЖЕН ","NEED ")+i,14,tone);
+                    h.Campus.Lab<Tech.LabTier(i)?L("J  ЛАБ. ","J  LAB ")+Tech.LabTier(i):L("НУЖЕН ","NEED ")+(i==18?4:i),14,tone);
                 T(p.X+78,p.Y+29,Tech.Topic(i,h.East,g.Language),21,open?ink:soft);
                 T(p.X+78,p.Y+7,desc[i],16,hovered?ink:soft);
             }
@@ -128,9 +128,9 @@ internal static partial class CommandScreen
             {
                 if(field.Build!=Combat.OfficePage)CampusOnMap(g,shapes,labels,b);
                 V v=Strongholds.Position(b.East),p=Project(v);
-                var name=b.East?L("ЯДРО","CORE"):L("ШТАБ","HQ");
+                var name=L("ШТАБ","HQ");
                 MapIcons.Stronghold(shapes,labels,view,b.East,name,front.Pointer);
-                if(b.East==h.East&&b.Alert)MapIcons.Signal(shapes,p,14,0xFF694C,g.Time);
+                if(b.East==h.East&&b.Alert)MapIcons.Signal(shapes,Project(Strongholds.Core(b.East)),14,0xFF694C,g.Time);
                 if(b.East==h.East)
                 {
                     var port=Project(Strongholds.Bay(b.East));

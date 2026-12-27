@@ -165,7 +165,9 @@ public sealed partial class PlanDrawing
             {
                 int c=Banner.Color(b.East);
                 var pos=Map(Strongholds.Position(b.East));
-                Square(output,pos,7,c);
+                Square(output,pos,5,c);
+                pos=Map(Strongholds.Core(b.East));
+                MapIcons.Crystal(output,pos,4,c);
                 if(b.East==game.Economy.Home.East&&b.Alert)MapIcons.Signal(output,pos,9,0xFF7044,game.Time);
             }
         }

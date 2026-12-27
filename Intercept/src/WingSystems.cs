@@ -116,14 +116,14 @@ public sealed partial class Combat
         servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part);servo.Scan=Time+.07;
         var type=Rig.Effect(part.Kind);double amount=Rig.Pulse(part);
         int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
-        TraceLight(tip,target,color,true,part.Kind==2?"pulse":"vapor");
+        TraceLight(tip,target,color,true,part.Kind==1?"shotgun":part.Kind==2?"pulse":"vapor");
         if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
         else if(infantry!=null)
         {
             if(personal)Hits++;
-            Damage(infantry,amount*Balance.Factor(type,BotArmor(infantry)),personal,target,item:"POD",source:tip);
+            Damage(infantry,amount,personal,target,item:"POD",source:tip,impact:type);
         }
-        else if(commander!=null)HurtPlayer((int)Math.Round(amount),commander,tip,type);
-        if(personal)Cue(part.Kind==2?Sound.Pulse:Sound.Arc);
+        else if(commander!=null)HurtPlayer(amount,commander,tip,type);
+        if(personal)Cue(part.Kind==1?Armory.Report(Kits["m249"],Side<0):part.Kind==2?Sound.Pulse:Sound.Arc);
     }
 }

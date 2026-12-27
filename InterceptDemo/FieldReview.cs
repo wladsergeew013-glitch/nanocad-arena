@@ -50,24 +50,41 @@ public sealed partial class Combat
                 foreach(var bot in sim.Bots)bot.Health=0;
                 var side=sim.Side;int gate=Strongholds.Gate(!east);
                 sim.sectors[gate]=new(gate,-side,-side,false);
-                view.Place(s,Sector.Location(gate),0);
-                sim.SectorTick(12,view);
-                Check(sim.sectors[gate].Owner==-side&&sim.sectors[gate].Lift==-side,"no breach without E");
-                view.Place(s,Sector.Location(Sector.Control),0);
-                sim.SectorTick(6,view);
-                Check(sim.sectors[Sector.Control].Owner==side,"capture E");
-                var relay=sim.sectors[Sector.Control];
-                Check(relay.SecuredUntil==sim.Time+Sector.RelayHold,"one assault window");
-                sim.sectors[Sector.Control]=relay with{Owner=-side,Lift=-side};
-                sim.SectorTick(12,view);
-                Check(sim.sectors[Sector.Control].Owner==-side,"no instant E recapture");
-                sim.Time+=Sector.RelayHold;sim.SectorTick(12,view);
-                Check(sim.sectors[Sector.Control].Owner==side,"E can be retaken after the timer");
-                view.Place(s,Sector.Location(gate),0);sim.SectorTick(12,view);
-                Check(Strongholds.Open(sim.sectors,!east),"breach through E");
-                sim.sectors[Sector.Control]=new(Sector.Control,-side,-side,false);
-                sim.SectorTick(.1,view);
-                Check(Strongholds.Open(sim.sectors,!east),"E does not restore shield");
+                var center=Sector.Location(gate);
+                view.Place(s,center,0);
+                Check(!Strongholds.Open(sim.sectors,!east),"gate starts protected");
+                Check(!sim.sectors[gate].Contains(Strongholds.Rear(!east))&&
+                    Across(Strongholds.Core(!east),center)<Across(Strongholds.Position(!east),center),"separate core and infantry exit");
+                sim.SectorTick(11,view);
+                Check(Strongholds.Open(sim.sectors,!east),"capture without E");
+                var guards=sim.Bots.Where(b=>b.IsCt!=east).ToArray();
+                var allies=sim.Bots.Where(b=>b.IsCt==east).ToArray();
+                foreach(double elapsed in new[]{15,760})
+                foreach(int zone in new[]{gate,Sector.Control,1})
+                {
+                    sim.Time=sim.freezeEnds+elapsed;
+                    var site=Sector.Location(zone);view.Place(s,site,0);sim.lastEye=view.Eye;
+                    foreach(var b in sim.Bots){b.Health=0;b.Eye=site;}
+                    sim.sectors[zone]=new(zone,-side,-side,false){Hull=160};s.TowerMask|=1<<zone;
+                    guards[0].Health=allies[0].Health=100;sim.SectorTick(1,view);
+                    var f=sim.sectors[zone];
+                    Check(!f.Contested&&f.Capturing==side&&Math.Abs(f.Lift*side+.8)<.001,"2v1 with tower");
+                    guards[1].Health=100;sim.SectorTick(1,view);
+                    Check(sim.sectors[zone].Contested&&sim.sectors[zone].Lift==f.Lift,"2v2 holds");
+                    allies[0].Health=0;sim.SectorTick(1,view);
+                    Check(sim.sectors[zone].Lift==-side&&!sim.sectors[zone].Contested,"1v2 restores");
+                    guards[1].Eye+=new V(Sector.Radius+1,0,0);
+                    foreach(var a in allies.Take(4))a.Health=100;
+                    sim.SectorTick(11,view);f=sim.sectors[zone];
+                    Check(f.Owner==side&&f.West+f.East==6&&!f.Contested&&f.Hull==0&&(s.TowerMask&(1<<zone))==0,"5v1 neutralises tower");
+                    foreach(var b in sim.Bots)b.Health=0;
+                    guards[1].Health=100;
+                    sim.SectorTick(.1,view);
+                    Check(!sim.SafeSector(zone,east)&&!sim.sectors[zone].Contested,"outside threat affects only deployment");
+                    view.Place(s,Strongholds.Rear(east),0);sim.SectorTick(1,view);
+                    Check(!sim.sectors[zone].Contested&&sim.sectors[zone].Capturing==0,"empty zone");
+                }
+                sim.ResetSectors();
                 var income=sim.Income(side);
                 for(int key=1;key<=4;key++)
                 {
@@ -75,10 +92,11 @@ public sealed partial class Combat
                     Check(Sector.SpawnKey(i)==key&&Sector.IncomePoint(i),"deployment on economic flag");
                     sim.sectors[i]=new(i,side,side,false);
                 }
-                Check(sim.Income(side)==income+720,"four income flags");
+                Check(sim.Income(side)==income+4*95,"four income flags");
             }
             view=new Player(s);game.RestartRound(view);
-            var plan=s.Render(16,view.Camera,state with{Field=state.Field with{Open=true}});
+            var landscape=new TacticalView(2,0,0).CenterAt(map.Snow?new V(887,879,0):new V(1740,1360,0));
+            var plan=s.Render(16,view.Camera,state with{Field=state.Field with{Open=true,View=landscape}});
             Check(plan.Labels.Any(t=>t.Text==(map.Snow?"ВИАДУК":"СУДНО")),"landmark on tactical map");
             save(map.Snow?"ice-plan":"port-plan",plan);
             foreach(var at in s.TerroristSpawns.Concat(s.CounterSpawns).Append(Strongholds.Rear(false)).Append(Strongholds.Rear(true)).Concat(state.Sectors.Select(f=>f.Center)).Concat(state.Grid.Select(n=>n.Point)))
@@ -126,7 +144,7 @@ public sealed partial class Combat
             foreach(bool local in new[]{true,false})
             {
                 var faction=local?g.home:g.rival;
-                faction.Science=200;faction.HQ.Lab=3;
+                faction.Science=600;faction.HQ.Lab=3;
                 g.Study(faction,19,local);Check(!Tech.Has(faction.Mask,19),"prerequisite");
                 foreach(int index in new[]{3,18,19,20})
                 {
@@ -134,6 +152,9 @@ public sealed partial class Combat
                     if(local&&index==19)Check(Math.Abs(g.ReloadTime-basic*.85)<.0001,"reload tier one");
                 }
                 g.Study(faction,18,local);
+                Check(faction.HQ.Additions==1,"research unlocks places without a free army");
+                g.Time+=7;
+                g.ExpandForce(faction,local);
             }
             Check(g.Bots.Count==19&&g.Bots.Count(b=>b.Enemy)==10,"recruit past initial limit");
             Check(g.Bots.Select(b=>b.Home).Distinct().Count()==19,"unique homes");

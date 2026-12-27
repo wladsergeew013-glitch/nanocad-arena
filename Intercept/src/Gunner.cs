@@ -87,6 +87,7 @@ public sealed partial class Combat
         b.NextAttack=Time+(tank?1.31:b.Module==1?.38:.75);
         int side=Machine(b)?-1:1;
         VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side));
+        if(b.Unit==2&&tank&&(hit.Point-tip).Length<674.99)ShellBurst(hit.Point-axis*2,side);
         var attack=Rig.Effect(b.Module);
         if(hit.Vehicle is {} hull)
         {
@@ -101,10 +102,10 @@ public sealed partial class Combat
             HurtPlayer(cost,player,tip,attack);
             if(Dead)Record(-1,0,side<0,"AUTO");
         }
-        else Damage(hit.Soldier!,cost*Balance.Factor(attack,BotArmor(hit.Soldier!)),false,hit.Point,item:"AUTO",source:tip);
+        else Damage(hit.Soldier!,cost,false,hit.Point,item:"AUTO",source:tip,impact:attack);
         if(b.Module!=1)return;
         foreach(var other in Bots)
             if(other!=hit.Soldier&&other.Alive&&other.Enemy==Allied(b)&&(other.Eye-hit.Point).Length<80&&FireTrace(hit.Point,other.Eye,b)>.999)
-                Damage(other,cost*.45*Balance.Factor(attack,BotArmor(other)),false,other.Eye,item:"ECHO",source:tip);
+                Damage(other,cost*.45,false,other.Eye,item:"ECHO",source:tip,impact:attack);
     }
 }

@@ -47,7 +47,8 @@ public sealed partial class Combat
             }
             void Supply()
             {
-                g.home.HQ.Works=2;g.home.Mask=511;g.home.Power=300;g.home.Generator=2;g.TeamCredits=5000;
+                // Isolate vehicle payments from the independent infantry production clock.
+                g.home.HQ.Works=2;g.home.Mask=511;g.home.HQ.ReplaceLosses=false;g.home.Power=300;g.home.Generator=2;g.TeamCredits=5000;
             }
             void Picture(string name)=>save(name+"-"+id,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
 
@@ -148,7 +149,7 @@ public sealed partial class Combat
             var engineer=g.Bots.First(x=>!x.Enemy&&x.Role==3);
             var teamBase=g.home;
             teamBase.Tower=150;teamBase.TowerTier=1;
-            var site=Strongholds.Approach(east);
+            var site=Strongholds.Core(east)+new V(east?-125:125,0,64.03);
             engineer.Eye=site;
             void Assign()
             {
@@ -157,17 +158,18 @@ public sealed partial class Combat
                 engineer.WorkTime=0;
             }
             Assign();
-            g.BuildAsEngineer(engineer,1.6);
+            g.BuildAsEngineer(engineer,5);
             Test(g.WorkProgress(engineer)==50&&g.Snapshot().Scores.Any(x=>x.ProjectPercent==50),"visible engineer and progress");
             g.Command('N');
             g.BuildAsEngineer(engineer,.025);
             Test(g.WorkProgress(engineer)<0&&g.TeamCredits==5000,"disable engineer cancels unpaid work");
-            g.Command('N');Assign();g.BuildAsEngineer(engineer,1.6);
+            g.Command('N');Assign();g.BuildAsEngineer(engineer,2);
+            Test(g.WorkProgress(engineer)==70,"resumed foundation retains previous labour");
             teamBase.Funds.Cash=4500;
-            g.BuildAsEngineer(engineer,1.6);
+            g.BuildAsEngineer(engineer,3);
             Test(g.TeamCredits==5000&&teamBase.TowerTier==1,"reserve protected on completion");
             teamBase.Funds.Cash=0;Assign();
-            g.BuildAsEngineer(engineer,3.2);
+            g.BuildAsEngineer(engineer,10);
             Test(teamBase.TowerTier==2&&g.TeamCredits==4200&&teamBase.Funds.Entries[0].Worker==engineer.Id,
                 "paid engineer identified in ledger");
             Start();

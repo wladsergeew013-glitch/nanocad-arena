@@ -73,6 +73,8 @@ public sealed partial class Combat
         // A quick key and the selected trigger can refer to the same group.
         // Consume their union once. Quick keys always refer to the same socket.
         pilotTriggers=((pressed&1)<<selected)|(pressed&6);
+        if(home.Unit==2&&selected==0&&(pressed&4)!=0&&HasGroup(1))
+            pilotTriggers|=2; // Converge both fitted sponsons on one sight point.
         if(home.Module==3&&selected==0&&(pilotTriggers&6)==0&&
                 home.Servos[0].TapUntil<=Time&&home.Servos[1].TapUntil<=Time)
             {

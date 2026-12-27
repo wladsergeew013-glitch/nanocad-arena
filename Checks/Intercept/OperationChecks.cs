@@ -35,7 +35,12 @@ internal static class OperationChecks
         p.Place(scene,node+new V(100,0,0),-Math.PI/2);Keys();
         save?.Invoke("node",Current());
         Keys('E');
-        Check(State().Grid[0].Tier==1&&state.Field.Budget-State().Field.Budget==600,"build on foot "+State().Notice);
+        void Work(int ticks){for(int i=0;i<ticks;i++)g.Advance(p,new GameInput{UseHeld=true},.025);}
+        Work(236);
+        Check(State().Grid[0].Tier==0&&State().Projects.Any(j=>j.Worker==0&&j.Progress>90),"physical build in progress");
+        int gridBudget=State().Field.Budget;
+        Work(6);
+        Check(State().Grid[0].Tier==1&&gridBudget-State().Field.Budget==600,"build on foot "+State().Notice);
         p.Place(scene,Combat.Depot(false)+new V(86,0,64.03),-Math.PI/2);Keys();
         g.HurtPlayer(42,p);Keys();
         save?.Invoke("depot",Current());
@@ -82,7 +87,7 @@ internal static class OperationChecks
             if(east)save?.Invoke("walker-order",Current());
             Keys('C');
             bool activeCrew=false;
-            for(int i=0;i<4000;i++)
+            for(int i=0;i<6400;i++)
             {
                 Keys();
                 if(i%8!=0)continue;
@@ -109,7 +114,8 @@ internal static class OperationChecks
                 Keys();
             }
             Keys('M','V','9','C');
-            for(int i=0;i<4200;i++)
+            // Allow the engineer to assemble both buildings, their upgrades and the generator.
+            for(int i=0;i<9600;i++)
             {
                 if(i%8==0&&State().Economy.Home.Unit==3)break;
                 FlightTick();

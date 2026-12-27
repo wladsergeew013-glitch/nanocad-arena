@@ -73,6 +73,7 @@ internal static partial class WorldArt
             if((job.Feet-joint).Length<closest)
             {closest=(job.Feet-joint).Length;hot=joint+(b-a)*(.33*Math.Sin(phase*.66));}
         }
+        if(job.Paused||closest>248)return m.Sorted();
         var tool=job.Feet-dir*33+Z*((job.East?-44:-35)+2*Math.Sin(phase));
         m.Part(tool,hot,Z,.65,.65,0xA4FEFF,.55);
         m.Round(hot-Z*2,hot+Z*2,new V(1,0,0),3.7,3.7,0xFFFFC1);
@@ -103,7 +104,7 @@ internal static class CrewTags
             if(scene.Trace(eye,job.Feet)<.995)continue;
             int accent=job.Paused?0xFF7651:job.Directed?0xFFDA77:0x68F2DA;
             const int dark=0x0B1925;
-            string title=g.Language.Pick("ИНЖ ","ENG ")+job.Worker+"   "+job.State(g.Language);
+            string title=(job.Worker==0?g.Language.Pick("ВЫ","YOU"):g.Language.Pick("ИНЖ ","ENG ")+job.Worker)+"   "+job.State(g.Language);
             double width=title.Length*10+19;
             x-=width/2;
             PortHud.Box(list,x,y,width,30,dark);

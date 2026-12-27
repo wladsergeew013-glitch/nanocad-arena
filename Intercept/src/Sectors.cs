@@ -5,8 +5,11 @@ public readonly record struct Sector(int Id,int Owner,double Lift,bool Contested
     public int Hull {get;init;}=default;
     public double Rebuild {get;init;}=default;
     public const double Radius=148;
-    public const int RelayHold=45;
-    public double SecuredUntil {get;init;}=default;
+    public int West {get;init;}=default;
+    public int East {get;init;}=default;
+    public bool Secure=>Owner!=0&&!Contested&&Capturing==0&&Owner*Lift>=.9999;
+    public bool Attacked(int side)=>Contested||Capturing==-side;
+    public string Numbers=>$"{West} : {East}";
     public V Center=>Location(Id);
     public string Name=>((char)('A'+Id)).ToString();
     public bool Contains(V p)=>Math.Abs(p.X-Center.X)<=Radius&&Math.Abs(p.Y-Center.Y)<=Radius;
@@ -41,61 +44,58 @@ public sealed partial class Combat
     }
     private void SectorTick(double dt,Player player)
     {
-        // Freeze the control owner for the tick. Both gates follow the same rule.
-        int relay=sectors[Sector.Control].Owner;
         for(int i=0;i<sectors.Length;i++)
         {
-            var s=sectors[i];int teams=0,advantage=0;
-            void Present(bool east){teams|=east?2:1;advantage+=east?-1:1;}
-            // Only dismounted infantry operate the relay. A vehicle remains
-            // dangerous nearby, but its chassis and driver never add votes.
+            var s=sectors[i];
+            int west=0,east=0;
+            void Present(bool machine){if(machine)east++;else west++;}
+            // Driver and chassis never vote. Bot.Alive excludes pilots and casualties.
             if(!Dead&&!Driving&&s.Contains(player.Eye))Present(Side<0);
-            foreach(var b in Bots)
-                if(b.Alive&&s.Contains(b.Eye))Present(b.IsCt);
-            // During a prolonged siege the gate can change hands under a
-            // numerical advantage. It remains disputed for deployment and income.
-            bool siege=Remaining>=720&&i is 0 or 3 or Sector.Control;
-            int side=teams==1?1:teams==2?-1:siege&&Math.Abs(advantage)>=2?Math.Sign(advantage):0;
-            int control=s.Owner;double lift=s.Lift;
-            if(side!=0&&side!=control&&s.Hull<=0)
+            foreach(var b in Bots)if(b.Alive&&s.Contains(b.Eye))Present(b.IsCt);
+            int side=Math.Sign(west-east),control=s.Owner;
+            double lift=s.Lift;
+            if(side!=0)
             {
-                bool attacking=i==Strongholds.Gate(side>0);
-                if(attacking&&relay!=side||i==Sector.Control&&Time<s.SecuredUntil)
+                lift=Math.Clamp(lift+dt*side/5,-1,1);
+                if(control==-side&&lift*side>=0)
                 {
-                    // A locked approach can still be contested. Never advance an
-                    // unauthorised capture. Keep a completed breach until recapture.
-                    sectors[i]=s with{Capturing=0,Contested=true};
-                    continue;
+                    if(s.Hull>0){BreakTower(i,s.Hull);s=sectors[i];}
+                    // Abandoned foundations cannot revive on a later recapture.
+                    if(construction.Count!=0)
+                        foreach(var kind in WorkSpecs.Items)
+                            if(kind is Purchase.Bunker or Purchase.Cover or Purchase.Station or Purchase.Embrasure or Purchase.Flag or Purchase.Upgrade)
+                                construction.Remove((control<0,kind,i));
+                    control=0;
                 }
-                double speed=siege&&attacking?(Remaining>=1200?2.5:1.75):1;
-                lift=Math.Clamp(lift+dt*side*speed/5,-1,1);
-                if(lift*side>=0)control=0;
                 if(lift*side>=.9999)
                 {
-                    control=side;lift=side;Cue(Sound.Zone);
-                    // One window for infantry to reach the gate before E can change hands.
-                    if(i==Sector.Control)s=s with{SecuredUntil=Time+Sector.RelayHold};
-                    foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
-                    if(side==Side&&!Dead&&!Driving&&s.Contains(player.Eye)){Award(400);Train(50);}
+                    lift=side;
+                    if(control!=side)
+                    {
+                        control=side;Cue(Sound.Zone);
+                        foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
+                        if(side==Side&&!Dead&&!Driving&&s.Contains(player.Eye)){Award(400);Train(50);}
+                    }
                 }
             }
-            else if(side!=0&&side==control)lift=Math.Clamp(lift+dt*side/5,-1,1);
-            sectors[i]=s with{Owner=control,Lift=lift,Capturing=control!=side&&s.Hull==0?side:0,Contested=teams==3||control!=0&&((teams&(control>0?2:1))!=0||Threat(s.Center,control<0,300))};
+            sectors[i]=s with{Owner=control,Lift=lift,West=west,East=east,
+                Capturing=lift==side?0:side,Contested=west==east&&west!=0};
         }
     }
     internal static int Held(Sector[] flags,int side)
     {
         int count=0;
-        foreach(var s in flags)if(s.Owner==side&&!s.Contested)count++;
+        foreach(var s in flags)if(s.Owner==side&&s.Secure)count++;
         return count;
     }
     internal static double ScienceRate(int mask,int count)=>(Tech.Has(mask,13)?1.5:1)+count*.15;
     private double Wave(int side)=>10-Held(sectors,side)*.5;
     internal static int Revenue(Sector[] flags,int side)
     {
-        int amount=240;
-        foreach(var s in flags)if(s.Owner==side)amount+=(Sector.IncomePoint(s.Id)?180:120)+(s.Hull>0?40:0);
+        int amount=24;
+        foreach(var s in flags)if(s.Owner==side&&s.Secure)amount+=(Sector.IncomePoint(s.Id)?95:65)+(s.Hull>0?20:0);
         return amount;
     }
-    private int Income(int side)=>Revenue(sectors,side);
+    internal static int IncomeFor(Sector[] flags,int side,int bots)=>Revenue(flags,side)+(bots<3?216:0); // Keep the 1v1 vehicle sandbox usable.
+    private int Income(int side)=>IncomeFor(sectors,side,BotCount);
 }

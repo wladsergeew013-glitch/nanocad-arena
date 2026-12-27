@@ -7,7 +7,7 @@ namespace CadDustLab;
 // All recurring file access and JSON work stays off the game and CAD threads.
 public sealed partial class FolderMatch : IDisposable
 {
-    internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump,bool Shoulder=false);
+    internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump,bool Shoulder=false,int NozzleMetres=Nozzle.Default);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
     private const string Marker="Intercept-041.room";
@@ -177,9 +177,12 @@ public sealed partial class Combat
         score=input.Score;
         mouseX+=input.Dx;mouseY+=input.Dy;
         if(input.Actions?.Contains((int)'J')==true)guestShoulder=!guestShoulder;
+        // Absolute setting survives skipped mailbox writes without duplicating scrolls.
+        if(!score&&link!.Latest?.Frame is {Dead:false,Weapon.Shape:"flare"}&&input.Actions is {} actions)
+            foreach(int key in actions)flameMetres=Nozzle.Scroll(flameMetres,key);
         if(input.Aim)aims++;if(input.Actions?.Contains((int)'R')==true)reloads++;
         if(input.Jump)jumps++;if(input.Fire)taps++;
-        link!.Send(new(++serial,mouseX,mouseY,input.Forward,input.Strafe,input.Walk,input.Duck,input.Fire,taps,aims,reloads,jumps,guestShoulder));
+        link!.Send(new(++serial,mouseX,mouseY,input.Forward,input.Strafe,input.Walk,input.Duck,input.Fire,taps,aims,reloads,jumps,guestShoulder,flameMetres));
         if(link.Latest is {} frame)
         {
             var state=frame.Frame;
@@ -306,7 +309,7 @@ public sealed partial class Combat
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),
-            Viewer=b.Id,HeatResult=peerHeatResult,
+            Viewer=b.Id,HeatResult=peerHeatResult,FlameMetres=Nozzle.Clamp(lastPeer?.NozzleMetres??Nozzle.Default),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=peerMossNotice is {Loss:>0}||peerHeatResult is {Loss:>0},MossNotice=peerMossNotice,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
             Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=false,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",

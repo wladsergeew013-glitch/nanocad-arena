@@ -8,9 +8,14 @@ internal static partial class WorldArt
         const int cuff=0x20344D,cloth=0x213044,rubber=0x131E2D,pad=0x365574,armor=0x53789C,
             trim=0xD5763D,light=0xADC7D5;
         V x=new(1,0,0),y=new(0,1,0);
-        double t=1-motion.Kick,drive=motion.Cycle,cut=Math.Sin(t*Math.Tau)*drive;
-        V fist=new(17.67-11.45*drive+4.7*cut,22.64+5.56*drive,-9.66+1.32*drive+2.52*cut);
-        V along=new V(-.91+.64*drive,.37+.31*drive,.135+.28*cut).Unit;
+        double t=1-motion.Kick;
+        // Wind up on the right, sweep across the centre and recover below the blade.
+        double Ease(double x){x=Math.Clamp(x,0,1);return x*x*(3-2*x);}
+        double drive=Ease((t-.12)/.35)*(1-Ease((t-.52)/.48));
+        double cut=Math.Sin(t*Math.Tau)*Math.Sin(t*Math.PI);
+        double wind=Ease(t/.13)*(1-Ease((t-.13)/.16));
+        V fist=new(16.55+2.4*wind-16*drive+4.8*cut,23.2+6*drive-1.6*wind,-10.78+6.6*drive+4.7*cut);
+        V along=new V(-.81+.46*drive+.33*wind,.59+.38*drive,.072+.33*cut+.18*wind).Unit;
         V right=new V(along.Y,-along.X,0).Unit,up=right.Cross(along);
         V zero=fist-along*14.77;
         V P(double d,double z,double s=0)=>zero+along*d+up*z+right*s;
@@ -30,7 +35,8 @@ internal static partial class WorldArt
             Ring(.916,1.04,3.98,rubber,.77);
         }
         // Dorsum toward the viewer. The fingers curl away, over the handle.
-        var glove=new GripFrame(fist,along,up,right*(-1));
+        var knuckles=(right*.76+up*.65).Unit;
+        var glove=new GripFrame(fist,along,knuckles,along.Cross(knuckles));
         SleeveBand(hand,new(21.3,9,-19.54),glove.Wrist);
         Fist(hand,glove,true);
         // The relaxed left hand opens towards the centre of the frame.

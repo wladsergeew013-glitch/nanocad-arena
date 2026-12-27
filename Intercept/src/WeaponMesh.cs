@@ -11,7 +11,7 @@ public readonly record struct WeaponMotion(double Rotor,double Kick,double Cycle
     {
         if(trigger<=0)return default;
         double spin=model.Shape=="rotor"?Math.Floor(seconds*48)%8*Math.PI/16:0;
-        double count=model.Shape=="knife"?14:4;
+        double count=model.Shape=="knife"?24:4;
         double step=Math.Clamp(Math.Ceiling(trigger*count)/count,0,1);
         return new(spin,step,Math.Sin(step*Math.PI));
     }

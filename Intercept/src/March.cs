@@ -74,6 +74,26 @@ public sealed partial class Combat
         if(waitingPath[b.Id])return;
         waitingPath[b.Id]=true;routes.Enqueue(b);
     }
+    private bool BodyBlocked(Bot b,V to)
+    {
+        bool Touch(List<Bot> cells)
+        {
+            foreach(var other in cells)
+            {
+                if(b==other||!other.Alive||other.Pilot||Math.Abs(to.Z-other.Eye.Z)>57)continue;
+                double x=to.X-other.Eye.X,y=to.Y-other.Eye.Y,r=x*x+y*y;
+                if(r>=26*26)continue;
+                x=b.Eye.X-other.Eye.X;y=b.Eye.Y-other.Eye.Y;
+                if(r<x*x+y*y-.0001)return true;
+            }
+            return false;
+        }
+        if(!LargeBattle)return Touch(Bots);
+        int x=CellAt(to.X),y=CellAt(to.Y);
+        for(int i=x-1;i<=x+1;i++)for(int j=y-1;j<=y+1;j++)
+            if(columns.TryGetValue((i,j),out var list)&&Touch(list))return true;
+        return false;
+    }
     private V Spacing(Bot b)
     {
         V result=default;
@@ -83,9 +103,10 @@ public sealed partial class Combat
             {
                 if(next==b||!next.Alive||Math.Abs(next.Eye.Z-b.Eye.Z)>64)continue;
                 double x=b.Eye.X-next.Eye.X,y=b.Eye.Y-next.Eye.Y,sq=x*x+y*y;
-                if(sq<=1||sq>=34*34)continue;
+                if(sq>=46*46)continue;
+                if(sq<=1){result+=new V(b.Id<next.Id?-2:2,0,0);continue;}
                 var d=new V(x,y,0);
-                result+=d.Unit*((34-d.Length)/34);
+                result+=d.Unit*((46-d.Length)/25);
             }
         }
         if(!LargeBattle)Local(Bots);

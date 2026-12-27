@@ -13,7 +13,7 @@ drifts = [(-754,109,399,179,118),(-1034,1508,464,225,112),
           (3104,1664,165,286,65),(2170,-424,357,565,146),
           (2558,-635,257,288,118),(1360,158,240,279,98),
           (2801,2017,281,175,79),(1770,950,198,231,69)]
-structures = half[:5]+[opposite(b) for b in half[:5]]
+structures = half[:6]+[opposite(b) for b in half[:6]]
 
 def ruin(x,y,h,skin="masonry",turn=False,original=True):
     """Two disconnected bays, a vault above a walkable breach and a broken parapet."""

@@ -46,7 +46,7 @@ public sealed partial class Combat
         {
             if(!Visible(b.Eye))continue;
             bool ambush=(camera.Eye-b.Eye).Unit.Dot(new V(Math.Sin(b.Heading),Math.Cos(b.Heading),0))<-.6;
-            Damage(b,BladeHit(ambush?kit.Power*2.15:kit.Power,BotArmor(b),ambush),true,b.Eye,item:EdgeName(edgeKit,Language));
+            Damage(b,ambush?kit.Power*2.15:kit.Power,true,b.Eye,item:EdgeName(edgeKit,Language),impact:ambush?DamageType.Ambush:DamageType.Blade);
             Hits++;if(edgeKit!=2)break;
         }
         foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v))HitUnit(v,kit.Power*.48,true);
@@ -58,7 +58,7 @@ public sealed partial class Combat
     // waypoint is not a damageable part of the building.
     private static V BaseContact(V eye)
     {
-        V origin=Strongholds.Position(false);
+        V origin=Strongholds.Core(false);
         var offset=eye-origin;
         return origin+new V(Math.Clamp(offset.X,-63,63),Math.Clamp(offset.Y,-63,63),Math.Clamp(offset.Z,6,71));
     }
@@ -67,7 +67,7 @@ public sealed partial class Combat
         if(b.Covering>=0||b.Priority!=null&&b.Defend||!b.Enemy&&b.Priority==null&&holdRally&&rally!=null)return false;
         int site=-1;
         V contact=BaseContact(b.Eye);
-        if(!Strongholds.Open(sectors,false)||Across(b.Goal,Strongholds.Position(false))>330)
+        if(!Strongholds.Open(sectors,false)||Across(b.Goal,Strongholds.Core(false))>330)
         {
             foreach(var s in sectors)
                 if(s.Hull>0&&s.Owner==1&&s.Contains(b.Goal))
@@ -118,7 +118,7 @@ public sealed partial class Combat
     }
     // Frontal cuts must clear the armour. A successful ambush bypasses the plate.
     internal static double BladeHit(double power,Plating armor,bool rear)=>
-        rear?power:power*(armor switch{Plating.Heavy=>.52,Plating.Medium=>.76,_=>1});
+        power*Balance.Factor(rear?DamageType.Ambush:DamageType.Blade,armor);
     private const double Windup=.22;
     private void CloseFighter(Bot b,Player p,V target,Bot? victim)
     {
@@ -143,12 +143,12 @@ public sealed partial class Combat
         bool rear=(b.Eye-target).Unit.Dot(new V(Math.Sin(heading),Math.Cos(heading),0))<-.6;
         if(victim!=null)
         {
-            Damage(victim,BladeHit(rear?113:46,BotArmor(victim),rear),false,target,b,"PRISM");
+            Damage(victim,rear?113:46,false,target,b,"PRISM",impact:rear?DamageType.Ambush:DamageType.Blade);
             if(!victim.Alive){b.Kills++;PayBot(b,280);}
         }
         else
         {
-            HurtPlayer(rear?78:35,p,b.Eye);
+            HurtPlayer(rear?113:46,p,b.Eye,rear?DamageType.Ambush:DamageType.Blade);
             if(Dead){Earn(b);b.Kills++;PayBot(b,280);Record(b.Id,0,b.IsCt,"PRISM");}
         }
         RemoteAudio(b.Eye,target,false);

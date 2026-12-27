@@ -210,7 +210,7 @@ public sealed partial class Combat
     private bool SafeSector(int i,bool east)
     {
         var s=sectors[i];
-        return s.Owner==(east?-1:1)&&!s.Contested&&!Threat(s.Center,east,300);
+        return s.Owner==(east?-1:1)&&s.Secure&&!Threat(s.Center,east,300);
     }
     private bool BlockedLanding(V spot)
     {

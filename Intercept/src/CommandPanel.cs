@@ -30,7 +30,7 @@ internal static partial class CommandScreen
         const int muted=0x456582;
         bool open=Strongholds.Open(g.Sectors,!east);
         int next=Strongholds.Objective(g.Sectors,east);
-        string attack=open?(east?L("УНИЧТОЖЬТЕ ШТАБ","DESTROY HQ"):L("УНИЧТОЖЬТЕ ЯДРО","DESTROY CORE")):
+        string attack=open?L("УНИЧТОЖЬТЕ ЯДРО","DESTROY CORE"):
             next==Sector.Control?L("ЦЕНТР E","CENTRAL E"):L("ШТУРМ ","ASSAULT ")+(east?"A":"D");
         T(84,250,attack,18,gold);
         R(527,235,222,42,hover=='J'?0x365876:0x224448);
@@ -39,13 +39,12 @@ internal static partial class CommandScreen
         {
             var f=g.Sectors[i];int tone=SectorColor(f,g);
             int x=82+i*96;
-            bool locked=i==Strongholds.Gate(!east)&&next==Sector.Control;
             R(x,176,90,52,Face(Region+i));
             R(x+6,186,30,32,tone);
             T(x+14,194,f.Name,20,bg);
             bool visible=g.Seen(f.Center)||f.Capturing==(east?-1:1);
             double fill=visible?Math.Abs(f.Lift):f.Owner!=0?1:0;
-            string detail=f.SecuredUntil>g.Time?Math.Ceiling(f.SecuredUntil-g.Time)+L("с","s"):locked?L("ЩИТ","LOCK"):f.Contested?L("БОЙ","HOT"):
+            string detail=visible&&f.West+f.East>0?f.Numbers:f.Contested?L("БОЙ","HOT"):
                 f.Hull>0?"+"+f.Hull:fill>0?fill.ToString("0%"):i==Sector.Control?L("ЦЕЛЬ","GOAL"):"–";
             T(x+40,196,detail,14,f.Contested||i==next?gold:ink);
             R(x,176,90,4,muted);
@@ -65,7 +64,7 @@ internal static partial class CommandScreen
         }
         Facility(3,Math.Clamp(h.TowerLevel,0,2),L("Башня базы","Base tower"),
             h.Rebuild>0?$"{h.Rebuild:0.0} s":WorkSpecs.Cost(Purchase.Tower,h.Tower>0?800:1200,10,g.Language),hot);
-        Facility(4,12+Math.Clamp(h.Generator-1,0,2),L("Генератор","Generator"),h.Generator+L(" / 3    •    600 ВЛ"," / 3    •    600 INF"),gold);
+        Facility(4,12+Math.Clamp(h.Generator-1,0,2),L("Генератор","Generator"),h.Generator+" / "+g.Grid.Length+L("    •    600 ВЛ","    •    600 INF"),gold);
         Facility(5,6+Math.Clamp(h.Research-1,0,2),L("Исследования","Tech tree"),h.Campus.Lab==0?
             L("Нужна лаборатория   J","Build a lab   J"):h.Science+L(" ОИ    /   Открыть"," RP    /    Open"),blue);
         Facility(6,18+Math.Clamp(h.Gear-1,0,2),L("Снаряжение","Squad gear"),"LV "+h.Gear+L(" / 3   •   650 ВЛ  5 Э"," / 3   •   650 INF  5 E"),cold);

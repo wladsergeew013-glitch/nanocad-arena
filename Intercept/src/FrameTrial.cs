@@ -150,7 +150,7 @@ public sealed partial class Combat
         if(PlayerTeam!=side)ChangeTeam(side,player);
         RestartRound(player,true);
         Time=freezeEnds+1;autoEconomy=false;home.HQ.FieldWork=false;
-        home.Generator=1;home.Mask|=(1<<6)|(1<<7);home.Power=100;
+        home.HQ.Works=1;home.Generator=1;home.Mask|=(1<<6)|(1<<7);home.Power=100;
         // Exercise the full deployment menu. A nearby medic may end a normal injury during warmup.
         HurtPlayer(10000,player,ending:EndEffect.Helmet);
         int warmup=(int)Math.Max(0,(playerWave-5)/FrameTrial.Step);

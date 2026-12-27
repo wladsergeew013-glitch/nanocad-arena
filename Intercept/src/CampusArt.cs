@@ -107,6 +107,21 @@ internal static partial class WorldArt
             m.Part(top,top-y*(j*d),Z,1.4,1.4,paint);
             m.Part(q,top-x*(i*a),y,1,1,0x95AEBC);
         }
+        if(active&&c.Progress>.05)
+        {
+            double progress=c.Progress;
+            m.Part(p,p+Z*(3+15*Math.Min(1,progress*4)),x,a-4,d-4,0x354854,.94);
+            for(int j=0;j<4;j++)
+            {
+                double stage=Math.Clamp((progress-.3-j*.14)*7,0,1);
+                if(stage<=0)break;
+                var panel=p+Z*(18+24*j);
+                m.Part(panel,panel+Z*(22*stage),x,a-13,d-12,j%2==0?0x415767:0x273945,.97);
+                m.Part(panel+Z*(22*stage),panel+Z*(22*stage+2),x,a-11,d-11,j<3?0x7794A0:paint);
+            }
+            if(progress>.9)
+                m.Part(p+Z*115,p+Z*123,x,a-14,d-15,paint,.68);
+        }
         if(lab)
         {
             m.Round(p,p+Z,x,32,32,0x31435B);

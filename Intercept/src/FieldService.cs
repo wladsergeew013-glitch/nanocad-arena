@@ -19,7 +19,7 @@ public sealed partial class Combat
         }
         stockedAt=Time+12;Cue(Sound.Buy);Show("Запас, здоровье и щит восстановлены","Resupplied, health and shield restored");
     }
-    private bool ServiceHint(bool tap)
+    private bool ServiceHint(bool tap,bool use,double dt)
     {
         for(int i=0;i<yards.Length;i++)
         {
@@ -62,15 +62,16 @@ public sealed partial class Combat
             hint=c.Owner==-Side?Language.Pick("ГЕНЕРАТОР ПРОТИВНИКА","ENEMY GENERATOR"):
                 c.Tier>=3?Language.Pick("ГЕНЕРАТОР III   /   МАКСИМУМ","GENERATOR III   /   MAX"):
                 c.Tier==0&&distance<65?Language.Pick("ОТОЙДИТЕ С ПЛОЩАДКИ ЭНЕРГОУЗЛА","STEP OFF THE ENERGY PAD"):
-                c.Tier==0&&home.Generator>=3?Language.Pick("ЛИМИТ   /   3 ГЕНЕРАТОРА","LIMIT   /   3 GENERATORS"):
                 c.Tier>0&&home.Research<=c.Tier?Language.Pick("НУЖЕН УРОВЕНЬ ТЕХНИКИ ","NEED VEHICLE TIER ")+(c.Tier+1):
                 Time<damagedUntil[Sector.GridStart+i]?Language.Pick("УЗЕЛ ВОССТАНАВЛИВАЕТСЯ","NODE REBUILDING"):
                 TeamCredits<600?Language.Pick("ГЕНЕРАТОР   /   НУЖНО 600 ВЛ","GENERATOR   /   NEED 600 INF"):
                 c.Tier>0?Language.Pick("E   УЛУЧШИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   UPGRADE GENERATOR   /   600 INF"):
                 Language.Pick("E   ПОСТРОИТЬ ГЕНЕРАТОР   /   600 ВЛ","E   BUILD GENERATOR   /   600 INF");
-            if(tap&&c.Owner!=-Side)
+            if((tap||use)&&c.Owner!=-Side&&c.Tier<3&&(c.Tier==0||home.Research>c.Tier)&&
+                Time>=damagedUntil[Sector.GridStart+i]&&distance>=65&&TeamCredits>=600&&!SiteReserved(Purchase.Grid,i))
             {
-                V old=cursor;cursor=c.Point;BuildGrid(true,true);cursor=old;
+                MarkTool(Purchase.Grid,i,c.Point);
+                UseTool(use,dt);
             }
             return true;
         }
@@ -127,9 +128,9 @@ internal static class InspectHud
         void Headquarters(BaseView b)
         {
             bool e=b.East;
-            Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,e?"СИЛОВОЕ ЯДРО":"ШТАБ",e?"CORE":"HQ",
-                !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(Strongholds.Objective(g.Sectors,!e)==Sector.Control?"E":e?"D":"A"):"");
-            if(b.Tower>0)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
+            Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,"СИЛОВОЕ ЯДРО","CORE",
+                !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(e?"D":"A"):"");
+            if(b.Tower>0&&!e)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
         }
         Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
         foreach(var s in g.Sectors)if(s.Hull>0)

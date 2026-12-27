@@ -70,19 +70,10 @@ public static partial class ViewModels
         for(int index=0;index<model.Panels.Length;index++)
         {
             var panel=model.Panels[index];
-            V split=default;
-            if(shift>0)
-            {
-                var anchor=panel.Points[0];
-                split=new V((anchor.X-290)*.33,anchor.Y>-.69*anchor.X?68:-47,0)*shift;
-                if(index%6==0)
-                {
-                    var q=pose.Move(anchor)+split;
-                    PortHud.Box(shapes,q.X,q.Y,11,2,0x79F4F2);
-                }
-            }
+            // The fitted launcher stays attached while the whole weapon dips.
+            V offset=new V(-18*shift,-46*shift,0);
             var points=new V[panel.Points.Length];
-            for(int i=0;i<points.Length;i++)points[i]=pose.Move(panel.Points[i])+split;
+            for(int i=0;i<points.Length;i++)points[i]=pose.Move(panel.Points[i])+offset;
             AddPanel(shapes,panel with{Points=points});
         }
         Eject(shapes,game,tip);

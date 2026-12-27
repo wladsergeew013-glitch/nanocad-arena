@@ -60,7 +60,7 @@ public sealed partial class Combat
             : MatchComplete ? (won ? new("ПОБЕДА В МАТЧЕ", "MATCH WON") : new("МАТЧ ПРОИГРАН", "MATCH LOST"))
             : won ? new("РАУНД ВЫИГРАН", "ROUND WON") : new("РАУНД ПРОИГРАН", "ROUND LOST");
         if(!Demolition)
-            roundResult=result==0?new("НИЧЬЯ","DRAW"):result>0?new("ЯДРО РАЗРУШЕНО","CORE DESTROYED"):new("ШТАБ РАЗРУШЕН","HQ DESTROYED");
+            roundResult=result==0?new("НИЧЬЯ","DRAW"):new("ЯДРО РАЗРУШЕНО","CORE DESTROYED");
         resultEnds = Time + ResultDuration;
         Scoped = false;
         CloseMenu();

@@ -25,13 +25,9 @@ internal static partial class MapIcons
             Box(tag.X+(tag.X>p.X?w-4:-w),tag.Y-h,4,2*h,tone);
             labels.Add(new(new V(tag.X-name.Length*5.2,tag.Y-6.5,90),name,17,hovered?Ink:tone));
         }
-        if(east)
-        {
-            void Gem(double r,int c)=>list.Add(new(new[]{p+new V(0,r,0),p+new V(r,0,0),
-                p+new V(0,-r,0),p+new V(-r,0,0)},c));
-            Gem(18,Ink);Gem(15,color);Gem(10,Ink);Gem(5,color);
-        }
-        else
+        var core=view.Plot(Strongholds.Core(east));
+        if(TacticalView.Contains(core))Crystal(list,core,view.Level==0?7:12,color);
+        if(TacticalView.Contains(p))
         {
             Box(p.X-15,p.Y-15,30,30,Ink);
             Box(p.X-12,p.Y-12,24,24,color);
@@ -39,6 +35,12 @@ internal static partial class MapIcons
             Box(p.X-5,p.Y-4,10,6,color);
             Box(p.X-2,p.Y+2,4,3,color);
         }
+    }
+    internal static void Crystal(List<ScreenPolygon> list,V p,double r,int color)
+    {
+        void Gem(double k,int c)=>list.Add(new(new[]{p+new V(0,k,0),p+new V(k,0,0),
+            p+new V(0,-k,0),p+new V(-k,0,0)},c));
+        Gem(r+2,Ink);Gem(r,color);Gem(r*.53,Ink);Gem(r*.25,White);
     }
     internal static void Supplies(List<ScreenPolygon> list,V p,double s,bool med,int color)
     {

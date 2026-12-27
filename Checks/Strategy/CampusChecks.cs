@@ -35,12 +35,32 @@ public sealed partial class Combat
         Check(h.Expansion==Purchase.Lab&&g.TeamCredits==7600&&h.Metal==496&&g.home.Power==180,"buy lab I from map");
         g.Command('2');
         Check(h.Expansion==Purchase.Lab&&g.TeamCredits==7600,"cannot double-spend a construction slot");
-        void Complete(){g.Time=h.BuildEnd+.01;g.BuildCampus(g.home);}
+        void Complete(bool enemy=false)
+        {
+            var team=enemy?g.rival:g.home;
+            g.Time+=1.1;g.DispatchCampus(team);
+            var worker=g.Bots.First(b=>b.Id==team.HQ.Builder);
+            Check(worker.Role==3&&worker.Alive&&worker.Project is {Campus:true},"real assigned engineer");
+            worker.Eye=worker.Project!.Site;worker.HitUntil=0;
+            g.BuildAsEngineer(worker,team.HQ.Duration+.1);
+        }
+        var firstWorker=g.Bots.Single(b=>b.Id==h.Builder);
+        g.Time+=23;g.DispatchCampus(g.home);
+        Check(h.Lab==0&&h.Built==0,"elapsed time cannot finish a building");
+        firstWorker.Eye=firstWorker.Project!.Site;g.BuildAsEngineer(firstWorker,3);
+        Check(h.Built==3&&h.Lab==0,"work begins in range");
+        firstWorker.Eye=g.lastEye;g.BuildAsEngineer(firstWorker,5);
+        Check(h.Built==3,"pause off site");
+        g.StopWork(firstWorker,"test");firstWorker.Health=0;
+        var reserve=g.Bots.First(b=>!b.Enemy&&b.Role==2);reserve.Role=3;
+        g.Time+=2;g.DispatchCampus(g.home);
+        Check(h.Builder==reserve.Id&&h.Built==3&&g.TeamCredits==7600,"keep work and charge on substitution");
+        firstWorker.Health=100;firstWorker.Eye=g.lastEye;
         var unit=g.Squad().First(b=>b.Role==1);
         unit.Eye=here;
         Complete();
         Check(h.Lab==0&&h.Expansion==Purchase.Lab&&scene.CanOccupy(here),"soldier blocks construction, not crushed");
-        unit.Eye=g.lastEye;g.BuildCampus(g.home);
+        unit.Eye=g.lastEye;Complete();reserve.Role=2;reserve.Eye=g.lastEye;
         Check(h.Lab==1&&h.Expansion==null&&g.HasWall(lab,side)&&!scene.CanOccupy(here),"laboratory solid when complete");
         var shot=g.FirstSolid(here-new V(175,0,9),here+new V(175,0,-9),-side);
         Check(shot.Kind==MossTarget.Facility&&shot.Id==lab,"can shoot the laboratory behind active shield");
@@ -58,7 +78,7 @@ public sealed partial class Combat
         Check(Tech.Has(g.home.Mask,7),"tier II available");
         Check(g.OrderCampus(g.home,Purchase.Lab,false)&&g.DamageFacility(lab,-side,5000),"sabotage interrupts upgrade");
         var stock=g.home.Science;
-        g.Time+=14;g.BuildCampus(g.home);g.Study(g.home,0,true);
+        g.Time+=14;g.DispatchCampus(g.home);g.Study(g.home,0,true);
         Check(h.Lab==0&&h.Expansion==null&&Tech.Has(g.home.Mask,7)&&!Tech.Has(g.home.Mask,0)&&
             g.home.Science==stock&&scene.CanOccupy(here),"sabotage stops new research, retains old unlocks");
         Click(580,135);Complete();
@@ -81,7 +101,7 @@ public sealed partial class Combat
         Check(h.Lab==3&&Tech.Has(g.home.Mask,8)&&!g.OrderCampus(g.home,Purchase.Lab,false),"lab III and ceiling");
         g.PlanEconomy(false);
         Check(g.rival.HQ.Expansion==Purchase.Lab,"enemy builds laboratory");
-        g.Time=g.rival.HQ.BuildEnd+.1;g.BuildCampus(g.rival);g.PlanEconomy(false);
+        Complete(true);g.PlanEconomy(false);
         Check(g.rival.HQ.Lab==1&&g.rival.HQ.Expansion==Purchase.Works,"enemy builds factory second");
 
         g.Command('8');
@@ -103,9 +123,9 @@ public sealed partial class Combat
         Check(g.HelpWindow(unit)>0&&g.InfantryUse(g.home)==starting&&g.TeamCredits==cash&&h.Training.Count==1,"casualty retains its slot while recoverable");
         g.ReturnBot(unit,g.lastEye,true);
         Check(unit.Alive&&g.TeamCredits==cash&&h.Training.Count==1&&Deployed(unit)==Troop.Guard,"field revive is free and keeps original class");
-        Fall();g.Time+=8.2;g.TeamCredits=229;g.RefillSlot(unit);
-        Check(g.InfantryUse(g.home)==starting-1&&g.TeamCredits==229&&!unit.Alive&&h.Training.Count==1,"manual order waits for funding");
-        g.Time+=1;g.TeamCredits=230;
+        Fall();g.Time+=8.2;g.TeamCredits=389;g.RefillSlot(unit);
+        Check(g.InfantryUse(g.home)==starting-1&&g.TeamCredits==389&&!unit.Alive&&h.Training.Count==1,"manual order waits for funding");
+        g.Time+=1;g.TeamCredits=390;
         int steel=h.Metal;double power=g.home.Power;
         g.RefillSlot(unit);g.Time+=1;g.RefillSlot(unit);
         Check(unit.Alive&&Deployed(unit)==Troop.Heavy&&g.BotArmor(unit)==Plating.Heavy&&unit.WeaponId=="cyclone","heavy returns with heavy loadout");
@@ -113,6 +133,8 @@ public sealed partial class Combat
         g.Command('3');Fall();g.Time+=9;g.TeamCredits=500;g.RefillSlot(unit);
         Check(!unit.Alive&&!h.ReplaceLosses&&g.TeamCredits==500,"manual-only mode respected");
         g.Command('3');g.Time+=1;g.TeamCredits=80;g.RefillSlot(unit);
+        Check(!unit.Alive&&g.TeamCredits==80,"shared replacement delay");
+        g.Time+=5;g.RefillSlot(unit);
         Check(unit.Alive&&Deployed(unit)==Troop.Line&&g.TeamCredits==0,"automatic HQ may replace lost heavy with cheaper rifleman");
         int cap=g.InfantryCap(g.home);g.home.Mask|=1<<3;
         Check(g.InfantryCap(g.home)==cap+5,"logistics opens three places and five weight points");

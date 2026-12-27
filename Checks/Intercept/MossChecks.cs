@@ -124,7 +124,7 @@ internal static class MossChecks
             var away=Actor(1,300);
             game.Fire(camera);
             Finish(dt,()=>away.Eye=origin+new V(300,(game.Time-12)*300,20));
-            Check(away.Health==100&&game.Hits==0&&game.Snapshot() is {MossNotice:null,MossSplashes.Length:0,HitMarker:false},"target left and range dissipated without splash");
+            Check(away.Health==100&&game.Hits==0&&game.Snapshot() is {MossNotice:null,MossSplashes.Length:1,OutOfReach:true,HitMarker:false},"target left and range dissipated without splash");
         }
         Reset();
         var blocked=Actor(2,330);
@@ -145,7 +145,7 @@ internal static class MossChecks
         Check(ground.MossSplashes.Single().Kind==MossTarget.Surface&&ground.MossNotice==null&&!ground.HitMarker&&adjacent.Health==100,"ground near actor, no splash damage");
         Save("moss-ground",downward);
         Reset();
-        var baseCam=new CameraPose(Strongholds.Approach(true)+new V(0,0,45),Math.PI/2,0);
+        var baseCam=new CameraPose(Strongholds.Beacon(true)-new V(245,0,0),Math.PI/2,0);
         game.Fire(baseCam);Finish();
         var shield=game.Snapshot();
         Check(shield.MossNotice is {Blocked:true,Loss:0}&&game.Hits==0&&!shield.HitMarker,"shielded base, zero damage");

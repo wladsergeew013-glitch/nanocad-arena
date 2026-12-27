@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Restrictions apply to the currently delegated HQ. Direct player actions can
 // draw on the reserve. A faction controlled entirely by the AI has no player veto.
-public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim,Lab,Works,Infantry }
+public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim,Lab,Works,Infantry,Weapon }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
     internal int Worker {get;init;}=default;
@@ -14,6 +14,7 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
         {
             Purchase.Lab=>L("Лаборатория ","Laboratory ")+Item,
             Purchase.Works=>L("Завод ","Factory ")+Item,
+            Purchase.Weapon when Item>=0&&Item<Combat.Catalog.Length=>Armory.Name(Combat.Catalog[Item],east),
             Purchase.Infantry=>Army.Name((Troop)Item,east,lang),
             Purchase.Reclaim=>WorkSpecs.Title(Kind,Item,0,lang,east),
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),

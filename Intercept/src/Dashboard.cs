@@ -167,7 +167,7 @@ internal static class Dashboard
             R(-210,yRow,420,30,active?0x1B424C:Panel);
             R(-210,yRow,4,30,accent);
             T(-197,yRow+9,(i+1).ToString(),15,accent);
-            string key=active?L("ЛКМ","LMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
+            string key=active?L("ЛКМ","LMB"):b.Unit==2&&selected==0&&i is 1 or 2?L("ПКМ","RMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
             T(-170,yRow+9,key,15,accent);
             string label=Rig.Name(i,part.Kind,b.Unit,locale);
             T(-121,yRow+9,label+" "+Rig.Roman(part.Grade),label.Length>12?14:16,active?Ink:Text);
@@ -179,7 +179,7 @@ internal static class Dashboard
             yRow-=33;
         }
         R(-216,-446,432,27,recess);
-        T(-199,-438,count==1?L("M / V  Мастерская         R  Центр","M / V  Workshop          R  Center"):
+        T(-199,-438,b.Unit==2&&selected==0&&count>1?L("ПКМ  Борты    J / V  Камера    R  Центр","RMB  Sides    J / V  Camera    R  Center"):count==1?L("M / V  Мастерская         R  Центр","M / V  Workshop          R  Center"):
             L("1–4  Выбор    ЛКМ  Огонь    R  Центр","1–4  Select    LMB  Fire   R  Center"),15,Ink);
         Instruments(shapes,labels,b,sight,heading,locale,tone);
         if(game.Notice.Length!=0||d.Blocked||health<30)

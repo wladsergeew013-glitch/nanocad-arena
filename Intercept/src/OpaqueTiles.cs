@@ -74,7 +74,7 @@ internal static class OpaqueTiles
                 int y=t;
                 while(y<=b&&(cells[y]&mask)==mask)y++;
                 if(y>b){hidden[i]=1;removed++;continue;}
-                if(p.Length<=4&&x1-x0>2*Pad&&y1-y0>2*Pad)Cover(p,t,b,cells);
+                if(list[i].Opacity==255&&list[i].FireLayer>=0&&p.Length<=4&&x1-x0>2*Pad&&y1-y0>2*Pad)Cover(p,t,b,cells);
             }
             if(removed==0)return original;
             var kept=visible??new List<ScreenPolygon>(list.Count-removed);

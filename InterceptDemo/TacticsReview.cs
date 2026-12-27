@@ -174,9 +174,11 @@ public sealed partial class Combat
         Health=0;OpenCommand();
         Key(up);Key('F');
         Require(Dead&&MapOpen&&!direct&&mapView.Level==2&&DeltaXY(cursor,Strongholds.Position(Side<0))<1,"deploy focus");
+        // The eight-second ping expiry crossed the first economy tick.
+        int beforePan=TeamCredits;
         Point(TacticalView.Mid);Step(new GameInput(Fire:true){SpaceHeld=true});
         Step(new GameInput(Fire:true,Dx:96){SpaceHeld=true});Step(default);
-        Require(Dead&&MapOpen&&TeamCredits==budget&&dropPin==null,"pan does not deploy");
+        Require(Dead&&MapOpen&&TeamCredits==beforePan&&dropPin==null,"pan does not deploy");
         RestartRound(player,true);
         Require(mapView==default&&Field.Ping==null&&selectedMask==0,"match reset");
         // Use the ordinary simulation for the gallery, no synthetic actors.

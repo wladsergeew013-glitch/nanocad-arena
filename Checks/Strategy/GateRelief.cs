@@ -63,7 +63,7 @@ public sealed partial class Combat
         medic.Eye=anchor+new V(1251,0,0);
         Require(!g.RelieveGuard(medic),"far away");
         medic.Eye=rear;
-        var closer=new Bot{Role=2,IsCt=east,Id=25,Eye=anchor+new V(610,0,0)};
+        var closer=new Bot{Role=2,IsCt=east,Id=25,Eye=anchor+new V(420,0,0)};
         g.Bots.Add(closer);
         Require(!g.RelieveGuard(medic)&&g.RelieveGuard(closer),"nearest only");
         closer.Role=0;closer.Eye=anchor;

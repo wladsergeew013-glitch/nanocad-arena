@@ -35,6 +35,7 @@ public readonly record struct BaseView(bool East,int Research,int Generator,int 
     public int MaxIntegrity {get;init;}=default;
     public int Tower {get;init;}=default;
     public double Turn {get;init;}=default;
+    public double CoreCharge {get;init;}=default;
     public double Rebuild {get;init;}=default;
     public bool Alert {get;init;}=default;
     public int Science {get;init;}=default;
@@ -52,11 +53,12 @@ public sealed partial class Combat
         public readonly Treasury Funds=new();
         public int Metal=InitialMetal;
         public int Lab,Works;
-        public double BuildStart,BuildEnd;
+        public double Built,Duration,DispatchAt;
+        public int Builder;
         public Purchase? Expansion;
         public bool ReplaceLosses=true;
         public int Additions;
-        public double EnlistAt;
+        public double EnlistAt,ReplacementAt;
         public readonly List<Troop> Training=new(3);
         public readonly PowerAccount GridAccount=new();
         public readonly List<Base> Vehicles=new(4);
@@ -65,7 +67,7 @@ public sealed partial class Combat
         public int Generator,Gear,Mask,Tower,TowerTier,Blueprints=1,PodBlueprints=1;
         public readonly List<Ticket> Queue=new(4);
         public int Integrity=Strongholds.Integrity,MaxIntegrity=Strongholds.Integrity;
-        public double Science=12,Power=30,AlertUntil,Turn,Rebuild,NextZap;
+        public double Science=12,Power=30,AlertUntil,Turn,Rebuild,NextZap,DischargeAt;
         public string Expense="";
         public int GroundOrders;
         public bool AutoCrew=true;
@@ -151,9 +153,9 @@ public sealed partial class Combat
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
             Fitted=GearSet,Pods=GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
             Metal=HQ.Metal,Campus=new(HQ.Lab,HQ.Works,HQ.Expansion,HQ.Expansion==null?0:
-                Math.Clamp((time-HQ.BuildStart)/(HQ.BuildEnd-HQ.BuildStart),0,1)),
+                Math.Clamp(HQ.Built/HQ.Duration,0,1)){Worker=HQ.Builder},
             Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
-            TowerLevel=TowerTier,Autonomous=Autonomous,Recalled=Returning,PilotId=Driver?.Id??0,BoardingId=Pickup?.Id??0,Reserve=Math.Max(0,ReservedUntil-time),Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Azimuth=Azimuth,Elevation=Elevation,Flash=Math.Clamp(1-(time-Burst)*8,0,1),Hand=Hand,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,Rebuild=Math.Max(0,Rebuild-time),
+            TowerLevel=TowerTier,Autonomous=Autonomous,Recalled=Returning,PilotId=Driver?.Id??0,BoardingId=Pickup?.Id??0,Reserve=Math.Max(0,ReservedUntil-time),Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Azimuth=Azimuth,Elevation=Elevation,Flash=Math.Clamp(1-(time-Burst)*8,0,1),Hand=Hand,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,CoreCharge=Tower>0&&east&&HQ.DischargeAt>0?Math.Clamp(1-(HQ.DischargeAt-time)/.58,0,1):0,Rebuild=Math.Max(0,Rebuild-time),
             Alert=AlertUntil>time,Science=(int)Science,Mask=Mask};
     }
     private Base home=new(),rival=new();
@@ -168,7 +170,7 @@ public sealed partial class Combat
     {
         ResetDelivery();ResetDrive();careAt=0;
         if(reset||!Demolition){home=new();rival=new();}
-        planAt=aiAt=Time+WarmupDuration+3;
+        planAt=aiAt=Time+WarmupDuration+.25;
         foreach(var b in new[]{home,rival}){b.Unit=b.Hull=0;b.Route.Clear();}
         if(!Demolition&&Rounds)
         {
@@ -185,7 +187,7 @@ public sealed partial class Combat
     private void Invest(int key,bool local)
     {
         var b=local?home:rival;
-        if(key==4){BuildGrid(local,false);return;}
+        if(key==4){ExpandGrid(local);return;}
         int available=local?TeamCredits:enemyCredits;
         void Note(string ru,string en){if(local)Show(ru,en);}
         if(key==6&&b.Power<5){Note("Нужно 5 энергии","Need 5 energy");return;}
@@ -250,7 +252,7 @@ public sealed partial class Combat
         double active=Math.Min(dt,Math.Max(0,Time-freezeEnds));
         if(home.HQ.Lab>0)home.Science+=active*ScienceRate(home.Mask,Held(sectors,Side));
         if(rival.HQ.Lab>0)rival.Science+=active*ScienceRate(rival.Mask,Held(sectors,-Side));
-        if(active>0){BuildCampus(home);BuildCampus(rival);}
+        if(active>0){DispatchCampus(home);DispatchCampus(rival);}
         if(active>0){FacilitiesTick();SalvageTick(active,player);}
         if(reviewHost!=null&&Strongholds.Pressure(Remaining)!=Strongholds.Pressure(Remaining-active))
             JournalEvent("Урон по открытой базе ×"+Strongholds.Pressure(Remaining));

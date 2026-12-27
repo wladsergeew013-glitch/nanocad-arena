@@ -11,6 +11,13 @@ public sealed partial class Combat
             home.Science=rival.Science=100;
             Study(home,node,true);
             Study(rival,node,false);
+            if(node==3)
+            {
+                if(Bots.Count!=17||Manpower(home)!=1||Manpower(rival)!=1)
+                    throw new Exception($"First network reinforcement failed: {Bots.Count}.");
+                // The second purchase is only possible after the HQ cooldown.
+                Time=Math.Max(home.HQ.EnlistAt,rival.HQ.EnlistAt);
+            }
         }
         if(Bots.Count!=19)throw new Exception("Both sides should have completed reinforcements.");
     }
@@ -37,15 +44,16 @@ internal static class RoomTrial
             if(host&&full)game=new Combat(scene,true,new CombatPreferences(15,1,4,10,Team.T,UiLanguage.Russian,false));
 #endif
             game.RestartRound(player);
-#if STANDALONE
-            if(host&&full)game.FullRoomRoster();
-#endif
         }
         var session=host?FolderMatch.Create(room,scene.Arena.Snow,game.BotCount):
             FolderMatch.Join(FolderMatch.Find(folder).Single(r=>r.Folder==Path.GetFullPath(room)));
         game.Attach(session);
         try
         {
+#if STANDALONE
+            // Attach first so both research tiers use network manpower caps.
+            if(host&&full)game.FullRoomRoster();
+#endif
             if(game.IsGuest==host)throw new InvalidOperationException("Unexpected role");
             if(host)
             {

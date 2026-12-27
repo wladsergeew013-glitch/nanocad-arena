@@ -38,7 +38,15 @@ public sealed partial class Combat
             Tap(-547,22-i*56);
             Check(!WithinLimits(home,(Purchase)i)&&WithinLimits(rival,(Purchase)i),"permission "+i);
         }
-        Key('Y');Key('6');Key('4');Key('5');Key('1');Key('0');
+        Key('Y');Key('6');Key('5');Key('1');Key('0');
+        Time=freezeEnds+1;planAt=incomeAt=aiAt=Time+30;
+        // Direct construction respects the same site check, but the commander
+        // is allowed to spend the reserve at the physical node.
+        var generator=grid[0].Point;
+        lastEye=generator+new V(106,0,0);
+        MarkTool(Purchase.Grid,0,generator);
+        Check(UseTool(true,3)&&home.Generator==0,"half-built generator is not online");
+        Check(UseTool(true,3),"complete generator");
         Check(home.Mask==1&&home.Gear==1&&home.Generator==1&&TeamCredits==1150,"player overrides reserve");
         Check(f.Entries.Count==3&&f.Entries.All(row=>!row.Staff)&&f.Entries.Sum(row=>row.Influence)==1250&&
             f.Entries.Sum(row=>row.Energy)==5&&f.Entries.Sum(row=>row.Research)==12,"exact debit log");

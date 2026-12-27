@@ -160,7 +160,8 @@ public sealed partial class Combat
         bool last=b.Waypoint==b.Route.Count-1;
         if(air)
         {
-            bool land=b.Returning&&last&&gap<130;
+            // Finish the approach above obstructions before descending over the pad.
+            bool land=b.Returning&&last&&gap<18;
             double cruise=b.Module==3?218:b.Module==1?136:180;
             if(last&&gap<1)cruise+=Math.Sin(Time*.64)*14;
             double level=land?64.03:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),64.03,FlightCeiling);
@@ -225,7 +226,31 @@ public sealed partial class Combat
         double speed=air?174:crab?54:b.Unit is 2 or 4?98.56:207.2;
         double length=Math.Min(gap,dt*speed*b.GearSet.Speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
-        V step=flat.Unit*(length/pieces);
+        var lane=flat.Unit;
+        if(!air&&!crab&&gap>100)
+        {
+            // A trailing vehicle can take a clear parallel lane before it reaches
+            // the leader's collision envelope. Do not deviate at the final stop.
+            var lateral=new V(-lane.Y,lane.X,0);
+            for(int sideIndex=0;sideIndex<2;sideIndex++)
+            foreach(var other in (sideIndex==0?home:rival).Vehicles)
+            {
+                if(other==b||other.Unit is 0 or 3||other.AirUntil>Time)continue;
+                var rel=other.Position-b.Position;
+                double ahead=rel.Dot(lane),side=rel.Dot(lateral),safe=Clearance(b.Unit)+Clearance(other.Unit);
+                if(ahead<0||ahead>safe+150||Math.Abs(side)>safe+16||Math.Abs(rel.Z)>84)continue;
+                int sign=Math.Abs(side)>20?(side>0?-1:1):-1;
+                for(int attempt=0;attempt<2;attempt++,sign=-sign)
+                {
+                    var pass=(lane*.62+lateral*sign).Unit;
+                    var probe=Ride(b.Unit,b.Position+pass*76,course);
+                    if(!VehicleSpace(b.Unit,probe,course)||Across(probe,other.Position)<safe)continue;
+                    lane=pass;break;
+                }
+                break;
+            }
+        }
+        V step=lane*(length/pieces);
         for(int i=0;i<pieces;i++)
         {
             var next=Ride(b.Unit,b.Position+step,course);

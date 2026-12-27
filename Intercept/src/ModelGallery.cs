@@ -519,7 +519,7 @@ internal sealed partial class ModelGallery
                     pts=WorldArt.Clip(pts,p=>p.X+369);pts=WorldArt.Clip(pts,p=>743-p.X);
                     pts=WorldArt.Clip(pts,p=>p.Y+245);pts=WorldArt.Clip(pts,p=>304-p.Y);
                 }
-                if(pts.Length>=3)f.Polygons.Add(new(pts,part.Color));
+                if(pts.Length>=3)f.Polygons.Add(new(pts,part.Color){Opacity=part.Opacity});
             }
         }
     }

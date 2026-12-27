@@ -51,9 +51,41 @@ internal static class AuroraChecks
         {
             var image=scene.Render(0,view,state);
             Check(image.Polygons.Any(p=>p.FaceId==-5028),"visible stream "+name);
+            var blooms=(System.Collections.IList)Read(image,"Flames");
+            Check(blooms.Count>0&&blooms.Count<=128,"bounded projected fire "+name);
             save(name,image);
         }
         var fire=new GameInput(Fire:true);
+        // Use the real wheel decoder. Multiple notches in the same frame
+        // change nozzle aperture without cycling out of the weapon.
+        void Turn(int direction,bool trigger=false)
+        {
+            var keys=new KeyActions();keys.Wheel(direction*120);
+            g.Step(.01,p,new GameInput(Fire:trigger,Actions:keys.Drain()));
+        }
+        Reset();
+        var outer=Actor(1,111,70);var distant=Actor(2,608);
+        Turn(-8);Turn(-1,true);
+        var fan=g.Snapshot().Streams.Single();
+        Check(g.Weapon.Id=="aurora"&&g.Snapshot().FlameMetres==4&&Math.Abs(fan.End(0).X-origin.X-144)<.1&&
+            Math.Abs(fan.Across.Length-108)<.01&&outer.Health<100&&distant.Health==100,"wide at 4 m, fringe only");
+        Picture("aurora-wide",camera,g.Snapshot());
+        double outerLife=outer.Health;
+        Turn(8,true);Turn(8,true);Turn(1,true);
+        Check(g.Shots==1&&g.Ammo==49&&g.Snapshot().FlameMetres==20&&g.Snapshot().Streams.Single().Across.Length==36,
+            "instant adjustment without free sample");
+        for(int t=0;t<6;t++)g.Step(.01,p,fire);
+        var lance=g.Snapshot().Streams.Single();
+        Check(Math.Abs(lance.End(0).X-origin.X-720)<.05&&distant.Health<100&&outer.Health==outerLife&&g.Ammo==48,
+            $"narrow at 20 m, distant only {lance.End(0)} {distant.Health} {outer.Health}");
+        Picture("aurora-long",camera,g.Snapshot());
+        for(int m=19;m>=4;m--)
+        {
+            Turn(-1);
+            Check(g.Snapshot().FlameMetres==m&&g.Weapon.Id=="aurora","scroll to "+m);
+        }
+        Turn(8);
+        Check(g.Snapshot().FlameMetres==12,"return to nominal width");
         Reset();
         Check(scene.Trace(origin,origin+new V(item.Range,0,0))==1,"clear test lane");
         var one=Actor(1,182,0);var two=Actor(2,360,40);var ally=Actor(3,211,0,false);
@@ -62,7 +94,7 @@ internal static class AuroraChecks
         var hot=g.Snapshot();
         var jet=hot.Streams.Single();
         Check(g.Shots==1&&g.Hits==1&&g.Ammo==49&&hot is {Flash:false,Recoil:0,Trails.Length:0},"one charge, no generic shot");
-        Check(100-one.Health==100-two.Health&&Math.Abs(one.Health-(100-14*1.31))<.0001,"two visible actors once each, including range extension");
+        Check(100-one.Health==100-two.Health&&one.Health==82,"two visible actors once each, including range extension");
         Check(ally.Health==100&&far.Health==100&&wide.Health==100,"allies and out-of-volume actors excluded");
         Check(hot.HeatResult is {Count:2,Loss:36}&&hot.Dealt==36&&jet.Contacts.Length==2,"shared hit feedback");
         Check(jet.Reach.Length==37&&Math.Abs(jet.End(0).X-origin.X-item.Range)<.05,"world strip ends at field boundary");
@@ -90,8 +122,9 @@ internal static class AuroraChecks
         Put(scene,"Shelters",new[]{wall with{High=wall.High+new V(0,92,0)}});
         g.Fire(camera);
         Check(g.Snapshot().HeatResult==null&&behind.Health==100&&g.Hits==0,"thin wall stops all damage");
+        Picture("aurora-wall",camera,g.Snapshot());
         Reset();
-        var baseCam=new CameraPose(Strongholds.Approach(true)+new V(0,0,45),Math.PI/2,0);
+        var baseCam=new CameraPose(Strongholds.Beacon(true)-new V(245,0,0),Math.PI/2,0);
         g.Fire(baseCam);
         Check(g.Snapshot().HeatResult is {Shield:true,Loss:0}&&g.Hits==0,"base shield");
         Reset();
@@ -138,7 +171,7 @@ internal static class AuroraChecks
                 g.Step(dt,p,fire);
                 continuous&=g.Snapshot().Streams.Length==1;
             }
-            Check(continuous&&g.Shots==20&&g.Ammo==30&&g.Hits==20&&Math.Abs(target.Health-(2000-20*14*1.31))<.001,
+            Check(continuous&&g.Shots==20&&g.Ammo==30&&g.Hits==20&&target.Health==2000-20*18,
                 FormattableString.Invariant($"sustained {dt:F6} / {g.Time-start:F3}s / {g.Shots} charges / {g.Hits} hits / {target.Health:F1} HP"));
             Check(audio.Count(x=>x==Sound.Torch) is >=8 and <=11&&!audio.Contains(Sound.Shot),"overlapping audio cadence");
             if(dt==.08)
@@ -202,6 +235,51 @@ internal static class AuroraChecks
             var tag=map.Demolition?"hall":map.Snow?"snow":"port";
             Picture("aurora-"+tag,pose,state);
             Picture("aurora-"+tag+"-phase",pose,state with{Time=state.Time+.09});
+        }
+        // Unlike acid, PHASE leaves the surface untouched. Check the real
+        // damage paths on snow and the rendered poses for both armies.
+        scene=Scene.Load(ArenaDefinition.Glacier);
+        var phase=Combat.Catalog.Single(w=>w.Id=="phase");
+        foreach(bool machine in new[]{false,true})
+        {
+            Reset();
+            var b=Actor(27,100);b.IsCt=machine;b.Eye=scene.GroundNear(scene.TerroristSpawns[0]);
+            Invoke(g,"Damage",b,4000d,true,b.Eye,null!,null!,false,null!,phase,null!,null!);
+            var shot=g.Snapshot();
+            Check(b.End==EndEffect.Mist&&shot.Debris.Length==0&&!shot.Effects.Any(),
+                "PHASE no liquid or impact "+machine);
+            Reset();Put(g,"PlayerTeam",machine?Team.CT:Team.T);
+            Put(p,"Eye",b.Eye);
+            g.HurtPlayer(4000,p,null,DamageType.Plasma,EndEffect.Mist);
+            Check(g.Dead&&g.Snapshot().Debris.Length==0,"PHASE player no pool "+machine);
+            Reset();Invoke(g,"MarkGround",b.Eye,machine);
+            Check(g.Snapshot().Debris.Length==1,"ordinary mark control "+machine);
+        }
+        scene=Scene.Load(ArenaDefinition.Port);Reset();
+        foreach(bool machine in new[]{false,true})
+        {
+            var centre=scene.GroundNear(new V(-1090,672,178));
+            var view=new CameraPose(centre+new V(-175,0,50),Math.PI/2,-.34);
+            var ages=new[]{0,.132,.209,.267,.372};
+            ActorView Target(double age,int id)=>new(id,centre+new V(0,(2-id)*56,0),machine,.1,Math.Min(1,age/.6),false)
+                {Suit=2,Heading=-1.73,Kit="galil",End=EndEffect.Mist,FallAge=age};
+            var visible=ages.Select((age,i)=>Target(age,i)).ToArray();
+            Frame Shot(ActorView[] actors)=>scene.Render(g.Time,view,g.Snapshot() with{
+                PlayerEye=view.Eye,PlayerYaw=view.Yaw,Actors=actors,Hidden=true,Notice="",Effects=Array.Empty<Impact>()});
+            var shot=Shot(visible);
+            save("phase-"+(machine?"collective":"dominion"),shot);
+            var heights=new List<double>();
+            foreach(double age in new[]{.02,.16,.29,.45,.9})
+            {
+                var parts=Shot(new[]{Target(age,2)}).Polygons.Where(x=>x.FaceId==-2002).ToArray();
+                if(age>.8)Check(parts.Length==0,"PHASE clear "+machine);
+                else
+                {
+                    Check(parts.Length>0,"PHASE visible "+machine+" "+age);
+                    heights.Add(parts.SelectMany(x=>x.Points).Average(v=>v.Y));
+                }
+            }
+            Check(heights.Last()>heights.First(),"PHASE rises above origin "+machine);
         }
         if(paint!=null)
         {

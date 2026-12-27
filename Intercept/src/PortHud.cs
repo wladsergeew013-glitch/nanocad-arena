@@ -143,21 +143,24 @@ internal static class PortHud
                 int col=PlanDrawing.SectorColor(nearest,home.East);
                 Rect(-194,346,34,34,col);
                 Text(-183,355,nearest.Name,18,Panel);
-                bool locked=nearest.Id==Strongholds.Gate(!home.East)&&Strongholds.Objective(game.Sectors,home.East)==Sector.Control;
-                string status=nearest.SecuredUntil>game.Time?L("ЗАЩИТА ","SECURED ")+Math.Ceiling(nearest.SecuredUntil-game.Time)+L(" С"," S"):locked?L("НУЖЕН ЦЕНТР E","TAKE E FIRST"):nearest.Contested?L("СПОРНАЯ","CONTESTED"):nearest.Owner==0?
-                    (nearest.Lift==0?L("СВОБОДНА","OPEN"):L("ЗАХВАТ","CAPTURING")):game.TeamTitle(nearest.Owner<0);
-                if(game.Drive.Active&&!locked&&nearest.Hull<=0&&nearest.Owner!=(home.East?-1:1)&&nearest.SecuredUntil<=game.Time)
-                    status=L("ЗАХВАТ ПЕШКОМ","CAPTURE ON FOOT");
+                string status=nearest.Contested?L("СПОРНАЯ","CONTESTED"):
+                    nearest.Capturing!=0?(nearest.Capturing==(home.East?-1:1)?L("ЗАХВАТ  →","CAPTURE  →"):L("←  АТАКА","←  ATTACK")):
+                    nearest.Owner==0?L("СВОБОДНА","OPEN"):game.TeamTitle(nearest.Owner<0);
+                if(game.Drive.Active&&nearest.Owner!=(home.East?-1:1)&&nearest.Capturing==0&&!nearest.Contested)
+                    status=L("ПЕШКОМ","ON FOOT");
                 Text(-144,356,status,16);
-                Text(65,356,nearest.Hull>0?$"{nearest.Hull} HP":Math.Abs(nearest.Lift).ToString("0%"),16,col);
-                Rect(-194,342,388*Math.Abs(nearest.Lift),5,col);
+                Text(-10,356,nearest.Numbers,16);
+                Text(93,356,Math.Abs(nearest.Lift).ToString("0%"),16,col);
+                double size=194*Math.Abs(nearest.Lift);
+                Rect(nearest.Lift>0?-size:0,342,size,5,Banner.Owner(Math.Sign(nearest.Lift)));
+                Rect(-1,339,2,10,Ink);
             }
             else
             {
                 Text(-177,356,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
                     warning?L("ВЕРНИТЕ ","RETAKE ")+(home.East?"D":"A"):
                     Strongholds.Objective(game.Sectors,home.East)==Sector.Control?L("ЗАХВАТИТЕ ЦЕНТР E","CAPTURE CENTRAL E"):
-                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):home.East?L("РАЗРУШЬТЕ ШТАБ","DESTROY HQ"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),16,warning?Coral:Ink);
+                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),16,warning?Coral:Ink);
                 Text(85,356,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
             }
             int factor=Strongholds.Pressure(game.Remaining);
@@ -223,7 +226,8 @@ internal static class PortHud
             Rect(-748,-364,10,31,Mint);
             Rect(-758,-354,30,10,Mint);
             Text(-706,-362,game.Health.ToString(),32,game.Health<30?Coral:Ink);
-            Text(-603,-359,L("ЩИТ","ARM"),17,Muted);
+            Text(-609,-359,duel?L("БРОНЯ","ARM"):game.Pilot.Suit switch{
+                2=>L("ТЯЖ.","HVY"),1=>L("СРЕД.","MED"),_=>L("ЛЁГК.","LGT")},16,game.Pilot.Suit==2?Yellow:Muted);
             Text(-545,-362,game.Armor.ToString(),25);
             Rect(-750,-381,271,6,Raised);
             Rect(-750,-381,271*Math.Min(100,game.Health)/100.0,6,game.Health<30?Coral:Mint);
@@ -238,7 +242,7 @@ internal static class PortHud
             else
             {
             Text(502,-347,game.Hidden?L("УБРАНО","HIDDEN"):Armory.Name(game.Weapon,Armory.Machine(game)),17,Muted);
-            Text(502,-374,game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
+            Text(502,-374,game.Weapon.Shape=="flare"&&!game.Hidden?L("КОЛЕСО  ±","WHEEL  ±"):game.HasOrb?L("4  ГРАНАТА","4  GRENADE"):L("4  ПУСТО","4  EMPTY"),16,game.HasOrb?Mint:Muted);
             Text(626,-363,game.Weapon.Shape=="knife"?"—":game.Ammo.ToString("00"),30,game.Ammo<6?Coral:Ink);
             Text(695,-359,$"/ {game.Reserve}",16,Muted);
             }
@@ -264,10 +268,27 @@ internal static class PortHud
             Rect(488,-254,278,36,Panel);
             Text(502,-242,L("1  СМЕНА   /   ","1  SWAP   /   ")+(game.Pilot.Stored.Length+1)+" / "+game.Pilot.Capacity,16,Mint);
         }
-        if(!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
+        if(!game.Hidden&&!game.Calls.Seated&&!game.Calls.Single&&game.Weapon.Shape=="flare")
+        {
+            int reach=Nozzle.Clamp(game.FlameMetres);
+            double width=Nozzle.Width(reach);
+            string unit=L(" м"," m");
+            Rect(488,-308,278,48,Panel);
+            Rect(500,-290,9,10,Yellow);
+            double r=width*2.35,end=522+reach*2.25;
+            shapes.Add(new(new V[]{new(511,-287,0),new(end,-285-r,0),new(end,-285+r,0),new(511,-283,0)},Coral));
+            Rect(end,-285-r,2,r*2,Yellow);
+            string diameter=width.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
+            Text(580,-277,L("ДЛИНА","REACH"),13,Muted);
+            Text(677,-277,L("ШИРИНА","WIDTH"),13,Muted);
+            Text(580,-299,reach+unit,18,Ink);
+            Text(677,-299,(game.Language==UiLanguage.Russian?diameter.Replace('.',','):diameter)+unit,18,Ink);
+            for(int i=0;i<=Nozzle.Max-Nozzle.Min;i++)Rect(489+i*16.3,-309,14,3,i==reach-Nozzle.Min?Yellow:Raised);
+        }
+        else if(!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
         {
             Rect(488,-305,278,41,game.ArcMode?Mint:Panel);
-            Text(502,-291,game.ArcMode?"X   "+L("ГРАНАТОМЁТ","LAUNCHER")+(game.ArcWait>0?$"  {game.ArcWait:0.0}":""):L("X   ВКЛ. ДУГУ","X   ENABLE ARC"),17,game.ArcMode?Panel:Mint);
+            Text(502,-291,game.ArcMode?L("СКМ  ГРАНАТОМЁТ","MMB  LAUNCHER")+(game.ArcWait>0?$"  {game.ArcWait:0.0}":""):L("СКМ   ПОДСТВОЛЬНИК","MMB   LAUNCHER"),17,game.ArcMode?Panel:Mint);
         }
         if(!game.Calls.Seated&&!game.Calls.Single&&!string.IsNullOrEmpty(game.Front.Hint))
         {

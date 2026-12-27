@@ -18,10 +18,10 @@ public sealed partial class Combat
         int side=b.IsCt?-1:1,gate=Strongholds.Gate(b.IsCt),enemy=Strongholds.Gate(!b.IsCt);
         int column=Column(b.SquadSlot),near=b.IsCt?6:5,far=b.IsCt?5:6;
         int upper=b.IsCt?1:2,lower=b.IsCt?2:1;
-        bool Held(int site)=>sectors[site].Owner==side&&!sectors[site].Contested;
-        // Front-line platoons move up when E unlocks the gate. Retain a rear
+        bool Held(int site)=>sectors[site].Owner==side&&sectors[site].Secure;
+        // The relay is a tactical staging point, never a capture lock. Keep a rear
         // guard, flank screens and a small relay guard during a breach.
-        bool alarm=sectors[gate].Contested||Strongholds.Open(sectors,b.IsCt)||BaseFor(b.IsCt).AlertUntil>Time;
+        bool alarm=sectors[gate].Attacked(side)||Strongholds.Open(sectors,b.IsCt)||BaseFor(b.IsCt).AlertUntil>Time;
         if(column==2||b.SquadSlot==3&&b.Role==1||alarm&&(column==7||b.Role==1))return gate;
         int file=FileInColumn(b.SquadSlot);
         bool sentry=(file&3)==0;

@@ -127,7 +127,7 @@ internal static partial class CommandScreen
             if(tier>0&&g.FacilityHealth.Length>slot)T(x+225,152,g.FacilityHealth[slot]+" HP",14,soft);
             if(active)
             {
-                T(x+19,114,c.Progress>=1?L("Освободите площадку","Clear the pad"):L("Монтаж   ","Building   ")+(int)(100*c.Progress)+"%",16,gold);
+                T(x+19,114,c.Worker==0?L("Ожидает инженера   ·   8 + E","Awaiting engineer   ·   8 + E"):c.Progress>=1?L("Освободите площадку","Clear the pad"):L("Инженер #","Engineer #")+c.Worker+"   /   "+(int)(100*c.Progress)+"%",16,gold);
                 R(x+6,95,320*c.Progress,5,gold);
             }
             else if(tier>=cap)T(x+19,114,L("Полностью улучшено","Fully upgraded"),16,cold);
@@ -154,7 +154,7 @@ internal static partial class CommandScreen
             T(x+57,y+37,Army.Name(kind,h.East,g.Language),18,unlocked?ink:soft);
             T(x+301,y+38,(i+4).ToString(),15,soft);
             int points=Army.Weight(kind);
-            string price=Army.Cost(kind)+L(" ВЛ"," INF")+"  ·  "+points+(points==1?L(" место"," slot"):L(" места"," slots"));
+            string price=Army.Cost(kind,h.Mask)+L(" ВЛ"," INF")+"  ·  "+points+(points==1?L(" место"," slot"):L(" места"," slots"));
             T(x+57,y+12,unlocked?price:L("Нужна наука   ","Research   ")+Tech.Topic(Army.Requires(kind),h.East,g.Language),15,unlocked?gold:hot);
         }
         T(83,-225,L("Очередь","Queue"),16,soft);
@@ -171,7 +171,7 @@ internal static partial class CommandScreen
         if(g.OrdersForHQ.Length>0)
         {
             var first=g.OrdersForHQ[0];
-            int need=Army.Weight(first),cost=Army.Cost(first);
+            int need=Army.Weight(first),cost=Army.Cost(first,h.Mask);
             if(g.OpenPositions==0)next=L("Все в строю. Заказ ждёт свободного места в составе.","Full roster. Orders wait for an opening.");
             else if(s.Men+need>s.MenMax)
             {next=L("Лимит пехоты. Освободи ещё ","Infantry limit. Free another ")+(s.Men+need-s.MenMax)+L(" или сними заказ."," or cancel the order.");status=gold;}

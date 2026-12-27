@@ -51,7 +51,7 @@ public sealed partial class Combat
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
         fundOpen=false;buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
         foreach(var b in Bots)ClearTasks(b);
-        ResetSectors();ResetSupport();
+        ResetSectors();ResetSupport();construction.Clear();toolSite=null;toolTick=-1;releaseTool=false;
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
         bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
@@ -147,16 +147,17 @@ public sealed partial class Combat
             return;
         }
         if(key==27||key=='C'){MapOpen=false;return;}
-        if(key=='B'){BuildShelter();return;}
-        if(key=='E'){BuildShelter(1);return;}
-        if(key=='G'){BuildGrid(true,true);return;}
+        if(key=='B'){QuickSite(1);return;}
+        if(key=='E'){QuickSite(2);return;}
+        if(key=='G'){QuickSite(3);return;}
         if(key=='V'){garageOpen=true;noticeUntil=0;return;}
         if(key=='X'&&Side>0){airdrop=!airdrop;return;}
         if(key=='5'){treeOpen=true;return;}
         if(key=='0'){Deploy(Side<0,cursor,true);return;}
         if(key>='7'&&key<='9'){RequestVehicle(key-'0');return;}
-        if(key>='4'&&key<='6'){Invest(key-'0',true);return;}
-        if(key=='3'){BuildDefense(true);return;}
+        if(key=='4'){QuickSite(3,true);return;}
+        if(key=='6'){Invest(6,true);return;}
+        if(key=='3'){QuickSite(6);return;}
         if(key!='1'&&key!='2')return;
         holdRally=false;
         rally=key=='2'?scene.Navigation.Nearest(cursor).Closest(cursor):null;

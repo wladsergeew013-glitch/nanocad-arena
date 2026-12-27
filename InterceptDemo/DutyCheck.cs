@@ -102,7 +102,7 @@ public sealed partial class Combat
             Check(sectors[gate].Owner==Side,"infantry holds sector");
             Time+=2;AssignVehicle(home,Side,commander);
             Check(home.Assignment==Sector.Count&&!sectors[gate].Contains(home.Destination)&&
-                Across(home.Destination,Strongholds.Position(!east))<430,"fire lane to exposed core");
+                Across(home.Destination,Strongholds.Core(!east))<430,"fire lane to exposed core");
             Check(Strongholds.Pressure(719.99)==1&&Strongholds.Pressure(720)==3&&
                 Strongholds.Pressure(1199.99)==3&&Strongholds.Pressure(1200)==6,"late phases");
             // The rear guard keeps its post. Only the mobile file that has

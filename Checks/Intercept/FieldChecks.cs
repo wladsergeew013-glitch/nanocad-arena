@@ -123,14 +123,14 @@ internal static class FieldChecks
         Assert(g.Snapshot().Field.Tree&&g.Snapshot().Economy.Home.Science==0,"Study node");
         Keys('0');
         var home=g.Snapshot().Economy.Home;
-        Assert(home.Generator==1&&home.Integrity==Strongholds.Integrity+400&&home.Gear==1&&g.Money==purse&&g.TeamCredits==1150,"Two economies");
+        Assert(home.Generator==0&&home.Integrity==Strongholds.Integrity+400&&home.Gear==1&&g.Money==purse&&g.TeamCredits==1750,"Two economies");
         Keys('2');Assert(!g.MapOpen&&g.Snapshot().Field.Rally.HasValue,"Rally order");
         Keys('C','1');Assert(g.Snapshot().Field.Rally==null,"Return to flag");
         foreach(var b in g.Bots)b.NextShot=double.PositiveInfinity;
         Wait(322);
         g.Advance(p,new GameInput(Forward:1,Walk:true),.05);Assert(g.Sprinting,"Sprint");
         g.HurtPlayer(20,p,p.Eye+new V(100,0,0));
-        Assert(g.Snapshot().DamageFrom.HasValue&&g.Snapshot().Lost==10,"Damage and bearing");
+        Assert(g.Snapshot().DamageFrom.HasValue&&g.Snapshot().Lost==7,"Damage and bearing");
         g.HurtPlayer(500,p);Wait(4);
         int alive=g.Bots.Count(b=>b.Alive);
         for(int i=0;i<30;i++)g.Advance(p,new GameInput(Jump:true){SpaceHeld=true},.025);
@@ -161,12 +161,12 @@ internal static class FieldChecks
                 g.Step(.025,p,new GameInput{UseHeld=true});
             }
         }
-        Build(122);
+        Build(319);team=g.TeamCredits;Build(3);
         Assert(g.Snapshot().Sectors[1].Hull==320&&g.TeamCredits==team-800&&g.Money==cash&&g.Snapshot().Economy.Home.Power==15,"Hold to build with team resources");
         Park(far,800);
         Assert(g.RoundNumber==1&&!g.MatchComplete&&g.TeamCredits>team,"Flags provide income without ending the game");
         Park(center+new V(0,200,0),4);
-        Assert(g.Snapshot().Sectors[1].Contested,"Enemy just outside flag blocks the spawn");
+        Assert(!g.Snapshot().Sectors[1].Contested,"Enemy outside the flag does not vote");
         rival.Health=10000;
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
@@ -174,7 +174,8 @@ internal static class FieldChecks
         Keys('X','R','1',13);Assert(g.Dead,"Cannot confirm a contested point");
         Park(far,3);Keys('1',13);
         Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<Sector.Radius&&scene.CanOccupy(p.Eye)&&!scene.CanOccupy(center),"Teleport inside the sector and outside its solid tower");
-        Keys('C','4','C');
+        var nodeZero=g.Snapshot().Grid[0].Point;
+        p.Place(scene,nodeZero+new V(106,0,0));Keys('C','4','C');Build(242);
         g.HurtPlayer(500,p);Park(far,410);
         var destination=g.Snapshot().Field.Cursor;
         int fare=g.Money;
@@ -209,7 +210,7 @@ internal static class FieldChecks
         center=Sector.Location(0);
         p.Place(scene,center-new V(80,0,0),Math.PI/2);Keys('5');
         Assert(g.Snapshot().Front.Site==null,"Cannot build a plant on a flag");
-        Park(far,208);Build(64);
+        Park(far,208);Build(322);
         Assert(g.Snapshot().Sectors[0].Hull>0,"Machine defense established");
         p.Place(scene,Strongholds.Approach(true));rival.NextShot=0;
         for(int i=0;i<2000&&g.Snapshot().Sectors[0].Owner!=1;i++)Keys();
@@ -271,7 +272,8 @@ internal static class FieldChecks
         Assert(g.Snapshot().Economy.Home.Unit==0,"Vacant vehicle slot");
         ReadyBuilding("Works",1);
         Park(rival.Home,1);
-        Keys('C','4','X');Point(379);inf=g.TeamCredits;
+        p.Place(scene,g.Snapshot().Grid[0].Point+new V(106,0,0));Keys('C','4','C');Build(242);
+        p.Place(scene,bay+new V(15,0,0));Keys('C','X');Point(379);inf=g.TeamCredits;
         Keys('7');Assert(g.TeamCredits==inf&&g.Snapshot().Economy.Home.Unit==0,"Airlift cannot enter fog");
         Point(-379);Keys('7');
         Assert(g.Snapshot().Economy.Home.AirTime>2.9&&g.TeamCredits==inf-850,$"Vehicle dispatched {g.Snapshot().Notice}");
@@ -283,24 +285,40 @@ internal static class FieldChecks
         p.Place(scene,center,0);Park(rival.Home,540);
         Keys('C');
         Point((center.X-g.Snapshot().Field.Cursor.X)*Sector.MapScale);
-        int start=g.TeamCredits;
-        int scrap=g.Snapshot().Economy.Home.Metal;
-        Keys('N','1',13,'2',13,'N','4');
+        far=rival.Home;
+        // A neutral scrapyard pays neither side. HQ continues supplying metal while the engineer works.
+        int BasicIncome()=>3*(int)Math.Max(0,Math.Floor((g.Time-Combat.WarmupDuration)/5));
+        int scrap=g.Snapshot().Economy.Home.Metal-BasicIncome();
+        int MetalSpent()=>scrap+BasicIncome()-g.Snapshot().Economy.Home.Metal;
+        void LocalJob(char key,V site,int ticks)
+        {
+            var offset=center-g.Snapshot().Field.Cursor;
+            g.Advance(p,new GameInput(Dx:offset.X*Sector.MapScale,Dy:-offset.Y*Sector.MapScale),.025);
+            Keys('N',key,13,'C');
+            Assert(!g.MapOpen&&g.Snapshot().Projects.Any(j=>j.Worker==0&&j.Progress==0),"physical marker "+key);
+            p.Place(scene,site+new V(-109,0,64.03));
+            Build(ticks);
+        }
+        LocalJob('1',Combat.Facility(0,0),402);
+        Keys('C');LocalJob('2',Combat.Facility(0,1),162);
+        p.Place(scene,g.Snapshot().Grid[0].Point+new V(106,0,0));Keys('C','4','C');Build(242);
         Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==17&&
-            g.TeamCredits==start-600&&g.Snapshot().Economy.Home.Metal==scrap-72,
-            $"Flag structures {g.Snapshot().Walls.Length} {g.Snapshot().Notice}");
-        Keys('G');
-        Assert(g.TeamCredits==start-600&&g.Snapshot().Economy.Home.Metal==scrap-72,"Cannot place generator on flag");
-        Keys('N','4',13,'N','C');
-        Assert(g.Snapshot().Improved==1&&g.TeamCredits==start-1150&&g.Snapshot().Economy.Home.Metal==scrap-112,"Bunker upgrade");
+            MetalSpent()==72,
+            $"Flag structures {g.Snapshot().Walls.Length}, metal spent {MetalSpent()}, gen {g.Snapshot().Economy.Home.Generator} {g.Snapshot().Notice}");
+        int start=g.TeamCredits;
+        Keys('C','G');
+        Assert(g.TeamCredits==start&&MetalSpent()==72,"Cannot place generator on flag");
+        LocalJob('4',Combat.Facility(0,0),282);
+        Assert(g.Snapshot().Improved==1&&MetalSpent()==112,"Bunker upgrade");
         var cover=Combat.Facility(0,1);
         Assert(scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))<.5,"Cover blocks traces");
         var currentPower=g.Snapshot().Economy.Home.Power;
         // Five seconds at 0.60 E/s yield exactly three units on the integer display.
         Park(rival.Home,200);Assert(g.Snapshot().Economy.Home.Power==currentPower+3,"Level one generator: 3 E per 5s");
+        int beforeAttack=g.Snapshot().Walls.Count(w=>w.Side==1);
         rival.NextShot=0;rival.Health=100000;
         Park(cover+new V(105,0,64),1150);
-        Assert(g.Snapshot().Walls.Count(w=>w.Side==1)<20,"Enemies destroy facilities");
+        Assert(g.Snapshot().Walls.Count(w=>w.Side==1)<beforeAttack,"Enemies destroy facilities");
         g.RestartRound(p,true);
         Assert(g.Snapshot().Walls.Length==0&&scene.Trace(cover+new V(-40,0,20),cover+new V(40,0,20))>.999,"Reset clears cover");
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
@@ -323,20 +341,23 @@ internal static class FieldChecks
             p.Place(scene,v+new V(106,0,0),0);
             var offset=v-g.Snapshot().Field.Cursor;
             g.Advance(p,new GameInput(Dx:offset.X*Sector.MapScale,Dy:-offset.Y*Sector.MapScale),.025);
-            Keys(13);
+            Keys(13,'C');
+            Assert(g.Snapshot().Projects.Any(j=>j.Worker==0&&j.Slot==i&&j.Kind==Purchase.Grid),"flagged job "+i);
+            far=rival.Home;Build(236);int cashBefore=g.TeamCredits;Build(6);
+            Assert(g.TeamCredits<=cashBefore-360&&g.TeamCredits>=cashBefore-600,"single grid payment "+i);
+            Keys('C','N','3');
         }
         Node(0);Node(1);Node(2);
         Assert(g.Snapshot().Economy.Home.Generator==3,"Independent generators");
-        int remainder=g.TeamCredits;
-        Node(3);
-        Assert(g.TeamCredits==remainder&&g.Snapshot().Grid[3].Owner==0,"Fourth generator refused before payment");
+        Node(3);Node(4);Node(5);
+        Assert(g.Snapshot().Economy.Home.Generator==6&&g.Snapshot().Grid.All(v=>v.Owner==1),"All six generators accepted");
         Keys('N','5','7','0','C');
         p.Place(scene,Strongholds.Approach(false),0);Park(rival.Home,1010);
         Keys('C','5','8','0','N','3');Node(0);
-        Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==3,$"Upgrade without adding a station. {g.Snapshot().Notice}");
+        Assert(g.Snapshot().Grid[0].Tier==2&&g.Snapshot().Economy.Home.Generator==6,$"Upgrade without adding a station. {g.Snapshot().Notice}");
         Keys('N','C');
         g.RestartRound(p,true);
-        Console.WriteLine("Command priorities, gates, loadouts, generator cap, upgrade and destructible cover passed.");
+        Console.WriteLine("Command priorities, gates, loadouts, six independent generators, upgrade and destructible cover passed.");
         foreach(var side in new[]{Team.T,Team.CT})
         {
             g=new Combat(scene,true);g.RestartRound(p);g.ChangeTeam(side,p);

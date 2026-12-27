@@ -102,6 +102,7 @@ internal static class VehicleChecks
             // Public API only. Click the starting chassis on the factory screen
             // and take the seat, on the very DLL loaded by this test harness.
             g.RestartRound(p,true);
+            if(g.Snapshot().Automatic)Keys('M','T','M');
             Keys('M','V');
             void Click(double x,double y)
             {
@@ -116,7 +117,7 @@ internal static class VehicleChecks
             Check(!g.Driving&&g.Snapshot().Drive.Boarding==0,"wait for warmup");
             Wait(330);
             Check(g.Driving&&g.Snapshot().Economy.Home.PilotId==-1&&g.Snapshot().Drive.Cockpit&&
-                !g.Snapshot().Field.Open&&g.TeamCredits==balance,"workshop boarding from reserved start");
+                !g.Snapshot().Field.Open&&g.TeamCredits==balance,$"workshop boarding from reserved start. {g.Driving} pilot {g.Snapshot().Economy.Home.PilotId} open {g.Snapshot().Field.Open} credits {balance} to {g.TeamCredits} {g.Snapshot().Notice}");
             Console.WriteLine($"Drive {(east?"Glint":"Buggy")}: boarding, HUD, boost, controls, impacts, exits and squad pickup passed.");
         }
         VehicleTrips.Run(scene);

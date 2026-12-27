@@ -85,7 +85,7 @@ internal static class AidChecks
             void Key(int key)=>g.Advance(p,new GameInput(Actions:new[]{key}),.025);
             void Down(Combat.Bot b,bool critical=false)
             {
-                typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null});
+                typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null});
             }
             Frame Shot(string key)
             {
@@ -128,7 +128,7 @@ internal static class AidChecks
             Check(Shot("map").Labels.Any(l=>l.Text.Contains("В ПУТИ")),"dispatch shown on map");
             Key('M');Step(49);
             Check(Self().Stage==CareStage.Treating&&Self().Helper==a.Id&&Self().Progress>0&&
-                  (a.Eye-origin).Length<85,"medic walked to target");
+                  (a.Eye-origin).Length<85,$"medic walked to target, gap {(a.Eye-origin).Length:F1}, backup {(backup.Eye-origin).Length:F1}");
             Check(g.Snapshot().Actors.Count(x=>x.CareGoal!=null&&x.Working&&x.CareProgress>0)==1,"one active aid animation");
             Check(Shot("treating").Labels.Any(l=>l.Text.Contains(east?"РЕМОНТ":"ПОМОЩЬ")),"care visible over field");
             Key('M');Step(10);

@@ -63,7 +63,15 @@ internal static partial class WorldArt
         int pose=seed%4, sign=(seed&1)==0?1:-1;
         var profile=preview??FallProfile.For(!demolition&&actor.IsCt,actor.End);
         double age=(actor.FallAge>0?actor.FallAge:actor.Fall*.6)*(600.0/profile.DurationMs);
-        bool dissolve=actor.End is EndEffect.Mist or EndEffect.Acid;
+        if(actor.End==EndEffect.Mist)
+        {
+            double progress=age/.6;
+            if(progress<1.6)
+                foreach(var mote in Evaporate(actor,eye,demolition,crowded,progress,profile,scratch))
+                    yield return mote;
+            yield break;
+        }
+        bool dissolve=actor.End==EndEffect.Acid;
         if(dissolve&&age>=.67)yield break;
         var foot=Ground(scene,actor.Eye-Z*64,out var n);
         double distance=(foot-eye).Length;
@@ -250,7 +258,7 @@ internal static partial class WorldArt
         }
         if(near&&age<1)
         {
-            if(dissolve)Emit(mesh,foot+n*(t*20+5),t,actor.End==EndEffect.Mist?0x8EEFFF:0x9FE246,9);
+            if(dissolve)Emit(mesh,foot+n*(t*20+5),t,0x9FE246,9);
             else if(actor.End==EndEffect.Heat)Emit(mesh,hip,age,0xFF6D24,8);
             else if(actor.Fragment||split)
             {

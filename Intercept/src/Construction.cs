@@ -125,6 +125,7 @@ public sealed partial class Combat
     private void Interact(Player player,GameInput input,double dt)
     {
         hint="";
+        if(releaseTool){hold=0;return;}
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
         if(Progression&&patient==0&&input.UseHeld&&NearbyPatient()!=null){hold=0;return;}
         if(Progression&&patient==0&&AccessStation(player,input.Actions?.Contains((int)'E')==true))return;
@@ -140,7 +141,9 @@ public sealed partial class Combat
             if(input.Actions?.Contains((int)'E')==true)UseBox(crate);
             return;
         }
-        if(!Demolition&&ServiceHint(input.Actions?.Contains((int)'E')==true))return;
+        if(Progression&&HelpCampus(input.UseHeld&&!input.Fire,dt))return;
+        if(Progression&&UseTool(input.UseHeld&&!input.Fire,dt))return;
+        if(!Demolition&&ServiceHint(input.Actions?.Contains((int)'E')==true,input.UseHeld&&!input.Fire,dt))return;
         if(sector>=0)
         {
             var s=sectors[sector];
@@ -152,12 +155,10 @@ public sealed partial class Combat
             bool can=TeamCredits>=800&&home.Power>=15&&home.HQ.Metal-MaterialsHeld().Metal>=WorkSpecs.Metal(Purchase.Flag);
             hint=Language.Pick("E   УДЕРЖАТЬ   /   БАШНЯ ","HOLD E   /   TOWER ")+s.Name+
                 "   "+WorkSpecs.Cost(Purchase.Flag,800,15,Language)+(can?"":Language.Pick("   МАЛО РЕСУРСОВ","   NEED FUNDS"));
-            hold=input.UseHeld&&!input.Fire&&can?Math.Min(1,hold+dt/(classId==2?1.5:3)):0;
-            if(hold>=.9999)
+            if(input.UseHeld&&!input.Fire&&can&&!SiteReserved(Purchase.Flag,sector))
             {
-                if(!Pay(home,Purchase.Flag,800,15,item:sector))return;
-                hold=0;
-                TowerState(sector,true);Cue(Sound.Order);hint="";
+                MarkTool(Purchase.Flag,sector,s.Center);
+                UseTool(true,dt);
             }
             return;
         }

@@ -1,0 +1,111 @@
+namespace CadDustLab;
+
+// Camera-facing slices stay in BSP order. Split polygons sample the same
+// projected field, so neither the near plane nor a wall restarts the texture.
+internal readonly record struct HeatSpot(float X,float Y,float Radius,float DX,float DY,
+    float Aspect,float Heat,float Strength,float Phase,float Seed,bool Ionic);
+
+internal readonly struct FireBrush
+{
+    private readonly float cx,cy,s,t,aspect,heat,alpha;
+    private readonly int u,v,stepX;
+    private readonly int[] gradient;
+    public FireBrush(HeatSpot spot,float left,float top,float scale)
+    {
+        cx=left+(800+spot.X)*scale-.5f;
+        cy=top+(450-spot.Y)*scale-.5f;
+        float unit=1/Math.Max(.5f,spot.Radius*scale);
+        stepX=spot.Radius*scale>=30?2:1;
+        s=spot.DX*unit;t=-spot.DY*unit;
+        aspect=spot.Aspect;
+        u=(int)(spot.Seed*631-spot.Phase*96);
+        v=(int)(spot.Seed*107+spot.Phase*17);
+        heat=spot.Heat;alpha=spot.Strength;
+        gradient=spot.Ionic?Colors.Ion:Colors.Fuel;
+    }
+
+    // Only the small spans occupied by a visible fire patch are shaded.
+    // The turbulence tile repeats without a seam, and is shared by every jet.
+    internal void Shade(int[] pixels,int width,int y,int start,int stop)
+    {
+        float a=(start-cx)*s+(y-cy)*t,b=((y-cy)*s-(start-cx)*t)*aspect;
+        float step=t*aspect*stepX,advance=s*stepX;
+        var noise=Colors.Turbulence;
+        int offset=y*width;
+        for(int x=start;x<stop;x+=stepX,a+=advance,b-=step)
+        {
+            float r=a*a+b*b;
+            if(r>=1)continue;
+            int nu=(int)(a*42+128)+u,nv=(int)(b*57+128)+v;
+            float density=(1-r);
+            float turbulence=noise[(nu&255)|((nv&255)<<8)];
+            float value=density*(1.16f+turbulence)-.10f;
+            if(value<=0)continue;
+            int k=Math.Min(255,(int)(value*value*alpha*212));
+            if(k<=0)continue;
+            int index=(int)(heat+value*98-a*15);
+            int color=gradient[Math.Clamp(index,0,255)];
+            int end=Math.Min(stop,x+stepX);
+            for(int j=x+offset;j<end+offset;j++)
+            {
+                int old=pixels[j];
+                int rb=((old&0xff00ff)*(256-k)+(color&0xff00ff)*k+0x800080)>>8;
+                int g=((old&0x00ff00)*(256-k)+(color&0x00ff00)*k+0x008000)>>8;
+                pixels[j]=unchecked((int)0xff000000)|(rb&0xff00ff)|(g&0xff00);
+            }
+        }
+    }
+
+    private static class Colors
+    {
+        internal static readonly float[] Turbulence=Bake();
+        internal static readonly int[] Fuel=Ramp(0x393246,0x5D3024,0xC62A0B,0xFF4008,0xFF780A,0xFFBC28,0xFFF09B,0xFFFFF1);
+        internal static readonly int[] Ion=Ramp(0x262338,0x56243D,0xBD2847,0xF14559,0xFF8364,0xFFC79E,0xC6FAFF,0xFCFEFF);
+        private static int[] Ramp(params int[] colors)
+        {
+            var result=new int[256];
+            for(int j=0;j<result.Length;j++)
+            {
+                double position=j*(colors.Length-1)/255d;
+                int a=Math.Min(colors.Length-2,(int)position);
+                for(int channel=0;channel<24;channel+=8)
+                {
+                    int from=colors[a]>>channel&255,to=colors[a+1]>>channel&255;
+                    result[j]|=(int)Math.Round(from+(to-from)*(position-a))<<channel;
+                }
+            }
+            return result;
+        }
+        private static float[] Bake()
+        {
+            uint state=633199;
+            var field=new float[256*256];
+            static float Smooth(float x)=>x*x*(3-2*x);
+            for(int step=32;step>=2;step/=2)
+            {
+                int n=256/step;
+                float gain=.56f*MathF.Pow(step/32f,.68f);
+                var knots=new float[n*n];
+                for(int i=0;i<knots.Length;i++)
+                {
+                    state=unchecked(state*1664525u+1013904223u);
+                    knots[i]=((state>>8)/8388608f-1)*gain;
+                }
+                for(int y=0;y<256;y++)
+                {
+                    float fy=Smooth((y%step)/(float)step);
+                    int row=y/step*n,next=(row+n)%knots.Length;
+                    for(int x=0;x<256;x++)
+                    {
+                        float fx=Smooth((x%step)/(float)step);
+                        int left=x/step,right=(left+1)%n;
+                        float t=knots[row+left]*(1-fx)+knots[row+right]*fx;
+                        float b=knots[next+left]*(1-fx)+knots[next+right]*fx;
+                        field[y*256+x]+=t*(1-fy)+b*fy;
+                    }
+                }
+            }
+            return field;
+        }
+    }
+}

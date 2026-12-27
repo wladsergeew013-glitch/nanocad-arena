@@ -48,6 +48,7 @@ public sealed partial class Combat
                 CheckFieldWorks(scene,east);
                 CheckSalvage(scene,east);
                 CheckCampus(scene,east);
+                CheckCampaign(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);
             }
@@ -85,7 +86,7 @@ public sealed partial class Combat
         g.Bots.Clear();
         int side=east?-1:1;
         // A, D and E must be ignored. B and C are safe, F is contested, G is hostile.
-        for(int i=0;i<7;i++)g.sectors[i]=new(i,i==6?-side:side,0,i==5);
+        for(int i=0;i<7;i++)g.sectors[i]=new(i,i==6?-side:side,i==6?-side:side,i==5);
         var plant=Sector.Location(4);
         g.factory=plant;
         var rear=Strongholds.Rear(east);

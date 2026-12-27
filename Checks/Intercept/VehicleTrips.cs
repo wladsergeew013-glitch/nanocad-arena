@@ -23,9 +23,14 @@ internal static class VehicleTrips
             void Step(GameInput input){bot.Eye=bot.Home;g.Advance(p,input,.025);}
             var bay=Strongholds.Bay(east);
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('M','T','4','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
-            Check(g.Snapshot().Economy.Home.Generator==1,"generator");
+            Keys('M','T','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
             while(g.Time<12)Step(default);
+            var node=g.Snapshot().Grid[east?5:0].Point;
+            p.Place(scene,node+new V(106,0,0));
+            Keys('8','M','4','C');
+            Check(g.Snapshot().Economy.Home.Generator==0,"generator not usable from a map click");
+            for(int i=0;i<241;i++)Step(new GameInput{UseHeld=true});
+            Check(g.Snapshot().Economy.Home.Generator==1,"generator");
             Check(g.Snapshot().CanExchange&&g.Snapshot().Economy.Home.Position==bay,"parked for exchange");
             p.Place(scene,bay+new V(0,east?330:-330,0));
             void UpTo(double second)
@@ -41,7 +46,15 @@ internal static class VehicleTrips
                 Keys('C','J',key,'C');
                 var before=g.Snapshot().Economy.Home.Campus;
                 Check(before.Construction!=null,"start campus "+(char)key+" tier "+level);
-                UpTo(g.Time+4.1+2*level);
+                bool lab=key=='1';
+                var pad=Combat.CampusPad(Combat.CampusSlot(east,lab));
+                p.Place(scene,pad+new V((lab?152:181)*(east?-1:1),0,64.03));
+                Keys('8');
+                Check(before.Worker==0,"no hidden engineer in practice");
+                UpTo(g.Time+1);
+                Check(g.Snapshot().Economy.Home.Campus.Progress==0,"no remote assembly");
+                double finish=g.Time+(lab?12:16)+4*(level-1)+.3;
+                while(g.Time<finish)Step(new GameInput{UseHeld=true});
                 var after=g.Snapshot().Economy.Home.Campus;
                 Check(after.Construction==null&&(key=='1'?after.Lab:after.Works)==level,"complete campus "+(char)key+" tier "+level);
             }

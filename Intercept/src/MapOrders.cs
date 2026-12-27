@@ -66,8 +66,11 @@ internal static partial class CommandScreen
         {
             foreach(var s in g.Sectors)if((p-s.Center).Length<220)return s.Name;
             for(int i=0;i<g.Grid.Length;i++)if((p-g.Grid[i].Point).Length<170)return "E"+(i+1);
-            if((p-Strongholds.Position(true)).Length<450)return L("Ядро","Core");
-            if((p-Strongholds.Position(false)).Length<450)return L("Штаб","HQ");
+            foreach(bool east in new[]{true,false})
+            {
+                if((p-Strongholds.Core(east)).Length<200)return L("Ядро","Core");
+                if((p-Strongholds.Position(east)).Length<230)return L("Штаб","HQ");
+            }
             return L("Метка","Mark");
         }
         string Goal(OrderStop t)=>t.Window>=0?L("Окно","Bay"):t.Node>=0?"E"+(t.Node+1):Place(t.Point);

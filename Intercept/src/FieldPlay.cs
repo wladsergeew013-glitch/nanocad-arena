@@ -160,6 +160,7 @@ public sealed partial class Combat
         if(events.Count>=4)events.RemoveAt(0);
         events.Add(new(Time,source,victim,east,item));
         if(reviewHost!=null)JournalEvent($"#{source} → #{victim}  ·  {item}");
+        if(Progression)return; // A kill must not finance replacement troops.
         if(east==(PlayerTeam==Team.CT))TeamCredits=Math.Min(5000,TeamCredits+180);
         else enemyCredits=Math.Min(5000,enemyCredits+180);
     }
@@ -218,7 +219,7 @@ public sealed partial class Combat
         double t=FireTrace(orb.Position,target);
         if(t>=.999 && u<1){Pulse=new(target,age,false);return;}
         var p=orb.Position+(target-orb.Position)*Math.Max(0,t-.05);
-        Pulse=new(p,0,true);orbAt=Time;Cue(Sound.Pulse);
+        Pulse=new(p,0,true);orbAt=Time;ShellBurst(p,Side);
         if(!Demolition)
             foreach(var s in sectors)
                 if(s.Hull>0&&s.Owner!=Side&&(s.Center-p).Length<155&&FireTrace(p,s.Center)>.999)BreakTower(s.Id,240);
@@ -252,7 +253,7 @@ public sealed partial class Combat
             var center=b.Eye-new V(0,0,24);
             double distance=(p-center).Length;
             if(distance<155 && FireTrace(p,center)>.999)
-                Damage(b,120-distance*.64,true,center,item:"PULSE",source:p);
+                Damage(b,120-distance*.64,true,center,item:"PULSE",source:p,impact:DamageType.Siege);
         }
     }
 }

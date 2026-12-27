@@ -161,7 +161,7 @@ public sealed partial class Combat
                 else
                 {
                     before=Health;guard=Armor;
-                    HurtPlayer((int)Math.Ceiling(damage),player,shot.Origin,Balance.Impact(model),FinishEffect(model.Shape));
+                    HurtPlayer(damage,player,shot.Origin,Balance.Impact(model),FinishEffect(model.Shape));
                     after=Health;remaining=Armor;
                 }
                 if(shot.Owner is {} killer&&before>0&&after<=0)
@@ -187,7 +187,7 @@ public sealed partial class Combat
         double before=0,double after=0,int guard=0,int remaining=0)
     {
         var mark=new MossMark(shot.Id,shot.Owner?.Id??0,shot.Side,shot.Start+age,age,point,kind,id,before,after,guard,remaining);
-        if(kind!=MossTarget.Range)
+        if(shot.Owner==null)RangeReport(kind==MossTarget.Range?Kits["moss"].Range:(point-shot.Origin).Length,kind==MossTarget.Range);
         {
             if(mossSplashes.Count>=32)mossSplashes.RemoveAt(0);
             mossSplashes.Add(mark);

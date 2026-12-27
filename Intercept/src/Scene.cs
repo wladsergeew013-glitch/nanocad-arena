@@ -26,6 +26,8 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal double SortKey;
     // Atmosphere travels with its world polygon when a BSP plane splits it.
     internal byte Opacity {get;set;}=255;
+    // One-based index into this frame's projected particles. Negative means vector fallback.
+    internal int FireLayer {get;set;}
     public DraftMark[]? Marks {get;init;}
     private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}
 
@@ -34,7 +36,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal void Reuse(V[] points,int color,int face)
     {
         System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
-        vertices=points;tint=color;tag=face;Opacity=255;Center=CenterOf(points);SortKey=0;
+        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Center=CenterOf(points);SortKey=0;
     }
 }
 // Thousands of faces per view. Store their immutable descriptors in the list
@@ -43,11 +45,16 @@ public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1)
 {
     // Optional atmospheric pass. Solid geometry always carries the silhouette.
     public byte Opacity {get;init;}=255;
+    internal int FireLayer {get;init;}=0;
 }
 public sealed record ScreenLabel(V Position,string Text,double Height=20,int Color=0x171918);
 public sealed record ScreenStroke(V[] Points,bool Closed=false,int Color=0x171918,int Weight=30);
 public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFaces,int VisiblePatches)
-{public List<ScreenLabel> Labels {get;init;}=new();public List<ScreenStroke> Strokes {get;init;}=new();}
+{
+    public List<ScreenLabel> Labels {get;init;}=new();
+    public List<ScreenStroke> Strokes {get;init;}=new();
+    internal List<HeatSpot>? Flames {get;init;}
+}
 
 public sealed partial class Scene
 {
@@ -474,7 +481,7 @@ public sealed partial class Scene
         var points=ClipPlane(source.Points,plane,sign);
         Patch part=scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
             :new(points,source.Color,source.Normal,source.FaceId);
-        part.Opacity=source.Opacity;
+        part.Opacity=source.Opacity;part.FireLayer=source.FireLayer;
         return part;
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
@@ -556,6 +563,7 @@ public sealed partial class Scene
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
+        List<HeatSpot>? flames=combat is {Streams.Length:>0}?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
         bool outdoor=!Arena.Demolition;
         int Tint(int color,double range)=>outdoor?Mist(color,range,Arena.Snow):color;
@@ -590,7 +598,7 @@ public sealed partial class Scene
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
             double range=delta.Length;
-            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity});visiblePatches++;
+            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity,FireLayer=patch.FireLayer});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
@@ -598,7 +606,7 @@ public sealed partial class Scene
         var actors=renderScratch.Leaves;
         if(combat is not null)
         {
-            foreach(var p in WorldArt.Field(this,combat,eye,right,up))Insert(root,p,actors);
+            foreach(var p in WorldArt.Field(this,combat,eye,right,up,focal,flames))Insert(root,p,actors);
             foreach(var drop in combat.Drops)
             {
                 var d=drop.Position-eye;
@@ -748,7 +756,7 @@ public sealed partial class Scene
                 Screen(0xFFFFFF,new(-1,-1,0),new(1,-1,0),new(1,1,0),new(-1,1,0));
             }
         }
-        return new(polygons,eye,visibleFaces,visiblePatches){Labels=labels,Strokes=strokes};
+        return new(polygons,eye,visibleFaces,visiblePatches){Labels=labels,Strokes=strokes,Flames=flames};
     }
     internal bool HideInterface {get;set;}
     private Frame RenderPlan(CombatSnapshot combat)

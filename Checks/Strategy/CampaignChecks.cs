@@ -1,0 +1,131 @@
+namespace CadDustLab;
+public sealed partial class Combat
+{
+    private static void CheckCampaign(Scene scene,bool east)
+    {
+        int n=0;
+        string run=(scene.Arena.Snow?"Glacier":"Port")+(east?" east":" west");
+        void Check(bool success,string label)
+        {
+            if(!success)throw new InvalidOperationException($"Campaign / {run} / #{n+1} {label}");
+            n++;
+        }
+        var g=new Combat(scene,true,new CombatPreferences(9,1,4,10,east?Team.CT:Team.T,UiLanguage.English,false),16044);
+        var player=new Player(scene);
+        g.RestartRound(player,true);
+        g.Time=g.freezeEnds+1;
+        Check(g.Bots.Count==9&&g.Bots.Count(b=>b.Enemy)==5&&g.Manpower(g.home)==0&&g.Manpower(g.rival)==0,"five per side");
+        int held=g.Side;
+        foreach(int topic in new[]{3,18,19,20})
+        {
+            g.Time+=100;int before=g.Bots.Count;
+            g.ExpandForce(g.home,true);
+            if(topic==3)Check(before==g.Bots.Count,"even after 100 s, no population without research");
+            g.home.Mask|=1<<topic;
+            int extra=topic switch{3=>3,18=>11,19=>27,_=>59};
+            Check(g.Manpower(g.home)==extra&&g.Manpower(g.rival)==0,"only the researched side grows");
+        }
+        g.RestartRound(player,true);
+        g.Time=g.freezeEnds+1;
+        for(int i=0;i<g.sectors.Length;i++)g.sectors[i]=new(i,0,0,false);
+        Check(g.Income(held)==24&&g.Income(-held)==24,"economy with no income points");
+        g.sectors[1]=new(1,held,held,true);
+        Check(g.Income(held)==24&&Held(g.sectors,held)==0,"contested income paused");
+        g.sectors[1]=g.sectors[1] with{Contested=false};
+        Check(g.Income(held)>80&&Held(g.sectors,held)==1,"secure flags support replacements");
+        g.sectors[1]=new(1,0,0,false);
+        var peer=g.Bots.First(b=>!b.Enemy);
+        foreach(var grade in new[]{Plating.Light,Plating.Medium,Plating.Heavy})
+        {
+            g.home.Gear=grade==Plating.Medium?2:0;
+            FitTroop(peer,grade==Plating.Heavy?Troop.Heavy:Troop.Line);
+            g.suit=(int)grade;
+            Check(g.BotArmor(peer)==grade,"same class");
+            foreach(DamageType kind in Enum.GetValues<DamageType>())
+            foreach(int charge in new[]{0,1,SuitArmor(g.suit)})
+            {
+                peer.Health=g.Health=100;
+                peer.Vest=g.Armor=charge;
+                g.Damage(peer,24.6,false,peer.Eye,item:"TEST",impact:kind);
+                g.HurtPlayer(24.6,player,null,kind);
+                Check(peer.Health==g.Health&&g.Armor==peer.Vest,$"{kind} / {grade} / {charge} HP and shield");
+                if(kind==DamageType.Standard&&grade==Plating.Heavy)
+                    Check(100-g.Health==(charge==160?6:8),"heavy plates survive shield loss");
+            }
+        }
+        Check(Kits["cyclone"].Damage==22,"minigun base damage");
+        g.xp=500;g.home.Mask=(1<<Tech.Count)-1;
+        var phase=Kits["phase"];
+        int price=Army.EquipmentCost(phase.Id);
+        g.TeamCredits=price-1;
+        Check(!g.Buy(phase)&&g.TeamCredits==price-1&&!g.Owns(phase.Id),"no free PHASE");
+        g.TeamCredits=price;
+        Check(g.Buy(phase)&&g.TeamCredits==0&&g.Owns(phase.Id),"PHASE debited once");
+        g.TeamCredits=price;
+        Check(!g.Buy(phase)&&g.TeamCredits==price,"no duplicate issue");
+        Check(Army.Cost(Troop.Marksman,g.home.Mask)-Army.Cost(Troop.Marksman,0)==
+            Army.EquipmentCost("orion")-Army.EquipmentCost("scout"),"bot order pays for actual rifle");
+        var victim=g.Bots.First(b=>b.Enemy);
+        g.Damage(victim,5000,true,victim.Eye,critical:true);
+        Check(!victim.Alive&&g.TeamCredits==price,"kill grants no influence");
+        // A second worker picks up the same foundation. No material debit
+        // while walking or under fire, no shared progress across sides or levels.
+        g.RestartRound(player,true);
+        g.Time=g.freezeEnds+1;
+        var crew=g.Bots.Where(b=>!b.Enemy&&b.Alive).Take(2).ToArray();
+        var first=crew[0];var next=crew[1];
+        first.Role=next.Role=3;
+        int flag=east?3:0;
+        g.sectors[flag]=new(flag,held,held,false);
+        int metal=g.home.HQ.Metal;
+        var work=g.NewSite(first,Purchase.Cover,flag,true)!;
+        Check(work!=null,"grounded build site");
+        first.Eye=work!.Site;
+        g.StartJob(first,work);
+        for(int i=0;i<80;i++)g.BuildAsEngineer(first,.025);
+        Check(g.WorkProgress(first) is 49 or 50&&g.ProgressAt(!east,work)==0&&g.home.HQ.Metal==metal,"unpaid half built");
+        first.Eye=first.Home;
+        g.BuildAsEngineer(first,.025);
+        Check(!g.OnSite(first)&&g.WorkProgress(first) is 49 or 50,"off site work pauses");
+        first.Health=0;
+        g.StopWork(first,"test");
+        next.Eye=work.Site;
+        g.StartJob(next,work);
+        next.HitUntil=g.Time+1;
+        g.BuildAsEngineer(next,.025);
+        Check(!g.OnSite(next)&&g.WorkProgress(next) is 49 or 50,"handover while suppressed");
+        next.HitUntil=0;
+        for(int i=0;i<82;i++)g.BuildAsEngineer(next,.025);
+        Check(g.HasWall(flag+Sector.Count,held)&&g.ProgressAt(east,work)==0&&
+            g.home.HQ.Metal==metal-WorkSpecs.Metal(Purchase.Cover),"replacement completes, one charge");
+        g.RestartRound(player,true);
+        g.Time=g.freezeEnds+1;
+        // Test strength on both sides of the former time/gate restrictions.
+        foreach(int delay in new[]{0,800})
+        foreach(int point in new[]{0,1,2,3,4,5,6})
+        {
+            var pad=Sector.Location(point);
+            player.Place(scene,pad);
+            g.Time=g.freezeEnds+delay+1;
+            var allies=g.Bots.Where(b=>b.IsCt==east).ToArray();
+            var foes=g.Bots.Where(b=>b.IsCt!=east).ToArray();
+            foreach(var b in g.Bots){b.Health=100;b.Eye=b.Home;}
+            g.sectors[point]=new(point,-held,-held,false);
+            allies[0].Eye=foes[0].Eye=foes[1].Eye=pad;
+            g.SectorTick(.025,player);
+            Check(g.sectors[point].Contested&&g.sectors[point].Lift==-held,"2v2 holds");
+            foes[1].Health=0;
+            g.SectorTick(.025,player);
+            Check(!g.sectors[point].Contested&&g.sectors[point].Lift*held>-.999,"2v1 captures, dead excluded");
+            foreach(var ally in allies)ally.Eye=pad;
+            for(int i=0;i<402;i++)g.SectorTick(.025,player);
+            Check(g.sectors[point].Owner==held,"5v1 completes");
+            player.Place(scene,Strongholds.Rear(east));
+            foreach(var b in g.Bots)b.Eye=b.Home;
+            g.SectorTick(.025,player);
+            Check(!g.sectors[point].Contested&&g.sectors[point].Lift==held,"empty holds");
+        }
+        g.RestartRound(player,true);
+        Console.WriteLine($"PASS campaign {run}, {n} assertions");
+    }
+}

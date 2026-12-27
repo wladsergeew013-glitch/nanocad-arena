@@ -95,9 +95,12 @@ internal static partial class CommandScreen
         foreach(var force in new[]{home,g.Economy.Rival})
         {
             var basePoint=Strongholds.Position(force.East);
-            if((view.Plot(basePoint)-ptr).Length>18&&!view.OverBaseTag(ptr,force.East))continue;
+            bool core=(view.Plot(Strongholds.Core(force.East))-ptr).Length<=12;
+            if(!core&&(view.Plot(basePoint)-ptr).Length>15&&!view.OverBaseTag(ptr,force.East))continue;
             color=Banner.Color(force.East);
-            string name=force.East?L("Ядро","Core"):L("Штаб","HQ");
+            if(!core)return L("Штаб   /   выход пехоты","HQ   /   infantry deployment");
+            basePoint=Strongholds.Core(force.East);
+            string name=L("Ядро","Core");
             return name+(force.East==home.East||g.Seen(basePoint)?
                 $"   /   {force.Integrity} / {force.MaxIntegrity} HP   /   "+L("Башня ","Tower ")+force.Tower+" HP":
                 L("   /   Вне обзора","   /   No vision"));

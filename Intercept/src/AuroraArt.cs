@@ -2,157 +2,172 @@ namespace CadDustLab;
 
 internal static partial class WorldArt
 {
-    // All positions follow the server's individual clipped rays. Each lobe is
-    // convex so it can be clipped by the ordinary world BSP and CAD renderer.
-    private static IEnumerable<Patch> AuroraField(AuroraJet jet,CombatSnapshot game,V eye,V right,V up)
+    private static IEnumerable<Patch> AuroraField(AuroraJet jet,CombatSnapshot game,V eye,V right,V up,
+        double focal,List<HeatSpot> spots)
     {
         const int id=-5028;
-        double time=game.Time;
-        bool local=jet.Source==game.Viewer&&!game.ShoulderView&&!game.Dead&&!game.Hidden&&game.Weapon.Id=="aurora";
+        var forward=up.Cross(right);
+        double time=game.Time,phase=time*6.7+jet.Source*.61;
         var a=jet.Origin;
         double distance=(a-eye).Length;
-        bool near=local&&distance<22;
+        bool near=jet.Source==game.Viewer&&!game.ShoulderView&&!game.Dead&&!game.Hidden&&
+                  game.Weapon.Id=="aurora"&&distance<22;
         bool detail=distance<780;
         if(near)
         {
             V tip=ViewModels.Muzzle(game);
-            double focal=game.Scoped?720/Math.Tan(game.Fov*Math.PI/360):720;
-            a=eye+(right*tip.X+up*tip.Y)*(16/focal);
+            a=eye+forward*16+(right*tip.X+up*tip.Y)*(16/focal);
         }
         else if(detail)
         {
             var t=new Trail(a,jet.End(0),time,0){Source=jet.Source,Machine=jet.Ionic,Bearing=jet.Bearing};
             a=GunTip(t,game,eye,right,up,Combat.Kits["aurora"]);
         }
-        int flame=jet.Ionic?0xFF7385:0xFF5420;
-        int middle=jet.Ionic?0xFFC9A0:0xFFAF21;
-        int core=jet.Ionic?0xE4FFFF:0xFFF9B2;
-        double phase=time*8+jet.Source*.61;
-        Patch Lobe(V p,V x,V y,int color)=>new(new[]{
-            p-x*1.35-y*.12,p-x*.46-y*.87,p+x*.25-y,p+x*.82-y*.61,
-            p+x,p+x*.80+y*.60,p+x*.24+y,p-x*.45+y*.84},color,FaceId:id);
-
-        // A broad, curling shaft seen from outside. Looking straight along its
-        // axis, keep the reticle clear and show the edges instead.
         var axis=jet.End(0)-a;
         double length=axis.Length;
+        // Beyond the nozzle the spread is governed by the real cone, not a
+        // fixed visual aperture. A blocked ray must not grow to full width.
+        double slope=jet.Across.Length/Math.Max(1,jet.Axis.Length);
+        double widthScale=Math.Clamp(slope*6,.3,2.25);
         var normal=axis.Cross(eye-a).Unit;
-        if(normal.Length<.3)normal=up;
-        if(length>(near?18:4))
+        if(normal.Length<.3)normal=right;
+        var along=near?(up*.96-right*.72).Unit:axis.Unit;
+        double dx=along.Dot(right),dy=along.Dot(up),mag=Math.Sqrt(dx*dx+dy*dy);
+        if(mag<.02){dx=0;dy=1;}else{dx/=mag;dy/=mag;}
+        int spark=jet.Ionic?0xCFFFFF:0xFFEB86;
+
+        // A slice has one world plane and one texture origin, even when clipped.
+        // Screen bounds limit fill cost when the camera intersects another jet.
+        Patch? Puff(V p,double radius,double aspect,double temperature,double density,double seed,double speed,bool rises=false)
         {
-            double begin=near?16/length:.01;
-            double extent=near?Math.Min(1,81/length):1;
-            int segments=detail?9:5;
+            var d=p-eye;
+            double z=d.Dot(forward);
+            if(z<4.2||density<.015||radius<=0)return null;
+            double scale=focal/z,x=d.Dot(right)*scale,y=d.Dot(up)*scale;
+            double r=Math.Min(detail?155:89,radius*scale);
+            if(r<.55||Math.Abs(x)>800+r||Math.Abs(y)>450+r)return null;
+            spots.Add(new((float)x,(float)y,(float)r,(float)(rises?0:dx),(float)(rises?1:dy),
+                (float)aspect,(float)temperature,(float)density,(float)(time*speed),(float)(seed+jet.Source*.09),jet.Ionic));
+            var h=up*(r/scale);var w=right*(r/scale);
+            return new(new[]{p-h-w,p-h+w,p+h+w,p+h-w},0,FaceId:id){Opacity=0,FireLayer=spots.Count};
+        }
+        // Thin continuous fingers give the RGB-only CAD vector viewport a
+        // silhouette without turning translucent smoke into a solid surface.
+        if(length>(near?3:6))
+        {
+            int steps=detail?13:6;
             for(int layer=0;layer<(detail?3:2);layer++)
             {
-                V last=a+axis*begin,prev=normal*(near?.32:.6);
-                double span=extent-begin;
-                for(int i=1;i<=segments;i++)
+                V last=a,prev=normal*(near?.16:.51);
+                for(int i=1;i<=steps;i++)
                 {
-                    double u=i/(double)segments;
-                    double f=begin+span*u*(1-layer*.11);
-                    double w=Math.Sin(u*5.4-phase)*.18;
-                    double radius=near?1.8*Math.Sin(u*2.88):length*f*(.105+.025*Math.Sin(phase-u*10))*(1-u*u*u);
-                    var center=a+axis*f+normal*(radius*w);
-                    var edge=normal*(radius*(1-layer*.33));
+                    double u=i/(double)steps;
+                    double f=u*(1-.18*layer);
+                    if(near)f=35*f/(length*(1.15-f)+35*f);
+                    double rise=Math.Sin(u*11-phase)*.32+Math.Sin(u*22-phase*2)*.14;
+                    double w=(near?1.9*Math.Sqrt(widthScale):length*slope*.48)*Math.Sin(u*Math.PI)*(.88+.21*Math.Sin(phase*1.35-u*14));
+                    var center=a+axis*f+normal*(w*rise);
+                    var edge=normal*(w*(1-layer*.34)+.01);
                     yield return new(new[]{last-prev,center-edge,center+edge,last+prev},
-                        layer==0?flame:layer==1?middle:core,FaceId:id){Opacity=(byte)(layer==0?153:layer==1?208:247)};
+                        layer==0?(jet.Ionic?0xEC465B:0xEF4913):layer==1?0xFFAE21:spark,FaceId:id){FireLayer=-1};
                     last=center;prev=edge;
                 }
             }
         }
 
-        // Stagger the coils in depth so their size and hue evolve continuously.
-        // The nearest layer is bright. The outer, cooler ring breaks up into sparks.
-        for(int ring=3;ring>0;ring--)
+        // Fuel has a narrow, white-hot root, then entrains air and breaks up.
+        // The small t near the muzzle compensates for first-person perspective.
+        double Frac(double x)=>x-Math.Floor(x);
+        if(length>1&&(!near||axis.Dot(forward)>0))
         {
-            int count=6*ring;
-            int offset=ring==3?19:ring==2?7:1;
-            for(int k=0;k<count;k+=detail?1:3)
+            // Constant spacing in apparent radii avoids gaps along a long narrow jet.
+            double growth=length*slope/6.5;
+            int steps=near?14:Math.Clamp((int)Math.Ceiling(Math.Log(1+growth)/Math.Max(.01,slope)*1.12),
+                detail?19:12,detail?43:23);
+            for(int i=0;i<steps;i++)
             {
-                int i=k+offset;
-                var line=jet.End(i)-a;
-                double len=line.Length;
-                if(len<(near?20:5))continue;
-                double seed=i*2.399963;
-                double t=(time*(1.53+ring*.077)+seed)%1;
-                double pulse=Math.Sin(t*Math.PI);
-                double start=near?Math.Max(17/len,ring==3?.29:ring==2?.16:.05):.015;
-                double f=start+(.983-start)*t;
-                double radius=Math.Min(26,len*f*(ring==3?.041:.069))*(.12+.92*pulse);
-                double wobble=Math.Sin(phase+seed);
-                var center=a+line*f;
-                if(near)
-                {
-                    // Show streaks rather than a circular outline around the camera.
-                    var spread=line.Unit-jet.Axis.Unit;
-                    double side=spread.Dot(right),height=spread.Dot(up);
-                    double emphasis=Math.Clamp(.64+side*4-height*3,0,1);
-                    radius*=.2+1.25*emphasis;
-                    if(emphasis<.28)radius*=.56;
-                }
-                var along=(line.Unit*.8+up*(.7+.26*wobble)-right*(.99+.20*Math.Cos(seed)))*radius;
-                var across=(up*.76+right*.52)*(radius*(.74+.12*wobble));
-                if(!near)
-                {
-                    along=line.Unit*(radius*1.65);
-                    across=normal*radius;
-                }
-                else
-                {
-                    // The impact and the hit marker need room between the coils.
-                    var d=center-eye;
-                    double margin=Math.Sqrt(Math.Pow(d.Dot(right),2)+Math.Pow(d.Dot(up),2))-.041*len*f;
-                    if(margin<=0)continue;
-                    double scale=Math.Min(1,margin/(radius*1.25));
-                    along*=scale;across*=scale;
-                }
-                int color=ring==3?(jet.Ionic?0xE1558C:0xEF3D1A):ring==2?flame:middle;
-                var cloud=Lobe(center,along,across,color);
-                cloud.Opacity=(byte)(78+pulse*94);
-                yield return cloud;
-                if(!detail)continue;
-                yield return Lobe(center-along*.16-across*.19,along*.81,across*.62,
-                    ring==3?middle:ring==2?(jet.Ionic?0xFFEACD:0xFFD73E):core);
-                if(ring>1)
-                {
-                    var q=center+across*(1.32+.32*wobble)+along*.43;
-                    var r=right*(radius*.085);
-                    var h=up*(radius*.14)-r*.71;
-                    yield return new(new[]{q-h*2,q-r,q+h,q+r},0xFFF092,FaceId:id);
-                }
+                double u=i/(double)(steps-1);
+                double f=near?20*u/(length*(1-u)+20*u):growth>.01?(Math.Pow(1+growth,u)-1)/growth:u;
+                double travel=length*f,z=near?16+travel*Math.Max(.1,axis.Unit.Dot(forward)):travel;
+                double fold=Math.Sin(phase-8*u)+.38*Math.Sin(2.42*phase-18*u);
+                double radius=near?z*(.039+.039*u*Math.Sqrt(widthScale)):6.5+travel*slope*(1.12+.084*fold);
+                var p=a+axis*f+normal*(radius*.099*fold)+Z*(radius*.095*u);
+                double spread=near?1.45:1.85;
+                double alpha=(near?1.62:1.74)*(1-u*u*.88);
+                if(i%3==0&&Puff(p,radius*1.47,spread,48+56*(1-u),.42*alpha,i*.095,1.43) is {} halo)yield return halo;
+                if(Puff(p,radius,spread,186-u*80,alpha,i*.04,1.62) is {} root)yield return root;
             }
         }
 
-        if(near&&length>20)
+        // Each rotating eddy follows one real clipped ray. Stagger lifetimes
+        // so the appearance evolves continuously across simulation updates.
+        double fan=near?UnitTime((slope-.16)/.59):0;
+        int count=detail?20+(int)Math.Round(fan*10):8;
+        for(int i=0;i<count;i++)
         {
-            // Moving folds at the source join the brighter core to the view model.
-            for(int j=0;j<7;j++)
+            int ray=1+((i*13)%36);
+            var line=jet.End(ray)-a;
+            double len=line.Length;
+            if(len<5||near&&line.Dot(forward)<=0)continue;
+            double seed=i*.61803398875;
+            double u=Frac(time*(.83+Frac(seed)*.57)+i*.3819+jet.Source*.12);
+            double f=near?33*u/(len*(1-u)+33*u):u;
+            double fade=Math.Sin(u*Math.PI);
+            var drift=Z*(u*u*(near?6:19))+normal*(Math.Sin(phase-7*u+seed)*len*f*.028);
+            double rad=(near?(16+len*f)*(.035+.042*Math.Sqrt(widthScale)):len*f*slope*.82)*(.64+.60*Frac(seed*3.13));
+            // Only the fringes follow the outer spread on a near view.
+            // Keep the flowing tongues connected to the bright jet.
+            var p=a+line*f+drift;
+            if(near&&length>1)
             {
-                double t=(time*2.7+j/7d)%1;
-                double z=16/(1-t*.76);
-                if(z>=length)continue;
-                double radius=z*(.017+.018*Math.Sin(t*Math.PI));
-                var p=a+axis*(z/length)+normal*(.42*radius*Math.Cos(phase+t*10));
-                var x=(up*.56-right)*radius;
-                var y=(up+right*.56)*(radius*.56);
-                yield return Lobe(p,x*1.83,y*1.67,middle);
-                yield return Lobe(p,x*1.56,y,core);
+                double inward=.34*(1-u*.38)+fan*(.39-.17*u);
+                p+=(axis*(f*len/length)-line*f)*inward;
             }
-        }
-        foreach(var p in jet.Contacts)
-        {
-            V gap=eye-p;
-            if(gap.Length<15)continue;
-            var point=p+gap.Unit*1.8;
-            double r=Math.Min(1,gap.Length*.006);
-            for(int j=0;j<(detail?5:2);j++)
+            double strength=fade*(near?.93:1.26);
+            if(fan>0)
             {
-                double u=(time*3.1+j*.38)%1;
-                var q=point+right*(r*(j-2)*4.2)+up*((u*21-5)*r);
-                double w=r*(3.7-2.7*u);
-                yield return Lobe(q,up*(w*1.78)+right*(Math.Sin(phase+j)*w),right*w,
-                    j%2==0?0xFFE483:0xFF5922);
+                rad*=1+.76*fan;
+                var bridge=p+(a+axis*f-p)*.51;
+                if(i%2==0&&Puff(bridge,rad,1.22,118-79*u,fan*strength*.72,seed,.92) is {} tongue)
+                    yield return tongue;
+            }
+            if(Puff(p,rad*1.12,1.47,105-63*u,strength,seed,1.43) is {} puff)yield return puff;
+            if(u>.39&&i%2==0&&Puff(p+Z*(rad*.53),rad*1.29,1.05,-75,fade*.21,seed,.55,true) is {} smoke)
+                yield return smoke;
+            if(i%2!=0||!detail)continue;
+            var q=p+normal*(rad*(i%4==0?1.24:-1.3))+Z*(rad*.38);
+            double size=Math.Min(.66,(q-eye).Length*.0027)*fade;
+            V d=(right*dx+up*dy+up*(u*.6))*(size*3.2);
+            var lateral=(right*dy-up*dx)*(size*.59);
+            yield return new(new[]{q-d,q+lateral,q+d*.43,q-lateral},spark,FaceId:id);
+        }
+        // Impingement: light blooms at the contact and short flames lift off the surface.
+        int points=0;
+        foreach(var hit in jet.Contacts)
+        {
+            if(points++>=4)break;
+            foreach(var part in Impact(hit,points))yield return part;
+        }
+        if(jet.Reach[0]<65000&&points==0)
+            foreach(var part in Impact(jet.End(0),0))yield return part;
+        IEnumerable<Patch> Impact(V hit,int key)
+        {
+            var gap=eye-hit;
+            if(gap.Length<8)yield break;
+            var point=hit+gap.Unit*1.8;
+            double r=Math.Min(1,gap.Length*.005);
+            if(Puff(point,r*33,1,86,.95,key,.54) is {} flash)yield return flash;
+            for(int j=0;j<(detail?7:3);j++)
+            {
+                double u=Frac(time*1.98+j*.38+key*.43);
+                var q=point+right*(r*((j%5)-2)*5.7)+Z*((u*35-4)*r);
+                if(Puff(q,r*(19-7*u),1.82,135-u*100,1.65*(1-u*u),j,.93,true) is {} flame)
+                    yield return flame;
+                if(j%2==1)
+                {
+                    var w=right*(r*.54);var d=up*(r*(2.5-u))+w*Math.Sin(phase+j);
+                    yield return new(new[]{q-d,q-w,q+d*2,q+w},spark,FaceId:id);
+                }
             }
         }
     }

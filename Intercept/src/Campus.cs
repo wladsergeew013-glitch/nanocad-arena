@@ -1,6 +1,9 @@
 namespace CadDustLab;
 
-public readonly record struct CampusView(int Lab,int Works,Purchase? Construction,double Progress);
+public readonly record struct CampusView(int Lab,int Works,Purchase? Construction,double Progress)
+{
+    public int Worker {get;init;}=default;
+}
 public readonly record struct Strength(int Men,int MenMax,int Ground,int GroundMax,int Air,int AirMax)
 {
     public bool East {get;init;}=default;
@@ -17,9 +20,9 @@ public sealed partial record CombatSnapshot
 public sealed partial class Combat
 {
     internal const int OfficePage=10;
-    internal static int CampusSlot(bool east,bool lab)=>Sector.CampusStart+(east?2:0)+(lab?0:1);
+    public static int CampusSlot(bool east,bool lab)=>Sector.CampusStart+(east?2:0)+(lab?0:1);
     internal static bool LabSlot(int slot)=>(slot-Sector.CampusStart)%2==0;
-    internal static V CampusPad(int slot)
+    public static V CampusPad(int slot)
     {
         bool east=slot>=Sector.CampusStart+2;
         var p=LabSlot(slot)?new V(-4238,535,0):new V(-3548,910,0);
@@ -66,14 +69,62 @@ public sealed partial class Combat
         var price=WorkSpecs.Price(kind,n);
         if(!Pay(team,kind,price.Cash,price.Energy,item:n,automatic:staff))
             return Reject(L("Проверьте ресурсы и резервы","Check resources and reserves"));
-        h.Expansion=kind;h.BuildStart=Time;h.BuildEnd=Time+4+2*n;
-        if(!staff){string name=WorkSpecs.Title(kind,0,n,Language,false);string note=L("Начато   ","Building   ")+name;Show(note,note);Cue(Sound.Order);}
+        h.Expansion=kind;h.Built=h.DispatchAt=0;h.Builder=0;
+        h.Duration=(lab?12:16)+4*(n-1);
+        DispatchCampus(team);
+        if(!staff){string name=WorkSpecs.Title(kind,0,n,Language,false);string note=L("Заказано   ","Ordered   ")+name;Show(note,note);Cue(Sound.Order);}
         return true;
     }
-    private void BuildCampus(Base team)
+    // The foundation owns both the paid order and progress. A new worker can
+    // take over after a retreat, casualty or reassignment without another debit.
+    private void DispatchCampus(Base team)
     {
         var h=team.HQ;
-        if(h.Expansion is not {} kind||Time<h.BuildEnd)return;
+        if(h.Expansion is not {} kind||h.Builder!=0||Time<h.DispatchAt)return;
+        h.DispatchAt=Time+1;
+        bool east=h==BaseFor(true).HQ;
+        int slot=CampusSlot(east,kind==Purchase.Lab);
+        var pad=CampusPad(slot);
+        if(Time<damagedUntil[slot])return;
+        Bot? nearest=null;
+        foreach(var b in Bots)
+        {
+            if(b.IsCt!=east||!b.Alive||b.Role!=3||b.Id==builder||b==seat||b.Priority!=null||
+               b.Project is {Directed:true}||b.WorkTime>0||EnRoute(b)||b.FallingBack||Posted(b)||b.HitUntil>Time)continue;
+            if(nearest==null||Across(b.Eye,pad)<Across(nearest.Eye,pad))nearest=b;
+        }
+        if(nearest==null||NewSite(nearest,kind,slot,true) is not {} site)return;
+        StopWork(nearest,"отозван к штабу");
+        h.Builder=nearest.Id;
+        StartJob(nearest,site);
+    }
+    private bool HelpCampus(bool use,double dt)
+    {
+        var h=home.HQ;
+        if(h.Expansion is not {} kind||h.Builder!=0)return false;
+        int slot=CampusSlot(Side<0,kind==Purchase.Lab);
+        V site=CampusPad(slot)+SocketHeight;
+        double range=Across(lastEye,site);
+        bool lab=kind==Purchase.Lab;
+        if(range>(lab?205:237)||Math.Abs(lastEye.Z-site.Z)>62)return false;
+        string L(string a,string b)=>Language.Pick(a,b);
+        string name=WorkSpecs.Title(kind,slot,(lab?h.Lab:h.Works)+1,Language,Side<0);
+        if(classId!=2){hint=name+L("   /   8   Выбрать инженера","   /   8   Equip engineering tool");return true;}
+        if(range<(lab?110:150)){hint=L("Выйдите за фундамент","Step off the foundation");return true;}
+        if(Time<damagedUntil[slot]||damageUntil>Time)
+        {hint=L("Монтаж приостановлен под огнём","Assembly paused under fire");return true;}
+        V edge=site+(lastEye-site).Unit*(lab?97:127);
+        if(scene.Trace(lastEye,edge)<.999)return false;
+        hint=name+L("   /   Удерживайте E   ","   /   Hold E   ")+(int)(100*h.Built/h.Duration)+"%";
+        if(use)BuildCampus(home,null,dt);
+        return true;
+    }
+    private void BuildCampus(Base team,Bot? worker,double dt)
+    {
+        var h=team.HQ;
+        if(h.Expansion is not {} kind||h.Builder!=(worker?.Id??0)||worker is {Alive:false})return;
+        h.Built=Math.Min(h.Duration,h.Built+dt);
+        if(h.Built<h.Duration)return;
         bool lab=kind==Purchase.Lab,east=h==BaseFor(true).HQ;
         int n=(lab?h.Lab:h.Works)+1,slot=CampusSlot(east,lab),side=east?-1:1;
         var pos=CampusPad(slot);
@@ -102,7 +153,9 @@ public sealed partial class Combat
         endurance[slot]=CampusHull(lab,n)-Math.Max(0,missing);
         if(lab)h.Lab=n;else h.Works=n;
         scene.Shelters=scene.Shelters.Where(w=>w.Slot!=slot).Concat(parts).ToArray();
-        shelterMask|=1<<slot;h.Expansion=null;
+        shelterMask|=1<<slot;h.Expansion=null;h.Builder=0;
+        ObserveBuild(east,kind,slot);
+        if(worker!=null)FinishWork(worker,worker.Project!);
         if(Allied(team))
         {
             var name=WorkSpecs.Title(kind,0,n,Language,east);
@@ -114,7 +167,11 @@ public sealed partial class Combat
         var team=BaseFor(slot>=Sector.CampusStart+2);
         bool lab=LabSlot(slot);
         if(lab)team.HQ.Lab=0;else team.HQ.Works=0;
-        if(team.HQ.Expansion==(lab?Purchase.Lab:Purchase.Works))team.HQ.Expansion=null;
+        if(team.HQ.Expansion==(lab?Purchase.Lab:Purchase.Works))
+        {
+            if(Bots.FirstOrDefault(b=>b.Id==team.HQ.Builder) is {} engineer)StopWork(engineer,"площадка разрушена");
+            team.HQ.Expansion=null;team.HQ.Builder=0;team.HQ.Built=0;
+        }
         team.AlertUntil=Time+8;
         if(!Allied(team))return;
         if(lab)Show("Лаборатория разрушена   /   Наука остановлена","Laboratory lost   /   Research paused");
