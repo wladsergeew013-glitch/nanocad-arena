@@ -60,7 +60,7 @@ internal static partial class WorldArt
         }
         if(close)post.Part(c+dir*15,c+dir*17,normal,8,4,0xFCF4D6);
     }
-    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,ScrapHull? salvage=null)
+    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,PlumeView plume,ScrapHull? salvage=null)
     {
         if(salvage is not { } wreck)
         {
@@ -71,6 +71,7 @@ internal static partial class WorldArt
         var paths=wreck.Paths??Fracture.Trace(scene,wreck,b.Azimuth??wreck.Course);
         var m=new Mesh(eye,salvage==null?-5375:-19700-wreck.Key);
         double t=wreck.Age;
+        m.VapourView=plume;
         bool flyer=wreck.Model==3,hive=wreck is {East:true,Model:2},bastion=wreck is {East:false,Model:4};
         bool glider=wreck is {East:true,Model:1};
         bool track=wreck is {East:false,Model:2} or {East:true,Model:4};

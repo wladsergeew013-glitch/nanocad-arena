@@ -438,9 +438,10 @@ internal static partial class WorldArt
         foreach(var flight in g.Flights)
             if(!Outside(flight.Center,140))
                 foreach(var fx in FlightArt(flight,g.Time,eye,right,up,flight.Source==g.Viewer))yield return fx;
+        var vapour=new PlumeView(right,up,focal,flames);
         foreach(var burst in g.Bursts)
             if(!Outside(burst.Center,175))
-                foreach(var fx in BlastArt(burst,g.Time,eye))yield return fx;
+                foreach(var fx in BlastArt(burst,g.Time,eye,vapour))yield return fx;
         foreach(var drop in g.MossFlights)
             if(!Outside(drop.Center,68))
                 foreach(var fx in MossFlight(drop,eye,right,up,g))yield return fx;
@@ -463,7 +464,7 @@ internal static partial class WorldArt
             var normal=line.Cross(eye-a).Unit;if(normal.Length<.5)normal=right;
             if(trace.Kind!=TrailKind.Spark)
                 foreach(var fx in Emission(trace,u,normal,right,up))yield return fx;
-            if(trace.Kind is TrailKind.Laser or TrailKind.Service)continue;
+            if(trace.Kind is TrailKind.Laser or TrailKind.Service or TrailKind.Bullet)continue;
             if(trace.Size>1)
             {
                 b=trace.Start+line*Math.Min(1,u*1.16);a=b-line.Unit*Math.Min(73,line.Length*u*1.16);
@@ -1020,14 +1021,14 @@ internal static partial class WorldArt
             var actual=wreck.Age>2.2?wreck.Point:wreck.Origin;
             if((eye-actual).Length>=(wreck.Age<5?2630:1700)||Outside(actual,wreck.Age<2.2?472:216))continue;
             var model=default(BaseView) with{East=wreck.East,LostCourse=wreck.Course,LostUnit=wreck.Model,Age=wreck.Age};
-            foreach(var part in Wreckage(scene,model,eye,wreck.Origin,wreck))yield return part;
+            foreach(var part in Wreckage(scene,model,eye,wreck.Origin,vapour,wreck))yield return part;
         }
         for(int index=-2;index<g.OtherVehicles.Length;index++)
         {
             var b=index==-2?g.Economy.Home:index==-1?g.Economy.Rival:g.OtherVehicles[index];
             if(b.Wreck is {} debris&&(eye-debris).Length<1700)
             {
-                if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris))yield return part;
+                if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris,vapour))yield return part;
             }
             if(b.Unit==0)continue;
             var v=b.Position+Z*Strongholds.HullOffset(b.Unit);

@@ -31,6 +31,7 @@ internal sealed partial class GameWindow
         Directory.CreateDirectory(folder);
         PresentationCheck.Verify(folder,frame!);
         Combat.FootCheck(folder);
+        Combat.AudioReview(folder);
         Endurance.CheckJournal(folder);
         MossReview(folder);
         AuroraReview(folder);
@@ -73,8 +74,13 @@ internal sealed partial class GameWindow
         Click(903,270);OnMouseUp(new(MouseButtons.Left,1,0,0,0));
         Check(volumeEdit!.Master==50,"Volume slider");
         Tap(Keys.Down);Tap(Keys.Left);Check(volumeEdit.Steps==95,"Volume keyboard");
+        Click(893,697);
+        Check(audition==1&&audio.Levels==volumeEdit&&plan.Levels==MixLevels.Default,"temporary step audition");
+        Tap(Keys.M);Check(!audio.Levels.Audible,"preview respects mute");
+        Tap(Keys.M);Tap(Keys.Down);Tap(Keys.P);
+        Check(audition==2&&audio.Levels.Audible,"preview effect from keyboard");
         Click(819,430);OnMouseUp(new(MouseButtons.Left,1,0,0,0));Save("volume");
-        Tap(Keys.Escape);Check(plan.Levels==MixLevels.Default&&volumeEdit==null,"Cancel audio edit");
+        Tap(Keys.Escape);Check(plan.Levels==MixLevels.Default&&volumeEdit==null&&audio.Levels==volumeBefore,"Cancel audio edit");
         Click(280,532);Click(724,726);Click(1500,209);Click(1500,277);Click(1500,344);Click(1500,420);
         Check(stagedBomb&&draft.Side==Team.CT&&draft.Difficulty==2&&!stagedSound&&draft.BotCount==10,"Foundry settings");
         Save("foundry");Tap(Keys.Enter);Step();

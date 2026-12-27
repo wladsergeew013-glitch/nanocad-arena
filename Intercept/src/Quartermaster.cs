@@ -65,7 +65,7 @@ public sealed partial class Combat
         Cue(Sound.Order);
         if(!removed)Show(autoEconomy?"Штаб распределяет ресурсы":"Ресурсы под вашим управлением",autoEconomy?"Automatic spending enabled":"You control spending");
     }
-    internal static int HullCapacity(int type)=>type==4?275:type==2?245:135;
+    internal static int HullCapacity(int type)=>type==4?485:type==2?430:type==3?225:200;
     internal static int MinimumTech(int type)=>type==4?2:type;
     private void RequestVehicle(int key)
     {

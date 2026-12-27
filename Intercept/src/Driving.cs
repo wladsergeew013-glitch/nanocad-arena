@@ -8,6 +8,7 @@ public readonly record struct DriverView(bool Active,bool Nearby,double Wait,int
 {
     public PilotGroups Groups {get;init;}=default;
     public PilotSight Sight {get;init;}=default;
+    public bool CameraObstructed {get;init;}=default;
     public double Entry {get;init;}=default;
     public V[] CourseLine {get;init;}=Array.Empty<V>();
     public TravelState Progress {get;init;}=default;
@@ -75,7 +76,7 @@ public sealed partial class Combat
             Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-64):0,braking,cockpit)
         {
-            Entry=EntryLeft,Progress=TravelStatus(),Sight=Driving?sight:default,
+            CameraObstructed=cockpit&&!preferCabin,Entry=EntryLeft,Progress=TravelStatus(),Sight=Driving?sight:default,
             Groups=Driving?GroupState():default,
             CourseLine=CoursePreview(home)
         };
@@ -231,11 +232,6 @@ public sealed partial class Combat
             if(!ClearHull(next,home.Course,player,Heading(home.Course)*driveSpeed))
             {driveSpeed=0;stuckUntil=Time+.5;break;}
             home.Travel+=(next-home.Position).Length;home.Position=next;
-        }
-        if((Math.Abs(driveSpeed)>10||lift!=0)&&Time>=motorAt)
-        {
-            motorAt=Time+.30;
-            Cue(air?Sound.Turbine:Side<0?Sound.Hover:Sound.Motor);
         }
         SyncCamera();
         TrackView(input,dt);

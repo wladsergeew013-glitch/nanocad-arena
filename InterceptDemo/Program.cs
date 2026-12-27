@@ -30,13 +30,15 @@ internal static class Program
         bool snowHd=args.Length==2&&args[0]=="--snow-fullhd-test";
         bool flyer=args.Length==2&&args[0]=="--flyer-test";
         bool timing = flyer||snowHd||args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
-        bool verify = scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool soundTest=args.Length==2&&args[0]=="--sound-test";
+        bool verify = soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
         try
         {
             if(!verify&&!Access.Launch(args))return 0;
+            if(soundTest){Combat.AudioReview(args[1]);return 0;}
             if(dispatch){Combat.DispatchTrial(args[1]);return 0;}
             if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}

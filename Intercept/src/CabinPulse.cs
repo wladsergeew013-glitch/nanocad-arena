@@ -32,7 +32,7 @@ public sealed partial class Combat
             case ContactKind.Actor:
                 var b=target.Actor!;
                 Hits++;Damage(b,value,true,point,item:"DRIVE",source:origin,impact:flavor);
-                if(echo)foreach(var other in Bots)
+                if(echo&&home.Unit!=2)foreach(var other in Bots)
                     if(other!=b&&other.Enemy&&other.Alive&&(other.Eye-point).Length<87&&FireTrace(point,other.Eye,home)>.999)
                         Damage(other,.45*value,true,other.Eye,item:"ECHO",source:point,impact:flavor);
                 break;
@@ -49,21 +49,40 @@ public sealed partial class Combat
                 }
                 break;
         }
-        if(home.Unit==2&&heavy&&(target.Kind!=ContactKind.World||(point-chase.Eye).Length<1639.99))
-        {
-            var blast=point+(origin-point).Unit*2;
-            ShellBurst(blast,Side);
-            foreach(var other in Bots)
-            {
-                if(!other.Enemy||!other.Alive||other==target.Actor)continue;
-                var body=other.Eye-new V(0,0,20);
-                double force=1-(body-blast).Length/104;
-                if(force>0&&FireTrace(blast,body,home)>.999)
-                    Damage(other,value*.56*force,true,body,item:"DRIVE",source:blast,impact:flavor);
-            }
-        }
+        if(target.Kind!=ContactKind.World||(point-chase.Eye).Length<1639.99)
+            TankBurst(home,origin,point,true,target.Actor,null);
         VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
-        Cue(heavy?Sound.Pulse:Sound.Arc);
         home.NextAttack=Time+home.GearSet.Cycle(home.Unit);
+    }
+
+    // The impact already handled a direct victim. Apply the radial wave
+    // once to other exposed enemies, using the same falloff for both crews.
+    private void TankBurst(Base b,V muzzle,V contact,bool personal,Bot? direct,Player? enemyPlayer)
+    {
+        double radius=b.GearSet.Radius(b.Unit);
+        if(radius<=0)return;
+        var blast=contact+(muzzle-contact).Unit*2;
+        bool local=Allied(b);
+        ShellBurst(blast,local?Side:-Side);
+        double power=b.GearSet.Splash(b.Unit);
+        var flavor=Rig.Effect(b.Module);
+        double Force(V eye)
+        {
+            V center=eye-new V(0,0,20);
+            double distance=(center-blast).Length;
+            if(distance>=radius||FireTrace(blast,center,b)<.999)return 0;
+            return power*(1-distance/radius);
+        }
+        foreach(var soldier in Bots)
+        {
+            if(soldier==direct||!soldier.Alive||soldier.Enemy!=local)continue;
+            double force=Force(soldier.Eye);
+            if(force>0)Damage(soldier,force,personal,soldier.Eye,item:"DRIVE",source:blast,impact:flavor);
+        }
+        if(!local&&enemyPlayer!=null&&!Driving&&!Dead)
+        {
+            double force=Force(enemyPlayer.Eye);
+            if(force>0)HurtPlayer(force,enemyPlayer,blast,flavor);
+        }
     }
 }

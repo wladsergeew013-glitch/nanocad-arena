@@ -15,11 +15,19 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     internal bool Armed=>Left.Kind+Right.Kind+Crown.Kind>0;
     internal double Speed=>Armor.Kind switch{1=>1.15+.05*(Armor.Grade-1),2=>.84+.02*(Armor.Grade-1),_=>1};
     internal double Guard=>Armor.Kind switch{1=>-.16+.02*(Armor.Grade-1),2=>.18+.04*(Armor.Grade-1),_=>0};
-    internal double Impact(int unit)=>Main.Kind==3?37*Main.Boost:
-        (unit is 2 or 4?63:unit==3?45:33)*(Main.Kind==2?1.57:Main.Kind==1?.78:1)*Main.Boost;
-    internal double Cycle(int unit)=>Main.Kind switch{3=>2.7,2=>1.1,1=>.19,_=>unit is 2 or 4?.59:.31};
+    internal double Impact(int unit)=>Main.Boost*((unit,Main.Kind) switch
+    {
+        (_,3)=>37,(1,0)=>16,(1,1)=>14,(2,0)=>97,(2,1)=>78,(2,2)=>162,
+        _=>(unit is 2 or 4?63:unit==3?45:33)*(Main.Kind==2?1.57:Main.Kind==1?.78:1)
+    });
+    internal double Cycle(int unit)=>(unit,Main.Kind) switch
+    {
+        (_,3)=>2.7,(_,2)=>1.1,(1,0)=>.102,(1,1)=>.09,(2,1)=>.78,(_,1)=>.19,_=>unit is 2 or 4?.59:.31
+    };
+    internal double Radius(int unit)=>unit==2?Main.Kind switch{0=>115,1=>178,2=>96,_=>0}:0;
+    internal double Splash(int unit)=>Radius(unit)>0?Impact(unit)*(Main.Kind switch{1=>1.15,2=>.38,_=>.63}):0;
     internal static double Pulse(Part p)=>(p.Kind switch{1=>9,2=>26,3=>18,_=>0})*p.Boost;
-    internal static double Interval(Part p)=>p.Kind switch{1=>.42,2=>1.45,3=>.82,_=>0};
+    internal static double Interval(Part p,int unit)=>p.Kind switch{1=>unit==2?.136:.42,2=>1.45,3=>.82,_=>0};
     internal static DamageType Effect(int kind)=>kind switch{1=>DamageType.Rapid,2=>DamageType.Siege,3=>DamageType.Air,_=>DamageType.Standard};
     internal static string Name(int slot,int kind,int unit,UiLanguage lang)
     {

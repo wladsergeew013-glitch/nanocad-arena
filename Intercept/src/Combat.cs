@@ -149,8 +149,11 @@ public sealed partial class Combat
         internal double FiredAt=-100;
         internal double DecideAt;public bool Enemy,IsCt;public V Eye,Home;public bool LostInCabin;public double Health=100,DeadAt=-1,HitUntil,WalkPhase,Heading,TurnAt,NextShot;public int Deaths,Kills;
         internal V AimPoint;internal double SampleAimAt;
+        internal V Breakaway;
+        internal double BreakawayAt;
         public List<V> Path=new();public int Waypoint,TargetId,Burst;public double ReactAt,LastSeen,RepathAt,StuckTime,Travel,Speed;public V LastKnown;
         public HashSet<int> Avoid=new();
+        public double TorchSoundAt;
         public string WeaponId="ak47";public int Magazine=30,ReserveAmmo=90;public double ReloadUntil;
         public bool Taken,Fragment;public bool Alive=>Health>0&&!Taken&&!Pilot;
     }
@@ -335,7 +338,7 @@ public sealed partial class Combat
         {
             if(key is 'X' or 'Z' or >= '1' and <= '4'){GroupKey(key);return;}
             if(key=='G'&&EntryLeft<=0){BastionPulse();return;}
-            if(key is 'V' or 'J'){preferCabin=!preferCabin;SaveCameraChoice();Cue(Sound.Order);}
+            if(key is 'V' or 'J'){preferCabin=!preferCabin;SaveCameraChoice();SyncCamera();Cue(Sound.Order);}
             if(key=='R'){orbit=0;drivePitch=-.225;}
             return;
         }
@@ -428,6 +431,7 @@ public sealed partial class Combat
         if(Menu is >=0 and <6&&!CanBuy)CloseMenu();
         bool choosingLanguage=LanguageMenuInput(input);
         Ambient();
+        Engines();
         if(Progression)
         {
             if(postsInPlay.Count!=0)StationTick();
@@ -541,7 +545,7 @@ public sealed partial class Combat
         }
         if(Ammo<=0){Reload();return false;}
         if(Weapon.Shape=="flare")return EmitAurora(camera);
-        if(Weapon.Id=="cyclone"&&Time-lastShot>.34)Cue(Sound.Whine);
+        if(Weapon.Id=="cyclone"&&Time-lastShot>.34)Cue(Side>0||Demolition?Sound.Spin:Sound.Whine);
         nextShot=Weapon.Interval<.155&&Time-lastShot<Weapon.Interval*1.9?HeatNext(nextShot,Weapon.Interval):Time+Weapon.Interval;
         lastShot=Time;Shots++;if(Weapon.Shape!="knife")magazines[Weapon.Id]--;else leftEdge=!leftEdge;
         if(!Demolition&&Side<0||arcMode)spentCases.Clear();else Spent(Weapon);
@@ -682,6 +686,7 @@ public sealed partial class Combat
             bot.DroppedPackage=nextDrop;
         }
         if(bot.End!=EndEffect.Mist)MarkGround(bot.Eye,bot.IsCt);
+        else WorldSound(Sound.Evaporate,bot.Eye);
         if(attacker!=null&&attacker.IsCt!=bot.IsCt)Earn(attacker);
         if(player&&bot.Enemy)Earn(null);
         if(player)
@@ -821,7 +826,8 @@ public sealed partial class Combat
             {
                 var d=point-bot.Eye;double length=d.Length;
                 if(length>=nearest||length<1)return false;
-                if((Math.Sin(bot.Heading)*d.X+Math.Cos(bot.Heading)*d.Y)/length<(Demolition?.45:-.15))return false;
+                bool nearbyShot=vehicle!=null&&length<630&&Time-vehicle.Burst<.63;
+                if(!nearbyShot&&(Math.Sin(bot.Heading)*d.X+Math.Cos(bot.Heading)*d.Y)/length<(Demolition?.45:-.15))return false;
                 return FireTrace(bot.Eye,point,target:vehicle)>.999;
             }
             bool Engaged(Base vehicle)=>vehicle.Unit!=0&&vehicle.AirUntil<=Time&&
@@ -838,27 +844,27 @@ public sealed partial class Combat
                 }
                 // Only an active vehicle can draw fire. Keep the driver's body out
                 // of the infantry target list, regardless of which team owns it.
-                if(!Demolition&&!Scout(bot)&&Kits[bot.WeaponId].Shape!="knife")
+                if(!Demolition)
                 {
-                    bool specialist=Balance.Impact(Kits[bot.WeaponId]) is DamageType.Plasma or DamageType.Acid;
-                    double range=specialist?870:490;
-                    if(target==null||specialist)
+                    bool specialist=AntiVehicle(Kits[bot.WeaponId]);
+                    double range=specialist?1380:Scout(bot)?575:945;
+                    double oldLimit=nearest;
+                    if(specialist&&target!=null)nearest=Math.Min(skill.Sight,Math.Max(nearest*1.35,Math.Min(725,nearest*2)));
+                    foreach(var vehicle in BaseFor(!bot.IsCt).Vehicles)
                     {
-                        foreach(var vehicle in BaseFor(!bot.IsCt).Vehicles)
-                        {
-                            if(!Engaged(vehicle))continue;
-                            var center=UnitCenter(vehicle);
-                            if((center-bot.Eye).Length>range||!Sees(center,vehicle))continue;
-                            occupied=vehicle;target=center;other=null;nearest=(bot.Eye-center).Length;
-                            targetId=-1-vehicle.Unit;
-                        }
+                        if(!Engaged(vehicle))continue;
+                        var center=UnitCenter(vehicle);
+                        if((center-bot.Eye).Length>range||!Sees(center,vehicle))continue;
+                        occupied=vehicle;target=center;other=null;nearest=(bot.Eye-center).Length;
+                        targetId=-1-vehicle.Unit;
                     }
+                    if(occupied==null)nearest=oldLimit;
                 }
             }
             else
             {
                 if(bot.TargetId==-1&&bot.Enemy&&!Dead&&!Driving&&SpotPlayer(bot.Eye)){target=player.Eye;targetId=-1;}
-                else if(bot.TargetId < -1&&!Demolition&&!Scout(bot)&&Chassis(BaseFor(!bot.IsCt),-1-bot.TargetId) is {} vehicle&&Engaged(vehicle))
+                else if(bot.TargetId < -1&&!Demolition&&Chassis(BaseFor(!bot.IsCt),-1-bot.TargetId) is {} vehicle&&Engaged(vehicle))
                 {occupied=vehicle;target=UnitCenter(vehicle);targetId=bot.TargetId;}
                 else if(bot.TargetId>0)
                 {
@@ -906,7 +912,14 @@ public sealed partial class Combat
                     if(bot.ReloadUntil==0)bot.ReloadUntil=Time+Catalog.First(w=>w.Id==bot.WeaponId).Reload*(Progression?Tech.ReloadScale(BaseFor(bot.IsCt).Mask):1);
                     else if(Time>=bot.ReloadUntil){int amount=Math.Min(Catalog.First(w=>w.Id==bot.WeaponId).Magazine,bot.ReserveAmmo);bot.Magazine=amount;bot.ReserveAmmo-=amount;bot.ReloadUntil=0;}
                 }
-                if(Scout(bot))
+                var currentGun=Kits[bot.WeaponId];
+                bool evade=occupied!=null&&(Scout(bot)||currentGun.Shape=="knife"||nearest>currentGun.Range||
+                    occupied.Unit is 2 or 4&&!AntiVehicle(currentGun));
+                if(occupied!=null&&(Scout(bot)||currentGun.Shape=="knife"||nearest>currentGun.Range))
+                {
+                    bot.SlashTarget=0;
+                }
+                else if(Scout(bot))
                 {
                     if(!retreat)
                     {
@@ -931,7 +944,12 @@ public sealed partial class Combat
                 }
                 if(!Scout(bot)&&!Demolition&&Posted(bot))continue;
                 bool reposition=Demolition?EvadeAtPost(bot):bot.Role==1||nearest<245||Time-bot.ReactAt<1.35;
-                if(!retreat&&!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
+                if(!retreat&&evade&&!Siege(bot))
+                {
+                    motion=BreakLine(bot,target.Value);
+                    speed=172;
+                }
+                else if(!retreat&&!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
                 {
                     // Imperfect intermittent strafing, not a stationary turret.
                     double side=Math.Sin(Time*.9+bot.Id)>0?1:-1;

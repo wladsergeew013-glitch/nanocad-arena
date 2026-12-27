@@ -14,18 +14,9 @@ public sealed partial class Combat
     {
         b.FiredAt=kit.Shape=="flare"?-100:Time;
         if(!SoundOn)return;
-        var delta=b.Eye-lastEye;
-        double distance=delta.Length;
-        if(distance>1230){RemoteAudio(b.Eye,contact,false);return;}
-        if(Time<remoteUntil)return;
-        remoteUntil=Time+(distance<470?.062:.113);
         var sound=Armory.Report(kit,!Demolition&&b.IsCt);
-        if(Stepped==null){Cue(sound);return;}
-        var right=new V(Math.Cos(lastYaw),-Math.Sin(lastYaw),0);
-        bool shade=scene.Trace(lastEye,b.Eye)<.998;
-        double gain=(.08+.57*Math.Pow(1-distance/1440,1.58))*(shade?.46:1);
-        double pan=delta.Dot(right)/Math.Max(53,distance);
-        Stepped(new(sound,(float)gain,(float)Math.Clamp(pan,-.97,.97),shade?.21f:.9f));
+        WorldSound(sound,b.Eye,emitter:b.Id);
+        if(kit.Shape is "rifle" or "smg" or "sniper" or "pistol")FlyBy(b.Eye,contact);
     }
 
     private void GunLight(Bot? b,V origin,V target,WeaponSpec kit,int pellet=0)

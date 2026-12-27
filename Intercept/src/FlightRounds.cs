@@ -47,7 +47,7 @@ public sealed partial class Combat
     {
         if(bursts.Count>=32)bursts.RemoveAt(0);
         bursts.Add(new(++flightSerial,point,Time,side,true));
-        if((point-lastEye).Length<2200&&Time>=boomAt){boomAt=Time+.2;Cue(Sound.Detonate);}
+        WorldSound(Sound.Detonate,point,true);
     }
     private void ClearOrdnance()
     {
@@ -141,10 +141,7 @@ public sealed partial class Combat
         var p=r.Center-r.Axis*.9;
         if(r.Owner==null)RangeReport((r.Center-r.Origin).Length,false);
         bursts.Add(new(r.Id,p,at,r.Side,r.Rocket));
-        if((p-lastEye).Length<2200&&Time>=boomAt)
-        {
-            boomAt=Time+.17;Cue(r.Rocket?Sound.Detonate:Sound.Pulse);
-        }
+        WorldSound(r.Rocket?Sound.Detonate:Sound.Pulse,p,true);
         bool personal=r.Owner==null;
         bool credited=false;
         if(hit.Kind==MossTarget.Actor)

@@ -563,7 +563,8 @@ public sealed partial class Scene
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
         double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
-        List<HeatSpot>? flames=combat is {Streams.Length:>0}?new(72):null;
+        List<HeatSpot>? flames=combat is {Streams.Length:>0} or {Bursts.Length:>0}||
+            combat!=null&&combat.Wrecks.Any(w=>w.Age<2.8)?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
         bool outdoor=!Arena.Demolition;
         int Tint(int color,double range)=>outdoor?Mist(color,range,Arena.Snow):color;

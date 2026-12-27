@@ -1,0 +1,179 @@
+using System.IO;
+
+namespace CadDustLab;
+
+public sealed partial class GameAudio
+{
+    // The mono bank is embedded in every player. Convert and layer it once
+    // when the audio worker starts, not on a combat tick or a rendering thread.
+    private enum Sample { Cannon, Brass, Rubble, Fuel, Ions, Boot, Piston, Spin, Field }
+    private static class Bank
+    {
+        internal static readonly short[][] Source=Load();
+        private static short[][] Load()
+        {
+            using var stream=typeof(GameAudio).Assembly.GetManifestResourceStream("Intercept.field-audio.bin")
+                ??throw new InvalidDataException("Missing Intercept field sounds");
+            using var reader=new BinaryReader(stream);
+            if(reader.ReadInt32()!=0x31534149)throw new InvalidDataException("Audio format");
+            var list=new short[Enum.GetValues<Sample>().Length][];
+            for(int i=0;i<list.Length;i++)
+            {
+                int count=reader.ReadInt32();
+                if(count is <1 or >Rate*4)throw new InvalidDataException("Audio duration");
+                list[i]=new short[count];
+                byte[] bytes=reader.ReadBytes(count*2);
+                if(bytes.Length!=count*2)throw new EndOfStreamException();
+                Buffer.BlockCopy(bytes,0,list[i],0,count*2);
+            }
+            if(stream.Position!=stream.Length)throw new InvalidDataException("Unexpected audio data");
+            return list;
+        }
+    }
+
+    private readonly record struct Layer(Sample Source,double Gain,double Speed=1,double Start=0,double Delay=0);
+    private static short[] Layers(double seconds,short[]? dry,double level,params Layer[] layers)
+    {
+        int count=(int)(seconds*Rate);
+        var mix=new float[count];
+        if(dry!=null)for(int i=0;i<Math.Min(count,dry.Length);i++)mix[i]=(float)(dry[i]*level);
+        foreach(var layer in layers)
+        {
+            var pcm=Bank.Source[(int)layer.Source];
+            int begin=(int)(Rate*layer.Delay);
+            double p=layer.Start*Rate;
+            for(int i=begin;i<count&&p<pcm.Length-1;i++,p+=layer.Speed)
+            {
+                int k=(int)p;
+                double x=pcm[k]+(pcm[k+1]-pcm[k])*(p-k);
+                mix[i]+=(float)(x*layer.Gain*Math.Min(1,(i-begin)/38d));
+            }
+        }
+        var result=new short[count];
+        double fade=1/(Rate*Math.Min(.055,seconds*.18));
+        for(int i=0;i<count;i++)
+        {
+            double window=Math.Min(1,(count-1-i)*fade);
+            result[i]=(short)(23000*window*Math.Tanh(mix[i]/23000d));
+        }
+        return result;
+    }
+
+    private static short[] Colour(Sound sound,short[] dry)
+    {
+        // Keep the tonal fingerprints of individual weapons and add a real
+        // mechanical transient. These samples are intentionally mono: the
+        // mixer applies bearing, distance and cover at play time.
+        return sound switch
+        {
+            Sound.BootA or Sound.BootB => Layers(.32,dry,.54,new Layer(Sample.Boot,.49,sound==Sound.BootA?1.06:.93)),
+            Sound.GrateA or Sound.GrateB => Layers(.37,dry,.9,new Layer(Sample.Piston,.46,sound==Sound.GrateA?1.28:1.13)),
+            Sound.ServoA or Sound.ServoB => Layers(.31,dry,.8,new Layer(Sample.Piston,.57,sound==Sound.ServoA?.86:1.03)),
+            Sound.CrunchA or Sound.CrunchB => Layers(.37,dry,.95,new Layer(Sample.Boot,.24,sound==Sound.CrunchA?.83:.91)),
+            Sound.Land=>Layers(.43,dry,.59,new Layer(Sample.Boot,.53,.8),new Layer(Sample.Piston,.35,.74,Delay:.041)),
+            Sound.Cannon=>Layers(1.59,dry,.36,new Layer(Sample.Cannon,.92),new Layer(Sample.Brass,.63,.79),new Layer(Sample.Piston,.35,.68,Delay:.11)),
+            Sound.Detonate=>Layers(1.87,dry,.46,new Layer(Sample.Rubble,.91,.94),new Layer(Sample.Cannon,.63,.84,Delay:.036)),
+            Sound.Pulse=>Layers(.84,dry,.64,new Layer(Sample.Rubble,.46,1.29)),
+            Sound.Torch or Sound.Flare=>JetClip(sound,dry),
+            Sound.Weld or Sound.Cyclone=>Layers(.194,dry,.83,new Layer(Sample.Brass,.37,sound==Sound.Weld?.88:1.16)),
+            Sound.Span or Sound.SpanHeavy=>Layers(1.28,dry,.78,new Layer(Sample.Brass,.49,.79),
+                new Layer(Sample.Cannon,sound==Sound.SpanHeavy?.59:.31,sound==Sound.SpanHeavy?1.33:1.55,Delay:.014)),
+            Sound.Ram or Sound.Gate=>Layers(.72,dry,.86,new Layer(Sample.Brass,.5,sound==Sound.Ram?.72:.86),new Layer(Sample.Piston,.28,1.48,Delay:sound==Sound.Ram?.33:.19)),
+            Sound.Ignition=>Layers(1.03,dry,.68,new Layer(Sample.Brass,.51,.73),new Layer(Sample.Fuel,.68,1.46)),
+            Sound.Phase or Sound.NullRay=>Layers(.81,dry,.71,new Layer(Sample.Ions,.64,sound==Sound.Phase?1.19:1.49)),
+            Sound.Reload=>Layers(.52,dry,.51,new Layer(Sample.Piston,.27,1.39),new Layer(Sample.Piston,.33,.94,Delay:.27)),
+            Sound.Distant=>Layers(.81,dry,.67,new Layer(Sample.Cannon,.48,1.16,.076)),
+            Sound.Remote=>Layers(.24,dry,.64,new Layer(Sample.Brass,.34,.92)),
+            _=>dry
+        };
+    }
+
+    // After a single ignition each emitter owns one continuous voice. Fold
+    // different sections of the jet together before playback so the loop
+    // has neither a recurring ignition transient nor a sudden level change.
+    private const int JetLoop=Rate*41/100;
+    private static bool IsEngine(Sound kind)=>kind is Sound.Motor or Sound.Turbine or Sound.Hover;
+    private static short[] EngineClip(Sound kind)
+    {
+        // Integer harmonics wrap once per second. Vary RPM in the playback
+        // channel without triggering another attack on each game tick.
+        var pcm=new short[Rate];
+        var random=new Random(710+(int)kind);
+        double low=0,air=0;
+        for(int i=0;i<Rate;i++)
+        {
+            double a=Math.Tau*i/Rate;
+            double n=random.NextDouble()*2-1;
+            low+=.032*(n-low);
+            air+=.18*(n-air);
+            double rpm=a*38+.13*Math.Sin(6*a)+.17*Math.Sin(11*a);
+            double fade=Math.Min(1,Math.Min(i,Rate-1-i)/140d);
+            double wave=kind switch
+            {
+                Sound.Motor=>(.41*Math.Sin(2*rpm)+.18*Math.Sin(3*rpm)+.12*Math.Sin(5*rpm)
+                    +fade*(low*1.7+.24*air))*(.81+.17*Math.Cos(rpm)+.08*Math.Cos(12*a))+.07*Math.Cos(337*a),
+                Sound.Turbine=>.21*Math.Sin(101*a)+.11*Math.Sin(257*a+.81*Math.Cos(3*a))
+                    +.043*Math.Sin(834*a)+fade*(.81*air+low*1.06+.07*n),
+                _=>.31*Math.Sin(92*a)+.18*Math.Sin(95*a+.51*Math.Sin(a))+.11*Math.Sin(190*a)
+                    +.085*Math.Sin(381*a+Math.Sin(a))+.6*fade*low
+            };
+            pcm[i]=(short)(14800*wave);
+        }
+        return pcm;
+    }
+    private static short[] JetClip(Sound kind,short[] dry)
+    {
+        bool plasma=kind==Sound.Flare;
+        var fuel=Bank.Source[(int)Sample.Fuel];
+        const int length=Rate*133/100,blend=Rate*14/100;
+        var pcm=new short[length];
+        for(int i=0;i<length;i++)
+        {
+            double t=i/(double)Rate;
+            int k=(int)((t*(plasma?1.19:.95)+.075)*Rate);
+            double raw=fuel[k]*(.8+1.35*Math.Min(t,1.12));
+            if(i<dry.Length)raw+=dry[i]*.54;
+            if(plasma)raw+=Math.Sin(1092*t+2.7*Math.Sin(18*t))*960+
+                Math.Sin(1879*t+4.8*Math.Cos(17*t))*480;
+            raw*=Math.Min(1,t*710);
+            if(i>=length-blend)
+            {
+                double a=(i-(length-blend))*(Math.PI*.5/blend);
+                raw=raw*Math.Cos(a)+pcm[JetLoop+i-length]*Math.Sin(a);
+            }
+            pcm[i]=(short)(22500*Math.Tanh(raw/22500));
+        }
+        return pcm;
+    }
+    private static short[] FieldClip(Sound sound)=>sound switch
+    {
+        Sound.Coax=>Layers(.275,BasicClip(Sound.Heavy),.43,new Layer(Sample.Brass,.65,.82),new Layer(Sample.Piston,.31,1.29,Delay:.043)),
+        Sound.Evaporate=>Layers(1.1,null,0,new Layer(Sample.Ions,.96,.8),new Layer(Sample.Field,.42,.67,Delay:.096)),
+        Sound.ShieldImpact=>Layers(.255,BasicClip(Sound.Hit),.31,new Layer(Sample.Field,.74,1.2)),
+        Sound.Reactor=>Layers(.86,ArmamentClip(Sound.Helios),.81,new Layer(Sample.Ions,.62,1.22),new Layer(Sample.Cannon,.39,1.52)),
+        Sound.Ricochet=>Layers(.24,BasicClip(Sound.Fizz),.34,new Layer(Sample.Field,.6,1.64)),
+        Sound.Spin=>Layers(.53,null,0,new Layer(Sample.Spin,.26,1.18,.16),new Layer(Sample.Piston,.17,1.3)),
+        Sound.Harbour=>HarbourWind(),
+        _=>throw new ArgumentOutOfRangeException(nameof(sound))
+    };
+
+    // Gusts through the cranes, hull wash and a loose wire in the wind.
+    private static short[] HarbourWind()
+    {
+        var random=new Random(345630);
+        var data=new short[(int)(Rate*3.6)];
+        double slow=0,air=0,surf=0;
+        for(int i=0;i<data.Length;i++)
+        {
+            double t=i/(double)Rate;
+            double n=random.NextDouble()*2-1;
+            slow+=.012*(n-slow);air+=.11*(n-air);surf+=.39*(n-surf);
+            double wet=Math.Max(0,Math.Sin(t*2.35-.13));
+            double swell=.59+.21*Math.Sin(1.7*t)+.18*Math.Sin(4.7*t+.4);
+            double wave=slow*5*swell+air*.46+surf*wet*.38+
+                .043*Math.Cos(t*855+Math.Sin(6*t)*2.1)*swell;
+            data[i]=(short)(Math.Clamp(wave,-1,1)*3300*Math.Sin(Math.PI*i/data.Length));
+        }
+        return data;
+    }
+}

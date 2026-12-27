@@ -4,11 +4,44 @@ internal static partial class WorldArt
 {
     // Geometry lives in the same BSP leaves as the hull, so a nearby wall
     // occludes both the fire and its glow. Only the outer vapour is transparent.
+    private readonly record struct PlumeView(V Right,V Up,double Focal,List<HeatSpot>? Layers);
     private sealed partial class Mesh
     {
+        public PlumeView VapourView;
+        public double VapourAge;
+        public bool ColdPlasma;
+        // Project each moving pocket at its own depth, in the same BSP
+        // stream as the fragments. A wall clips the texture and its halo.
+        private bool Gas(V p,double size,double heat,double strength,double seed,Vapour kind)
+        {
+            var projection=VapourView;
+            if(projection.Layers is not {} spots||size<2||spots.Count>=288)return false;
+            V d=p-eye;
+            double z=d.Dot(projection.Up.Cross(projection.Right));
+            if(z<4||z>1550)return false;
+            double scale=projection.Focal/z;
+            double radius=Math.Min(166,size*scale),cx=d.Dot(projection.Right)*scale,cy=d.Dot(projection.Up)*scale;
+            if(radius<1||Math.Abs(cx)>800+radius||Math.Abs(cy)>450+radius)return false;
+            spots.Add(new((float)cx,(float)cy,(float)radius,0,1,1.04f,(float)heat,(float)strength,
+                (float)(VapourAge*(kind==Vapour.Smoke?.42:1.75)),(float)seed,false,kind));
+            var h=projection.Up*(radius/scale);var w=projection.Right*(radius/scale);
+            var vertices=Vertices(4);
+            vertices[0]=p-h-w;vertices[1]=p-h+w;vertices[2]=p+h+w;vertices[3]=p+h-w;
+            Add(vertices,0);
+            surfaces[^1].Opacity=0;surfaces[^1].FireLayer=spots.Count;
+            return true;
+        }
+        // Keep the original geometric fallback on the CAD vector host.
+        private void VectorOnly(int first)
+        {
+            for(int i=first;i<surfaces.Count;i++)surfaces[i].FireLayer=-1;
+        }
         public void Haze(V p,V r,V u,double size,int tone,double opacity,double phase=0)
         {
             if(size<.14||opacity<2)return;
+            bool smoke=tone is 0x96402B or 0x425283 or 0x3A3941 or 0x384556 or 0x1C2637 or 0x727176;
+            bool dynamic=smoke?Gas(p,size*1.35,tone==0x1C2637?33:101,opacity/169,phase,Vapour.Smoke):
+                Gas(p,size*1.3,ColdPlasma?68:104,opacity/218,phase,ColdPlasma?Vapour.Plasma:Vapour.Light);
             var edge=Vertices(10);
             for(int j=0;j<10;j++)
             {
@@ -18,11 +51,19 @@ internal static partial class WorldArt
             }
             Add(edge,tone);
             surfaces[^1].Opacity=(byte)Math.Clamp(opacity,0,255);
+            if(dynamic)surfaces[^1].FireLayer=-1;
         }
         // A self-lit, faceted ball of gas. The core is embedded in the
         // near faces rather than added as a decal over the entire explosion.
         public void Fire(V p,V r,V u,double size,int tone,int inner,double phase,bool fine)
         {
+            int heat=inner switch
+            {
+                0xFFFFFF=>183,0xFFF9BD or 0xE2FFFF=>137,0xFFCF43 or 0x81FFED or 0xE0B8FF=>92,
+                0xFF9423 or 0x53D7FF or 0xB788FF=>51,_=>20
+            };
+            bool dynamic=Gas(p,size*1.73,heat,1.64,phase,ColdPlasma?Vapour.Plasma:Vapour.Combustion);
+            int first=surfaces.Count;
             int steps=fine?9:6;
             V towards=(eye-p).Unit;
             V crown=p+towards*(size*.88)+u*(size*.087);
@@ -48,6 +89,7 @@ internal static partial class WorldArt
                 V a=r*size*.32,b=u*size*.34;
                 Quad(crown-a,crown+b-a*.48,crown+a+b*.18,crown+a*.54-b,inner);
             }
+            if(dynamic)VectorOnly(first);
         }
         public void Streak(V p,V end,double size,int tone)
         {
@@ -62,6 +104,7 @@ internal static partial class WorldArt
     {
         double age=Math.Max(0,seconds);
         if(age>1.82)return;
+        m.VapourAge=age;m.ColdPlasma=!hot&&!violet;
         var front=(eye-c).Unit;
         V r=front.Cross(Z).Unit;
         if(r.Length<.1)r=new(1,0,0);
@@ -173,9 +216,9 @@ internal static partial class WorldArt
         }
     }
 
-    private static IEnumerable<Patch> BlastArt(BlastView burst,double time,V eye)
+    private static IEnumerable<Patch> BlastArt(BlastView burst,double time,V eye,PlumeView plume)
     {
-        var m=new Mesh(eye,-6123);
+        var m=new Mesh(eye,-6123){VapourView=plume};
         Eruption(m,burst.Center,eye,time-burst.Start,burst.Id,burst.Breach?.62:burst.Rocket?1.3:.81,
             false,burst.Rocket&&burst.Side>0,!burst.Rocket&&burst.Side>0,burst.Breach);
         return m.Sorted();

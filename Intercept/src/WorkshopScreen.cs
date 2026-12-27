@@ -214,7 +214,13 @@ internal static class WorkshopScreen
                 i switch{1=>L("Против пехоты","Light targets"),2=>L("Против техники","Armor"),3=>L("Только воздушные цели","Air targets only"),
                     _=>slot==0?L("Универсальный","General purpose"):L("Отключить установку","Remove module")};
             int sample=slot==0?GalleryMesh.Sample(unit,east,i):-1;
-            if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
+            if(slot==0&&unit==2&&i!=3)
+        {
+            var rig=w.Current.With(0,new(i,w.Grades[i]));
+            hint=L("Радиус ","Radius ")+(rig.Radius(unit)/36).ToString("F1")+L(" м   ·   база "," m   ·   base ")+
+                (int)Math.Round(rig.Splash(unit))+L(" урона"," splash");
+        }
+        else if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
             T(255,y+15,hint,15,soft);
             T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):w.Prices[i]==0?L("ОТКРЫТО","OWNED"):w.Prices[i]+L(" ВЛ"," INF"),16,installed?mint:w.Prices[i]==0?soft:gold);
         }
@@ -248,11 +254,11 @@ internal static class WorkshopScreen
         else
         {
             double Power(Rig r)=>slot==0?r.Impact(unit):Rig.Pulse(r.At(slot));
-            double Cycle(Rig r)=>slot==0?r.Cycle(unit):Rig.Interval(r.At(slot));
+            double Cycle(Rig r)=>slot==0?r.Cycle(unit):Rig.Interval(r.At(slot),unit);
             double Value(Rig r,Plating target)
             {
                 int k=r.At(slot).Kind;
-                if(slot!=0&&(k==1&&target!=Plating.Light||k==2&&target!=Plating.Tank))return 0;
+                if(slot!=0&&(k==2&&target!=Plating.Tank))return 0;
                 return Power(r)*Balance.Factor(Rig.Effect(k),target);
             }
             Stat(0,slot==0?L("Урон игрока за выстрел","Pilot damage"):L("Урон за выстрел","Pulse damage"),Power(prior),Power(next),false,"",1);

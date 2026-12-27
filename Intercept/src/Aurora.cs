@@ -50,7 +50,7 @@ public sealed partial class Combat
     private readonly Dictionary<(MossTarget,int),SolidContact> heated=new();
     private readonly V[] heatContacts=new V[AuroraJet.ContactLimit];
     private AuroraResult? heatResult,peerHeatResult;
-    private double torchSoundAt,torchHitAt,remoteTorchAt;
+    private double torchSoundAt,torchHitAt;
     private AuroraJet reviewJet;
     private int heatSamples,heatHits,heatGroups,heatPeak,heatLoss,heatShields;
 
@@ -59,7 +59,7 @@ public sealed partial class Combat
         flameMetres=Nozzle.Default;
         streams.Clear();heated.Clear();
         heatResult=peerHeatResult=null;
-        torchSoundAt=torchHitAt=remoteTorchAt=0;
+        torchSoundAt=torchHitAt=0;
     }
     private int StreamIndex(int id)
     {
@@ -219,8 +219,8 @@ public sealed partial class Combat
         {
             owner.FiredAt=-100;
             if(owner==seat)peerHeatResult=result;
-            if(Time>=remoteTorchAt&&(eye-lastEye).Length<810)
-            {NearbyShot(owner,eye+jet.Axis,spec);remoteTorchAt=Time+.21;}
+            if(Time>=owner.TorchSoundAt&&(eye-lastEye).Length<810)
+            {NearbyShot(owner,eye+jet.Axis,spec);owner.TorchSoundAt=Time+.21;}
         }
     }
 

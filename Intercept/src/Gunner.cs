@@ -81,29 +81,30 @@ public sealed partial class Combat
         V delta=aim-pivot;
         if(axis.Dot(delta.Unit)<.9991||axis.Dot(aim-tip)<=0||!ClearBore(b,pivot,tip,player))return;
 
-        var hit=GunRay(b,tip,axis,675,player);
+        double reach=b.Unit is 2 or 4?1270:960;
+        var hit=GunRay(b,tip,axis,reach,player);
         b.Hand=-b.Hand;b.Burst=Time;
         bool tank=b.Module==2;
-        b.NextAttack=Time+(tank?1.31:b.Module==1?.38:.75);
+        b.NextAttack=Time+b.GearSet.Cycle(b.Unit)*1.12;
         int side=Machine(b)?-1:1;
         VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side));
-        if(b.Unit==2&&tank&&(hit.Point-tip).Length<674.99)ShellBurst(hit.Point-axis*2,side);
+        if((hit.Point-tip).Length<reach-.01)
+            TankBurst(b,tip,hit.Point,false,hit.Soldier,hit.Commander==null?player:null);
         var attack=Rig.Effect(b.Module);
         if(hit.Vehicle is {} hull)
         {
-            double raw=(b.Unit is 2 or 4?36:b.Unit==3?26:19)*(tank?1.7:1);
-            HitUnit(hull,raw*b.GearSet.Main.Boost*Balance.Factor(attack,Balance.Chassis(hull.Unit)),false);
+            HitUnit(hull,b.GearSet.Impact(b.Unit)*Balance.Factor(attack,Balance.Chassis(hull.Unit)),false);
             return;
         }
         if(hit.Commander==null&&hit.Soldier==null)return;
-        int cost=(int)Math.Round((b.Unit==1?12:b.Unit is 2 or 4?27:21)*b.GearSet.Main.Boost);
+        double cost=b.GearSet.Impact(b.Unit);
         if(hit.Commander!=null)
         {
             HurtPlayer(cost,player,tip,attack);
             if(Dead)Record(-1,0,side<0,"AUTO");
         }
         else Damage(hit.Soldier!,cost,false,hit.Point,item:"AUTO",source:tip,impact:attack);
-        if(b.Module!=1)return;
+        if(b.Module!=1||b.Unit==2)return;
         foreach(var other in Bots)
             if(other!=hit.Soldier&&other.Alive&&other.Enemy==Allied(b)&&(other.Eye-hit.Point).Length<80&&FireTrace(hit.Point,other.Eye,b)>.999)
                 Damage(other,cost*.45,false,other.Eye,item:"ECHO",source:tip,impact:attack);

@@ -258,7 +258,7 @@ public sealed partial class Combat
         damageUntil=Time+.84;
         damageSource=from;
         int previous=Health;
-        Cue(Sound.Hurt);
+        int shieldBefore=Armor;
         int taken;
         if(Demolition)
         {
@@ -270,6 +270,7 @@ public sealed partial class Combat
             taken=Balance.InfantryHit(damage,kind,suit switch{2=>Plating.Heavy,1=>Plating.Medium,_=>Plating.Light},ref shield);
             Armor=shield;
         }
+        ReportDamage(shieldBefore,taken);
         Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
         playerLoss=Injury(ending);LogLoss(0,Side<0,playerLoss);lostKits.Clear();lastKit=Weapon.Id;
@@ -278,6 +279,7 @@ public sealed partial class Combat
         dropPin=null;deployIndex=0;deployRequested=landingPlayer=false;awaitDeployment=!Demolition;Deaths++;WeaponHidden=false;Sprinting=false;deadAt=Time;playerWave=Wave(Side);Scoped=false;CloseMenu();reloadEnds=0;player.StopMotion();handling.Reset();
         EndRun();
         if(ending!=EndEffect.Mist)MarkGround(player.Eye,PlayerTeam==Team.CT);
+        else Cue(Sound.Evaporate);
         if(Demolition||PlayerTeam==Team.T)
         {
             while(stored.Count>0)

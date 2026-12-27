@@ -4,8 +4,8 @@ namespace CadDustLab;
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
     Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
-    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard }
-public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service }
+    Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin }
+public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service, Bullet }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {
     public TrailKind Kind {get;init;}=default;
@@ -56,7 +56,7 @@ public sealed partial class Combat
 
     private readonly List<Trail> trails=new();
     private readonly List<Dispatch> events=new();
-    private double changeUntil,killUntil,remoteUntil,orbAt;
+    private double changeUntil,killUntil,orbAt;
     private V? damageSource;
     private V orbOrigin,orbEnd;
     private int damageTaken,dealt,change;
@@ -119,7 +119,7 @@ public sealed partial class Combat
         }
         arcMode=Sprinting=WeaponHidden=modulesOpen=false;shiftStart=-100;arcReady=0;
         HasOrb=true;Pulse=null;damageSource=null;damageTaken=dealt=0;
-        killUntil=remoteUntil=0;events.Clear();trails.Clear();
+        killUntil=0;ResetSoundstage();events.Clear();trails.Clear();
         ResetOrders(manual);
     }
     private void TakeOver(Player player)
@@ -164,28 +164,38 @@ public sealed partial class Combat
         if(east==(PlayerTeam==Team.CT))TeamCredits=Math.Min(5000,TeamCredits+180);
         else enemyCredits=Math.Min(5000,enemyCredits+180);
     }
-    private double ambienceAt,boomAt;
+    private double ambienceAt;
     private void RemoteAudio(V origin,V end,bool large)
     {
-        if(!SoundOn)return;
-        double distance=Math.Min((lastEye-origin).Length,(lastEye-end).Length);
-        if(large&&distance<2400&&Time>=boomAt){boomAt=Time+.27;Cue(Sound.Cannon);return;}
-        if(Time<remoteUntil||distance>3250)return;
-        remoteUntil=Time+(distance<1050?.091:.23);
-        Cue(distance>1050?Sound.Distant:Sound.Remote);
+        WorldSound(large?Sound.Cannon:(lastEye-origin).Length>1050?Sound.Distant:Sound.Remote,origin,large);
+        if(!large)FlyBy(origin,end);
     }
     private void Ambient()
     {
         if(!SoundOn||Time<ambienceAt)return;
-        ambienceAt=Time+1.85;
-        Cue(Demolition?Sound.Furnace:Sound.Ice);
+        bool port=!Demolition&&!scene.Arena.Snow;
+        ambienceAt=Time+(port?2.36:1.55);
+        Cue(Demolition?Sound.Furnace:port?Sound.Harbour:Sound.Ice);
     }
     private void VehicleTrail(Base b,V origin,V end,int color)
     {
-        bool heavy=b.Unit is 2 or 4&&b.Module!=1||b.Module==2;
+        bool heavy=b.Unit==2||b.Unit==4&&b.Module!=1||b.Module==2;
+        if(heavy)
+        {
+            if(trails.Count>=32)trails.RemoveAt(0);
+            trails.Add(new(origin,end,Time,color){Size=8,Kind=TrailKind.Shell,Life=.135,Machine=Machine(b)});
+        }
+        else RapidTrace(origin,end,Machine(b));
+        bool personal=b==home&&Driving;
+        VehicleVoice(heavy?Machine(b)?Sound.Reactor:Sound.Cannon:
+            Machine(b)?Sound.Lattice:Sound.Coax,origin,personal,heavy);
+        if(!heavy&&!personal)FlyBy(origin,end);
+    }
+    private void RapidTrace(V origin,V end,bool machine)
+    {
         if(trails.Count>=32)trails.RemoveAt(0);
-        trails.Add(new(origin,end,Time,color){Size=heavy?8:3.4,Kind=TrailKind.Shell});
-        RemoteAudio(origin,end,heavy);
+        trails.Add(new(origin,end,Time,machine?0x52EDE3:0xFFBB55)
+            {Kind=TrailKind.Bullet,Life=machine?.105:.084,Machine=machine});
     }
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {

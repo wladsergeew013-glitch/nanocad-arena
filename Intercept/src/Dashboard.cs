@@ -125,7 +125,7 @@ internal static class Dashboard
             DriveTracking.Limit=>selected==0?L("ПРЕДЕЛ НАКЛОНА","TILT LIMIT"):L("ВНЕ СЕКТОРА","OUT OF ARC"),
             DriveTracking.Range=>L("ДАЛЕКО","TOO FAR"),
             DriveTracking.WrongTarget=>b.Fitted.At(selected).Kind switch{
-                1=>L("ТОЛЬКО ПЕХОТА","INFANTRY ONLY"),2=>L("ТОЛЬКО ТЕХНИКА","GROUND ONLY"),
+                1=>L("НЕТ ЦЕЛИ","NO TARGET"),2=>L("ТОЛЬКО ТЕХНИКА","GROUND ONLY"),
                 _=>L("ТОЛЬКО АВИАЦИЯ","AIR ONLY")},
             DriveTracking.Cover=>L("ПРЕПЯТСТВИЕ","OBSTRUCTED"),
             DriveTracking.Scan=>L("ПОИСК","SCANNING"),
@@ -160,32 +160,37 @@ internal static class Dashboard
             bool auto=!groups.Manual&&(i==0?b.Module==3:!active&&!triggered);
             var side=groups.At(i);
             double wait=i==0?d.Ready:side.Wait;
-            double period=i==0?b.Fitted.Cycle(b.Unit):Rig.Interval(part);
+            double period=i==0?b.Fitted.Cycle(b.Unit):Rig.Interval(part,b.Unit);
             double ready=i==0&&b.Module==3&&wait<=0?b.Lock:Math.Clamp(1-wait/period,0,1);
             bool pulse=i==0?b.Flash>0:b.Pods.At(i).Pulse>0;
             int accent=pulse?Amber:active?Mint:triggered?Ink:Text;
             R(-210,yRow,420,30,active?0x1B424C:Panel);
             R(-210,yRow,4,30,accent);
             T(-197,yRow+9,(i+1).ToString(),15,accent);
-            string key=active?L("ЛКМ","LMB"):b.Unit==2&&selected==0&&i is 1 or 2?L("ПКМ","RMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
+            string key=b.Unit==2?(i==0?L("ЛКМ","LMB"):L("ПКМ","RMB")):active?L("ЛКМ","LMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
             T(-170,yRow+9,key,15,accent);
             string label=Rig.Name(i,part.Kind,b.Unit,locale);
             T(-121,yRow+9,label+" "+Rig.Roman(part.Grade),label.Length>12?14:16,active?Ink:Text);
             bool problem=i!=0&&side.State is DriveTracking.WrongTarget or DriveTracking.Range or DriveTracking.Limit or DriveTracking.Cover;
-            string info=problem?L("НЕТ","N/A"):wait>.001?$"{wait:0.0}":auto?L("АВТО","AUTO"):"";
-            T(65,yRow+9,info,14,problem?Red:wait>.001?Blue:accent);
+            string info=problem?side.State switch
+            {
+                DriveTracking.WrongTarget=>L("ЦЕЛЬ","TYPE"),DriveTracking.Range=>L("ДАЛЕКО","RANGE"),
+                DriveTracking.Limit=>L("СЕКТОР","ARC"),_=>L("СТЕНА","BLOCK")
+            }:wait>.001?$"{wait:0.0}":auto?L("АВТО","AUTO"):side.State==DriveTracking.Turning&&i!=0?L("НАВОДКА","TURN"):"";
+            T(108-info.Length*8,yRow+9,info,12,problem?Red:wait>.001?Blue:accent);
             R(118,yRow+11,77,7,Track);
             R(118,yRow+11,77*ready,7,problem?Red:wait>.001?Blue:accent);
             yRow-=33;
         }
         R(-216,-446,432,27,recess);
-        T(-199,-438,b.Unit==2&&selected==0&&count>1?L("ПКМ  Борты    J / V  Камера    R  Центр","RMB  Sides    J / V  Camera    R  Center"):count==1?L("M / V  Мастерская         R  Центр","M / V  Workshop          R  Center"):
-            L("1–4  Выбор    ЛКМ  Огонь    R  Центр","1–4  Select    LMB  Fire   R  Center"),15,Ink);
+        T(-199,-438,b.Unit==2&&count>1?L("ПКМ  Борты    V  Камера    R  Центр","RMB  Sides    V  Camera    R  Center"):count==1?L("V  Камера    M / V  Мастерская","V  Camera    M / V  Workshop"):
+            L("1–4  Выбор    ЛКМ  Огонь    V  Камера","1–4  Select    LMB  Fire   V  Camera"),15,Ink);
         Instruments(shapes,labels,b,sight,heading,locale,tone);
-        if(game.Notice.Length!=0||d.Blocked||health<30)
+        if(game.Notice.Length!=0||d.Blocked||health<30||d.CameraObstructed)
         {
             R(-323,157,646,42,Panel);
-            T(-301,171,game.Notice.Length!=0?game.Notice:d.Blocked?L("Путь перекрыт","Route blocked"):L("Повреждение корпуса","Hull critical"),17,health<30?Red:Amber);
+            T(-301,171,game.Notice.Length!=0?game.Notice:d.Blocked?L("Путь перекрыт","Route blocked"):
+                health<30?L("Повреждение корпуса","Hull critical"):L("Сзади преграда. Внешний вид вернётся на открытом месте","Chase view will return when clear of the obstacle"),17,health<30?Red:Amber);
         }
     }
 

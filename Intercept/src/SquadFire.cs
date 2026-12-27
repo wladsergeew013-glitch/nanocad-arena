@@ -12,6 +12,35 @@ public sealed partial class Combat
         return (aim+(side*Math.Cos(angle)+side.Cross(aim)*Math.Sin(angle))*radius).Unit;
     }
 
+    private static bool AntiVehicle(WeaponSpec gun)=>Balance.Impact(gun) is
+        DamageType.Plasma or DamageType.Acid or DamageType.Siege;
+
+    // A knife or a short-range jet is not a reason to run into a tank.
+    // Probe reachable lateral routes infrequently, preferring real cover
+    // over a direction in open ground. No enemy knowledge outside sight.
+    private V BreakLine(Bot bot,V threat)
+    {
+        if(Time<bot.BreakawayAt)return bot.Breakaway;
+        bot.BreakawayAt=Time+.55+(bot.Id%5)*.064;
+        V back=((bot.Eye-threat) with{Z=0}).Unit;
+        V side=new V(-back.Y,back.X,0)*(bot.Id%2==0?1:-1);
+        V chosen=back;
+        double best=-1;
+        for(int i=0;i<5;i++)
+        {
+            var step=(i switch{0=>side,1=>side*-1,2=>side+back,3=>back-side,_=>back}).Unit;
+            V from=bot.Eye;
+            for(int j=0;j<4;j++)
+            {
+                if(!scene.TryWalk(from,step*38,out var next,32)||FootBlocked(from,next))break;
+                if(FireTrace(threat,next,Chassis(BaseFor(!bot.IsCt),-1-bot.TargetId))<.998)return bot.Breakaway=step;
+                if(j>best){best=j;chosen=step;}
+                from=next;
+            }
+        }
+        return bot.Breakaway=chosen;
+    }
+
     private void BotBurst(Bot b,BotSkill skill,Player player,V target,Bot? other,Base? occupied,double nearest,double speed)
     {
         var gun=Kits[b.WeaponId];

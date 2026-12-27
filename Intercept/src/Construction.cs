@@ -77,7 +77,9 @@ public sealed partial class Combat
             if(targetVehicle is {} vehicle)
             {
                 bool air=vehicle.Unit==3;
-                VehicleTrail(vehicle,origin,UnitCenter(vehicle),air?0x8DE4FF:0xFFAF4C);
+                // The tower, not its target, emits the report.
+                RapidTrace(origin,UnitCenter(vehicle),s.Owner<0);
+                WorldSound(s.Owner<0?Sound.Lattice:Sound.Coax,origin);
                 HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
             }
             Bot? target=null;double nearest=Tech.Has(mask,9)?490:390;
@@ -90,7 +92,9 @@ public sealed partial class Combat
             bool you=!Dead&&!Driving&&Side!=s.Owner&&SpotPlayer(origin)&&(player.Eye-origin).Length<nearest&&FireTrace(origin,player.Eye)>.999;
             if(!you&&target==null)continue;
             var p=you?player.Eye:target!.Eye;
-            TraceLight(origin,p,0xF5CE72,true);
+            RapidTrace(origin,p,s.Owner<0);
+            WorldSound(s.Owner<0?Sound.Lattice:Sound.Coax,origin);
+            if(s.Owner>0)FlyBy(origin,p);
             if(you)HurtPlayer(8,player,origin);else Damage(target!,8,false,p,item:"NODE",source:origin);
         }
     }

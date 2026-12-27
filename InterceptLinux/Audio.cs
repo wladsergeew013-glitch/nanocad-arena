@@ -32,7 +32,7 @@ public sealed partial class GameAudio
         try
         {
             var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
-            var voices=new List<Channel>(16);
+            var voices=new List<Channel>(Channels);
             var pcm=new short[1024];
             var speech=StopLine;
             int pos=0;
@@ -44,12 +44,11 @@ public sealed partial class GameAudio
                 if(voices.Count==0&&pos>=speech.Length)
                 {
                     if(!queue.TryTake(out var first,15))continue;
-                    voices.Add(new(first,clips[(int)first.Kind]));
+                    Admit(voices,first,clips,Levels);
                 }
                 while(queue.TryTake(out var sound))
                 {
-                    if(voices.Count==16)voices.RemoveAt(0);
-                    voices.Add(new(sound,clips[(int)sound.Kind]));
+                    Admit(voices,sound,clips,Levels);
                 }
                 RenderBlock(voices,pcm,true,Levels);
                 float gain=Levels.Gain(4)*.82f;

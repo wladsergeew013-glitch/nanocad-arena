@@ -7,8 +7,13 @@ public sealed partial class GameAudio : IDisposable
     const int Rate=22050;
     public static short[] Clip(Sound sound)
     {
-        if(sound>Sound.Land)return ArmamentClip(sound);
-        if(sound>=Sound.BootA)return FootClip(sound);
+        if(IsEngine(sound))return EngineClip(sound);
+        if(sound>Sound.Shard)return FieldClip(sound);
+        var dry=sound>Sound.Land?ArmamentClip(sound):sound>=Sound.BootA?FootClip(sound):BasicClip(sound);
+        return Colour(sound,dry);
+    }
+    private static short[] BasicClip(Sound sound)
+    {
         var random=new Random(51+(int)sound);
         var (hz,duration,noise,slide)=sound switch
         {
@@ -24,8 +29,7 @@ public sealed partial class GameAudio : IDisposable
             Sound.Warp=>(150,.76,.10,1170),Sound.Shift=>(875,.44,.17,-638),Sound.Arc=>(940,.34,.16,-892),
             Sound.Throw=>(600,.24,.46,-344),Sound.Pulse=>(108,.58,.68,-77),
             Sound.Drop=>(622,.68,.39,-498),
-            Sound.Motor=>(74,.46,.17,35),Sound.Hover=>(122,.49,.032,20),
-            Sound.Turbine=>(181,.50,.23,34),Sound.Brake=>(218,.24,.31,-150),
+            Sound.Brake=>(218,.24,.31,-150),
             _=>(825,.16,.03,140)
         };
         var samples=new short[(int)(duration*Rate)];
@@ -48,12 +52,6 @@ public sealed partial class GameAudio : IDisposable
             {
                 env=Math.Sin(Math.PI*u)*(.4+.56*Math.Exp(-90*(u-.64)*(u-.64)));
                 tone=.53*Math.Sin(phase)+.28*Math.Sin(phase*1.5)+.19*Math.Sin(phase*.5);
-            }
-            if(sound is Sound.Motor or Sound.Hover or Sound.Turbine)
-            {
-                env=Math.Sin(Math.PI*u)*.27;
-                tone=.65*Math.Sin(phase)+.23*Math.Sin(phase*1.5)+.12*Math.Sin(phase*3.02);
-                if(sound==Sound.Motor)env*=.81+.19*Math.Cos(17*Math.Tau*u);
             }
             double value=tone*(1-noise)+noise*(raw*.55+filtered*1.6);
             if(sound==Sound.Torch)
@@ -90,7 +88,7 @@ public sealed partial class GameAudio : IDisposable
     [DllImport("winmm.dll")]static extern int waveOutReset(IntPtr h);
     [DllImport("winmm.dll")]static extern int waveOutClose(IntPtr h);
 #endif
-    private readonly System.Collections.Concurrent.BlockingCollection<Voice> queue=new(24);
+    private readonly System.Collections.Concurrent.BlockingCollection<Voice> queue=new(64);
     private Thread? worker;
     public void Play(Sound sound)=>Enqueue(new(sound));
     internal void Enqueue(Voice sound)
@@ -118,7 +116,7 @@ public sealed partial class GameAudio : IDisposable
         try
         {
             var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
-            var voices=new List<Channel>(16);
+            var voices=new List<Channel>(Channels);
             var pcm=new short[length];
             for(int i=0;i<3;i++)
             {
@@ -130,13 +128,12 @@ public sealed partial class GameAudio : IDisposable
             int next=0;
             while(!queue.IsCompleted)
             {
-                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;voices.Add(new(first,clips[(int)first.Kind]));}
+                if(voices.Count==0){if(!queue.TryTake(out var first,100))continue;Admit(voices,first,clips,Levels);}
                 var p=ring[next];next=(next+1)%ring.Count;
                 while((Marshal.PtrToStructure<Header>(p).Flags&16)!=0)Thread.Sleep(2);
                 while(queue.TryTake(out var sound))
                 {
-                    if(voices.Count==16)voices.RemoveAt(0);
-                    voices.Add(new(sound,clips[(int)sound.Kind]));
+                    Admit(voices,sound,clips,Levels);
                 }
                 RenderBlock(voices,pcm,stereo,Levels);
                 Marshal.Copy(pcm,0,p+size,length);

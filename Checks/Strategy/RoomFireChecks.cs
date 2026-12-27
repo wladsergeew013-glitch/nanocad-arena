@@ -42,8 +42,17 @@ public sealed partial class Combat
                 g.Time+=.025;
                 g.PeerTick(.016);
                 ExpectArms(b.Magazine==7,"network interval");
-                g.PublishPeer(player);
-                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.ShotIndex==1,4000),"mailbox world");
+                // Simulate a destination that stays unavailable longer than one heartbeat.
+                string mailbox=Path.Combine(root,"world.json");
+                if(east)Directory.CreateDirectory(mailbox);
+                try
+                {
+                    g.PublishPeer(player);
+                    if(east)Thread.Sleep(330);
+                }
+                finally{if(east)Directory.Delete(mailbox);}
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.ShotIndex==1,4000),
+                    $"mailbox world written={File.Exists(mailbox)} shot={join.Latest?.Frame.ShotIndex}");
                 var f=join.Latest!.Frame;
                 ExpectArms(f.SpentBrass.Length==(east?0:1)&&f.Flash&&f.ShotAge<.05&&f.Weapon.Id=="m3","guest visual");
                 ExpectArms(f.Actors.Any(a=>a.Id==0&&a.GunMotion.Kick>0),"host recoil");

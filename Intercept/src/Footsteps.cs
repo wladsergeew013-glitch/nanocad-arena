@@ -6,9 +6,10 @@ public sealed partial class Combat
 {
     internal event Action<GameAudio.Voice>? Stepped;
 
-    private void StepSound(V from,V at,int id,bool east,double phase,double dt,bool soft,bool landing=false,bool veiled=false)
+    private void StepSound(V from,V at,int id,bool east,double phase,double dt,bool soft,bool landing=false,bool veiled=false,CombatSnapshot? listener=null)
     {
-        if(Stepped==null||!SoundOn||planning||Dead||Driving||landingPlayer||!CanFight||dt<=0)return;
+        if(Stepped==null||!SoundOn||planning||dt<=0)return;
+        if(listener==null?Dead||Driving||landingPlayer||!CanFight:listener.Dead||listener.Freeze>0)return;
         double dx=at.X-from.X,dy=at.Y-from.Y;
         double distance=Math.Sqrt(dx*dx+dy*dy);
         double speed=distance/dt;
@@ -19,7 +20,9 @@ public sealed partial class Combat
         if(!landing&&(int)Math.Floor(start/stride)==beat)return;
         bool self=id==0;
         var source=at-new V(0,0,self&&soft?23:56);
-        var delta=source-lastEye;
+        V head=listener?.PlayerEye??lastEye;
+        double yaw=listener?.PlayerYaw??lastYaw;
+        var delta=source-head;
         bool metal=Demolition&&source.Z>15;
         bool mech=!Demolition&&east;
         var kind=landing?Sound.Land:mech?Sound.ServoA:scene.Arena.Snow?Sound.CrunchA:
@@ -34,19 +37,19 @@ public sealed partial class Combat
         double away=delta.Length;
         double range=soft?310:Demolition?1180:900;
         if(away>=range)return;
-        var right=new V(Math.Cos(lastYaw),-Math.Sin(lastYaw),0);
+        var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         var facing=new V(-right.Y,right.X,0);
         double pan=Math.Clamp(delta.Dot(right)/Math.Max(58,away),-.97,.97);
-        bool friend=east==(PlayerTeam==Team.CT);
+        bool friend=east==((listener?.PlayerTeam??PlayerTeam)==Team.CT);
         gain*=(friend?.36:1.04)*Math.Pow(1-away/range,1.55);
         if(gain<.014)return;
         // A single short trace per audible contact. The bridge floor and
         // closed walls attenuate high frequencies as well as loudness.
-        bool blocked=scene.Trace(lastEye,at-new V(0,0,29))<.998;
+        bool blocked=scene.Trace(head,at-new V(0,0,29))<.998;
         double filter=1;
         if(blocked)
         {
-            bool overhead=at.Z-lastEye.Z>88;
+            bool overhead=at.Z-head.Z>88;
             gain*=overhead?.59:.32;
             filter=overhead?.23:.12;
         }
@@ -57,7 +60,8 @@ public sealed partial class Combat
 
 public sealed partial class GameAudio
 {
-    internal readonly record struct Voice(Sound Kind,float Gain=1,float Pan=0,float Filter=1);
+    internal readonly record struct Voice(Sound Kind,float Gain=1,float Pan=0,float Filter=1,
+        bool World=false,int Delay=0,float Speed=1,int Emitter=0);
     // Each surface has alternating heel and toe transients. The steel
     // gallery rings after the contact. Snow gets a softer, longer crunch.
     private static short[] FootClip(Sound kind)
@@ -106,8 +110,18 @@ public sealed partial class GameAudio
     private sealed class Channel
     {
         private readonly short[] data;
-        private readonly float left,right,filter;
-        private readonly int lagL,lagR;
+        private float left,right,filter;
+        private int lagL,lagR;
+        private int step,targetStep;
+        private readonly bool engine;
+        private int ramp;
+        private readonly int emitter;
+        private readonly bool continuous;
+        private int sustain;
+        private float envelope=1;
+        internal readonly bool World;
+        private float weight;
+        internal float Priority=>weight*(continuous?Math.Max(.35f,envelope):Math.Clamp(1-index/(float)(data.Length*256),.03f,1));
         internal readonly Sound Kind;
         internal float Gain;
         private float loL,loR;
@@ -115,31 +129,93 @@ public sealed partial class GameAudio
         internal Channel(Voice voice,short[] pcm)
         {
             data=pcm;Kind=voice.Kind;
+            World=voice.World;
+            emitter=voice.Emitter;
+            engine=IsEngine(Kind);
+            continuous=engine||Kind is Sound.Torch or Sound.Flare;
+            if(engine)envelope=0;
+            index=-256*Math.Clamp(voice.Delay,0,Rate/4);
+            Tune(voice);
+        }
+        internal bool Renew(Voice voice)
+        {
+            if(Kind!=voice.Kind||World!=voice.World||emitter!=voice.Emitter)return false;
+            Tune(voice);
+            return true;
+        }
+        private void Tune(Voice voice)
+        {
             float pan=Math.Clamp(voice.Pan,-1,1);
             left=voice.Gain*MathF.Sqrt(1-Math.Max(0,pan));
             right=voice.Gain*MathF.Sqrt(1+Math.Min(0,pan));
             lagL=(int)(Math.Max(0,pan)*12);lagR=(int)(Math.Max(0,-pan)*12);
-            filter=voice.Filter;
+            filter=Math.Clamp(voice.Filter,.025f,1);
+            targetStep=(int)Math.Round(256*Math.Clamp(voice.Speed,.75f,1.25f));
+            if(!engine||step==0)step=targetStep;
+            sustain=engine?Rate*28/100:World?Rate*26/100:Rate*19/100;
+            weight=voice.Gain*(Kind is >=Sound.BootA and <=Sound.Land?1.8f:
+                Kind is Sound.Ice or Sound.Harbour or Sound.Furnace?.14f:World?1:2.1f);
         }
         internal bool Sample(ref float l,ref float r)
         {
-            var a=index-lagL;var b=index-lagR;
-            loL+=filter*((uint)a<data.Length?data[a]-loL:-loL);
-            loR+=filter*((uint)b<data.Length?data[b]-loR:-loR);
-            l+=loL*left*Gain;r+=loR*right*Gain;
-            return ++index<data.Length+Math.Max(lagL,lagR);
+            if(continuous&&index>=0)
+            {
+                if(index>=data.Length*256)index-=(data.Length-(engine?0:JetLoop))*256;
+                if(engine&&step!=targetStep&&--ramp<=0)
+                {step+=Math.Sign(targetStep-step);ramp=24;}
+                if(--sustain<0)
+                {
+                    envelope-=1f/(Rate*.12f);
+                    if(envelope<=0)return false;
+                }
+                else if(envelope<1)envelope=Math.Min(1,envelope+.001f);
+            }
+            int k=index>>8;
+            float fraction=(index&255)*(1/256f);
+            float At(int i)
+            {
+                if((uint)i>=(uint)data.Length)return 0;
+                int value=data[i];
+                return fraction==0||i+1==data.Length?value:value+fraction*(data[i+1]-value);
+            }
+            loL+=filter*(At(k-lagL)-loL);
+            loR+=filter*(At(k-lagR)-loR);
+            float scale=Gain*envelope;
+            l+=loL*left*scale;r+=loR*right*scale;
+            index+=step;
+            return continuous||k<data.Length+Math.Max(lagL,lagR);
         }
+    }
+    private const int Channels=24;
+    private static void Admit(List<Channel> voices,Voice signal,short[][] clips,MixLevels levels)
+    {
+        if(signal.Gain<=0||(signal.World?levels.Gain(3):levels.Gain(signal.Kind))<=0)return;
+        if(IsEngine(signal.Kind)||signal.Kind is Sound.Torch or Sound.Flare)
+            foreach(var active in voices)if(active.Renew(signal))return;
+        var next=new Channel(signal,clips[(int)signal.Kind]);
+        if(voices.Count<Channels){voices.Add(next);return;}
+        int replace=0;
+        for(int i=1;i<voices.Count;i++)
+            if(voices[i].Priority<voices[replace].Priority)replace=i;
+        if(next.Priority>voices[replace].Priority)voices[replace]=next;
+    }
+    private static short Limit(float value)
+    {
+        const float knee=19800,headroom=11200;
+        float over=Math.Abs(value)-knee;
+        return over<=0?(short)value:(short)MathF.CopySign(knee+headroom*over/(headroom+over),value);
     }
     private static void RenderBlock(List<Channel> voices,short[] output,bool stereo,MixLevels? levels=null)
     {
-        foreach(var c in voices)c.Gain=(levels??MixLevels.Default).Gain(c.Kind);
+        var mix=levels??MixLevels.Default;
+        foreach(var c in voices)c.Gain=c.World?mix.Gain(3):mix.Gain(c.Kind);
         for(int j=0;j<output.Length;)
         {
             float l=0,r=0;
             for(int i=voices.Count-1;i>=0;i--)
                 if(!voices[i].Sample(ref l,ref r))voices.RemoveAt(i);
-            output[j++]=(short)Math.Clamp(stereo?l:(l+r)*.5f,-30000,30000);
-            if(stereo)output[j++]=(short)Math.Clamp(r,-30000,30000);
+            output[j++]=Limit(stereo?l:(l+r)*.5f);
+            if(stereo)output[j++]=Limit(r);
         }
     }
 }

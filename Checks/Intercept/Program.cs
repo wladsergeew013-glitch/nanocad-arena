@@ -94,8 +94,8 @@ using (var pe = new PEReader(File.OpenRead(assembly.Location)))
     Require(names.Contains("GetSystemVariable") && !names.Contains("TryGetSystemVariable"), "26.0.7476 API compatibility");
 }
 Require(assembly.GetManifestResourceNames().ToHashSet().SetEquals(new[] {
-    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh", "Intercept.advisors.mesh", "Intercept.gallery.mesh", "Intercept.falls.json" }),
-    "Self-contained maps and license notices");
+    "Docs.AUTHORS.md", "Docs.LICENSE.txt", "Docs.LICENSE-INTERCEPT.txt", "Docs.THIRD-PARTY.txt", "Intercept.glacier-plan.json", "Intercept.glacier.json", "Intercept.foundry-plan.json", "Intercept.foundry.json", "Intercept.plan.json", "Intercept.port.json", "Intercept.review.html", "Intercept.prism.mesh", "Intercept.advisors.mesh", "Intercept.gallery.mesh", "Intercept.falls.json", "Intercept.field-audio.bin" }),
+    "Self-contained maps, field audio and license notices");
 Require(!assembly.GetReferencedAssemblies().Any(a=>a.Name=="Contour26"), "No runtime reference to the first plugin");
 Require(scene.LetteringMarkCount > 0 && scene.FaceCount > 100, "Port landmarks");
 CheckDemolition();

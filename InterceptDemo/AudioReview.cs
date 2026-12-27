@@ -1,0 +1,133 @@
+namespace CadDustLab;
+
+public sealed partial class Combat
+{
+    internal static void AudioReview(string folder)
+    {
+        Directory.CreateDirectory(folder);
+        using var report=File.CreateText(Path.Combine(folder,"combat-mix.txt"));
+        void Check(bool state,string text)
+        {
+            if(!state)throw new InvalidOperationException("Combat sound: "+text);
+            report.WriteLine("OK "+text);
+        }
+        var scene=Scene.Load(ArenaDefinition.Foundry);
+        var g=new Combat(scene,true){SoundOn=true};
+        var p=new Player(scene);
+        g.RestartRound(p,true);
+        g.Time=g.freezeEnds+2;
+        var origin=new V(1536,-378,64.03);
+        g.lastEye=origin;g.lastYaw=0;
+        var heard=new List<GameAudio.Voice>();
+        g.Stepped+=heard.Add;
+        V left=origin+new V(-155,69,0),right=origin+new V(155,69,0);
+        var a=new Bot{Id=1,Eye=left};var b=new Bot{Id=2,Eye=right};
+        g.NearbyShot(a,left+new V(0,200,0),Kits["ak47"]);
+        g.NearbyShot(b,right+new V(0,200,0),Kits["m3"]);
+        g.NearbyShot(a,left+new V(0,200,0),Kits["ak47"]);
+        Check(g.Shots==0&&heard.Count==2&&heard[0].Pan<-.6&&heard[1].Pan>.6,
+            "two bearings in one tick, no player shot, no duplicate");
+        var stereo=heard.ToArray();
+        g.WorldSound(Sound.Detonate,left,true);
+        Check(heard.Count==3&&heard[^1].Kind==Sound.Detonate,"blast over gunfire");
+        g.Time+=1;g.WorldSound(Sound.Coax,origin+new V(0,930,0));
+        Check(heard[^1].Filter<.3&&heard[^1].Delay>heard[0].Delay,"cover and propagation delay");
+        g.FlyBy(origin+new V(-25,-280,0),origin+new V(-25,280,0));
+        Check(heard[^1].Kind==Sound.Ricochet&&heard[^1].Pan<0,"near miss");
+        g.Time+=1;g.SoundOn=false;heard.Clear();
+        g.WorldSound(Sound.Detonate,right,true);
+        Check(heard.Count==0,"master mute");
+        g.SoundOn=true;
+        var frame=g.Snapshot() with{PlayerEye=origin,PlayerYaw=Math.PI,Viewer=7,
+            Actors=Array.Empty<ActorView>(),Bursts=Array.Empty<BlastView>(),Freeze=0};
+        g.HearRoom(frame);
+        g.Time+=.1;
+        var next=frame with{Time=g.Time,Trails=new[]{
+            new Trail(left,origin,g.Time,0){Source=1,Gun="galil"},
+            new Trail(left,origin,g.Time,0){Source=1,Gun="galil",Secondary=true},
+            new Trail(right,origin,g.Time,0){Source=7,Gun="m3"}}};
+        g.HearRoom(next);g.HearRoom(next);
+        Check(heard.Count==1&&heard[0].Kind==Sound.Strut&&heard[0].Pan>.6,
+            "guest hearing, reversed view, no local shot echo or repeated packet");
+        GameAudio.CombatDemo(folder,stereo,Check);
+    }
+}
+
+public sealed partial class GameAudio
+{
+    // Use the exact same channels, gain buses, resampler, priority and output
+    // limiter as both live backends. No playback device is opened by this test.
+    internal static void CombatDemo(string folder,Voice[] stereo,Action<bool,string> check)
+    {
+        var clips=Enum.GetValues<Sound>().Select(Clip).ToArray();
+        var voices=new List<Channel>();
+        var levels=MixLevels.Default;
+        foreach(var v in stereo)Admit(voices,v,clips,levels.Set(3,0));
+        check(voices.Count==0,"world slider");
+        for(int i=0;i<90;i++)Admit(voices,new(Sound.Distant,.1f,World:true),clips,levels);
+        Admit(voices,new(Sound.BootB,.4f),clips,levels);
+        Admit(voices,new(Sound.Cannon),clips,levels);
+        check(voices.Count==Channels&&voices.Any(v=>v.Kind==Sound.BootB)&&voices.Any(v=>v.Kind==Sound.Cannon),
+            "near step and own cannon survive saturation");
+        var stress=new short[Rate*2];
+        RenderBlock(voices,stress,true);
+        check(stress.All(s=>Math.Abs((int)s)<31001),"soft peak bound");
+        voices.Clear();
+        foreach(var kind in new[]{Sound.Torch,Sound.Flare})
+        {
+            var held=new short[Rate*3/20*2];
+            for(int i=0;i<18;i++)
+            {
+                Admit(voices,new(kind),clips,levels);
+                Admit(voices,new(kind,World:true,Emitter:2),clips,levels);
+                Admit(voices,new(kind,World:true,Emitter:3),clips,levels);
+                RenderBlock(voices,held,true);
+                if(voices.Count!=3||held.Max()<1800)throw new InvalidOperationException("Jet loop interrupted");
+            }
+            RenderBlock(voices,stress,true);
+            check(voices.Count==0&&stress[^1]==0,kind+" sustained, three separate sources and smooth release");
+        }
+        var rpm=new short[Rate*3/20*2];
+        for(int i=0;i<16;i++)
+        {
+            Admit(voices,new(Sound.Motor,.4f,Speed:.77f+i*.03f),clips,levels);
+            RenderBlock(voices,rpm,true);
+            if(voices.Count!=1||rpm.Max()<500)throw new InvalidOperationException("Engine retriggered");
+        }
+        RenderBlock(voices,stress,true);
+        check(voices.Count==0&&stress[^1]==0,"continuous motor under acceleration and clean stop");
+        var data=new List<short>();
+        void AdvanceTo(double at,params Voice[] add)
+        {
+            int length=(int)Math.Round(Rate*at)*2-data.Count;
+            if(length>0)
+            {
+                var chunk=new short[length];
+                RenderBlock(voices,chunk,true);
+                data.AddRange(chunk);
+            }
+            foreach(var v in add)Admit(voices,v,clips,levels);
+        }
+        for(int i=0;i<4;i++)AdvanceTo(.12+.26*i,new Voice(i%2==0?Sound.BootA:Sound.BootB,.65f,-.89f+.21f*i));
+        for(int i=0;i<3;i++)AdvanceTo(1.19+.23*i,new Voice(i%2==0?Sound.ServoA:Sound.ServoB,.69f,.83f-.22f*i));
+        AdvanceTo(2.06,stereo);
+        for(int i=0;i<3;i++)AdvanceTo(2.12+i*.135,new Voice(Sound.Motor,.35f,-.79f+.15f*i,Speed:.84f+i*.08f));
+        AdvanceTo(2.49,new Voice(Sound.Spin,.65f));
+        for(int i=0;i<12;i++)AdvanceTo(2.62+.059*i,new Voice(Sound.Cyclone,.72f,-.2f,Speed:1+(i%3-1)*.025f));
+        for(int i=0;i<2;i++)AdvanceTo(3.38+i*.14,new Voice(Sound.Motor,.52f,.45f+.21f*i,Speed:1.04f-i*.11f));
+        for(int i=0;i<4;i++)AdvanceTo(3.69+i*.137,new Voice(Sound.Coax,.73f,-.51f),new Voice(Sound.Coax,.72f,.55f,Speed:1.04f));
+        AdvanceTo(4.53,new Voice(Sound.Cannon));
+        AdvanceTo(4.84,new Voice(Sound.Detonate,.79f,.46f,.83f));
+        AdvanceTo(6.39,new Voice(Sound.Phase,.84f));
+        AdvanceTo(6.55,new Voice(Sound.Evaporate,.86f,-.4f));
+        for(int i=0;i<8;i++)AdvanceTo(7.76+.145*i,new Voice(Sound.Torch));
+        AdvanceTo(9.26);
+        int peak=data.Max(s=>Math.Abs((int)s));
+        check(peak>10000&&peak<31001&&data[^1]==0&&data[^2]==0,"stereo 9.26 s, peak "+peak);
+        using var wav=new BinaryWriter(File.Create(Path.Combine(folder,"Combat.wav")));
+        wav.Write("RIFF"u8);wav.Write(36+data.Count*2);wav.Write("WAVEfmt "u8);wav.Write(16);
+        wav.Write((short)1);wav.Write((short)2);wav.Write(Rate);wav.Write(4*Rate);
+        wav.Write((short)4);wav.Write((short)16);wav.Write("data"u8);wav.Write(data.Count*2);
+        foreach(var sample in data)wav.Write(sample);
+    }
+}

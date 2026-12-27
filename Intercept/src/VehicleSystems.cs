@@ -5,7 +5,9 @@ public sealed partial class Combat
     internal static string Attachment(int n,UiLanguage lang)=>n switch{
         1=>lang.Pick("Против пехоты","Crowd control"),2=>lang.Pick("Против брони","Anti-armor"),
         3=>lang.Pick("ПВО","Air only"),_=>lang.Pick("Спаренный","Twin")};
-    internal static string Loadout(int n,int unit,UiLanguage lang)=>unit!=3?Attachment(n,lang):n switch
+    internal static string Loadout(int n,int unit,UiLanguage lang)=>unit==1&&n==0?lang.Pick("Пулемёт","Machine gun"):
+        unit==2&&n==1?lang.Pick("Осколочный","Fragmentation"):
+        unit!=3?Attachment(n,lang):n switch
     {
         1=>lang.Pick("Поддержка","Support"),2=>lang.Pick("Тяжёлый импульс","Heavy pulse"),
         3=>lang.Pick("Перехватчик","Interceptor"),_=>lang.Pick("Патруль","Patrol")

@@ -62,7 +62,7 @@ public sealed partial class Combat
         public readonly List<Troop> Training=new(3);
         public readonly PowerAccount GridAccount=new();
         public readonly List<Base> Vehicles=new(4);
-        public readonly Equipment[] Equipment={new(),new(),new(),new(),new()};
+        public readonly Equipment[] Equipment={new(),new(),new(){Manual=true},new(),new()};
         public readonly Formation[] Groups=new Formation[3];
         public int Generator,Gear,Mask,Tower,TowerTier,Blueprints=1,PodBlueprints=1;
         public readonly List<Ticket> Queue=new(4);
@@ -119,6 +119,7 @@ public sealed partial class Combat
         public double LostAt=-100,LostCourse;
         public int LostUnit;
         public int Scar;
+        public double DamageRemainder;
         public bool Returning;
         public Rig GearSet;
         public readonly Servo[] Servos={new(),new(),new()};
@@ -179,7 +180,7 @@ public sealed partial class Combat
                 var b=BaseFor(east);
                 var spawn=Strongholds.Bay(east);
                 b.SetTrip(Strongholds.Approach(!east));
-                b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Unit=1;b.Hull=135;b.Position=b.Launch=spawn;
+                b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Unit=1;b.Hull=HullCapacity(1);b.Position=b.Launch=spawn;
                 b.Serial=1;b.Waypoint=0;b.NextAttack=Time+WarmupDuration+.5;b.ReassignAt=Time+WarmupDuration+2;
             }
         }
@@ -342,7 +343,8 @@ public sealed partial class Combat
         var origin=UnitCenter(b);
         b.ScanAt=Time+.15;
         bool local=side==Side;
-        bool Visible(V eye)=>(eye-origin).Length<430&&FireTrace(origin,eye,b)>.999;
+        double reach=b.Unit is 2 or 4?875:b.Unit==1?580:665;
+        bool Visible(V eye)=>(eye-origin).Length<reach&&FireTrace(origin,eye,b)>.999;
         // Preserve the very short opportunity earned by the squad at the gate.
         // A manual order elsewhere still wins, even if the core is visible.
         var objective=Strongholds.Beacon(side>0);
@@ -357,7 +359,7 @@ public sealed partial class Combat
             return;
         }
         Bot? target=null;
-        double nearest=430;
+        double nearest=reach;
         foreach(var e in Bots)
         {
             if(!e.Alive||e.Enemy!=local||!SpotBot(e,origin))continue;
@@ -367,7 +369,7 @@ public sealed partial class Combat
         }
         bool you=!local&&!Driving&&!Dead&&SpotPlayer(origin)&&(player.Eye-origin).Length<nearest&&Visible(player.Eye);
         bool tank=b.Module==2;
-        if((tank||target==null&&!you)&&NearestVehicle(opponent,origin,tank?640:475,source:b) is {} hull)
+        if((tank||target==null&&!you)&&NearestVehicle(opponent,origin,tank?reach+105:reach,source:b) is {} hull)
         {
             TrackContact(b,hull,UnitCenter(hull),player);
             return;
@@ -383,7 +385,9 @@ public sealed partial class Combat
             if(flag.Owner!=-side||flag.Hull==0||!Visible(flag.Center))continue;
             if(!Aligned(b,flag.Center)||Time<b.NextAttack){b.ScanAt=Time+.06;return;}
             b.NextAttack=Time+.92;
-            VehicleTrail(b,Emit(b,side<0),flag.Center,Banner.Owner(side));
+            var tip=Emit(b,side<0);
+            VehicleTrail(b,tip,flag.Center,Banner.Owner(side));
+            TankBurst(b,tip,flag.Center,false,null,player);
             BreakTower(flag.Id,(15+9*b.Unit)*b.GearSet.Main.Boost);
             return;
         }
@@ -394,7 +398,13 @@ public sealed partial class Combat
         if(b.Unit==0)return;
         b.Scar=personal||fired!=null?(fired??Weapon).Shape switch{"acid"=>0x96E542,"pulse" or "vapor"=>0xD6A0FF,_=>0xFFAF4F}:0xFFAF4F;
         int before=b.Hull;
-        b.Hull=Math.Max(0,b.Hull-(int)Math.Ceiling(damage*(1-b.GearSet.Guard)));
+        // Bill fractional damage once, not a whole point on every pellet.
+        // Otherwise 2.9 and 2.4 (with extra plates) both cost three hull.
+        double net=damage*(1-b.GearSet.Guard)+(before==HullCapacity(b.Unit)?0:b.DamageRemainder);
+        int hit=Math.Max(0,(int)Math.Ceiling(net-1e-8));
+        b.DamageRemainder=net-hit;
+        if(hit==0)return;
+        b.Hull=Math.Max(0,b.Hull-hit);
         if(b==home&&Driving)
         {
             damageUntil=Time+.64;damageTaken=before-b.Hull;
@@ -409,7 +419,7 @@ public sealed partial class Combat
             CancelPickup(b);
             if(b==awaitingSeat)CancelSeat(lost:true);
             b.CallCrew=false;b.ReservedUntil=0;if(b==home)DriverLost();
-            LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;Cue(Sound.Pulse);
+            LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;WorldSound(Sound.Detonate,b.Wreck,true);
             if(personal)Award(650);
         }
     }

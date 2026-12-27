@@ -120,6 +120,11 @@ public sealed partial class Combat
         Test((tail.Start-frame.World(rig.Tip(b.Module,b.Hand))).Length<.001&&
              (tail.End-g.sight.Point).Length<.001&&frame.Vector(rig.Along).Dot((tail.End-frame.World(rig.Pivot)).Unit)>.99999,
              "socket, frame and trail");
+        if(type==1)
+        {
+            Test(tail.Kind==TrailKind.Bullet&&tail.Machine==east&&tail.Duration<.12&&
+                b.GearSet.Cycle(type)<.11,"scout burst, faction tracer, rate");
+        }
         Step(input);
         Test(g.trails.Count==1&&g.DriverState().Ready>0,"cooldown");
         if(type!=3)
@@ -168,6 +173,7 @@ public sealed partial class Combat
             Test(g.sight.State==DriveTracking.Scan&&b.Seeker==null,"auto loses old contact");
         }
         if(type!=2)return;
+        g.SideChecks(p,east,Test,Shot);
         if(!scene.Arena.Snow)
         {
             // Compare the actual front rim vertices to both firing sockets.

@@ -43,7 +43,8 @@ public sealed partial class Combat
         }
         public ServoPose Pose(double time)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)*8,0,1));
     }
-    private static double PodReach(int kind)=>kind switch{1=>350,2=>545,_=>805};
+    private static double PodReach(int kind,int unit)=>unit==2?kind switch{1=>1470,2=>1580,_=>1340}:
+        kind switch{1=>350,2=>545,_=>805};
     private static bool InArc(int slot,double angle)=>
         slot==3||Math.Abs(angle)<=2.04&&(slot==1?angle:-angle)>=-.4;
     private void PodTick(Base v,bool east,Player player,double dt)
@@ -66,7 +67,7 @@ public sealed partial class Combat
             V socket=Hardpoint.Turn(Hardpoint.Center(v.Unit,east,i),v.Course),origin=ToWorld(socket);
             V target=default;
             Bot? infantry=null;Base? hull=null;bool commander=false;
-            double range=PodReach(part.Kind);
+            double range=PodReach(part.Kind,v.Unit);
             void Pick(V p,Bot? bot,Base? vehicle)
             {
                 V d=frame.Local(p-origin);
@@ -103,20 +104,22 @@ public sealed partial class Combat
             V tip=ToWorld(socket+Hardpoint.Direction(v.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
             if(Math.Abs(AngleTo(servo.Yaw,yaw))>.035||Math.Abs(servo.Pitch-requested.Pitch)>.035||
                 axis.Dot(aim-tip)<=0||!ClearBore(v,origin,tip,player))continue;
-            var hit=GunRay(v,tip,axis,PodReach(part.Kind),player);
+            var hit=GunRay(v,tip,axis,PodReach(part.Kind,v.Unit),player);
             bool antiPerson=part.Kind==1;
             Base? struck=hit.Vehicle is {} unit&&!antiPerson&&InFlight(unit)==(part.Kind==3)?unit:null;
-            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false);
+            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false,v);
         }
     }
 
     // One timing and damage path for AI, automatic support and the pilot.
-    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal)
+    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal,Base shooter)
     {
-        servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part);servo.Scan=Time+.07;
+        bool east=Machine(shooter);
+        servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part,shooter.Unit);servo.Scan=Time+.07;
         var type=Rig.Effect(part.Kind);double amount=Rig.Pulse(part);
         int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
-        TraceLight(tip,target,color,true,part.Kind==1?"shotgun":part.Kind==2?"pulse":"vapor");
+        if(part.Kind==1)RapidTrace(tip,target,east);
+        else TraceLight(tip,target,color,false,part.Kind==2?"pulse":"vapor");
         if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
         else if(infantry!=null)
         {
@@ -124,6 +127,7 @@ public sealed partial class Combat
             Damage(infantry,amount,personal,target,item:"POD",source:tip,impact:type);
         }
         else if(commander!=null)HurtPlayer(amount,commander,tip,type);
-        if(personal)Cue(part.Kind==1?Armory.Report(Kits["m249"],Side<0):part.Kind==2?Sound.Pulse:Sound.Arc);
+        VehicleVoice(part.Kind==1?east?Sound.Lattice:Sound.Coax:part.Kind==2?Sound.Reactor:Sound.Arc,tip,personal);
+        if(!personal&&part.Kind==1)FlyBy(tip,target);
     }
 }

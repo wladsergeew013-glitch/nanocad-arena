@@ -147,7 +147,7 @@ internal static class PortHud
                     nearest.Capturing!=0?(nearest.Capturing==(home.East?-1:1)?L("ЗАХВАТ  →","CAPTURE  →"):L("←  АТАКА","←  ATTACK")):
                     nearest.Owner==0?L("СВОБОДНА","OPEN"):game.TeamTitle(nearest.Owner<0);
                 if(game.Drive.Active&&nearest.Owner!=(home.East?-1:1)&&nearest.Capturing==0&&!nearest.Contested)
-                    status=L("ПЕШКОМ","ON FOOT");
+                    status=L("НУЖНА ПЕХОТА","NEED INFANTRY");
                 Text(-144,356,status,16);
                 Text(-10,356,nearest.Numbers,16);
                 Text(93,356,Math.Abs(nearest.Lift).ToString("0%"),16,col);

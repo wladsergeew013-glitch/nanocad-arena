@@ -75,6 +75,35 @@ internal static partial class WorldArt
             return new(new[]{p+Ray(0),p+Ray(1.05),p+Ray(2.1),p+Ray(3.14),p+Ray(4.19),p+Ray(5.24)},color,FaceId:-5013);
         }
         Patch Beam(V l,V r,double half,int c)=>new(new[]{l-side*half,r-side*half,r+side*half,l+side*half},c,FaceId:-5013);
+        if(shot.Kind==TrailKind.Bullet)
+        {
+            // Short streaks with gaps between rounds, never a travelling orb.
+            var axis=d.Unit;
+            double length=d.Length;
+            double front=length*Math.Min(1,.19+1.42*t);
+            V head=a+axis*front;
+            double tail=Math.Min(front,shot.Machine?112:76);
+            double alpha=Math.Min(1,(1-t)*3);
+            int hot=shot.Machine?0xD6FFFC:0xFFEDB1;
+            if(t<.44)
+            {
+                double flare=1-t/.44;
+                yield return Star(a,5*flare,shot.Color);
+                yield return Beam(a,a+axis*(17*flare),2.3*flare,hot);
+            }
+            yield return Beam(head-axis*tail,head,.74*alpha,shot.Color);
+            yield return Beam(head-axis*(tail*.47),head,.39*alpha,hot);
+            if(t>.55)
+            {
+                double spread=(t-.55)*26;
+                for(int j=0;j<3;j++)
+                {
+                    var spur=up*Math.Cos(j*2.39+t)+right*Math.Sin(j*2.39+t)-axis*.84;
+                    yield return Beam(b+spur*(spread*.23),b+spur*spread,.66*alpha,shot.Color);
+                }
+            }
+            yield break;
+        }
         if(shot.Kind==TrailKind.Service)
         {
             double glow=Math.Min(1,4*(1-t));

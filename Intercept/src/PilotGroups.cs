@@ -70,12 +70,17 @@ public sealed partial class Combat
         // animation. Suppress it only until the controls come online.
         int pressed=EntryLeft>0?0:held&~blockedButtons;
         int selected=ActiveGroup;
-        // A quick key and the selected trigger can refer to the same group.
-        // Consume their union once. Quick keys always refer to the same socket.
-        pilotTriggers=((pressed&1)<<selected)|(pressed&6);
-        if(home.Unit==2&&selected==0&&(pressed&4)!=0&&HasGroup(1))
-            pilotTriggers|=2; // Converge both fitted sponsons on one sight point.
-        if(home.Module==3&&selected==0&&(pilotTriggers&6)==0&&
+        // A tank's main trigger never moves to a side mount. RMB requests
+        // every installed sponson independently. MMB can test a single mount.
+        if(home.Unit==2)
+        {
+            pilotTriggers=pressed&1;
+            if((pressed&4)!=0)pilotTriggers|=(HasGroup(1)?2:0)|(HasGroup(2)?4:0);
+            int focus=selected>0?selected:HasGroup(1)?1:2;
+            if((pressed&2)!=0&&HasGroup(focus))pilotTriggers|=1<<focus;
+        }
+        else pilotTriggers=((pressed&1)<<selected)|(pressed&6);
+        if(home.Module==3&&selected==0&&!(home.Unit==2&&PilotConfig.Manual)&&(pilotTriggers&6)==0&&
                 home.Servos[0].TapUntil<=Time&&home.Servos[1].TapUntil<=Time)
             {
                 home.Servos[0].State=home.Servos[1].State=default;
@@ -91,9 +96,10 @@ public sealed partial class Combat
             var servo=home.Servos[i-1];
             bool fire=(pilotTriggers&(1<<i))!=0;
             if(fire&&Time>=servo.Next)servo.TapUntil=Time+.32;
-            if(selected!=i&&!fire&&servo.TapUntil<=Time){servo.State=default;continue;}
+            if(selected!=i&&!fire&&servo.TapUntil<=Time&&!(home.Unit==2&&PilotConfig.Manual))
+            {servo.State=default;continue;}
             TrackPod(i,servo,target,dt,fire||servo.TapUntil>Time);
-            if(selected==i)sight=new(servo.State,target.Point,servo.Pitch,-Math.PI/2,Math.PI/2,servo.Yaw);
+            if(selected==i&&(home.Unit!=2||(pilotTriggers&1)==0))sight=new(servo.State,target.Point,servo.Pitch,-Math.PI/2,Math.PI/2,servo.Yaw);
         }
     }
 
@@ -109,7 +115,7 @@ public sealed partial class Combat
         double yaw=AngleTo(home.Course,Math.Atan2(delta.Y,delta.X));
         void Stop(DriveTracking state){servo.State=state;servo.TapUntil=0;}
         if(!InArc(slot,yaw)){Stop(DriveTracking.Limit);return;}
-        if(length<=Hardpoint.Span(part.Kind)){Stop(DriveTracking.Cover);return;}
+        if(length<=Hardpoint.Span(part.Kind)*Strongholds.Scale(home.Unit)){Stop(DriveTracking.Cover);return;}
         servo.GoalYaw=yaw;servo.GoalPitch=Math.Asin(Math.Clamp(delta.Z/length,-1,1));
         servo.Turn(dt);
         if(EntryLeft>0||Math.Abs(AngleTo(servo.Yaw,yaw))>.001||Math.Abs(servo.GoalPitch-servo.Pitch)>.001)
@@ -118,17 +124,17 @@ public sealed partial class Combat
         bool world=target.Kind==ContactKind.World;
         Bot? actor=target.Kind==ContactKind.Actor?target.Actor:null;
         Base? vehicle=target.Kind==ContactKind.Unit?target.Vehicle:null;
-        bool valid=part.Kind==1?actor is {Alive:true}:
+        bool valid=part.Kind==1?actor is {Alive:true}||vehicle is {Unit:>0}:
             vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
         if(!valid&&(!world||part.Kind==3)){Stop(DriveTracking.WrongTarget);return;}
-        double reach=PodReach(part.Kind);
+        double reach=PodReach(part.Kind,home.Unit);
         if(!world&&length>reach){Stop(DriveTracking.Range);return;}
         V tip=frame.World(socket+Hardpoint.Direction(home.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
         V end=length<=reach?target.Point:pivot+(target.Point-pivot)*(reach/length);
         if(FireTrace(pivot,tip,home,vehicle)<.999||FireTrace(tip,end,home,vehicle)<.998){Stop(DriveTracking.Cover);return;}
         servo.State=DriveTracking.Ready;
         if(!fire||Time<servo.Next)return;
-        PodPulse(servo,part,tip,end,vehicle,actor,null,true);
+        PodPulse(servo,part,tip,end,vehicle,actor,null,true,home);
         if(world&&length<=reach)AddImpact(new(end,Time,false){Normal=target.Normal});
     }
 }

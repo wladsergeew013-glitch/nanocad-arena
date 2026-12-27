@@ -97,6 +97,7 @@ public sealed partial class FolderMatch : IDisposable
     {
         try
         {
+            World? sent=null;
             while(!stop)
             {
                 try
@@ -104,7 +105,13 @@ public sealed partial class FolderMatch : IDisposable
                     bool fresh=Environment.TickCount64-Interlocked.Read(ref submitted)<250;
                     try
                     {
-                        if(Host&&fresh&&pending is {} state)Write("world.json",state);
+                        // Retry an unsent snapshot even if a busy share outlasted the heartbeat.
+                        // Expired input must never be replayed as a new trigger.
+                        if(Host&&pending is {} state&&(fresh||!ReferenceEquals(sent,state)))
+                        {
+                            Write("world.json",state);
+                            sent=state;
+                        }
                         if(!Host&&fresh&&outgoing is {} keys)Write("input.json",keys);
                     }
                     catch(IOException){ /* The other process may still be reading the last frame. */ }
@@ -170,7 +177,7 @@ public sealed partial class Combat
         bool guest=IsGuest;
         link?.Dispose();link=null;seat=null;peerBody=null;lastPeer=null;peerAim=false;
         if(guest){Time=localTime;score=false;}
-        guestShoulder=false;serial=taps=aims=reloads=jumps=0;mouseX=mouseY=0;peerShot=-100;peerSequence=0;peerCases.Clear();peerAim=false;
+        guestShoulder=false;heardRoom=null;ResetSoundstage();serial=taps=aims=reloads=jumps=0;mouseX=mouseY=0;peerShot=-100;peerSequence=0;peerCases.Clear();peerAim=false;
     }
     private void SendControls(GameInput input)
     {
@@ -195,6 +202,7 @@ public sealed partial class Combat
                 peerSequence=state.ShotIndex;
             }
             Time=state.Time;
+            HearRoom(state);
         }
     }
     public CameraPose ViewPose(Player player)=>IsGuest&&link!.Latest is {} w?w.Camera:RenderCamera(player);

@@ -388,7 +388,7 @@ internal sealed partial class ModelGallery
                     else
                     {
                         T(802,850,L("Урон  ","Damage  ")+Rig.Pulse(part).ToString("F0"),21);
-                        T(1045,850,L("Цикл  ","Cycle  ")+Rig.Interval(part).ToString("F2")+L(" с"," s"),20,soft);
+                        T(1045,850,L("Цикл  ","Cycle  ")+Rig.Interval(part,Unit).ToString("F2")+L(" с"," s"),20,soft);
                     }
                 }
                 else
@@ -494,7 +494,7 @@ internal sealed partial class ModelGallery
                     if(page==Page.Parts&&slot is >=0 and <=3&&socket!=slot)return 0;
                     var part=gear.At(socket);
                     if(socket!=0&&part.Kind==0)return 0;
-                    double interval=socket==0?gear.Cycle(unit):Rig.Interval(part);
+                    double interval=socket==0?gear.Cycle(unit):Rig.Interval(part,unit);
                     return Math.Max(0,1-((t+interval*socket*.23)%interval)*8);
                 }
                 var pods=new Pods(new(.35*Math.Sin(t),.1,Flash(1)),new(-.4*Math.Sin(t),.1,Flash(2)),new(0,0,Flash(3)));
