@@ -7,9 +7,10 @@ public sealed partial class Scene
 
     private static int CoastTone(double elevation)
     {
-        if(elevation<0)return SkyTone(0x9FBCC1,0x356374,Math.Sqrt(-elevation)*1.3);
-        if(elevation<.32)return SkyTone(0xF5D6AF,0xA5C3CE,elevation/.32);
-        return SkyTone(0xA5C3CE,0x507D9D,(elevation-.32)/.68);
+        if(elevation<0)return SkyTone(0xEEC08B,0xC18455,Math.Sqrt(-elevation)*1.31);
+        if(elevation<.17)return SkyTone(0xFFDE9C,0xFDA063,elevation/.17);
+        if(elevation<.43)return SkyTone(0xFDA063,0xB46B69,(elevation-.17)/.26);
+        return SkyTone(0xB46B69,0x324666,(elevation-.43)/.48);
     }
 
     private static Distant[] PortSunset()
@@ -17,19 +18,18 @@ public sealed partial class Scene
         var sky=new List<Distant>();
         var random=new Random(1707);
         V z=new(0,0,1);
-        // Wind-driven streaks and a warm lower edge to each cloud shelf.
-        for(int i=0;i<42;i++)
+        for(int i=0;i<53;i++)
         {
-            double yaw=i*2.39996,h=.14+.74*random.NextDouble();
+            double yaw=i*2.39996,h=.12+.74*random.NextDouble();
             var center=Bearing(yaw)+z*h;
             var span=Bearing(yaw+Math.PI/2)*(.09+random.NextDouble()*.36);
             var rise=z*(.007+.045*random.NextDouble());
             var a=(center-span)*880;var b=(center-span*.11+rise)*880;
             var c=(center+span)*880;var d=(center-span*.31-rise*.23)*880;
-            sky.Add(new(new[]{a,b,c,d},0xF6E5CB,center.Unit,79));
-            sky.Add(new(new[]{d,c,b},0xF6D0AD,center.Unit,48));
+            sky.Add(new(new[]{a,b,c,d},h>.41?0x593D58:0xAD5551,center.Unit,131));
+            sky.Add(new(new[]{d,c,(center+span*.07-rise*.42)*880},0xFFC36D,center.Unit,156));
         }
-        SunGlow(sky,.274,.038,0xFFEDB6,0xFFFAE0);
+        SunGlow(sky,.202,.056,0xFFCB5B,0xFFF0AD);
         return sky.ToArray();
     }
 
@@ -52,102 +52,100 @@ public sealed partial class Scene
             result.Add(new(new Bounds(low,high),shapes.ToArray()));
             shapes.Clear();
         }
-        // Keep the bottom of the peaks on the waterline. From an aircraft the
-        // sea used to be filled down to the nadir with the vertical mountain faces.
-        for(int layer=0;layer<2;layer++)
+        // Break up the edge of the arena with sloping sandbanks beyond the
+        // BSP. They are drawn first, at the same grade as the dry tidal flat.
+        for(int k=0;k<4;k++)
         {
-            (V Foot,V Peak) Ridge(int i)
+            V a=k switch {0=>new(-5184,4512,0),1=>new(6912,4512,0),2=>new(6912,-3168,0),_=>new(-5184,-3168,0)};
+            V b=k switch {0=>new(6912,4512,0),1=>new(6912,-3168,0),2=>new(-5184,-3168,0),_=>new(-5184,4512,0)};
+            V d=(b-a).Unit,outside=z.Cross(d);
+            for(int j=0;j<12;j++)
             {
-                double yaw=(i%120)*Math.Tau/120,a=yaw+2.7*layer;
-                double length=layer==0?21800:16100;
-                double h=(layer==0?.106:.031)+.033*Math.Sin(8*a)+.027*Math.Cos(17*a)+.019*Math.Sin(31*a);
-                var p=middle+Bearing(yaw)*length;
-                return (p,p+z*(length*Math.Max(0,h)));
-            }
-            var p=Ridge(0);
-            for(int i=1;i<=120;i++)
-            {
-                var q=Ridge(i);
-                bool lit=q.Peak.Z>p.Peak.Z;
-                int color=layer==0?(lit?0xB9BDBD:0xA7B3BC):(lit?0x819CA7:0x728EA1);
-                Face(color,p.Foot,q.Foot,q.Peak,p.Peak);
-                if(p.Peak.Z>145&&q.Peak.Z>145)
-                {
-                    var ridge=(p.Peak+q.Peak)*.5;
-                    var shoulder=(p.Foot+q.Foot)*.5+z*(Math.Min(p.Peak.Z,q.Peak.Z)*.18);
-                    Face(SkyTone(color,lit?0xE2D9CB:0x537586,.22),lit?p.Peak:q.Peak,ridge,shoulder);
-                }
-                p=q;
-                if(i%6==0)End();
+                V s=a+(b-a)*(j/12d),f=a+(b-a)*((j+1)/12d);
+                bool salt=k==0||k==1&&j<=1||k==3&&j>=10;
+                var m=(s+f)*.5+outside*(220+190*rnd.NextDouble());
+                var q=s+outside*1970-d*1263;
+                Face(salt?0xEED3A2:0xDA955D,s,f,m);
+                Face(salt?0xEAC390:0xD39158,s,m,q);
+                Face(salt?0xEAC390:0xD39158,m,f,q);
+                Face(salt?0xEAC390:0xD39158,f,f+outside*1970,q);
+                End();
             }
         }
-        // A chain of low breakwaters, gantry cranes and freighters frames
-        // the fairway. Every point lies beyond the playable dock.
-        for(int i=0;i<14;i++)
+        // Layered sandstone. Broken plateau rims and dark clefts give each
+        // ridge its own silhouette rather than a continuous mountain wall.
+        for(int layer=0;layer<3;layer++)
         {
-            var normal=Bearing((i+.25)*Math.Tau/14);
+            double radius=layer==0?20700:layer==1?13800:9400;
+            int[] sun={0xE99970,0xC07158,0xAF634A},shade={0xCE7D68,0xA95952,0x824045};
+            const double turn=Math.Tau/18;
+            for(int i=0;i<18;i++)
+            {
+                double yaw=turn*(i+layer*.47);
+                double valley=1-.7*Math.Max(0,Math.Cos(yaw-.56));
+                double height=radius*valley*(.54+.7*rnd.NextDouble())*(layer==0?.163:layer==1?.115:.046);
+                double shelf=height*(.18+.28*rnd.NextDouble());
+                double a=.12+.21*rnd.NextDouble(),b=.68+.17*rnd.NextDouble();
+                V At(double t,double h)=>middle+Bearing(yaw+t*turn)*radius+z*h;
+                var foot=At(0,0);var toe=At(1,0);
+                var high=At(a,height);var ledge=At(b,height*(.98+rnd.NextDouble()*.04));
+                var left=At(a-.05,shelf*1.17);var right=At(b+.04,shelf*.88);
+                var shelfA=At(a-.01,height*.83);var shelfB=At(b+.01,ledge.Z*.83);
+                int tall=shade[layer],hot=sun[layer];
+                Face(hot,foot,left,high);
+                Face(tall,left,right,shelfB,shelfA);
+                Face(SkyTone(hot,tall,.34),shelfA,shelfB,ledge,high);
+                Face(SkyTone(hot,0xFFBD6D,.34),shelfA,shelfB,shelfB+z*28,shelfA+z*28);
+                Face(tall,right,toe,ledge);
+                if(i%3==1)
+                {
+                    var spur=At(.51,height*1.16);
+                    Face(hot,At(.35,height*.79),At(.53,height*.89),spur,At(.42,height*1.14));
+                    Face(tall,At(.53,height*.89),At(.65,height*.72),At(.58,height*1.13),spur);
+                }
+                Face(hot,foot,toe,right,left);
+                var split=At(a+.07,shelf*.6);
+                Face(SkyTone(hot,0xFDB974,.34),foot,split,high);
+                Face(SkyTone(hot,tall,.67),split,right,shelfA);
+                if(layer==1||i%2==0)
+                {
+                    var ridge=At(b-.06,height*.56);
+                    Face(SkyTone(tall,0x6E4756,.32),right,At(b+.074,shelf*.46),ridge);
+                    Face(hot,At(b-.13,shelf*.89),right,ridge);
+                }
+                End();
+            }
+        }
+        // Wind-eroded basin and the skeleton of a distant oil terminal.
+        for(int i=0;i<24;i++)
+        {
+            double yaw=i*Math.Tau/24;
+            var normal=Bearing(yaw);
             V axis=new(normal.Y,-normal.X,0);
-            var center=middle+normal*(8500+2350*rnd.NextDouble());
+            var center=middle+normal*(7880+650*rnd.NextDouble());
             V At(double x,double height,double depth=0)=>center+axis*x+normal*depth+z*height;
             void Quad(int color,double x,double h,double w,double rise)=>
                 Face(color,At(x,h),At(x+w,h),At(x+w,h+rise),At(x,h+rise));
-            void Brace(double x,double h,double x1,double h1,double w,int color=0x5E7885)=>
-                Face(color,At(x-w,h),At(x+w,h),At(x1+w,h1),At(x1-w,h1));
-            if(i%3==0)
+            void Brace(double x,double h,double a,double b,double width,int c)=>
+                Face(c,At(x,h),At(x+width,h),At(a+width,b),At(a,b));
+            if(i%4==0||i==11||i==14||i==20)
             {
-                Face(0x6C8996,At(-1500,-10,400),At(1250,-10,400),At(1450,0,-200),At(-1350,0,-200));
-                for(int j=0;j<8;j++)
+                const int steel=0x6B4444;
+                for(int k=0;k<6;k++)
                 {
-                    int x=j*291-1140,h=rnd.Next(100,316);
-                    Quad(j%2==0?0x738A92:0x80939A,x,15,300,h);
-                    Quad(0xAEB9B6,x,h+15,302,18);
-                    if(j%3==0)Quad(0x6F8490,x+116,h,48,178);
+                    double x=-750+250*k;
+                    Quad(0x855047,x,0,232,82+rnd.Next(93));
+                    Quad(steel,x+25,142,k%2==0?93:37,140+rnd.Next(287));
+                    Quad(0xB86146,x+20,231,96,23);
                 }
-                Quad(0x546F7D,-1310,0,2640,56);
-                for(int k=-1;k<=1;k+=2)
-                {
-                    int x=694*k,h=k>0?700:573;
-                    Brace(x-217,52,x-104,h,26);Brace(x+157,52,x+46,h,26);
-                    Quad(0x7C8580,x-429,h,1260,62);
-                    Quad(0x5D7681,x-175,h,170,237);
-                    Brace(x-80,h+256,x+793,h+49,10);
-                    Brace(x-80,h+256,x-411,h+49,12);
-                    Quad(0xAC9988,x-113,h+232,81,30);
-                    Quad(0x5D7582,x+570,h-221,14,230);
-                    Quad(0x6E7F82,x+541,h-242,74,45);
-                }
+                Brace(-550,0,-432,615,43,steel);Brace(-280,0,-434,615,38,steel);
+                Brace(-800,277,339,421,49,steel);Brace(-433,615,292,420,9,steel);
+                Brace(-433,615,-695,303,10,steel);Quad(steel,222,215,7,203);
             }
-            else
-            {
-                Face(0x466878,At(-920,-6,-91),At(1043,-6,-84),At(1291,-6,-175),At(-730,-6,-251));
-                Face(0x8B999C,At(-883,124),At(978,124),At(726,124,224),At(-840,124,224));
-                for(int k=0;k<8;k++)
-                {
-                    int h=k%3==0?84:132;
-                    Quad(k%2==0?0x7C8385:0x788F98,-458+k*151,117,147,h);
-                    Quad(0xA3ADAA,-458+k*151,117+h,147,10);
-                }
-                Quad(0xB9C1BF,-738,125,236,215);
-                Quad(0x5D7580,-750,271,260,32);
-                Quad(0x536D7B,-679,330,20,115);
-                Quad(0x627880,759,124,16,128);
-                Face(0x4F6A78,At(-823,0),At(851,0),At(980,135),At(-887,135));
-                Face(0x916F64,At(-823,0),At(851,0),At(872,24),At(-835,24));
-            }
-            End();
-        }
-        // Low-profile swells stay fixed to the sea when the pilot turns.
-        foreach(int side in new[]{-1,1})
-        for(int row=0;row<12;row++)
-        for(int j=0;j<2;j++)
-        {
-            for(int k=0;k<14;k++)
-            {
-                double x=(row+rnd.NextDouble()-6)*1270,y=side*(250+rnd.NextDouble()*3100);
-                V p=middle+(j==0?new V(x,side*3840+y,0):new V(side*6048+y,x*.51,0));
-                var width=new V(64+rnd.NextDouble()*285,18,0);var depth=new V(13,11+rnd.NextDouble()*16,0);
-                Face(k%4==0?0xA3BCC1:k%2==0?0x658FA0:0x598294,p-width,p+depth,p+width,p-depth);
-            }
+            double tall=80+210*rnd.NextDouble();
+            Face(0xBC724D,At(-1500,-54),At(1490,-54),At(-266,tall));
+            Face(0xE39858,At(-1500,-54),At(455,35),At(-266,tall));
+            Face(0xEBA561,At(-943,-51),At(1457,-51),At(442,tall*.56));
             End();
         }
         return result.ToArray();

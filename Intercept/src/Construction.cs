@@ -133,7 +133,7 @@ public sealed partial class Combat
             b.Heading=Math.Atan2(s.Center.X-b.Eye.X,s.Center.Y-b.Eye.Y);
             if(Time>=b.NextShot)
             {
-                b.NextShot=Time+.5;TraceLight(b.Eye,s.Center,0xF4C072,true);BreakTower(i,16*Strongholds.Pressure(Remaining));
+                b.NextShot=Time+.5;StructureShot(b,s.Center);BreakTower(i,16*Strongholds.Pressure(Remaining));
             }
             return true;
         }

@@ -90,10 +90,9 @@ internal sealed partial class ModelMenu
         g.Text(61,140,L("01   КАРТА И РЕЖИМ","01   MAP AND MODE"),20,Dim);
         g.Text(61,653,L("02   СТОРОНА","02   SIDE"),20,Dim);
         g.Text(981,140,L("03   НАСТРОЙКИ","03   SETTINGS"),20,Dim);
-        string[] copy={L("Захватите D и разрушьте ядро.","Capture D, then destroy the core."),
+        string[] copy={L("Пляж, сухая бухта и руины порта.","Beach, dry bay and port ruins."),
             L("Обойдите канал через руины.","Flank through the canal ruins."),
             L("До "+(Draft.RoundLimit/2+1)+" побед. Два узла.","Two sites. First to "+(Draft.RoundLimit/2+1)+".")};
-        if(p.Side==Team.CT)copy[0]=L("Захватите A и разрушьте штаб.","Capture A, then destroy HQ.");
         for(int i=0;i<3;i++)
         {
             var r=Cards[i];var map=Arenas[i];

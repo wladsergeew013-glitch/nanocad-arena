@@ -19,6 +19,15 @@ public sealed partial class Combat
         if(kit.Shape is "rifle" or "smg" or "sniper" or "pistol")FlyBy(b.Eye,contact);
     }
 
+    // Base and emplacement attacks have their own damage and cadence.
+    // Use the ordinary muzzle, recoil and report for the visible shot as well.
+    private void StructureShot(Bot bot,V contact)
+    {
+        bot.RunningBlade=false;
+        var kit=Kits[bot.WeaponId];
+        GunLight(bot,bot.Eye,contact,kit);
+    }
+
     private void GunLight(Bot? b,V origin,V target,WeaponSpec kit,int pellet=0)
     {
         if(kit.Shape=="knife")return;

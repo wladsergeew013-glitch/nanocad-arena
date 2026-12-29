@@ -103,7 +103,7 @@ public sealed partial class Combat
         if(Time>=bot.NextShot)
         {
             bot.NextShot=Time+.5;
-            TraceLight(bot.Eye-new V(0,0,10),target,east?0xFF995A:0x72FFE1,true);
+            StructureShot(bot,target);
             StrikeBase(east,19+BaseFor(bot.IsCt).Gear*2,false);
         }
         return true;

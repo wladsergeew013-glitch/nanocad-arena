@@ -74,7 +74,7 @@ public sealed partial class Combat
         if(Time>=b.NextShot)
         {
             b.NextShot=Time+.5;
-            TraceLight(b.Eye-new V(0,0,10),center,0xF9B868,true);
+            StructureShot(b,center);
             HitFactory(10);
         }
         return true;

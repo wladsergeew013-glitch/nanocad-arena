@@ -19,7 +19,7 @@ function Test-ArenaRoom([string]$name,[string]$leader,[string]$guest,[switch]$Sn
     if($Snow){[IO.File]::WriteAllText((Join-Path $root 'snow.map'),'1')}
     if($Full){[IO.File]::WriteAllText((Join-Path $root 'full.roster'),'1')}
     Write-Output "Testing $name"
-    $stamp=Join-Path $room $(if($Snow){'Intercept-041-glacier.room'}else{'Intercept-041.room'})
+    $stamp=Join-Path $room $(if($Snow){'Intercept-041-glacier.room'}else{'Intercept-041-dry-port.room'})
     $owner=Start-RoomPeer $leader $root 'host'
     for ($i=0; $i -lt 150 -and !$owner.HasExited -and !(Test-Path -LiteralPath $stamp); $i++) {
         Start-Sleep -Milliseconds 100

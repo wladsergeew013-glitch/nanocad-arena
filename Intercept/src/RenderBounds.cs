@@ -54,7 +54,7 @@ public sealed partial class Scene
         // Preserve the silhouette of moving objects. In the snow, a white
         // overlay used to wash out the whole skyline before a vehicle arrived.
         double t=Math.Min(1,(distance-clear)/(distance+4100));
-        int mix=(int)(t*(moving?66:snow?153:163)),sky=snow?0x94B2CA:0x9CB3BD;
+        int mix=(int)(t*(moving?66:snow?153:163)),sky=snow?0x94B2CA:0xECB986;
         int Channel(int shift)=>((((color>>shift)&255)*(256-mix)+((sky>>shift)&255)*mix)>>8)<<shift;
         return Channel(16)|Channel(8)|Channel(0);
     }

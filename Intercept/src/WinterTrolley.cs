@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 public sealed partial class Scene
 {
-    private sealed partial class WinterSet
+    private sealed partial class ScenerySet
     {
         private void Trolley()
         {

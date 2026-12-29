@@ -8,7 +8,7 @@ public sealed partial class Combat
     private sealed class StrideSample
     {
         public V Start;
-        public double Began,Seen,Report;
+        public double Began,Seen,Report,LastFire=-100;
         public bool Bad,Inside;
     }
     private static int RouteAudit(string[] args)
@@ -22,11 +22,16 @@ public sealed partial class Combat
         var world=Scene.Load(args[2]=="snow"?ArenaDefinition.Glacier:ArenaDefinition.Port);
         var g=new Combat(world,true,new CombatPreferences(size*2-1,1,4,10,Team.T,UiLanguage.English,false),seed);
         var player=new Player(world);
+        var coast=args[2]=="port"?new PlanDrawing(ArenaDefinition.Port).Terrain.Coast:null;
+        var fire=new Dictionary<(Harbor.Soil soil,bool east),int>();
         g.RestartRound(player,true);
         var history=new Dictionary<Bot,StrideSample>();
         using var rows=new StreamWriter(Path.Combine(args[1],"navigation.tsv"));
-        rows.WriteLine("type\tsec\tid\teast\tx\ty\tz\tgoalX\tgoalY\tstepX\tstepY\twp\tpath\tavoid\tduration\trole\tjob\tneighbors\twatch\tshot\tblocked\tspeed");
-        double longest=0;
+        rows.WriteLine("type\tsec\tid\teast\tx\ty\tz\tgoalX\tgoalY\tstepX\tstepY\twp\tpath\tavoid\tduration\trole\tjob\tneighbors\twatch\tshot\tblocked\tspeed\trefuge\tclaim\tstage\tpriority\tcover\tgoal-neighbors");
+        using var opening=new StreamWriter(Path.Combine(args[1],"opening.tsv"));
+        opening.WriteLine("time\tid\teast\tslot\trole\tjob\tx\ty\tdestX\tdestY\tfired\tclaim");
+        double longest=0,firstWest=-1,firstEast=-1;
+        int waterfront=0;
         int visits=0,inSolid=0,inWall=0,stops=0,ticks=0;
         for(int i=0;i<duration*40&&!g.MatchComplete;i++)
         {
@@ -37,13 +42,29 @@ public sealed partial class Combat
             {
                 if(!b.Alive)continue;
                 visits++;
+                if(ticks%10==0&&ticks<=600)
+                    opening.WriteLine(FormattableString.Invariant($"{g.Time:F1}\t{b.Id}\t{b.IsCt}\t{b.SquadSlot}\t{b.Role}\t{b.Project?.Kind}\t{b.Eye.X:F0}\t{b.Eye.Y:F0}\t{b.Goal.X:F0}\t{b.Goal.Y:F0}\t{b.FiredAt:F1}\t{b.Claim}"));
                 if(!history.TryGetValue(b,out var a))history.Add(b,a=new());
+                // Count samples containing a fresh shot, not individual bullets.
+                // This shows whether both factions actually use the waterfront.
+                if(coast!=null&&b.FiredAt>0&&b.FiredAt>a.LastFire)
+                {
+                    var key=(coast.At(b.Eye.X,b.Eye.Y),b.IsCt);
+                    fire[key]=fire.GetValueOrDefault(key)+1;
+                    if(key.Item1 is Harbor.Soil.Strand or Harbor.Soil.Silt or Harbor.Soil.Salt or Harbor.Soil.Apron or Harbor.Soil.Pier)
+                    {
+                        waterfront++;
+                        if(b.IsCt&&firstEast<0)firstEast=g.Time;
+                        if(!b.IsCt&&firstWest<0)firstWest=g.Time;
+                    }
+                    a.LastFire=b.FiredAt;
+                }
                 void Log(string kind)
                 {
                     var q=b.Waypoint<b.Path.Count?b.Path[b.Waypoint]:b.Goal;
                     int nearby=g.Bots.Count(c=>c.Alive&&c!=b&&Across(b.Eye,c.Eye)<65);
                     bool blocked=!world.CanOccupy(q)||g.FootBlocked(b.Eye,q);
-                    rows.WriteLine(FormattableString.Invariant($"{kind}\t{g.Time:F2}\t{b.Id}\t{b.IsCt}\t{b.Eye.X:F0}\t{b.Eye.Y:F0}\t{b.Eye.Z:F0}\t{b.Goal.X:F0}\t{b.Goal.Y:F0}\t{q.X:F0}\t{q.Y:F0}\t{b.Waypoint}\t{b.Path.Count}\t{b.Avoid.Count}\t{g.Time-a.Began:F1}\t{b.Role}\t{b.Project?.Kind}\t{nearby}\t{b.Watch}\t{g.Time-b.FiredAt:F1}\t{blocked}\t{b.Speed:F1}"));
+                    rows.WriteLine(FormattableString.Invariant($"{kind}\t{g.Time:F2}\t{b.Id}\t{b.IsCt}\t{b.Eye.X:F0}\t{b.Eye.Y:F0}\t{b.Eye.Z:F0}\t{b.Goal.X:F0}\t{b.Goal.Y:F0}\t{q.X:F0}\t{q.Y:F0}\t{b.Waypoint}\t{b.Path.Count}\t{b.Avoid.Count}\t{g.Time-a.Began:F1}\t{b.Role}\t{b.Project?.Kind}\t{nearby}\t{b.Watch}\t{g.Time-b.FiredAt:F1}\t{blocked}\t{b.Speed:F1}\t{b.RefugeKind}\t{b.Claim}\t{b.Stage}\t{b.Priority}\t{b.Covering}\t{g.Bots.Count(c=>c.Alive&&c!=b&&Across(b.Goal,c.Goal)<59)}"));
                 }
                 bool terrain=!world.CanOccupyTerrain(b.Eye);
                 bool wall=!terrain&&!world.CanOccupy(b.Eye);
@@ -67,6 +88,13 @@ public sealed partial class Combat
             }
         }
         var summary=FormattableString.Invariant($"{args[2]} {size}v{size} seed={seed} at {g.Time:F1}s / active {ticks} / infantry samples {visits} / terrain {inSolid} / walls {inWall} / waits>4s {stops} / longest {longest:F2}s");
+        if(coast!=null)
+        {
+            string row=string.Join(", ",Enum.GetValues<Harbor.Soil>().Select(soil=>
+                $"{soil} {fire.GetValueOrDefault((soil,false))}/{fire.GetValueOrDefault((soil,true))}"));
+            summary+="\nFiring samples west/east: "+row;
+            summary+=FormattableString.Invariant($"\nWaterfront {waterfront}/{fire.Values.Sum()} / first fire west/east {firstWest:F1}/{firstEast:F1}s");
+        }
         Console.WriteLine(summary);
         File.WriteAllText(Path.Combine(args[1],"result.txt"),summary+"\n");
         return inSolid==0&&inWall==0?0:1;

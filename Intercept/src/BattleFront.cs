@@ -75,8 +75,15 @@ public sealed partial class Combat
             int lane=Math.Sign(wing);
             double distance=Math.Abs(wing) switch{1=>816,2=>1472,_=>2120};
             V Cross(double x,double y)=>new(864+side*x,672+side*(lane*y+spread),64.03);
+            // The seaward approach wraps around the two customs houses.
+            // Other squads retain their inland and deep flanking routes.
+            bool quay=scene.Arena==ArenaDefinition.Port&&id==Sector.Control&&
+                Column(b.SquadSlot)==0&&!Assaulting(b);
             V? pass=dx switch
             {
+                <-3190 when quay=>Cross(-2900,side*684),
+                <-2180 when quay=>Cross(-1810,side*516),
+                <-880 when quay=>Cross(-510,side*292),
                 <-3190=>Cross(-2900,distance),
                 <-2180 when target> -1600=>Cross(-1810,distance+(lane>0?360:136)),
                 < -880 when target> -600=>Cross(-510,distance*(Math.Abs(wing)==1?.64:1)),

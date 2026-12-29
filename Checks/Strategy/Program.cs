@@ -22,6 +22,7 @@ public sealed partial class Combat
         if(args.Length==1&&args[0]=="--extractor-check")return CheckExtractors();
         if(args.Length==1&&args[0]=="--extractor-traffic")return CheckExtractorTraffic();
         if(args.Length==1&&args[0]=="--production-ai")return CheckProductionAI();
+        if(args.Length==1&&args[0]=="--port-layout-check")return CheckPortLayout();
         if(args.Length==1&&args[0]=="--winter-layout-check")return CheckWinterLayout();
         if(args.Length==1&&args[0]=="--ruin-traffic")return RuinTraffic();
         if(args.Length==1&&args[0]=="--flight-check")return FlightChecks();
@@ -67,7 +68,7 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [--route-audit DIRECTORY port|snow SIZE SECONDS [SEED] | --breach-check | --stationary-traffic | --factory-reserve | --field-repair | --twin-targets | --module-tech | --series-check | --extractor-check | --extractor-traffic | --production-ai | --winter-layout-check | --ruin-traffic | --flight-check | --visibility-check | --wall-check DIRECTORY | --cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--route-audit DIRECTORY port|snow SIZE SECONDS [SEED] | --breach-check | --stationary-traffic | --factory-reserve | --field-repair | --twin-targets | --module-tech | --series-check | --extractor-check | --extractor-traffic | --production-ai | --port-layout-check | --winter-layout-check | --ruin-traffic | --flight-check | --visibility-check | --wall-check DIRECTORY | --cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         CheckMatchPresets();
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {

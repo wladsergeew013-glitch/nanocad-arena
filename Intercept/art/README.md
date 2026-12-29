@@ -1,4 +1,4 @@
-# Игровые ресурсы 0.41.0
+# Игровые ресурсы 0.41.14
 
 Обычная [сборка](../../README.md#как-перенести-игру-на-другой-пк) использует готовые ресурсы из Git. Все файлы доступны после одного клонирования. Редакторы графики и голосовые модели нужны только для изменения исходных материалов.
 
@@ -6,11 +6,11 @@
 
 ## Как проверить копию
 
-В корне исходников этой версии выполните блок в PowerShell. Он сверит 35 файлов со [списком SHA-256](../../resources-0.41.0.sha256). Для всей истории Git дополнительно выполните `git fsck --full`. Если вы уже изменили ресурсы, контрольные суммы этих файлов будут отличаться.
+В корне исходников этой версии выполните блок в PowerShell. Он сверит 38 файлов со [списком SHA-256](../../resources-0.41.14.sha256). Для всей истории Git дополнительно выполните `git fsck --full`. Если вы уже изменили ресурсы, контрольные суммы этих файлов будут отличаться.
 
 ```powershell
-$items = Get-Content -LiteralPath .\resources-0.41.0.sha256
-if ($items.Count -ne 35) { throw "Incomplete resource list" }
+$items = Get-Content -LiteralPath .\resources-0.41.14.sha256
+if ($items.Count -ne 38) { throw "Incomplete resource list" }
 foreach ($row in $items) {
     $expected, $file = $row -split '  ', 2
     $actual = Get-FileHash -LiteralPath $file -Algorithm SHA256 -ErrorAction Stop
@@ -25,12 +25,26 @@ foreach ($row in $items) {
 | --- | --- | --- |
 | Три карты «Перехвата» и планы | [Intercept/assets](../assets) | В [tools](../tools) находятся build_port.py, build_glacier.py и build_foundry.py. Они используют также генератор из Contour26. |
 | Две арены «Контура 26» и планы | [Contour26/assets](../../Contour26/assets) | [build_relay_yard.py](../../Contour26/tools/build_relay_yard.py) и [build_amber_court.py](../../Contour26/tools/build_amber_court.py) |
-| Портреты, меню, виды карт | [advisors.png](../assets/advisors.png), [maps.png](../assets/maps.png), [port.png](../assets/port.png) | PNG используются в EXE. Вывод в nanoCAD отличается. |
+| Портреты, меню, виды карт | [advisors.png](../assets/advisors.png), [maps.png](../assets/maps.png), [port-dry.png](../assets/port-dry.png) | Для Windows есть иллюстрация высохшей гавани. В Linux и nanoCAD карточка рисуется векторами. В Git также сохранён [первый вариант](../assets/port.png). |
 | Корпус «Призмы» | [Prism.blend](Prism.blend) и [prism.mesh](../assets/prism.mesh) | Сцена Blender и готовая геометрия для двух версий игры |
 | Остальные объекты, техника, эффекты, материалы и интерфейс | [Исходники игры](../src), [общие модули](../../Contour26/src), [отрисовка EXE](../../InterceptDemo) | Геометрия и оформление создаются игровым кодом. Сохраняйте все три каталога вместе. |
 | Значок окна и ярлыка | [Intercept.svg](../../InterceptDemo/Intercept.svg) и [Intercept.ico](../../InterceptDemo/Intercept.ico) | Для преобразования SVG в ICO предусмотрен [icon.cjs](../tools/icon.cjs) с Node.js и sharp. |
 | Радио в трёх сборках | [voices-ru.bin](../assets/voices-ru.bin) | 108 готовых реплик. [Утилита](../tools/render_radio.py) извлекает итоговые WAV и текст ключом `--extract` и собирает архив из такой же папки без этого ключа. |
 | Просмотр записей | [review.html](../assets/review.html) | Шаблон встроен в игру. Каждая партия записывается локально. |
+
+## Как пересобрать порт
+
+Планировку задаёт [dry_harbor.py](../tools/dry_harbor.py). Пирсы, бывшая кромка воды и площадки описаны один раз для трёхмерной сцены, тактической карты и радара. Крупные укрытия получают коллизию при сборке сцены. Тросы, обшивку и арматуру игра добавляет при загрузке из [HarborScenery.cs](../src/HarborScenery.cs) и [HarborRuins.cs](../src/HarborRuins.cs).
+
+Для генератора нужен Python 3.10 или новее. После изменения планировки запустите в PowerShell из корня проекта следующие команды.
+
+```powershell
+python -B Intercept/tools/build_port.py
+dotnet run --project Checks/Strategy -c Release -- --port-layout-check
+dotnet run --project Checks/Strategy -c Release -- --route-audit artifacts/port-route port 5 300 16044
+```
+
+Первая команда перезаписывает два файла `port-*.json`. Вторая сверяет берег, проверяет навигацию и столкновения. Третья запускает матч без графики и записывает перемещения первой минуты, длительные остановки и замеры огня. Одна отметка означает, что боец стрелял в последние 100 мс. Это не счётчик пуль или попаданий.
 
 ## Как заново экспортировать модель
 

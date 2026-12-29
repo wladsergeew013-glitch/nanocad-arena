@@ -11,7 +11,7 @@ public sealed partial class PlanDrawing
 // one world transform, including the underlying scout visibility circles.
 internal sealed class TacticalTerrain
 {
-    private readonly record struct Block(V Low,V High);
+    private readonly record struct Block(V Low,V High,bool Hull=false);
     private readonly record struct Ridge(V Center,double Radius,V[][] Rings);
     private readonly record struct Place(V Point,string En,string Ru);
     private readonly List<Block> blocks=new();
@@ -21,9 +21,11 @@ internal sealed class TacticalTerrain
     private readonly Winter.Room[] rooms;
     private readonly Passage[] passages,stairs;
     private readonly bool snow;
+    internal readonly Harbor? Coast;
     internal TacticalTerrain(JsonElement level,bool winter)
     {
         snow=winter;
+        Coast=Harbor.Read(level);
         rooms=Winter.ReadRooms(level);
         passages=Passage.Read(level,"breaches");
         stairs=Passage.Read(level,"stairs");
@@ -33,7 +35,8 @@ internal sealed class TacticalTerrain
             var corners=wall.GetProperty("points");
             V A(int i)=>new(corners[i][0].GetDouble(),corners[i][1].GetDouble(),0);
             var a=A(0);var b=A(2);
-            blocks.Add(new(new V(Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),0),new V(Math.Max(a.X,b.X),Math.Max(a.Y,b.Y),0)));
+            blocks.Add(new(new V(Math.Min(a.X,b.X),Math.Min(a.Y,b.Y),0),new V(Math.Max(a.X,b.X),Math.Max(a.Y,b.Y),0),
+                wall.TryGetProperty("hull",out var hull)&&hull.GetBoolean()));
         }
         foreach(var row in level.GetProperty("labels").EnumerateArray())
         {
@@ -52,6 +55,19 @@ internal sealed class TacticalTerrain
             // Height is h * (1-r²)² in the terrain bake. Shift only the inner
             // shading toward the light. The outside edge stays at the true footprint.
             double elevation=h[4].GetDouble();
+            // Windward face and crest share the same height footprint. Keep
+            // the dock approaches clear of the old dark concentric hill symbols.
+            if(Coast!=null)
+            {
+                V P(double x,double y)=>center+new V(x*width,y*height,0);
+                double t=Math.Clamp(elevation/200,.16,.76);
+                ridges.Add(new(center,Math.Max(width,height),new[]{
+                    new[]{P(-.93,.03),P(-.54,-.58),P(.18,-.82),P(.68,-.46),P(.94,.1),P(.36,.79),P(-.55,.62)},
+                    new[]{P(-.93,.03),P(.68,-.46),P(.76,-.15),P(.36,.79),P(-.55,.62)},
+                    new[]{P(-.93,.03),P(-.21,.23*t),P(.36,.79),P(-.55,.62)}
+                }));
+                continue;
+            }
             int layers=6;
             V[][] rings=new V[layers][];
             for(int i=0;i<layers;i++)
@@ -71,7 +87,8 @@ internal sealed class TacticalTerrain
         }
     }
 
-    private static readonly int[] Port={0x10232F,0x132A34,0x173239,0x1A3A3D,0x1D4042,0x224749};
+    private static readonly int[] Port={0x302C2D,0x443934,0x58463A};
+    private static readonly int[] Hills={0x24282D,0x302F31,0x373231,0x443832,0x4F4035,0x5A493E};
     private static readonly int[] Frost={0x132538,0x192F45,0x203951,0x26425D,0x2C4A67,0x345570};
     internal void Paint(List<ScreenPolygon> list,CombatSnapshot game)
     {
@@ -84,20 +101,23 @@ internal sealed class TacticalTerrain
             PortHud.Box(list,l,b,r-l,t-b,c);
         }
         // Tile the area at powers of two so grid density stays readable.
-        Box(-733,-247,726,458,snow?0x274159:0x21404A);
+        Box(-733,-247,726,458,snow?0x274159:Coast==null?0x21404A:0x61463C);
+        if(Coast!=null)
+            foreach(ref readonly var p in Coast.Ground.AsSpan())list.Add(new(p.Plot(view.Plot),p.Chart));
         if(snow)
         {
             var channel=P(721,0);
             Box(channel.X,-247,286*view.Scale,458,0x286080);
             for(int j=0;j<2;j++)Box(channel.X+j*286*view.Scale,-247,2,458,0x63ADCA);
         }
-        Recon.Shade(list,game.Sight,view.Plot,(int)(96*view.Zoom),view);
+        Recon.Shade(list,game.Sight,view.Plot,(int)(96*view.Zoom),view,Coast);
         if(snow)
         {
             Box(P(721,0).X,-247,1.3,458,0x436884);
             Box(P(1007,0).X,-247,1.3,458,0x436884);
         }
-        var palette=snow?Frost:Port;
+        Coast?.Outline(list,view.Plot,1.35);
+        var palette=snow?Frost:Coast==null?Hills:Port;
         foreach(var hill in ridges)
         {
             var c=view.Plot(hill.Center);
@@ -162,6 +182,21 @@ internal sealed class TacticalTerrain
             double w=b.X-a.X,h=b.Y-a.Y;
             if(w>=6&&h>=6)Box(a.X+2,a.Y-3,w,h,0x091521);
             bool seen=game.Seen((block.Low+block.High)*.5);
+            if(block.Hull)
+            {
+                // Use the physical length, beam and bow from the level. Hatch
+                // covers distinguish a deck from adjacent warehouse roofs.
+                Box(a.X,a.Y,w,h,seen?0xF5C88A:0xB08261);
+                if(w>3&&h>3)Box(a.X+1,a.Y+1,w-2,h-2,seen?0xA45339:0x743E31);
+                if(Math.Max(w,h)>15&&Math.Min(w,h)>5)
+                    for(int i=0;i<3;i++)
+                    {
+                        double u=.1+.285*i;
+                        Box(a.X+w*(w>h?u:.22),a.Y+h*(w>h?.22:u),w*(w>h?.22:.56),h*(w>h?.56:.22),
+                            seen?0xDE9766:0x9B5B41);
+                    }
+                continue;
+            }
             Box(a.X,a.Y,w,h,seen?0x7594AA:0x40576B);
             if(w>=4&&h>=4)Box(a.X+1,a.Y+1,w-2,h-2,seen?0x43657A:0x22384B);
             if(w>=14&&h>=14)Box(a.X,a.Y+h-2,w,2,seen?0xBAD7DC:0x62798C);
@@ -255,11 +290,20 @@ internal sealed class TacticalTerrain
         var field=game.Field;var view=field.View;
         foreach(var name in names)
         {
-            if(view.Level==0&&name.En is not ("VIADUCT" or "QUARRY" or "SHIP" or "SHED"))continue;
+            if(view.Level==0&&name.En is not ("VIADUCT" or "QUARRY" or "SHIP" or "SHED" or "BEACH" or "SALT FLAT" or "TANK FARM"))continue;
             V spot=view.Plot(name.Point);
-            if(!TacticalView.Contains(spot))continue;
             string label=game.Language.Pick(name.Ru,name.En);
             double half=label.Length*4.6;
+            // Keep the text off the cargo hatches and the walkable breach.
+            // Location() still uses the real landmark rather than its caption.
+            if(Coast!=null)
+            {
+                if(name.En=="SHIP")spot+=new V(0,90*view.Scale+11,0);
+                if(name.En=="WRECK")spot+=new V(half+4,0,0);
+                if(spot.X-half<TacticalView.Left||spot.X+half>TacticalView.Right||
+                   spot.Y-8<TacticalView.Bottom||spot.Y+8>TacticalView.Top)continue;
+            }
+            if(!TacticalView.Contains(spot))continue;
             // Do not hide a caption for a concealed actor. That would give away its position.
             bool Near(V point)
             {
@@ -269,7 +313,7 @@ internal sealed class TacticalTerrain
             if(game.Actors.Any(a=>a.Fall==0&&(a.IsCt==game.Economy.Home.East||a.Veil<.6&&game.Seen(a.Eye))&&Near(a.Eye))||
                !game.Dead&&Near(game.PlayerEye)||game.Sectors.Any(s=>Near(s.Center))||
                field.Ping is {} pin&&Near(pin)||field.Direct&&field.Squad.Any(s=>field.Chosen(s.Id)&&s.Route.Any(t=>Near(t.Point))))continue;
-            labels.Add(new(new V(spot.X-half,spot.Y-6,90),label,15,game.Seen(name.Point)?0xACD4E1:0x65819A));
+            labels.Add(new(new V(spot.X-half,spot.Y-6,90),label,15,game.Seen(name.Point)?0xACD4E1:Coast==null?0x65819A:0x91AABC));
         }
     }
 

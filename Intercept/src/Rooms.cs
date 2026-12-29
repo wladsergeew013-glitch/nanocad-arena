@@ -2,7 +2,7 @@ using System.IO;
 
 namespace CadDustLab;
 
-public enum RoomStatus { Available, Full, Ended, Invalid, Denied, Unavailable }
+public enum RoomStatus { Available, Full, Ended, Invalid, Denied, Unavailable, LegacyMap }
 
 public sealed record RoomInfo(string Folder,bool Snow,Guid Id,RoomStatus Status)
 {
@@ -14,6 +14,7 @@ public sealed record RoomInfo(string Folder,bool Snow,Guid Id,RoomStatus Status)
         RoomStatus.Full=>"Мест нет",
         RoomStatus.Ended=>"Завершён",
         RoomStatus.Invalid=>"Файл повреждён",
+        RoomStatus.LegacyMap=>"Старый порт",
         RoomStatus.Denied=>"Нет доступа",
         _=>"Нет связи"
     };
@@ -22,6 +23,7 @@ public sealed record RoomInfo(string Folder,bool Snow,Guid Id,RoomStatus Status)
         RoomStatus.Full=>"В матче уже два игрока. Выберите другой матч или обновите список.",
         RoomStatus.Ended=>"Ведущий вышел. Обновите список или запросите новый путь.",
         RoomStatus.Invalid=>"Файл матча повреждён. Попросите ведущего создать новую комнату.",
+        RoomStatus.LegacyMap=>"Старая версия Порта 17. Попросите ведущего обновить игру и создать новый матч.",
         RoomStatus.Denied=>"Нет доступа к комнате. Проверьте права чтения и записи.",
         _=>"Нет связи с общей папкой. Проверьте путь и повторите попытку."
     };
@@ -47,7 +49,7 @@ public sealed partial class FolderMatch
         return new FolderMatch(choice.Folder,choice.Snow,choice.Id);
     }
 
-    // Only the two exact marker names are understood. Searching never creates a lock,
+    // Only exact marker names are understood. Searching never creates a lock,
     // a folder or an invitation, and never opens world/input packets.
     private static bool Exists(string path)
     {
@@ -85,6 +87,8 @@ public sealed partial class FolderMatch
         {
             bool port=Exists(Path.Combine(path,Marker));
             snow=Exists(Path.Combine(path,Glacier));
+            if(Exists(Path.Combine(path,LegacyPort)))
+                return Result(port||snow||exact==true?RoomStatus.Invalid:RoomStatus.LegacyMap);
             if(!port&&!snow)return null;
             if(port&&snow||exact.HasValue&&exact!=snow)return Result(RoomStatus.Invalid);
             if(!Guid.TryParseExact(ReadText(Path.Combine(path,Stamp(snow)),64),"N",out var id)||id==Guid.Empty)
@@ -106,7 +110,7 @@ public sealed partial class FolderMatch
         {
             var name=Path.GetFileName(path);
             bool ice=name.Equals(Glacier,StringComparison.OrdinalIgnoreCase);
-            if(!ice&&!name.Equals(Marker,StringComparison.OrdinalIgnoreCase))
+            if(!ice&&!name.Equals(Marker,StringComparison.OrdinalIgnoreCase)&&!name.Equals(LegacyPort,StringComparison.OrdinalIgnoreCase))
                 throw new InvalidDataException("Выберите файл .room, созданный игрой «Перехват».");
             var folder=Path.GetDirectoryName(path)!;
             CheckFolder(folder);

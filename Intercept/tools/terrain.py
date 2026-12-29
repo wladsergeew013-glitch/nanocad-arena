@@ -35,7 +35,7 @@ def cut(vertices, signed):
     return out
 
 
-def bake(directory, prefix, hills, structures):
+def bake(directory, prefix, hills, structures, *, full_extent=False):
     path = directory / f'{prefix}-scene.json'
     data = json.loads(path.read_text(encoding='utf-8'))
     nodes, planes = data['nodes'], data['planes']
@@ -120,9 +120,11 @@ def bake(directory, prefix, hills, structures):
 
     solid = -data['leaves'].index(-2)-1
 
+    peak = max(hill[4] for hill in hills) if full_extent else 150
+
     def visit(i,lo,hi):
         if i<0:
-            if data['leaves'][-i-1]!=-1 or lo[2]>=150:
+            if data['leaves'][-i-1]!=-1 or lo[2]>=peak:
                 return i
             relevant=[it for it in cells if all(it[j]<hi[j] and it[j]+STEP>lo[j] for j in (0,1))
                       and max(p[2] for p in it[2])>lo[2]]
@@ -136,7 +138,13 @@ def bake(directory, prefix, hills, structures):
         node[2]=visit(node[2],lo,back)
         return i
 
-    visit(data['root'],[-4096]*3,[8192]*3)
+    # The western tidal flats extend beyond the original root cell. Older
+    # levels preserve their baked leaf indexing, including the snow district.
+    start, end = [-4096]*3, [8192]*3
+    if full_extent:
+        start = [min(-4096,v-64) for v in low]
+        end = [max(8192,v+64) for v in high]
+    visit(data['root'],start,end)
     # Dynamic patches are indexed by leaf. Separate disjoint air cells even
     # when their contents are identical, otherwise actors would be drawn twice.
     import base64

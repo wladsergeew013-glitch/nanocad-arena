@@ -132,7 +132,7 @@ public sealed partial class Combat
             if(Time>=unit.NextShot)
             {
                 unit.NextShot=Time+.5;
-                TraceLight(unit.Eye,unit.Eye+(center-unit.Eye)*hit,0xF5C771,true);
+                StructureShot(unit,unit.Eye+(center-unit.Eye)*hit);
                 DamageFacility(w.Slot,side,22);
             }
             return true;

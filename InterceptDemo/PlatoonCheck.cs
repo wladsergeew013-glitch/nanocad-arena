@@ -42,7 +42,7 @@ public sealed partial class Combat
                     game.Bots.Sum(x=>x.Deaths)==deaths,"unmanned wreck has no casualty");
                 game.TeamCredits=5000;game.RequestVehicle(9);
                 Check(game.home==flyer&&flyer.Serial==2&&flyer.Hull==HullCapacity(3)&&flyer.Vehicles.Count==3,"replacement");
-                game.RequestVehicle(7);p.Place(scene,fast.Position,0);
+                game.ViewVehicle(1,fast);p.Place(scene,fast.Position,0);
                 game.BoardOrExit(p);
                 Check(game.Driving&&!fast.Autonomous&&walker.Autonomous,"player takeover leaves other controller intact");
                 game.BoardOrExit(p);game.Advance(p,default,.025);
@@ -72,8 +72,8 @@ public sealed partial class Combat
             Check(air.Unit==3&&fast.Vehicles.Count==3,"air pad");
             var pad=air.Position;
             Check(game.TeamCredits==1900&&air.Power==160&&fast.Power==160,"shared debit");
-            game.RequestVehicle(7);
-            Check(game.home==fast&&game.TeamCredits==1900&&fast.Driver==crew[0]&&heavy.Driver==crew[1],"no charge on selection");
+            game.ViewVehicle(1,fast);
+            Check(game.home==fast&&fast.Vehicles.Count==3&&game.TeamCredits==1900&&fast.Driver==crew[0]&&heavy.Driver==crew[1],"no charge on selection");
             var a=Sector.Location(east?2:1);var b=Sector.Location(east?0:3);
             game.DriveOrder(crew[0],a);game.DriveOrder(crew[1],b);
             crew[0].Priority=a;crew[1].Priority=b;
@@ -93,8 +93,8 @@ public sealed partial class Combat
             }
             Check(air.Position==pad&&air.Travel==0&&air.Driver==null,"no driver, no movement");
             Check(fast.Travel>40&&heavy.Travel>40&&first!=fast.Position,$"drive {fast.Travel:F0} and {heavy.Travel:F0}");
-            game.RequestVehicle(9);Board(air,crew[2]);
-            game.RequestVehicle(8);
+            game.ViewVehicle(3,air);Board(air,crew[2]);
+            game.ViewVehicle(2,heavy);
             Check(game.home==heavy&&air.Driver==crew[2]&&fast.Driver==crew[0],"selection kept all pilots");
             var view=game.Snapshot() with{Freeze=0,Notice=""};
             Check(view.OtherVehicles.Count(x=>x.East==east&&x.PilotId>0)==2&&view.Economy.Home.PilotId>0,"HUD");
@@ -106,7 +106,7 @@ public sealed partial class Combat
             Check(game.home==air&&air.Serial==2&&air.Driver==null&&air.Hull==HullCapacity(3)&&air.Vehicles.Count==3,"replacement");
             game.HitUnit(air,380,false);
             Check(air.Unit==0&&crew[2].Deaths==1&&fast.Driver==crew[0],"unoccupied wreck");
-            game.RequestVehicle(7);
+            game.ViewVehicle(1,fast);
             p.Place(scene,fast.Position,0);
             game.BoardOrExit(p);
             Check(game.Driving&&fast.Driver==null&&!crew[0].Pilot&&heavy.Driver==crew[1],"player takeover");

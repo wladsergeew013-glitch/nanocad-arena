@@ -156,8 +156,10 @@ public sealed partial class Scene
             }
         }
         Rooms=Winter.ReadRooms(r);
-        var footings=arena.Snow?Winter.Footings(faces.Values.Select(f=>(f.Points,f.Normal,materials[f.Texture]))):Array.Empty<Winter.Foot>();
-        if(arena.Snow)winterDetails=new WinterSet(this).Bake(footings,r);
+        var harbor=Harbor.Read(r);
+        var footings=arena.Snow||harbor!=null?Winter.Footings(faces.Values.Select(f=>(f.Points,f.Normal,materials[f.Texture]))):Array.Empty<Winter.Foot>();
+        if(arena.Snow)scenery=new ScenerySet(this).BakeWinter(footings,r);
+        else if(harbor!=null)scenery=new ScenerySet(this).BakeHarbor(harbor);
         ReadBreaches(r);
         faceCapacity=faces.Keys.Max()+1;
         visibleInLeaf=new bool[faceCapacity];
@@ -183,8 +185,12 @@ public sealed partial class Scene
                 else if(face.Normal.Z<-.9)surfaceColors[id]=0x151F2E;
             }
             if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
-            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms,footings):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
-            if(arena.Snow&&surfaceArt[id].Length>0&&materials[face.Texture]!="dock")
+            if(harbor!=null)
+                surfaceColors[id]=HarborPaint.Color(harbor,materials[face.Texture],face.Normal,face.Center,surfaceColors[id]);
+            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms,footings):
+                harbor!=null?HarborPaint.Panels(face.Points,face.Normal,materials[face.Texture],id,surfaceColors[id],harbor,footings):
+                Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            if((arena.Snow||harbor!=null)&&surfaceArt[id].Length>0&&materials[face.Texture]!="dock")
                 face.PaintLimit=surfaceArt[id].Max(layer=>layer.Range);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
@@ -680,7 +686,7 @@ public sealed partial class Scene
         PrepareOcclusion(eye,right,up,forward,focal,lens,allowed,display);
         PrepareShadows(eye,lens,allowed,combat?.Actors.Length??0);
         var actors=renderScratch.Leaves;
-        if(Arena.Snow)SnowDetails(actors,eye,lens,focal);
+        if(scenery.Length!=0)SceneryDetails(actors,eye,lens,focal);
         if(combat is not null)
         {
             fieldParts.Clear();
@@ -786,8 +792,8 @@ public sealed partial class Scene
                 if(art.Length!=0)
                 {
                     double distance=faceDistance*(720/focal);
-                    bool ground=Arena.Snow&&materials[face.Texture]=="dock";
-                    if(Arena.Snow&&!ground&&distance<=face.PaintLimit)
+                    bool ground=outdoor&&materials[face.Texture]=="dock";
+                    if(outdoor&&!ground&&distance<=face.PaintLimit)
                         distance/=Math.Sqrt(Math.Max(.11,face.Normal.Dot(eye-face.Center)/faceDistance));
                     if(distance<=face.PaintLimit)
                     foreach(ref readonly var layer in art.AsSpan())
@@ -798,7 +804,7 @@ public sealed partial class Scene
                             // actual mark rather than the centre of its leaf.
                             V delta=layer.Points[0]-eye;
                             double sq=delta.Dot(delta),reach=layer.Range*(focal/720);
-                            if(sq>reach*reach||layer.Range<ClipDepth&&sq*Math.Sqrt(sq)>reach*reach*eye.Z)continue;
+                            if(layer.Range<ClipDepth&&(sq>reach*reach||sq*Math.Sqrt(sq)>reach*reach*eye.Z))continue;
                         }
                         else if(distance>layer.Range)continue;
                         var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal,display);

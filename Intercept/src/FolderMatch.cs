@@ -10,7 +10,10 @@ public sealed partial class FolderMatch : IDisposable
     internal sealed record Input(long Serial,double X,double Y,double Forward,double Strafe,bool Run,bool Duck,bool Fire,int Taps,int Aim,int Reload,int Jump,bool Shoulder=false,int NozzleMetres=Nozzle.Default);
     internal sealed record World(CameraPose Camera,CombatSnapshot Frame);
     private sealed record Packet<T>(Guid Room,long Sequence,T Value);
-    private const string Marker="Intercept-041.room";
+    // Peers render their own local BSP. A pre-harbor client must never
+    // enter the new arena with the old collision and cover locations.
+    private const string Marker="Intercept-041-dry-port.room";
+    private const string LegacyPort="Intercept-041.room";
     private readonly string root;
     private readonly FileStream lease;
     private readonly Guid room;

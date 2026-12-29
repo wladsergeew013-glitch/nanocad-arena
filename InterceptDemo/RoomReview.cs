@@ -101,6 +101,13 @@ internal sealed partial class RoomPicker
         var activeMarker=Directory.GetFiles(ice,"*.room").Single();
         File.WriteAllText(activeMarker,Guid.NewGuid().ToString("N"));
         Refuses(()=>FolderMatch.Join(snowy),"identity changed before join");
+        var old=Dir("old-port");
+        var oldMarker=Path.Combine(old,"Intercept-041.room");
+        File.WriteAllText(oldMarker,Guid.NewGuid().ToString("N"));
+        var legacy=FolderMatch.Find(oldMarker).Single();
+        Require(legacy.Status==RoomStatus.LegacyMap&&legacy==FolderMatch.Find(old).Single(),"recognize legacy port");
+        Refuses(()=>FolderMatch.Join(legacy),"old geometry cannot join the dry port");
+        Require(Directory.GetFiles(old).Length==1,"legacy room untouched");
         File.WriteAllLines(Path.Combine(output,"room-checks.txt"),results);
     }
 }

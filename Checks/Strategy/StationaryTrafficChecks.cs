@@ -79,6 +79,21 @@ public sealed partial class Combat
                 Check(g.AtRefuge(a)&&a.Goal==goal&&left.Home==left.Eye&&right.Home==right.Eye,
                     "station queue "+a.Eye);
                 runs++;
+                g.Bots.Clear();
+                // A wave approaching from one direction must request distinct
+                // walkable treatment positions and keep them across replans.
+                for(int j=0;j<8;j++)
+                {
+                    var patient=Guard(10+j,p+new V(-280-40*j,0,0),p);
+                    patient.Health=28;
+                    var place=g.StationApproach(patient,3);
+                    Check(g.InStationRange(3,place)&&scene.CanOccupy(place)&&
+                        !g.Bots.Any(unit=>unit!=patient&&Across(place,unit.Goal)<48),"duplicate approach "+place);
+                    patient.Goal=place;patient.RefugeKind=Refuge.Station;patient.MedicalSite=3;
+                }
+                foreach(var patient in g.Bots)
+                    Check(g.StationApproach(patient,3)==patient.Goal,"lost reservation");
+                runs++;
             }
         }
         Console.WriteLine($"PASS Infantry traffic / {runs} queues, {count} checks");

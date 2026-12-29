@@ -95,9 +95,17 @@ public sealed partial class Combat
                 fleet.RequestVehicle(6+type);
                 Test(fleet.home.Unit==type,"production "+type+" "+east+" "+fleet.Snapshot().Notice);
             }
+            // Advanced production now has ten ground seats. A second scout
+            // puts the walker one seat over capacity on both sides.
+            fleet.RequestVehicle(7);
+            Test(fleet.home.Vehicles.Count(v=>v.Unit==1)==2,"production of second scout");
+            fleet.TeamCredits=5000;
             var cash=fleet.TeamCredits;
+            double power=fleet.home.Power;
+            Test(!fleet.LimitsFor(fleet.home).Fits(4),"walker would exceed ground capacity");
             fleet.RequestVehicle(10);
-            Test(fleet.TeamCredits==cash&&fleet.home.Vehicles.Count==3&&fleet.home.Vehicles.All(x=>x.Hull==HullCapacity(x.Unit)),"reject fourth vehicle over ground capacity");
+            Test(fleet.TeamCredits==cash&&fleet.home.Power==power&&fleet.home.Vehicles.Count==4&&
+                fleet.home.Vehicles.All(x=>x.Hull==HullCapacity(x.Unit)),"reject walker over ground capacity");
             foreach(int type in new[]{3,2,4})
             {
                 if(type==4)

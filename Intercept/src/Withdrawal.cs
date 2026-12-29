@@ -67,6 +67,35 @@ public sealed partial class Combat
         return true;
     }
 
+    // Reserve approaches on the service ring, using the goals themselves as
+    // short-lived reservations. A death, new order or retreat releases the slot.
+    private V StationApproach(Bot b,int id)
+    {
+        var p=Facility(id,2)+SocketHeight;
+        if(b.RefugeKind==Refuge.Station&&b.MedicalSite==id&&InStationRange(id,b.Goal)&&
+           scene.CanOccupy(b.Goal))return b.Goal;
+        var radial=((b.Eye-p) with{Z=0}).Unit;
+        var side=new V(radial.Y,-radial.X,0)*(b.Id%2==0?1:-1);
+        for(int j=0;j<16;j++)
+        {
+            double a=((j+1)/2)*(Math.PI/8)*(j%2==0?1:-1);
+            var point=p+(radial*Math.Cos(a)+side*Math.Sin(a))*136;
+            bool taken=false;
+            foreach(var other in Bots)
+            {
+                if(other==b||!other.Alive||other.IsCt!=b.IsCt)continue;
+                if(Across(point,other.Eye)<BodyWidth+10||
+                   other.RefugeKind==Refuge.Station&&other.MedicalSite==id&&Across(point,other.Goal)<48)
+                {taken=true;break;}
+            }
+            if(!taken&&scene.TryGroundAt(point,out var q)&&InStationRange(id,q)&&
+               !FootBlocked(b.Eye,q))return q;
+        }
+        // Saturated or obstructed: retain the ordinary direct approach and
+        // allow PassStationaryUnit to go round a patient as a slot frees up.
+        return p+radial*86;
+    }
+
     private void FindRefuge(Bot b)
     {
         var fallback=Depot(b.IsCt)+SocketHeight;
@@ -103,11 +132,7 @@ public sealed partial class Combat
                 int i=s.Id;
                 if(!SafeAidSite(b,i))continue;
                 if(OpenStation(i,b.IsCt?-1:1))
-                {
-                    var p=Facility(i,2)+SocketHeight;
-                    var toward=((b.Eye-p) with{Z=0}).Unit;
-                    Offer(Refuge.Station,i,p+toward*86,-135);
-                }
+                    Offer(Refuge.Station,i,StationApproach(b,i),-135);
                 if(b.IsCt&&RelayOpen(i))
                 {
                     var p=Pad(i)+SocketHeight;

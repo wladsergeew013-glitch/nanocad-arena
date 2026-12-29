@@ -143,7 +143,7 @@ public sealed partial class Combat
         var target=postsInPlay[index].Eye;
         b.Heading=Math.Atan2(target.X-b.Eye.X,target.Y-b.Eye.Y);
         b.Magazine--;b.NextShot=Time+.34;
-        TraceLight(b.Eye,target,0xFFD381,true);
+        StructureShot(b,target);
         HitStation(index,15,false);
         return true;
     }

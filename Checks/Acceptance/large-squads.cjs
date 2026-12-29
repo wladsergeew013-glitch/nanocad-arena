@@ -12,6 +12,16 @@ function extract(source,start,stop){
  assert(i>=0&&j>i,'Missing template section '+start);
  return source.slice(i,j);
 }
+// A duplicate identifier would overwrite an earlier answer in the exported review.
+const reviewData=vm.createContext({});
+vm.runInContext(extract(checklist,'const sections=','const $=')+'globalThis.groups=sections;',reviewData);
+const questions=reviewData.groups.flatMap(group=>group[2]);
+assert(questions.length>0);
+assert(questions.every(q=>q.length===5&&q.every(field=>typeof field==='string'&&field.trim())));
+assert.equal(new Set(questions.map(q=>q[0])).size,questions.length);
+assert(checklist.includes("const key='intercept.review."+version.replaceAll('.','')+".'"));
+assert(checklist.includes("a.download='Intercept-"+version+"-'"));
+console.log(questions.length+' unique review questions for '+version);
 const scope=vm.createContext({});
 vm.runInContext(extract(review,'function reinforcementTopic','const arrivals='),scope);
 for(const [id,title] of [[3,'Логистика'],[18,'Резерв'],[19,'Синхронизация'],[20,'Автоматика'],[0,'Пополнение']]){

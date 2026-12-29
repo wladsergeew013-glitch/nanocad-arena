@@ -179,7 +179,17 @@ internal static class GroupChecks
                 Aim();Track(default,20);
                 Invoke(g,"UnitTick",b,east?-1:1,.025,p);
                 Check(g.Snapshot().Drive.Sight.State==DriveTracking.Ready,"air scan does not override selected group");
-                Put(b,"Unit",4);Put(b,"GearSet",east?rig with{Crown=new(3,1)}:new Rig(default,new(0,1),new(1,1),default,default));
+                // Controller settings now belong to individual vehicles. Changing
+                // the model number of the aircraft would keep its old controls.
+                Invoke(g,"ResetDrive");
+                object aircraft=b;
+                Put(aircraft,"Position",origin+new V(0,600,350));
+                b=typeof(Combat).GetMethod("RollOut",Flags)!.Invoke(g,
+                    new object?[]{aircraft,4,east,origin,false,null,true,false,0})!;
+                Check(!ReferenceEquals(aircraft,b)&&ReferenceEquals(b,Read(g,"home")),"separate walker");
+                Put(b,"GearSet",east?rig with{Crown=new(3,1)}:new Rig(default,new(0,1),new(1,1),default,default));
+                Invoke(g,"BeginDrive",p);
+                Put(g,"Time",g.Time+1.5);
                 if(east)
                 {
                     Check(g.Snapshot().Drive.Groups is {Selected:0,Manual:false},"independent chassis defaults");
@@ -196,7 +206,11 @@ internal static class GroupChecks
                     Check(g.Snapshot().Drive.Groups is {Selected:2,Manual:true},"Bastion cannot select roof");
                     g.Handle('G');Check(g.Snapshot().Drive.Groups.Left.Wait>0,"G triggers actual left fist");
                 }
-                Put(b,"Unit",3);Put(b,"GearSet",rig);
+                Invoke(g,"ResetDrive");
+                Put(b,"Position",origin+new V(0,-600,0));
+                b=aircraft;
+                Put(g,"home",b);Put(b,"Position",origin);Put(b,"GearSet",rig);
+                Invoke(g,"BeginDrive",p);
                 Check(g.Snapshot().Drive.Groups is {Selected:2,Manual:true},"flyer preference restored");
                 Invoke(g,"ResetDrive");
                 var pilot=new Combat.Bot{Id=9,Enemy=false,IsCt=east,Health=100,Eye=origin,Pilot=true,NextShot=999};

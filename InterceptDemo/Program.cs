@@ -15,6 +15,7 @@ internal static class Program
         bool garage=args.Length==2&&args[0]=="--garage-test";
         bool dispatch=args.Length==2&&args[0]=="--dispatch-test";
         bool foundry=args.Length==2&&args[0]=="--foundry-test";
+        bool harbor=args.Length==2&&args[0]=="--port-test";
         bool field=args.Length==2&&args[0]=="--field-test";
         bool crews=args.Length==2&&args[0]=="--crews-test";
         bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take";
@@ -38,7 +39,7 @@ internal static class Program
         bool careTest=args.Length==2&&args[0]=="--care-test";
         bool soundTest=args.Length==2&&args[0]=="--sound-test";
         bool structures=args.Length==2&&args[0] is "--structures-test" or "--structures-take";
-        bool verify = structures || infantry || arrivals || sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = harbor || structures || infantry || arrivals || sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -75,6 +76,7 @@ internal static class Program
             else if(supplies)window.SupplyReview(args[1]);
             else if(garage)window.GarageReview(args[1]);
             else if(foundry)window.FoundryReview(args[1]);
+            else if(harbor)window.PortReview(args[1]);
             else if(field)window.FieldReview(args[1]);
             else if(timing)window.TimeWindow(args[1],flyer||args[0]=="--drive-test",args[0]=="--fall-test",flyer||snowHd||args[0]=="--snow-test",args[0]=="--drop-test",flyer||snowHd||args[0] is "--fullhd-test" or "--fine-test",args[0]=="--fine-test",args[0]=="--map-test",args[0]=="--construction-test");
             else if(room)window.RoomTest(args[1],args[2]);

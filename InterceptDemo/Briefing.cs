@@ -19,7 +19,7 @@ internal sealed partial class GameWindow
     private bool stagedFps=>plan.Fps;
     private CombatPreferences draft=>plan.TeamSettings;
     private int hot=-1, focus;
-    private readonly Bitmap portraits=Artwork("advisors"), maps=Artwork("maps"), harbor=Artwork("port");
+    private readonly Bitmap portraits=Artwork("advisors"), maps=Artwork("maps"), harbor=Artwork("port-dry");
     private static Bitmap Artwork(string title)
     {
         using var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("Art."+title)!;
@@ -228,7 +228,7 @@ internal sealed partial class GameWindow
         {
             var a=Buttons[i];bool bomb=i==1,ice=i==16,chosen=bomb==stagedBomb&&ice==stagedIce;
             var art=i==0?harbor:maps;
-            int strip=art.Width/6,center=i==0?art.Height/2:art.Height*(bomb?3:1)/4;
+            int strip=art.Width/6,center=i==0?art.Height*3/5:art.Height*(bomb?3:1)/4;
             g.DrawImage(art,a,0,center-strip/2,art.Width,strip,GraphicsUnit.Pixel);
             using var fade=new LinearGradientBrush(a,Color.FromArgb(235,6,16,27),Color.FromArgb(0,6,16,27),0f);
             fade.Blend=new Blend {Positions=new[]{0f,.38f,.76f,1f},Factors=new[]{0f,.10f,1f,1f}};
@@ -241,7 +241,7 @@ internal sealed partial class GameWindow
             Border(i,chosen,c);
             T(99,y+27,bomb?"03   /   ЗАКЛАДКА":ice?"02   /   ЗАВОЕВАНИЕ":"01   /   ЗАВОЕВАНИЕ",20,c,true,true);
             T(97,y+68,bomb?"Литейная":ice?"Белый квартал":"Порт 17",39,white,true);
-            T(99,y+111,bomb?"Две точки. До "+(plan.RoundLimit/2+1)+" побед.":ice?"Виадук, ледяной канал и карьер.":"Сухой док, холмы и крытый склад.",21);
+            T(99,y+111,bomb?"Две точки. До "+(plan.RoundLimit/2+1)+" побед.":ice?"Виадук, ледяной канал и карьер.":"Пляж, сухая бухта и руины порта.",21);
             if(chosen){R(857,y+20,32,32,c);T(873,y+35,"✓",23,ink,true,false,true);}
         }
         T(68,650,"02   СТОРОНА",20,dim,true,true);

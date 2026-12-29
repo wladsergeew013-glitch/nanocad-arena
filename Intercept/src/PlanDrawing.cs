@@ -38,6 +38,13 @@ public sealed partial class PlanDrawing
             shapes.Add(new ScreenPolygon(points, obstacle ? 0x344D56 : 0x172A32));
             radar.Add(new ScreenPolygon(points.Select(ToRadar).ToArray(), obstacle ? 0x455A71 : 0x101C2B));
             strokes.Add(new ScreenStroke(points, true, obstacle ? 0x7297A1 : 0x65C8CC, 18));
+            if(!obstacle&&Terrain.Coast is {} coast)
+                foreach(ref readonly var strip in coast.Ground.AsSpan())
+                {
+                    var contour=strip.Plot(Project);
+                    shapes.Add(new(contour,strip.Chart));
+                    radar.Add(new(contour.Select(ToRadar).ToArray(),strip.Chart));
+                }
             if(!obstacle&&arena.Demolition)
             {
                 // Workshop floors and transfer galleries sit under the actual BSP footprint.
@@ -93,9 +100,9 @@ public sealed partial class PlanDrawing
                             ring[j]=Project(new V(Math.Clamp(hill[0].GetDouble()+radius*hill[2].GetDouble()*Math.Cos(angle),min.X,max.X),
                                 Math.Clamp(hill[1].GetDouble()+radius*hill[3].GetDouble()*Math.Sin(angle),min.Y,max.Y),0));
                         }
-                        int tint=arena.Snow?(i==0?0x23354D:i==1?0x345573:0x688CA8):i==0?0x223D3D:i==1?0x31534B:0x537361;
+                        int tint=arena.Snow?(i==0?0x23354D:i==1?0x345573:0x688CA8):i==0?0x493935:i==1?0x60483D:0x956A47;
                         shapes.Add(new(ring,tint));
-                        strokes.Add(new(ring,true,arena.Snow?0x86AFC9:0x709780,12));
+                        strokes.Add(new(ring,true,arena.Snow?0x86AFC9:0xC6995E,12));
                         if(i!=1)radar.Add(new(ring.Select(ToRadar).ToArray(),tint));
                     }
                 }
@@ -142,7 +149,8 @@ public sealed partial class PlanDrawing
         }
         else
         {
-            Recon.Shade(output,game.Sight,Map,25);
+            Recon.Shade(output,game.Sight,Map,25,coast:Terrain.Coast);
+            Terrain.Coast?.Outline(output,Map,1.4);
             if(game.Calls.Radar is {Online:true} wave)
             {
                 int tint=wave.Scanning?0x65FBD2:0xA9CBDA;
