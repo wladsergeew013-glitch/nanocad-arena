@@ -58,13 +58,13 @@ public sealed partial class Combat
     private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time);
     private bool Machine(Base b)=>Allied(b)?Side<0:Side>0;
     private static Mount Model(Base b,bool east)=>new(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation);
-    private static double LowerLimit(int unit)=>unit==3?-1.24:-.56;
-    private const double UpperLimit=1.13;
+    private static double LowerLimit(int unit)=>unit==3?-Math.PI/2:-.56;
+    private static double UpperLimit(int unit,int module)=>unit==3||module==3?Math.PI/2:1.13;
     private static void Slew(Base b,double yaw,double pitch,double dt)
     {
         double step=dt*(b.Unit is 2 or 4?2.45:3.85);
         b.Azimuth=Math.IEEERemainder(b.Azimuth+Math.Clamp(AngleTo(b.Azimuth,yaw),-step,step),Math.Tau);
-        b.Elevation+=Math.Clamp(Math.Clamp(pitch,LowerLimit(b.Unit),UpperLimit)-b.Elevation,-step,step);
+        b.Elevation+=Math.Clamp(Math.Clamp(pitch,LowerLimit(b.Unit),UpperLimit(b.Unit,b.Module))-b.Elevation,-step,step);
     }
     private static (double Yaw,double Pitch) AimAt(V d)
         =>(Math.Atan2(d.Y,d.X),Math.Atan2(d.Z,Math.Sqrt(d.X*d.X+d.Y*d.Y)));

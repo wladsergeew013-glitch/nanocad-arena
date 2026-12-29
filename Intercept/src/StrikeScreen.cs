@@ -72,6 +72,20 @@ internal static class StrikeScreen
         PortHud.Box(list,a.X-2,a.Y-2,4,4,color);
     }
 
+    private static void DrawLeg(List<ScreenPolygon> list,TacticalView view,CruiserLeg leg,double time,int color)
+    {
+        if(time>=leg.Arrival)return;
+        double start=Math.Max(time,leg.Start),span=leg.Arrival-start;
+        var prev=view.Plot(leg.Fly(start).Point);
+        for(int i=1;i<=16;i++)
+        {
+            var next=view.Plot(leg.Fly(start+span*i/16).Point);
+            if(i==16)Arrow(list,prev,next,color);
+            else Segment(list,prev,next,color,1.65);
+            prev=next;
+        }
+    }
+
     internal static void Incoming(List<ScreenPolygon> list,CombatSnapshot game,TacticalView view)
     {
         if(game.Cruiser is {} ship)
@@ -80,6 +94,7 @@ internal static class StrikeScreen
             V center=view.Plot(ship.Patrol);
             if(ship.Hull>0)
             {
+                if(ship.Course is {} leg)DrawLeg(list,view,leg,game.Time,color);
                 Arc(list,center,view.Scale*CruiserView.Radius,color,dash:true);
                 if(ship.Mark is {} pin)Arc(list,view.Plot(pin),view.Scale*CruiserView.Blast,color);
             }
@@ -173,11 +188,14 @@ internal static class StrikeScreen
         R(-762,-318,954,602,blue);
         R(215,-318,545,602,panel);
         bool line=target.Slot==6,ship=target.Slot==7,ready=target.Ready;
+        bool redirect=target.Redirect>0;
+        var vessel=g.Cruiser.GetValueOrDefault();
         int valid=target.Problem.Length>0?red:ready&&!target.Blind?mint:gold;
         T(-757,370,L("ПОЛЕВАЯ ПОДДЕРЖКА","FIELD SUPPORT"),18,mint);
-        T(-759,307,ship?L("Боевой крейсер","Battlecruiser"):line?L("Проход по линии","Strafing run"):L("Удар по площади","Area strike"),39);
-        T(242,366,L("ВЫЗОВ    /    ","REQUEST    /    ")+"0"+target.Slot,17,muted);
-        T(242,311,L("Серия    ","Streak    ")+g.Calls.Run,27);
+        T(-759,307,redirect?L("Курс крейсера","Cruiser course"):ship?L("Боевой крейсер","Battlecruiser"):line?L("Проход по линии","Strafing run"):L("Удар по площади","Area strike"),39);
+        T(242,366,redirect?L("ПРИКАЗ   /   ПАТРУЛЬ","ORDER   /   PATROL"):L("ВЫЗОВ    /    ","REQUEST    /    ")+"0"+target.Slot,17,muted);
+        T(242,311,redirect?vessel.Hull+" HP   /   "+Math.Ceiling(vessel.Remaining(g.Time))+L(" с"," s"):
+            L("Серия    ","Streak    ")+g.Calls.Run,27);
         if(ship)WorldArt.CargoCard(list,7,g.PlayerTeam==Team.CT,676,335,1.05);
         else Symbol(list,new V(696,340,0),line,gold);
         bool east=g.PlayerTeam==Team.CT;
@@ -229,6 +247,7 @@ internal static class StrikeScreen
         Incoming(list,g,view);
         if((target.From??target.Hover) is {} firstMark)
         {
+            if(target.Course is {} route)DrawLeg(list,view,route,g.Time,valid);
             var a=Plot(firstMark);
             V b=line&&target.From!=null?Plot(target.To??target.Hover??firstMark):a;
             Outline(list,a,b,(ship?CruiserView.Radius:line?AirPass.HalfWidth:AirPass.AreaRadius)*view.Scale,valid,!ready);
@@ -242,26 +261,28 @@ internal static class StrikeScreen
         R(215,279,545,5,valid);
         T(243,229,L("НАВЕДЕНИЕ","TARGETING"),18,muted);
         int step=target.From==null?1:line&&target.To==null?2:3;
-        string title=step==3?L("Проверить и вызвать","Review and confirm"):step==2?
+        string title=redirect?(step==3?L("Подтвердите курс","Confirm new course"):L("Куда лететь?","Choose a destination")):step==3?L("Проверить и вызвать","Review and confirm"):step==2?
             L("Укажите конец","Choose an end point"):line?L("Укажите начало","Choose a start point"):L("Укажите центр","Choose a center");
         T(242,177,title,28);
-        T(243,135,ship?L("Радиус 25 м    ·    патруль 36 с","25 m radius    ·    36 s patrol"):line?L("Длина 8–36 м    ·    ширина 7 м","Length 8–36 m    ·    Width 7 m"):L("Радиус 7 м    ·    7 зарядов","7 m radius    ·    7 charges"),19);
-        T(243,100,ship?L("Подлёт 4 с    ·    броня ","Inbound in 4 s    ·    hull ")+CruiserView.Armor:L("До первого взрыва    3,6 с","First impact after 3.6 s"),18,muted);
+        T(243,135,redirect?L("Приоритет целей в радиусе 25 м","Priority within a 25 m radius"):
+            ship?L("Приоритет 25 м    ·    патруль 36 с","25 m priority    ·    36 s patrol"):line?L("Длина 8–36 м    ·    ширина 7 м","Length 8–36 m    ·    Width 7 m"):L("Радиус 7 м    ·    7 зарядов","7 m radius    ·    7 charges"),19);
+        T(243,100,redirect?(target.Course is {} flight?L("До нового района    ","Flight time    ")+flight.Duration.ToString("0.0")+L(" с"," s"):
+            L("Выберите район на карте","Pick a sector on the map")):ship?L("Подлёт 4 с    ·    броня ","Inbound in 4 s    ·    hull ")+CruiserView.Armor:L("До первого взрыва    3,6 с","First impact after 3.6 s"),18,muted);
         R(242,74,490,1,blue);
-        T(243,32,ship?L("Прикрывает от пехоты и техники.","Engages infantry and ground vehicles."):L("Можно бить вслепую. Штабы защищены.","Blind strikes allowed. HQ zones protected."),17,muted);
-        T(243,0,ship?L("Один крейсер на обе команды.","One active cruiser across both teams."):L("Союзники не получают урон.","Friendly forces take no damage."),17,muted);
+        T(243,32,ship?L("Вне круга бьёт по данным разведки.","Beyond the circle, uses allied sight."):L("Можно бить вслепую. Штабы защищены.","Blind strikes allowed. HQ zones protected."),17,muted);
+        T(243,0,redirect?L("Приказ не продлевает патруль.","Orders do not extend patrol time."):ship?L("Один крейсер на обе команды.","One active cruiser across both teams."):L("Союзники не получают урон.","Friendly forces take no damage."),17,muted);
         if(ship)T(243,-49,L("Уязвим для авиации, ПВО и тяжёлых ракет.","Vulnerable to aircraft, AA and heavy rockets."),17,gold);
         if(ready&&line)T(243,-49,L("Выбранная длина    ","Route length    ")+(AirPass.Span(target.From!.Value,target.To!.Value)/36).ToString("0.0")+L(" м"," m"),19,gold);
         T(243,-109,target.Problem.Length>0?target.Problem:ready&&target.Blind?ship?L("Патруль без разведки","Unscouted sector"):L("Удар вслепую","Blind strike"):ready?L("Цель подтверждена разведкой","Target in sight"):L("ЛКМ    Выбрать на карте","Click the map to select"),19,valid);
         R(242,-219,490,71,ready?StrikeSelection.Submit(pointer)?ink:mint:blue);
-        T(264,-193,ship?L("Вызвать крейсер","Call cruiser"):L("Вызвать удар","Confirm strike"),23,ready?night:muted);
+        T(264,-193,redirect?L("Сменить курс","Set course"):ship?L("Вызвать крейсер","Call cruiser"):L("Вызвать удар","Confirm strike"),23,ready?night:muted);
         T(641,-192,"ENTER",18,ready?night:muted);
         R(242,-287,490,57,StrikeSelection.Cancel(pointer)?blue:night);
-        T(264,-266,L("Назад к наградам","Back to support"),19);
+        T(264,-266,g.Field.Open?L("Назад к карте","Back to map"):L("Назад к наградам","Back to support"),19);
         T(645,-266,L("ПКМ","RMB"),18,muted);
         T(-757,-376,L("КОЛЕСО    Масштаб   ","WHEEL    Zoom   ")+view.Zoom.ToString("0.##")+"×",18,mint);
         T(-401,-376,L("Тёмные области вне разведки","Dark areas are out of sight"),17,muted);
-        T(241,-376,L("ESC    Отмена без потери награды","ESC    Cancel and keep the reward"),17,muted);
+        T(241,-376,redirect?L("ESC    Оставить прежний курс","ESC    Keep current course"):L("ESC    Отмена без потери награды","ESC    Cancel and keep the reward"),17,muted);
         Shop.Pointer(list,pointer);
         return new(list,g.PlayerEye,0,0){Labels=labels};
     }

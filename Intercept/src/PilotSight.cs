@@ -40,7 +40,7 @@ public sealed partial class Combat
         return new(eye+(end-eye)*t,normal,kind,n,actor,vehicle);
     }
     private PilotSight Reading(DriveTracking state,V point)=>
-        new(state,point,home.Elevation,LowerLimit(home.Unit),UpperLimit,AngleTo(home.Course,home.Azimuth));
+        new(state,point,home.Elevation,LowerLimit(home.Unit),UpperLimit(home.Unit,home.Module),AngleTo(home.Course,home.Azimuth));
 
     private void TrackPrimary(PilotContact target,double dt,bool fire)
     {
@@ -55,12 +55,12 @@ public sealed partial class Combat
         V tip=frame.World(rig.Tip(home.Module,-home.Hand));
         V delta=target.Point-pivot;
         double depth=delta.Length;
-        bool limit=requested.Pitch<LowerLimit(home.Unit)||requested.Pitch>UpperLimit;
+        bool limit=requested.Pitch<LowerLimit(home.Unit)||requested.Pitch>UpperLimit(home.Unit,home.Module);
         bool moving=Math.Abs(AngleTo(home.Azimuth,requested.Yaw))>.0001||
                     Math.Abs(requested.Pitch-home.Elevation)>.0001;
         if(limit||moving||EntryLeft>0)
         {
-            V line=axis*Math.Clamp(depth,115,home.GearSet.Cannon(home.Unit,east)?home.GearSet.Reach:1640);
+            V line=axis*Math.Clamp(depth,115,home.GearSet.Cannon(home.Unit,east)?home.GearSet.Reach:FlightRules.Primary(home.Unit));
             sight=Reading(limit?DriveTracking.Limit:DriveTracking.Turning,pivot+line*FireTrace(pivot,pivot+line,home));
             return;
         }
@@ -82,6 +82,7 @@ public sealed partial class Combat
         }
         sight=Reading(beyond?DriveTracking.Range:DriveTracking.Ready,endpoint);
         if(cannon)sight=sight with{Meters=Math.Min(length,home.GearSet.Reach)/36,Limit=home.GearSet.Reach/36};
+        else if(home.Unit==3)sight=sight with{Meters=length/36,Limit=FlightRules.WeaponRange/36};
         if(fire&&Time>=home.NextAttack)CabinPulse(target);
     }
 

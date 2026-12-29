@@ -92,7 +92,7 @@ public sealed partial class Combat
             SendShell(b,tip,axis,false);
             return;
         }
-        double reach=b.Unit==3?1380:b.Unit is 2 or 4?1270:960;
+        double reach=b.Unit==3?FlightRules.WeaponRange:b.Unit is 2 or 4?1270:960;
         var hit=GunRay(b,tip,axis,reach,player);
         b.Hand=-b.Hand;b.Burst=Time;
         bool tank=b.Module==2;
@@ -107,7 +107,7 @@ public sealed partial class Combat
         }
         if(hit.Vehicle is {} hull)
         {
-            HitUnit(hull,b.GearSet.Impact(b.Unit)*Balance.Factor(attack,Balance.Chassis(hull.Unit)),false);
+            HitUnit(hull,b.GearSet.Impact(b.Unit)*b.GearSet.MainFactor(b.Unit,Balance.Chassis(hull.Unit)),false);
             return;
         }
         if(hit.Commander==null&&hit.Soldier==null)return;

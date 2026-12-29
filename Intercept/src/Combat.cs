@@ -460,7 +460,7 @@ public sealed partial class Combat
             if(crates.Count!=0)SupplyTick(dt);
         }
         if(Infiltrator&&Weapon.Shape!="knife")Equip(Kits["knife"],false);
-        bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen;
+        bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen&&!callsOpen;
         bool switchMode=input.Middle&&!middleWasHeld;
         middleWasHeld=input.Middle;
         if(switchMode&&!inMenu&&!Driving&&!Dead&&!InSupport&&!projecting&&!Infiltrator&&(Installed&Module.Arc)!=0)
@@ -511,7 +511,7 @@ public sealed partial class Combat
             if(input.Aim)projecting=false;
             else if(input.Fire&&!mouseHeld&&!latchFire){latchFire=true;ConfirmPad();}
         }
-        if(hadMapInput)MapButtons(input);
+        if(hadMapInput&&!callsOpen)MapButtons(input);
         extendOrder=modifyGroup=false;
         mouseHeld=input.Fire;
         if(requestedBotCount is { } count){requestedBotCount=null;SetBotCount(count,player);return;}

@@ -221,6 +221,7 @@ public sealed partial class Combat
     }
     private bool CallKey(int key)
     {
+        if(callsOpen&&strike.Slot>0)return StrikeKey(key);
         if(Infiltrator||!Progression||Dead||Driving||MatchComplete)return false;
         if(projecting)
         {
@@ -264,7 +265,6 @@ public sealed partial class Combat
             SelectSlot(key-'0');return true;
         }
         if(singleReady)return true;
-        if(callsOpen&&strike.Slot>0)return StrikeKey(key);
         if(key=='Q'&&(!MenuOpen||callsOpen)){callsOpen=!callsOpen;callPointer=default;Scoped=false;return true;}
         if(!callsOpen)return false;
         if(key==27||key=='0'){callsOpen=false;return true;}
@@ -272,8 +272,9 @@ public sealed partial class Combat
         callSlot=key-'0';
         if(callSlot>=5)
         {
+            if(callSlot==7&&cruiser!=null){BeginCruiserOrder();return true;}
             int award=callSlot==7?CallRules.CruiserPass:CallRules.StrikePass;
-            if((tickets&award)==0||callSlot==7&&cruiser!=null){Cue(Sound.Locked);return true;}
+            if((tickets&award)==0){Cue(Sound.Locked);return true;}
             var zoom=new TacticalView(2,0,0).CenterAt(lastEye);
             callPointer=StrikeSelection.FromChart(zoom.Plot(lastEye));
             strike=new(callSlot,zoom,null,null,null,"");

@@ -360,11 +360,11 @@ public sealed partial class Combat
         b.ScanAt=Time+.15;
         bool local=side==Side;
         bool cannon=b.GearSet.Cannon(b.Unit,side<0);
-        double reach=cannon?1790:b.Unit is 2 or 4?875:b.Unit==1?580:665;
+        double reach=cannon?1790:b.Unit is 2 or 4?875:b.Unit==1?580:FlightRules.WeaponRange;
         if(b.Unit==3&&cruiser is {Hull:>0} ship&&ship.Side!=side)
         {
             V targetShip=ship.Pose(Time).Center;
-            if((targetShip-origin).Length<1380&&FireTrace(origin,targetShip,b)>=.999)
+            if((targetShip-origin).Length<reach&&FireTrace(origin,targetShip,b)>=.999)
             {
                 TrackContact(b,cruiserContact,targetShip,player);
                 return;

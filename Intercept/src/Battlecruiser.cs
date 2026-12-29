@@ -27,6 +27,8 @@ public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,do
     public const double Radius=900,Entry=4,Orbit=18,Exit=Entry+2*Orbit,Lifetime=Exit+4,Fall=1.8;
     internal const double Lead=.96,Blast=110;
     public V? Mark {get;init;}=default;
+    public CruiserLeg? Course {get;init;}=default;
+    internal bool Commandable(int side,double time)=>side==Side&&Hull>0&&time>=Started&&time<Started+Exit-1;
     public double Fires {get;init;}=default;
     public double Lost {get;init;}=-1;
     public double HitAt {get;init;}=-10;
@@ -35,23 +37,30 @@ public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,do
     internal bool Valid()=>Id>0&&Side is -1 or 1&&Caller>=0&&Hull is >=0 and <=Armor&&
         double.IsFinite(Patrol.Length)&&Fits(Patrol)&&double.IsFinite(Started)&&
         double.IsFinite(Fires)&&double.IsFinite(HitAt)&&double.IsFinite(Lost)&&(Hull>0?Lost<0:Lost>=Started)&&
-        (!Mark.HasValue||double.IsFinite(Mark.Value.Length)&&AirPass.Span(Patrol,Mark.Value)<=Radius);
+        (Course is not {} leg||leg.Valid(Patrol,Started))&&
+        (!Mark.HasValue||double.IsFinite(Mark.Value.Length)&&Mark.Value.X is >=TacticalView.West and <=TacticalView.East&&
+            Mark.Value.Y is >=TacticalView.South and <=TacticalView.North&&Mark.Value.Z is >=-96 and <=Scene.SkyCeiling);
     internal static bool Fits(V p)=>p.X>=TacticalView.West+Radius&&p.X<=TacticalView.East-Radius&&
         p.Y>=TacticalView.South+Radius&&p.Y<=TacticalView.North-Radius;
     internal AirFrame Pose(double time)
     {
         const double turn=2*Math.PI/Orbit,r=OrbitRadius,speed=r*turn;
         double age=Math.Clamp((Hull>0?time:Lost)-Started,0,Lifetime);
-        double orbit=Math.Clamp(age-Entry,0,2*Orbit);
-        double angle=orbit*turn,yaw=angle+(Side<0?Math.PI:0);
-        double tangent=age-Entry-orbit;
+        double at=Started+age;
+        double tangent=Course==null&&age<Entry?age-Entry:Math.Max(0,age-Exit);
+        double initial=Course?.ArrivalHeading??(Side<0?Math.PI:0);
+        double orbit=Math.Max(0,Math.Min(Started+Exit,at)-(Course?.Arrival??Started+Entry));
+        double yaw=initial+orbit*turn;
         double u=Math.Abs(tangent)/Entry;
         // The tangent has the same speed as the orbit at both joins. Easing
         // altitude and bank brings the deck level before the departure climb.
         double height=Altitude+Rise*u*u*(3-2*u);
         double pitch=Math.Atan2(Math.Sign(tangent)*Rise*6*u*(1-u)/Entry,speed);
-        double bank=-.153*Math.Clamp(Math.Min(age-Entry,Exit-age)/1.5,0,1);
-        var center=new V(Patrol.X+Side*(r*Math.Sin(angle)+tangent*speed),Patrol.Y-Side*r*Math.Cos(angle),height);
+        double bank=-.153*Math.Clamp(Math.Min(Course==null?age-Entry:1.5,Exit-age)/1.5,0,1);
+        var center=new V(Patrol.X+r*Math.Sin(yaw)+tangent*speed*Math.Cos(yaw),
+            Patrol.Y-r*Math.Cos(yaw)+tangent*speed*Math.Sin(yaw),height);
+        if(Course is {} leg&&at<leg.Arrival)
+            (center,yaw,pitch,bank)=leg.Fly(Math.Max(leg.Start,at));
         if(Hull==0)
         {
             double t=Math.Clamp(time-Lost,0,Fall);
@@ -109,6 +118,11 @@ public sealed partial class Combat
     {
         blind=false;
         if(cruiser!=null)return Language.Pick("Крейсер уже над полем","Airspace occupied");
+        return PatrolProblem(mark,side,out blind,observer);
+    }
+    private string PatrolProblem(V mark,int side,out bool blind,bool observer)
+    {
+        blind=false;
         if(!CruiserView.Fits(mark))return Language.Pick("Сместите круг внутрь карты","Keep the circle inside the map");
         if(Strongholds.InCompound(mark,false)||Strongholds.InCompound(mark,true)||Strongholds.Reserved(mark,72))
             return Language.Pick("Защищённая зона штаба","HQ protected zone");
@@ -148,7 +162,7 @@ public sealed partial class Combat
         if(change.Before<=change.After)return;
         if(personal){Hits++;Confirm(change.Before-change.After,change.After==0);}
     }
-    private static bool Exposed(CruiserView c,V spot)=>AirPass.Span(c.Patrol,spot)<=CruiserView.Radius&&
+    private static bool Exposed(V spot)=>
         !Strongholds.InCompound(spot,false)&&!Strongholds.InCompound(spot,true)&&!Strongholds.Reserved(spot,0);
     private void CruiserTick(Player player)
     {
@@ -184,9 +198,14 @@ public sealed partial class Combat
         double best=double.MaxValue;
         void Acquire(V center,Base? vehicle=null)
         {
-            if(!Exposed(c,center))return;
-            double score=(center-muzzle).Length*(vehicle!=null?.74:1);
-            if(score>=best)return;
+            if(!Exposed(center))return;
+            double distance=(center-muzzle).Length;
+            if(distance>FlightRules.WeaponRange)return;
+            // Keep the requested sector first. Beyond it, allied observers
+            // can relay a contact. A radar sweep alone grants no free shot.
+            bool local=AirPass.Span(c.Patrol,center)<=CruiserView.Radius;
+            double score=distance*(vehicle!=null?.74:1)+(local?0:FlightRules.WeaponRange);
+            if(score>=best||!local&&!Intel(center,c.Side<0,radar:false))return;
             var wall=FirstSolid(muzzle,center,c.Side);
             if(wall.Fraction<.99999&&(vehicle==null||wall.Vehicle!=vehicle))return;
             target=center;best=score;
@@ -208,7 +227,7 @@ public sealed partial class Combat
         double Force(V center,Base? vehicle=null)
         {
             double d=(center-hit).Length;
-            if(d>=CruiserView.Blast||!Exposed(ship,center))return 0;
+            if(d>=CruiserView.Blast||!Exposed(center))return 0;
             var wall=FirstSolid(hit,center,ship.Side);
             if(wall.Fraction<.99999&&(vehicle==null||wall.Vehicle!=vehicle))return 0;
             return 1-d*d/(CruiserView.Blast*CruiserView.Blast);

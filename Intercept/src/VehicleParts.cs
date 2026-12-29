@@ -32,11 +32,18 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     internal static double Pulse(Part p)=>(p.Kind switch{1=>9,2=>26,3=>18,_=>0})*p.Boost;
     internal static double Interval(Part p,int unit)=>p.Kind switch{1=>unit==2?.136:.42,2=>1.45,3=>.82,_=>0};
     internal static DamageType Effect(int kind)=>kind switch{1=>DamageType.Rapid,2=>DamageType.Siege,3=>DamageType.Air,_=>DamageType.Standard};
+    // The main gun on the flyer has a separate anti-vehicle charge. Using
+    // rifle ammunition here made both standard and rapid shots do zero
+    // damage in a dogfight, even when the reticle showed a perfect hit.
+    internal double MainFactor(int unit,Plating target)=>
+        unit==3&&Main.Kind is 0 or 1&&target is Plating.Flyer or Plating.Scout or Plating.Tank?
+            Balance.Factor(DamageType.Plasma,target)*(Main.Kind==1?.66:1):
+            Balance.Factor(Effect(Main.Kind),target);
     internal static bool Bastion(int unit,bool east)=>unit==4&&!east;
     internal static Rig StandardArms=>new(default,new(0,1),new(1,1),default,default);
     internal static double ArmDamage(Part p)=>(p.Kind switch{0=>165,1=>23,2=>134,_=>44})*p.Boost;
     internal static double ArmCycle(Part p)=>p.Kind switch{0=>1.15,1=>.113,2=>1.36,_=>.57};
-    internal static double ArmRange(int kind)=>kind switch{0=>166,1=>1600,2=>2520,_=>2050};
+    internal static double ArmRange(int kind)=>kind switch{0=>166,1=>1600,2=>2520,_=>FlightRules.AirDefence};
     internal static double ArmSpan(int kind)=>kind switch{0=>33,1=>46,2=>52,_=>38};
     internal static string Name(int slot,int kind,int unit,UiLanguage lang,bool east=false)
     {

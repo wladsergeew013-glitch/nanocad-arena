@@ -119,7 +119,7 @@ public sealed partial class Combat
         if(TubeZoom>=.83&&sightUp)
         {
             liftTime=1;
-            watchId=id;watchEnd=Time+2.42;
+            watchId=id;watchEnd=Time+WeaponMesh.Icebreaker.Range/1070d+.32;
             focus=locked;focusCruiser=ship;
         }
         else LowerTube();

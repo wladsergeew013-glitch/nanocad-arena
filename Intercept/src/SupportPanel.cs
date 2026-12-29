@@ -88,7 +88,9 @@ internal static class SupportPanel
             int need=slot==0?CallRules.ScanAt:slot==7?CallRules.CruiserAt:CallRules.StrikeAt;
             bool ready=paid?cost<=p.Budget.Available&&wait==0:slot==0?p.Radar.Online:
                 (p.Tickets&(slot==7?CallRules.CruiserPass:CallRules.StrikePass))!=0;
-            bool busy=slot==7&&g.Cruiser!=null;
+            bool command=slot==7&&g.Cruiser is {} ship&&ship.Commandable(east?-1:1,g.Time);
+            bool busy=slot==7&&g.Cruiser!=null&&!command;
+            ready|=command;
             int tint=paid?Gold:Mint,accent=ready&&!busy?tint:Muted;
             R(x,y,Width,h,hover?accent:Edge);
             R(x+2,y+2,Width-4,h-4,hover?0x1D3A50:Surface);
@@ -100,7 +102,7 @@ internal static class SupportPanel
             }
             else Scanner(list,new(x+39,y+h-37,0),g.Time,accent);
             T(x+71,y+h-43,CallRules.Name(slot,east,g.Language).ToUpperInvariant(),22);
-            T(x+438,y+h-41,paid?cost+L(" ВЛ"," INF"):L("СЕРИЯ ","STREAK ")+need,17,accent);
+            T(x+438,y+h-41,paid?cost+L(" ВЛ"," INF"):command?L("ПРИКАЗ","ORDER"):L("СЕРИЯ ","STREAK ")+need,17,accent);
             string detail=slot switch
             {
                 0=>L("Обзор карты на 3 с каждые 12 с","Full map for 3 s every 12 s"),
@@ -111,7 +113,8 @@ internal static class SupportPanel
                 4=>L("4 заряда по 2 магазина","4 uses of 2 magazines"),
                 5=>L("Круг радиусом 7 м   /   7 зарядов","7 m radius   /   7 charges"),
                 6=>L("Полоса 7 м   /   длина 8–36 м","7 m lane   /   8–36 m long"),
-                _=>L("Патруль 36 с   /   радиус 25 м","36 s patrol   /   25 m radius")
+                _=>command?L("Указать новый район патруля","Choose a new patrol area"):
+                    L("Патруль 36 с   /   приоритет 25 м","36 s patrol   /   25 m priority")
             };
             T(x+20,y+54,detail,17);
             string status;
@@ -127,7 +130,8 @@ internal static class SupportPanel
             {
                 if(slot is 5 or 6)StrikeScreen.Symbol(list,new V(x+490,y+48,0),slot==6,accent);
                 if(slot==7)WorldArt.CargoCard(list,7,east,x+474,y+47,1.04);
-                status=busy&&g.Cruiser is {} c?L("ЗАНЯТО    ","BUSY    ")+Math.Ceiling(c.Remaining(g.Time))+L(" с"," s")+
+                status=command&&g.Cruiser is {} active?L("СМЕНИТЬ КУРС   /   ","SET COURSE   /   ")+active.Hull+" HP":
+                    busy&&g.Cruiser is {} c?L("ЗАНЯТО    ","BUSY    ")+Math.Ceiling(c.Remaining(g.Time))+L(" с"," s")+
                         (ready?L("   /   ВЫЗОВ СОХРАНЁН","   /   REWARD HELD"):""):
                     !ready?p.Run>=need?L("ИСПОЛЬЗОВАНО","USED"):L("ОСТАЛОСЬ   ","TO GO   ")+(need-p.Run):
                     slot==0?p.Radar.Scanning?L("СКАНИРОВАНИЕ","SCANNING"):

@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 internal sealed partial class WeaponMesh
 {
-    internal static readonly WeaponSpec Icebreaker=new("icebreaker","ICEBREAKER",5,0,1,145,.65,0,"rocket",0xFFA14E,1,2250);
+    internal static readonly WeaponSpec Icebreaker=new("icebreaker","ICEBREAKER",5,0,1,145,.65,0,"rocket",0xFFA14E,1,FlightRules.AirDefence);
     // A broad refillable pack with a triangular cassette and three
     // individual exhaust collars. The bridge and rear stops stay fixed.
     private void Salvo()

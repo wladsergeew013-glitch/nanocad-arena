@@ -99,7 +99,7 @@ public sealed partial class Combat
                 return;
             }
         var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        var target=Focus(chase.Eye,chase.Eye+direction*(home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+450:1640));
+        var target=Focus(chase.Eye,chase.Eye+direction*(home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+450:FlightRules.Primary(home.Unit)));
         if(home.Module!=3)TrackPrimary(target,dt,(pilotTriggers&1)!=0);
         if(!home.GearSet.Armed)return;
         for(int i=1;i<=3;i++)

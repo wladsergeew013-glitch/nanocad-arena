@@ -266,12 +266,12 @@ internal static class WorkshopScreen
                 if(slot==0&&r.Cannon(unit,east)||arms&&k==2)
                     return target==Plating.Tank?Power(r)*(k==2?1.35:k==1?.56:1):Math.Max(Power(r),r.Splash(unit))*Balance.Factor(DamageType.Standard,target);
                 if(slot!=0&&(k==2&&target!=Plating.Tank))return 0;
-                return Power(r)*Balance.Factor(Rig.Effect(k),target);
+                return Power(r)*(slot==0?r.MainFactor(unit,target):Balance.Factor(Rig.Effect(k),target));
             }
             Stat(0,slot==0?L("Урон игрока за выстрел","Pilot damage"):L("Урон за выстрел","Pulse damage"),Power(prior),Power(next),false,"",1);
             Stat(1,L("Интервал","Cycle"),Cycle(prior),Cycle(next),true,L(" с"," s"),2);
             Stat(2,L("По лёгкой пехоте","Light infantry"),Value(prior,Plating.Light),Value(next,Plating.Light),false,"",1);
-            bool air=prior.At(slot).Kind==3||next.At(slot).Kind==3;
+            bool air=unit==3&&slot==0||prior.At(slot).Kind==3||next.At(slot).Kind==3;
             Plating test=air?Plating.Flyer:Plating.Tank;
             Stat(3,air?L("По авиации","Aircraft"):L("По тяжёлой технике","Heavy armor"),Value(prior,test),Value(next,test),false,"",1);
         }

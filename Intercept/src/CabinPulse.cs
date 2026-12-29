@@ -23,7 +23,7 @@ public sealed partial class Combat
                 break;
             case ContactKind.Unit:
                 var unit=target.Vehicle!;
-                HitUnit(unit,value*Balance.Factor(flavor,Balance.Chassis(unit.Unit)),true);break;
+                HitUnit(unit,value*home.GearSet.MainFactor(home.Unit,Balance.Chassis(unit.Unit)),true);break;
             case ContactKind.Actor:
                 var b=target.Actor!;
                 Hits++;Damage(b,value,true,point,item:"DRIVE",source:origin,impact:flavor);
@@ -37,7 +37,7 @@ public sealed partial class Combat
             case ContactKind.Post:HitPost(target.Index,value);Confirm(value,false);break;
             case ContactKind.Station:HitStation(target.Index,value,true);break;
             default:
-                if((point-chase.Eye).Length<1639.99)
+                if((point-chase.Eye).Length<FlightRules.Primary(home.Unit)-.01)
                 {
                     if(shelterMask!=0)HitCover(point,value);
                     AddImpact(new(point,Time,false){Normal=target.Normal});

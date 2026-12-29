@@ -7,6 +7,7 @@ internal static partial class CommandScreen
     internal static V WorldPoint(V p)=>default(TacticalView).At(p);
     internal static bool OverSupport(V p)=>p.X>=85&&p.X<=745&&p.Y>=-35&&p.Y<12;
     internal static bool OnMap(V p)=>TacticalView.Contains(p);
+    internal static bool CruiserButton(V p)=>p.X>=-268&&p.X<=-4&&p.Y>=238&&p.Y<274;
     internal static Frame Render(PlanDrawing plan,CombatSnapshot g)
     {
         if(g.Fund is {} fund)return FundScreen.Draw(g,fund);
@@ -253,7 +254,16 @@ internal static partial class CommandScreen
             Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
             Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
             string status=Inspect(plan.Terrain,g,out int statusColor);
-            if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);
+            if(field.Build==0&&g.Cruiser is {} ship&&ship.Commandable(h.East?-1:1,g.Time))
+            {
+                string legend=vehicleInfo??status;
+                if(legend.Length is >0 and <=27)T(-503,248,legend,14,vehicleInfo==null?statusColor:ink);
+                else T(-503,248,ship.Hull+" HP   /   "+Math.Ceiling(ship.Remaining(g.Time))+L(" с"," s"),16,cold);
+                Box(-268,238,264,36,CruiserButton(front.Pointer)?0x33716B:0x1B474D);
+                MapIcons.Cruiser(shapes,new(-247,256,0),11,h.East,cold);
+                T(-226,248,L("K    Курс крейсера","K    Set cruiser course"),16,cold);
+            }
+            else if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);
             else if(status.Length>0)T(-503,248,status,15,statusColor);
             else
             {

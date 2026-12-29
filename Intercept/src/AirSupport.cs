@@ -28,6 +28,8 @@ public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,doub
 public readonly record struct StrikeSelection(int Slot,TacticalView View,V? From,V? To,V? Hover,string Problem)
 {
     public bool Blind {get;init;}=false;
+    public int Redirect {get;init;}=default;
+    public CruiserLeg? Course {get;init;}=default;
     internal bool Ready=>From.HasValue&&(Slot!=6||To.HasValue)&&string.IsNullOrEmpty(Problem);
     private const double DisplayScale=1.30;
     private static readonly V Mid=new(-285,-17,0);
@@ -96,11 +98,11 @@ public sealed partial class Combat
 
     private void LeaveStrike(bool back)
     {
-        strike=default;callPointer=default;callsOpen=back;
+        strike=default;callPointer=default;callsOpen=back&&!MapOpen;
     }
     private bool StrikeKey(int key)
     {
-        if(key is 'Q' or 27 or '0'){LeaveStrike(false);return true;}
+        if(key is 'Q' or 27 or '0'||MapOpen&&key is 'M' or 'K'){LeaveStrike(false);return true;}
         if(key is KeyActions.PreviousWeapon or KeyActions.NextWeapon)
         {
             strike=strike with{View=strike.View.Resize(key==KeyActions.PreviousWeapon?1:-1,StrikeSelection.OnChart(callPointer))};
@@ -118,8 +120,10 @@ public sealed partial class Combat
         V? a=strike.From??hover;
         V? b=strike.Slot!=6?a:strike.To??(strike.From!=null&&strike.From!=hover?hover:null);
         bool blind=false;
-        string reason=a==null?"":StrikeProblem(strike.Slot,a.Value,b,Side,out blind);
-        strike=strike with{Problem=reason,Blind=blind};
+        CruiserLeg? path=null;
+        string reason=a==null?"":strike.Redirect>0?PlanCruiserOrder(a.Value,strike.Redirect,out path,out blind):
+            StrikeProblem(strike.Slot,a.Value,b,Side,out blind);
+        strike=strike with{Problem=reason,Blind=blind,Course=path};
     }
     private void StrikePointer(GameInput input)
     {
@@ -184,6 +188,7 @@ public sealed partial class Combat
     private void CommitStrike()
     {
         AimStrike();
+        if(strike.Redirect>0){RedirectCruiser();return;}
         int slot=strike.Slot,ticket=slot==7?CallRules.CruiserPass:CallRules.StrikePass;
         if(!strike.Ready||(tickets&ticket)==0||!CanFight||Dead||Driving||!Progression)
         {Cue(Sound.Locked);return;}

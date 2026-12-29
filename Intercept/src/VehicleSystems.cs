@@ -37,12 +37,13 @@ public sealed partial class Combat
     {
         bool east=b.HQ==BaseFor(true).HQ;
         if(Rig.Bastion(b.Unit,east))return;
-        other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&Intel(flyer.Position,east)&&Across(flyer.Position,b.Position)<980
+        double airRange=FlightRules.AntiAir(b.Unit);
+        other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&(b.Unit==3||Intel(flyer.Position,east))&&(flyer.Position-b.Position).Length<airRange
             ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
         bool detected=other.Unit!=0&&Intel(other.Position,east);
         bool committed=b.Assignment==Sector.Count;
-        bool intercept=cruiser is {Hull:>0} ship&&ship.Side!=(east?-1:1)&&Across(b.Position,ship.Pose(Time).Center)<1380;
-        int choice=!committed&&(intercept||detected&&InFlight(other)&&Across(b.Position,other.Position)<1000)?
+        bool intercept=cruiser is {Hull:>0} ship&&ship.Side!=(east?-1:1)&&(b.Position-ship.Pose(Time).Center).Length<airRange;
+        int choice=!committed&&(intercept||(detected||b.Unit==3)&&InFlight(other)&&(b.Position-other.Position).Length<airRange)?
             3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
         if(choice==b.Module)return;
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
@@ -63,6 +64,7 @@ public sealed partial class Combat
     {
         int side=Machine(b)?-1:1;
         V p=UnitCenter(b);
+        double reach=FlightRules.AntiAir(b.Unit);
         void DropLock()
         {
             b.LookUntil=0;b.Lock=0;b.Seeker=null;b.LockedShip=0;b.LockedPlane=null;
@@ -78,11 +80,12 @@ public sealed partial class Combat
                 aim=UnitCenter(plane);
             else {DropLock();return;}
             V step=aim-spark;
-            V next=spark+step.Unit*Math.Min(step.Length,dt*620);
+            double travel=dt*(b.Unit==3?1560:920);
+            V next=spark+step.Unit*Math.Min(step.Length,travel);
             var barrier=FirstSolid(spark,next,side,ignore:b);
             V end=spark+(next-spark)*barrier.Fraction;
             TraceLight(spark,end,0x9CFAFF);
-            if(barrier.Fraction>=1&&step.Length>dt*620){b.Seeker=end;return;}
+            if(barrier.Fraction>=1&&step.Length>travel){b.Seeker=end;return;}
             bool personal=b==home&&Driving;
             if(b.LockedShip!=0&&barrier.Kind==MossTarget.Cruiser&&barrier.Id==b.LockedShip)
                 AircraftHit(b,b.LockedShip,b.GearSet.Impact(b.Unit)*3.6,personal);
@@ -97,14 +100,14 @@ public sealed partial class Combat
         if(air!=null)
         {
             goal=UnitCenter(air);
-            if(!InFlight(air)||(p-goal).Length>980||FireTrace(p,goal,b,air)<.999)air=null;
+            if(!InFlight(air)||(p-goal).Length>reach||FireTrace(p,goal,b,air)<.999)air=null;
         }
         int id=0;
         if(cruiser is {Hull:>0} ship&&ship.Side!=side)
         {
             var center=ship.Pose(Time).Center;
             double range=(p-center).Length;
-            if(range<=1470&&(air==null||range<(p-goal).Length)&&FireTrace(p,center,b)>=.999)
+            if(range<=reach&&(air==null||range<(p-goal).Length)&&FireTrace(p,center,b)>=.999)
             {air=null;id=ship.Id;goal=center;}
         }
         if(id==0&&air==null){DropLock();return;}

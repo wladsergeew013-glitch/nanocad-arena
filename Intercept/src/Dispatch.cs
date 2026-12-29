@@ -67,6 +67,13 @@ public sealed partial class Combat
             }
             return;
         }
+        if(canSelect&&input.Fire&&!mouseHeld&&dragOrigin==null&&dragTask==null&&cruiser is {} ship&&ship.Commandable(Side,Time)&&
+            (CommandScreen.CruiserButton(pointer)||TacticalView.Contains(pointer)&&
+                (mapView.Plot(ship.Pose(Time).Center)-pointer).Length<=16))
+        {
+            latchFire=true;
+            BeginCruiserOrder();return;
+        }
         if(direct&&EditButtons(input))return;
         if(input.Fire&&!mouseHeld)
         {

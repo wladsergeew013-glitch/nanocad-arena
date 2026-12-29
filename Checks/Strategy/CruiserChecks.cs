@@ -13,6 +13,10 @@ public sealed partial class Combat
                 game.TestCruiser(p);
                 game=Range(scene,east,out p);
                 game.TestInterception(p);
+                game=Range(scene,east,out p);
+                game.TestCruiserOrders(p);
+                game=Range(scene,east,out p);
+                game.TestCruiserRange(p);
             }
         }
         Console.WriteLine("PASS cruiser calls, patrol, cover, interception & lifecycle");
@@ -146,6 +150,162 @@ public sealed partial class Combat
         RestartRound(pilot,true);
         Require(cruiser==null&&Snapshot().Cruiser==null,"new match reset");
         Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} order, flight and combat checks");
+    }
+
+    private void TestCruiserRange(Player player)
+    {
+        int count=0;
+        void Require(bool good,string message)
+        {
+            if(!good)throw new InvalidOperationException($"Long-range support / {scene.Arena.Name(Language)} side {Side} #{count} {message}");
+            count++;
+        }
+        var patrol=new V(888,1395,64.03);
+        player.Place(scene,patrol,0);lastEye=player.Eye;
+        rival.Unit=home.Unit=0;
+        Require(DispatchCruiser(patrol,null),"launch");
+        Time+=CruiserView.Entry+.18;
+        var ship=cruiser!.Value;
+        V Tip(double seconds)=>ship.Pose(Time+seconds).Point(30,0,-46);
+        V? FarOpenGround()
+        {
+            for(int r=6550;r>=3600;r-=330)
+            for(int i=0;i<80;i++)
+            {
+                V at=patrol+Heading(i*Math.Tau/80)*r;
+                if(at.X<TacticalView.West+60||at.X>TacticalView.East-60||
+                   at.Y<TacticalView.South+60||at.Y>TacticalView.North-60||
+                   !scene.TryGroundAt(at,out var eye)||!Exposed(eye)||Intel(eye,Side<0,false))continue;
+                V chest=eye-new V(0,0,24);
+                if(FirstSolid(Tip(.34),chest,Side).Fraction>=1&&FirstSolid(Tip(1.31),chest,Side).Fraction>=1)return eye;
+            }
+            return null;
+        }
+        var remote=FarOpenGround();
+        Require(remote!=null,"find remote exposed area");
+        var enemy=new Bot{Id=8,Enemy=true,IsCt=Side>0,Eye=remote!.Value,Health=100};
+        Bots.Add(enemy);
+        CruiserTick(player);
+        Require(cruiser?.Mark==null,"no blind shot outside primary zone");
+        var observer=new Bot{Id=3,IsCt=Side<0,Eye=enemy.Eye+new V(0,154,0),Health=100};
+        Bots.Add(observer);Time+=.34;CruiserTick(player);
+        Require(cruiser?.Mark is {} mark&&AirPass.Span(mark,enemy.Eye)<.01&&cruiser.Value.Valid(),"spotter relays far target");
+        Time+=.97;CruiserTick(player);
+        Require(enemy.Health is >0 and <100&&observer.Health==100,"damage at distance");
+        var priority=new Bot{Id=12,IsCt=Side>0,Enemy=true,Eye=patrol,Health=100};
+        Bots.Add(priority);Time+=1.55;CruiserTick(player);
+        Require(cruiser?.Mark is {} pin&&AirPass.Span(pin,priority.Eye)<.01,"local target retains priority");
+        // The beam remains aimed at the announced point even if the ship is
+        // assigned a different patrol or the observer leaves before firing.
+        var next=new V(-2590,2510,64.03);
+        cruiser=cruiser!.Value with{Patrol=next,Course=CruiserLeg.Plan(ship.Pose(Time),next,Time)};
+        Require(cruiser.Value.Valid(),"old mark survives new destination");
+        Time+=.965;CruiserTick(player);
+        Require(priority.Health<100,"committed shot still lands");
+        Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} covering fire checks up to {AirPass.Span(patrol,enemy.Eye)/36:0} m");
+    }
+
+    private void TestCruiserOrders(Player player)
+    {
+        int count=0;
+        void Require(bool good,string message)
+        {
+            if(!good)throw new InvalidOperationException($"Course / {scene.Arena.Name(Language)} side {Side} #{count} {message}");
+            count++;
+        }
+        V homeArea=new(888,1395,64.03),north=new(-2490,2643,64.03),south=new(4090,-1444,64.03);
+        player.Place(scene,homeArea,0);lastEye=player.Eye;
+        autoEconomy=false;planAt=aiAt=incomeAt=1e6;
+        rival.Unit=home.Unit=0;
+        void Input(params int[] keys)=>Advance(player,new GameInput(Actions:keys),.016);
+        void Point(V p)
+        {
+            V d=p-(callsOpen?callPointer:pointer);
+            Advance(player,new GameInput(Dx:d.X,Dy:-d.Y,Fire:true){PointerScale=1},.016);
+            Input();
+        }
+        void Mark(V spot)=>Point(StrikeSelection.FromChart(strike.View.Plot(spot)));
+        void Continuous(CruiserView from,CruiserView to)
+        {
+            var leg=to.Course!.Value;
+            var old=from.Pose(leg.Start);
+            var begin=to.Pose(leg.Start);
+            Require((old.Center-begin.Center).Length<.001&&(old.Forward-begin.Forward).Length<.001&&
+                (old.Up-begin.Up).Length<.001,"new orders keep position and attitude");
+            var prev=begin;
+            for(int j=1;j<=801;j++)
+            {
+                double dt=(leg.Duration+.02)/801;
+                var pose=to.Pose(leg.Start+dt*j);
+                Require((pose.Center-prev.Center).Length<dt*900&&(pose.Forward-prev.Forward).Length<dt*3.2&&
+                    Math.Abs(pose.Up.Dot(pose.Forward))<.00001,"flight continuity including joins");
+                prev=pose;
+            }
+            Require(Math.Abs(AirPass.Span(prev.Center,to.Patrol)-CruiserView.OrbitRadius)<.01,"new orbit");
+        }
+
+        // Use the physical input filter as well as Combat's action path.
+        var keys=new KeyActions();keys.Press('M',false,2);keys.Press('K',false,2);
+        Require(keys.Drain(2).SequenceEqual(new int[]{'M','K'}),"both hosts accept K");
+        Require(DispatchCruiser(homeArea,null),"launch");
+        HitCruiser(cruiser!.Value.Id,-Side,174);
+        var original=cruiser.Value;
+        int cash=TeamCredits;
+        Input('M');
+        Require(MapOpen&&scene.Render(Time,RenderCamera(player),Snapshot()).Labels.Any(t=>t.Text.Contains("Set cruiser course")),"M shows course control");
+        Point(mapView.Plot(original.Pose(Time).Center));
+        Require(MapOpen&&callsOpen&&strike.Redirect==original.Id,"click moving symbol during entry");
+        Mark(north);
+        Require(strike.Ready&&strike.Course.HasValue&&cruiser==original,"preview only");
+        Input(27);
+        Require(!callsOpen&&MapOpen&&cruiser==original,"Esc restores map");
+        Point(new(-143,251,0));
+        Require(strike.Redirect==original.Id,"click course button");
+        Advance(player,new GameInput(Aim:true),.016);Input();
+        Require(!callsOpen&&MapOpen&&cruiser==original,"RMB returns to map");
+        Input('K');Mark(Strongholds.Core(false));
+        Require(!strike.Ready&&strike.Problem.Length>0,"invalid HQ");
+        Mark(north);
+        Require(strike.Ready&&strike.Course!=null&&tickets==0,"no additional streak needed");
+        Input(13);
+        var first=cruiser!.Value;
+        Require(MapOpen&&!callsOpen&&first.Id==original.Id&&first.Started==original.Started&&
+            first.Hull==original.Hull&&first.Valid()&&first.Course!=null&&AirPass.Span(first.Patrol,north)<.01,"first order keeps id, launch and health");
+        Continuous(original,first);
+        Require(TeamCredits==cash&&tickets==0&&Snapshot().Cruiser==first,"free and replicated");
+        var wire=System.Text.Json.JsonSerializer.Serialize(first);
+        Require(System.Text.Json.JsonSerializer.Deserialize<CruiserView>(wire)==first&&
+            !(first with{Course=first.Course!.Value with{Straight=double.NaN}}).Valid(),"validated snapshot");
+        Input('M');Time+=1.38;
+        tickets=CallRules.CruiserPass;
+        Input('Q','7');Mark(south);
+        Require(callsOpen&&strike.Redirect==original.Id&&strike.Ready&&!MapOpen,"Q7 can re-route a moving vessel");
+        Point(new(447,-186,0));
+        var second=cruiser!.Value;
+        Require(!callsOpen&&second.Valid()&&AirPass.Span(second.Patrol,south)<.01&&tickets==CallRules.CruiserPass,"button keeps saved reward");
+        Continuous(first,second);
+        Time=second.Course!.Value.Arrival+1.1;
+        Input('M','K');Mark(north);
+        Require(strike.Ready,"fresh order while patrolling");
+        HitCruiser(second.Id,-Side,999);
+        Input(13);
+        Require(cruiser is {Hull:0}&&callsOpen&&!strike.Ready&&tickets==CallRules.CruiserPass,"down during confirmation");
+        Time+=CruiserView.Fall+.1;CruiserTick(player);
+        var buddy=new Bot{Id=8,Enemy=false,IsCt=Side<0,Eye=player.Eye};
+        Require(DispatchCruiser(homeArea,buddy),"allied AI dispatch");
+        int allyId=cruiser!.Value.Id;
+        Input(13);
+        Require(!strike.Ready&&cruiser.Value.Course==null&&allyId!=strike.Redirect,"old order cannot affect a new vessel");
+        Input(27,'K');Mark(south);Input(13);
+        Require(cruiser is {Caller:8,Course:not null}&&cruiser.Value.Id==allyId,"command friendly bot's vessel");
+        Time=cruiser!.Value.Started+CruiserView.Exit-1.6;
+        Input('K');Mark(north);
+        Require(callsOpen&&!strike.Ready&&strike.Problem.Contains("departure"),"reject unreachable late order");
+        Input(27);
+        cruiser=cruiser.Value with{Side=-Side};
+        Input('K');
+        Require(MapOpen&&!callsOpen,"never command enemy ship");
+        Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} map order and course checks");
     }
 
     private void TestInterception(Player player)

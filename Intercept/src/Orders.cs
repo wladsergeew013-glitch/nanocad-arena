@@ -99,6 +99,7 @@ public sealed partial class Combat
             if(key==13)BuildAtMark();
             return;
         }
+        if(!treeOpen&&!garageOpen&&key=='K'){BeginCruiserOrder();return;}
         if(!treeOpen&&!garageOpen&&key=='N'){OpenBuild(direct||Dead);return;}
         if(!treeOpen&&!garageOpen&&key=='R'){OpenDesk(direct?Desk.Map:Desk.Orders);return;}
         if(direct){DispatchKey(key);return;}
