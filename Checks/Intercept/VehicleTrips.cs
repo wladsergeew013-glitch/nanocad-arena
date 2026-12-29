@@ -97,7 +97,7 @@ internal static class VehicleTrips
             {
                 for(int i=0;i<42;i++)Step(new GameInput(Jump:true){SpaceHeld=true});
                 Check(g.Snapshot().Drive.Altitude>75,"climb");
-                // Exercise landing and immediate exit at the unobstructed pad below.
+                // Exercise descent and automatic exit on the unobstructed pad below.
                 for(int i=0;i<16;i++)Step(new GameInput(Strafe:-1));
             }
             var pose=g.RenderCamera(p);
@@ -117,6 +117,11 @@ internal static class VehicleTrips
             }
             else for(int i=0;i<30;i++)Step(default);
             Keys('F');
+            if(tier==3)
+            {
+                Check(g.Driving&&g.Snapshot().Drive.Landing,"descent started without teleporting");
+                for(int i=0;i<500&&g.Driving;i++)Step(default);
+            }
             Check(!g.Driving&&scene.CanOccupy(p.Eye),"return to infantry");
             Console.WriteLine(model+" production, travel and return passed.");
         }

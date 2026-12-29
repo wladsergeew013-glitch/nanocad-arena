@@ -1065,7 +1065,7 @@ internal static partial class WorldArt
             }
             if(!Outside(v,217))
             {
-                V roadNormal=default;
+                V roadNormal=b.Unit==3?b.Air.Up(b.Course):default;
                 if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
                 double pixels=(b.Unit==3?241:176)*focal/Math.Max((v-eye).Dot(forward),1);

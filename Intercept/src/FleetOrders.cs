@@ -33,10 +33,10 @@ public sealed partial class Combat
                    (Across(v.Position,p)<211||v.Assignment>=0&&Across(v.Destination,p)<211))score+=390;
             if(score>=cost)continue;
             // Collisions use the cabin height; sight is tested from the gun.
-            if(b.Unit==3)p=p with{Z=b.Module==3?218:b.Module==1?136:180};
+            if(b.Unit==3)p=p with{Z=CruiseHeight(b)};
             if(!VehicleSpace(b.Unit,p,Math.Atan2(aim.Y-p.Y,aim.X-p.X)))continue;
             V origin=p+new V(0,0,Strongholds.HullOffset(b.Unit));
-            if(!repair&&((aim-origin).Length>=430||scene.Trace(origin,aim)<.999))score+=580;
+            if(!repair&&(b.Unit!=3&&(aim-origin).Length>=430||scene.Trace(origin,aim)<.999))score+=580;
             if(score<cost){best=p;cost=score;}
         }
         // Never fall back to the middle of a flag if a fort closes every lane.
@@ -69,6 +69,17 @@ public sealed partial class Combat
         int max=HullCapacity(b.Unit);
         bool hurt=b.Hull*100<=max*(b.Standoff?70:32);
         int goal;
+        if(!hurt&&b.Unit==3&&cruiser is {Hull:>0} ship&&ship.Side!=side&&Time<ship.Started+CruiserView.Exit)
+        {
+            // Approach above the target orbit. The gun can open fire on
+            // the way in. A new patrol order redirects the interceptor too.
+            var intercept=ship.Patrol+new V(-side*640,0,0);
+            if(b.Assignment==InterceptOrder&&Across(intercept,b.Destination)<128&&!b.Stalled)return;
+            b.SetTrip(intercept);
+            b.Assignment=InterceptOrder;b.Consider=next;b.LastAdvance=Time;b.LastPlace=b.Position;
+            if(pilot!=null)pilot.Goal=intercept;
+            return;
+        }
         if(hurt&&Tech.Has(b.Mask,16))goal=ServiceOrder;
         else if(open)goal=Sector.Count;
         else if(urgent||back.Attacked(side)&&Across(b.Position,back.Center)<820)goal=back.Id;

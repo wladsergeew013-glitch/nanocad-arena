@@ -132,12 +132,12 @@ internal static class OperationChecks
                 var b=State().Economy.Home;
                 if(b.Unit!=3)break;
                 if(east?!b.Autonomous:b.PilotId<=0)continue;
-                if(low==0&&b.Module==1&&b.Position.Z>=110)
+                if(low==0&&b.Module==1&&b.Position.Z>=510)
                 {
                     low=b.Position.Z;
                     Keys('M','V','4','C');
                 }
-                else if(low>0&&b.Module==3&&b.Position.Z>175)
+                else if(low>0&&b.Module==3&&b.Position.Z>1350)
                 {
                     high=b.Position.Z;
                     if(save!=null)
@@ -149,7 +149,7 @@ internal static class OperationChecks
                     break;
                 }
             }
-            Check(low>0&&high-low>48,$"support to intercept east={east} {low:F1} to {high:F1}, {State().Economy.Home} {State().Notice}");
+            Check(low>=510&&high-low>720,$"support to intercept east={east} {low:F1} to {high:F1}, {State().Economy.Home} {State().Notice}");
             Console.WriteLine($"Pilot east={east}: support Z={low:F1} to interceptor Z={high:F1}.");
         }
         if(save==null)return;

@@ -133,7 +133,7 @@ public sealed partial class Combat
         }
         if(type==3)
         {
-            for(int i=0;i<80;i++)Step(new GameInput(Jump:true));
+            for(int i=0;i<320&&b.Position.Z<FlightCeiling;i++)Step(new GameInput(Jump:true));
             Test(b.Position.Z==FlightCeiling&&scene.CanOccupy(g.chase.Eye),"height "+b.Position.Z+" eye "+g.chase.Eye.Z);
         }
         g.drivePitch=.03;

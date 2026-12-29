@@ -139,7 +139,9 @@ public sealed partial class FolderMatch : IDisposable
                            f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
                            f.Incoming is {Length:<=4}&&f.Incoming.All(x=>x.Valid())&&
                            (f.Cruiser==null||f.Cruiser.Value.Valid())&&
-                           f.Flights is {Length:<=128}&&f.Bursts is {Length:<=32}&&f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32}&&f.OtherVehicles is {Length:<=6})
+                           f.Economy.Home.Air.Valid&&f.Economy.Rival.Air.Valid&&f.OtherVehicles is {Length:<=6}&&
+                           f.OtherVehicles.All(b=>b.Air.Valid)&&
+                           f.Flights is {Length:<=128}&&f.Bursts is {Length:<=32}&&f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32})
                         {world=view;Interlocked.Exchange(ref received,Environment.TickCount64);}
                     }
                 }

@@ -22,7 +22,7 @@ public sealed partial class Combat
 
     // The animation pivot sits below the cabin, especially in flight.
     // Use the same height for collision samples and the actual pilot.
-    private const double FlightCeiling=224;
+    private const double FlightCeiling=FlightRules.Ceiling;
     private static V CrewPosition(int type,V center)=>center+new V(0,0,type==3?90:18);
 
     private bool VehicleSpace(int type,V center,double course)
@@ -183,16 +183,16 @@ public sealed partial class Combat
         {
             // Finish the approach above obstructions before descending over the pad.
             bool land=b.Returning&&last&&gap<18;
-            double cruise=b.Module==3?218:b.Module==1?136:180;
+            double cruise=CruiseHeight(b);
             if(last&&gap<1)cruise+=Math.Sin(Time*.64)*14;
-            double level=land?64.03:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),64.03,FlightCeiling);
+            double level=land?FlightRules.Deck:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),FlightRules.Deck,FlightCeiling);
             if(!land&&gap>1)
             {
                 V ahead=b.Position+flat.Unit*Math.Min(175,gap);
                 if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=FlightCeiling;
             }
-            V lift=b.Position with{Z=ApproachSpeed(b.Position.Z,level,dt*88)};
-            if(VehicleSpace(3,lift,b.Course)&&!MeetsInfantry(b,lift,b.Course,null,default,out _,out _))b.Position=lift;
+            double yawRate=gap<1?0:AngleTo(b.Course,Math.Atan2(d.Y,d.X))/Math.Max(.06,dt);
+            LiftAircraft(b,dt,0,level,yawRate);
         }
         if(gap<.1){b.YieldSince=-1;return;}
         double heading=Math.Atan2(d.Y,d.X);
@@ -244,7 +244,7 @@ public sealed partial class Combat
         }
         b.Course=course;b.Position=turned;
         if(Math.Abs(turn)>(crab?.01:.85))return;
-        double speed=air?174:crab?54:b.Unit is 2 or 4?98.56:207.2;
+        double speed=air?318:crab?54:b.Unit is 2 or 4?98.56:207.2;
         double length=Math.Min(gap,dt*speed*b.GearSet.Speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
         var lane=flat.Unit;
@@ -275,7 +275,7 @@ public sealed partial class Combat
         for(int i=0;i<pieces;i++)
         {
             var next=Ride(b.Unit,b.Position+step,course);
-            if(!VehicleSpace(b.Unit,next,course))
+            if(!VehicleSpace(b.Unit,next,course)||air&&!ClearsShip(b.Position,next))
             {
                 WaitForLane(b,next+flat.Unit*115,68);
                 return;

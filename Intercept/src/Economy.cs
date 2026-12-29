@@ -25,6 +25,7 @@ public readonly record struct BaseView(bool East,int Research,int Generator,int 
     public double Lock {get;init;}=default;
     public V? Seeker {get;init;}=default;
     public double AirTime {get;init;}=default;
+    public FlightPose Air {get;init;}=default;
     public double Course {get;init;}=default;
     public double? Azimuth {get;init;}=null;
     public double Elevation {get;init;}=0;
@@ -139,6 +140,7 @@ public sealed partial class Combat
         public readonly Gunner Gunner=new();
         public V Position,Launch;
         public double Course,Travel,AirUntil;
+        public FlightPose Air;
         public double Azimuth,Elevation,LookUntil,Burst=-100;
         public V Look;
         public int Hand=1;
@@ -159,7 +161,7 @@ public sealed partial class Combat
             GivePass=null;LookForGap=0;YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
-            Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
+            Air=Unit==3?Air:default,Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
                 GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
             Metal=HQ.Metal,Campus=new(HQ.Lab,HQ.Works,HQ.Expansion,HQ.Expansion==null?0:
                 Math.Clamp(HQ.Built/HQ.Duration,0,1)){Worker=HQ.Builder},
@@ -241,7 +243,7 @@ public sealed partial class Combat
             b.SetTrip(Strongholds.Approach(!east));
             b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
             b.ReassignAt=Time+1;
-            b.Returning=false;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Position=b.Launch=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=HullCapacity(b.Unit);
+            b.Returning=false;b.Air=default;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Position=b.Launch=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=HullCapacity(b.Unit);
             // Commit a loadout at the factory. Changing pilots, altitude or
             // nearby targets must never refit a vehicle in the field.
             if(!Rig.Bastion(b.Unit,east)&&!equipment.Configured&&!requested&&(!local||autoEconomy))

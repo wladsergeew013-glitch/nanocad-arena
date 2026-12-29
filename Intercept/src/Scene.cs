@@ -592,7 +592,8 @@ public sealed partial class Scene
         if(camera is null)eye+=new V(0,0,Math.Sin(seconds*5)*.65);
         var polygons=display?.Faces??new List<ScreenPolygon>(Arena.Snow?4864:2560);int visibleFaces=0,visiblePatches=0;
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
-        double focal=combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
+        double focal=combat is {Drive.Active:true,Drive.Zoom:>1}?720*combat.Drive.Zoom:
+            combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
         List<HeatSpot>? flames=combat is {Streams.Length:>0} or {Bursts.Length:>0}||
             combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat))?new(72):null;

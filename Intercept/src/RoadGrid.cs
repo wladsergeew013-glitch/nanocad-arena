@@ -30,7 +30,7 @@ internal sealed class RoadGrid
             var p=Point(i);double z=scene.RoadLevel(p);
             floor[i]=(float)z;
             if(!scene.CanOccupy(p with{Z=z})||!scene.CanOccupy(p with{Z=z+18}))obstacles[i]|=1;
-            if(!scene.CanOccupy(p with{Z=286}))obstacles[i]|=2;
+            if(!scene.CanOccupy(p with{Z=FlightRules.Deck+14*36}))obstacles[i]|=2;
         }
         // Sample an expanded disc. Inclines change the suspension height, while
         // actual walls exclude the whole outline of the chassis.
@@ -86,7 +86,7 @@ internal sealed class RoadGrid
         open.Clear();
         foreach(var w in walls)
         {
-            if(type==3&&w.High.Z<220)continue;
+            if(type==3&&w.High.Z<14*36)continue;
             Block(w.Low,w.High,type==1?87:119,1);
             Block(w.Low,w.High,type==1?60:66);
         }

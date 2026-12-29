@@ -349,7 +349,9 @@ public sealed partial class Combat
             if(key is 'X' or 'Z' or >= '1' and <= '4'){GroupKey(key);return;}
             if(key=='G'&&EntryLeft<=0){BastionPulse();return;}
             if(key is 'V' or 'J'){preferCabin=!preferCabin;SaveCameraChoice();SyncCamera();Cue(Sound.Order);}
-            if(key=='R'){orbit=0;drivePitch=-.225;}
+            if(home.Unit==3&&key is KeyActions.PreviousWeapon or KeyActions.NextWeapon)
+                flightZoom=Math.Clamp(flightZoom+(key==KeyActions.PreviousWeapon?1:-1),0,2);
+            if(key=='R'){orbit=0;drivePitch=-.225;flightZoom=0;}
             return;
         }
         if(key=='J'&&!Dead)

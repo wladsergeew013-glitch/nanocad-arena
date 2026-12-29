@@ -95,7 +95,7 @@ internal static class Dashboard
             _=>Text
         };
         // One dot follows the camera. The open brackets follow the actual module.
-        if(view is {} lens)PilotMarker(shapes,sight,lens,tone,selected==0?b.Flash:b.Pods.At(selected).Pulse);
+        if(view is {} lens)PilotMarker(shapes,sight,lens,tone,selected==0?b.Flash:b.Pods.At(selected).Pulse,d.Zoom);
 
         // Independent, low-contrast instrument faces, leaving the skyline and the road open.
         const int recess=0x07121F;
@@ -114,14 +114,16 @@ internal static class Dashboard
         T(-658,-329,$"/ {max}",20,Text);
         T(-562,-327,Rig.Name(4,b.Fitted.Armor.Kind,b.Unit,locale),15);
         for(int i=0;i<16;i++)R(-738+18*i,-357,15,10,i*100<16*health?hullTone:Track);
-        T(-738,-389,L("F  Выход    V  Вид    M  Карта","F  Exit    V  View    M  Map"),15);
+        T(-738,-389,b.Unit==3?(d.Landing?L("F  Прервать посадку","F  Abort landing"):
+            L("F  Посадка   V  Вид   M  Карта","F  Land    V  View    M  Map")):
+            L("F  Выход    V  Вид    M  Карта","F  Exit    V  View    M  Map"),15);
         T(474,-302,$"{Math.Abs(d.Speed)/10:000}",35);
         T(559,-295,L("СКОРОСТЬ","SPEED"),16,Text);
         T(677,-295,d.Brake?L("СТОП","STOP"):d.Speed<-.5?"R":d.Speed>.5?"D":"N",20,color);
         T(452,-332,L("SHIFT  РАЗГОН","SHIFT  BOOST"),16,Blue);
         T(671,-332,d.Boost.ToString("0%"),17,Ink);
         R(452,-357,282,10,Track);R(452,-357,282*d.Boost,10,Blue);
-        T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
+        T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+(d.Altitude/36).ToString("0.#")+L(" м"," m"):
             arms&&(b.Fitted.Left.Kind==0||b.Fitted.Right.Kind==0)?L("G   Удар","G   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
 
         string status=state switch
@@ -143,7 +145,7 @@ internal static class Dashboard
         };
         if(d.Entry<=0&&state is (DriveTracking.Cover or DriveTracking.Limit or DriveTracking.Turning))
         {
-            var mark=view is {} pose?Marker(sight.Point,pose):default;
+            var mark=view is {} pose?Marker(sight.Point,pose,d.Zoom):default;
             double y=mark.Y is >-123 and <-53&&Math.Abs(mark.X)<116?62:-103;
             R(-89,y,178,30,recess);
             R(-89,y,178,2,tone);
@@ -156,6 +158,16 @@ internal static class Dashboard
             R(46,-64,166,35,recess);R(52,-60,154,3,Track);
             R(52,-60,154*Math.Clamp(sight.Meters/sight.Limit,0,1),3,over?Amber:Mint);
             T(55,-51,meters,16,over?Amber:Ink);
+        }
+        if(b.Unit==3)
+        {
+            R(468,-226,285,38,recess);
+            T(482,-214,d.Landing?L("ПОСАДКА","LANDING"):L("КОЛЕСО   ПРИЦЕЛ","WHEEL   SIGHT"),16,Mint);
+            T(700,-214,d.Zoom+"×",18,Ink);
+            double fill=Math.Clamp(d.Altitude/(FlightRules.Ceiling-FlightRules.Deck),0,1);
+            R(432,-389,5,109,Track);
+            if(fill>0)R(432,-389,5,109*fill,Mint);
+            R(428,-389+109*fill,12,2,Ink);
         }
         int count=arms?2:1+(b.Fitted.Left.Kind>0?1:0)+(b.Fitted.Right.Kind>0?1:0)+(b.Fitted.Crown.Kind>0?1:0);
         int yRow=-409+33*(count-1);
@@ -208,7 +220,7 @@ internal static class Dashboard
     }
 
     // Camera space matches Scene.ProjectScene, including any presentation smoothing.
-    internal static (double X,double Y,bool Offscreen) Marker(V point,CameraPose view)
+    internal static (double X,double Y,bool Offscreen) Marker(V point,CameraPose view,int zoom=1)
     {
         V forward=Hardpoint.Direction(Math.PI/2-view.Yaw,view.Pitch);
         var right=new V(forward.Y,-forward.X,0).Unit;
@@ -216,12 +228,13 @@ internal static class Dashboard
         var d=point-view.Eye;
         double depth=d.Dot(forward);
         if(depth<.1)return (Math.CopySign(443,d.Dot(right)),0,true);
-        double x=720*d.Dot(right)/depth,y=720*d.Dot(up)/depth;
+        double focal=720*Math.Max(1,zoom);
+        double x=focal*d.Dot(right)/depth,y=focal*d.Dot(up)/depth;
         double edge=Math.Max(Math.Abs(x)/443,Math.Abs(y)/139);
         return edge>1?(x/edge,y/edge,true):(x,y,false);
     }
 
-    private static void PilotMarker(List<ScreenPolygon> shapes,PilotSight sight,CameraPose view,int tone,double flash)
+    private static void PilotMarker(List<ScreenPolygon> shapes,PilotSight sight,CameraPose view,int tone,double flash,int zoom)
     {
         void Line(V a,V b,double half,int c)
         {
@@ -232,7 +245,7 @@ internal static class Dashboard
         PortHud.Box(shapes,-3.5,-3.5,7,7,shadow);
         PortHud.Box(shapes,-2,-2,4,4,Ink);
         if(sight.State is DriveTracking.Offline or DriveTracking.Scan)return;
-        var (x,y,outside)=Marker(sight.Point,view);
+        var (x,y,outside)=Marker(sight.Point,view,zoom);
         V center=new(x,y,0);
         if(outside)
         {

@@ -37,11 +37,11 @@ internal readonly struct VehicleFrame
 {
     private readonly V origin,x,y,z;
     private readonly double scale;
-    internal VehicleFrame(Scene scene,int unit,bool east,V position,double course,double time)
+    internal VehicleFrame(Scene scene,int unit,bool east,V position,double course,double time,FlightPose air=default)
     {
         scale=Strongholds.Scale(unit);
         V center=position+new V(0,0,Strongholds.HullOffset(unit));
-        V up=unit==3?default:WorldArt.GroundFrame(scene,unit,course,ref center);
+        V up=unit==3?air.Up(course):WorldArt.GroundFrame(scene,unit,course,ref center);
         z=up.Z>0&&up.Z<=.99995?up:new V(0,0,1);
         x=new V(z.Z,0,-z.X).Unit;y=z.Cross(x);
         double wave=unit==3?2.5:unit==1&&east?1.9:0;
@@ -55,7 +55,7 @@ internal readonly struct VehicleFrame
 public sealed partial class Combat
 {
     private static double AngleTo(double from,double to)=>Math.IEEERemainder(to-from,Math.Tau);
-    private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time);
+    private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time,b.Air);
     private bool Machine(Base b)=>Allied(b)?Side<0:Side>0;
     private static Mount Model(Base b,bool east)=>new(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation);
     private static double LowerLimit(int unit)=>unit==3?-Math.PI/2:-.56;

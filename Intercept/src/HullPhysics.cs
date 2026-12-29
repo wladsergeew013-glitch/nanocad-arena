@@ -46,8 +46,25 @@ public sealed partial class Combat
             return normal.Length<.001?0:Math.Max(0,velocity.Dot(normal.Unit));
         }
     }
-    private static double VehicleHit(V from,V end,Base chassis)=>
-        new Bounds3(chassis.Unit,chassis.Position,chassis.Course).Trace(from,end);
+    private static double VehicleHit(V from,V end,Base chassis)
+    {
+        if(chassis.Unit==3&&chassis.Air!=default)
+        {
+            // Trace in the same tilted frame used for the visible wings and gun.
+            V up=chassis.Air.Up(chassis.Course);
+            if(up.Z<=.99995)
+            {
+                V x=new V(up.Z,0,-up.X).Unit,y=up.Cross(x),center=UnitCenter(chassis);
+                V Level(V p)
+                {
+                    var d=p-center;
+                    return center+new V(d.Dot(x),d.Dot(y),d.Dot(up));
+                }
+                from=Level(from);end=Level(end);
+            }
+        }
+        return new Bounds3(chassis.Unit,chassis.Position,chassis.Course).Trace(from,end);
+    }
     private Base? FirstHull(V from,V to,ref double limit,Base? shooter=null,Base? target=null)
     {
         if(Demolition)return null;
