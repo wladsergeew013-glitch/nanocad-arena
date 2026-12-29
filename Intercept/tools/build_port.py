@@ -11,7 +11,7 @@ width, height = 1728, 1344
 flank = 1728
 apron = 3168
 extension = 5184
-outer = Box((-extension, -apron, 0), (width+extension, height + apron, 704), 'quay')
+outer = Box((-extension, -apron, 0), (width+extension, height + apron, 2304), 'quay')
 west = [(-1310, 488), (-1212, 561), (-1288, 820), (-1198, 764),
         (-1248, 670), (-1350, 876), (-1240, 407), (-1210, 944)]
 west = [(x-flank,y) for x,y in west]

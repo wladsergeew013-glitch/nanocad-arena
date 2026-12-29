@@ -22,6 +22,8 @@ internal readonly record struct AirFrame(V Center,V Forward,V Across,V Up)
 public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,double Started,int Hull)
 {
     public const int Armor=810;
+    public const double Altitude=1152; // 32 metres above the waterfront.
+    internal const double Rise=180,OrbitRadius=342;
     public const double Radius=900,Entry=4,Orbit=18,Exit=Entry+2*Orbit,Lifetime=Exit+4,Fall=1.8;
     internal const double Lead=.96,Blast=110;
     public V? Mark {get;init;}=default;
@@ -38,7 +40,7 @@ public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,do
         p.Y>=TacticalView.South+Radius&&p.Y<=TacticalView.North-Radius;
     internal AirFrame Pose(double time)
     {
-        const double turn=2*Math.PI/Orbit,r=270,speed=r*turn;
+        const double turn=2*Math.PI/Orbit,r=OrbitRadius,speed=r*turn;
         double age=Math.Clamp((Hull>0?time:Lost)-Started,0,Lifetime);
         double orbit=Math.Clamp(age-Entry,0,2*Orbit);
         double angle=orbit*turn,yaw=angle+(Side<0?Math.PI:0);
@@ -46,21 +48,21 @@ public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,do
         double u=Math.Abs(tangent)/Entry;
         // The tangent has the same speed as the orbit at both joins. Easing
         // altitude and bank brings the deck level before the departure climb.
-        double height=492+88*u*u*(3-2*u);
-        double pitch=Math.Atan2(Math.Sign(tangent)*88*6*u*(1-u)/Entry,speed);
-        double bank=-.118*Math.Clamp(Math.Min(age-Entry,Exit-age)/1.5,0,1);
+        double height=Altitude+Rise*u*u*(3-2*u);
+        double pitch=Math.Atan2(Math.Sign(tangent)*Rise*6*u*(1-u)/Entry,speed);
+        double bank=-.153*Math.Clamp(Math.Min(age-Entry,Exit-age)/1.5,0,1);
         var center=new V(Patrol.X+Side*(r*Math.Sin(angle)+tangent*speed),Patrol.Y-Side*r*Math.Cos(angle),height);
         if(Hull==0)
         {
             double t=Math.Clamp(time-Lost,0,Fall);
-            center+=new V(Math.Cos(yaw)*speed*t,Math.Sin(yaw)*speed*t,-42*t*t);
+            center+=new V(Math.Cos(yaw)*speed*t,Math.Sin(yaw)*speed*t,-149*t*t);
             pitch-=.26*t;bank+=Side*.72*t;
         }
         return AirFrame.At(center,yaw,pitch,bank);
     }
     internal double Intersect(V a,V b,double start,double end)
     {
-        if(Hull<=0||Math.Max(a.Z,b.Z)<390)return 1;
+        if(Hull<=0||Math.Max(a.Z,b.Z)<Altitude-120)return 1;
         V x=Pose(start).Local(a),y=Pose(end).Local(b);
         double best=1;
         void Box(double p,double q,double r,double s,double z,double h)

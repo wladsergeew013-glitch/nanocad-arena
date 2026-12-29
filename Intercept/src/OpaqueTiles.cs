@@ -27,9 +27,9 @@ internal static class OpaqueTiles
 
     private static ulong Mask(int l,int r)=>(ulong.MaxValue<<l)&(ulong.MaxValue>>(63-r));
 
-    private static void Cover(V[] points,int top,int bottom,Span<ulong> map)
+    internal static void Cover(V[] points,int top,int bottom,Span<ulong> map)
     {
-        Span<Edge> edges=stackalloc Edge[4];
+        Span<Edge> edges=stackalloc Edge[points.Length];
         int n=points.Length;
         var a=points[^2];var b=points[^1];double sign=1;
         for(int i=0;i<n;i++)

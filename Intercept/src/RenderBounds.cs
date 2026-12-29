@@ -7,7 +7,7 @@ public sealed partial class Scene
     private readonly Face?[] indexedFaces;
     private readonly bool[] occupiedNodes;
     private readonly Bounds[] nodeBounds;
-    private readonly struct Bounds
+    internal readonly struct Bounds
     {
         public readonly V Center;
         public readonly double Radius;
@@ -44,22 +44,22 @@ public sealed partial class Scene
         return (low,high);
     }
 
-    // Both clients use the same aerial perspective. Keep terrain-sized BSP
-    // faces that reach into the frame, even when their centre is far away.
-    // Only the renderer has a horizon. Neither traces nor the tactical map do.
-    internal const double Horizon=3850;
-    internal static bool Beyond(V offset,double radius=0)=>offset.Dot(offset)>(Horizon+radius)*(Horizon+radius);
-    internal static int Mist(int color,double distance,bool snow)
+    // Beyond the longest 3D diagonal of either conquest map. Visibility is
+    // determined by the current view volume, opaque cover and projected size.
+    internal const double ClipDepth=16384,Horizon=ClipDepth;
+    internal static int Mist(int color,double distance,bool snow,bool moving=false)
     {
         const double clear=1160;
         if(distance<=clear)return color;
-        double t=Math.Min(1,(distance-clear)/(Horizon-clear));
-        int mix=(int)(t*t*(3-2*t)*245),sky=snow?0xB9D2E3:0x9FB5BA;
+        // Preserve the silhouette of moving objects. In the snow, a white
+        // overlay used to wash out the whole skyline before a vehicle arrived.
+        double t=Math.Min(1,(distance-clear)/(distance+4100));
+        int mix=(int)(t*(moving?66:snow?153:163)),sky=snow?0x94B2CA:0x9CB3BD;
         int Channel(int shift)=>((((color>>shift)&255)*(256-mix)+((sky>>shift)&255)*mix)>>8)<<shift;
         return Channel(16)|Channel(8)|Channel(0);
     }
 
-    private readonly struct RenderCone
+    internal readonly struct RenderCone
     {
         private readonly V eye,right,up,forward;
         private readonly double x,y,rx,ry;
@@ -72,7 +72,7 @@ public sealed partial class Scene
         public bool Outside(V center,double radius)
         {
             var d=center-eye;double z=d.Dot(forward);
-            return z+radius<4||z-radius>8192||Math.Abs(d.Dot(right))>z*x+radius*rx||
+            return z+radius<4||z-radius>ClipDepth||Math.Abs(d.Dot(right))>z*x+radius*rx||
                 Math.Abs(d.Dot(up))>z*y+radius*ry;
         }
     }

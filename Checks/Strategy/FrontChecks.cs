@@ -86,7 +86,8 @@ public sealed partial class Combat
             {
                 var up=new V(0,0,h);
                 var a=Strongholds.Approach(false)+up;var b=Strongholds.Approach(true)+up;
-                Require(Scene.Beyond(b-a)&&scene.Trace(a,b)<.8&&scene.Trace(b,a)<.8,tag+" blocked base sightline");
+                Require((b-a).Length<Scene.ClipDepth&&scene.Trace(a,b)<.8&&scene.Trace(b,a)<.8,
+                    tag+" actual cover blocks base sightline inside the draw volume");
             }
             Require(scene.Trace(Sector.Location(0),Sector.Location(3))<.8,tag+" blocked A-D sightline");
             // Ordinary game, idle player. Keep the two accounts isolated while

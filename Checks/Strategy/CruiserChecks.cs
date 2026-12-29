@@ -75,13 +75,13 @@ public sealed partial class Combat
         {
             var t=Time+j*.05;
             var frame=c.Pose(t);
-            Require((frame.Center-pose.Center).Length<5.4&&Math.Abs(frame.Forward.Dot(frame.Up))<1e-8&&
+            Require((frame.Center-pose.Center).Length<7&&Math.Abs(frame.Forward.Dot(frame.Up))<1e-8&&
                 Math.Abs(frame.Across.Length-1)<1e-8,"smooth flight");
             foreach(int x in new[]{-166,173})foreach(int y in new[]{-80,80})
             {
                 V roof=frame.Point(x,y,48);
-                Require(roof.Z<Scene.DropCeiling&&roof.X<TacticalView.East&&roof.X>TacticalView.West&&
-                    roof.Y<TacticalView.North&&roof.Y>TacticalView.South&&frame.Point(x,y,-49).Z>380,"clearance");
+                Require(roof.Z<Scene.SkyCeiling-80&&roof.X<TacticalView.East&&roof.X>TacticalView.West&&
+                    roof.Y<TacticalView.North&&roof.Y>TacticalView.South&&frame.Point(x,y,-49).Z>1010,"clearance");
             }
             Require(c.Intersect(frame.Point(0,0,-169),frame.Center,t,t)<1,"solid belly");
             Require(c.Intersect(frame.Point(220,0,-190),frame.Point(220,0,180),t,t)==1,"no invisible bounding box");
@@ -215,7 +215,7 @@ public sealed partial class Combat
         Time+=CruiserView.Entry+.2;
         var air=home;
         air.Unit=3;air.Hull=280;air.Autonomous=true;
-        air.Position=new V(1260,1700,310);
+        air.Position=new V(1260,1700,780);
         air.Module=0;air.NextAttack=air.ScanAt=0;
         for(int i=0;i<200&&cruiser?.Hull==CruiserView.Armor;i++)
         {

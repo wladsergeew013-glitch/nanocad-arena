@@ -23,7 +23,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     public int Color {get=>tint;init=>tint=value;}
     public int FaceId {get=>tag;init=>tag=value;}
     public V Center {get;private set;}=CenterOf(Points);
-    internal double SortKey;
+    internal double SortKey,StaticRadius;
     // Atmosphere travels with its world polygon when a BSP plane splits it.
     internal byte Opacity {get;set;}=255;
     internal ushort Mirage {get;set;}
@@ -66,7 +66,7 @@ public sealed partial class Scene
     private sealed record Face(int Id,V[] Points,V Normal,int Texture,double[] S,double[] T)
     {
         internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);
-        internal double Reach;
+        internal double Reach,Radius;
     }
     private readonly Dictionary<int,Face> faces=new();
     private readonly string[] materials;
@@ -147,7 +147,11 @@ public sealed partial class Scene
             LetteringMarkCount=WallLettering.Apply(drawing,all,arena.Signs);
             foreach(var f in extras)Insert(root,new(f.Points,DraftGeometry.Black,f.Normal,f.Id),staticLeaves);
             foreach(var list in staticLeaves.Values)for(int i=0;i<list.Count;i++)
-            {var p=list[i];list[i]=p with{Marks=DraftGeometry.ClipMarks(drawing[p.FaceId],p.Points,p.Normal!.Value)};}
+            {
+                var p=list[i];
+                foreach(var pt in p.Points)p.StaticRadius=Math.Max(p.StaticRadius,(pt-p.Center).Length+1);
+                list[i]=p with{Marks=DraftGeometry.ClipMarks(drawing[p.FaceId],p.Points,p.Normal!.Value)};
+            }
         }
         Rooms=Winter.ReadRooms(r);
         faceCapacity=faces.Keys.Max()+1;
@@ -162,8 +166,8 @@ public sealed partial class Scene
             surfaceColors[id]=SurfaceColor(materials[face.Texture],face.Normal);
             // A whole quay may be one polygon. Fade large surfaces by their
             // closest possible extent instead of tinting the ground underfoot.
-            foreach(var point in face.Points)
-                face.Reach=Math.Max(face.Reach,(point-face.Center).Length-240);
+            foreach(var point in face.Points)face.Radius=Math.Max(face.Radius,(point-face.Center).Length);
+            face.Reach=Math.Max(0,face.Radius-240);
             if(arena.Demolition&&materials[face.Texture]=="dock")
             {
                 double level=face.Points[0].Z;
@@ -193,7 +197,7 @@ public sealed partial class Scene
     }
     // Frustum clipping in stack buffers: no LINQ, delegates or six temporary arrays per patch.
     private static double FrustumDistance(V p,int plane,double focal)=>plane switch
-    {0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
+    {0=>p.Z-4,1=>ClipDepth-p.Z,2=>p.X+p.Z*(800.0/focal),3=>p.Z*(800.0/focal)-p.X,4=>p.Y+p.Z*(450.0/focal),_=>p.Z*(450.0/focal)-p.Y};
     internal static V[] ProjectPoints(V[] vertices,V eye,V right,V up,V forward,double focal=720,DisplayProjection? display=null)
     {
         // Classify once in camera space. Fully visible facets do not need a
@@ -210,7 +214,7 @@ public sealed partial class Scene
             var v=vertices[i]-eye;
             double x=v.Dot(right),y=v.Dot(up),z=v.Dot(forward),w=side*z,h=top*z;
             a[i]=new(x,y,z);
-            int mask=(z<4?1:0)|(z>8192?2:0)|(x< -w?4:0)|(x>w?8:0)|(y< -h?16:0)|(y>h?32:0);
+            int mask=(z<4?1:0)|(z>ClipDepth?2:0)|(x< -w?4:0)|(x>w?8:0)|(y< -h?16:0)|(y>h?32:0);
             any|=mask;all&=mask;
         }
         if(all!=0)return Array.Empty<V>();
@@ -294,9 +298,9 @@ public sealed partial class Scene
         return false;
     }
 
-    // Both conquest BSPs close the world at Z=704. A support drop
-    // travels through playable air, never through that sky boundary.
-    internal const double DropCeiling=696;
+    // Both conquest BSPs close at 64 metres. Retain the lower support
+    // delivery corridor so the last seconds of a drop remain visible.
+    internal const double SkyCeiling=2304,DropCeiling=696;
     internal bool OpenColumn(V p)=>p.Z<DropCeiling&&Trace(p,p with{Z=DropCeiling})>=.999;
     public double Trace(V from,V to)=>Trace(from,to,out _);
     public double Trace(V from,V to,out V normal)
@@ -622,14 +626,17 @@ public sealed partial class Scene
         void Project(Patch patch)
         {
             var delta=patch.Center-eye;
-            if(outdoor&&Beyond(delta))return;
+            if(patch.Normal.HasValue&&patch.StaticRadius>0&&
+                (lens.Outside(patch.Center,patch.StaticRadius)||Occluded(patch.Center,patch.StaticRadius)))return;
             var p=ProjectPoints(patch.Points,eye,right,up,forward,focal,display);
             if(p.Length<3)return;
             double range=delta.Length;
-            polygons.Add(new(p,Tint(patch.Color,range),patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer});visiblePatches++;
+            int tint=outdoor&&patch.FaceId<0?Mist(patch.Color,range,Arena.Snow,true):Tint(patch.Color,range);
+            polygons.Add(new(p,tint,patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
+        PrepareOcclusion(eye,right,up,forward,focal,lens,allowed,display);
         PrepareShadows(eye,lens,allowed,combat?.Actors.Length??0);
         var actors=renderScratch.Leaves;
         if(combat is not null)
@@ -659,7 +666,7 @@ public sealed partial class Scene
             {
                 // Allow for extended weapons and separated parts during a fall.
                 var center=actor.Eye-new V(0,0,30);
-                if(outdoor&&Beyond(center-eye,124)||ActorCullingEnabled&&lens.Outside(center,124))continue;
+                if(ActorCullingEnabled&&(lens.Outside(center,124)||Occluded(center,124)))continue;
                 if(actor.Fall==0&&actor.CareGoal==null&&actor.Veil<=0&&HiddenByPanel(center-eye))continue;
                 if(actor.Fall>0)
                 {
@@ -668,10 +675,11 @@ public sealed partial class Scene
                     continue;
                 }
                 int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
-                // Keep the same 3D loadout at any range. Resolve fine trim when
-                // one world unit covers at least one pixel on the 1600x900 plane.
-                bool detail=(center-eye).Dot(forward)<=focal;
-                var body=WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,detail,renderScratch);
+                double depth=(center-eye).Dot(forward);
+                double pixels=72*focal/Math.Max(depth,1);
+                var body=outdoor&&pixels<81&&actor.Veil<=0&&actor.CareGoal==null
+                    ?WorldArt.DistantSoldier(actor,eye,pixels,renderScratch)
+                    :WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,depth<=focal,renderScratch);
                 if(GroupModels&&actor.Veil<=0&&body is List<Patch> parts)InsertModel(parts,actors);
                 else foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);
@@ -710,15 +718,15 @@ public sealed partial class Scene
                 return;
             }
             ref readonly var bounds=ref nodeBounds[n];
-            if(!occupiedNodes[n]&&(lens.Outside(bounds)||outdoor&&Beyond(bounds.Center-eye,bounds.Radius)))return;
+            if(!occupiedNodes[n]&&(lens.Outside(bounds)||Occluded(bounds.Center,bounds.Radius+4)))return;
             var node=nodes[n];bool front=PlaneDistance(eye,node[0])>=0;
             DrawNode(node[front?2:1]);
             for(int id=node[3];id<node[3]+node[4];id++)if(id<allowed.Length&&allowed[id]&&indexedFaces[id] is {} face)
             {
-                if(face.Normal.Dot(eye-face.Points[0])<.01)continue;
+                if(face.Normal.Dot(eye-face.Points[0])<.01||lens.Outside(face.Center,face.Radius+5)||
+                    Occluded(face.Center,face.Radius+5))continue;
                 double faceDistance=(face.Center-eye).Length;
                 double range=faceDistance-face.Reach;
-                if(outdoor&&range>Horizon)continue;
                 var outline=ProjectPoints(face.Points,eye,right,up,forward,focal,display);if(outline.Length<3)continue;
                 visibleFaces++;
                 polygons.Add(new(outline,Tint(surfaceColors[face.Id],range),face.Id));visiblePatches++;
@@ -733,6 +741,7 @@ public sealed partial class Scene
                         if(poly.Length>=3)polygons.Add(new(poly,Tint(layer.Color,range),face.Id));
                     }
                 }
+                if(outdoor&&faceDistance>focal*3.1&&face.Radius*focal<faceDistance*22)continue;
                 foreach(var mark in faceMarks[face.Id])
                     DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,face.Id,faceDistance,Tint(mark.Color,range));
             }

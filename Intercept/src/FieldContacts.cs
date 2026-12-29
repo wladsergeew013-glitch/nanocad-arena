@@ -45,7 +45,7 @@ public sealed partial class Combat
                     if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,i))vehicle=unit;
                 }
             }
-            if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=390)
+            if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=CruiserView.Altitude-120)
             {
                 double dt=Time-previousFrame;
                 Select(cShip.Intersect(a,b,Time-dt*(1-u),Time-dt*(1-v)),

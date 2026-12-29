@@ -507,12 +507,8 @@ internal static partial class WorldArt
     public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up,double focal,List<HeatSpot>? flames)
     {
         V forward=up.Cross(right);
-        bool Outside(V center,double radius)
-        {
-            var d=center-eye;double z=d.Dot(forward);
-            return z<4-radius||Math.Abs(d.Dot(right))>1.12*z+1.53*radius||Math.Abs(d.Dot(up))>.63*z+1.2*radius||
-                !scene.Arena.Demolition&&Scene.Beyond(d,radius);
-        }
+        var lens=new Scene.RenderCone(eye,right,up,forward,focal);
+        bool Outside(V center,double radius)=>lens.Outside(center,radius)||scene.Occluded(center,radius);
         foreach(var yard in g.Yards)
             if((eye-yard.Point).Length<1470&&!Outside(yard.Point,128))
                 foreach(var polygon in ScrapYard(yard,eye,g.Time))yield return polygon;
@@ -1067,12 +1063,15 @@ internal static partial class WorldArt
                 }
                 foreach(var part in harm.Sorted())yield return part;
             }
-            if((v-eye).Length<3300)
+            if(!Outside(v,217))
             {
                 V roadNormal=default;
                 if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
-                foreach(var p in Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods))yield return p;
+                double pixels=(b.Unit==3?241:176)*focal/Math.Max((v-eye).Dot(forward),1);
+                var model=pixels<57?DistantVehicle(b,eye,v,roadNormal,g.Time):
+                    Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods);
+                foreach(var p in model)yield return p;
             }
         }
         // A grenade's detonation is already in Bursts; never put the old

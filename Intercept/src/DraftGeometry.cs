@@ -118,7 +118,7 @@ public static class DraftGeometry
         }
         V View(V point){var d=point-eye;return new(d.Dot(right),d.Dot(up),d.Dot(forward));}
         var a=View(mark.A);var b=View(mark.B);double low=0,high=1;
-        double Plane(V p,int n)=>n switch{0=>p.Z-4,1=>8192-p.Z,2=>p.X+p.Z*800/focal,3=>p.Z*800/focal-p.X,4=>p.Y+p.Z*450/focal,_=>p.Z*450/focal-p.Y};
+        double Plane(V p,int n)=>n switch{0=>p.Z-4,1=>Scene.ClipDepth-p.Z,2=>p.X+p.Z*800/focal,3=>p.Z*800/focal-p.X,4=>p.Y+p.Z*450/focal,_=>p.Z*450/focal-p.Y};
         for(int plane=0;plane<6;plane++)
         {
             double da=Plane(a,plane),db=Plane(b,plane);
