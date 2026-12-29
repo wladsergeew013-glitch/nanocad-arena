@@ -68,6 +68,7 @@ public sealed partial class Combat
     {
         // Evaluate splash before damaging the wall or hull that stopped the round.
         // A wall that breaks on this frame still protects whoever is behind it.
+        var cover=ExposedCover(p,Side,OrbRadius,210);
         bool credited=false;
         foreach(var b in Bots)
         {
@@ -124,7 +125,6 @@ public sealed partial class Combat
             if(kind==MossTarget.Hull&&hit.Vehicle==unit)HitUnit(unit,140,true);
             else if(w>0&&FireTrace(p,center,target:unit)>.999)HitUnit(unit,140*w,true);
         }
-        if(shelterMask==0)return;
         int visited=0;
         foreach(var wall in scene.Shelters)
         {
@@ -134,5 +134,6 @@ public sealed partial class Combat
             if(w<=0||w<1&&FireTrace(p,center)+.001<wall.Fraction(p,center,out _))continue;
             visited|=1<<wall.Slot;DamageFacility(wall.Slot,Side,250*w);
         }
+        BlastCover(cover);
     }
 }

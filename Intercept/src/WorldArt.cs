@@ -165,6 +165,8 @@ internal static partial class WorldArt
         double bob=actor.CareGoal!=null?bend*13:actor.Working?7:Math.Abs(stride)*2;
         if(actor.CareGoal is {} target)AidDevice(mesh,actor,target,foot,f,r,detail);
         else if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
+        bool specialist=!demolition&&(actor.Medic||actor.Engineer);
+        if(actor.Medic&&!demolition)MedicCase(mesh,actor,foot+Z*(35-bob),f,r,detail);
         if(machine)return Machine(actor,eye,mesh,f,r,foot,shell,glow,stride,detail);
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
@@ -183,6 +185,7 @@ internal static partial class WorldArt
         bool heavy=!demolition&&actor.Suit==2;
         bool scout=!demolition&&actor.Suit==0;
         int paint=actor.Hit?0xFFCE94:Orange;
+        if(specialist)FieldHelmet(mesh,actor,head,face,ax,up,detail);
         if(heavy)Mantle(mesh,hip,chest,ax,face,up,paint,detail);
         else
         {
@@ -330,12 +333,15 @@ internal static partial class WorldArt
                 }
                 else
                 {
-                    var pad=shoulder+ax*(s*1.6);
-                    mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
-                    mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
-                    mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
-                    mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
-                    mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
+                    if(!specialist)
+                    {
+                        var pad=shoulder+ax*(s*1.6);
+                        mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
+                        mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
+                        mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
+                        mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
+                        mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
+                    }
                     mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
                     mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
                     mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
@@ -345,6 +351,11 @@ internal static partial class WorldArt
                     mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
                 }
                 mesh.Round(elbow,wrist,ax,scout?3.44:4.9,scout?3.81:5.3,scout?cloth:0x61778B,.75);
+            }
+            if(specialist)
+            {
+                RolePlate(mesh,actor,shoulder,face,ax,s,detail);
+                FieldGuard(mesh,actor,knee,ankle,f,ax,heavy?8:scout?4.7:6.1,detail);
             }
             if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
             {
@@ -364,14 +375,14 @@ internal static partial class WorldArt
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
-        if(actor.Working)return mesh.Sorted();
+        if(actor.Working)return mesh.Sorted(specialist&&detail);
         int lod=WeaponDetail(detail,eye,mount);
         if(plan.Blade)
         {
             FitWeapon(mesh,plan,knife.Hand-knife.Forward*14.77,knife.Forward,knife.Lateral,actor.GunMotion,lod,false);
         }
         else FitWeapon(mesh,plan,mount,f,r,actor.GunMotion,lod,false,actor.Attachments,actor.Launcher);
-        return mesh.Sorted(lod==2);
+        return mesh.Sorted(lod==2||specialist&&detail);
     }
 
     private static void DrawEmplacement(Mesh stand,V origin,bool east,double heading,double scale,int beacon,bool damaged,bool close)
@@ -504,19 +515,24 @@ internal static partial class WorldArt
         Insignia(p+Z*(h+5.4),y,x,med?9:7);
     }
 
-    public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up,double focal,List<HeatSpot>? flames)
+    public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up,double focal,List<HeatSpot>? flames,GeometryScratch? scratch=null)
     {
         V forward=up.Cross(right);
         var lens=new Scene.RenderCone(eye,right,up,forward,focal);
         bool Outside(V center,double radius)=>lens.Outside(center,radius)||scene.Occluded(center,radius);
-        foreach(var yard in g.Yards)
-            if((eye-yard.Point).Length<1470&&!Outside(yard.Point,128))
-                foreach(var polygon in ScrapYard(yard,eye,g.Time))yield return polygon;
+        double ScaleAt(V p)=>focal/Math.Max(1,(p-eye).Dot(forward));
+        var vapour=new PlumeView(right,up,focal,flames);
+        for(int i=0;i<g.Yards.Length;i++)
+        {
+            var yard=g.Yards[i];
+            if(Outside(yard.Point,yard.Wrecked&&g.Time-yard.Changed<1.3?210:142))continue;
+            foreach(var polygon in ScrapYard(yard,i+1,eye,g.Time,ScaleAt(yard.Point),scratch,vapour))yield return polygon;
+        }
         foreach(var job in g.Projects)
         {
             if(job.Kind==Purchase.Reclaim&&(job.Slot<0||job.Slot>=Sector.Facilities)||
-                job.Progress<=0&&job.East!=g.Economy.Home.East||Outside(job.Target,195)||(eye-job.Target).Length>1660)continue;
-            foreach(var part in Assembly(job,g.Time,eye))yield return part;
+                job.Progress<=0&&job.East!=g.Economy.Home.East||Outside(job.Target,233))continue;
+            foreach(var part in Assembly(job,g.Time,eye,ScaleAt(job.Target)))yield return part;
         }
         foreach(var jet in g.Streams)
             if(!Outside(jet.Origin+jet.Axis*.5,jet.Axis.Length*.5+jet.Across.Length+22))
@@ -549,7 +565,6 @@ internal static partial class WorldArt
             var shell=new MissileView(pass.Id*16+i,-1,p,axis,421-distance,pass.Side,true,false);
             foreach(var fx in FlightArt(shell,g.Time,eye,right,up,false))yield return fx;
         }
-        var vapour=new PlumeView(right,up,focal,flames);
         foreach(var burst in g.Bursts)
             if(!Outside(burst.Center,Math.Max(175,burst.Radius)))
                 foreach(var fx in BlastArt(burst,g.Time,eye,vapour,scene.Arena.Snow))yield return fx;
@@ -673,11 +688,17 @@ internal static partial class WorldArt
         }
         foreach(var p in g.Debris)if((p.Base-eye).Length<(p.Kind<2?900:1660)&&!Outside(p.Base,p.Kind<2?110:260))
             foreach(var part in Remains(eye,p,g.Time,vapour,scene.Arena.Snow))yield return part;
-        foreach(var part in Cover(g,eye))yield return part;
+        foreach(var part in Cover(g,eye,scene,lens,focal))yield return part;
+        for(int i=0;i<Math.Min(g.Breaches.Length,scene.BreachSites.Length);i++)
+        {
+            var site=scene.BreachSites[i];
+            if(Outside((site.Low+site.High)*.5,g.Breaches[i].Hull==0?204:115))continue;
+            foreach(var part in Infill(eye,vapour,scene.InfillModels[i],g.Breaches[i],g.Time))yield return part;
+        }
         for(int i=0;i<g.Grid.Length;i++)
         {
             var c=g.Grid[i];
-            if(c.Tier>0||(c.Point-eye).Length>900||Outside(c.Point,85))continue;
+            if(c.Tier>0||Outside(c.Point,111))continue;
             bool underway=false;
             foreach(var job in g.Projects)
                 if(job.Kind==Purchase.Grid&&job.Slot==i&&job.Progress>0){underway=true;break;}
@@ -802,12 +823,11 @@ internal static partial class WorldArt
         foreach(var post in g.Posts)
         {
             V a=post.Position-Z*64;
-            if((a-eye).Length>1350)continue;
             if(Outside(a+Z*64,162))continue;
             var shell=new Mesh(eye,-5280,pivot:a+Z*63){VapourView=vapour,VapourAge=g.Time-post.Landed+3};
             bool broken=post.Hull<=0&&post.Guarded;
-            LandingShell(shell,a,eye,broken?g.Time-post.Expire+6:g.Time-post.Landed,0,post.Hull>0,broken,
-                post.Heading,g.Time-post.Fired,vapour,scene.Arena.Snow,(post.Exit-post.Position).Unit,post.Elevation);
+            LandingShell(shell,a,broken?g.Time-post.Expire+6:g.Time-post.Landed,0,post.Hull>0,broken,
+                post.Heading,g.Time-post.Fired,vapour,scene.Arena.Snow,(post.Exit-post.Position).Unit,post.Elevation,ScaleAt(post.Position));
             foreach(var p in shell.Sorted(true))yield return p;
         }
         foreach(var pod in g.Pods)
@@ -834,7 +854,7 @@ internal static partial class WorldArt
                 foreach(var p in ship.Sorted(true))yield return p;
                 continue;
             }
-            LandingShell(ship,ground,eye,g.Time-pod.Arrival,pod.Height(g.Time),pod.Guarded,false,0,20,vapour,scene.Arena.Snow);
+            LandingShell(ship,ground,g.Time-pod.Arrival,pod.Height(g.Time),pod.Guarded,false,0,20,vapour,scene.Arena.Snow,scale:ScaleAt(body+Z*62));
             foreach(var p in ship.Sorted(true))yield return p;
         }
         foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
@@ -959,13 +979,13 @@ internal static partial class WorldArt
             {
                 int slot=Combat.CampusSlot(b.East,k==0);
                 var at=Combat.CampusPad(slot);
-                if((eye-at).Length>1180||Outside(at,204))continue;
+                if(Outside(at,204))continue;
                 bool active=b.Campus.Construction==(k==0?Purchase.Lab:Purchase.Works);
                 if(active||(k==0?b.Campus.Lab:b.Campus.Works)==0)
                     foreach(var piece in SitePad(b,slot,eye,g.Time))yield return piece;
             }
             var bay=Strongholds.Bay(b.East)-Z*64;
-            if((eye-bay).Length<1550&&!Outside(bay,208))
+            if(!Outside(bay+Z*82,210))
             {
                 var hangar=new Mesh(eye,-5210-(b.East?1:0));
                 var f=b.East?x*(-1):x;
@@ -973,7 +993,7 @@ internal static partial class WorldArt
                 {
                     hangar.Part(bay+Z*135+f*62,bay+Z*169+f*62,x,14,142,0x324C70,.9);
                     hangar.Part(bay+Z*134+f*76,bay+Z*142+f*76,x,2,139,0xF6AF52);
-                    for(int i=-2;i<=2;i++)
+                    if(ScaleAt(bay)>.34)for(int i=-2;i<=2;i++)
                     {
                         var hatch=bay+f*76+Z*149+y*(i*43);
                         hangar.Part(hatch-y*15,hatch+y*15,x,2.8,4,0xA8E8FF);
@@ -985,7 +1005,7 @@ internal static partial class WorldArt
                     var p=bay+y*(135*k);
                     hangar.Part(p+f*47,p+f*47+Z*142,x,9,10,0x213243);
                     hangar.Part(p+f*57+Z*9,p+f*57+Z*134,x,1.8,3,c);
-                    for(int i=0;i<4;i++)
+                    if(ScaleAt(bay)>.34)for(int i=0;i<4;i++)
                     {
                         var led=p+f*(93+i*18)-y*(k*23)+Z*.8;
                         hangar.Part(led,led+Z*.6,x,6,3,c);
@@ -996,18 +1016,22 @@ internal static partial class WorldArt
         }
         foreach(var wreck in g.Wrecks)
         {
-            var actual=wreck.Age>2.2?wreck.Point:wreck.Origin;
-            if((eye-actual).Length>=(wreck.Age<5?2630:1700)||Outside(actual,wreck.Age<2.2?472:216))continue;
+            // The old fixed switch from the launch point to the ground
+            // missed a falling aircraft halfway down from the flight ceiling.
+            if(wreck.Value<=0&&wreck.Age>2.3)continue;
+            var paths=wreck.Paths;
+            if(paths==null&&wreck.Age<3.5)paths=Fracture.Trace(scene,wreck,wreck.Course);
+            var actual=paths==null?wreck.Point:paths[0].Position(wreck.Age);
+            if(Outside(actual,wreck.Age<3.5?472:216)&&
+               (wreck.Age>=1.82||Outside(wreck.Origin,275)))continue;
             var model=default(BaseView) with{East=wreck.East,LostCourse=wreck.Course,LostUnit=wreck.Model,Age=wreck.Age};
-            foreach(var part in Wreckage(scene,model,eye,wreck.Origin,vapour,wreck))yield return part;
+            foreach(var part in Wreckage(scene,model,eye,wreck.Origin,vapour,124*ScaleAt(actual),wreck with{Paths=paths}))yield return part;
         }
         for(int index=-2;index<g.OtherVehicles.Length;index++)
         {
             var b=index==-2?g.Economy.Home:index==-1?g.Economy.Rival:g.OtherVehicles[index];
-            if(b.Wreck is {} debris&&(eye-debris).Length<1700)
-            {
-                if(!Outside(debris,220))foreach(var part in Wreckage(scene,b,eye,debris,vapour))yield return part;
-            }
+            if(b.Wreck is {} debris&&!Outside(debris,220))
+                foreach(var part in Wreckage(scene,b,eye,debris,vapour,124*ScaleAt(debris)))yield return part;
             if(b.Unit==0)continue;
             var v=b.Position+Z*Strongholds.HullOffset(b.Unit);
             if(b.AirTime==0&&Outside(v,195)&&b.Seeker==null)continue;
@@ -1027,10 +1051,7 @@ internal static partial class WorldArt
             if(b.Seeker is {} orbPos)
             {
                 var bolt=new Mesh(eye,-5378);
-                var other=b.East==g.Economy.Home.East?g.Economy.Rival:g.Economy.Home;
-                if(other.Unit!=3)
-                    foreach(var aircraft in g.OtherVehicles)if(aircraft.Unit==3&&aircraft.East!=b.East){other=aircraft;break;}
-                V axis=(other.Position+Z*Strongholds.HullOffset(other.Unit)-orbPos).Unit;
+                V axis=b.SeekerAxis;
                 V rim=axis.Cross(Math.Abs(axis.Z)>.91?x:Z).Unit;
                 bolt.Round(orbPos-axis*12,orbPos+axis*6,rim,5,5,0xA4C1D4,.76);
                 bolt.Round(orbPos+axis*6,orbPos+axis*13,rim,5,5,0xC4FFF4,.19);

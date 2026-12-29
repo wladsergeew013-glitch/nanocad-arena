@@ -22,6 +22,7 @@ internal static class RadioBank
             string cue=faction.TryGetValue("research",out var generic)?generic:faction["tech18"];
             faction.TryAdd("tech"+Tech.InfluenceI,cue);
             faction.TryAdd("tech"+Tech.InfluenceII,cue);
+            faction.TryAdd("tech"+Tech.FactoryReserve,cue);
         }
         return bank;
     }

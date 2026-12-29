@@ -85,6 +85,11 @@ public sealed partial class Combat
             Hits++;
             Damage(target,damage,true,point,item:"PORT",source:muzzle,shotModules:Module.None);
         }
+        else if(hit.Kind==MossTarget.Extractor)
+        {
+            var loss=HitExtractor(hit.Id,Side,damage*.5);
+            if(loss.Before>loss.After)Confirm(loss.Before-loss.After,false);
+        }
         else if(hit.Kind==MossTarget.Station)HitStation(hit.Id,damage,true);
         else if(hit.Kind==MossTarget.Hull&&hit.Vehicle is {} unit)
         {

@@ -17,6 +17,16 @@ internal static partial class WorldArt
                 m.Round(pod,pod+Z*21,r,2.4,3.8,0x557483);
                 m.Round(pod+Z*13,pod+Z*18,r,2.7,4,amber);
             }
+            // Stowed open-end spanner and a high-contrast strap, readable
+            // from behind even when the engineer has shouldered a rifle.
+            V toolBase=mount-r*6-f*8+Z*2;
+            V handle=(r*11+Z*14).Unit,across=handle.Cross(f).Unit;
+            V jaw=toolBase+handle*18;
+            m.Part(toolBase,toolBase+handle*9,f,1.4,1.6,slate);
+            m.Part(toolBase+handle*8,jaw,f,1.17,1.28,0xC4DAE4);
+            m.Part(jaw-handle,jaw+handle,f,1.32,3.8,0xA7BEC7,.87);
+            for(int s=-1;s<=1;s+=2)
+                m.Part(jaw+across*(s*2.7),jaw+handle*4+across*(s*2.3),f,1.34,1.21,0xC4DAE4,.8);
             V label=mount+Z*10-f*6.9;
             m.Part(label-r*6-Z*3,label+Z*3,f,.45,1.3,slate);
             m.Part(label+r*6-Z*3,label+Z*3,f,.45,1.3,slate);
@@ -30,10 +40,26 @@ internal static partial class WorldArt
         for(int i=-1;i<=1;i+=2)
             m.Part(grip+r*(i*4.5),head+r*(i*2.7),r,1,1.5,0x9CC1CC);
         m.Round(grip+f*5,head+f*3,r,2.7,2.7,light,.62);
+        if(actor.RepairPoint is not {} weld)return;
+        // The arc ends on this particular hull. Sparks fan out from the
+        // contact, following a short falling path away from the plates.
+        V tip=weld-f*2;
+        double flash=2.2+1.3*Math.Abs(Math.Sin(actor.WorkPhase*5.7));
+        if((tip-head).Length>3)m.Part(head,tip,r,.85,.85,0x8BECFF,.5);
+        m.Part(tip-Z*flash,tip+Z*flash,r,flash,flash,0xEAFCFF);
+        if(!fine)return;
+        for(int i=0;i<6;i++)
+        {
+            double t=(actor.WorkPhase*.61+i*.38)%1;
+            V ray=r*(i%2==0?1:-1)*(8+2*i)-f*(3+i)+Z*(7+(i*7)%14);
+            V p=tip+ray*t-Z*(31*t*t);
+            m.Part(p,p+(ray-Z*(62*t))*.085,f,.35,.4,t<.5?0xFFF9B3:0xFF933C);
+        }
     }
 
-    internal static IEnumerable<Patch> Assembly(JobView job,double time,V eye)
+    internal static IEnumerable<Patch> Assembly(JobView job,double time,V eye,double scale=0)
     {
+        if(scale<=0)scale=720/Math.Max(1,(job.Target-eye).Length);
         bool recovery=job.Kind==Purchase.Reclaim;
         var type=recovery?StructureSite.Type(job.Slot):job.Kind;
         var (w,d,h)=StructureSite.Span(type,job.Level);
@@ -46,7 +72,7 @@ internal static partial class WorldArt
         if(extension&&type is Purchase.Lab or Purchase.Works or Purchase.Grid)
         {w+=7;d+=7;h+=14;}
         var m=new Mesh(eye,-8900-job.Worker,pivot:floor+Z*(h*.48));
-        bool close=(eye-floor).Length<690,active=job.Progress>0&&!job.Paused;
+        bool close=scale>1.04,active=job.Progress>0&&!job.Paused;
         int glow=job.Paused?0xEC9653:recovery?0xFBCC72:job.East?0x59FBE8:0xFFAE4D;
         int plate=job.East?0x396879:0x475D76,ink=0x1C2A3A,trim=job.East?0x76BEBF:0xABC0CE;
         double p=(recovery?100-job.Progress:job.Progress)*.01;
@@ -65,6 +91,20 @@ internal static partial class WorldArt
         }
         double baseHeight=Math.Max(.7,Math.Min(16,h*.16)*Phase(.09,.25));
         double top=baseHeight+(h-baseHeight)*Phase(.25,.52);
+        if(scale<.43)
+        {
+            // Keep the construction phase and open frame visible to pilots.
+            if(!extension&&!recovery)m.Part(floor,floor+Z*baseHeight,x,w,d,ink);
+            for(int i=0;i<sides;i++)
+            {
+                var a=Corner(i);var b=Corner(i+1);
+                m.Part(a+Z*top,b+Z*top,Z,1.8,2.4,glow);
+                if(top>baseHeight+.2)m.Part(a+Z*baseHeight,a+Z*top,x,3,3,trim);
+                double rise=(top-baseHeight)*Phase(.54,.89);
+                if(rise>1)m.Part(a+Z*(baseHeight+rise*.5),b+Z*(baseHeight+rise*.5),Z,rise*.5,2,plate);
+            }
+            return m.Sorted();
+        }
         V hot=floor+Z*top;
         double closest=double.PositiveInfinity;
         double phase=time*5+job.Worker;

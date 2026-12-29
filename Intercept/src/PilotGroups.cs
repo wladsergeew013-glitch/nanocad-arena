@@ -9,10 +9,14 @@ public readonly record struct PilotGroups(int Selected,bool Manual,int Triggers,
 
 public sealed partial class Combat
 {
-    // Only the preference belongs to the chassis profile. Cooldowns, a queued
-    // click and the direction of each arm belong to this particular vehicle.
-    private Equipment PilotConfig=>home.HQ.Equipment[home.Unit];
+    // Each cockpit remembers its own active mount and fire mode. Two
+    // vehicles of the same model can carry completely different weapons.
+    private Base PilotConfig=>home;
     private bool WalkingRig=>Rig.Bastion(home.Unit,Side<0);
+    private bool ZenithFitted=>home.GearSet.Left.Kind==3||home.GearSet.Right.Kind==3||home.GearSet.Crown.Kind==3;
+    // The chase camera sits behind the mounts. Its sight ray needs room
+    // to see a target that is just inside the weapon's actual reach.
+    private const double CameraAllowance=450;
     private int ActiveGroup=>WalkingRig?2:HasGroup(PilotConfig.Selected)?PilotConfig.Selected:0;
     private bool HasGroup(int slot)=>WalkingRig?slot is 1 or 2:slot==0||slot is >=1 and <=3&&home.GearSet.At(slot).Kind!=0;
     private int pilotTriggers,blockedButtons;
@@ -99,8 +103,17 @@ public sealed partial class Combat
                 return;
             }
         var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        var target=Focus(chase.Eye,chase.Eye+direction*(home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+450:FlightRules.Primary(home.Unit)));
-        if(home.Module!=3)TrackPrimary(target,dt,(pilotTriggers&1)!=0);
+        double primary=home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+CameraAllowance:FlightRules.Primary(home.Unit);
+        double range=ZenithFitted?Math.Max(primary,FlightRules.AirDefence+CameraAllowance):primary;
+        var target=Focus(chase.Eye,chase.Eye+direction*range);
+        if(home.Module!=3)
+        {
+            // Share the contact query without granting the scout gun the
+            // extra range of a side-mounted air defence pod.
+            var contact=range>primary&&(target.Point-chase.Eye).Length>primary?
+                new PilotContact(chase.Eye+direction*primary,default,ContactKind.World,0,null,null):target;
+            TrackPrimary(contact,dt,(pilotTriggers&1)!=0);
+        }
         if(!home.GearSet.Armed)return;
         for(int i=1;i<=3;i++)
         {

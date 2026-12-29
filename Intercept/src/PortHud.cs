@@ -275,20 +275,22 @@ internal static class PortHud
                  L("ГОТОВ   /   20 м","READY   /   20 m"),15,game.ArcWait>0?Muted:Mint);
             Rect(494,-309,272*(1-game.ArcWait/Combat.ArcDelay),3,game.ArcWait>0?Yellow:Mint);
         }
-        if(!game.Calls.Seated&&!game.Calls.Single&&!string.IsNullOrEmpty(game.Front.Hint))
+        bool available=!game.Calls.Seated&&!game.Calls.Single;
+        bool inYard=available&&game.YardNumber>0&&game.YardNumber<=game.Yards.Length;
+        bool action=available&&!string.IsNullOrEmpty(game.Front.Hint);
+        if(inYard)FieldMeters.Yard(shapes,labels,game);
+        if(action)
         {
-            if(game.YardNumber>0&&game.YardNumber<=game.Yards.Length)FieldMeters.Yard(shapes,labels,game);
-            else
-            {
-                Rect(-330,-245,660,54,Panel);Text(-307,-224,game.Front.Hint,18,Yellow);
-                Rect(-330,-245,660*game.Front.Hold,5,Mint);
-            }
+            int y=inYard?-300:-245;
+            Rect(-330,y,660,inYard?39:54,Panel);Text(-307,y+(inYard?13:21),game.Front.Hint,18,Yellow);
+            Rect(-330,y,660*game.Front.Hold,5,Mint);
         }
         if(!duel&&game.Front.Site!=null&&home.East)
         {
-            Rect(-230,-305,460,43,Panel);
-            Text(-210,-289,L("СБОРКА ЗАВОДА   ","ASSEMBLY   ")+game.Front.Assembly.ToString("0%"),17,Mint);
-            Rect(-230,-305,460*game.Front.Assembly,4,Mint);
+            int y=inYard&&action?-347:-305;
+            Rect(-230,y,460,43,Panel);
+            Text(-210,y+16,L("СБОРКА ЗАВОДА   ","ASSEMBLY   ")+game.Front.Assembly.ToString("0%"),17,Mint);
+            Rect(-230,y,460*game.Front.Assembly,4,Mint);
         }
         foreach(var w in game.Arrivals)if(w.Local)
         {

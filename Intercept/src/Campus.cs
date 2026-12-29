@@ -42,8 +42,19 @@ public sealed partial class Combat
         int ground=CountGround(group,false),air=CountGround(group,true);
         // Capacity belongs to the field force. Unlocks survive sabotage. The
         // factory controls new launches and can never despawn working units.
-        int max=5+(Tech.Has(group.Mask,7)?1:0)+(Tech.Has(group.Mask,18)?1:0);
-        return new(InfantryUse(group),InfantryCap(group),ground,max,air,2){East=group.HQ==BaseFor(true).HQ};
+        bool advanced=Tech.Has(group.Mask,8),logistics=Tech.Has(group.Mask,18);
+        int max=(advanced?10:Tech.Has(group.Mask,7)?6:5)+(logistics?2:0);
+        int airMax=(advanced?4:2)+(logistics?2:0);
+        bool east=group.HQ==BaseFor(true).HQ;
+        // A live reserve brings exactly its own seats. Losing it removes
+        // both those seats and their use. Paid capacity is unchanged.
+        foreach(var line in group.HQ.Factories)
+        {
+            if(line.Active is not {} v)continue;
+            if(v.Unit==3)airMax+=Seats(v.Unit,east);
+            else max+=Seats(v.Unit,east);
+        }
+        return new(InfantryUse(group),InfantryCap(group),ground,max,air,airMax){East=east};
     }
     internal static string ProductionBlock(CampusView campus,Strength cap,int model,UiLanguage lang)
     {

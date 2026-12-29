@@ -89,9 +89,18 @@ internal static partial class CommandScreen
         {
             var yard=g.Yards[i];
             if((view.Plot(yard.Point)-p).Length>Math.Max(17,Combat.YardRadius*view.Scale))continue;
-            return L("Сбор металла  М","Scrap yard  M")+(i+1)+"    +"+Combat.YardYield+
-                L(" металла за 5 с"," scrap per 5 s")+(yard.Disputed?L("    Добыча остановлена","    Production paused"):
-                yard.Owner==side?L("    Работает","    Online"):L("    Займите площадку пехотой","    Capture on foot"));
+            string mark="M"+(i+1)+"    ";
+            if(yard.Cooldown>0)return mark+L("Экстрактор разрушен. Захват через ","Extractor destroyed. Capture in ")+
+                Math.Ceiling(yard.Cooldown)+L(" с"," s");
+            if(yard.Waiting)return mark+L("Для монтажа освободите основание в круге","Clear the base inside the ring to build");
+            if(yard.Hull<=0)return mark+(yard.Locked?L("Идёт бой за точку","Contested"):
+                yard.Wrecked?L("Займите круг на 4 с для восстановления","Hold the ring for 4s to rebuild"):
+                L("Займите круг на 4 с для постройки","Hold the ring for 4s to build"))+
+                "    +"+Combat.YardYield+L(" металла за 5 с"," scrap per 5s");
+            string health=yard.Owner==side||g.Seen(yard.Point)?"    "+yard.Hull+" / "+Combat.ExtractorHull+" HP":"";
+            return mark+L("Экстрактор","Extractor")+health+(yard.Disputed?L("    Добыча остановлена","    Mining halted"):
+                yard.Owner==side?"    +"+Combat.YardYield+L(" металла за 5 с"," scrap per 5s"):
+                L("    Захватите или уничтожьте","    Capture or destroy"));
         }
         return "";
     }
@@ -170,6 +179,8 @@ internal static partial class CommandScreen
             return name+"   /   LV "+node.Tier+(node.Owner==(home.East?-1:1)?
                 "   /   +"+Combat.GeneratorRate(node.Tier,home.Mask).ToString("0.##")+L(" Э/с"," E/s"):L("   /   Враг","   /   Enemy"));
         }
+        string hint=terrain.PassageHint(g);
+        if(hint.Length>0){color=cold;return hint;}
         string place=terrain.Location(spot,g.Language);
         if(terrain.RoomAt(spot))
         {

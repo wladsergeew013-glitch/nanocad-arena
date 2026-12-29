@@ -29,6 +29,16 @@ public sealed partial class Combat
             return Clip(a.Dot(front),path.Dot(front),length)&&Clip(a.Dot(right),path.Dot(right),width)&&
                    Clip(start.Z-(z0+z1)*.5,path.Z,(z1-z0)*.5)?lo:1;
         }
+        // Separate the two floor footprints on all four rectangle axes.
+        public bool Overlaps(ShelterWall wall)
+        {
+            if(wall.Low.Z>=z1||wall.High.Z<=z0)return false;
+            V d=(wall.Low+wall.High)*.5-center,e=(wall.High-wall.Low)*.5;
+            return Math.Abs(d.X)<e.X+length*Math.Abs(front.X)+width*Math.Abs(right.X)&&
+                Math.Abs(d.Y)<e.Y+length*Math.Abs(front.Y)+width*Math.Abs(right.Y)&&
+                Math.Abs(d.Dot(front))<length+e.X*Math.Abs(front.X)+e.Y*Math.Abs(front.Y)&&
+                Math.Abs(d.Dot(right))<width+e.X*Math.Abs(right.X)+e.Y*Math.Abs(right.Y);
+        }
         // Positive only when a standing/crouched actor intersects the hull.
         public double Depth(V eye,bool duck=false)
         {

@@ -19,6 +19,24 @@ public sealed partial class Combat
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
+            if(map.Snow)
+            {
+                foreach(var team in new[]{Team.T,Team.CT})
+                foreach(bool resize in new[]{false,true})
+                {
+                    var pilot=new Player(scene);
+                    var opening=new Combat(scene,true,new CombatPreferences(resize?15:127,1,4,10,team,UiLanguage.English,false),16044);
+                    opening.RestartRound(pilot,true);
+                    if(resize)
+                    {
+                        scene.UpdateBreaches(new BreachView[scene.BreachSites.Length]);
+                        opening.SetBotCount(127,pilot);
+                    }
+                    Require(opening.Bots.Count==127&&scene.CollisionWalls.Length>=6,"restored walls in large match");
+                    foreach(var b in opening.Bots)
+                        Require(scene.CanOccupy(b.Home)&&scene.CanOccupy(b.Eye),$"initial position / {team} resize={resize} #{b.Id} {b.Eye}");
+                }
+            }
             bool east=map.Snow;
             var player=new Player(scene);
             var g=new Combat(scene,true,new CombatPreferences(east?123:127,1,4,10,east?Team.CT:Team.T,UiLanguage.English,false),185);

@@ -14,6 +14,8 @@ public sealed partial class Combat
                 game=Range(scene,east,out p);
                 game.TestInterception(p);
                 game=Range(scene,east,out p);
+                game.TestCourseInterception();
+                game=Range(scene,east,out p);
                 game.TestCruiserOrders(p);
                 game=Range(scene,east,out p);
                 game.TestCruiserRange(p);
@@ -202,6 +204,20 @@ public sealed partial class Combat
         Require(cruiser.Value.Valid(),"old mark survives new destination");
         Time+=.965;CruiserTick(player);
         Require(priority.Health<100,"committed shot still lands");
+
+        // The last shot can fall between two simulation samples. Resolve
+        // it once even if the second sample is on the departure tangent.
+        cruiser=ship;priority.Health=100;
+        Time=ship.Started+CruiserView.Exit-CruiserView.Lead-.01;
+        CruiserTick(player);
+        Require(cruiser?.Mark is {} late&&AirPass.Span(late,priority.Eye)<.01,"last patrol warning");
+        Time=cruiser!.Value.Fires-.01;CruiserTick(player);
+        Require(priority.Health==100&&cruiser?.Mark!=null,"wait through penultimate sample");
+        Time+=.03;CruiserTick(player);
+        Require(cruiser is {Mark:null,Fires:0}&&priority.Health<100,"departure resolves scheduled shot");
+        double after=priority.Health;
+        Time+=2;CruiserTick(player);
+        Require(priority.Health==after&&cruiser?.Mark==null,"no further fire on departure");
         Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} covering fire checks up to {AirPass.Span(patrol,enemy.Eye)/36:0} m");
     }
 
@@ -280,7 +296,16 @@ public sealed partial class Combat
         tickets=CallRules.CruiserPass;
         Input('Q','7');Mark(south);
         Require(callsOpen&&strike.Redirect==original.Id&&strike.Ready&&!MapOpen,"Q7 can re-route a moving vessel");
-        Point(new(447,-186,0));
+        var submit=new V(447,-186,0);
+        var move=submit-callPointer;
+        Advance(player,new GameInput(Dx:move.X,Dy:-move.Y){PointerScale=1},.016);
+        Advance(player,new GameInput(Score:true,Actions:new[]{13}),.016);
+        Require(score&&callsOpen&&strike.Ready&&cruiser==first,"Tab blocks Enter over Q7");
+        Advance(player,new GameInput(Score:true,Fire:true),.016);
+        Advance(player,new GameInput(Fire:true),.016);
+        Require(!score&&callsOpen&&strike.Ready&&cruiser==first,"Tab blocks a held click over Q7");
+        Input();
+        Point(submit);
         var second=cruiser!.Value;
         Require(!callsOpen&&second.Valid()&&AirPass.Span(second.Patrol,south)<.01&&tickets==CallRules.CruiserPass,"button keeps saved reward");
         Continuous(first,second);
@@ -306,6 +331,39 @@ public sealed partial class Combat
         Input('K');
         Require(MapOpen&&!callsOpen,"never command enemy ship");
         Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} map order and course checks");
+    }
+
+    private void TestCourseInterception()
+    {
+        const double dt=.025;
+        home.Unit=3;home.Hull=HullCapacity(3);home.Autonomous=true;
+        home.Module=3;home.NextAttack=home.AirUntil=0;
+        home.Position=new(TacticalView.West+290,TacticalView.South+295,FlightRules.Ceiling);
+        rival.Unit=0;
+        var ship=new CruiserView(++strikeSerial,-Side,7,new V(5200,3100,64.03),Time,CruiserView.Armor);
+        cruiser=ship;
+        Time+=CruiserView.Entry;
+        void Step()
+        {
+            previousFrame=Time;Time+=dt;
+            TurnHead(home,dt);SkyTick(home,rival,dt);
+        }
+        for(int i=0;i<200&&home.Seeker==null;i++)Step();
+        var pose=ship.Pose(Time);
+        double distance=(pose.Center-UnitCenter(home)).Length;
+        if(home.Seeker==null||home.LockedShip!=ship.Id||distance<250*36)
+            throw new InvalidOperationException($"Distant cruiser lock / {scene.Arena.Name(Language)} side {Side}");
+        // Change course after launch. A shot at the launch-time position or
+        // at a straight extrapolation of the initial tangent must miss.
+        var next=new V(3700,-1900,64.03);
+        if(CruiserLeg.Plan(pose,next,Time) is not {} leg||Math.Abs(leg.Bend)<.4||!leg.Valid(next,ship.Started))
+            throw new InvalidOperationException("Invalid cruiser turn in interception test");
+        cruiser=ship with{Patrol=next,Course=leg};
+        while(Time<leg.Arrival&&home.Seeker!=null)Step();
+        if(cruiser?.Hull>=ship.Hull||home.Seeker!=null||Time>=leg.Arrival||
+            (cruiser!.Value.Pose(Time).Center-pose.Center).Length<1000)
+            throw new InvalidOperationException($"Missed course change / {scene.Arena.Name(Language)} side {Side}");
+        Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / guided interception after course change at {distance/36:F0} m");
     }
 
     private void TestInterception(Player player)

@@ -66,7 +66,7 @@ public sealed partial class Scene
     private sealed record Face(int Id,V[] Points,V Normal,int Texture,double[] S,double[] T)
     {
         internal V Center=Points.Aggregate(new V(),(a,b)=>a+b)*(1.0/Points.Length);
-        internal double Reach,Radius;
+        internal double Reach,Radius,PaintLimit=double.PositiveInfinity;
     }
     private readonly Dictionary<int,Face> faces=new();
     private readonly string[] materials;
@@ -82,6 +82,8 @@ public sealed partial class Scene
     private readonly byte[][] visibility;
     private readonly int[][] leafFaces;
     private readonly int faceCapacity;
+    private readonly bool[] visibleInLeaf;
+    private int lastLeaf=-1;
     internal Winter.Room[] Rooms {get;}
     private readonly V minimum,maximum;
     public readonly V[] TerroristSpawns,CounterSpawns;
@@ -154,7 +156,11 @@ public sealed partial class Scene
             }
         }
         Rooms=Winter.ReadRooms(r);
+        var footings=arena.Snow?Winter.Footings(faces.Values.Select(f=>(f.Points,f.Normal,materials[f.Texture]))):Array.Empty<Winter.Foot>();
+        if(arena.Snow)winterDetails=new WinterSet(this).Bake(footings,r);
+        ReadBreaches(r);
         faceCapacity=faces.Keys.Max()+1;
+        visibleInLeaf=new bool[faceCapacity];
         surfaceColors=new int[faceCapacity];
         surfaceArt=new Freight.Layer[faceCapacity][];
         linework=new DraftMark[4][][];
@@ -177,7 +183,9 @@ public sealed partial class Scene
                 else if(face.Normal.Z<-.9)surfaceColors[id]=0x151F2E;
             }
             if(arena.Snow)surfaceColors[id]=Winter.Color(materials[face.Texture],face.Normal,surfaceColors[id]);
-            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            surfaceArt[id]=arena.Snow?Winter.Panels(face.Points,face.Normal,materials[face.Texture],id,Rooms,footings):Freight.Bake(face.Points,face.Normal,materials[face.Texture],arena.Demolition,id);
+            if(arena.Snow&&surfaceArt[id].Length>0&&materials[face.Texture]!="dock")
+                face.PaintLimit=surfaceArt[id].Max(layer=>layer.Range);
             // Both terminal palettes and both detail levels are ready before the first frame.
             for(int site=0;site<2;site++)
             {
@@ -265,15 +273,20 @@ public sealed partial class Scene
     {int n=root;while(n>=0){var a=nodes[n];n=a[PlaneDistance(p,a[0])>=0?1:2];}return -n-1;}
     private bool[] VisibleFaces(V eye,out byte[] pvs)
     {
-        int leaf=Leaf(eye);pvs=visibility.Length==1?visibility[0]:visibility[leaf];var allowed=new bool[faceCapacity];
-        if(visibility.Length==1){Array.Fill(allowed,true);return allowed;}
+        // The BSP visibility set is independent of rotation. The camera
+        // cone and the opaque screen tiles are still rebuilt every frame.
+        int leaf=visibility.Length==1?0:Leaf(eye);
+        pvs=visibility[leaf];
+        var allowed=visibleInLeaf;
+        if(lastLeaf==leaf)return allowed;
+        lastLeaf=leaf;
+        if(leaf==0){Array.Fill(allowed,true);return allowed;}
+        Array.Clear(allowed);
         void Mark(int l){foreach(int id in leafFaces[l])if(id<allowed.Length)allowed[id]=true;}
         Mark(leaf);
-        if(leaf==0){for(int i=0;i<allowed.Length;i++)allowed[i]=true;return allowed;}
         for(int i=1;i<leafFaces.Length&&i<=pvs.Length*8;i++)if((pvs[(i-1)>>3]&(1<<((i-1)&7)))!=0)Mark(i);
         return allowed;
     }
-    internal ShelterWall[] Shelters {get;set;}=Array.Empty<ShelterWall>();
     // Exact point-segment BSP trace; solid brush models participate as well as the world.
     internal RoadGrid? Roads {get;}
     // terrain.py appends the rolling surface as a separate movement hull.
@@ -301,9 +314,28 @@ public sealed partial class Scene
     // Both conquest BSPs close at 64 metres. Retain the lower support
     // delivery corridor so the last seconds of a drop remain visible.
     internal const double SkyCeiling=2304,DropCeiling=696;
+    // Include the fuselage, raised debris joints and ground below street level.
+    internal const double GroundProbe=SkyCeiling+512;
     internal bool OpenColumn(V p)=>p.Z<DropCeiling&&Trace(p,p with{Z=DropCeiling})>=.999;
     public double Trace(V from,V to)=>Trace(from,to,out _);
-    public double Trace(V from,V to,out V normal)
+    public double Trace(V from,V to,out V normal)=>Trace(from,to,out normal,out _);
+    internal double Trace(V from,V to,out V normal,out int obstacle,bool ignoreExtractors=false)
+    {
+        obstacle=-1;
+        double best=TraceTerrain(from,to,out normal);
+        foreach(ref readonly var wall in CollisionWalls.AsSpan())
+        {
+            if(from.X<wall.Low.X&&to.X<wall.Low.X||from.X>wall.High.X&&to.X>wall.High.X||
+               from.Y<wall.Low.Y&&to.Y<wall.Low.Y||from.Y>wall.High.Y&&to.Y>wall.High.Y)continue;
+            if(ignoreExtractors&&wall.Slot<=~BreachView.Limit)continue;
+            double t=wall.Fraction(from,to,out var axis);
+            if(t<best){best=t;normal=axis;obstacle=wall.Slot<0?~wall.Slot:-1;}
+        }
+        return best;
+    }
+    // Render workers read movable obstacles from their snapshot, not from
+    // the live game. A peer can be looking at a different wall state.
+    internal double TraceTerrain(V from,V to,out V normal)
     {
         double best=1;V foundNormal=new(),closestNormal=new();
         double Visit(int n,V a,V b,double ta,double tb,int depth,V entryNormal)
@@ -322,11 +354,6 @@ public sealed partial class Scene
         {
             double hit=Visit(hull,from,to,0,1,0,new());
             if(hit<best){best=hit;closestNormal=foundNormal;}
-        }
-        foreach(var wall in Shelters)
-        {
-            double t=wall.Fraction(from,to,out var axis);
-            if(t<best){best=t;closestNormal=axis;}
         }
         normal=closestNormal;
         return best;
@@ -362,7 +389,7 @@ public sealed partial class Scene
     internal bool ConstructionAt(V eye,bool duck=false)
     {
         if(TowerMask!=0&&InTower(eye,duck))return true;
-        foreach(var wall in Shelters)if(wall.Overlaps(eye,duck))return true;
+        foreach(ref readonly var wall in CollisionWalls.AsSpan())if(wall.Overlaps(eye,duck))return true;
         return false;
     }
     public bool CanOccupy(V eye,bool limitArea=true,bool duck=false)=>
@@ -418,7 +445,7 @@ public sealed partial class Scene
         {
             var from=eye+forward*distance;
             if(Trace(eye,from)<.999)continue;
-            var to=from-new V(0,0,2048);double fraction=Trace(from,to);
+            var to=from-new V(0,0,GroundProbe);double fraction=Trace(from,to);
             if(fraction>0&&fraction<1)return from+(to-from)*fraction+new V(0,0,1.5);
         }
         // No floor (e.g. outside valid map bounds): retain a recoverable item at
@@ -447,12 +474,23 @@ public sealed partial class Scene
         return false;
     }
     internal bool GroupModels {get;set;}=true;
+    // Keep only the BSP planes that could actually split the current pose.
+    // The usual case is a small tree over a handful of leaves. Reuse it for
+    // all surfaces, preserving their order and the original clipping planes.
+    private readonly record struct Cut(int Plane,int Front,int Back);
+    private readonly List<Cut> modelCuts=new(64);
+    private readonly List<Patch> fieldParts=new(256);
+    private const int NoLeaf=int.MinValue;
+
     private void InsertModel(List<Patch> body,Dictionary<int,List<Patch>> target)
     {
         if(body.Count==0)return;
+        if(!GroupModels||body.Count<6)
+        {
+            foreach(var part in body)Insert(root,part,target);
+            return;
+        }
         // Use the extremal vertices of this pose, including weapon extensions.
-        // The BSP is not necessarily axis-aligned. For an intersected plane,
-        // resume the original per-face split at exactly this node and depth.
         double x0=double.MaxValue,y0=double.MaxValue,z0=double.MaxValue;
         double x1=double.MinValue,y1=double.MinValue,z1=double.MinValue;
         foreach(var part in body)
@@ -462,48 +500,70 @@ public sealed partial class Scene
                 if(p.Y<y0)y0=p.Y;if(p.Y>y1)y1=p.Y;
                 if(p.Z<z0)z0=p.Z;if(p.Z>z1)z1=p.Z;
             }
-        int n=root,depth=0;
-        while(n>=0)
+        int Subtree(int n,int depth)
         {
-            if(depth>100)return;
-            var node=nodes[n];var plane=planes[node[0]];
-            double a=plane[0],b=plane[1],c=plane[2];
-            double lo=(a>=0?x0:x1)*a+(b>=0?y0:y1)*b+(c>=0?z0:z1)*c-plane[3];
-            occupiedNodes[n]=true;
-            if(lo>=-.01)n=node[1];
-            else
+            while(n>=0)
             {
+                if(depth++>100)return NoLeaf;
+                var node=nodes[n];var plane=planes[node[0]];
+                double a=plane[0],b=plane[1],c=plane[2];
+                double lo=(a>=0?x0:x1)*a+(b>=0?y0:y1)*b+(c>=0?z0:z1)*c-plane[3];
+                occupiedNodes[n]=true;
+                if(lo>=-.01){n=node[1];continue;}
                 double hi=(a>=0?x1:x0)*a+(b>=0?y1:y0)*b+(c>=0?z1:z0)*c-plane[3];
-                // Coplanar faces go to the front in Insert, even when the rest is behind.
-                if(hi>=-.01)
-                {
-                    foreach(var part in body)Insert(n,part,target,depth);
-                    return;
-                }
-                n=node[2];
+                // Coplanar faces go to the front, even if the rest is behind.
+                if(hi<-.01){n=node[2];continue;}
+                int first=Subtree(node[1],depth),second=Subtree(node[2],depth);
+                if(first==NoLeaf&&second==NoLeaf)return NoLeaf;
+                modelCuts.Add(new(node[0],first,second));
+                return modelCuts.Count-1;
             }
-            depth++;
+            return depth>100||leaves[-n-1]==-2?NoLeaf:n;
         }
-        if(depth>100||leaves[-n-1]==-2)return;
-        if(!target.TryGetValue(n,out var list))target[n]=list=new();
+
+        modelCuts.Clear();
+        int start=Subtree(root,0);
+        if(start==NoLeaf)return;
+        if(start>=0)
+        {
+            foreach(var part in body)Insert(start,part,target,model:true);
+            return;
+        }
+        if(!target.TryGetValue(start,out var list))target[start]=list=new();
         list.AddRange(body);
     }
-    private void Insert(int n,Patch patch,Dictionary<int,List<Patch>> target,int depth=0)
+
+    private void Insert(int n,Patch patch,Dictionary<int,List<Patch>> target,int depth=0,bool model=false)
     {
-        if(patch.Points.Length<3||depth>100)return;
-        if(n<0)
+        if(patch.Points.Length<3)return;
+        while(n>=0)
         {
-            if(leaves[-n-1]==-2)return;
-            if(!target.TryGetValue(n,out var list))target[n]=list=new();list.Add(patch);return;
+            if(depth++>100)return;
+            Cut cut;
+            if(model)cut=modelCuts[n];
+            else
+            {
+                if(scratch!=null)occupiedNodes[n]=true;
+                var node=nodes[n];cut=new(node[0],node[1],node[2]);
+            }
+            var plane=planes[cut.Plane];bool front=true,back=true;
+            double x=plane[0],y=plane[1],z=plane[2],w=plane[3];
+            foreach(var p in patch.Points)
+            {
+                double d=p.X*x+p.Y*y+p.Z*z-w;
+                if(d<-.01)front=false;
+                if(d>.01)back=false;
+            }
+            if(front){n=cut.Front;continue;}
+            if(back){n=cut.Back;continue;}
+            if(cut.Front!=NoLeaf)Insert(cut.Front,Split(patch,cut.Plane,1),target,depth,model);
+            if(cut.Back==NoLeaf)return;
+            n=cut.Back;patch=Split(patch,cut.Plane,-1);
+            if(patch.Points.Length<3)return;
         }
-        if(scratch!=null)occupiedNodes[n]=true;
-        var node=nodes[n];var plane=planes[node[0]];bool front=true,back=true;
-        double x=plane[0],y=plane[1],z=plane[2],w=plane[3];
-        foreach(var p in patch.Points){double d=p.X*x+p.Y*y+p.Z*z-w;if(d<-.01)front=false;if(d>.01)back=false;}
-        if(front){Insert(node[1],patch,target,depth+1);return;}
-        if(back){Insert(node[2],patch,target,depth+1);return;}
-        Insert(node[1],Split(patch,node[0],1),target,depth+1);
-        Insert(node[2],Split(patch,node[0],-1),target,depth+1);
+        if(n==NoLeaf||depth>100||leaves[-n-1]==-2)return;
+        if(!target.TryGetValue(n,out var list))target[n]=list=new();
+        list.Add(patch);
     }
     private Patch Split(Patch source,int plane,int sign)
     {
@@ -603,27 +663,7 @@ public sealed partial class Scene
         Array.Clear(occupiedNodes);
         void Screen(int color,params V[] p)=>polygons.Add(new(p,color));
         Screen(DraftGeometry.Black,new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0));
-        if(!Arena.Demolition)
-        {
-            // Azimuth wraps at 2 pi. The two distant ridgelines sit behind every BSP leaf.
-            double horizon=-focal*forward.Z/Math.Max(.001,up.Z);
-            void Band(double low,double high,int color)
-            {
-                double y=Math.Max(-450,low),top=Math.Min(450,high);
-                if(top>y)Screen(color,new(-800,y,0),new(800,y,0),new(800,top,0),new(-800,top,0));
-            }
-            Band(-450,450,Arena.Snow?0x375681:0x709CB4);
-            Band(-450,horizon+focal*.49,Arena.Snow?0x5987B0:0x84ADBE);
-            Band(-450,horizon+focal*.36,Arena.Snow?0x86B2D2:0xA3C4CC);
-            Band(-450,horizon+focal*.25,Arena.Snow?0xDDE6EE:0xD5D5CA);
-            Band(-450,horizon+focal*.15,0xF5D6AF);
-            foreach(var facet in Arena.Snow?Alpine:Coastal)
-            {
-                if(facet.Axis.Dot(forward)<-.34)continue;
-                var projected=ProjectPoints(facet.Vertices,default,right,up,forward,focal,display);
-                if(projected.Length>=3)polygons.Add(new(projected,facet.Color));
-            }
-        }
+        if(!Arena.Demolition)DrawHorizon(polygons,eye,right,up,forward,focal,display,Arena.Snow);
         void Project(Patch patch)
         {
             var delta=patch.Center-eye;
@@ -640,9 +680,20 @@ public sealed partial class Scene
         PrepareOcclusion(eye,right,up,forward,focal,lens,allowed,display);
         PrepareShadows(eye,lens,allowed,combat?.Actors.Length??0);
         var actors=renderScratch.Leaves;
+        if(Arena.Snow)SnowDetails(actors,eye,lens,focal);
         if(combat is not null)
         {
-            foreach(var p in WorldArt.Field(this,combat,eye,right,up,focal,flames))Insert(root,p,actors);
+            fieldParts.Clear();
+            foreach(var p in WorldArt.Field(this,combat,eye,right,up,focal,flames,renderScratch))
+            {
+                if(fieldParts.Count!=0&&fieldParts[0].FaceId!=p.FaceId)
+                {
+                    InsertModel(fieldParts,actors);
+                    fieldParts.Clear();
+                }
+                fieldParts.Add(p);
+            }
+            InsertModel(fieldParts,actors);
             foreach(var drop in combat.Drops)
             {
                 var d=drop.Position-eye;
@@ -735,9 +786,21 @@ public sealed partial class Scene
                 if(art.Length!=0)
                 {
                     double distance=faceDistance*(720/focal);
-                    foreach(var layer in art)
+                    bool ground=Arena.Snow&&materials[face.Texture]=="dock";
+                    if(Arena.Snow&&!ground&&distance<=face.PaintLimit)
+                        distance/=Math.Sqrt(Math.Max(.11,face.Normal.Dot(eye-face.Center)/faceDistance));
+                    if(distance<=face.PaintLimit)
+                    foreach(ref readonly var layer in art.AsSpan())
                     {
-                        if(distance>layer.Range)continue;
+                        if(ground)
+                        {
+                            // A ground face can span many streets, so use the
+                            // actual mark rather than the centre of its leaf.
+                            V delta=layer.Points[0]-eye;
+                            double sq=delta.Dot(delta),reach=layer.Range*(focal/720);
+                            if(sq>reach*reach||layer.Range<ClipDepth&&sq*Math.Sqrt(sq)>reach*reach*eye.Z)continue;
+                        }
+                        else if(distance>layer.Range)continue;
                         var poly=ProjectPoints(layer.Points,eye,right,up,forward,focal,display);
                         if(poly.Length>=3)polygons.Add(new(poly,Tint(layer.Color,range),face.Id));
                     }
@@ -749,17 +812,8 @@ public sealed partial class Scene
             DrawNode(node[front?1:2]);
         }
         DrawNode(root);
-        if(Arena.Snow&&combat is {Paused:false}&&Trace(eye,eye with{Z=maximum.Z-1})>=.999)
-        {
-            double elapsed=combat.Time;
-            for(int i=0;i<100;i++)
-            {
-                double x=(i*671.37+elapsed*41+Math.Sin(elapsed*.95+i)*16-combat.PlayerYaw*(1600/Math.Tau))%1600;
-                double y=(i*327.48-elapsed*(43+8*(i%7))-forward.Z*417)%900;
-                x=(x+1600)%1600-800;y=(y+900)%900-450;
-                PortHud.Box(polygons,x,y,1+i%3,1+i%4,i%4==0?0xC6E0F5:0xFCFEFF);
-            }
-        }
+        if(Arena.Snow&&combat is {Paused:false}&&OpenToSnow(eye,combat.Walls))
+            Winter.Snowfall(polygons,combat.Time,eye,right,up,forward,focal,display);
         if(camera is not null&&!HideInterface)
         {
             if(combat is {Calls.Open:true,Paused:false,Score:false,Dead:false})

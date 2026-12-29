@@ -26,6 +26,7 @@ public sealed class Navigation
     }
     public readonly Dictionary<int,Area> Areas=new();
 #if INTERCEPT
+    internal HashSet<int>? BlockedPassages {get;set;}
     // Include a halo of one tile. For a point inside the tile all omitted
     // areas are at least Tile units away. Preserve insertion order on ties.
     private const int Tile=160;
@@ -67,10 +68,34 @@ public sealed class Navigation
 #endif
         return Compat.MinBy(Areas.Values,a=>(a.Closest(eye)-eye).Length)!;
     }
+#if INTERCEPT
+    // A standing actor can be adjacent to a barricade but still belong to
+    // its coarse NAV cell. Start on its own side instead of steering through
+    // the closed panel to the first portal. Leave Nearest() a terrain query.
+    private Area RouteEnd(V p)
+    {
+        var nearest=Nearest(p);
+        if(BlockedPassages==null||!BlockedPassages.Contains(nearest.Id)||
+           !close.TryGetValue((Cell(p.X),Cell(p.Y)),out var nearby))return nearest;
+        double distance=double.MaxValue;
+        foreach(var candidate in nearby)
+        {
+            if(BlockedPassages.Contains(candidate.Id))continue;
+            var d=candidate.Closest(p)-p;
+            double cost=d.Dot(d);
+            if(cost<distance){distance=cost;nearest=candidate;}
+        }
+        return nearest;
+    }
+#endif
     public List<V> Path(V from,V to,HashSet<int>? avoid=null)=>Path(from,to,avoid,null);
     internal List<V> Path(V from,V to,HashSet<int>? avoid,Dictionary<int,double>? extra)
     {
+#if INTERCEPT
+        int start=RouteEnd(from).Id,end=RouteEnd(to).Id;
+#else
         int start=Nearest(from).Id,end=Nearest(to).Id;
+#endif
         var queue=new MinQueue<int>();var costs=new Dictionary<int,double>{{start,0}};var previous=new Dictionary<int,int>();queue.Enqueue(start,0);
         while(queue.TryDequeue(out int id,out _))
         {
@@ -78,6 +103,9 @@ public sealed class Navigation
             foreach(var link in area.Links)
             {
                 var next=Areas[link[0]];if((next.Flags&3)!=0||avoid?.Contains(next.Id)==true)continue;
+#if INTERCEPT
+                if(BlockedPassages?.Contains(next.Id)==true)continue;
+#endif
                 double length=(next.Center-area.Center).Length;
                 if(extra!=null&&extra.TryGetValue(next.Id,out var rate))length*=1+rate;
                 double cost=costs[id]+length;

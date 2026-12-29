@@ -75,7 +75,20 @@ public sealed partial class Combat
                 g.PublishPeer(player);
                 ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.ShotIndex==2,4000),"plasma packet");
                 ExpectArms(join.Latest!.Frame.Flights is [{Rocket:false}]&&b.Magazine==2,"guest plasma");
-                Console.WriteLine($"PASS room {(east?"Collective":"Dominion")} / 7 pellets, 1 trigger, spatial audio and plasma in flight");
+
+                // Send an actual changed course through the shared room. The
+                // guest sees the same ship without opening the host's map.
+                ExpectArms(g.DispatchCruiser(new V(888,1395,64.03),null),"room cruiser");
+                g.Handle('M');g.Handle('K');
+                g.callPointer=StrikeSelection.FromChart(g.strike.View.Plot(new V(-2490,2643,64.03)));
+                g.StrikePointer(new GameInput(Fire:true));g.CommitStrike();
+                ExpectArms(g.MapOpen&&g.cruiser is {Course:not null},"host map order");
+                g.Time+=.08;g.PublishPeer(player);
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.Cruiser==g.cruiser,4000),"guest receives the course");
+                var guestFrame=join.Latest!.Frame;
+                ExpectArms(!guestFrame.Field.Open&&!guestFrame.Calls.Open&&guestFrame.Calls.Strike==default&&
+                    guestFrame.Cruiser!.Value.Pose(guestFrame.Time)==g.cruiser!.Value.Pose(g.Time),"guest view during a turn");
+                Console.WriteLine($"PASS room {(east?"Collective":"Dominion")} / 7 pellets, 1 trigger, spatial audio, plasma and cruiser course");
             }
             finally
             {

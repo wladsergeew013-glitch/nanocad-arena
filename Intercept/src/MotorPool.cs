@@ -9,8 +9,17 @@ public sealed partial class Combat
     private bool Allied(Base b)=>b.HQ==home.HQ;
     private bool Engaged(Base vehicle)=>vehicle.Unit!=0&&vehicle.AirUntil<=Time&&
         (vehicle.Autonomous||vehicle.Driver is {Pilot:true,Health:>0}||Driving&&vehicle==home);
+    // The slot belongs to a faction. Unit identifies the model, never a
+    // specific vehicle. Serial distinguishes successive lives in this slot.
+    private static Base? VehicleById(Base team,int id)
+    {
+        if(id<=0||id>team.Vehicles.Count)return null;
+        var vehicle=team.Vehicles[id-1];
+        return vehicle.Unit==0?null:vehicle;
+    }
     private static Base? Chassis(Base team,int unit)
     {
+        if(team.Unit==unit&&unit!=0)return team;
         foreach(var v in team.Vehicles)if(v.Unit==unit&&unit!=0)return v;
         return null;
     }
@@ -18,12 +27,6 @@ public sealed partial class Combat
     {
         if(b.Pilot)foreach(var v in BaseFor(b.IsCt).Vehicles)if(v.Driver==b)return v;
         return null;
-    }
-    private bool SelectChassis(int unit)
-    {
-        if(Driving||Chassis(home,unit) is not {} next)return false;
-        home=next;
-        return true;
     }
     private BaseView[] MotorPool()
     {
@@ -58,6 +61,12 @@ public sealed partial class Combat
         }
         return best;
     }
+    private bool DepartureClear(V pad,double yaw)
+    {
+        for(double z=pad.Z;z<FlightRules.Departure;z+=24)
+            if(!VehicleSpace(3,pad with{Z=z},yaw))return false;
+        return VehicleSpace(3,pad with{Z=FlightRules.Departure},yaw);
+    }
     private bool FindPad(int unit,bool east,out V spawn,Base? ignore=null)
     {
         var bay=Strongholds.Bay(east);
@@ -66,7 +75,7 @@ public sealed partial class Combat
         {
             var pad=Strongholds.FlightPad(east);
             if(scene.TryWalk(pad,default,out spawn,64)&&ParkingClear(unit,spawn,ignore)&&
-               VehicleSpace(unit,spawn,east?Math.PI:0))return true;
+               DepartureClear(spawn,east?Math.PI:0))return true;
         }
         foreach(var offset in new (int X,int Y)[]{(0,0),(184,-336),(0,432),(445,-374),(228,666),(650,-228),(670,240)})
         {
@@ -74,6 +83,7 @@ public sealed partial class Combat
             var target=bay+new V(direction*offset.X,direction*offset.Y,0);
             if(!scene.TryWalk(target,default,out var p,64)||!ParkingClear(unit,p,ignore)||
                !VehicleSpace(unit,p,east?Math.PI:0))continue;
+            if(unit==3&&!DepartureClear(p,east?Math.PI:0))continue;
             spawn=p;return true;
         }
         spawn=default;return false;

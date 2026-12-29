@@ -94,6 +94,7 @@ public sealed partial class Combat
         string L(string a,string b)=>Language.Pick(a,b);
         if(!StationSpace(caller?.IsCt??Side<0))return L("Уже 4 станции","4 active stations");
         if(Strongholds.Reserved(spot,30))return L("Оставьте проход к ядру","Keep the core approach clear");
+        if(ExtractorReserved(spot,24))return L("Площадка экстрактора","Extractor site");
         if(postsInPlay.Any(post=>Across(spot,post.Eye)<112))return L("Рядом станция","Station nearby");
         if(PodNearby(spot,CapsuleHull.Turret))return L("Сброс капсулы","Pod landing");
         if(sectors.Any(s=>Across(spot,s.Center)<(s.Hull>0?122:66)))return L("Рядом редут","Outpost nearby");
@@ -349,7 +350,7 @@ public sealed partial class Combat
                 // Use the observer's acquired target. Do not spend influence on
                 // parked chassis or replace a counter already carried by this unit.
                 if(b.TargetId< -1&&b.WeaponId!="knife"&&Time>=b.NextShot&&StaffCanOrder(team,1)&&
-                    Chassis(BaseFor(!b.IsCt),-1-b.TargetId) is {} enemy&&Engaged(enemy))
+                    TrackedVehicle(b) is {} enemy)
                 {
                     var target=UnitCenter(enemy);
                     double range=(target-b.Eye).Length;

@@ -65,7 +65,7 @@ internal static class FundScreen
         T(-742,76,L("РАЗРЕШЕНИЯ","PERMISSIONS"),21);
         T(-457,77,L("РАСХОДЫ ШТАБА","HQ SPENDING"),15,soft);
         string[] names={L("Генераторы","Generators"),L("Исследования","Research"),
-            L("Выпуск техники","Vehicle production"),L("Покупка модулей","Module purchases"),
+            L("Выпуск техники","Vehicle production"),L("Автоподбор модулей","Auto-fit modules"),
             L("Защита базы","Base defense"),L("Войска и оснащение","Troops and gear"),
             h.East?L("Мини-завод","Assembly plant"):L("Капсулы бойцов","Squad drops")};
         for(int i=0;i<7;i++)

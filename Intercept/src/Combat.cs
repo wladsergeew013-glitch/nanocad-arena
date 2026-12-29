@@ -35,6 +35,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public Specialty Class {get;init;}
  public V? CareGoal {get;init;}
  public double CareProgress {get;init;}
+ public V? RepairPoint {get;init;}
  public int Life {get;init;}
  public string Job {get;init;}="";
  public int Suit {get;init;}
@@ -134,7 +135,7 @@ public sealed partial class Combat
         public double WaveDelay=10;
         internal LossKind Loss;
         internal int Helping=-1;
-        internal double Treating,NextCare,BlockedCare,DressUntil,BandageAt;
+        internal double Treating,NextCare,BlockedCare,DressUntil,BandageAt,NextRepair;
         internal bool Dressing;
         public bool Pilot;
         public EndEffect End;
@@ -148,6 +149,7 @@ public sealed partial class Combat
         internal int SlashTarget;
         internal double VeilEnd,VeilReady;internal Work? Project;internal double WorkTime,WorkAfter,WorkLimit;
         internal int Stage,Claim=-1;
+        internal int TargetSerial;
         internal V Goal;
         internal double FiredAt=-100;
         internal Counter Drawn;
@@ -624,7 +626,7 @@ public sealed partial class Combat
                 bool critical=head&&Weapon.Id is "orion" or "awp";
                 Damage(victim,damage*(head?2.5:1),true,point,critical:critical,source:origin);
             }
-            else if(kind==MossTarget.Surface)
+            else if(kind is MossTarget.Surface or MossTarget.Breach)
             {
                 AddImpact(new(point,Time,false){Normal=hit.Normal,Spark=hit.Vehicle!=null});
                 if(hit.Vehicle!=null)kind=MossTarget.Ally;
@@ -632,10 +634,10 @@ public sealed partial class Combat
             else if(kind is not (MossTarget.Ally or MossTarget.Range))
             {
                 var change=StrikeSolid(kind,hit.Id,hit.Vehicle,Side,Weapon,damage,true);
-                if(kind==MossTarget.Hull&&change.Before==change.After)
+                if(kind==MossTarget.Hull&&change.Before==change.After||kind==MossTarget.Extractor&&change.After>0)
                     AddImpact(new(point,Time,false){Normal=direction*-1,Spark=true});
                 if(change.Before>change.After&&kind is not (MossTarget.Hull or MossTarget.Station or MossTarget.Base))
-                    Confirm(change.Before-change.After,change.After==0);
+                    Confirm(change.Before-change.After,change.After==0&&kind!=MossTarget.Extractor);
             }
             report.Add(distance,kind,kind==MossTarget.Actor&&hit.Victim!.Vest<shield);
         }
@@ -804,6 +806,7 @@ public sealed partial class Combat
             }
             if(Progression&&pods.Count>0&&EvadePod(bot,player,dt))continue;
             if(Progression&&(attacks.Count>0||cruiser?.Mark!=null)&&EvadeStrike(bot,player,dt))continue;
+            if(Progression&&ClearExtractorSite(bot,player,dt))continue;
             bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
             if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
@@ -876,7 +879,7 @@ public sealed partial class Combat
                         // Never abandon a viable infantry target just to shoot at armour we cannot pierce.
                         if(target!=null&&Kits[bot.WeaponId].Range>=nearest&&!CanEngage(bot,vehicle,(center-bot.Eye).Length))continue;
                         occupied=vehicle;target=center;other=null;nearest=(bot.Eye-center).Length;
-                        targetId=-1-vehicle.Unit;
+                        targetId=-1-vehicle.VehicleId;
                     }
                     if(occupied==null)nearest=oldLimit;
                 }
@@ -884,7 +887,7 @@ public sealed partial class Combat
             else
             {
                 if(bot.TargetId==-1&&bot.Enemy&&!Dead&&!Driving&&SpotPlayer(bot.Eye)){target=player.Eye;targetId=-1;}
-                else if(bot.TargetId < -1&&!Demolition&&Chassis(BaseFor(!bot.IsCt),-1-bot.TargetId) is {} vehicle&&Engaged(vehicle))
+                else if(!Demolition&&TrackedVehicle(bot) is {} vehicle)
                 {occupied=vehicle;target=UnitCenter(vehicle);targetId=bot.TargetId;}
                 else if(bot.TargetId>0)
                 {
@@ -904,7 +907,7 @@ public sealed partial class Combat
                     bot.WorkTime=0;
                     if(bot.Project is {Directed:false}&&postsInPlay.Count!=0&&BotCall(bot,player))continue;
                 }
-                else if(BuildAsEngineer(bot,dt))continue;
+                else if(FieldRepair(bot,player,dt,think)||BuildAsEngineer(bot,dt))continue;
             }
             V motion=new();double speed=!Demolition&&bot.IsCt?230:221;
             if(Demolition)
@@ -918,7 +921,12 @@ public sealed partial class Combat
             }
             if(target is not null)
             {
-                if(bot.TargetId!=targetId||Time-bot.LastSeen>.38){bot.SlashTarget=0;bot.SampleAimAt=0;bot.TargetId=targetId;bot.ReactAt=Time+skill.Reaction+random.NextDouble()*skill.Reaction*.65;bot.Burst=0;}
+                if(bot.TargetId!=targetId||bot.TargetSerial!=(occupied?.Serial??0)||Time-bot.LastSeen>.38)
+                {
+                    bot.SlashTarget=0;bot.SampleAimAt=0;bot.TargetId=targetId;
+                    bot.TargetSerial=occupied?.Serial??0;
+                    bot.ReactAt=Time+skill.Reaction+random.NextDouble()*skill.Reaction*.65;bot.Burst=0;
+                }
                 bot.LastSeen=Time;bot.LastKnown=target.Value;
                 // A moving target can leave the line of fire between observations.
                 if(Time>=bot.SampleAimAt)
@@ -1071,6 +1079,7 @@ public sealed partial class Combat
         if(bot.StuckTime>.7||Progression&&Circling(bot,dt))
         {
             bot.MarchTime=0;
+            if(Progression&&PassStationaryUnit(bot))return;
             if(Progression)AvoidPassage(bot);
             else if(bot.Waypoint<bot.Path.Count)bot.Avoid.Add(scene.Navigation.Nearest(bot.Path[bot.Waypoint]).Id);
             if(!Demolition&&!bot.FallingBack&&bot.Avoid.Count>=2&&bot.Role!=1)
@@ -1093,17 +1102,18 @@ public sealed partial class Combat
             if(Progression&&!b.Alive&&age>=b.WaveDelay&&
                (age>30||scene.ConstructionAt(b.Eye)))continue;
             V? careGoal=TreatingPoint(b);
+            V? weld=RepairOf(b)?.Service?.Point;
             string shown=VisibleKit(b);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
-                Aid=BotAid(b),Class=SpecialtyOf(b),Medic=Progression&&b.Role==2,CareGoal=careGoal,
+                Aid=BotAid(b),Class=SpecialtyOf(b),Medic=Progression&&b.Role==2,CareGoal=careGoal,RepairPoint=weld,
                 CareProgress=careGoal!=null?(b.Id==rescuer?aid:b.Treating)/(b.Dressing?DressingDuration:AidSeconds):0,
                 Attachments=b.HasArc&&shown==b.WeaponId?Module.Arc:Module.None,
                 Launcher=b.Drawn==Counter.Arc,
                 GunMotion=b.Alive&&Time-b.FiredAt<=.53?WeaponMotion.At(Kits[shown],Time,
                     Math.Max(0,1-(Time-b.FiredAt)/Discharge.RecoilTime(Kits[shown]))):default,
                 LeftEdge=b.LeftEdge,EdgeTime=Time,EdgeMotion=Scout(b)&&b.Alive&&(b.SlashTarget!=0||Time>=b.SlashAt)?SweepPose(Time-b.SlashAt,0):0,
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":shown,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||weld!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":shown,
                 End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };
@@ -1119,17 +1129,17 @@ public sealed partial class Combat
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,Belt=BeltView(),
         ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot-Windup,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
-        YardNumber=hint.Length>0?yardNumber:0,Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
+        YardNumber=Dead||Driving?0:YardNumberAt(lastEye),Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
         Limits=Progression?LimitsFor(home):default,OrdersForHQ=home.HQ.Training.ToArray(),ReplaceLosses=home.HQ.ReplaceLosses,
         OpenPositions=Progression?FallenCount(Side<0)+Math.Max(0,Manpower(home)-home.HQ.Additions):0,
         HomeAdditions=home.HQ.Additions,RivalAdditions=rival.HQ.Additions,
-        FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
+        Breaches=breaches,FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
         Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,

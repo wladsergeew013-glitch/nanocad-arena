@@ -113,8 +113,9 @@ public sealed partial class Combat
         {
             if(bench>0)
             {
-                bool pending=awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench);
-                int hit=WorkshopScreen.Hit(pointer,bench,fixture,Chassis(home,bench)!=null,pending,Side<0);
+                bool pending=WorkshopOffer().Action==WorkshopAction.Pending;
+                int hit=WorkshopScreen.Hit(pointer,bench,fixture,EditedVehicle(bench)!=null,pending,Side<0);
+                if(hit=='F'&&pointer.Y>=263&&awaitingSeat?.Unit!=bench&&!home.HQ.Queue.Exists(t=>t.Unit==bench))return;
                 if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;}
                 else if(hit!=0)WorkshopKey(hit);
                 return;
@@ -150,7 +151,7 @@ public sealed partial class Combat
                 if(TacticalView.Contains(icon)&&gap<=distance){closest=chassis;distance=gap;}
             }
             if(closest!=null)
-            {garageOpen=true;ViewVehicle(closest.Unit);return;}
+            {garageOpen=true;ViewVehicle(closest.Unit,closest);return;}
             if((pointer-mapView.Plot(Strongholds.Bay(Side<0))).Length<=14)
             {Command('V');return;}
             if(FocusAt(pointer))return;
@@ -282,6 +283,7 @@ public sealed partial class Combat
         if(TeamCredits<150||home.Power<5){Show("Нужно 150 влияния и 5 энергии","Need 150 influence and 5 energy");return;}
         var p=scene.DropGround(lastEye,lastYaw);
         if((p-lastEye).Length>140)return;
+        if(ExtractorReserved(p+BoxHeight,19)){Show("Площадка экстрактора","Extractor site");return;}
         if(!Pay(home,Purchase.Supply,150,5))return;
         if(crates.Count(b=>!b.Airlift&&b.East==(Side<0))>=ManualLimit)
             crates.RemoveAt(crates.FindIndex(b=>!b.Airlift&&b.East==(Side<0)));

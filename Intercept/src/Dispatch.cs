@@ -13,6 +13,7 @@ public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-
 {
     // One id across all slots in a formation, even if they use different windows.
     internal int Batch {get;init;}=default;
+    internal int Yard {get;init;}=-1;
 }
 
 public sealed partial class Combat
@@ -172,6 +173,23 @@ public sealed partial class Combat
             DispatchKey(pointer.X<306?'E':pointer.X<530?'B':'X');
     }
 
+    private int YardNearOrder(V point)
+    {
+        if(Progression)
+            for(int i=0;i<yards.Length;i++)
+                if(Across(point,yards[i].Point)<=YardRadius)return i;
+        return -1;
+    }
+
+    // The east side is the extractor's footprint even before construction.
+    // Put the squad on the open arc, leaving the center for the player.
+    private V YardPost(int id,int index,int count)
+    {
+        double angle=count<2?0:(index/(count-1.0)-.5)*Math.PI*1.14;
+        V target=yards[id].Point+new V(-Math.Cos(angle),Math.Sin(angle),0)*75;
+        return scene.Navigation.Nearest(target).Closest(target);
+    }
+
     private OrderStop Destination(V point,bool hold,int index,int count,bool pilot)
     {
         // Spacing is part of this life’s order. A revival retains it, a replacement starts fresh.
@@ -184,6 +202,8 @@ public sealed partial class Combat
                 V perimeter=grid[i].Point+new V(Math.Sin(angle),Math.Cos(angle),0)*102;
                 return new(scene.Navigation.Nearest(perimeter).Closest(perimeter),hold,Node:i);
             }
+        if(!pilot&&YardNearOrder(point) is >=0 and var id)
+            return new(YardPost(id,index,count),hold){Yard=id};
         if(hold&&!pilot&&WindowNear(point,index) is {} watch)
             return new(watch.Eye,true,Window:watch.Id);
         V target=point+offset;
@@ -262,6 +282,11 @@ public sealed partial class Combat
             Across(vehicle.Position,vehicle.Route[^1])<2)arrived=true;
         if(!b.Pilot&&task.Node>=0)arrived=diff.Length<36;
         if(!b.Pilot&&task.Window>=0)arrived=Posted(b);
+        if(!b.Pilot&&task.Yard>=0)
+        {
+            var yard=yards[task.Yard];
+            arrived=arrived&&yard.Owner==Side&&!yard.Disputed;
+        }
         if(!b.Pilot&&task.Flag>=0)
         {
             var s=sectors[task.Flag];

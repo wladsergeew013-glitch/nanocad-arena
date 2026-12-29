@@ -67,14 +67,14 @@ public sealed partial class Combat
                 Test(view.Choice==type&&view.Slot==slot,"socket "+slot+" preview "+type);
                 int budget=g.TeamCredits;
                 Buy();
-                Test(g.TeamCredits==budget-view.Fee&&g.CurrentRig(g.bench).At(slot).Kind==type,"socket "+slot+" paid");
+                Test(view.Fee==0&&g.TeamCredits==budget&&g.CurrentRig(g.bench).At(slot).Kind==type,"socket "+slot+" free");
             }
             Open(tankColumn);
             Test(g.bench==2&&g.TeamCredits==5000&&g.home.Order==0&&g.home.Unit==1,"card only opens workshop");
             Option(2);Picture("tank-main");
             Test(g.TeamCredits==5000&&g.CurrentRig(2).Main.Kind==0,"preview free");
-            Buy();Test(g.TeamCredits==4550&&g.CurrentRig(2).Main.Kind==2,"buy main");
-            Buy();Test(g.TeamCredits==4300&&g.CurrentRig(2).Main.Grade==2,"main grade II");
+            Buy();Test(g.TeamCredits==5000&&g.CurrentRig(2).Main.Kind==2,"fit main for free");
+            Buy();Test(g.TeamCredits==5000&&g.CurrentRig(2).Main.Grade==3,"main follows research");
             CheckSlot(1,1);CheckSlot(2,2);
             Select(2);Picture("tank-side");
             CheckSlot(4,2);Picture("tank-armor");
@@ -84,16 +84,16 @@ public sealed partial class Combat
             var deployed=g.home;
             int hp=deployed.Hull;
             g.HitUnit(deployed,100,false);
-            Test(deployed.Hull==hp-82&&deployed.GearSet.Speed<1,"heavy reduces damage and speed");
+            Test(deployed.Hull==hp-74&&deployed.GearSet.Speed<1,"tier III heavy reduces damage and speed");
             CheckSlot(4,1);
             Test(deployed.GearSet.Speed>1&&deployed.GearSet.Guard<0,"light increases speed and vulnerability");
             int before=g.TeamCredits;
             CheckSlot(4,2);
             Test(g.TeamCredits==before,"no duplicate debit");
             g.TeamCredits=0;Select(0);Buy();
-            Test(deployed.GearSet.Main.Grade==2&&g.TeamCredits==0,"insufficient funds");
+            Test(deployed.GearSet.Main.Grade==3&&g.TeamCredits==0,"free even at zero funds");
             Supply();Select(0);Buy();Buy();
-            Test(g.TeamCredits==4500&&deployed.GearSet.Main.Grade==3&&g.WorkshopState()!.Locked,"rank cap");
+            Test(g.TeamCredits==5000&&deployed.GearSet.Main.Grade==3&&g.WorkshopState()!.Locked,"rank cap");
             g.HitUnit(deployed,1000,false);Click(-370,-377);
             Test(g.home.Unit==2&&g.home.GearSet.Main.Grade==3&&g.home.GearSet.Right.Kind==2,"rig retained after loss");
             Back();Supply();Open(fortColumn);
@@ -102,7 +102,7 @@ public sealed partial class Combat
             if(east)
             {
                 CheckSlot(1,1);CheckSlot(2,2);
-                Test(before==g.TeamCredits,"shared wing unlocks, second chassis free");
+                Test(before==g.TeamCredits,"no module charge on another chassis");
                 CheckSlot(3,3);CheckSlot(4,2);
                 CheckSlot(0,1);Select(3);Picture("fort-top");
                 Click(-729,77);Picture("fort-rotated");
@@ -111,22 +111,22 @@ public sealed partial class Combat
             }
             else
             {
-                Test(g.CurrentRig(4)==Rig.StandardArms&&g.fixture==1&&Rig.Sockets(4,false).SequenceEqual(new[]{1,2,4}),"two arms plus armour");
+                Test(g.CurrentRig(4)==Rig.StandardArms.WithTech(4,false,g.home.Mask)&&g.fixture==1&&Rig.Sockets(4,false).SequenceEqual(new[]{1,2,4}),"two arms plus armour");
                 Picture("fort-arm");CheckSlot(1,0);CheckSlot(2,1);
-                Test(g.CurrentRig(4).Left.Grade==2&&g.CurrentRig(4).Right.Grade==2,"independent fist and gun upgrades");
+                Test(g.CurrentRig(4).Left.Grade==3&&g.CurrentRig(4).Right.Grade==3,"research improves fist and gun");
                 CheckSlot(1,3);CheckSlot(2,2);CheckSlot(4,2);
                 Test(g.CurrentRig(4).Crown==default&&g.CurrentRig(4).Main==default,"no hidden roof or centre");
                 Click(-729,77);Picture("fort-rotated");CheckSlot(1,0);
-                Test(g.CurrentRig(4).Left.Grade==2&&g.CurrentRig(4).Right.Kind==2,"paid levels survive arm swap");
+                Test(g.CurrentRig(4).Left.Grade==3&&g.CurrentRig(4).Right.Kind==2,"tech levels survive arm swap");
             }
             Back();Open(3);Select(1);Option(3);Picture("wing");
             before=g.TeamCredits;Buy();Buy();
-            Test(g.TeamCredits==before-175&&g.CurrentRig(3).Left.Grade==2&&g.CurrentRig(4).Crown.Grade==1,
-                "free unlocked installation, paid level per socket");
+            Test(g.TeamCredits==before&&g.CurrentRig(3).Left.Grade==3&&g.CurrentRig(4).Crown.Grade==(east?3:1),
+                "free installation, combat technology across all active mounts");
             CheckSlot(2,3);
-            Test(g.TeamCredits==before-175&&g.CurrentRig(3).Right.Grade==1,"same blueprint on opposite wing");
+            Test(g.TeamCredits==before&&g.CurrentRig(3).Right.Grade==3,"same technology on opposite wing");
             Select(2);Option(0);Buy();
-            Test(g.CurrentRig(3).Right.Kind==0&&g.TeamCredits==before-175,"free removal");
+            Test(g.CurrentRig(3).Right.Kind==0&&g.TeamCredits==before,"free removal");
             Back();Open(0);Select(2);Option(1);Picture("fast");
             Back();Test(g.garageOpen&&g.bench==0,"back to garage");
             Start();Supply();Keys('T','P','G','8');
@@ -322,13 +322,14 @@ public sealed partial class Combat
             g.TeamCredits=0;
             Click(-260,-363);Keys('8');Click(-94,-362);Keys('9');
             var hq=g.home.HQ;
-            Test(hq.Queue.SequenceEqual(new[]{new Ticket(2,Delivery.Player),new Ticket(3,Delivery.Reserve)}),"stored recipients in FIFO");
+            Test(hq.Queue.Select(t=>(t.Unit,t.Seat)).SequenceEqual(new[]{(2,Delivery.Player),(3,Delivery.Reserve)}),"stored recipients in FIFO");
             Keys('Q','6');
             Test(hq.Queue.Count==2,"no duplicate player seat");
             Keys('Z','6','7');
-            Test(hq.Queue.Count==3&&g.home.Unit==1,"third order and inspect active chassis");
+            Test(hq.Queue.Count==4&&g.home.Unit==1&&hq.Queue[3].Unit==1,"order another starter");
+            Open(0);Keys('F');Back();
             Picture("queue");
-            Keys('9');
+            Open(3);Keys('F');Back();
             Test(hq.Queue.Count==2&&hq.Queue[1].Unit==4,"cancel only middle");
             Keys('Y','3');
             Test(hq.Queue.Count==0&&g.TeamCredits==0,"treasury veto without charge");
@@ -339,7 +340,7 @@ public sealed partial class Combat
             Keys();
             var reserve=g.home;
             Test(reserve.Unit==2&&reserve.ReservedUntil>g.Time+29&&reserve.Pickup==null&&g.home.Order==3,"first ready, next pending");
-            Keys('7');
+            Open(0);Back();
             Test(g.home.Unit==1&&g.home.Order==3,"selection leaves queue intact");
             Wait(1.2);
             // The medic on the snow map may land a dressing tick before
@@ -363,7 +364,7 @@ public sealed partial class Combat
             Picture("cabin");
 
             Start();
-            g.HurtPlayer(10000,p);Wait(1.6);Supply();Keys('V','Q','8','8');
+            g.HurtPlayer(10000,p);Wait(1.6);Supply();Keys('V','Q','8');Open(tankColumn);Keys('F');
             Test(g.Dead&&g.awaitingSeat==null&&g.home.ReservedUntil==0&&g.home.Unit==2,"cancel boarding without deleting paid vehicle");
             Start();
             g.HurtPlayer(10000,p);Wait(1.6);Supply();Keys('V','Q','8');

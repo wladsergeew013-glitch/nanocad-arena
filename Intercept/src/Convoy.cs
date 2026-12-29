@@ -155,9 +155,9 @@ public sealed partial class Combat
     }
     private void RouteAround(Base b,V? obstacle=null,double radius=0)
     {
-        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.Shelters,obstacle,radius,scene.TowerMask,b.Assignment>=0);
+        b.Route=scene.Roads!.Path(b.Position,b.Destination,b.Unit,scene.CollisionWalls,obstacle,radius,scene.TowerMask,b.Assignment>=0);
         b.TowerLayout=scene.TowerMask;
-        b.Waypoint=0;b.Walls=scene.Shelters;b.RerouteAt=Time+.85;
+        b.Waypoint=0;b.Walls=scene.CollisionWalls;b.RerouteAt=Time+.85;
         b.Stalled=b.Route.Count==0;
         b.Retry=b.Stalled?Time+1.6:0;
         b.YieldSince=-1;
@@ -167,9 +167,9 @@ public sealed partial class Combat
     private void FollowRoute(Base b,double dt,Player? driver=null)
     {
         b.Encounter=false;
-        if(b.TowerLayout!=scene.TowerMask||b.Walls!=scene.Shelters||b.Retry>0&&Time>=b.Retry)
+        if(b.TowerLayout!=scene.TowerMask||b.Walls!=scene.CollisionWalls||b.Retry>0&&Time>=b.Retry)
         {
-            if(b.Walls!=null&&b.Walls!=scene.Shelters)b.Adjusted=Time+4;
+            if(b.Walls!=null&&b.Walls!=scene.CollisionWalls)b.Adjusted=Time+4;
             RouteAround(b);
         }
         if(b.Waypoint>=b.Route.Count)return;
@@ -183,16 +183,21 @@ public sealed partial class Combat
         {
             // Finish the approach above obstructions before descending over the pad.
             bool land=b.Returning&&last&&gap<18;
+            bool service=!b.Returning&&b.Assignment==ServiceOrder&&last&&gap<18;
             double cruise=CruiseHeight(b);
             if(last&&gap<1)cruise+=Math.Sin(Time*.64)*14;
-            double level=land?FlightRules.Deck:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),FlightRules.Deck,FlightCeiling);
-            if(!land&&gap>1)
+            double level=land?FlightRules.Deck:service?FlightRules.Service:Math.Clamp(Math.Max(cruise,b.Route[b.Waypoint].Z+48),FlightRules.Deck,FlightCeiling);
+            if(!land&&!service&&gap>1)
             {
                 V ahead=b.Position+flat.Unit*Math.Min(175,gap);
                 if(!VehicleSpace(3,ahead with{Z=level},b.Course)||b.YieldSince>=0)level=FlightCeiling;
             }
             double yawRate=gap<1?0:AngleTo(b.Course,Math.Atan2(d.Y,d.X))/Math.Max(.06,dt);
-            LiftAircraft(b,dt,0,level,yawRate);
+            // The first waypoint may be inside the footprint of a roof.
+            // Gain clearance above the launch pad before translating. If a
+            // manually parked craft is under cover it may still move out.
+            bool rising=LiftAircraft(b,dt,0,level,yawRate);
+            if(!land&&!service&&rising&&b.Position.Z<FlightRules.Departure)return;
         }
         if(gap<.1){b.YieldSince=-1;return;}
         double heading=Math.Atan2(d.Y,d.X);

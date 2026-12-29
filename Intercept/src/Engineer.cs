@@ -53,6 +53,8 @@ public sealed partial class Combat
             return (bot.IsCt?L("Мех. ","Mech. "):L("Мед. ","Med. "))+(bot.Helping==0?L("к вам","to you"):"#"+bot.Helping);
         if(Scout(bot))return L("Призма","Prism");
         if(bot.Pilot)return L("Пилот","Pilot");
+        if(!bot.Enemy&&RepairOf(bot) is {} vehicle)
+            return (vehicle.Service!.Point!=null?L("Ремонт #","Repair #"):L("К машине #","To vehicle #"))+vehicle.VehicleId;
         if(bot.Alive&&!bot.Enemy&&bot.Id==builder)return L("Инж. завод","Eng. factory");
         if(bot.Alive&&!bot.Enemy&&bot.Project is {} job)
         {
@@ -76,6 +78,7 @@ public sealed partial class Combat
     private int WorkProgress(Bot bot,bool world=false)
     {
         if(bot.Enemy&&!world||!bot.Alive)return -1;
+        if(RepairOf(bot) is {} vehicle)return 100*vehicle.Hull/HullCapacity(vehicle.Unit);
         if(bot.Project is {Campus:true})
         {
             var h=BaseFor(bot.IsCt).HQ;
@@ -295,6 +298,40 @@ public sealed partial class Combat
         return best;
     }
     partial void ObserveBuild(bool east,Purchase kind,int slot);
+    // A low barricade can split the last few portals on the way to a
+    // service post. Both ends of the route still look clear at eye height.
+    // If the builder stalls at the end cap, walk around the outside edge,
+    // away from the flag tower, then rejoin the original work order.
+    private void BypassStationCover(Bot bot,Work work)
+    {
+        if(bot.StuckTime<.2&&bot.MarchTime<.6)return;
+        if(!HasWall(Sector.Count+work.Slot,bot.IsCt?-1:1))return;
+        var wall=Facility(work.Slot,1)+SocketHeight;
+        var from=bot.Eye-wall;
+        if(Math.Abs(from.X)>43||Math.Abs(from.Y) is <77 or >126||
+           from.Y*(work.Site.Y-wall.Y)>=0)return;
+        int outward=Math.Sign(wall.X-sectors[work.Slot].Center.X);
+        V corner=wall+new V(84*outward,101*Math.Sign(from.Y),0);
+        var probe=bot.Eye;
+        bool Clear(V aim,out V foot)
+        {
+            V delta=(aim-probe) with{Z=0};
+            int n=Math.Max(1,(int)Math.Ceiling(delta.Length/7));
+            for(int j=0;j<n;j++)
+            {
+                if(!scene.TryWalk(probe,delta*(1d/n),out var next,22)||FootBlocked(probe,next))
+                {foot=default;return false;}
+                probe=next;
+            }
+            foot=probe;
+            return Math.Abs(foot.Z-aim.Z)<24;
+        }
+        if(!Clear(corner,out var first)||!Clear(corner with{Y=2*wall.Y-corner.Y},out var second))return;
+        bot.Path.Clear();bot.Path.Add(first);bot.Path.Add(second);bot.Path.Add(work.Site);
+        bot.Waypoint=0;bot.StuckTime=bot.MarchTime=0;
+        bot.RepathAt=Time+2.6;
+    }
+
     private bool BuildAsEngineer(Bot bot,double dt)
     {
         if(bot.Role!=3||!Progression)return false;
@@ -331,7 +368,10 @@ public sealed partial class Combat
         };
         if(inFootprint||offset.Length>65||scene.Trace(bot.Eye,work.Site)<.995||
            work.Kind==Purchase.Reclaim&&!ToolReach(bot.Eye,work.Slot))
-        {bot.WorkTime=0;return false;}
+        {
+            if(work.Kind==Purchase.Station)BypassStationCover(bot,work);
+            bot.WorkTime=0;return false;
+        }
         if(bot.HitUntil>Time)
         {
             if(bot.WorkTime>0)WorkEvent(bot,work,"монтаж прерван попаданием");

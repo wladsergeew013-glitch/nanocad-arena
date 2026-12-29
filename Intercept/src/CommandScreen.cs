@@ -89,7 +89,18 @@ internal static partial class CommandScreen
                 var yard=g.Yards[i];V p=Project(yard.Point);
                 int tone=yard.Owner==0?0xFFCA87:Banner.Owner(yard.Owner);
                 Box(p.X-15,p.Y-12,30,24,bg);
-                Box(p.X-15,p.Y-12,30,3,tone);
+                if(yard.Hull>0)
+                {
+                    bool known=yard.Owner==(h.East?-1:1)||g.Seen(yard.Point);
+                    double fraction=known?(double)yard.Hull/Combat.ExtractorHull:1;
+                    Box(p.X-15,p.Y-12,30,3,raised);
+                    Box(p.X-15,p.Y-12,30*fraction,3,fraction<.46?hot:tone);
+                }
+                else if(yard.Wrecked)
+                {
+                    Box(p.X-15,p.Y-12,10,3,hot);
+                    Box(p.X+5,p.Y-12,10,3,hot);
+                }
                 T(p.X-10,p.Y-5,"M"+(i+1),15,tone);
                 if(yard.Disputed)MapIcons.Signal(shapes,p,14,0xFF8259,g.Time);
                 if(Math.Abs(yard.Lift) is >.001 and <.999)
@@ -181,14 +192,14 @@ internal static partial class CommandScreen
                 if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
                 bool hovered=OnMap(front.Pointer)&&OnMap(p)&&(front.Pointer-p).Length<=18;
                 MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.Vacant,
-                    hovered||ours&&(b.Unit==h.Unit&&g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
+                    hovered||ours&&(b.VehicleId==h.VehicleId&&g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
                 {
-                    string pilot=b.Autonomous?b.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):ours&&g.BoardingUnit==b.Unit?L("Ваше место","Your seat"):b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
+                    string pilot=b.Autonomous?b.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):ours&&g.BoardingVehicle>0&&g.BoardingVehicle==b.VehicleId?L("Ваше место","Your seat"):b.BoardingId!=0?L("Идёт #","On way #")+b.BoardingId:b.PilotId==0?L("Без пилота","Empty"):b.PilotId<0?L("Вы","You"):L("Пилот #","Pilot #")+b.PilotId;
                     var order=ours&&b.Progress is TravelState.Support or TravelState.FallBack or TravelState.Repair
                         ?"  /  "+DriverView.Status(b.Progress,g.Language):"";
-                    vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+"  /  "+b.Hull+" HP  /  "+pilot+order+
-                        (b.Unit==3?L("  /  Высота ","  /  Alt ")+Math.Max(0,Math.Round(b.Position.Z-64)):"");
+                    vehicleInfo=Combat.ChassisName(b.Unit,b.East,g.Language)+(ours?" #"+b.VehicleId:"")+"  /  "+b.Hull+" HP  /  "+pilot+order+
+                        (b.Unit==3?L("  /  Высота ","  /  Alt ")+Math.Max(0,Math.Round((b.Position.Z-64)/36))+L(" м"," m"):"");
                 }
             }
             foreach(var unit in g.OtherVehicles)Fleet(unit,unit.East==h.East);

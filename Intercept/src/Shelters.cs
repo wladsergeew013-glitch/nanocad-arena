@@ -171,6 +171,7 @@ public sealed partial class Combat
                 double x=local.X*wall.Side,y=local.Y;
                 if(x>=-74&&x<28&&Math.Abs(y)<29)
                 {
+                    if(YieldBunkerExit(bot,wall,middle,x))return new V(wall.Side,0,0);
                     if(x> -27&&Math.Abs(y)>6)return new(0,-Math.Sign(y),0);
                     return new V(-wall.Side,-y/10,0).Unit;
                 }
@@ -206,7 +207,13 @@ public sealed partial class Combat
                 bool crossing=d.X*motion.X>0&&Math.Abs(motion.X)>.32;
                 if(friendly&&y<168&&(inside||crossing))
                 {
-                    if(Math.Abs(y-105)>11)return new V(0,Math.Sign(105-y),0);
+                    if(Math.Abs(y-105)>11)
+                    {
+                        // Approach the lane before aligning precisely. A guard
+                        // can occupy the rear controls beside the shutter.
+                        int turn=Math.Sign(105-y);
+                        return dx>40?new V(Math.Sign(d.X),turn*.45,0).Unit:new V(0,turn,0);
+                    }
                     return new V(GateExit(bot,center),(105-y)/24,0).Unit;
                 }
                 if(crossing&&y>=88&&dx<=48&&y<176)
@@ -284,7 +291,7 @@ public sealed partial class Combat
 }
 internal static partial class WorldArt
 {
-    private static IEnumerable<Patch> Cover(CombatSnapshot g,V eye)
+    private static IEnumerable<Patch> Cover(CombatSnapshot g,V eye,Scene scene,Scene.RenderCone lens,double focal)
     {
         // Sort the roof, mount and moving barrel as a single solid. Upgrades
         // can be appended long after the original walls, in any array order.
@@ -296,7 +303,11 @@ internal static partial class WorldArt
             if((seen&(1<<slot))!=0)continue;
             seen|=1<<slot;
             var center=(first.High+first.Low)*.5;
-            if((eye-center).Length>1850)continue;
+            // The upgraded gate extends past the original wall. Cull the
+            // complete installation and only simplify sub-pixel fittings.
+            const double radius=246;
+            if(lens.Outside(center,radius)||scene.Occluded(center,radius))continue;
+            double distance=(eye-center).Length*(720/focal);
             var mesh=new Mesh(eye,-5800-slot,pivot:center);
             for(int j=i;j<g.Walls.Length;j++)
             {
@@ -309,14 +320,14 @@ internal static partial class WorldArt
             if(Sector.IsCampus(slot))
             {
                 var b=(g.Economy.Home.East==(first.Side<0)?g.Economy.Home:g.Economy.Rival);
-                CampusModel(mesh,slot,b,g.Time,(eye-center).Length<810);
+                CampusModel(mesh,slot,b,g.Time,distance<810);
             }
             else if(slot>=Sector.StationStart)
             {
                 int id=slot-Sector.StationStart;
                 var s=g.Sectors[id];
                 StationModel(mesh,Combat.Facility(id,2),first.Side,s.Owner==first.Side&&!s.Contested,
-                    g.Time+id,(eye-center).Length<810);
+                    g.Time+id,distance<810);
             }
             else if(slot>=Sector.Count&&slot<Sector.GridStart&&(g.Improved&(1<<slot))!=0)
             {
@@ -324,14 +335,14 @@ internal static partial class WorldArt
                 var muzzle=slot<g.SentryTips.Length?g.SentryTips[slot]:default;
                 if(muzzle==default)muzzle=pivot+x*(41*first.Side);
                 if(g.Calls.Gunport?.Sector!=slot-Sector.Count)
-                    GunportModel(mesh,pivot,muzzle,first.Side,(eye-center).Length<780,g.Sectors[slot-Sector.Count].Owner==first.Side);
+                    GunportModel(mesh,pivot,muzzle,first.Side,distance<780,g.Sectors[slot-Sector.Count].Owner==first.Side);
                 bool shut=false;
                 for(int j=i;j<g.Walls.Length;j++)if(g.Walls[j].Slot==slot&&g.Walls[j].Shutter){shut=true;break;}
-                GateModel(mesh,Combat.Facility(slot-Sector.Count,1),shut,(eye-center).Length<780);
+                GateModel(mesh,Combat.Facility(slot-Sector.Count,1),shut,distance<780);
             }
             else if(slot<Sector.Count)
             {
-                bool close=(eye-center).Length<750;
+                bool close=distance<750;
                 var pad=Combat.Pad(slot);
                 int team=first.Side>0?0xFF8852:0x42EBD2;
                 if(close)for(int sign=-1;sign<=1;sign+=2)

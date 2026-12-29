@@ -23,6 +23,7 @@ public sealed partial class Combat
         bot.BreakawayAt=Time+.55+(bot.Id%5)*.064;
         V back=((bot.Eye-threat) with{Z=0}).Unit;
         V side=new V(-back.Y,back.X,0)*(bot.Id%2==0?1:-1);
+        var shooter=TrackedVehicle(bot);
         V chosen=back;
         double best=-1;
         for(int i=0;i<5;i++)
@@ -32,7 +33,7 @@ public sealed partial class Combat
             for(int j=0;j<4;j++)
             {
                 if(!scene.TryWalk(from,step*38,out var next,32)||FootBlocked(from,next))break;
-                if(FireTrace(threat,next,Chassis(BaseFor(!bot.IsCt),-1-bot.TargetId))<.998)return bot.Breakaway=step;
+                if(FireTrace(threat,next,shooter)<.998)return bot.Breakaway=step;
                 if(j>best){best=j;chosen=step;}
                 from=next;
             }
@@ -69,13 +70,22 @@ public sealed partial class Combat
         {
             var direction=Fan(gun,aim.Unit,b.Heading,b.Magazine,pellet);
             var end=b.Eye+direction*Math.Min(gun.Range,aim.Length+135);
-            double f=FireTrace(b.Eye,end,target:occupied);
+            double f=scene.Trace(b.Eye,end,out _,out int obstacle);
+            var shield=FirstHull(b.Eye,end,ref f,target:occupied);
             double at=occupied==null?HitBox(b.Eye,end,target):VehicleHit(b.Eye,end,occupied);
             V shot=b.Eye+(end-b.Eye)*Math.Min(at,f);
             GunLight(b,b.Eye,shot,gun,pellet);
-            if(at>=f)continue;
+            double amount=power*Discharge.Retained(gun,(shot-b.Eye).Length);
+            if(at>=f)
+            {
+                // A stray pellet can hit machinery, but it may have met a
+                // vehicle before the pad. Never apply both hits.
+                if(shield==null&&obstacle>=BreachView.Limit)
+                    StrikeSolid(MossTarget.Extractor,obstacle-BreachView.Limit,null,b.IsCt?-1:1,gun,amount,false);
+                continue;
+            }
             contact=shot;
-            total+=power*Discharge.Retained(gun,(shot-b.Eye).Length);
+            total+=amount;
         }
         // Resolve a single combined impact to avoid multiple kills / pay-outs.
         if(total<=0)return;

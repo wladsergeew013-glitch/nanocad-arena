@@ -278,12 +278,18 @@ let losses=false,bins=[],totals=new Map(),dead=[0,0];
 const bounds=(v,r)=>v[2]>r.X+18&&v[2]<r.Right-18&&v[3]>r.Y+18&&v[3]<r.Top-18&&v[4]<134;
 // Time-weighted samples. Ignore preparation, vehicles, respawns and jumps across missing samples.
 let fleet=false,faction=0,stops=[[],[]];
-const designs=[1,1],records=[new Map(),new Map()],empty=Array(27).fill(0);
+const designs=[1,1],records=[new Map(),new Map()],empty=Array(30).fill(0);
 const garage=(f,k)=>[f.units[k],...(f.other?.[k]||[])];
-const slot=(f,k,id=designs[k])=>garage(f,k).find(u=>(u[25]||1)===id)||empty;
+// Old recordings use the model number as the only identifier.
+const vehicleId=u=>u[29]||u[25]||1;
+const slot=(f,k,id=designs[k])=>garage(f,k).find(u=>vehicleId(u)===id)||empty;
+function vehicleName(k,id){
+ const record=slot(frames.at(-1),k,id);
+ return models[k][record[25]||record[0]||id]+(record[29]?' #'+id:'');
+}
 function follow(k,id=designs[k]){
  faction=k;designs[k]=id;stops[k]=records[k].get(id);
- q('chassis').replaceChildren(...Array.from(records[k].keys(),model=>new Option(models[k][model],model,false,model===id)));
+ q('chassis').replaceChildren(...Array.from(records[k].keys(),model=>new Option(vehicleName(k,model),model,false,model===id)));
 }
 
 // Counters are cumulative centiseconds. Identify a contiguous episode from
@@ -293,7 +299,7 @@ function fleetAnalysis(){
  if(!world.port||!frames.length)return;
  for(let k=0;k<2;k++){
   for(const last of garage(frames.at(-1),k)){
-   const id=last[25]||1,summary=[];
+   const id=vehicleId(last),summary=[];
    for(const field of [15,16,19]){
     let run=0,start=0,best=0,at=0;
     for(let i=1;i<frames.length;i++){
@@ -321,9 +327,9 @@ function fleetDetails(){
  const amount=n=>(last[n]/100).toLocaleString('ru-RU',{maximumFractionDigits:1})+' с';
  const label=u[27]?'Автопилот':u[5]<0?'Игрок':u[5]?'Пилот #'+u[5]:u[14]?'Идёт #'+u[14]:'Нет пилота';
  const state=['','В пути','Уступает','Объезд','Нет пути','На завод','На месте'][u[13]];
- q('detail').textContent=teams[faction]+'    /    '+(!u[0]?models[faction][designs[faction]]+(u[26]?'   ·   Потеряна':'   ·   Ещё не выпущена'):models[faction][u[0]]+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
+ q('detail').textContent=teams[faction]+'    /    '+(!u[0]?vehicleName(faction,designs[faction])+(u[26]?'   ·   Потеряна':'   ·   Ещё не выпущена'):vehicleName(faction,designs[faction])+'   ·   '+u[4]+' HP   ·   '+(u[24]?'Высадка':label+(state?'   ·   '+state:'')));
  q('fleetSide').textContent=teams[faction]+'  ⇄';q('fleetSide').style.color=faction?cold:warm;
- q('fleetTotal').textContent='За матч · '+models[faction][designs[faction]]+'     /     С пилотом '+duration(Math.max(0,last[21]-(last[28]||0))/100)+'   ·   Автопилот '+duration((last[28]||0)/100)+'   ·   Без управления '+duration(last[15]/100)+
+ q('fleetTotal').textContent='За матч · '+vehicleName(faction,designs[faction])+'     /     С пилотом '+duration(Math.max(0,last[21]-(last[28]||0))/100)+'   ·   Автопилот '+duration((last[28]||0)/100)+'   ·   Без управления '+duration(last[15]/100)+
     '   ·   В зоне точек '+duration(last[20]/100)+'   ·   Объездов '+last[18]+'   ·   Задержки '+amount(16)+'   ·   Из них встречных '+amount(17)+'   ·   У щита '+amount(19);
  ['crewJump','waitJump','gateJump'].forEach((id,n)=>{
    const s=stops[faction][n],btn=q(id);
@@ -501,7 +507,7 @@ function load(){
   if(b)for(let k=0;k<2;k++){
    let u=f.units[k],v=b.units[k];
    for(const s of garage(f,k)){
-    const old=slot(b,k,s[25]||1),title=teams[k]+' · '+models[k][s[25]||s[0]];
+    const old=slot(b,k,vehicleId(s)),title=teams[k]+' · '+vehicleName(k,vehicleId(s));
     if(s[0]!==old[0]||s[26]!==old[26])event(i,title+(s[0]?' · На поле':' · Потеря'));
     if(s[27]&&!old[27])event(i,title+' · Автопилот');
     if(s[5]&&s[5]!==old[5])event(i,title+' · '+(s[5]===-1?'Игрок':'Пилот #'+s[5]));
@@ -547,7 +553,7 @@ function load(){
    let hit=null,best=36;
    for(let k=0;k<2;k++)for(const u of garage(f,k)){
     const distance=Math.hypot(X(u[1])-x,Y(u[2])-y);
-    if(u[0]&&distance<best){best=distance;hit=[k,u[25]||1]}
+    if(u[0]&&distance<best){best=distance;hit=[k,vehicleId(u)]}
    }
    if(hit){follow(...hit);draw()}
    return;
@@ -617,7 +623,7 @@ function draw(eventIndex=-1){
   }
   for(const v of garage(f,k)){
    if(!v[0])continue;
-   const x=X(v[1]),y=Y(v[2]),tracked=fleet&&k===faction&&designs[k]===(v[25]||1);
+   const x=X(v[1]),y=Y(v[2]),tracked=fleet&&k===faction&&designs[k]===vehicleId(v);
    c.save();if(fleet&&!tracked)c.globalAlpha=.62;
    vehicle(x,y,v[0],tone(side),v[5]||v[27]);
    if(!fleet||tracked)text(x,y-26,models[k][v[0]]+(v[27]?' · Авто':v[5]>0?' #'+v[5]:v[5]<0?' · Я':' · пусто'),tone(side));

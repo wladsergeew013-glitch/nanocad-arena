@@ -17,11 +17,11 @@ public sealed partial class Combat
         columns.Clear();activeColumns.Clear();
     }
     // A unit can walk at full speed on alternating steps without leaving a
-    // doorway. Count only sustained movement towards a distant assignment.
-    // Pauses, close work and exchanges of fire do not imply a blocked route.
+    // doorway. Check arrival against the order itself so the last few
+    // units before a window or an engineer's work site cannot be ignored.
     private bool Circling(Bot b,double dt)
     {
-        if(b.Resting||b.Waypoint>=b.Path.Count||!b.FallingBack&&Time-b.LastSeen<.55||Across(b.Eye,b.Goal)<115)
+        if(b.Resting||b.Waypoint>=b.Path.Count||!b.FallingBack&&Time-b.LastSeen<.55||AtGoal(b))
         {b.MarchTime=0;return false;}
         if(b.MarchTime==0||Time-b.LastStride>.3||Time<b.LastStride||Across(b.Eye,b.MarchMark)>41)
         {b.MarchMark=b.Eye;b.MarchTime=0;}

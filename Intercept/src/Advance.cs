@@ -11,8 +11,10 @@ public sealed partial class Combat
     public bool Advance(Player player, GameInput keys, double dt)
     {
         if(IsGuest){SendControls(keys);return false;}
-        // Tab covers the whole tactical map. Ignore orders and purchases under it.
-        if(Progression&&MapOpen&&keys.Score)keys=new GameInput(Score:true);
+        // Tab also covers the support chart opened directly from Q.
+        bool covered=Progression&&(MapOpen||callsOpen)&&keys.Score;
+        bool held=keys.Fire;
+        if(covered)keys=new GameInput(Score:true);
         dt = Compat.Clamp(dt, 0, .08);
         int aimPort=mannedPort;
         bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
@@ -38,6 +40,8 @@ public sealed partial class Combat
 #endif
         bool hadShoulder=UseShoulder;
         Step(dt, player, keys);
+        // A button pressed under Tab must be released before it can click a map.
+        if(covered)mouseHeld=held;
         ShoulderTick(player);
         PublishPeer(player);
         return aimPort!=mannedPort||hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;

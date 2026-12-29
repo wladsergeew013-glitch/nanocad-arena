@@ -13,12 +13,13 @@ public sealed partial class Combat
         internal readonly bool Personal;
         internal readonly Part? Arm;
         internal double Reach=>Arm.HasValue?Rig.ArmRange(2):Spec.Reach;
-        internal readonly double At,Generation;
+        internal readonly double At;
+        internal readonly VehicleGeneration Generation;
         internal V Point;
         internal double Distance;
         internal CannonRound(Base gun,int id,int side,V start,V axis,bool personal,double now,Part? arm=null)
         {
-            Gun=gun;Arm=arm;Spec=arm.HasValue?gun.GearSet with{Main=arm.Value}:gun.GearSet;Unit=gun.Unit;Generation=gun.LostAt;
+            Gun=gun;Arm=arm;Spec=arm.HasValue?gun.GearSet with{Main=arm.Value}:gun.GearSet;Unit=gun.Unit;Generation=new(gun);
             Id=id;Side=side;Start=Point=start;Axis=axis.Unit;Personal=personal;At=now;
         }
     }
@@ -46,7 +47,7 @@ public sealed partial class Combat
             bool fuse=s.Distance+length>=s.Reach-1e-6;
             V from=s.Point,to=from+s.Axis*length;
             double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Min(1,u+length/s.Spec.Velocity/dt);
-            var hit=FirstContact(from,to,s.Side,null,s.Start,player,u,v,fuse,2.4,s.Gun.LostAt==s.Generation?s.Gun:null,fromVehicle:true);
+            var hit=FirstContact(from,to,s.Side,null,s.Start,player,u,v,fuse,2.4,s.Generation.Matches(s.Gun)?s.Gun:null,fromVehicle:true);
             s.Point=from+(to-from)*hit.Fraction;
             s.Distance+=length*hit.Fraction;
             if(!s.Personal&&s.Distance>90)PassingRocket(from,s.Point,HearingEye,HearingYaw);
@@ -71,6 +72,7 @@ public sealed partial class Combat
         // handled separately and can never receive a second radial hit.
         double direct=s.Arm is {} barrel?Rig.ArmDamage(barrel):s.Spec.Impact(s.Unit);
         var kind=touched?hit.Kind:MossTarget.Range;
+        var cover=ExposedCover(center,s.Side,radius,s.Spec.Splash(s.Unit),kind,hit.Id);
         double Pressure(V point,Base? hull=null)
         {
             var distance=(point-center).Length;
@@ -121,9 +123,11 @@ public sealed partial class Combat
         {
             double cost=!s.Personal&&kind is (MossTarget.Base or MossTarget.Flag)?
                 (kind==MossTarget.Base?18+10*s.Unit:15+9*s.Unit)*s.Spec.Main.Boost:direct;
-            var change=StrikeSolid(kind,hit.Id,hit.Vehicle,s.Side,Kits["salvo"],cost,s.Personal);
+            var change=kind==MossTarget.Breach?BreakPanel(hit.Id,s.Point,direct):
+                StrikeSolid(kind,hit.Id,hit.Vehicle,s.Side,Kits["salvo"],cost,s.Personal);
             if(s.Personal&&change.Before>change.After&&kind is not (MossTarget.Station or MossTarget.Base))
-                Confirm(change.Before-change.After,change.After==0);
+                Confirm(change.Before-change.After,change.After==0&&kind is not (MossTarget.Breach or MossTarget.Extractor));
         }
+        BlastCover(cover);
     }
 }

@@ -1,7 +1,6 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
-    internal static readonly int[] VehicleFees={0,300,450,350};
     internal static string Attachment(int n,UiLanguage lang)=>n switch{
         1=>lang.Pick("Против пехоты","Crowd control"),2=>lang.Pick("Против брони","Anti-armor"),
         3=>lang.Pick("ПВО","Air only"),_=>lang.Pick("Спаренный","Twin")};
@@ -16,50 +15,17 @@ public sealed partial class Combat
     {
         if(home.Unit==0)return;
         if(Rig.Bastion(home.Unit,Side<0)){ViewVehicle(4);return;}
-        if((home.Blueprints&(1<<type))==0)
-        {
-            if(TeamCredits<VehicleFees[type]){Show("Недостаточно влияния","Need more influence");return;}
-            if(!Pay(home,Purchase.Module,VehicleFees[type],item:type))return;
-            home.Blueprints|=1<<type;
-        }
+        if(type<0||type>=Rig.Count(0)||home.Module==type)return;
         var gear=home.HQ.Equipment[home.Unit];
-        gear.Configured=true;
-        var main=new Part(type,gear.Grade(0,type,home.Blueprints));
-        gear.Spec=gear.Spec with{Main=main};
-        home.GearSet=home.GearSet with{Main=main};
+        gear.Configured=gear.Customized=true;
+        home.Module=type;
+        gear.Spec=home.GearSet;
         home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
         Cue(Sound.Order);
         Show("Модуль   /   "+Loadout(type,home.Unit,UiLanguage.Russian),"Module   /   "+Loadout(type,home.Unit,UiLanguage.English));
     }
     private static bool InFlight(Base b)=>b.Unit==3&&b.AirUntil==0&&b.Position.Z>76;
-    private void ChooseModule(Base b,Base other)
-    {
-        bool east=b.HQ==BaseFor(true).HQ;
-        if(Rig.Bastion(b.Unit,east))return;
-        double airRange=FlightRules.AntiAir(b.Unit);
-        other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&(b.Unit==3||Intel(flyer.Position,east))&&(flyer.Position-b.Position).Length<airRange
-            ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
-        bool detected=other.Unit!=0&&Intel(other.Position,east);
-        bool committed=b.Assignment==Sector.Count;
-        bool intercept=cruiser is {Hull:>0} ship&&ship.Side!=(east?-1:1)&&(b.Position-ship.Pose(Time).Center).Length<airRange;
-        int choice=!committed&&(intercept||(detected||b.Unit==3)&&InFlight(other)&&(b.Position-other.Position).Length<airRange)?
-            3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
-        if(choice==b.Module)return;
-        int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
-        if(fee!=0)
-        {
-            if(b.Order>0||(Allied(b)?TeamCredits:enemyCredits)<fee+600||!Pay(b,Purchase.Module,fee,item:choice,automatic:true))
-            {
-                // A failed purchase must not leave the pilot with an air-only
-                // profile when no aircraft is present. The basic profile is free.
-                if(b.Module!=3||choice==3)return;
-                choice=0;
-            }
-            else b.Blueprints|=1<<choice;
-        }
-        b.Module=choice;b.Lock=0;b.Seeker=null;
-    }
     private void SkyTick(Base b,Base opponent,double dt,bool release=true)
     {
         int side=Machine(b)?-1:1;
@@ -81,7 +47,8 @@ public sealed partial class Combat
             else {DropLock();return;}
             V step=aim-spark;
             double travel=dt*(b.Unit==3?1560:920);
-            V next=spark+step.Unit*Math.Min(step.Length,travel);
+            b.SeekerAxis=step.Unit;
+            V next=spark+b.SeekerAxis*Math.Min(step.Length,travel);
             var barrier=FirstSolid(spark,next,side,ignore:b);
             V end=spark+(next-spark)*barrier.Fraction;
             TraceLight(spark,end,0x9CFAFF);
@@ -95,19 +62,29 @@ public sealed partial class Combat
             if(personal)Cue(Sound.Pulse);
             DropLock();return;
         }
-        Base? air=Chassis(opponent,3);
+        // A visible lock belongs to a specific airframe. A parked aircraft
+        // or a closer contact must not divert it to another slot.
+        Base? air=null;
         V goal=default;
-        if(air!=null)
+        double nearest=double.MaxValue;
+        bool held=false;
+        foreach(var aircraft in opponent.Vehicles)
         {
-            goal=UnitCenter(air);
-            if(!InFlight(air)||(p-goal).Length>reach||FireTrace(p,goal,b,air)<.999)air=null;
+            if(!InFlight(aircraft))continue;
+            var center=UnitCenter(aircraft);
+            double distance=(center-p).Length;
+            bool pinned=b.Lock>0&&b.LockedPlane==aircraft&&b.LockedSerial==aircraft.Serial;
+            if(distance>reach||!pinned&&distance>=nearest||FireTrace(p,center,b,aircraft)<.999)continue;
+            nearest=distance;air=aircraft;goal=center;
+            if(pinned){held=true;break;}
         }
         int id=0;
-        if(cruiser is {Hull:>0} ship&&ship.Side!=side)
+        if(!held&&cruiser is {Hull:>0} ship&&ship.Side!=side)
         {
             var center=ship.Pose(Time).Center;
             double range=(p-center).Length;
-            if(range<=reach&&(air==null||range<(p-goal).Length)&&FireTrace(p,center,b)>=.999)
+            bool pinned=b.Lock>0&&b.LockedShip==ship.Id;
+            if(range<=reach&&(pinned||range<nearest)&&FireTrace(p,center,b)>=.999)
             {air=null;id=ship.Id;goal=center;}
         }
         if(id==0&&air==null){DropLock();return;}
@@ -118,6 +95,7 @@ public sealed partial class Combat
         if(b.Lock>=1&&release)
         {
             b.Lock=0;b.Seeker=Emit(b,side<0);b.NextAttack=Time+1.6;
+            b.SeekerAxis=(goal-b.Seeker.Value).Unit;
             if(Allied(b))Cue(Sound.Arc);
         }
     }

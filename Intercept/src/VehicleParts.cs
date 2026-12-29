@@ -68,11 +68,21 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     private static readonly int[] ArmSockets={1,2,4};
     internal static int[] Sockets(int unit,bool east)=>Bastion(unit,east)?ArmSockets:Slots[unit];
     internal static int Count(int slot)=>slot==4?3:4;
-    internal static int Price(int slot,int kind)=>slot switch{
-        0=>Combat.VehicleFees[kind],4=>kind switch{1=>250,2=>450,_=>0},
-        _=>kind switch{1=>250,2=>400,3=>300,_=>0}};
-    internal static int Upgrade(int slot,int level)=>(slot==0?250:slot==4?225:175)*level;
-    internal static bool Upgradable(int slot,Part p)=>(slot==0||p.Kind>0)&&p.Grade<3;
+    // The basic main weapon and the walker's fist are real weapons.
+    // Unused turrets and an empty armor slot have nothing to improve.
+    internal static int Grade(int slot,int kind,int unit,bool east,int mask)=>
+        slot==0||kind!=0||Bastion(unit,east)&&slot is 1 or 2?Tech.ModuleGrade(mask,slot==4):1;
+    internal Rig WithTech(int unit,bool east,int mask)
+    {
+        var rig=this;
+        foreach(int slot in Sockets(unit,east))
+        {
+            Part part=At(slot);
+            int grade=Grade(slot,part.Kind,unit,east,mask);
+            if(part.Grade!=grade)rig=rig.With(slot,part with{Level=grade});
+        }
+        return rig;
+    }
     internal static string Roman(int grade)=>grade switch{3=>"III",2=>"II",_=>"I"};
 }
 public readonly record struct ServoPose(double Yaw,double Pitch,double Pulse);
@@ -87,26 +97,32 @@ public sealed partial class Combat
     private sealed class Equipment
     {
         public Rig Spec;
-        public bool Configured,Manual;
-        public int Selected;
-        public readonly int[,] Owned=new int[5,4];
-        public int Grade(int slot,int kind,int blueprints)
-        {
-            int rank=Owned[slot,kind];
-            return rank>0?rank:kind==0||slot==0&&(blueprints&(1<<kind))!=0?1:0;
-        }
+        public bool Configured,Customized;
     }
     private int bench,fixture,choice;
     private double angle;
-    private void ViewVehicle(int unit)
+    private Base? workshopVehicle;
+    private int workshopSerial;
+    private Base? EditedVehicle(int unit)
+    {
+        if(unit==0)return null;
+        if(bench!=unit)return Chassis(home,unit);
+        var v=workshopVehicle;
+        return v!=null&&v.HQ==home.HQ&&v.Unit==unit&&v.Serial==workshopSerial?v:null;
+    }
+    private void ViewVehicle(int unit,Base? selected=null,bool fresh=false)
     {
         if(unit is <1 or >4)return;
-        if(!Driving&&Chassis(home,unit) is {} v)home=v;
-        workshopSeat=Delivery.Player;
+        workshopVehicle=fresh?null:selected??Chassis(home,unit);
+        workshopSerial=workshopVehicle?.Serial??0;
+        if(!Driving&&workshopVehicle!=null)home=workshopVehicle;
+        bool ownTicket=!fresh&&home.HQ.Queue.Exists(t=>t.Unit==unit&&t.Seat==Delivery.Player);
+        workshopSeat=Driving||SeatPending&&!ownTicket?Delivery.Crew:Delivery.Player;
         bench=unit;angle=0;noticeUntil=0;
         ViewSocket(Rig.Sockets(unit,Side<0)[0]);Cue(Sound.Order);
     }
-    private Rig CurrentRig(int unit)=>Chassis(home,unit)?.GearSet??home.HQ.Equipment[unit].Spec;
+    private Rig CurrentRig(int unit)=>(EditedVehicle(unit)?.GearSet??home.HQ.Equipment[unit].Spec)
+        .WithTech(unit,Side<0,home.Mask);
     private void ViewSocket(int slot)
     {
         if(!Rig.Sockets(bench,Side<0).Contains(slot))return;
@@ -116,46 +132,26 @@ public sealed partial class Combat
     private WorkshopView? WorkshopState()
     {
         if(!MapOpen||!garageOpen||fundOpen||bench==0)return null;
-        var source=home.HQ.Equipment[bench];
         var current=CurrentRig(bench);
-        int[] prices=new int[Rig.Count(fixture)],grades=new int[prices.Length];
-        for(int i=0;i<prices.Length;i++)
-        {
-            // The first tier unlocks across compatible sockets and chassis.
-            // Each socket keeps its own paid upgrades.
-            grades[i]=source.Grade(fixture,i,home.Blueprints);
-            if(fixture is >=1 and <=3&&(home.HQ.PodBlueprints&(1<<i))!=0)
-                grades[i]=Math.Max(1,grades[i]);
-            if(Rig.Bastion(bench,Side<0)&&fixture is 1 or 2&&i==1)grades[i]=Math.Max(1,grades[i]);
-            prices[i]=grades[i]>0?0:Rig.Price(fixture,i);
-        }
+        int[] grades=new int[Rig.Count(fixture)];
+        for(int i=0;i<grades.Length;i++)grades[i]=Rig.Grade(fixture,i,bench,Side<0,home.Mask);
         var part=new Part(choice,grades[choice]);
         bool installed=current.At(fixture).Kind==choice;
-        bool upgrade=installed&&(Rig.Upgradable(fixture,part)||
-            Rig.Bastion(bench,Side<0)&&fixture is 1 or 2&&part.Grade<3);
-        int fee=upgrade?Rig.Upgrade(fixture,part.Grade):prices[choice];
-        if(upgrade)part=part with{Level=part.Grade+1};
-        return new(bench,fixture,choice,angle,current,part,fee,prices,grades,upgrade,installed&&!upgrade,WorkshopOffer());
+        return new(bench,fixture,choice,angle,current,part,0,new int[grades.Length],grades,false,installed,WorkshopOffer());
     }
     private void ConfirmEquipment()
     {
         if(WorkshopState() is not {} w||w.Locked)return;
         var gear=home.HQ.Equipment[bench];
-        if(w.Fee>0&&!Pay(home,Purchase.Module,w.Fee,item:1000+bench*100+fixture*10+choice))
-        {Show("Недостаточно влияния","Need more influence");return;}
-        var part=w.Preview with{Level=w.Preview.Grade};
-        gear.Owned[fixture,choice]=part.Grade;
-        gear.Configured=true;
-        if(fixture==0)home.Blueprints|=1<<choice;
-        else if(fixture<4)
+        var part=w.Preview;
+        gear.Configured=gear.Customized=true;
+        // A live edit applies to this serial and becomes the next factory
+        // template. Other machines of the same type keep their own loadout.
+        gear.Spec=w.Current.With(fixture,part);
+        if(EditedVehicle(bench) is {} v)
         {
-            home.HQ.PodBlueprints|=1<<choice;
-            if(gear.Selected==fixture&&choice==0&&!Rig.Bastion(bench,Side<0))gear.Selected=0;
-        }
-        gear.Spec=gear.Spec.With(fixture,part);
-        if(Chassis(home,bench) is {} v)
-        {
-            v.GearSet=v.GearSet.With(fixture,part);
+            v.GearSet=gear.Spec;
+            if(fixture is >=1 and <=3&&v.Selected==fixture&&choice==0&&!Rig.Bastion(bench,Side<0))v.Selected=0;
             if(fixture==0)
             {
                 v.Lock=0;v.Seeker=null;
@@ -163,7 +159,7 @@ public sealed partial class Combat
             }
             else if(fixture<4)v.Servos[fixture-1].Reset(Time+.6);
         }
-        Cue(Sound.Buy);
+        Cue(Sound.Order);
         string name=Rig.Name(fixture,choice,bench,Language,Side<0);
         Show("Установлено   /   "+name+"   "+Rig.Roman(part.Grade),"Installed   /   "+name+"   "+Rig.Roman(part.Grade));
     }
@@ -171,22 +167,22 @@ public sealed partial class Combat
     {
         string L(string ru,string en)=>Language.Pick(ru,en);
         VehicleOffer Block(string message)=>new(WorkshopAction.Blocked,message);
-        if(awaitingSeat?.Unit==bench)
+        var vehicle=EditedVehicle(bench);
+        if(awaitingSeat!=null&&vehicle==awaitingSeat)
         {
             string wait=BoardingBusy?L("Место за вами. Завершите текущее действие","Seat reserved. Finish your current action"):
                 L("Ваше место   /   Посадка через ","Your seat   /   Boarding in ")+BoardingWait(awaitingSeat)+L(" с"," s");
             return new(WorkshopAction.Pending,wait);
         }
         var queue=home.HQ.Queue;
-        int index=queue.FindIndex(t=>t.Unit==bench);
-        if(index>=0)
+        int index=queue.FindIndex(t=>t.Unit==bench&&t.Seat==Delivery.Player);
+        if(index>=0&&vehicle==null&&workshopSeat==Delivery.Player)
         {
             string hold=QueueReason(bench,index);
             return new(WorkshopAction.Pending,L("Очередь №","Queue #")+(index+1)+"   /   "+Recipient(queue[index].Seat,Language),hold);
         }
-        var vehicle=Chassis(home,bench);
-        if(Driving)return Block(L("Сначала выйдите из кабины","Leave your current vehicle first"));
         bool personal=vehicle!=null||workshopSeat==Delivery.Player;
+        if(personal&&Driving)return Block(L("Сначала выйдите из кабины","Leave your current vehicle first"));
         if(personal&&SeatPending)return Block(L("У вас уже есть заказ с посадкой","You already have a seat reserved"));
         if(personal&&Infiltrator)return Block(L("Смените «Призму» для пилотирования","Change out of Prism to pilot"));
         if(personal&&BoardingBusy)return Block(L("Сначала завершите текущее действие","Finish your current action first"));
@@ -226,7 +222,7 @@ public sealed partial class Combat
         if(power>0)needs.Add(power+L(" Э"," E"));
         if(needs.Count>0)return L("Нужно   ","Need   ")+string.Join(" • ",needs);
         if(ahead>0)return L("Заказов впереди   ","Orders ahead   ")+ahead;
-        if(!CanExchange)return L("Для выпуска выйдите из кабины","Leave your current vehicle first");
+        if(!CanExchange&&workshopSeat==Delivery.Player)return L("Для выпуска выйдите из кабины","Leave your current vehicle first");
         if(!WithinLimits(home,Purchase.Vehicle,Prices[key],Energy[key]))return L("Штаб сохраняет резерв   /   Y   Бюджет","HQ reserve   /   Y   Budget");
         return L("Ожидание выпуска на свободную площадку","Waiting for factory and launch pad");
     }
@@ -240,7 +236,7 @@ public sealed partial class Combat
                 RequestVehicle(bench+6);
                 break;
             case WorkshopAction.Claim:
-                var v=Chassis(home,bench)!;
+                var v=EditedVehicle(bench)!;
                 if(v.Pickup!=null)CancelPickup(v);
                 v.ReservedUntil=0;v.CallCrew=v.Autonomous=v.Returning=false;awaitingSeat=v;
                 Cue(Sound.Order);
@@ -255,6 +251,24 @@ public sealed partial class Combat
     {
         if(key is 27 or 'V' or '0'){bench=0;noticeUntil=0;return;}
         if(key=='C'){CloseMenu();return;}
+        if(key is 'U' or 'O'){SelectFactory(key=='U'?0:1);return;}
+        if(key=='N')
+        {
+            ViewVehicle(bench,fresh:true);
+            return;
+        }
+        if(key=='I')
+        {
+            var current=EditedVehicle(bench);
+            var fleet=home.Vehicles;
+            int first=current?.VehicleId??0;
+            for(int j=0;j<fleet.Count;j++)
+            {
+                var v=fleet[(first+j)%fleet.Count];
+                if(v.Unit==bench){ViewVehicle(bench,v);return;}
+            }
+            return;
+        }
         if(key is >= '1' and <= '5')
         {
             int index=key-'1';var slots=Rig.Sockets(bench,Side<0);
@@ -269,9 +283,9 @@ public sealed partial class Combat
         if(key is 'Q' or 'Z' or 'G'){ChooseSeat(key=='Q'?Delivery.Player:key=='Z'?Delivery.Crew:Delivery.Reserve);return;}
         if(key=='B'){ConfirmChassis();return;}
         if(key=='F'&&(awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench)))
-        {RequestVehicle(bench+6);return;}
+        {CancelVehicleOrder(bench);return;}
         if(key=='0'+(bench==4?6:bench+6)){RequestVehicle(bench+6);return;}
-        if(home.Unit!=bench)return;
+        if(EditedVehicle(bench)!=home)return;
         if(key=='F')HoldVehicle();
         if(key=='R')CrewRequest();
     }

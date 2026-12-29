@@ -141,7 +141,7 @@ public sealed partial class Combat
             local&&driving?-1:b.Driver?.Id??0,b.Integrity,b.Tower,b.Mask,b.Generator,Q(b.Power),b.Order,b.Module,
             (int)TravelStatus(b),b.Pickup?.Id??0,Q(b.Log.Empty*100),Q(b.Log.Delayed*100),
             Q(b.Log.Traffic*100),b.Log.Bypasses,Q(b.Log.Shield*100),Q(b.Log.OnSite*100),Q(b.Log.Crewed*100),
-            Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0,b.Design,b.Serial,b.Autonomous?1:0,Q(b.Log.Automatic*100)};
+            Q(b.Destination.X),Q(b.Destination.Y),b.AirUntil>Time?1:0,b.Design,b.Serial,b.Autonomous?1:0,Q(b.Log.Automatic*100),b.VehicleId};
         int[][] Others(Base selected)=>selected.Vehicles.Where(v=>v!=selected).Select(v=>Unit(v,false,false)).ToArray();
         int[] Actor(Bot b)=>new[]{b.Id,b.IsCt?-1:1,Q(b.Eye.X),Q(b.Eye.Y),Q(b.Eye.Z),b.Alive||b.Pilot?Q(b.Health):0,b.Kills,
             b.Deaths,b.Wallet,b.Pilot?6:b==seat?8:EnRoute(b)?5:OnSite(b)?4:Posted(b)?9:b.Priority.HasValue?b.Defend?3:2:b.TargetId!=0?1:0,

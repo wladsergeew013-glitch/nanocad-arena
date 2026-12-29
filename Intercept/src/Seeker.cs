@@ -8,7 +8,8 @@ public readonly record struct LaunchSight(double Raise,double Lock,int Unit,V Si
 public sealed partial class Combat
 {
     private bool sightUp;
-    private double liftTime,focusTime,focusLife,watchEnd=-5;
+    private double liftTime,focusTime,watchEnd=-5;
+    private VehicleGeneration focusLife;
     private int watchId,focusCruiser;
     private LaunchResult watchResult;
     private Base? focus;
@@ -46,23 +47,24 @@ public sealed partial class Combat
         if(!sightUp||liftTime<.84){focus=null;focusCruiser=0;focusTime=0;return;}
         var direction=SightAxis(camera.Yaw,camera.Pitch);
         Base? best=null;
+        bool held=false;
         double score=-1;
         foreach(var b in BaseFor(Side>0).Vehicles)
         {
             if(b.Unit==0||b.Hull<=0||b.AirUntil>Time)continue;
             var delta=UnitCenter(b)-camera.Eye;
             double range=delta.Length;
-            bool pinned=b==focus&&b.LostAt==focusLife;
+            bool pinned=b==focus&&focusLife.Matches(b);
             if(range<45||range>WeaponMesh.Icebreaker.Range)continue;
             double cosine=direction.Dot(delta.Unit);
             // Limit the scan to the visible area inside the HUD. A small
             // hysteresis prevents oscillation when two vehicles cross.
-            if(cosine<Math.Cos(pinned?.133:.092)||cosine<=score||!InSight(b,camera.Eye,Side))continue;
+            if(cosine<Math.Cos(pinned?.133:.092)||!pinned&&cosine<=score||!InSight(b,camera.Eye,Side))continue;
             best=b;score=cosine;
-            if(pinned)break;
+            if(pinned){held=true;break;}
         }
         int ship=0;
-        if(cruiser is {Hull:>0} c&&c.Side!=Side)
+        if(!held&&cruiser is {Hull:>0} c&&c.Side!=Side)
         {
             V delta=c.Pose(Time).Center-camera.Eye;
             bool pinned=c.Id==focusCruiser;
@@ -71,10 +73,10 @@ public sealed partial class Combat
                 (pinned||cosine>score)&&SeeCruiser(c,camera.Eye,Side))
             {best=null;ship=c.Id;}
         }
-        if(best!=focus||ship!=focusCruiser||best!=null&&best.LostAt!=focusLife)
+        if(best!=focus||ship!=focusCruiser||best!=null&&!focusLife.Matches(best))
         {
             focusTime=0;focus=best;focusCruiser=ship;
-            focusLife=best?.LostAt??0;
+            focusLife=new(best);
         }
         if(focus==null&&ship==0||focusTime>=FocusTime)return;
         focusTime=Math.Min(FocusTime,focusTime+Math.Min(dt,Math.Max(0,dt-(.84-was)*RaiseTime)));
@@ -90,7 +92,7 @@ public sealed partial class Combat
         if(watch&&!guided)return new(TubeZoom,0,0,default,0,true,false,watchResult);
         if(focusCruiser>0&&cruiser is {} ship&&ship.Id==focusCruiser&&SeeCruiser(ship,lastEye,Side))
         {d=ship.Pose(Time).Center-lastEye;kind=5;}
-        else if(unit!=null&&unit.Unit!=0&&unit.LostAt==focusLife&&InSight(unit,lastEye,Side))
+        else if(unit!=null&&unit.Unit!=0&&focusLife.Matches(unit)&&InSight(unit,lastEye,Side))
         {d=UnitCenter(unit)-lastEye;kind=unit.Unit;}
         else return new(TubeZoom,0,0,default,0,watch,guided,watchResult);
         V axis=SightAxis(lastYaw,lastPitch),right=new(Math.Cos(lastYaw),-Math.Sin(lastYaw),0);
@@ -107,7 +109,7 @@ public sealed partial class Combat
     }
     private void ShootTube(V origin,V axis)
     {
-        Base? locked=sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife==focus.LostAt&&
+        Base? locked=sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife.Matches(focus)&&
             InSight(focus,origin,Side)&&axis.Dot((UnitCenter(focus)-origin).Unit)>=Math.Cos(.133)?focus:null;
         int ship=sightUp&&focusTime>=FocusTime&&focusCruiser>0&&cruiser is {} c&&c.Id==focusCruiser&&
             SeeCruiser(c,origin,Side)&&axis.Dot((c.Pose(Time).Center-origin).Unit)>=Math.Cos(.178)?c.Id:0;

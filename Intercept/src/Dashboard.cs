@@ -108,6 +108,12 @@ internal static class Dashboard
             for(int i=0;i<3;i++)
                 shapes.Add(new(new[]{P(419,-276-i*12),P(453,-242-i*12),P(453,-248-i*12),P(419,-282-i*12)},i==0?color:Track));
         }
+        if(b.RepairEngineer>0)
+        {
+            R(-761,-235,297,34,Panel);
+            R(-761,-235,5,34,Mint);
+            T(-744,-224,L("РЕМОНТ   /   ИНЖЕНЕР ","REPAIR   /   ENGINEER ")+"#"+b.RepairEngineer,16,Mint);
+        }
         T(-738,-289,model,26,color);
         T(-559,-287,L("КОРПУС","HULL"),17,Text);
         T(-738,-332,$"{b.Hull}",33,hullTone);

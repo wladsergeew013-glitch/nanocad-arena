@@ -119,8 +119,8 @@ internal static partial class CommandScreen
             int tone=active?gold:lab?blue:cold;
             R(x,94,328,113,Face('1'+i));R(x,94,4,113,tone);
             TechIcon(shapes,new V(x,131,0),lab?12+Math.Max(0,tier-1):6+Math.Max(0,tier-1),tone);
-            T(x+76,176,lab?L("Лаборатория","Laboratory"):L("Завод","Factory"),19);
-            T(x+76,152,tier==0?L("Нет здания","No building"):L("Уровень ","Level ")+tier+" / "+cap,15,tone);
+            T(x+76,176,lab?L("Лаборатория","Laboratory"):tier==0?L("Завод I","Factory I"):tier==1?L("Завод II","Factory II"):L("Заводы I + II","Factories I + II"),19);
+            T(x+76,152,tier==0?L("Нет здания","No building"):(lab?L("Уровень ","Level "):L("Заводы ","Factories "))+tier+" / "+cap,15,tone);
             T(x+302,178,(i+1).ToString(),15,soft);
             int slot=Combat.CampusSlot(h.East,lab);
             if(tier>0&&g.FacilityHealth.Length>slot)T(x+225,152,g.FacilityHealth[slot]+" HP",14,soft);
@@ -129,10 +129,11 @@ internal static partial class CommandScreen
                 T(x+19,114,c.Worker==0?L("Ожидает инженера   ·   8 + E","Awaiting engineer   ·   8 + E"):c.Progress>=1?L("Освободите площадку","Clear the pad"):L("Инженер #","Engineer #")+c.Worker+"   /   "+(int)(100*c.Progress)+"%",16,gold);
                 R(x+6,95,320*c.Progress,5,gold);
             }
-            else if(tier>=cap)T(x+19,114,L("Полностью улучшено","Fully upgraded"),16,cold);
+            else if(tier>=cap)T(x+19,114,lab?L("Полностью улучшено","Fully upgraded"):
+                Tech.Has(h.Mask,Tech.FactoryReserve)?L("Резерв   M → V   U / O","Reserve   M → V   U / O"):L("Резерв   M → 5 → R","Reserve   M → 5 → R"),16,cold);
             else
             {
-                T(x+17,114,tier==0?L("Строить","Build"):L("Улучшить","Upgrade"),15,soft);
+                T(x+17,114,tier==0||!lab?L("Строить","Build"):L("Улучшить","Upgrade"),15,soft);
                 Resources.Price(g,shapes,labels,x+108,114,price.Cash,price.Energy,WorkSpecs.Metal(kind),16);
             }
         }

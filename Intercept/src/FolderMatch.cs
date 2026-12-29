@@ -96,6 +96,29 @@ public sealed partial class FolderMatch : IDisposable
         seen=packet.Sequence;
         return packet.Value;
     }
+    internal static bool ValidFleet(CombatSnapshot frame)
+    {
+        // Slots survive the loss of a chassis and are reused by that model.
+        // At full capacity each side may have reserved 6 scouts, 4 walkers,
+        // 3 tracked vehicles, 3 aircraft and two factory reserves. Each
+        // reserve always reuses its own slot, even after changing models.
+        const int slots=18;
+        int west=0,east=0;
+        bool Include(BaseView unit)
+        {
+            if(unit.VehicleId is <1 or >slots||unit.Unit is <0 or >4||!unit.Air.Valid)return false;
+            int bit=1<<(unit.VehicleId-1);
+            if(((unit.East?east:west)&bit)!=0)return false;
+            if(unit.East)east|=bit;else west|=bit;
+            return true;
+        }
+        var a=frame.Economy.Home;
+        var b=frame.Economy.Rival;
+        if(a.East==b.East||!Include(a)||!Include(b)||frame.OtherVehicles==null||
+            frame.OtherVehicles.Length>2*(slots-1))return false;
+        foreach(var unit in frame.OtherVehicles)if(!Include(unit))return false;
+        return true;
+    }
     private void Pump()
     {
         try
@@ -132,15 +155,15 @@ public sealed partial class FolderMatch : IDisposable
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
                            f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1)&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=20}&&f.Scores.All(a=>a!=null)&&
-                           f.Wrecks is {Length:<=Combat.MaxWrecks}&&f.Yards is {Length:<=3}&&
+                           f.Wrecks is {Length:<=Combat.MaxWrecks}&&f.Yards is {Length:<=3}&&f.Yards.All(y=>y.Valid)&&
                            f.OrdersForHQ is {Length:<=3}&&f.OrdersForHQ.All(k=>k>=Troop.Line&&k<=Troop.Prism)&&
                            f.Events is {Length:<=4}&&f.Events.All(e=>e.Item!=null)&&f.Trails is {Length:<=32}&&
                            f.SpentBrass is {Length:<=10}&&f.SpentBrass.All(x=>x>=0&&x<.56)&&
                            f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
                            f.Incoming is {Length:<=4}&&f.Incoming.All(x=>x.Valid())&&
                            (f.Cruiser==null||f.Cruiser.Value.Valid())&&
-                           f.Economy.Home.Air.Valid&&f.Economy.Rival.Air.Valid&&f.OtherVehicles is {Length:<=6}&&
-                           f.OtherVehicles.All(b=>b.Air.Valid)&&
+                           f.Breaches is {Length:<=BreachView.Limit}&&f.Breaches.All(p=>p.Valid)&&
+                           ValidFleet(f)&&
                            f.Flights is {Length:<=128}&&f.Bursts is {Length:<=32}&&f.MossFlights is {Length:<=128}&&f.MossSplashes is {Length:<=32})
                         {world=view;Interlocked.Exchange(ref received,Environment.TickCount64);}
                     }
@@ -320,7 +343,10 @@ public sealed partial class Combat
             .Select(job=>job.East==b.IsCt?job:job with{Cash=0,Energy=0,Directed=false}).ToArray();
         var camera=lastPeer?.Shoulder==true&&b.Alive&&!peerAim&&!peerBody.Crouched?ShoulderPose(peerBody.Camera,b):null;
         while(peerCases.TryPeek(out double t)&&(t>Time||Time-t>.55))peerCases.Dequeue();
-        var state=source with{RocketHit=default,YardNumber=0,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        // The pad meter belongs to the operator in this camera, even if
+        // the host is on a different pad (or nowhere near one).
+        int peerYard=b.Alive?YardNumberAt(b.Eye):0;
+        var state=source with{RocketHit=default,YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),

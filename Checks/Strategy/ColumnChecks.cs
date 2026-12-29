@@ -57,7 +57,7 @@ public sealed partial class Combat
             double angle=sign*(to-from)>0?0:Math.PI;
             var b=new Base {Unit=unit,Course=angle,Autonomous=true,Position=Ride(unit,At(from),angle)};
             b.SetTrip(Ride(unit,At(to),angle));
-            b.Walls=scene.Shelters;
+            b.Walls=scene.CollisionWalls;
             b.Route.Add(b.Destination);
             return b;
         }

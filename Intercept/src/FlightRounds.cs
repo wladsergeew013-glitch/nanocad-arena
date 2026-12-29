@@ -26,13 +26,22 @@ public sealed partial record CombatSnapshot
 
 public sealed partial class Combat
 {
+    // The slot and its object survive a trip back to the factory. A shot
+    // belongs to the specific life observed when the trigger was pressed.
+    private readonly record struct VehicleGeneration(int Serial,double LastLoss)
+    {
+        public VehicleGeneration(Base? vehicle):this(vehicle?.Serial??0,vehicle?.LostAt??0){}
+        public bool Matches(Base vehicle)=>vehicle.Serial==Serial&&vehicle.LostAt==LastLoss;
+    }
+
     private sealed class RoundFlight
     {
         public readonly int Id,Side;
         public readonly Bot? Owner;
         public readonly V Origin;
         public readonly WeaponSpec Model;
-        public readonly double Power,Launched,Life;
+        public readonly double Power,Launched;
+        public readonly VehicleGeneration Life;
         public readonly Module Mods;
         public V Center,Axis;
         public double Travel;
@@ -46,7 +55,7 @@ public sealed partial class Combat
         public RoundFlight(int id,int side,Bot? owner,V origin,V axis,Base? target,WeaponSpec model,
             double power,Module mods,double time)
         {
-            Id=id;Side=side;Owner=owner;Center=Origin=origin;Axis=axis.Unit;Tracking=target;Life=target?.LostAt??0;
+            Id=id;Side=side;Owner=owner;Center=Origin=origin;Axis=axis.Unit;Tracking=target;Life=new(target);
             Model=model;Power=power;Mods=mods;Launched=time;
         }
     }
@@ -127,7 +136,7 @@ public sealed partial class Combat
                     {
                         var c=UnitCenter(target);
                         var moved=c-mossCenters.GetValueOrDefault(target,c);
-                        if(target.Unit>0&&target.LostAt==r.Life&&target.AirUntil<=Time&&moved.Length<=110&&InSight(target,a,r.Side))
+                        if(target.Unit>0&&r.Life.Matches(target)&&target.AirUntil<=Time&&moved.Length<=110&&InSight(target,a,r.Side))
                             towards=(c-moved*(1-v)-a).Unit;
                     }
                     else if(cruiser is {} ship&&ship.Id==r.Ship&&SeeCruiser(ship,a,r.Side))
@@ -175,6 +184,7 @@ public sealed partial class Combat
         if(bursts.Count>=32)bursts.RemoveAt(0);
         // Keep the explosion on the exposed side of the impact plane.
         var p=r.Center-r.Axis*.9;
+        var cover=r.Rocket?ExposedCover(p,r.Side,108,r.AntiArmor*.62,hit.Kind,hit.Id):null;
         if(r.Owner==null)RangeReport(r.Travel,hit.Kind,hit.Kind==MossTarget.Actor&&hit.Victim is {Vest:>0});
         bursts.Add(new(r.Id,p,at,r.Side,r.Rocket));
         WorldSound(r.Rocket?Sound.Detonate:Sound.Pulse,p,true);
@@ -188,7 +198,7 @@ public sealed partial class Combat
             if(!r.Rocket&&personal&&hit.Eye.Z-r.Center.Z<10)direct*=2.5;
             StrikeInfantry(hit.Victim,direct,true);
         }
-        else if(hit.Kind!=MossTarget.Ally)
+        else if(hit.Kind is not (MossTarget.Ally or MossTarget.Breach or MossTarget.Extractor))
         {
             StructureChange changed;
             if(hit.Kind==MossTarget.Cruiser&&r.Model.Id is "icebreaker" or "salvo")
@@ -226,12 +236,23 @@ public sealed partial class Combat
             if(!personal&&r.Side!=Side&&!Dead&&!Driving&&!landingPlayer&&!(hit.Kind==MossTarget.Actor&&hit.Victim==null))
                 Splash(null,player.Eye);
         }
+        // A collapsed wall or extractor still stopped this round's fragments.
+        if(hit.Kind is MossTarget.Breach or MossTarget.Extractor)
+        {
+            double force=r.Rocket?r.AntiArmor:r.Power;
+            var change=hit.Kind==MossTarget.Breach?BreakPanel(hit.Id,r.Center,force):HitExtractor(hit.Id,r.Side,force);
+            hp=change.Before-change.After;
+            fatal=hp>0&&change.After==0;
+            if(personal&&hp>0)Confirm(hp,false);
+        }
+        BlastCover(cover);
         bool destroyed=hit.Kind==MossTarget.Hull&&hit.Vehicle is {Hull:0};
         // A vehicle owns the fireball and its debris. Keep just the brief
         // contact flash on the armour so two explosions never hide one another.
         if(destroyed&&bursts.Count>0)bursts[^1]=bursts[^1] with{Breach=true};
-        if(hit.Kind==MossTarget.Cruiser&&fatal)destroyed=true;
-        if(watchId==r.Id)watchResult=destroyed?LaunchResult.Destroyed:credited?LaunchResult.Hit:LaunchResult.Impact;
+        if(fatal&&hit.Kind is MossTarget.Cruiser or MossTarget.Breach or MossTarget.Extractor)destroyed=true;
+        if(watchId==r.Id)watchResult=destroyed?LaunchResult.Destroyed:
+            credited||hp>0&&hit.Kind is (MossTarget.Breach or MossTarget.Extractor)?LaunchResult.Hit:LaunchResult.Impact;
         if(credited)Hits++;
         if(r.Rocket)ReportRocket(r,hit.Kind,hit.Id,hp,guard,fatal,bystanders,secondaryLoss);
         void Splash(Bot? victim,V eye)

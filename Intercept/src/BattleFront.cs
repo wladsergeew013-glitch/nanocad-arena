@@ -134,8 +134,7 @@ public sealed partial class Combat
                 if(Across(guess,lab)<166||Across(guess,plant)<178||Across(guess,Strongholds.Bay(east))<211||
                    Across(guess,Strongholds.FlightPad(east))<159||Across(guess,hq)<202||Across(guess,rear)<91||
                    points.Any(p=>Across(guess,p)<83)||!scene.TryGroundAt(guess,out var foot)||foot.Z>82)continue;
-                var cell=scene.Navigation.Nearest(foot);
-                if(cell.Links.Length==0||(cell.Closest(foot)-foot).Length>12)continue;
+                if(!CanStage(foot))continue;
                 points.Add(foot);break;
             }
             if(points.Count==before)break;

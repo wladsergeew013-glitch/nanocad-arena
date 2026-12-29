@@ -58,10 +58,11 @@ public sealed partial class Combat
         Key('Y');Key('8');Check(home.Order==2,"permit queued order");
         Key('Y');Key('3');Check(home.Order==0,"clear restricted order");
         Key('4');rival.Unit=2;
-        ChooseModule(home,rival);
-        Check(home.Blueprints==1&&f.Entries.Count==3,"automatic module restricted");
+        var oldRig=home.GearSet;
+        ConfigureProduction(home,Side<0);
+        Check(!home.Funds.Permits(Purchase.Module)&&home.GearSet==oldRig&&f.Entries.Count==3,"automatic fitting restricted");
         Key('Y');Key('V');Key('3');Key('3');
-        Check((home.Blueprints&4)!=0&&TeamCredits==700&&f.Entries.Count==4,"manual module paid once");
+        Check(home.Module==2&&TeamCredits==1150&&f.Entries.Count==3,"manual module fitting is always free");
         Key('Y');Key('T');Key('Y');
         Check(garageOpen&&!autoEconomy&&!fundOpen,"return to hangar");
         ChangeTeam(Team.CT,player);

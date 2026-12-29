@@ -33,7 +33,13 @@ public sealed partial class Combat
                    (Across(v.Position,p)<211||v.Assignment>=0&&Across(v.Destination,p)<211))score+=390;
             if(score>=cost)continue;
             // Collisions use the cabin height; sight is tested from the gun.
-            if(b.Unit==3)p=p with{Z=CruiseHeight(b)};
+            if(b.Unit==3)
+            {
+                // A high patrol can be directly above the motor pool yet
+                // outside its repair volume. Reserve a low hover over the bay.
+                p=p with{Z=repair?FlightRules.Service:CruiseHeight(b)};
+                if(repair&&!BayInReach(p,side<0))continue;
+            }
             if(!VehicleSpace(b.Unit,p,Math.Atan2(aim.Y-p.Y,aim.X-p.X)))continue;
             V origin=p+new V(0,0,Strongholds.HullOffset(b.Unit));
             if(!repair&&(b.Unit!=3&&(aim-origin).Length>=430||scene.Trace(origin,aim)<.999))score+=580;
@@ -104,7 +110,7 @@ public sealed partial class Combat
         if(shift)
         {
             bool parked=AtStop(b);
-            bool useful=parked&&(goal==ServiceOrder?Across(b.Position,Strongholds.Bay(east))<310:
+            bool useful=parked&&(goal==ServiceOrder?BayInReach(b.Position,east)||b.Unit==3&&b.Air.Climb<-.1:
                 scene.Trace(UnitCenter(b),goal==Sector.Count?Strongholds.Beacon(!east):sectors[goal].Center)>.999);
             if(useful||Across(b.Position,b.LastPlace)>40)
             {b.LastAdvance=Time;b.LastPlace=b.Position;return;}

@@ -60,13 +60,13 @@ internal static partial class WorldArt
         }
         if(close)post.Part(c+dir*15,c+dir*17,normal,8,4,0xFCF4D6);
     }
-    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,PlumeView plume,ScrapHull? salvage=null)
+    private static IEnumerable<Patch> Wreckage(Scene scene,BaseView b,V eye,V at,PlumeView plume,double pixels,ScrapHull? salvage=null)
     {
         if(salvage is not { } wreck)
         {
             // The inspection gallery can also supply one frozen loss.
-            double trace=scene.Trace(at,at-Z*1800);
-            wreck=new(0,b.East,b.LostUnit,at,at+Z*(64.03-1800*trace),b.LostCourse,b.Age,trace<1?1:0);
+            double trace=scene.Trace(at,at-Z*Scene.GroundProbe);
+            wreck=new(0,b.East,b.LostUnit,at,at+Z*(64.03-Scene.GroundProbe*trace),b.LostCourse,b.Age,trace<1?1:0);
         }
         var paths=wreck.Paths??Fracture.Trace(scene,wreck,b.Azimuth??wreck.Course);
         var m=new Mesh(eye,salvage==null?-5375:-19700-wreck.Key);
@@ -75,7 +75,7 @@ internal static partial class WorldArt
         bool flyer=wreck.Model==3,hive=wreck is {East:true,Model:2},bastion=wreck is {East:false,Model:4};
         bool glider=wreck is {East:true,Model:1};
         bool track=wreck is {East:false,Model:2} or {East:true,Model:4};
-        bool fine=(eye-(t<1?at:paths[0].Rest)).Length<1150;
+        bool fine=pixels>78;
         int metal=wreck.East?0x4F797D:0x516886,trim=wreck.East?0x6CE1CE:0xF78040;
         const int carbon=0x152131,plate=0x314356,edge=0x8497A3;
         var front=(eye-at).Unit;
@@ -84,7 +84,6 @@ internal static partial class WorldArt
         V u=r.Cross(front);
         if(t<1.82)Eruption(m,at,eye,t,wreck.Key,wreck.Model==1?1.26:flyer?1.54:1.75,true,true);
         if(wreck.Value<=0&&t>2.3)return m.Sorted();
-        V deck=paths[0].Position(t);
         if(t>=paths[0].Time&&wreck.Value>0)
         {
             V dirt=wreck.Point-Z*63.3;
@@ -102,6 +101,9 @@ internal static partial class WorldArt
             Eruption(m,paths[0].Rest,eye,(t-paths[0].Time)*1.62,wreck.Key+40,1.08,true,true);
         for(int i=0;i<paths.Length;i++)
         {
+            // The deck, turret/canopy and fallen wing remain visible even at
+            // the opposite edge of the map. All levels share the same arcs.
+            if(pixels<50&&i>=(flyer||track||pixels>=29?4:2))break;
             var path=paths[i];
             var p=path.Position(t);
             double f=Math.Min(1,t/path.Time);
@@ -120,6 +122,23 @@ internal static partial class WorldArt
                 V d=y*(y.Dot(eye-q)<0?-1:1);
                 m.Round(q+d*5,q+d*6,z,size*.6,size*.6,edge,.82);
                 if(fine)m.Round(q+d*6,q+d*6.8,z,size*.29,size*.29,carbon);
+            }
+            if(pixels<50)
+            {
+                if(i==0)
+                {
+                    double l=flyer?61:bastion?24:hive?35:53;
+                    Bar(P(-l,0,0),P(l,0,3),flyer?19:track?38:29,13,plate,.72);
+                    Bar(P(-l*.8,-12,11),P(l*.38,-12,12),11,4,metal,.56);
+                }
+                else if(i==1)
+                {
+                    Bar(P(-23,0,0),P(19,0,4),16,10,carbon,.7);
+                    if(track)Bar(P(14,0,1),P(73,0,-9),4,4,plate);
+                }
+                else if(flyer)m.Part(P(14,0,0),P(-26,k*45,2),x,20,5,metal,.36);
+                else Bar(P(-15,0,-2),P(14,0,1),8,7,carbon);
+                continue;
             }
             if(i==0)
             {

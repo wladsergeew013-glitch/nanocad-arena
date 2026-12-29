@@ -13,15 +13,31 @@ internal static partial class WorldArt
         var r=new V(f.Y,-f.X,0);
         double stride=actor.Speed<8?0:Math.Sin(actor.WalkPhase*Math.Tau);
         double bend=actor.Working?7:Math.Abs(stride)*2;
-        double broad=actor.Suit==2?1.12:actor.Suit==0?.93:1;
+        bool heavy=actor.Suit==2,prism=machine&&actor.Suit==3;
+        bool edges=machine&&(prism||actor.Kit=="knife")&&!actor.Working;
+        double broad=heavy?1.2:actor.Suit==0?.93:1;
         V hip=foot+Z*(33-bend),chest=foot+Z*(54-bend)+f*2,neck=chest+Z*4+f;
-        int plate=actor.Hit?0xFFCC78:machine?0x1B9A97:0xBE5933;
+        int plate=actor.Hit?0xFFCC78:prism?0x30435F:machine?0x1B9A97:0xBE5933;
         int cloth=machine?0x304354:0x43556B;
         int visor=machine?0x88FFE4:0xFFBB55;
         const int carbon=0x1B2A38;
         m.Part(hip-Z*4,chest+Z*2,r,8*broad,6.6,cloth,1.42);
         m.Part(hip+Z*8,chest+Z*2,r,10*broad,7.8,plate,1.16);
-        if(near)
+        if(prism)
+        {
+            // The low faceted head and paired powered blades stay distinct
+            // from the rifle chassis even before the scope resolves its mesh.
+            m.Part(chest-Z*5,chest+Z*8+f*3,r,13.8,10,plate,.66);
+            m.Part(chest+Z*1+f*10,chest+Z*5+f*11,r,8.5,2,visor,.58);
+            m.Part(chest+Z*3-f*6,chest+Z*14-f*4,r,4.2,4,cloth,.52);
+            if(near)for(int s=-1;s<=1;s+=2)
+            {
+                V ridge=chest+r*(s*10.4);
+                m.Part(ridge-Z*5+f*6,ridge+Z*9-f*3,r,3,4,carbon,.65);
+                m.Part(ridge-Z*3+f*9,ridge+Z*3+f*8,r,1.4,1.8,visor);
+            }
+        }
+        else if(near)
         {
             m.Round(neck-Z*2,neck+Z*8+f*2,r,7.2,7,machine?0x274159:0xADC3CD,.97);
             m.Round(neck+Z*8+f*2,neck+Z*12+f*2,r,7,7,machine?0x525D73:0xCCD4D8,.55);
@@ -32,13 +48,13 @@ internal static partial class WorldArt
         else m.Part(neck-Z*2,neck+Z*11+f*2,r,7.2,7,machine?0x274159:0xAEC3C7,.97);
         if(!small)
         {
-            m.Part(neck+Z*6+f*7,neck+Z*2+f*7,r,6,2,visor);
+            if(!prism)m.Part(neck+Z*6+f*7,neck+Z*2+f*7,r,6,2,visor);
             if(!near)m.Part(hip+Z*2-f*7,chest-f*8,r,7,4,actor.Engineer?0xE2A74D:carbon);
             m.Part(hip-Z*5,hip+Z*4,r,9,7,carbon,1.1);
         }
         for(int i=-1;i<=1;i+=2)
         {
-            V ankle=foot+r*(i*6)+f*(i*stride*13)+Z*(1+Math.Max(0,-i*stride)*4);
+            V ankle=foot+r*(i*(machine?10:6))+f*(i*stride*13)+Z*(1+Math.Max(0,-i*stride)*4);
             var thigh=hip+r*(i*5.4);
             if(small)m.Part(ankle,thigh,r,3.8,4.6,cloth,1.26);
             else
@@ -49,7 +65,25 @@ internal static partial class WorldArt
                 m.Part(ankle,ankle+Z*5,r,4,6,carbon);
             }
             V shoulder=chest+r*(i*12*broad);
-            V wrist=chest+f*(i>0?9:19)+r*5-Z*(actor.Working?18:5);
+            V wrist=edges?chest+f*(16-i*stride*6)+r*(i*15)-Z*(8+i*stride*3):
+                chest+f*(i>0?9:19)+r*5-Z*(actor.Working?18:5);
+            if(heavy&&!small)
+            {
+                m.Part(shoulder-Z*7+r*(i*2),shoulder+Z*6,r,7.7,8.1,plate,.83);
+                m.Part(ankle+Z*8+f*3,thigh-Z*9+f*4,r,4,3.8,plate,1.4);
+                if(near)m.Part(shoulder+Z*5,shoulder+Z*7,r,6.7,6.9,machine?0xBBD8E0:0x9FB1C2,.84);
+            }
+            if(edges)
+            {
+                if(near)
+                {
+                    m.Round(wrist-f*4,wrist+f*4,r,5,5,plate,.88);
+                    m.Part(wrist+f*3,wrist+f*6,r,4.6,4.6,carbon,.74);
+                }
+                V tip=wrist+f*23+r*(i*5)-Z*10;
+                m.Part(wrist,tip,r,3.2,4,visor,.12);
+                if(!small)m.Part(wrist+Z*2,tip+Z*.8,r,3,2.4,plate,.24);
+            }
             if(small)m.Part(shoulder,wrist,r,4.3,4,plate,.66);
             else
             {
@@ -65,7 +99,21 @@ internal static partial class WorldArt
                 m.Part(elbow,wrist,r,3.5,4,cloth,.86);
             }
         }
-        if(!actor.Working)
+        if(actor.Medic||actor.Engineer)
+        {
+            int role=actor.Hit?0xFFCE94:actor.Medic?Porcelain:SignalYellow;
+            m.Part(chest-f*13-Z*16,chest-f*12+Z*4,r,10,5,role,.89);
+            m.Part(neck+Z*9,neck+Z*13,r,8.2,8.5,role,.71);
+            for(int s=-1;s<=1;s+=2)
+            {
+                V pad=chest+r*(s*14);
+                m.Part(pad-Z*5,pad+Z*6,r,7.6,9,role,.91);
+                if(near&&actor.Medic)CrossBadge(m,pad+f*9.15,r,3.82,0x088861);
+                if(near&&actor.Engineer)m.Part(pad-r*2+f*9-Z*4,pad+r*2+f*9+Z*4,r,1.52,.68,carbon);
+            }
+            if(near&&actor.Medic)CrossBadge(m,chest-f*18.4-Z*6,r,6,0x088861);
+        }
+        if(!actor.Working&&!edges)
         {
             var grip=chest+r*5-Z*3;
             var longGun=actor.Kit is "salvo" or "icebreaker";

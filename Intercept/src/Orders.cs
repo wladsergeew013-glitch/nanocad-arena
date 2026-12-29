@@ -55,6 +55,7 @@ public sealed partial class Combat
         ResetCommander();
         delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
+        ResetBreaches();
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
         fundOpen=false;buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
@@ -107,6 +108,14 @@ public sealed partial class Combat
         if(garageOpen)
         {
             if(bench!=0){WorkshopKey(key);return;}
+            if(key is 'U' or 'O')
+            {
+                var line=home.HQ.Factories[key=='U'?0:1];
+                if(line.Active is {} vehicle)ViewVehicle(vehicle.Unit,vehicle);
+                else if(line.Unit!=0)ViewVehicle(line.Unit,fresh:true);
+                else Show("Сначала выберите карточку машины","Select a vehicle card first");
+                return;
+            }
             if(key=='C'){CloseMenu();return;}
             if(key=='I'){ViewVehicle(home.Unit>0?home.Unit:1);return;}
             if(key=='E'){ChooseSeat((Delivery)(((int)nextSeat+1)%3));return;}
@@ -151,6 +160,7 @@ public sealed partial class Combat
             if(key=='C'){MapOpen=treeOpen=false;return;}
             if(key=='0'||key==27){treeOpen=false;return;}
             if(key>='1'&&key<='9'){topic=key-'1';noticeUntil=0;}
+            if(key=='R'){topic=Tech.FactoryReserve;noticeUntil=0;}
             if(key==13)Study(home,topic,true);
             return;
         }

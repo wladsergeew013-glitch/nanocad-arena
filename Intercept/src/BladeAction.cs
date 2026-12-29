@@ -48,7 +48,7 @@ public sealed partial class Combat
             Hits++;
             Damage(victim,damage*(point.Z>hit.Eye.Z-10?2.5:1),true,point,source:origin);
         }
-        else if(hit.Kind==MossTarget.Surface)
+        else if(hit.Kind is MossTarget.Surface or MossTarget.Breach)
             AddImpact(new(point,Time,false){Normal=hit.Normal,Spark=hit.Vehicle!=null});
         else
         {

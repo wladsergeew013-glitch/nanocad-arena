@@ -16,11 +16,15 @@ public sealed partial class Combat
         }
     }
 
+    private static double ArmElevation(Part part)=>part.Kind==3?Math.PI/2:1.2;
+
     private void TrackArms(double dt)
     {
         if(cabin is not {} player)return;
         V direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        var target=Focus(chase.Eye,chase.Eye+direction*2670);
+        double range=ZenithFitted?FlightRules.AirDefence+CameraAllowance:2670;
+        var target=Focus(chase.Eye,chase.Eye+direction*range);
+        bool airborne=target.Kind==ContactKind.Cruiser||target.Kind==ContactKind.Unit&&target.Vehicle is {} unit&&InFlight(unit);
         int selected=(pilotTriggers&6)==2?1:2;
         for(int slot=1;slot<=2;slot++)
         {
@@ -28,9 +32,9 @@ public sealed partial class Combat
             bool pressed=(pilotTriggers&(1<<slot))!=0;
             if(pressed&&Time>=servo.Next)servo.TapUntil=Time+.33;
             bool fire=EntryLeft<=0&&(pressed||servo.TapUntil>Time);
-            AimArm(home,slot,target.Point,player,dt,fire,true,target.Vehicle,target.Kind==ContactKind.World);
+            AimArm(home,slot,target.Point,player,dt,fire,true,airborne,target.Kind==ContactKind.World);
             if(slot==selected)
-                sight=new(servo.State,target.Point,servo.Pitch,-.91,1.2,servo.Yaw);
+                sight=new(servo.State,target.Point,servo.Pitch,-.91,ArmElevation(home.GearSet.At(slot)),servo.Yaw);
         }
     }
 
@@ -52,14 +56,14 @@ public sealed partial class Combat
             var frame=FrameFor(b,false);
             var origin=frame.World(Hardpoint.Turn(Hardpoint.Center(4,false,slot),b.Course));
             double best=Rig.ArmRange(part.Kind);
-            object? chosen=null;Base? hull=null;V mark=default;
+            object? chosen=null;V mark=default;
             void Pick(object contact,V p,Base? vehicle=null)
             {
                 var d=p-origin;
                 if(d.Length>=best||d.Length<1)return;
                 var angle=AimAt(frame.Local(d));
                 if(Math.Abs(AngleTo(b.Course,angle.Yaw))>1.41||FireTrace(origin,p,b,vehicle)<.999)return;
-                best=d.Length;chosen=contact;mark=p;hull=vehicle;
+                best=d.Length;chosen=contact;mark=p;
             }
             foreach(var unit in BaseFor(true).Vehicles)
             {
@@ -67,6 +71,8 @@ public sealed partial class Combat
                     part.Kind==3&&!InFlight(unit)||part.Kind!=3&&InFlight(unit))continue;
                 Pick(unit,UnitCenter(unit),unit);
             }
+            if(part.Kind==3&&cruiser is {Hull:>0,Side:<0} ship)
+                Pick(cruiserContact,ship.Pose(Time).Center);
             if(part.Kind!=3&&(chosen==null||part.Kind!=2))
             {
                 foreach(var bot in Bots)
@@ -85,11 +91,11 @@ public sealed partial class Combat
             }
             servo.Scan=Time+.05;
             bool ready=servo.Tracker.Observe(chosen,mark,Time,BotSkills[Difficulty],b.Serial*7+slot,out var aim);
-            AimArm(b,slot,aim,player,dt,ready,false,hull,false);
+            AimArm(b,slot,aim,player,dt,ready,false,chosen==cruiserContact||chosen is Base flyer&&InFlight(flyer),false);
         }
     }
 
-    private void AimArm(Base b,int slot,V target,Player player,double dt,bool fire,bool personal,Base? hull,bool world)
+    private void AimArm(Base b,int slot,V target,Player player,double dt,bool fire,bool personal,bool airborne,bool world)
     {
         var arm=b.Servos[slot-1];
         if(arm.Punch)return;
@@ -101,9 +107,10 @@ public sealed partial class Combat
         var angle=AimAt(delta);
         double yaw=AngleTo(b.Course,angle.Yaw);
         arm.GoalYaw=Math.Clamp(yaw,-1.43,1.43);
-        arm.GoalPitch=Math.Clamp(angle.Pitch,-.91,1.2);
+        double upper=ArmElevation(part);
+        arm.GoalPitch=Math.Clamp(angle.Pitch,-.91,upper);
         arm.Turn(dt);
-        if(Math.Abs(yaw)>1.43||angle.Pitch<-.91||angle.Pitch>1.2)
+        if(Math.Abs(yaw)>1.43||angle.Pitch<-.91||angle.Pitch>upper)
         {arm.State=DriveTracking.Limit;arm.TapUntil=0;return;}
         if(Math.Abs(arm.Yaw-yaw)>.009||Math.Abs(arm.Pitch-angle.Pitch)>.009)
         {arm.State=DriveTracking.Turning;return;}
@@ -113,7 +120,7 @@ public sealed partial class Combat
             if(fire&&Time>=arm.Next)StartFist(arm,part,personal);
             return;
         }
-        if(part.Kind==3&&(hull==null||!InFlight(hull)))
+        if(part.Kind==3&&!airborne)
         {arm.State=DriveTracking.WrongTarget;return;}
         double reach=Rig.ArmRange(part.Kind);
         if(!world&&delta.Length>reach){arm.State=DriveTracking.Range;return;}
@@ -139,7 +146,9 @@ public sealed partial class Combat
         else TraceLight(tip,point,0x74E8FF,false,"vapor");
         VehicleVoice(part.Kind==1?Sound.Coax:Sound.Arc,tip,personal);
         if(hit.Fraction>=1)return;
-        if(hit.Kind==MossTarget.Hull&&hit.Vehicle is {} unit)
+        if(part.Kind==3&&hit.Kind==MossTarget.Cruiser)
+            AircraftHit(b,hit.Id,amount,personal);
+        else if(hit.Kind==MossTarget.Hull&&hit.Vehicle is {} unit)
             HitUnit(unit,amount*Balance.Factor(Rig.Effect(part.Kind),Balance.Chassis(unit.Unit)),personal);
         else if(part.Kind==1&&hit.Kind==MossTarget.Actor)
         {
@@ -150,7 +159,7 @@ public sealed partial class Combat
             }
             else HurtPlayer(amount,player,tip,DamageType.Rapid);
         }
-        else if(hit.Kind==MossTarget.Surface)AddImpact(new(point,Time,false){Normal=hit.Normal});
+        else if(hit.Kind is MossTarget.Surface or MossTarget.Breach)AddImpact(new(point,Time,false){Normal=hit.Normal});
         else if(part.Kind==1&&hit.Kind!=MossTarget.Ally)
             StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,1,Kits["m249"],amount*.34,personal);
     }
@@ -186,9 +195,12 @@ public sealed partial class Combat
         if(Side<0&&!Driving&&!Dead&&Within(player.Eye-new V(0,0,21)))HurtPlayer(amount,player,start);
         foreach(var unit in BaseFor(true).Vehicles)
             if(unit.Unit!=0&&unit.AirUntil<=Time&&!InFlight(unit)&&Within(UnitCenter(unit),unit))HitUnit(unit,amount*.77,personal);
-        var point=start+axis*110;
-        point=start+(point-start)*FireTrace(start,point,b);
+        var hit=FirstSolid(start,start+axis*reach,1,ignore:b);
+        double length=reach*hit.Fraction;
+        var point=start+axis*(hit.Kind is MossTarget.Breach or MossTarget.Extractor?length:Math.Min(110,length));
         VehicleVoice(Sound.PowerFist,point,personal,true);
+        if(hit.Kind==MossTarget.Breach&&BreakPanel(hit.Id,point,amount).After==0)return;
+        if(hit.Kind==MossTarget.Extractor&&HitExtractor(hit.Id,1,amount).After==0)return;
         AddImpact(new(point,Time,false){Normal=axis*-1,Spark=true});
     }
 }

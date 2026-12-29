@@ -15,7 +15,7 @@ public sealed partial class Combat
         {
             int value=kind switch
             {
-                MossTarget.Range=>1,MossTarget.Surface=>2,MossTarget.Ally=>3,
+                MossTarget.Range=>1,MossTarget.Surface or MossTarget.Breach=>2,MossTarget.Ally=>3,
                 MossTarget.Shield=>4,MossTarget.Actor=>6,_=>5
             };
             if(value<rank||value==rank&&distance>=Distance)return;
@@ -29,7 +29,7 @@ public sealed partial class Combat
         if(planning||!SoundOn||Time<impactAt||kind is MossTarget.Range or MossTarget.Ally)return;
         // Quiet confirmations at the listener. Delay a surface response by the
         // travel time of sound, and don't broadcast missed shots across the map.
-        bool wall=kind==MossTarget.Surface;
+        bool wall=kind is MossTarget.Surface or MossTarget.Breach;
         if(wall&&distance>565)return;
         var cue=shield||kind==MossTarget.Shield?Sound.Ground:
             acid?Sound.AcidHit:wall?Sound.Chips:kind==MossTarget.Actor?Sound.PulseHit:Sound.Kinetic;

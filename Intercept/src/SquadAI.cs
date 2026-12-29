@@ -62,7 +62,8 @@ public sealed partial class Combat
         }
         else if(b.Project is {Directed:true} ordered)target=ordered.Site;
         else if(RallyFor(b) is {} mark)
-            target=mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
+            target=!b.Pilot&&YardNearOrder(mark) is >=0 and var yard?YardPost(yard,b.Id%8,8):
+                mark+new V(Math.Sin(b.Id*2.39),Math.Cos(b.Id*2.39),0)*(holdRally?77:42);
         else if(b.Project is {} task)target=task.Site;
 #if STRATEGY_LAB
         else if(trialGateRelief&&RelieveGuard(b))
@@ -162,8 +163,52 @@ public sealed partial class Combat
                 (s.Owner!=(b.IsCt?-1:1)||s.Contested))return true;
         return false;
     }
+    // At full capture a late arrival may be squeezed between the squad and
+    // the commander. Step out towards the open road when a teammate is
+    // already holding the pad. A lone capturer must stay inside the circle.
+    private bool ClearExtractorSite(Bot b,Player player,double dt)
+    {
+        for(int i=0;i<yards.Length;i++)
+        {
+            if(!yards[i].Waiting)continue;
+            var yard=yards[i];
+            if((yard.Lift<0)!=b.IsCt||!yard.Housing.Overlaps(b.Eye,false))continue;
+            bool held=(Side<0)==b.IsCt&&!Dead&&!Driving&&!landingPlayer&&
+                !yard.Housing.Overlaps(player.Eye,player.Crouched)&&InYard(player.Eye,yard);
+            if(!held)
+                foreach(var mate in Bots)
+                    if(mate!=b&&mate.Alive&&mate.IsCt==b.IsCt&&!yard.Housing.Overlaps(mate.Eye,false)&&InYard(mate.Eye,yard))
+                    {held=true;break;}
+            // A second squad arriving diagonally can seal the straight exit.
+            V exit=new(held?1:-1,0,0);
+            bool Open(V d)=>!BodyBlocked(b,b.Eye+d*4)&&!BodyBlocked(b,b.Eye+d*12);
+            if(!Open(exit))
+            {
+                var side=new V(0,b.Eye.Y<yard.Point.Y?-1:1,0);
+                if(Open(exit+side))exit+=side;
+                else if(Open(exit-side))exit-=side;
+                else if(Open(side))exit=side;
+                else if(Open(side*(-1)))exit=side*(-1);
+            }
+            WalkBot(b,player,dt,exit.Unit,185);
+            return true;
+        }
+        return false;
+    }
+
+    // Ordinary move orders allow stopping 64 units early. At a metal yard
+    // that can leave a guard outside the circle or inside the future housing.
+    private bool YardArrival(Bot b)
+    {
+        if(!Progression||b.Enemy||b.Pilot||b.Project!=null)return true;
+        int id=b.Priority.HasValue?(b.Tasks.Count>0?b.Tasks[0].Yard:-1):
+            RallyFor(b) is {} mark?YardNearOrder(mark):-1;
+        if(id<0)return true;
+        var yard=yards[id];
+        return !yard.Housing.Overlaps(b.Eye,false)&&(yard.Owner==Side||Across(b.Eye,yard.Point)<=YardRadius);
+    }
     private bool AtGoal(Bot b)=>Demolition?(b.Goal-b.Eye).Length<42:
         b.FallingBack?b.Resting:
         (b.Goal-b.Eye).Length<(Scout(b)&&b.Covering<0&&(Across(b.Goal,Strongholds.Core(false))<170||
-            scene.TowerMask!=0&&sectors.Any(s=>s.Hull>0&&s.Owner>0&&s.Contains(b.Goal)))?23:b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64);
+            scene.TowerMask!=0&&sectors.Any(s=>s.Hull>0&&s.Owner>0&&s.Contains(b.Goal)))?23:b.Watch>=0?21:b.Project!=null?18:builder==b.Id?58:!b.Enemy&&b.Tasks.Count>0&&b.Tasks[0].Node>=0?30:64)&&YardArrival(b);
 }

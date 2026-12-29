@@ -95,6 +95,8 @@ internal static partial class WorldArt
         m.Round(pelvis-r*8,pelvis+r*8,Z,4.8,5,black,.96);
         m.Round(pelvis,pelvis+Z*9,r,4.6,4.6,metal,.61);
         Shell(m,cage,Z,f,r,paint,light,actor.Suit,fine,actor.Working);
+        bool specialist=actor.Medic||actor.Engineer;
+        if(specialist)FieldHelmet(m,actor,cage+Z*19+f*2,f,r,Z,fine);
         bool edges=actor.Suit==3||actor.Kit=="knife"&&!actor.Working&&actor.CareGoal==null;
         for(int s=-1;s<=1;s+=2)
         {
@@ -123,6 +125,11 @@ internal static partial class WorldArt
                 m.Part(hip+side*5,knee+side*5+Z*2,r,4.6,6.6,paint,.79);
             }
             var pivot=cage+side*(actor.Suit==0?10:actor.Suit==2?17:13)+Z*2;
+            if(specialist)
+            {
+                RolePlate(m,actor,pivot,f,r,s,fine);
+                FieldGuard(m,actor,knee,hock,f,r,actor.Suit==2?9:4.15,fine);
+            }
             var hinge=pivot+side*3-Z*12-f*3;
             var tip=actor.Working?foot+f*17+side*4+Z*20:cage+side*10+f*14-Z*(s>0?2:6);
             if(actor.CareGoal!=null)
@@ -160,6 +167,6 @@ internal static partial class WorldArt
             int lod=WeaponDetail(fine,eye,tip);
             FitWeapon(m,plan,tip-f*10,f,r,actor.GunMotion,lod,true,actor.Attachments,actor.Launcher);
         }
-        return m.Sorted(fine&&(eye-cage).Length<250);
+        return m.Sorted(fine&&(specialist||(eye-cage).Length<250));
     }
 }

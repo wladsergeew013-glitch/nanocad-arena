@@ -39,6 +39,7 @@ public sealed partial class Combat
     private const double EntryDuration=.46;
     private double EntryLeft=>Driving?Math.Clamp((entryEnds-Time)/EntryDuration,0,1):0;
     private double waitUntil {get=>home.ReservedUntil;set=>home.ReservedUntil=value;}
+    private const double GroundCabinRise=.12;
     private double driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
     private bool braking,cockpit,preferCabin=true;
     private V lastLanding;
@@ -142,8 +143,9 @@ public sealed partial class Combat
             HoldVehicle();return;
         }
         if(!player.Grounded){Show("Сначала приземлитесь","Land first");return;}
-        if(target.Unit!=home.Unit&&!SelectChassis(target.Unit))
+        if(VehicleById(home,target.VehicleId) is not {} chosen)
         {Show("Дождитесь посадки пилота","Wait for the pilot to land");return;}
+        home=chosen;
         if(approaching!=null)CancelPickup(home);
         if(home.Driver!=null){LeaveVehicle(home,false);if(home.Driver!=null)return;}
         // A temporary ride in a different vehicle only postpones delivery.
@@ -152,7 +154,7 @@ public sealed partial class Combat
     }
     private void BeginDrive(Player player)
     {
-        home.Autonomous=home.Returning=home.CallCrew=false;
+        home.FactoryWaiting=home.Autonomous=home.Returning=home.CallCrew=false;
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
         sight=default;blockedButtons=0;CancelGroupInput();entryEnds=Time+EntryDuration;
@@ -201,7 +203,11 @@ public sealed partial class Combat
         if(!Driving)return;
         orbit=Math.IEEERemainder(orbit+input.Dx*MouseScale*.0024/Magnification,Math.Tau);
         bool air=home.Unit==3;
-        drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024/Magnification,air?-1.538:-.88,air?1.538:.55);
+        // Account for the gunner's raised sight in the pitch stop so the
+        // first downward mouse motion always leaves the vertical limit.
+        double upper=air||home.Module==3||ZenithFitted?
+            FlightRules.PitchLimit-(air||!cockpit?0:GroundCabinRise):.55;
+        drivePitch=Math.Clamp(drivePitch-input.Dy*MouseScale*.0024/Magnification,air?-FlightRules.PitchLimit:-.88,upper);
         if(!CanFight){BlockPilotButtons(input);SyncCamera();return;}
         if(landingPad.HasValue&&(input.Jump||input.SpaceHeld||input.Duck||input.Strafe!=0||input.Forward!=0))
             CancelLanding();
@@ -260,7 +266,7 @@ public sealed partial class Combat
         var center=UnitCenter(home);
         double yaw=Math.PI/2-home.Course+orbit;
         var anchor=home.Unit==3?center+home.Air.Up(home.Course)*43:center+new V(0,0,home.Unit is 2 or 4?65:48);
-        double linkPitch=home.Unit==3?drivePitch:drivePitch+.12;
+        double linkPitch=home.Unit==3?drivePitch:drivePitch+GroundCabinRise;
         var side=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         V arm=default;
         double distance=0;
@@ -306,13 +312,13 @@ public sealed partial class Combat
         }
         else if(cockpit)chase=new(anchor,yaw,linkPitch);
         else chase=new(anchor+arm*(distance*(1-.18*left*left)),yaw,drivePitch-.06*left*left);
-        if(home.Unit==3)chase=chase with{Pitch=Math.Clamp(chase.Pitch,-1.55,1.55)};
         double kick=Time-home.Burst;
         if(home.GearSet.Cannon(home.Unit,Side<0)&&kick>=0&&kick<.34)
         {
             double shake=Math.Sin(17*kick)*Math.Exp(-9*kick)*(.34-kick)/.34;
             chase=chase with{Pitch=chase.Pitch+shake*(cockpit?.043:.023)};
         }
+        chase=chase with{Pitch=Math.Clamp(chase.Pitch,-FlightRules.PitchLimit,FlightRules.PitchLimit)};
         lastEye=home.Unit==3?center:home.Position;lastYaw=yaw;
         player.Mounted(lastEye,yaw);
     }

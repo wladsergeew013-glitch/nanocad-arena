@@ -24,7 +24,7 @@ public sealed partial class Combat
             t=at;kind=key;n=id;actor=person;vehicle=ride;
         }
         if(FirstHull(eye,end,ref t,home) is {} chassis&&!Allied(chassis))
-        {kind=ContactKind.Unit;vehicle=chassis;}
+        {kind=ContactKind.Unit;n=chassis.VehicleId;vehicle=chassis;}
         foreach(var b in Bots)
             if(b.Enemy&&b.Alive&&!b.Pilot)Pick(HitBox(eye,end,b.Eye),ContactKind.Actor,person:b);
         Pick(Strongholds.Intersect(eye,end,Side>0),ContactKind.Base);

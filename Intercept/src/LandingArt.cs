@@ -85,11 +85,11 @@ internal static partial class WorldArt
         m.Haze(socket+(edge-socket)*.32,air.Right,air.Up,15*size*power,cold?0x56DFFF:0xFF9423,141*power,n);
     }
 
-    private static void LandingShell(Mesh m,V ground,V eye,double age,double height,bool guard,bool ruined,
-        double heading,double shot,PlumeView air,bool snow,V exitDir=default,double pitch=0)
+    private static void LandingShell(Mesh m,V ground,double age,double height,bool guard,bool ruined,
+        double heading,double shot,PlumeView air,bool snow,V exitDir=default,double pitch=0,double scale=1)
     {
         V x=new(1,0,0);
-        bool close=(ground-eye).Length<530;
+        bool close=scale>1.36;
         if(ruined)
         {
             double t=EaseInOut(age*1.7);
@@ -103,6 +103,33 @@ internal static partial class WorldArt
         }
         int shell=guard?0xF09A31:0xDA5831,ink=0x152432,steel=0x839BB0;
         var bottom=ground+Z*height;
+        if(scale<.48)
+        {
+            // Resolve the opening, rotating gun and side struts even when
+            // there are too few pixels to resolve the individual shutters.
+            const double lower=CapsuleHull.Floor,upper=CapsuleHull.Lintel;
+            m.Part(bottom,bottom+Z*lower,x,44,44,ink);
+            m.Part(bottom+Z*upper,bottom+Z*116,x,46,46,steel,.74);
+            m.Part(bottom+Z*116,bottom+Z*124,x,25,25,shell);
+            for(int i=0;i<4;i++)
+            {
+                V d=CapsuleHull.Axis(i),cross=Z.Cross(d);
+                var edge=bottom+d*42;
+                if(exitDir.Dot(d)<.9||age<0)m.Part(edge+Z*lower,edge+Z*upper,cross,40,3,shell);
+                else m.Part(edge+Z*lower,edge+Z*1.5+d*28,cross,34,2,steel);
+                var rib=bottom+(d+cross)*44;
+                m.Part(rib,rib+Z*103,cross,6,6,ink);
+            }
+            if(guard&&age>0)
+            {
+                var mount=bottom+Z*CapsuleHull.Cannon;
+                V dir=new(Math.Cos(heading)*Math.Cos(pitch),Math.Sin(heading)*Math.Cos(pitch),Math.Sin(pitch));
+                m.Part(bottom+Z*119,mount+Z*8,x,13,13,ink);
+                m.Part(mount,mount+dir*42,Z,4,4,steel);
+                if(shot>=0&&shot<.089)m.Part(mount+dir*42,mount+dir*(67-178*shot),Z,7,7,0xFFF1A4,.1);
+            }
+            return;
+        }
         m.LandingShadow(ground,68,height);
         LandingZone(m,ground,air,age,1.26,snow,shell);
         double deploy=EaseInOut((age+.85)/.72),open=EaseInOut((age+.025)/.198);

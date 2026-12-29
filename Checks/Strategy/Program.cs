@@ -11,6 +11,19 @@ public sealed partial class Combat
         if(args.Length==2&&args[0]=="--placement-check")return CheckPads(args[1]);
         if(args.Length==1&&args[0]=="--support-check")return CheckSupport();
         if(args.Length==1&&args[0]=="--cruiser-check")return CheckCruisers();
+        if(args.Length>0&&args[0]=="--route-audit")return RouteAudit(args);
+        if(args.Length==1&&args[0]=="--breach-check")return CheckBreaches();
+        if(args.Length==1&&args[0]=="--stationary-traffic")return CheckStationaryTraffic();
+        if(args.Length==1&&args[0]=="--factory-reserve")return CheckFactoryReserve();
+        if(args.Length==1&&args[0]=="--field-repair")return CheckFieldRepairs();
+        if(args.Length==1&&args[0]=="--twin-targets")return CheckTwinTargets();
+        if(args.Length==1&&args[0]=="--module-tech")return CheckModuleTech();
+        if(args.Length==1&&args[0]=="--series-check")return CheckSeriesProduction();
+        if(args.Length==1&&args[0]=="--extractor-check")return CheckExtractors();
+        if(args.Length==1&&args[0]=="--extractor-traffic")return CheckExtractorTraffic();
+        if(args.Length==1&&args[0]=="--production-ai")return CheckProductionAI();
+        if(args.Length==1&&args[0]=="--winter-layout-check")return CheckWinterLayout();
+        if(args.Length==1&&args[0]=="--ruin-traffic")return RuinTraffic();
         if(args.Length==1&&args[0]=="--flight-check")return FlightChecks();
         if(args.Length==1&&args[0]=="--visibility-check")return CheckVisibility();
         if(args.Length==2&&args[0]=="--wall-check"){WallReview.Run(args[1]);return 0;}
@@ -54,7 +67,7 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [--flight-check | --visibility-check | --wall-check DIRECTORY | --cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--route-audit DIRECTORY port|snow SIZE SECONDS [SEED] | --breach-check | --stationary-traffic | --factory-reserve | --field-repair | --twin-targets | --module-tech | --series-check | --extractor-check | --extractor-traffic | --production-ai | --winter-layout-check | --ruin-traffic | --flight-check | --visibility-check | --wall-check DIRECTORY | --cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         CheckMatchPresets();
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {

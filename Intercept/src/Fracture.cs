@@ -41,9 +41,9 @@ internal static class Fracture
                 if(lateral<1)d*=Math.Max(0,lateral-.135);
             }
             V end=high+d;
-            double down=scene.Trace(end,end-z*1800);
+            double down=scene.Trace(end,end-z*Scene.GroundProbe);
             double clearance=deck?11:head?14:flyer?7:hive?9:10;
-            V rest=deck?floor+z*clearance:down>=1?floor+z*clearance:end+z*(clearance-1800*down);
+            V rest=deck?floor+z*clearance:down>=1?floor+z*clearance:end+z*(clearance-Scene.GroundProbe*down);
             if(rest.Z>from.Z+9)rest=floor+z*clearance;
             double rise=deck?(flyer?22:5):head?83:43+(17*i+loss.Key*23)%49;
             double ceiling=scene.Trace(high,high+z*(rise+20));

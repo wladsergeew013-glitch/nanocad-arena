@@ -136,7 +136,7 @@ public sealed partial class Combat
             // Round towards the source so a thin wall cannot be crossed on decode.
             jet.Reach[i]=(ushort)(Math.Clamp(barrier.Fraction,0,1)*65535);
             ends[i]=jet.End(i);
-            if(apply&&barrier.Kind!=MossTarget.Surface)heated.TryAdd((barrier.Kind,barrier.Id),barrier);
+            if(apply&&barrier.Kind is not (MossTarget.Surface or MossTarget.Breach))heated.TryAdd((barrier.Kind,barrier.Id),barrier);
         }
         if(!apply)
         {

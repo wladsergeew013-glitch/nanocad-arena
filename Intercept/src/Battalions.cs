@@ -47,6 +47,16 @@ public sealed partial class Combat
     private bool LargeBattle=>Progression&&link==null&&Math.Max(BotCount,Bots.Count)>BattleSize.Network;
     private V[]? eastFormation,westFormation;
     private int squadPage,scorePage;
+    // BalanceBots runs before the first ResetOrders and can also run while
+    // an old match has open breaches. Staging points must still be free
+    // when the next match restores every panel, including cached positions.
+    private bool CanStage(V foot)
+    {
+        foreach(var wall in scene.BreachSites)
+            if(wall.Overlaps(foot,false))return false;
+        var cell=scene.Navigation.Nearest(foot);
+        return cell.Links.Length!=0&&(cell.Closest(foot)-foot).Length<=12;
+    }
     private V[] OpeningPositions(bool east,bool full=false)
     {
         var original=east?scene.CounterSpawns:scene.TerroristSpawns;
@@ -68,8 +78,7 @@ public sealed partial class Combat
             if(Across(hint,lab)<136||Across(hint,plant)<162||Across(hint,Strongholds.Bay(east))<160||
                Across(hint,Strongholds.Position(east))<169||Across(hint,rear)<70||
                points.Any(p=>Across(hint,p)<46)||!scene.TryGroundAt(hint,out var foot))continue;
-            var cell=scene.Navigation.Nearest(foot);
-            if(cell.Links.Length==0||(cell.Closest(foot)-foot).Length>12)continue;
+            if(!CanStage(foot))continue;
             points.Add(foot);
         }
         if(points.Count<BattleSize.TeamLimit)throw new InvalidOperationException("Insufficient infantry staging space");

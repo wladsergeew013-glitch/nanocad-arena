@@ -171,6 +171,12 @@ public sealed partial class PlanDrawing
                 Square(output,q,7,0x0F1E2B);
                 int color=m.Owner==0?0xFFD19D:Banner.Owner(m.Owner);
                 labels.Add(new(q+new V(-4,-5,90),"M",12,color));
+                if(m.Hull>0)DraftGeometry.AddLine(output,q+new V(-6,-7,0),q+new V(6,-7,0),color,2);
+                else if(m.Wrecked)
+                {
+                    Square(output,q+new V(-5,-7,0),1.2,0xFF8259);
+                    Square(output,q+new V(5,-7,0),1.2,0xFF8259);
+                }
                 if(m.Disputed)MapIcons.Signal(output,q,8,0xFF8259,game.Time);
             }
             foreach(var cell in game.Grid)
@@ -212,7 +218,7 @@ public sealed partial class PlanDrawing
             {
                 if(b.Unit==0||!ours&&!game.Seen(b.Position))return;
                 var point=Map(b.Position)+MapIcons.Offset(b,game.Sectors)*.49;
-                bool driving=ours&&game.Drive.Active&&b.Unit==game.Economy.Home.Unit;
+                bool driving=ours&&game.Drive.Active&&b.VehicleId==game.Economy.Home.VehicleId;
                 MapIcons.Vehicle(output,point,9.3,b.Unit,Banner.Color(b.East),b.Vacant,driving);
                 if(driving)position=point;
             }

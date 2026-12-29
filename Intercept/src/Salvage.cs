@@ -3,6 +3,17 @@ namespace CadDustLab;
 public readonly record struct MetalYard(V Point,int Owner,double Lift,bool Disputed)
 {
     public bool Locked {get;init;}=default;
+    public int Hull {get;init;}=0;
+    public double Changed {get;init;}=-10;
+    public double Cooldown {get;init;}=0;
+    public bool Waiting {get;init;}=false;
+    public bool Wrecked=>Hull==0&&Changed>=0;
+    public V Extractor=>Point+new V(64,0,-64.03);
+    internal bool Valid=>double.IsFinite(Point.Length)&&Point.Length<16000&&Owner is >=-1 and <=1&&
+        Lift is >=-1 and <=1&&Hull is >=0 and <=Combat.ExtractorHull&&double.IsFinite(Changed)&&
+        Cooldown is >=0 and <=Combat.ExtractorDelay&&(Owner==0||Hull>0)&&(Hull==0||Cooldown==0&&!Waiting);
+    internal ShelterWall Housing=>new(Extractor-new V(Combat.ExtractorRadius,Combat.ExtractorRadius,0),
+        Extractor+new V(Combat.ExtractorRadius,Combat.ExtractorRadius,Combat.ExtractorHeight),0);
 }
 public readonly record struct ScrapHull(int Key,bool East,int Model,V Origin,V Point,double Course,double Age,int Value)
 {
@@ -26,19 +37,30 @@ public sealed partial class Combat
     private void ResetSalvage()
     {
         salvage.Clear();wreckKey=Sector.Facilities;
-        yards[0]=new(new V(205,1185,64.03),0,0,false);
-        yards[1]=new(new V(725,-520,64.03),0,0,false);
-        yards[2]=new(new V(2225,1855,64.03),0,0,false);
+        // Ground-level cells with space for the pad, its east-side machine
+        // and a worker on the opposite side of the circle.
+        bool snow=scene.Arena.Snow;
+        yards[0]=new(snow?new V(224,1344,64.03):new V(176,1104,64.03),0,0,false);
+        yards[1]=new(snow?new V(736,-512,64.03):new V(752,-496,64.03),0,0,false);
+        yards[2]=new(snow?new V(2208,1856,64.03):new V(2192,1872,64.03),0,0,false);
+        scene.UpdateExtractors(yards);
     }
     internal static int MetalIncome(MetalYard[] sites,int side)
     {
         int rate=BaseMetal; // A team pushed back to spawn can still build basic cover.
-        foreach(var m in sites)if(!m.Disputed&&m.Owner==side)rate+=YardYield;
+        foreach(var m in sites)if(m.Hull>0&&!m.Disputed&&m.Owner==side)rate+=YardYield;
         return rate;
     }
-    private int yardNumber;
+    // Holding a pad is passive. The operator can still interact with a
+    // dropped weapon or a supply box while the meter is visible.
+    private int YardNumberAt(V eye)
+    {
+        if(Progression&&CanFight)
+            for(int i=0;i<yards.Length;i++)if(InYard(eye,yards[i]))return i+1;
+        return 0;
+    }
     private bool InYard(V eye,MetalYard yard)=>Math.Abs(eye.Z-yard.Point.Z)<62&&
-        Across(eye,yard.Point)<=YardRadius&&scene.Trace(eye,yard.Point)>.999;
+        Across(eye,yard.Point)<=YardRadius&&scene.Trace(eye,yard.Point,out _,out _,ignoreExtractors:true)>.999;
     private void SalvageTick(double dt,Player player)
     {
         for(int i=salvage.Count-1;i>=0;i--)
@@ -55,19 +77,31 @@ public sealed partial class Combat
             foreach(var b in Bots)if(b.Alive&&!b.Pilot&&!b.Taken&&Inside(b.Eye))teams|=b.IsCt?2:1;
             int side=teams==1?1:teams==2?-1:0;
             int owner=m.Owner;
-            double lift=m.Lift;
-            if(side!=0)
+            double lift=m.Lift,active=dt-m.Cooldown;
+            bool waiting=false,assemble=false;
+            if(side!=0&&active>0)
             {
-                lift=Math.Clamp(lift+dt*side/YardSeconds,-1,1);
+                lift=Math.Clamp(lift+active*side/YardSeconds,-1,1);
                 if(owner!=side&&side*lift>=0)owner=0;
-                if(lift*side>=.9999){lift=side;owner=side;}
+                if(lift*side>=.9999)
+                {
+                    if(m.Hull==0&&ExtractorOccupied(m,player))
+                    {
+                        // The neutral pad stays open. Do not earn metal or
+                        // finish a worker's order until the body can appear.
+                        lift=side*.999;waiting=true;
+                    }
+                    else {lift=side;owner=side;assemble=m.Hull==0;}
+                }
             }
             if(owner!=m.Owner&&owner!=0)
             {
                 if(owner==Side)Cue(Sound.Zone);
                 if(reviewHost!=null)JournalEvent(UiLanguage.Russian.Faction(owner<0)+" · Площадка М"+(i+1)+" · +9 М / 5 с");
             }
-            yards[i]=m with{Owner=owner,Lift=lift,Locked=teams==3,Disputed=teams==3||owner!=0&&side!=0&&side!=owner};
+            yards[i]=m with{Owner=owner,Lift=lift,Locked=teams==3,Disputed=teams==3||owner!=0&&side!=0&&side!=owner,
+                Cooldown=Math.Max(0,-active),Waiting=waiting,Hull=assemble?ExtractorHull:m.Hull,Changed=assemble?Time:m.Changed};
+            if(assemble)RefreshExtractor(i);
         }
     }
 
@@ -76,7 +110,7 @@ public sealed partial class Combat
         if(!Progression)return;
         if(salvage.Count==MaxWrecks)salvage.RemoveAt(0);
         // Trace the drop once, even for an aircraft high above the map.
-        var down=new V(0,0,1800);
+        var down=new V(0,0,Scene.GroundProbe);
         var hit=scene.Trace(b.Wreck,b.Wreck-down);
         V landing=b.Wreck-down*hit+SocketHeight;
         bool east=b.HQ==BaseFor(true).HQ;
@@ -166,7 +200,9 @@ public sealed partial class Combat
     {
         if(!CanSalvage(n,b.IsCt?-1:1))return null;
         V target=RecoverySpot(n);
-        if(n<0)return scene.TryGroundAt(target,out var center)?new(Purchase.Reclaim,n,center,directed):null;
+        // A worker stops up to 65 units before the destination. Aim across
+        // the pad so he never stops in the future extractor's footprint.
+        if(n<0)return scene.TryGroundAt(target-new V(51,0,0),out var center)?new(Purchase.Reclaim,n,center,directed):null;
         bool bunker=n<Sector.Count;
         double radius=bunker?124:91;
         double start=Math.Atan2(b.Eye.Y-target.Y,b.Eye.X-target.X);
@@ -184,7 +220,8 @@ public sealed partial class Combat
     {
         var target=RecoverySpot(n);
         if((p-target).Length>(n>=0&&n<Sector.Count?152:116))return false;
-        if(n<0||n>=Sector.Facilities)return scene.Trace(p,target)>.999;
+        if(n<0)return InYard(p,yards[-1-n]);
+        if(n>=Sector.Facilities)return scene.Trace(p,target)>.999;
         // The first solid on the tool ray must be the actual structure, not
         // a nearby building. Aim at the nearest part, including a low wall.
         foreach(var w in scene.Shelters)

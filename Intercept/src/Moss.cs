@@ -1,6 +1,6 @@
 namespace CadDustLab;
 
-public enum MossTarget { Range, Surface, Ally, Actor, Hull, Base, Shield, Flag, Station, Facility, Post, Factory, Cruiser }
+public enum MossTarget { Range, Surface, Ally, Actor, Hull, Base, Shield, Flag, Station, Facility, Post, Factory, Cruiser, Breach, Extractor }
 public readonly record struct MossDrop(int Shot,V Tail,V Center)
 {
     public int Source {get;init;}=default;

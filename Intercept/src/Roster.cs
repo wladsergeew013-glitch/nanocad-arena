@@ -115,6 +115,11 @@ public sealed partial class Combat
     private bool CanSendCrew(Base vehicle)=>!Equipped(vehicle)&&vehicle!=awaitingSeat&&(!Allied(vehicle)||vehicle.HQ.AutoCrew||vehicle.CallCrew);
     private void CrewRequest()
     {
+        if(home.FactoryWaiting&&Equipped(home)&&!Driving&&home!=awaitingSeat)
+        {
+            home.FactoryWaiting=false;home.CallCrew=true;home.ReassignAt=Time;
+            Cue(Sound.Order);Show("Отправлено в бой","Dispatched");return;
+        }
         if(Equipped(home)){RecallMachine();return;}
         if(home.Driver is {} pilot){ToggleDriver(pilot);return;}
         if(approaching!=null){ToggleDriver(approaching);return;}
@@ -134,7 +139,7 @@ public sealed partial class Combat
         {Show("Нужны свободный боец и техника","Need available unit and vehicle");return;}
         if(home==awaitingSeat){Show("Сначала отмените свою посадку","Cancel your boarding first");return;}
         if(!SendDriver(home,bot)){Show("Нет пути до машины","No route to vehicle");return;}
-        home.CallCrew=false;waitUntil=0;
+        home.FactoryWaiting=home.CallCrew=false;waitUntil=0;
         Cue(Sound.Order);Show("Боец идёт к машине    R  Отмена в ангаре","Pilot en route    R  Cancel in garage");
     }
     // A named order can still put a specialist in the seat. Automatic pickup
@@ -204,6 +209,7 @@ public sealed partial class Combat
 
     private void CrewTick(Base vehicle,double dt)
     {
+        if(vehicle.FactoryWaiting&&Allied(vehicle))return;
         if(Equipped(vehicle)){AutomaticCrewTick(vehicle);return;}
         vehicle.Autonomous=false;
         if(vehicle.Unit==0||vehicle.AirUntil>Time||vehicle.Driver!=null||vehicle==home&&Driving)return;

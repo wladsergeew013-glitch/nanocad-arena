@@ -107,8 +107,13 @@ internal static class GroupChecks
                 g.Handle('X');Check(g.Snapshot().Drive.Groups.Selected==0,"skip empty upper slot");
                 g.Handle('4');Check(g.Snapshot().Drive.Groups.Selected==0,"empty direct selection");
                 g.Handle('2');Track(default,6);
-                bot.Eye=eye+along*426;Track(fire,6);
-                Check(g.Snapshot().Drive.Sight.State==DriveTracking.Range&&bot.Health==100-loss,"range feedback");
+                bot.Eye=eye+along*426;Track(default,6);
+                Check(g.Snapshot().Drive.Sight.State==DriveTracking.Ready,"flyer pod reaches beyond scout range");
+                // The same pod still has its shorter range on the ground.
+                Put(b,"Unit",1);g.Handle('2');Aim();
+                bot.Eye=g.RenderCamera(p).Eye+along*426;Track(fire,6);
+                Check(g.Snapshot().Drive.Sight.State==DriveTracking.Range&&bot.Health==100-loss,"scout range feedback");
+                Put(b,"Unit",3);Aim();
                 bot.Eye=eye+along*176+new V(0,0,12);
                 Aim(1.2);Track(fire,4);
                 Check(g.Snapshot().Drive.Sight.State==DriveTracking.Limit&&bot.Health==100-loss,"side arc");
@@ -246,7 +251,8 @@ internal static class GroupChecks
                 runner.NextShot=0;runner.Magazine=30;
                 Put(runner,"DecideAt",1000d);Put(runner,"Goal",still);Put(runner,"RepathAt",1000d);
                 Put(g,"Time",82d);Invoke(g,"UpdateBots",p,.025,true);
-                Check(runner.TargetId==-4&&(int)Read(b,"Hull")==135,"infantry sees autonomous flyer before shooting");
+                int planeTarget=-1-(int)Read(b,"VehicleId");
+                Check(runner.TargetId==planeTarget&&(int)Read(runner,"TargetSerial")== (int)Read(b,"Serial")&&(int)Read(b,"Hull")==135,"infantry sees autonomous flyer before shooting");
                 for(int n=1;n<=42;n++)
                 {
                     runner.Eye=still;
@@ -255,7 +261,7 @@ internal static class GroupChecks
                 Check(runner.Magazine==30&&(int)Read(b,"Hull")==135,"rifle evades protected flyer without wasting ammunition");
                 Put(b,"Autonomous",false);runner.Eye=still;
                 Invoke(g,"UpdateBots",p,.025,true);
-                Check(runner.TargetId!=-4,"vacant hull no longer draws fire");
+                Check(runner.TargetId!=planeTarget,"vacant hull no longer draws fire");
             }
         }
     }

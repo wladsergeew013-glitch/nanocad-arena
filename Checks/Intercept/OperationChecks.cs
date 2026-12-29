@@ -89,6 +89,9 @@ internal static class OperationChecks
             bool activeCrew=false;
             for(int i=0;i<6400;i++)
             {
+                // Isolate the production order as in the flight drill below.
+                // A lost headquarters ends a real round and cancels all orders.
+                foreach(var unit in g.Bots)if(unit.Enemy&&unit.Alive)unit.Eye=unit.Home;
                 Keys();
                 if(i%8!=0)continue;
                 var b=State().Economy.Home;
@@ -97,7 +100,7 @@ internal static class OperationChecks
             }
             var h=State().Economy.Home;
             Check(activeCrew&&h.Unit==2&&State().ProductionGoal==0,$"automatic production east={east} active={activeCrew} {h} {State().Notice}");
-            Check(!State().OtherVehicles.Any(v=>v.Unit==2&&v.East==east),"no duplicate chassis");
+            Check(h.VehicleId>0&&!State().OtherVehicles.Any(v=>v.VehicleId==h.VehicleId&&v.East==east),"one snapshot per delivered vehicle");
             Console.WriteLine($"Factory east={east}: heavy online at {g.Time:F1}s.");
         }
         // Order through the same command screen used by the desktop and CAD clients.

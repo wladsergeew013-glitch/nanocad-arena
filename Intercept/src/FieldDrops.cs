@@ -12,6 +12,7 @@ public sealed partial class Combat
         string L(string ru,string en)=>Language.Pick(ru,en);
         V floor=spot-BoxHeight;
         if(Strongholds.Reserved(spot,19))return L("Оставьте проход к ядру","Keep the core approach clear");
+        if(ExtractorReserved(spot,19))return L("Площадка экстрактора","Extractor site");
         if(!scene.CanOccupy(spot)||scene.Trace(caller,floor+new V(0,0,14))<.999)
             return L("Цель за преградой","Blocked view");
         if(!scene.OpenColumn(floor+new V(0,0,10)))

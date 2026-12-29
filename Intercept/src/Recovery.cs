@@ -27,6 +27,7 @@ public sealed partial class Combat
         return eye.X is >212 and <620&&eye.Y is >1556 and <1836||
                eye.X is >1108 and <1516&&eye.Y is >-492 and <-212;
     }
+    private static bool BayInReach(V position,bool east)=>(Strongholds.Bay(east)-position).Length<370;
     private void FacilitiesTick()
     {
         if(Time<careAt)return;
@@ -62,7 +63,7 @@ public sealed partial class Combat
             if(Tech.Has(b.Mask,17)&&b.Integrity>0&&b.Integrity<b.MaxIntegrity/3&&b.AlertUntil<=Time&&!Strongholds.Open(sectors,side<0))
                 b.Integrity=Math.Min(b.MaxIntegrity,b.Integrity+8);
             if(!Tech.Has(b.Mask,16))return;
-            bool Serviced(V p)=>(Strongholds.Bay(side<0)-p).Length<370||NearFlag(p,side);
+            bool Serviced(V p)=>BayInReach(p,side<0)||NearFlag(p,side);
             foreach(var v in b.Vehicles)
                 if(v.Unit>0&&Serviced(v.Position))RepairHull(v,side<0,5,AidSource.Service);
         }

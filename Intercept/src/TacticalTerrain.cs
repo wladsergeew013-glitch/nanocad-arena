@@ -19,11 +19,14 @@ internal sealed class TacticalTerrain
     private readonly List<Ridge> ridges=new();
     private readonly List<Place> names=new();
     private readonly Winter.Room[] rooms;
+    private readonly Passage[] passages,stairs;
     private readonly bool snow;
     internal TacticalTerrain(JsonElement level,bool winter)
     {
         snow=winter;
         rooms=Winter.ReadRooms(level);
+        passages=Passage.Read(level,"breaches");
+        stairs=Passage.Read(level,"stairs");
         foreach(var wall in level.GetProperty("walls").EnumerateArray())
         {
             if(wall.GetProperty("depth").GetInt32()!=0)continue;
@@ -163,6 +166,7 @@ internal sealed class TacticalTerrain
             if(w>=4&&h>=4)Box(a.X+1,a.Y+1,w-2,h-2,seen?0x43657A:0x22384B);
             if(w>=14&&h>=14)Box(a.X,a.Y+h-2,w,2,seen?0xBAD7DC:0x62798C);
         }
+        if(snow&&view.Level>0)DrawPassages(list,game);
         // The small dashed perimeter is the real square capture area.
         foreach(var site in game.Sectors)
         {
@@ -177,6 +181,73 @@ internal sealed class TacticalTerrain
                 Box(x-1,y+(sy>0?-len:0),2,len,color);
             }
         }
+    }
+
+    private void DrawPassages(List<ScreenPolygon> list,CombatSnapshot game)
+    {
+        var view=game.Field.View;
+        void Line(V a,V b,int color,double width)=>DraftGeometry.AddLine(list,a,b,color,width);
+        for(int i=0;i<passages.Length;i++)
+        {
+            var site=passages[i];
+            V c=view.Plot(site.Center),size=view.Plot(site.To)-view.Plot(site.From);
+            if(!TacticalView.Contains(c))continue;
+            V u=size.X>size.Y?new(1,0,0):new(0,1,0),v=new(-u.Y,u.X,0);
+            double r=size.Dot(u)*.5,h=Math.Max(4,Math.Abs(size.Dot(v)));
+            bool seen=game.Seen(site.Center)&&i<game.Breaches.Length;
+            if(seen&&game.Breaches[i].Hull==0)
+            {
+                for(int sign=-1;sign<=1;sign+=2)
+                {
+                    V end=c+u*(r*sign);
+                    Line(end-v*h*.5,end+v*h*.5,0x68F0D8,2);
+                    Line(c+v*(h*.3*sign),c+v*(h*sign),0x68F0D8,2);
+                }
+                continue;
+            }
+            // In fog the muted stripes only show the original location.
+            Line(c-u*r,c+u*r,0x192331,h+2);
+            for(double x=-r+h*.5;x<=r-h*.25;x+=h)
+                Line(c+u*(x-h*.28)-v*(h*.43),c+u*(x+h*.28)+v*(h*.43),
+                     seen?0xF9B970:0x967B60,h*.41);
+        }
+        if(view.Level<2)return;
+        foreach(var stair in stairs)
+        {
+            V a=view.Plot(stair.From),b=view.Plot(stair.To),u=(b-a).Unit,v=new(-u.Y,u.X,0);
+            if(!TacticalView.Contains((a+b)*.5))continue;
+            double length=(b-a).Length;
+            int color=game.Seen(stair.Center)?0xA9E9FF:0x83B1CC;
+            Line(a,b,0x132638,10);
+            for(double x=4;x<length-13;x+=6)Line(a+u*x-v*4,a+u*x+v*4,color,1.3);
+            Line(b-u*14,b,color,2.4);
+            for(int sign=-1;sign<=1;sign+=2)Line(b,b-u*8+v*(6*sign),color,2.4);
+        }
+    }
+
+    internal string PassageHint(CombatSnapshot game)
+    {
+        var view=game.Field.View;
+        if(!snow||view.Level==0)return "";
+        bool Over(Passage p)
+        {
+            var d=game.Front.Pointer-view.Plot(p.Center);
+            var extent=(p.To-p.From)*(view.Scale*.5);
+            return Math.Abs(d.X)<=Math.Abs(extent.X)+5&&Math.Abs(d.Y)<=Math.Abs(extent.Y)+5;
+        }
+        for(int i=0;i<passages.Length;i++)
+        {
+            var site=passages[i];
+            if(!Over(site))continue;
+            if(!game.Seen(site.Center)||i>=game.Breaches.Length)
+                return game.Language.Pick("Кладка вне обзора","Wall out of sight");
+            int hp=game.Breaches[i].Hull;
+            return hp>0?game.Language.Pick("Хрупкая кладка  ","Fragile wall  ")+hp+" HP":
+                game.Language.Pick("Пролом открыт","Passage open");
+        }
+        if(view.Level>=2)
+            foreach(var stair in stairs)if(Over(stair))return game.Language.Pick("Лестница на этаж","Stairs up");
+        return "";
     }
 
     internal void Labels(List<ScreenLabel> labels,CombatSnapshot game)

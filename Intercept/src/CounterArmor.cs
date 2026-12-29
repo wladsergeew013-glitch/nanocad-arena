@@ -6,6 +6,15 @@ public sealed partial class Combat
     private static readonly WeaponSpec ArcCharge=new("arc-shell","ARC",5,0,1,118,ArcDelay,0,"rocket",0xFFB05A,1,720);
     private static string VisibleKit(Bot b)=>b.Drawn==Counter.Salvo?"salvo":b.WeaponId;
 
+    // -1 is the enemy commander. Lower values identify a particular slot
+    // in the opposing fleet. A rebuilt vehicle needs a fresh observation.
+    private Base? TrackedVehicle(Bot b)
+    {
+        if(b.TargetId>=-1)return null;
+        var target=VehicleById(BaseFor(!b.IsCt),-1-b.TargetId);
+        return target!=null&&target.Serial==b.TargetSerial&&Engaged(target)?target:null;
+    }
+
     private Counter Alternative(Bot b,Base hull,double range)
     {
         if(!Progression||Scout(b)||b==seat||range<115||hull.Unit==1||AntiVehicle(Kits[b.WeaponId]))

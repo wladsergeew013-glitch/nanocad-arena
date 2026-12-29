@@ -21,14 +21,6 @@ public sealed partial class Combat
     }
     private bool ServiceHint(bool tap,bool use,double dt)
     {
-        for(int i=0;i<yards.Length;i++)
-        {
-            var m=yards[i];
-            if(!InYard(lastEye,m))continue;
-            yardNumber=i+1;
-            hint=Language.Pick("Сбор металла  М","Scrap yard  M")+yardNumber;
-            return true;
-        }
         if(StationAt(lastEye,Side)>=0)
         {
             hint=Language.Pick("СНАБЖЕНИЕ   /   ПАТРОНЫ","FIELD STATION   /   AMMO")+
@@ -109,7 +101,7 @@ internal static class InspectHud
     {
         if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
         V end=eye+ray*1300;
-        double best=Math.Min(1,scene.Trace(eye,end)+.002);
+        double best=Math.Min(1,scene.TraceTerrain(eye,end,out _)+.002);
         int hp=0,max=1;bool machine=false;string label="",info="";Specialty badge=Specialty.None;
         string L(string a,string b)=>g.Language.Pick(a,b);
         void Pick(double t,int health,int capacity,bool east,string ru,string en,string description="",Plating? armor=null)
@@ -142,9 +134,37 @@ internal static class InspectHud
         Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
         foreach(var s in g.Sectors)if(s.Hull>0)
             Pick(Box(s.Center-new V(0,0,64),43,100),s.Hull,320,s.Owner<0,"РЕДУТ "+s.Name,"POST "+s.Name);
+        bool infill=false;
+        for(int i=0;i<Math.Min(g.Breaches.Length,scene.BreachSites.Length);i++)
+        {
+            var panel=g.Breaches[i];
+            if(panel.Hull<=0)continue;
+            double prior=best;
+            Pick(scene.BreachSites[i].Fraction(eye,end,out _),panel.Hull,BreachView.Strength,false,
+                "ХРУПКАЯ КЛАДКА","WEAK MASONRY",g.HasOrb?
+                L("Граната [G], ракета, пушка или плазма","Grenade [G], rocket, cannon or plasma"):
+                L("Ракета, пушка или плазма","Rocket, cannon or plasma"));
+            if(best<prior)infill=true;
+        }
+        double neutralDepth=infill?best:-1,yardDepth=-1;
+        for(int i=0;i<g.Yards.Length;i++)
+        {
+            var yard=g.Yards[i];
+            if(yard.Hull<=0)continue;
+            double t=yard.Housing.Fraction(eye,end,out _);
+            if(t<0||t>=best||t>=1)continue;
+            bool ours=yard.Owner==(g.Economy.Home.East?-1:1);
+            string infoText=yard.Owner==0?L("Без владельца   /   Займите круг","Unclaimed   /   Capture the ring"):
+                ours?yard.Disputed?L("Спор за точку   /   Добыча остановлена","Contested   /   Mining halted"):
+                    L("Свой   /   +","Friendly   /   +")+Combat.YardYield+L(" металла за 5 с"," scrap per 5s"):
+                    L("Захватите точку или разбейте установку","Capture the yard or destroy the extractor");
+            Pick(t,yard.Hull,Combat.ExtractorHull,yard.Owner<0,"ЭКСТРАКТОР   М"+(i+1),"EXTRACTOR   M"+(i+1),infoText);
+            if(yard.Owner==0)neutralDepth=best;
+            if(ours&&i+1==g.YardNumber)yardDepth=best;
+        }
         foreach(var w in g.Walls)
         {
-            if(w.Slot>=g.FacilityHealth.Length)continue;
+            if((uint)w.Slot>=(uint)g.FacilityHealth.Length)continue;
             int k=w.Slot;
             if(Sector.IsCampus(k))
             {
@@ -215,8 +235,9 @@ internal static class InspectHud
                 (Plating)Math.Clamp(a.Suit,0,2));
             if(best<prior)badge=a.IsCt==g.Economy.Home.East?a.Class:Specialty.None;
         }
-        if(hp==0)return;
-        int accent=Banner.Color(machine);
+        // The pad panel already displays our own extractor while standing in its ring.
+        if(hp==0||best==yardDepth)return;
+        int accent=best==neutralDepth?0xF5BA72:Banner.Color(machine);
         PortHud.Box(shapes,-231,266,462,68,0x101C2B);PortHud.Box(shapes,-231,266,462d*hp/Math.Max(1,max),4,accent);
         if(badge!=Specialty.None)MapIcons.Badge(shapes,new V(-207,314,0),11,badge);
         labels.Add(new(new V(badge==Specialty.None?-215:-185,307,90),label,Math.Min(16,392d/Math.Max(1,label.Length)),accent));

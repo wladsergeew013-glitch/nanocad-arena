@@ -77,10 +77,11 @@ internal static class FieldChecks
         Assert(!crew.Pilot&&crew.Template==1&&crew.Gear==unit.Gear&&g.Snapshot().Field.Ping.HasValue&&
             g.Snapshot().Drive.Boarding==unit.Id&&g.Snapshot().Actors.Any(a=>a.Id==unit.Id),"Pilot walks to pickup without receiving the next recruit’s kit");
         Keys('V');Assert(g.Snapshot().Drive.Boarding==0&&g.TeamCredits==2400,"Cancel pickup for free");
+        int beforeProfile=g.TeamCredits;
         Keys('R','V','4');
-        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Buy airborne profile");
+        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==beforeProfile,"Install anti-air profile for free");
         Keys('1','4','C');
-        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==2050,"Profile only charged once");
+        Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==beforeProfile,"Changing vehicle modules costs no influence");
         Keys('B','8','3');
         Assert(g.Snapshot().Pilot.Suit==1&&g.Armor==100,"Heavy suit gated by XP");
         // Earn the unlock in play before the first autonomous raid reaches spawn.

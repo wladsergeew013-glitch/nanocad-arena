@@ -170,7 +170,7 @@ internal static class BuildPanel
                     L("Автоматическая оборона бункера","Automatic bunker defense"),
                 5=>L("Блокирует захват до разрушения","Prevents capture until destroyed"),
                 7=>L("Патроны и +7 HP/с после 3 с без попаданий","Ammo and +7 HP/s after 3 s without damage"),
-                9=>L("М1–М3 дают +9 М за 5 с. Остовы и чужие стены — разовый сбор.","M1–M3 give +9 M / 5 s. Recycle enemy walls or wrecks once."),
+                9=>L("М1–М3   Экстрактор +9 М за 5 с. Разбор стен и остовов.","M1–M3   Extractor +9 M per 5s. Salvage walls or wrecks."),
                 8=>h.East?L("Для укрытия. Ворота и турель   /   6 урона за 0,75 с","Cover upgrade. Gate + gun   /   6 damage every 0.75 s"):
                     L("Для укрытия. Ворота и турель   /   12 урона за 0,5 с","Cover upgrade. Gate + gun   /   12 damage every 0.5 s"),
                 _=>L("Оборона штаба. Модернизация до уровня 3","Defend headquarters. Upgrade to level 3")

@@ -39,7 +39,21 @@ public sealed partial class Combat
             default:
                 if((point-chase.Eye).Length<FlightRules.Primary(home.Unit)-.01)
                 {
-                    if(shelterMask!=0)HitCover(point,value);
+                    var end=point+(point-origin).Unit*.1;
+                    var contact=FirstSolid(origin,end,Side,ignore:home);
+                    if(contact.Kind==MossTarget.Extractor)
+                    {
+                        point=origin+(end-origin)*contact.Fraction;
+                        var change=HitExtractor(contact.Id,Side,value);
+                        if(change.Before>change.After)Confirm(change.Before-change.After,false);
+                        if(change.After==0)break;
+                    }
+                    else if(heavy&&contact.Kind==MossTarget.Breach)
+                    {
+                        point=origin+(end-origin)*contact.Fraction;
+                        if(BreakPanel(contact.Id,point,value).After==0)break;
+                    }
+                    else if(shelterMask!=0)HitCover(point,value);
                     AddImpact(new(point,Time,false){Normal=target.Normal});
                 }
                 break;

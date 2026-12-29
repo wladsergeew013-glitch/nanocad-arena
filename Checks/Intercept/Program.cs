@@ -79,7 +79,7 @@ if(args.Length==2&&args[0]=="--art")
 }
 var assembly = typeof(Scene).Assembly;
 var sampled=(int[])assembly.GetType("CadDustLab.PhysicalInput")!.GetField("Keys",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Static)!.GetValue(null)!;
-foreach(int key in new int[]{13,'J','Z','C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
+foreach(int key in new int[]{13,'J','K','Z','C','V','X','E','B','R','G','F','T','N','P','M','Y','Q'})Require(sampled.Contains(key)&&KeyActions.IsAction(key),"nanoCAD physical input "+key);
 Require(sampled.Contains(4)&&!KeyActions.IsAction(4),"nanoCAD middle button independent of hotkeys");
 {
     var t=assembly.GetType("CadDustLab.PhysicalInput")!;
@@ -105,6 +105,14 @@ Require(sampled.Contains(4)&&!KeyActions.IsAction(4),"nanoCAD middle button inde
     CallInput("Sample",keys,13d);
     var middleSnapshot=CallInput("Read",14d);
     Require(!((bool[])middleSnapshot.GetType().GetProperty("Held")!.GetValue(middleSnapshot)!)[4],"held middle blocked on resume");
+    // Both keys can arrive between two CAD frames. A held key must not
+    // reopen the chart when the player confirms the new course.
+    keys['M']=true;CallInput("Sample",keys,15d);
+    keys['M']=false;keys['K']=true;CallInput("Sample",keys,16d);
+    CallInput("Sample",keys,17d);
+    var order=CallInput("Read",18d);
+    var actions=(int[])order.GetType().GetProperty("Actions")!.GetValue(order)!;
+    Require(actions.SequenceEqual(new int[]{'M','K'}),"nanoCAD cruiser course hotkey");
 }
 using (var pe = new PEReader(File.OpenRead(assembly.Location)))
 {

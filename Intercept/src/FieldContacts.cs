@@ -10,9 +10,13 @@ public sealed partial class Combat
     }
     private SolidContact FirstSolid(V a,V b,int side,double u=1,double v=1,Base? ignore=null)
     {
-        double first=scene.Trace(a,b,out var normal);
-        var kind=MossTarget.Surface;
-        int id=-1;
+        double first=scene.Trace(a,b,out var normal,out int id);
+        var kind=id>=0?MossTarget.Breach:MossTarget.Surface;
+        if(id>=BreachView.Limit)
+        {
+            id-=BreachView.Limit;
+            kind=side!=0&&yards[id].Owner==side?MossTarget.Ally:MossTarget.Extractor;
+        }
         Base? vehicle=null;
         bool east=side>0;
         bool Select(double f,MossTarget what,int index=-1,bool tie=false)
@@ -42,7 +46,7 @@ public sealed partial class Combat
                     if(unit==ignore||unit.Unit==0||unit.AirUntil>Time)continue;
                     V c=UnitCenter(unit),move=u==1?default:c-mossCenters.GetValueOrDefault(unit,c);
                     if(move.Length>110)move=default;
-                    if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,i))vehicle=unit;
+                    if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,unit.VehicleId))vehicle=unit;
                 }
             }
             if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=CruiserView.Altitude-120)
@@ -79,6 +83,11 @@ public sealed partial class Combat
         int before=0,after=0,guard=0,remaining=0;
         switch(kind)
         {
+            case MossTarget.Extractor:
+                return HitExtractor(id,side,model.Shape switch
+                {
+                    "knife"=>0, "rocket" or "pulse" or "acid" or "flare"=>damage, _=>damage*.5
+                });
             case MossTarget.Hull:
                 before=vehicle!.Hull;
                 HitUnit(vehicle,damage*Balance.AgainstHull(model,Balance.Chassis(vehicle.Unit)),personal,model);

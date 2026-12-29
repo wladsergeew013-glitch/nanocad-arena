@@ -61,10 +61,11 @@ public static class GameDrawing
             {
                 var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
                 bool shield=game.GuardHit||game.Contact==MossTarget.Shield;
-                bool blocked=game.Contact is MossTarget.Surface or MossTarget.Ally or MossTarget.Range;
+                bool blocked=game.Contact is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Range;
                 string verdict=shield?Pick("ЩИТ","SHIELD"):game.Contact switch
                 {
                     MossTarget.Range=>Pick("ПРЕДЕЛ","LIMIT"),MossTarget.Surface=>Pick("ПРЕГРАДА","COVER"),
+                    MossTarget.Breach=>Pick("КЛАДКА","INFILL"),MossTarget.Extractor=>Pick("ЭКСТРАКТОР","EXTRACTOR"),
                     MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),
                     MossTarget.Cruiser=>Pick("КРЕЙСЕР","CRUISER"),MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
                 };

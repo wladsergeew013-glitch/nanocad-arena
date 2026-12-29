@@ -28,6 +28,8 @@ internal static class RocketHud
             MossTarget.Cruiser=>hit.Destroyed?L("КРЕЙСЕР СБИТ","CRUISER DOWN"):L("КРЕЙСЕР","CRUISER HIT"),
             MossTarget.Hull=>hit.Destroyed?L("ТЕХНИКА УНИЧТОЖЕНА","VEHICLE KILL"):L("БРОНЯ","HULL HIT"),
             MossTarget.Shield=>L("СИЛОВОЙ БАРЬЕР","BARRIER"),
+            MossTarget.Breach=>hit.Destroyed?L("ПРОХОД ОТКРЫТ","BREACH OPEN"):L("СТЕНА ПОВРЕЖДЕНА","WALL DAMAGED"),
+            MossTarget.Extractor=>hit.Destroyed?L("ЭКСТРАКТОР РАЗРУШЕН","EXTRACTOR DOWN"):L("ЭКСТРАКТОР","EXTRACTOR HIT"),
             MossTarget.Surface=>L("ПРЕГРАДА","COVER"),
             MossTarget.Range=>L("ВНЕ ДАЛЬНОСТИ","OUT OF RANGE"),
             MossTarget.Ally=>L("СВОИ","FRIENDLY"),

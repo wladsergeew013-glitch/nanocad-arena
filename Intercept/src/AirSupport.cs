@@ -269,6 +269,7 @@ public sealed partial class Combat
             return Math.Min(1,1.27*(1-u*u));
         }
         const int cap=235;
+        var cover=ExposedCover(hit,pass.Side,158,cap);
         foreach(var b in Bots)
         {
             if(!b.Alive||b.Enemy!=local||b.Pilot)continue;
@@ -295,5 +296,6 @@ public sealed partial class Combat
             double amount=wave.Take(unit,Force(UnitCenter(unit),191,unit)*170,205);
             if(amount>0)HitUnit(unit,amount,personal);
         }
+        BlastCover(cover);
     }
 }

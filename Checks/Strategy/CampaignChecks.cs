@@ -22,8 +22,8 @@ public sealed partial class Combat
         for(int i=0;i<g.sectors.Length;i++)g.sectors[i]=new(i,0,0,false);
         g.sectors[1]=new(1,-held,-held,false);
         g.sectors[2]=new(2,held,held,false);
-        g.yards[0]=g.yards[0] with{Owner=held,Lift=held};
-        g.yards[1]=g.yards[1] with{Owner=-held,Lift=-held};
+        g.yards[0]=g.yards[0] with{Owner=held,Lift=held,Hull=ExtractorHull};
+        g.yards[1]=g.yards[1] with{Owner=-held,Lift=-held,Hull=ExtractorHull};
         g.grid[0]=g.grid[0] with{Owner=held,Tier=1};
         g.grid[1]=g.grid[1] with{Owner=-held,Tier=1};
         Check(Math.Abs(g.Generation(-held)/g.Generation(held)-1.10)<1e-8,"generator bonus");

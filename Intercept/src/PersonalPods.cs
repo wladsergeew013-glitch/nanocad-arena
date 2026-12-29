@@ -62,6 +62,7 @@ public sealed partial class Combat
     private bool PadConflict(V spot)
     {
         if(Strongholds.Reserved(spot,CapsuleHull.Body))return true;
+        foreach(var yard in yards)if(CapsuleHull.Intersects(spot,yard.Housing))return true;
         foreach(var p in postsInPlay)if(Across(p.Eye,spot)<CapsuleHull.Turret)return true;
         foreach(var c in crates)if(Across(c.Ground,spot)<CapsuleHull.Box)return true;
         foreach(var s in sectors)if(Across(s.Center,spot)<(s.Hull>0?CapsuleHull.Tower:CapsuleHull.Pole))return true;

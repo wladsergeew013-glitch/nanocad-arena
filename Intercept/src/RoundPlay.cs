@@ -94,7 +94,7 @@ public sealed partial class Combat
         (home,rival)=(rival,home);
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
-        foreach(var v in rival.Vehicles){v.ReservedUntil=0;v.CallCrew=false;if(v.Autonomous)v.Returning=false;}
+        foreach(var v in rival.Vehicles){v.ReservedUntil=0;v.FactoryWaiting=v.CallCrew=false;if(v.Autonomous)v.Returning=false;}
         if(!home.HQ.AutoCrew)nextSeat=Delivery.Reserve;
         patient=rescuer=0;ClearGroup();
         rally=null;holdRally=airdrop=armored=false;dropPin=null;deployIndex=0;

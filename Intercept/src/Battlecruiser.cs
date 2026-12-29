@@ -173,7 +173,9 @@ public sealed partial class Combat
             cruiser=null;cruiserCaller=null;
             return;
         }
-        if(!c.Patrolling(Time))return;
+        // A scheduled shot may fall between the last patrol tick and
+        // the first departure tick. Resolve that warning once before exit.
+        if(c.Hull<=0||!c.Mark.HasValue&&!c.Patrolling(Time))return;
         V muzzle=c.Pose(Time).Point(30,0,-46);
         if(c.Mark is {} pin)
         {
@@ -223,6 +225,7 @@ public sealed partial class Combat
     private void CruiserDamage(CruiserView ship,V hit,Player player)
     {
         bool local=ship.Side==Side,personal=local&&ship.Caller==0;
+        var cover=ExposedCover(hit,ship.Side,CruiserView.Blast,150);
         var issuer=cruiserCaller;
         double Force(V center,Base? vehicle=null)
         {
@@ -256,5 +259,6 @@ public sealed partial class Combat
             double amount=Force(UnitCenter(unit),unit)*98;
             if(amount>0)HitUnit(unit,amount,personal);
         }
+        BlastCover(cover);
     }
 }

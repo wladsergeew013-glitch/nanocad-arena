@@ -85,11 +85,12 @@ internal static partial class CommandScreen
             R(x,-188,160,112,Face(id));R(x,-78,160,3,color);
             MapIcons.Vehicle(shapes,new V(x+26,-102,0),16,model,color,built&&slot.Vacant);
             T(x+49,-108,Combat.ChassisName(model,east,g.Language),16,color);
-            string state=built?slot.Hull+" HP":h.Generator==0?L("Нужен узел","Generator"):
+            int copies=(h.Unit==model?1:0)+g.OtherVehicles.Count(b=>b.Unit==model&&b.East==east);
+            string state=copies>1?L("На поле   ","Deployed   ")+copies:built?slot.Hull+" HP":h.Generator==0?L("Нужен узел","Generator"):
                 h.Research<level?L("Нужен ур. ","Needs LV ")+level:h.Power<energy?L("Мало энергии","Low power"):
                 field.Budget<price?L("Нужны ВЛ","Need INF"):L("Готово","Ready");
             T(x+13,-141,state,16,built||ready?ink:soft);
-            T(x+13,-170,built?slot.Autonomous?slot.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):g.BoardingUnit==slot.Unit?L("Ваше место","Your seat"):slot.PilotId<0?L("Вы","You"):slot.PilotId>0?L("Пилот #","Pilot #")+slot.PilotId:
+            T(x+13,-170,built?slot.Autonomous?slot.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):g.BoardingVehicle>0&&g.BoardingVehicle==slot.VehicleId?L("Ваше место","Your seat"):slot.PilotId<0?L("Вы","You"):slot.PilotId>0?L("Пилот #","Pilot #")+slot.PilotId:
                 slot.BoardingId!=0?L("Идёт #","On way #")+slot.BoardingId:Tech.Uncrewed(east,h.Mask)?L("Ожидание","On hold"):L("Без пилота","Idle"):
                 price+L(" ВЛ "," INF ")+energy+L(" Э"," E"),15,built?color:gold);
         }

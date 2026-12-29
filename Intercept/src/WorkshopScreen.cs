@@ -2,10 +2,22 @@ namespace CadDustLab;
 internal static class WorkshopScreen
 {
     private const int bg=0x08131F,card=0x112637,ink=0xF2F9FF,soft=0xA6BBD0,mint=0x62F1D4,gold=0xFFCE76,red=0xFF8869,blue=0x86C8FF;
+    private const int FactoryY=-111,FactoryW=408,FactoryH=48;
+    private static int FactoryX(int line)=>-742+417*line;
+    internal static string FactoryJob(FactoryLineView line,bool east,UiLanguage lang)
+    {
+        if(line.ActiveUnit>0)return Combat.ChassisName(line.ActiveUnit,east,lang)+" #"+line.VehicleId;
+        return line.Unit>0?Combat.ChassisName(line.Unit,east,lang):"";
+    }
     internal static int Hit(V p,int unit,int slot,bool built,bool pending,bool east=false)
     {
         bool At(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(At(-772,318,158,44))return 'V';
+        if(At(-742,263,240,44))return 'N';
+        if(At(-496,263,274,44))return 'I';
+        if(At(-215,263,297,44))return 'F';
+        if(At(FactoryX(0),FactoryY,FactoryW,FactoryH))return 'U';
+        if(At(FactoryX(1),FactoryY,FactoryW,FactoryH))return 'O';
         if(At(-749,44,55,80))return 37;
         if(At(37,44,54,80))return 39;
         var slots=Rig.Sockets(unit,east);
@@ -45,8 +57,12 @@ internal static class WorkshopScreen
         bool east=head.East,auto=Tech.Uncrewed(east,head.Mask);
         int unit=w.Unit,slot=w.Slot,accent=Banner.Color(east);
         bool arms=Rig.Bastion(unit,east);
-        var deployed=head.Unit==unit?head:g.OtherVehicles.FirstOrDefault(b=>b.Unit==unit&&b.East==east);
+        int copies=(head.Unit==unit?1:0)+g.OtherVehicles.Count(b=>b.Unit==unit&&b.East==east);
+        int ordered=plan.Queue.Count(t=>t.Unit==unit);
+        var deployed=plan.EditedId==0?default:head.VehicleId==plan.EditedId?head:
+            g.OtherVehicles.FirstOrDefault(b=>b.VehicleId==plan.EditedId&&b.East==east);
         bool built=deployed.Unit!=0;
+        bool waiting=built&&plan.Factories.Any(f=>f.VehicleId==deployed.VehicleId&&f.Waiting);
         var slots=Rig.Sockets(unit,east);
         var tip=g.Front.Pointer;
         var offer=w.Offer;
@@ -65,7 +81,7 @@ internal static class WorkshopScreen
         for(int j=0;j<4;j++)
         {
             double spread=144+60*j;
-            V Ring(int i)=>new(-330+spread*Math.Cos(i*Math.Tau/64),-36+spread*.175*Math.Sin(i*Math.Tau/64),0);
+            V Ring(int i)=>new(-330+spread*Math.Cos(i*Math.Tau/64),-2+spread*.139*Math.Sin(i*Math.Tau/64),0);
             for(int i=0;i<64;i++)
                 if(j<3||i%4!=3)Line(Ring(i),Ring(i+1),j==2?2:1,j==2?0x305368:0x1C394C);
         }
@@ -83,8 +99,8 @@ internal static class WorkshopScreen
             double x=p.Dot(side),y=p.Dot(up);
             minX=Math.Min(minX,x);maxX=Math.Max(maxX,x);minY=Math.Min(minY,y);maxY=Math.Max(maxY,y);
         }
-        double scale=Math.Min(644/Math.Max(1,maxX-minX),324/Math.Max(1,maxY-minY));
-        V Project(V p)=>new(-329+(p.Dot(side)-(minX+maxX)*.5)*scale,95+(p.Dot(up)-(minY+maxY)*.5)*scale,0);
+        double scale=Math.Min(644/Math.Max(1,maxX-minX),277/Math.Max(1,maxY-minY));
+        V Project(V p)=>new(-329+(p.Dot(side)-(minX+maxX)*.5)*scale,116+(p.Dot(up)-(minY+maxY)*.5)*scale,0);
         foreach(var face in mesh)shapes.Add(new(face.Points.Select(Project).ToArray(),face.Color));
         V marker=Project(Hardpoint.Center(unit,east,slot,next.Main.Kind));
         bool pointLeft=marker.X<=-337;
@@ -103,9 +119,62 @@ internal static class WorkshopScreen
             Line(new(x+27-sign*7,84,0),new(x+27+sign*7,70,0),3,c);
         }
         Turn(-749,1,37);Turn(37,-1,39);
-        T(-723,276,"0"+(selected+1)+"   /   "+Rig.Socket(slot,unit,east,lang).ToUpperInvariant(),17,mint);
-        T(-722,-96,L("КОРПУС   ","HULL   ")+(built?deployed.Hull:Combat.HullCapacity(unit))+" HP",16,soft);
-        T(-133,-96,L("СКОРОСТЬ  ","SPEED  ")+Math.Round(Combat.MaxVelocity(unit)*w.Current.Speed),16,soft);
+        void FleetButton(int x,int width,char code,string caption,bool selectedNow,bool enabled,int color)
+        {
+            bool over=hover==code&&enabled;
+            R(x,263,width,44,over?0x30516B:selectedNow?0x1B4248:card);
+            if(selectedNow)R(x,263,width,3,color);
+            T(x+11,279,caption,16,over?gold:selectedNow?color:enabled?ink:soft);
+        }
+        FleetButton(-742,240,'N',L("N   Новый корпус","N   New hull"),!built,true,mint);
+        string live=L("На поле  ","Active  ")+copies;
+        FleetButton(-496,274,'I',copies==0?live:"I   "+live+(built?"    #"+deployed.VehicleId:""),built,copies>0,mint);
+        bool assigned=built&&plan.SeatId==deployed.VehicleId;
+        string capacity=unit==3?L("Авиация   ","Air   ")+g.Limits.Air+" / "+g.Limits.AirMax:
+            L("Земля   ","Ground   ")+g.Limits.Ground+" / "+g.Limits.GroundMax;
+        string undo=assigned?L("F   Снять бронь","F   Cancel seat"):ordered>0?
+            L("В очереди  ","Queued  ")+ordered+L("    F   Снять 1","    F   Undo 1"):capacity;
+        FleetButton(-215,297,'F',undo,assigned||ordered>0,assigned||ordered>0,gold);
+        R(-742,-59,825,33,0x0C2030);
+        T(-729,-49,L("КОРПУС   ","HULL   ")+(built?deployed.Hull:Combat.HullCapacity(unit))+" HP",15,soft);
+        T(-111,-49,L("СКОРОСТЬ  ","SPEED  ")+Math.Round(Combat.MaxVelocity(unit)*w.Current.Speed),15,soft);
+        T(-514,-49,L("БЕСПЛАТНЫЙ ВЫПУСК   ·   ВНЕ ЛИМИТА","FREE PRODUCTION   ·   EXTRA SLOT"),15,mint);
+        bool unlocked=Tech.Has(head.Mask,Tech.FactoryReserve);
+        void Factory(int index,char key)
+        {
+            var line=plan.Factories.ElementAtOrDefault(index);
+            bool live=line.ActiveUnit>0,claim=line.ActiveUnit==unit,chosen=line.Unit==unit;
+            bool select=claim&&line.VehicleId!=deployed.VehicleId;
+            int x=FactoryX(index);
+            bool over=hover==key;
+            string job=FactoryJob(line,east,lang);
+            string state=line.State??(unlocked?L("Выбор","Select"):"M → 5");
+            string label=L("ЗАВОД ","FACTORY ")+(index==0?"I":"II")+(job.Length>0?"   "+job:"");
+            string action=!unlocked?L("Исследуйте «Заводской резерв»","Research Factory Reserve"):
+                select?L("Выбрать   →   B  сесть","Select   →   B  board"):
+                claim||chosen?L("Обновить заказ","Update order"):
+                L("Назначить ","Assign ")+title;
+            if(live&&line.Unit>0&&line.Unit!=line.ActiveUnit)
+                action+=L("   ·   Далее ","   ·   Next ")+Combat.ChassisName(line.Unit,east,lang);
+            int c=over?gold:claim?mint:!unlocked?soft:chosen?gold:blue;
+            R(x,FactoryY,FactoryW,FactoryH,over?0x2F516C:claim?0x184147:card);
+            R(x+6,FactoryY+6,36,36,c);
+            T(x+16,FactoryY+16,key.ToString(),20,bg);
+            T(x+55,FactoryY+27,label,Math.Min(15,286d/label.Length),ink);
+            T(x+267,FactoryY+27,state,Math.Min(15,188d/Math.Max(1,state.Length)),live?mint:gold);
+            T(x+55,FactoryY+6,action,Math.Min(15,505d/action.Length),c);
+            if(over)
+            {
+                string hint=!unlocked?L("M → 5   Исследуйте «Заводской резерв» за ","M → 5   Research Factory Reserve for ")+
+                    Tech.Price(Tech.FactoryReserve)+L(" ОИ. Каждый завод даёт одну бесплатную машину."," RP. Each factory supplies one free vehicle."):
+                    select?L("Выберите машину и нажмите B для посадки. Следующий заказ сохранится.","Select the vehicle and press B to board. The next order stays in place."):
+                    live?L("Завод применит выбранную модель и оснащение после потери текущей машины.","The factory will use this model and loadout after the current vehicle is lost."):
+                    L("Завод бесплатно выпустит эту модель с выбранными модулями.","The factory will build this model with the fitted modules for free.");
+                if(unlocked)hint+=L("   У каждого завода отдельное место сверх лимита.","   Each factory has its own slot outside the fleet limit.");
+                text[^1]=text[^1] with{Tooltip=hint};
+            }
+        }
+        Factory(0,'U');Factory(1,'O');
         double step=847d/slots.Length;
         for(int i=0;i<slots.Length;i++)
         {
@@ -124,17 +193,17 @@ internal static class WorkshopScreen
         bool queued=offer.Action==WorkshopAction.Queue;
         if(pending||built)
         {
-            string crew=pending?offer.Detail:deployed.Autonomous?deployed.Recalled?L("Отозвана на завод","Recalled to factory"):L("Автопилот   /   без экипажа","Autopilot   /   unmanned"):deployed.PilotId<0?L("Вы в кабине","You're driving"):
+            string crew=pending?offer.Detail:waiting?L("Заводской резерв   /   Готова к посадке","Factory reserve   /   Ready to board"):deployed.Autonomous?deployed.Recalled?L("Отозвана на завод","Recalled to factory"):L("Автопилот   /   без экипажа","Autopilot   /   unmanned"):deployed.PilotId<0?L("Вы в кабине","You're driving"):
                 deployed.PilotId>0?L("Пилот #","Pilot #")+deployed.PilotId:
                 deployed.BoardingId>0?L("Идёт боец #","Boarding #")+deployed.BoardingId:
                 deployed.Reserve>0?L("Резерв  ","Hold  ")+Math.Ceiling(deployed.Reserve)+L(" с"," s"):L("Свободное место","Empty seat");
             R(-749,-288,560,49,card);
             T(-732,-271,crew,17,pending?gold:mint);
-            if(pending||head.Unit==unit&&deployed.PilotId>=0)
+            if(pending||head.VehicleId==deployed.VehicleId&&deployed.PilotId>=0)
             {
                 bool release=deployed.PilotId>0||deployed.BoardingId>0;
                 R(-178,-288,269,49,hover is 'F' or 'R'?0x394659:card);
-                T(-160,-271,pending?L("F   Отменить","F   Cancel"):auto?deployed.Recalled?L("R   В бой","R   Resume"):L("R   На завод","R   Recall"):release?L("R   Снять пилота","R   Release pilot"):L("R   Назначить бота","R   Call pilot"),17,pending?red:soft);
+                T(-160,-271,pending?L("F   Отменить","F   Cancel"):auto?deployed.Recalled||waiting?L("R   В бой","R   Resume"):L("R   На завод","R   Recall"):release?L("R   Снять пилота","R   Release pilot"):L("R   Назначить бота","R   Call pilot"),17,pending?red:soft);
             }
         }
         else
@@ -165,8 +234,12 @@ internal static class WorkshopScreen
         int paint=pending?gold:blocked?soft:bg;
         R(-749,-413,840,70,pending||blocked?card:hover=='B'?0xA1FFED:queued?gold:mint);
         T(-729,-386,(pending||blocked?"":"B   ")+bottom,21,paint);
-        if(!built)Resources.Price(g,shapes,text,-214,-384,Combat.Prices[unit+6],Combat.Energy[unit+6],size:18);
-        // Choices are previews. Only the separate confirmation debits influence.
+        if(!built)
+        {
+            R(-232,-397,184,42,card);
+            Resources.Price(g,shapes,text,-214,-384,Combat.Prices[unit+6],Combat.Energy[unit+6],size:18);
+        }
+        // A preview never changes the fitted chassis. The hull is paid separately.
         R(145,260,607,57,0x183246);
         T(163,280,"0"+(selected+1)+"   /   "+Rig.Socket(slot,unit,east,lang).ToUpperInvariant(),20,mint);
         T(541,280,arms&&slot!=4?slot==1?L("1   /   ПКМ","1   /   RMB"):L("2   /   ЛКМ","2   /   LMB"):slot switch{
@@ -208,7 +281,8 @@ internal static class WorkshopScreen
             if(on)R(145,y,5,76,mint);
             R(159,y+7,80,62,bg);
             Icon(i,198,y+38,c);
-            T(255,y+44,Rig.Name(slot,i,unit,lang,east)+(w.Grades[i]>1?"  "+Rig.Roman(w.Grades[i]):""),20,on?mint:ink);
+            bool empty=i==0&&slot!=0&&(!arms||slot==4);
+            T(255,y+44,Rig.Name(slot,i,unit,lang,east)+(empty?"":"  "+Rig.Roman(w.Grades[i])),20,on?mint:ink);
             string hint=slot==4?i switch{1=>L("Манёвренность ценой защиты","Faster, less protection"),2=>L("Поглощение урона","Damage absorption"),_=>L("Штатная скорость","Base speed")}:
                 i switch{1=>L("Против пехоты","Light targets"),2=>L("Против техники","Armor"),3=>L("Только воздушные цели","Air targets only"),
                     _=>slot==0?L("Универсальный","General purpose"):L("Отключить установку","Remove module")};
@@ -225,8 +299,7 @@ internal static class WorkshopScreen
         }
         else if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
             T(255,y+15,hint,15,soft);
-            if(installed||w.Prices[i]==0)T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):L("ОТКРЫТО","OWNED"),16,installed?mint:soft);
-            else Resources.Price(g,shapes,text,586,y+30,w.Prices[i]);
+            T(586,y+30,installed?L("УСТАНОВЛЕНО","FITTED"):L("БЕСПЛАТНО","FREE"),16,installed?mint:soft);
         }
         if(slot==4)
         {
@@ -275,21 +348,19 @@ internal static class WorkshopScreen
             Plating test=air?Plating.Flyer:Plating.Tank;
             Stat(3,air?L("По авиации","Aircraft"):L("По тяжёлой технике","Heavy armor"),Value(prior,test),Value(next,test),false,"",1);
         }
-        bool poor=w.Fee>g.Field.Budget;
-        string caption=w.Locked?L("Установлено","Installed"):
-            poor?L("Не хватает ","Need ")+(w.Fee-g.Field.Budget)+L(" ВЛ"," INF"):
-            w.Upgrade?L("Улучшить до ","Upgrade to ")+Rig.Roman(w.Preview.Grade):
-            w.Fee==0?L("Установить","Equip"):L("Купить и установить","Buy and fit");
-        string feedback=g.Notice.Length>0?g.Notice:w.Current.At(slot).Kind!=w.Choice?
-            L("Предпросмотр. Нажмите Enter для установки","Preview only. Press Enter to fit this part"):built?L("Изменения применятся к машине на поле","Also applies to the deployed vehicle"):
-            L("Оснащение сохранится до конца матча","Saved for this chassis until the end of the match");
+        string caption=w.Locked?L("Установлено","Installed"):L("Установить бесплатно","Fit for free");
+        int grade=Tech.ModuleGrade(head.Mask,slot==4);
+        int research=Tech.NextModuleTech(grade,slot==4);
+        string category=slot==4?L("Броня","Armor"):L("Вооружение","Weapons");
+        string feedback=g.Notice.Length>0?g.Notice:category+" "+Rig.Roman(grade)+(research<0?
+            L("   ·   Высший уровень","   ·   Top tier"):
+            "   →   "+Rig.Roman(grade+1)+L("   ·   Исследуйте «","   ·   Research “")+Tech.Topic(research,east,lang)+L("»","”"));
         if(feedback.Length>55)feedback=feedback[..52]+"...";
         T(145,-321,feedback,15,g.Notice.Length>0?gold:soft);
-        int start=w.Locked||poor?card:hover==13?0x466579:0x203D51;
-        int color=w.Locked?soft:poor?gold:ink;
+        int start=w.Locked?card:hover==13?0x466579:0x203D51;
+        int color=w.Locked?soft:ink;
         R(145,-413,607,70,start);
         T(164,-385,caption,20,color);
-        if(!w.Locked&&w.Fee>0)Resources.Price(g,shapes,text,503,-385,w.Fee,size:19);
         if(!w.Locked)T(660,-384,"ENTER",15,color);
         CommandScreen.Header(g,shapes,text);
         Poly(bg,tip+new V(-2,3,0),tip+new V(7,-28,0),tip+new V(14,-15,0),tip+new V(28,-11,0));

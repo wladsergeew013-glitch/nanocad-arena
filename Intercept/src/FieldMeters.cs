@@ -99,21 +99,28 @@ internal static class FieldMeters
         int side=game.PlayerTeam==Team.CT?-1:1;
         double lift=yard.Lift*side;
         bool ours=yard.Owner==side&&lift>=.9999;
-        bool removing=lift<0;
-        var progress=removing?1+lift:lift;
-        int color=yard.Locked?Red:removing?Gold:Mint;
+        bool removing=lift<0,cooling=yard.Cooldown>0,built=yard.Hull>0;
+        var progress=cooling?1-yard.Cooldown/Combat.ExtractorDelay:removing?1+lift:lift;
+        int color=yard.Locked||cooling||yard.Waiting?Red:removing?Gold:Mint;
         g.Shape(Night,-216,-255,203,-255,216,-242,216,-170,-203,-170,-216,-183);
         g.Box(-215,-255,4,70,color);
         g.Box(-200,-239,60,54,Slate);
         Resources.Icon(shapes,Resources.Metal,-170,-209,20);
-        g.Say(-124,-201,L("МЕТАЛЛ   М","SCRAP   M")+n,18,Ink);
-        g.Say(72,-201,"+"+Combat.YardYield+L(" за 5 с"," per 5s"),17,Gold);
-        g.Bar(-124,-219,318,progress,12,color);
-        string status=yard.Locked?L("Спор за пункт. Добыча остановлена","Contested. Mining halted"):
-            ours?L("Добыча идёт","Mining"):removing?L("Отключение вражеского пункта","Disabling enemy yard"):
-            L("Захват. Оставайтесь в круге","Capturing. Stay inside the ring");
+        g.Say(-124,-201,(built?L("ЭКСТРАКТОР   М","EXTRACTOR   M"):L("МЕТАЛЛ   М","SCRAP   M"))+n,18,Ink);
+        if(built)g.Say(71,-201,yard.Hull+" / "+Combat.ExtractorHull+" HP",16,yard.Hull<Combat.ExtractorHull*.46?Red:Ink);
+        else if(!cooling)g.Say(72,-201,"+"+Combat.YardYield+L(" за 5 с"," per 5s"),17,Gold);
+        if(ours&&!yard.Locked)
+            g.Bar(-124,-219,318,(double)yard.Hull/Combat.ExtractorHull,12,yard.Hull<Combat.ExtractorHull*.46?Red:color);
+        else g.Bar(-124,-219,318,progress,12,color);
+        string status=cooling?L("Разрушен. Захват через ","Destroyed. Capture in ")+Math.Ceiling(yard.Cooldown)+L(" с"," s"):
+            yard.Waiting?L("Освободите основание в круге","Clear the base inside the ring"):
+            yard.Locked?L("Спор за точку. Добыча остановлена","Contested. Mining halted"):
+            ours?L("Добыча   +","Mining   +")+Combat.YardYield+L(" металла за 5 с"," scrap per 5s"):
+            removing?L("Отключение добычи врага","Disabling enemy extractor"):
+            built?L("Перехват экстрактора","Taking over extractor"):
+            L("Монтаж. Оставайтесь в круге","Building. Stay in the ring");
         g.Say(-124,-244,status,15,color);
-        if(!yard.Locked&&!ours)g.Say(143,-244,progress.ToString("0%"),15,Ink);
+        if(!yard.Locked&&!ours&&!cooling&&!yard.Waiting)g.Say(143,-244,progress.ToString("0%"),15,Ink);
     }
     internal static void Supply(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {

@@ -50,12 +50,34 @@ internal static partial class WorldArt
 
         // Assembly hall. Roll-up door, gantry rails and paired vents.
         var face=p+f*88;
-        m.Part(face+Z*14,face+Z*88,r,49,3,carbon);
-        for(int j=0;j<7;j++)
+        // The second factory adds a separate numbered production bay
+        // inside the defended works. Keep both doors on the solid facade.
+        int bays=b.Campus.Works>=2?2:1;
+        double width=bays==1?43:23;
+        for(int bay=0;bay<bays;bay++)
         {
-            var a=face+f*4+Z*(21+j*10);
-            m.Part(a-r*42,a+r*42,Z,4.2,2,j==4?paint:iron);
+            var door=face+r*(bays==1?0:bay==0?-28:28);
+            m.Part(door+Z*14,door+Z*89,r,width+3,3,carbon);
+            for(int j=0;j<7;j++)
+            {
+                var slat=door+f*4+Z*(21+j*10);
+                m.Part(slat-r*width,slat+r*width,Z,4.2,2,j==4?paint:iron);
+            }
+            var crest=door+f*8+Z*57;
+            m.Part(crest-Z*12,crest+Z*12,r,13,1.4,carbon);
+            for(int stripe=0;stripe<=bay;stripe++)
+            {
+                var mark=crest+f*2+r*(stripe*8-bay*4);
+                m.Part(mark-Z*8,mark+Z*8,r,2.1,1.1,lamp);
+            }
+            if(!close)continue;
+            for(int j=-1;j<=1;j++)
+            {
+                V stripe=door+f*7+r*(j*11)+Z*22;
+                m.Part(stripe-r*3-Z*4,stripe+r*3+Z*4,f,.9,2,paint);
+            }
         }
+        if(bays==2)m.Part(face+f*8+Z*14,face+f*8+Z*91,r,3,5,white);
         foreach(int s in new[]{-1,1})
         {
             var q=p+r*(65*s);
