@@ -8,7 +8,7 @@ public sealed partial class Combat
     {
         public V Normal {get;init;}=default;
     }
-    private SolidContact FirstSolid(V a,V b,int side,double u=1,double v=1)
+    private SolidContact FirstSolid(V a,V b,int side,double u=1,double v=1,Base? ignore=null)
     {
         double first=scene.Trace(a,b,out var normal);
         var kind=MossTarget.Surface;
@@ -39,7 +39,7 @@ public sealed partial class Combat
                 for(int i=0;i<fleet.Count;i++)
                 {
                     var unit=fleet[i];
-                    if(unit.Unit==0||unit.AirUntil>Time)continue;
+                    if(unit==ignore||unit.Unit==0||unit.AirUntil>Time)continue;
                     V c=UnitCenter(unit),move=u==1?default:c-mossCenters.GetValueOrDefault(unit,c);
                     if(move.Length>110)move=default;
                     if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,i))vehicle=unit;
@@ -75,7 +75,7 @@ public sealed partial class Combat
         {
             case MossTarget.Hull:
                 before=vehicle!.Hull;
-                HitUnit(vehicle,damage*Balance.Factor(Balance.Impact(model),Balance.Chassis(vehicle.Unit)),personal,model);
+                HitUnit(vehicle,damage*Balance.AgainstHull(model,Balance.Chassis(vehicle.Unit)),personal,model);
                 after=vehicle.Hull;break;
             case MossTarget.Shield:
             case MossTarget.Base:

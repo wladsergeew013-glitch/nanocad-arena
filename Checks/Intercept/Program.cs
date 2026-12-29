@@ -29,6 +29,25 @@ if(args.Length==2&&args[0]=="--field")
     AutopilotChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
     return;
 }
+if(args.Length==2&&args[0]=="--ordnance")
+{
+    // Focused regression path for the managed plug-in. Keep the full replay,
+    // rendering benchmarks and the long autonomous battle in the default suite.
+    var folder=args[1];
+    Directory.CreateDirectory(folder);
+    void Capture(string name,Frame frame)
+    {
+        CheckBatch(VectorBatch.Build(frame));
+        SaveFrame(frame,Path.Combine(folder,name+".png"));
+    }
+    GroupChecks.Run(folder,Capture);
+    MossChecks.Run(folder,Capture);
+    AuroraChecks.Run(folder,Capture);
+    AutopilotChecks.Run(folder,Capture);
+    File.WriteAllText(Path.Combine(folder,"replay.txt"),Replay.Digest());
+    Console.WriteLine("PASS DLL groups, acid, flame, autopilot and replay");
+    return;
+}
 if(args.Length==2&&args[0]=="--squad")
 {
     SquadChecks.Run(args[1],(name,frame)=>{

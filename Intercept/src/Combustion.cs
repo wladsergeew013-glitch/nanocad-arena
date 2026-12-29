@@ -9,7 +9,7 @@ internal static partial class WorldArt
     {
         public PlumeView VapourView;
         public double VapourAge;
-        public bool ColdPlasma;
+        public bool ColdPlasma,LongRange;
         // Project each moving pocket at its own depth, in the same BSP
         // stream as the fragments. A wall clips the texture and its halo.
         private bool Gas(V p,double size,double heat,double strength,double seed,Vapour kind)
@@ -18,7 +18,7 @@ internal static partial class WorldArt
             if(projection.Layers is not {} spots||size<2||spots.Count>=288)return false;
             V d=p-eye;
             double z=d.Dot(projection.Up.Cross(projection.Right));
-            if(z<4||z>1550)return false;
+            if(z<4||z>(LongRange?Scene.Horizon:1550))return false;
             double scale=projection.Focal/z;
             double radius=Math.Min(166,size*scale),cx=d.Dot(projection.Right)*scale,cy=d.Dot(projection.Up)*scale;
             if(radius<1||Math.Abs(cx)>800+radius||Math.Abs(cy)>450+radius)return false;
@@ -219,9 +219,14 @@ internal static partial class WorldArt
         }
     }
 
-    private static IEnumerable<Patch> BlastArt(BlastView burst,double time,V eye,PlumeView plume)
+    private static IEnumerable<Patch> BlastArt(BlastView burst,double time,V eye,PlumeView plume,bool snow=false)
     {
         var m=new Mesh(eye,-6123){VapourView=plume};
+        if(burst.Radius>0)
+        {
+            CannonBlast(m,burst,time-burst.Start,eye,plume,snow);
+            return m.Sorted();
+        }
         Eruption(m,burst.Center,eye,time-burst.Start,burst.Id,burst.Breach?.62:burst.Air?1.58:burst.Rocket?1.3:.81,
             false,burst.Rocket&&burst.Side>0,!burst.Rocket&&burst.Side>0,burst.Breach);
         return m.Sorted();

@@ -53,15 +53,9 @@ internal static partial class WorldArt
                 Slab(0,s*24,20,14,9.5,3,amber,.94);
                 Slab(1,s*24,31,9,7,3,bone,.66);
                 m.Round(elbow-y*8,elbow+y*8,x,7,7,steel);
-                var hand=elbow+x*(s==1?21+4*swing:18)-Z*4;
-                m.Round(elbow,hand,y,8,8,plate,.89,near);
-                m.Round(hand-x*3,hand+x,y,8,8,edge);
-                if(s==1)
-                {
-                    m.Round(hand+x,hand+x*7,y,7,7,carbon,1.1);
-                    for(int i=-1;i<=1;i++)m.Part(hand+x*4+Z*(i*5),hand+x*12+Z*(i*4),y,6,2.7,bone,.75);
-                }
-                else m.Round(hand,hand+x*15,y,4.4,4.4,carbon,.88);
+                var arm=s==1?1:2;
+                var fit=equipment==default?Rig.StandardArms:equipment;
+                BastionArm(m,elbow,course,s,fit.At(arm),poses.At(arm),near);
                 Slab(-14,s*11,17,5,5,20,steel,.82);
                 Slab(-14,s*11,35,4,4,2,edge);
             }
@@ -318,7 +312,7 @@ internal static partial class WorldArt
         // The same fitted rig drives the world, workshop, hangar and gallery.
         int module=equipment.Main.Kind;
         var mount=new Mount(type,machine,module,course,yaw??course,elevation);
-        FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
+        if(!Rig.Bastion(type,machine))FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
         if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)
             Extras(m,v,type,machine,course,mount,equipment,poses,near);
         return m.Sorted();

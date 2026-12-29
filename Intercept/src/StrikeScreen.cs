@@ -151,7 +151,7 @@ internal static class StrikeScreen
         R(-762,-318,954,602,blue);
         R(215,-318,545,602,panel);
         bool line=target.Slot==6,ready=target.Ready;
-        int valid=target.Problem.Length>0?red:ready?mint:gold;
+        int valid=target.Problem.Length>0?red:ready&&!target.Blind?mint:gold;
         T(-757,370,L("ПОЛЕВАЯ ПОДДЕРЖКА","FIELD SUPPORT"),18,mint);
         T(-759,307,line?L("Проход по линии","Strafing run"):L("Удар по площади","Area strike"),39);
         T(242,366,L("ВЫЗОВ    /    ","REQUEST    /    ")+(line?"06":"05"),17,muted);
@@ -225,10 +225,10 @@ internal static class StrikeScreen
         T(243,135,line?L("Длина 8–36 м    ·    ширина 7 м","Length 8–36 m    ·    Width 7 m"):L("Радиус 7 м    ·    7 зарядов","7 m radius    ·    7 charges"),19);
         T(243,100,L("До первого взрыва    3,6 с","First impact after 3.6 s"),18,muted);
         R(242,74,490,1,blue);
-        T(243,32,L("Разведка обязательна. Штабы защищены.","Sight required. HQ zones protected."),17,muted);
+        T(243,32,L("Можно бить вслепую. Штабы защищены.","Blind strikes allowed. HQ zones protected."),17,muted);
         T(243,0,L("Союзники не получают урон.","Friendly forces take no damage."),17,muted);
         if(ready&&line)T(243,-49,L("Выбранная длина    ","Route length    ")+(AirPass.Span(target.From!.Value,target.To!.Value)/36).ToString("0.0")+L(" м"," m"),19,gold);
-        T(243,-109,target.Problem.Length>0?target.Problem:ready?L("Цель подтверждена разведкой","Target in sight"):L("ЛКМ    Выбрать на карте","Click the map to select"),19,valid);
+        T(243,-109,target.Problem.Length>0?target.Problem:ready&&target.Blind?L("Удар вслепую","Blind strike"):ready?L("Цель подтверждена разведкой","Target in sight"):L("ЛКМ    Выбрать на карте","Click the map to select"),19,valid);
         R(242,-219,490,71,ready?StrikeSelection.Submit(pointer)?ink:mint:blue);
         T(264,-193,L("Вызвать удар","Confirm strike"),23,ready?night:muted);
         T(641,-192,"ENTER",18,ready?night:muted);

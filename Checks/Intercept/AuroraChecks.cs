@@ -139,7 +139,7 @@ internal static class AuroraChecks
         var hull=Read(g,"rival");Put(hull,"Position",origin+new V(268,0,0));Put(hull,"Unit",2);Put(hull,"Hull",390);
         var after=Actor(4,372);
         g.Fire(camera);
-        Check((int)Read(hull,"Hull")==389&&after.Health==100&&g.Hits==1,"heavy hull once, actor behind it protected");
+        Check((int)Read(hull,"Hull")==390&&after.Health==100&&g.Hits==0,"armour stops heat, actor behind it protected");
         Reset();
         var last=Actor(2,240);last.Health=4;
         g.Fire(camera);

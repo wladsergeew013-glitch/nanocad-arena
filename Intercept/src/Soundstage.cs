@@ -21,7 +21,7 @@ public sealed partial class Combat
         bool electric=kind is Sound.Evaporate or Sound.Reactor;
         double reach=kind switch
         {
-            Sound.Approach=>580,Sound.WeldArc or Sound.Rivet=>652,
+            Sound.ShellImpact=>4600,Sound.Approach=>580,Sound.WeldArc or Sound.Rivet=>652,
             Sound.OnlineEast or Sound.OnlineWest=>935,_=>blast?3850:electric?1760:3010
         };
         if(distance>reach)return;
@@ -35,6 +35,7 @@ public sealed partial class Combat
         double gain=(blast?.96:.81)*Math.Pow(1-distance/reach,1.08)/(1+distance/(blast?1510:590));
         bool covered=distance>42&&distance<1580&&scene.Trace(origin,point)<.988;
         if(covered)gain*=blast?.65:.47;
+        if(kind==Sound.ShellImpact&&distance<3800)gain=Math.Max(gain,.115*(covered?.5:1));
         gain*=power;
         if(gain<.014)return;
         if(kind!=Sound.Approach)heardUntil[slot]=Time+(blast?.084:distance<530?.038:distance<1060?.076:.19);
@@ -90,9 +91,10 @@ public sealed partial class Combat
             }
             else if(missile.Travel<260)
             {
-                Sound cue=missile.Rocket?missile.Cassette?missile.Side>0?Sound.Salvo:Sound.Triad:
+                Sound cue=missile.Cannon>0?missile.Side>0?Sound.Cannon:Sound.Reactor:
+                    missile.Grenade?missile.Side>0?Sound.Lob:Sound.IonLob:missile.Rocket?missile.Cassette?missile.Side>0?Sound.Salvo:Sound.Triad:
                     missile.Side>0?Sound.Ignition:Sound.Rift:missile.Side>0?Sound.Comet:Sound.Nova;
-                Listen(cue,missile.Center-missile.Axis*missile.Travel,missile.Rocket);
+                Listen(cue,missile.Center-missile.Axis*missile.Travel,missile.Rocket||missile.Cannon>0);
             }
         }
         foreach(var shot in now.Trails)
@@ -113,7 +115,7 @@ public sealed partial class Combat
                 ruin.Base+SocketHeight,ruin.Kind==2);
         }
         foreach(var burst in now.Bursts)
-            if(Fresh(burst.Start))Listen(burst.Rocket?Sound.Detonate:Sound.Pulse,burst.Center,true);
+            if(Fresh(burst.Start))Listen(burst.Radius>0?Sound.ShellImpact:burst.Rocket?Sound.Detonate:Sound.Pulse,burst.Center,true);
         foreach(var fire in now.Streams)
             if(fire.Source!=now.Viewer&&Fresh(fire.At)&&
                 (int)(old.Time/.15)!=(int)(now.Time/.15))

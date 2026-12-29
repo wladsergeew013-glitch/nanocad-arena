@@ -47,7 +47,7 @@ public sealed partial class Combat
             Damage(b,ambush?kit.Power*2.15:kit.Power,true,b.Eye,item:EdgeName(edgeKit,Language),impact:ambush?DamageType.Ambush:DamageType.Blade);
             contact=true;Hits++;if(edgeKit!=2)break;
         }
-        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v)){contact=true;HitUnit(v,kit.Power*.48,true);}
+        foreach(var v in rival.Vehicles)if(v.Unit!=0&&v.AirUntil<=Time&&Visible(UnitCenter(v),v)){contact=true;}
         foreach(var s in sectors)if(s.Owner==-Side&&s.Hull>0&&Visible(s.Center)){contact=true;BreakTower(s.Id,kit.Power*.6);}
         if(Visible(BaseContact(camera.Eye))){contact=true;StrikeBase(false,kit.Power*.5,true);}
         if(contact)CloseSound(Sound.EdgeHit,camera.Eye,true);

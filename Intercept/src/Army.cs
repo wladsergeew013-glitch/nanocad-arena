@@ -10,7 +10,10 @@ internal static class Army
         "phase"=>280,"salvo"=>330,"orion"=>195,"cyclone"=>160,"comet"=>145,"moss" or "aurora"=>120,
         "awp"=>115,"m249"=>90,"kite"=>60,"scout"=>55,_=>0
     };
-    internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+(kind switch
+    // Include the secondary loadout in the same one-time infantry order.
+    internal static int ReserveCost(Troop kind,int mask)=>kind==Troop.Heavy?EquipmentCost("salvo"):
+        kind==Troop.Guard&&Tech.Has(mask,4)?65:0;
+    internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+ReserveCost(kind,mask)+(kind switch
     {
         Troop.Guard=>100,Troop.Medic=>110,Troop.Engineer=>120,Troop.Marksman=>155,
         Troop.Heavy=>230,Troop.Prism=>170,_=>80
@@ -57,11 +60,14 @@ public sealed partial class Combat
         3=>Troop.Engineer,2=>Troop.Medic,1=>Troop.Guard,
         _=>b.IsCt&&b.ScoutFrame?Troop.Prism:b.Commission
     };
-    private static void FitTroop(Bot member,Troop kind)
+    private static void FitTroop(Bot member,Troop kind,int mask=0)
     {
         member.Role=kind switch{Troop.Engineer=>3,Troop.Medic=>2,Troop.Guard=>1,_=>0};
         member.ScoutFrame=kind==Troop.Prism;
         member.Commission=kind;
+        member.Tubes=kind==Troop.Heavy?Kits["salvo"].Magazine:0;
+        member.HasArc=kind==Troop.Guard&&Army.ReserveCost(kind,mask)>0;
+        member.Drawn=Counter.Primary;member.NextArc=0;
         member.Rank=member.Wallet=0;
         member.RequisitionAt=0;
     }
@@ -153,7 +159,7 @@ public sealed partial class Combat
         }
         if(!Pay(team,Purchase.Infantry,Army.Cost(kind,team.Mask),item:(int)kind,automatic:!ordered))return false;
         if(ordered)team.HQ.Training.RemoveAt(0);
-        FitTroop(b,kind);
+        FitTroop(b,kind,team.Mask);
         return true;
     }
     private void RefillSlot(Bot b)

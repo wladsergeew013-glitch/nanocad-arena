@@ -27,6 +27,7 @@ public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,doub
 
 public readonly record struct StrikeSelection(int Slot,TacticalView View,V? From,V? To,V? Hover,string Problem)
 {
+    public bool Blind {get;init;}=false;
     internal bool Ready=>From.HasValue&&(Slot==5||To.HasValue)&&string.IsNullOrEmpty(Problem);
     private const double DisplayScale=1.30;
     private static readonly V Mid=new(-285,-17,0);
@@ -116,8 +117,9 @@ public sealed partial class Combat
         strike=strike with{Hover=hover};
         V? a=strike.From??hover;
         V? b=strike.Slot==5?a:strike.To??(strike.From!=null&&strike.From!=hover?hover:null);
-        string reason=a==null?"":StrikeProblem(strike.Slot,a.Value,b,Side);
-        strike=strike with{Problem=reason};
+        bool blind=false;
+        string reason=a==null?"":StrikeProblem(strike.Slot,a.Value,b,Side,out blind);
+        strike=strike with{Problem=reason,Blind=blind};
     }
     private void StrikePointer(GameInput input)
     {
@@ -141,8 +143,12 @@ public sealed partial class Combat
         }
         else Cue(Sound.Panel);
     }
-    private string StrikeProblem(int slot,V a,V? end,int side)
+    private string StrikeProblem(int slot,V a,V? end,int side,bool observer=false)=>
+        StrikeProblem(slot,a,end,side,out _,observer);
+
+    private string StrikeProblem(int slot,V a,V? end,int side,out bool blind,bool observer=false)
     {
+        blind=false;
         bool line=slot==6;
         V b=line?end??a:a;
         var path=new AirPass(0,side,a,b,line,0,Array.Empty<V>(),0);
@@ -161,7 +167,8 @@ public sealed partial class Combat
         for(int i=0;i<=count;i++)
         {
             V spot=a+(b-a)*((double)i/count);
-            if(!Intel(spot,side<0))return L("Нет разведки по маршруту","No sight along this route");
+            if(!blind&&!Intel(spot,side<0))blind=true;
+            if(observer&&blind)return L("Нет разведки по маршруту","No sight along this route");
             if(!OpenAirSite(spot,out _))return L("Нет открытой площадки","Target is under cover");
         }
         return "";
@@ -189,7 +196,7 @@ public sealed partial class Combat
     private bool DispatchStrike(int slot,V a,V b,Bot? issuer)
     {
         int team=issuer==null?Side:issuer.IsCt?-1:1;
-        if(slot is not (5 or 6)||StrikeProblem(slot,a,b,team)!="")return false;
+        if(slot is not (5 or 6)||StrikeProblem(slot,a,b,team,observer:issuer!=null)!="")return false;
         bool line=slot==6;
         if(!line)b=a;
         var hits=new List<V>(12);

@@ -111,14 +111,14 @@ public sealed partial class Combat
     {
         public V Normal {get;init;}=default;
     }
-    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false,double radius=0)
+    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false,double radius=0,Base? vehicle=null,bool fromVehicle=false)
     {
         // Trace uses 1 for an empty segment. Probe only the final boundary
         // by a millionth of a world unit, then clamp the contact to the real end.
         var line=b-a;
         double reach=includeEnd&&line.Length>1e-6?1+1e-6/line.Length:1;
         b=a+line*reach;
-        var wall=FirstSolid(a,b,ownerSide,u,v);
+        var wall=FirstSolid(a,b,ownerSide,u,v,vehicle);
         double first=wall.Fraction;
         var kind=wall.Kind;
         int id=wall.Id;
@@ -143,7 +143,7 @@ public sealed partial class Combat
                     var d=q-head;
                     var edge=head+new V(Math.Clamp(d.X,-13,13),Math.Clamp(d.Y,-13,13),Math.Clamp(d.Z,-64,7));
                     // A thin wall or a vehicle separating the two still wins.
-                    if(FirstSolid(q,edge,ownerSide,u,v).Fraction>=1)f=graze;
+                    if(FirstSolid(q,edge,ownerSide,u,v,vehicle).Fraction>=1)f=graze;
                 }
             }
             if(f>=first)return;
@@ -153,14 +153,14 @@ public sealed partial class Combat
         foreach(var actor in Bots)
             if(actor.Alive&&!actor.Pilot&&actor!=owner)
                 Actor(actor,actor.Eye,mossEyes.GetValueOrDefault(actor,actor.Eye),actor.IsCt?-1:1);
-        if(owner!=null&&player!=null&&!Dead&&!Driving&&!landingPlayer)Actor(null,player.Eye,mossPlayer,Side);
+        if((owner!=null||vehicle!=null||fromVehicle)&&player!=null&&!Dead&&!Driving&&!landingPlayer)Actor(null,player.Eye,mossPlayer,Side);
         if(!Demolition&&kind==MossTarget.Actor&&postsInPlay.Count>0)
         {
             int cover=CoveringStation(id,origin);
             if(cover>=0){kind=MossTarget.Station;id=cover;}
         }
         if(first<1)first=Math.Min(1-1e-12,first*reach);
-        return new(first,kind,id,wall.Vehicle,victim,eye){Normal=wall.Normal};
+        return new(first,kind,id,kind is MossTarget.Actor or MossTarget.Ally?null:wall.Vehicle,victim,eye){Normal=wall.Normal};
     }
     private bool SweepMoss(MossBolt shot,Player player,double t0,double t1,double u,double v)
     {

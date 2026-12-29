@@ -452,8 +452,8 @@ internal static partial class WorldArt
         }
         var vapour=new PlumeView(right,up,focal,flames);
         foreach(var burst in g.Bursts)
-            if(!Outside(burst.Center,175))
-                foreach(var fx in BlastArt(burst,g.Time,eye,vapour))yield return fx;
+            if(!Outside(burst.Center,Math.Max(175,burst.Radius)))
+                foreach(var fx in BlastArt(burst,g.Time,eye,vapour,scene.Arena.Snow))yield return fx;
         foreach(var drop in g.MossFlights)
             if(!Outside(drop.Center,68))
                 foreach(var fx in MossFlight(drop,eye,right,up,g))yield return fx;

@@ -41,7 +41,7 @@ internal static class AutopilotChecks
                 Keys();
             }
             void Picture(string part)=>save("auto-"+tag+"-"+part,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
-            Keys('M','T','5');Click(-279,-336);
+            Keys('M','T','5');Click(-610,-336);
             Check(g.Snapshot().Field.Tree&&Home().Science==100&&Home().Mask==0,"locked or built in is free");
             Picture("tree");
             if(east)
@@ -64,7 +64,7 @@ internal static class AutopilotChecks
                 int losses=man.Deaths;
                 Keys('5');
                 int points=Home().Science;
-                Click(-280,-340);
+                Click(-610,-340);
                 Check((Home().Mask&(1<<21))==0&&Home().Science==points,"preview native autonomy without spending");
                 Click(500,-292);
                 Check((Home().Mask&(1<<21))!=0&&points-Home().Science is 47 or 48,"one research payment");

@@ -56,6 +56,7 @@ internal static partial class WorldArt
             for(int j=0;j<equipment.Armor.Grade;j++)
                 m.Part(front+f*4+side*(j*4-4),front+f*8+Z*2+side*(j*4-4),side,1.1,2,stripe);
         }
+        if(Rig.Bastion(unit,east))return;
         for(int i=1;i<=3;i++)
         {
             Part p=equipment.At(i);if(p.Kind==0)continue;

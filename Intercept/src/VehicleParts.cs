@@ -17,21 +17,34 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     internal double Guard=>Armor.Kind switch{1=>-.16+.02*(Armor.Grade-1),2=>.18+.04*(Armor.Grade-1),_=>0};
     internal double Impact(int unit)=>Main.Boost*((unit,Main.Kind) switch
     {
-        (_,3)=>37,(1,0)=>16,(1,1)=>14,(2,0)=>97,(2,1)=>78,(2,2)=>162,
+        (_,3)=>37,(1,0)=>16,(1,1)=>14,(2 or 4,0)=>155,(2 or 4,1)=>118,(2 or 4,2)=>198,
         _=>(unit is 2 or 4?63:unit==3?45:33)*(Main.Kind==2?1.57:Main.Kind==1?.78:1)
     });
     internal double Cycle(int unit)=>(unit,Main.Kind) switch
     {
-        (_,3)=>2.7,(_,2)=>1.1,(1,0)=>.102,(1,1)=>.09,(2,1)=>.78,(_,1)=>.19,_=>unit is 2 or 4?.59:.31
+        (_,3)=>2.7,(_,2)=>1.1,(1,0)=>.102,(1,1)=>.09,(2 or 4,1)=>1.28,(2 or 4,0)=>1.16,(_,1)=>.19,_=>unit is 2 or 4?.59:.31
     };
-    internal double Radius(int unit)=>unit==2?Main.Kind switch{0=>115,1=>178,2=>96,_=>0}:0;
-    internal double Splash(int unit)=>Radius(unit)>0?Impact(unit)*(Main.Kind switch{1=>1.15,2=>.38,_=>.63}):0;
+    internal bool Cannon(int unit,bool east)=>(unit==2||unit==4&&east)&&Main.Kind!=3;
+    internal double Reach=>36*(Main.Kind switch{1=>96,2=>102,_=>90});
+    internal double Velocity=>Main.Kind switch{1=>1836,2=>2520,_=>2160};
+    internal double Radius(int unit)=>unit is 2 or 4?Main.Kind switch{0=>216,1=>288,2=>162,_=>0}:0;
+    internal double Splash(int unit)=>Radius(unit)>0?Main.Boost*(Main.Kind switch{1=>156,2=>97,_=>129}):0;
     internal static double Pulse(Part p)=>(p.Kind switch{1=>9,2=>26,3=>18,_=>0})*p.Boost;
     internal static double Interval(Part p,int unit)=>p.Kind switch{1=>unit==2?.136:.42,2=>1.45,3=>.82,_=>0};
     internal static DamageType Effect(int kind)=>kind switch{1=>DamageType.Rapid,2=>DamageType.Siege,3=>DamageType.Air,_=>DamageType.Standard};
-    internal static string Name(int slot,int kind,int unit,UiLanguage lang)
+    internal static bool Bastion(int unit,bool east)=>unit==4&&!east;
+    internal static Rig StandardArms=>new(default,new(0,1),new(1,1),default,default);
+    internal static double ArmDamage(Part p)=>(p.Kind switch{0=>165,1=>23,2=>134,_=>44})*p.Boost;
+    internal static double ArmCycle(Part p)=>p.Kind switch{0=>1.15,1=>.113,2=>1.36,_=>.57};
+    internal static double ArmRange(int kind)=>kind switch{0=>166,1=>1600,2=>2520,_=>2050};
+    internal static double ArmSpan(int kind)=>kind switch{0=>33,1=>46,2=>52,_=>38};
+    internal static string Name(int slot,int kind,int unit,UiLanguage lang,bool east=false)
     {
         string L(string a,string b)=>lang.Pick(a,b);
+        if(Bastion(unit,east)&&slot is 1 or 2)return kind switch{
+            0=>L("Силовой кулак","Power fist"),1=>L("Пулемёт","Heavy MG"),
+            2=>L("Ударная пушка","Siege gun"),_=>L("Зенит","Zenith")};
+        if(slot==0&&unit==4&&east&&kind==1)return L("Осколочный","Fragmentation");
         if(slot==0)return Combat.Loadout(kind,unit,lang);
         if(slot==4)return kind switch{1=>L("Облегчённая","Light shell"),2=>L("Многослойная","Layered shell"),_=>L("Штатная","Standard")};
         return kind switch{1=>L("Искра","Spark"),2=>L("Разлом","Rift"),3=>L("Зенит","Zenith"),_=>L("Пусто","Empty")};
@@ -45,6 +58,8 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
             _=>unit==3?L("П. крыло","R. wing"):arms?L("Пр. рука","R. arm"):L("Пр. борт","Right")};
     }
     internal static readonly int[][] Slots={Array.Empty<int>(),new[]{0,1,4},new[]{0,1,2,4},new[]{0,1,2,4},new[]{0,1,2,3,4}};
+    private static readonly int[] ArmSockets={1,2,4};
+    internal static int[] Sockets(int unit,bool east)=>Bastion(unit,east)?ArmSockets:Slots[unit];
     internal static int Count(int slot)=>slot==4?3:4;
     internal static int Price(int slot,int kind)=>slot switch{
         0=>Combat.VehicleFees[kind],4=>kind switch{1=>250,2=>450,_=>0},
@@ -82,12 +97,12 @@ public sealed partial class Combat
         if(!Driving&&Chassis(home,unit) is {} v)home=v;
         workshopSeat=Delivery.Player;
         bench=unit;angle=0;noticeUntil=0;
-        ViewSocket(0);Cue(Sound.Order);
+        ViewSocket(Rig.Sockets(unit,Side<0)[0]);Cue(Sound.Order);
     }
     private Rig CurrentRig(int unit)=>Chassis(home,unit)?.GearSet??home.HQ.Equipment[unit].Spec;
     private void ViewSocket(int slot)
     {
-        if(!Rig.Slots[bench].Contains(slot))return;
+        if(!Rig.Sockets(bench,Side<0).Contains(slot))return;
         fixture=slot;choice=CurrentRig(bench).At(slot).Kind;
         angle=0;noticeUntil=0;
     }
@@ -104,11 +119,13 @@ public sealed partial class Combat
             grades[i]=source.Grade(fixture,i,home.Blueprints);
             if(fixture is >=1 and <=3&&(home.HQ.PodBlueprints&(1<<i))!=0)
                 grades[i]=Math.Max(1,grades[i]);
+            if(Rig.Bastion(bench,Side<0)&&fixture is 1 or 2&&i==1)grades[i]=Math.Max(1,grades[i]);
             prices[i]=grades[i]>0?0:Rig.Price(fixture,i);
         }
         var part=new Part(choice,grades[choice]);
         bool installed=current.At(fixture).Kind==choice;
-        bool upgrade=installed&&Rig.Upgradable(fixture,part);
+        bool upgrade=installed&&(Rig.Upgradable(fixture,part)||
+            Rig.Bastion(bench,Side<0)&&fixture is 1 or 2&&part.Grade<3);
         int fee=upgrade?Rig.Upgrade(fixture,part.Grade):prices[choice];
         if(upgrade)part=part with{Level=part.Grade+1};
         return new(bench,fixture,choice,angle,current,part,fee,prices,grades,upgrade,installed&&!upgrade,WorkshopOffer());
@@ -126,7 +143,7 @@ public sealed partial class Combat
         else if(fixture<4)
         {
             home.HQ.PodBlueprints|=1<<choice;
-            if(gear.Selected==fixture&&choice==0)gear.Selected=0;
+            if(gear.Selected==fixture&&choice==0&&!Rig.Bastion(bench,Side<0))gear.Selected=0;
         }
         gear.Spec=gear.Spec.With(fixture,part);
         if(Chassis(home,bench) is {} v)
@@ -140,7 +157,7 @@ public sealed partial class Combat
             else if(fixture<4)v.Servos[fixture-1].Reset(Time+.6);
         }
         Cue(Sound.Buy);
-        string name=Rig.Name(fixture,choice,bench,Language);
+        string name=Rig.Name(fixture,choice,bench,Language,Side<0);
         Show("Установлено   /   "+name+"   "+Rig.Roman(part.Grade),"Installed   /   "+name+"   "+Rig.Roman(part.Grade));
     }
     private VehicleOffer WorkshopOffer()
@@ -233,7 +250,7 @@ public sealed partial class Combat
         if(key=='C'){CloseMenu();return;}
         if(key is >= '1' and <= '5')
         {
-            int index=key-'1';var slots=Rig.Slots[bench];
+            int index=key-'1';var slots=Rig.Sockets(bench,Side<0);
             if(index<slots.Length)ViewSocket(slots[index]);return;
         }
         if(key is 37 or 39){angle=Math.IEEERemainder(angle+(key==37?-.38:.38),Math.Tau);return;}

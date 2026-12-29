@@ -61,6 +61,7 @@ public sealed partial class Combat
         g.RestartRound(p);g.Time=g.freezeEnds+1;
         var b=g.home;
         var input=new GameInput(Fire:true);
+        int ShotsSeen()=>g.trails.Count+g.shells.Count;
         void Test(bool ok,string part)
         {
             if(!ok)throw new InvalidOperationException(id+" / "+part+" / "+b.Position+" / "+g.sight);
@@ -94,8 +95,42 @@ public sealed partial class Combat
         Test(valid&&g.CanFight,"clear test area");
         g.BeginDrive(p);
         Step(input);
-        Test(g.cockpit&&g.EntryLeft>0&&g.trails.Count==0,"entry interlock");
+        Test(g.cockpit&&g.EntryLeft>0&&ShotsSeen()==0,"entry interlock");
         g.entryEnds=0;
+        if(Rig.Bastion(type,east))
+        {
+            b.GearSet=Rig.StandardArms;
+            g.Bots.Clear();g.rival.Unit=0;
+            g.drivePitch=-.12;g.orbit=0;
+            foreach(var servo in b.Servos)servo.Reset(g.Time);
+            for(int i=0;i<18;i++)Step();
+            Step(input);
+            Test(g.trails.Count==1&&g.trails[0].Kind==TrailKind.Bullet&&b.Servos[1].Next>g.Time&&b.Burst<0,
+                "right gun has its own cooldown and no roof flash");
+            Shot("mg");
+            var frameArm=g.FrameFor(b,false);
+            var elbow=frameArm.World(Hardpoint.Center(4,false,1));
+            V axis=frameArm.Vector(Hardpoint.Direction(b.Course+b.Servos[0].Yaw,b.Servos[0].Pitch));
+            var foe=new Bot{Id=91,IsCt=true,Enemy=true,Eye=elbow+axis*110+new V(0,0,21),Health=100};
+            var safe=new Bot{Id=92,IsCt=false,Enemy=false,Eye=foe.Eye+new V(0,15,0),Health=100};
+            g.Bots.Add(foe);g.Bots.Add(safe);
+            Step(new GameInput{RightHeld=true});
+            Test(b.Servos[0].Punch&&foe.Health==100&&g.trails.Count==1,"left wind-up does not deal early damage");
+            for(int i=0;i<9;i++){Step();g.PodTick(b,false,p,.025);}
+            Test(!foe.Alive&&safe.Health==100&&!b.Servos[0].Punch,"fist contact and friendly protection");
+            Shot("punch");
+            g.Bots.Clear();
+            b.GearSet=b.GearSet with{Left=new(2,2)};
+            foreach(var servo in b.Servos)servo.Reset(g.Time);
+            g.BastionPulse();
+            Test(!b.Servos[0].Punch&&!b.Servos[1].Punch,"no phantom melee with two guns");
+            g.trails.Clear();
+            for(int i=0;i<20;i++)Step();
+            Step(new GameInput{Middle=true});
+            Test(g.trails.Count==1&&g.shells.Count==1&&g.pilotTriggers==6&&b.Burst<0,"simultaneous independent arm weapons");
+            g.preferCabin=false;g.SyncCamera();Shot("both");
+            return;
+        }
         if(type==3)
         {
             for(int i=0;i<80;i++)Step(new GameInput(Jump:true));
@@ -105,7 +140,7 @@ public sealed partial class Combat
         g.orbit=-1.52;
         b.Azimuth=0;b.Elevation=0;
         Step(input);
-        Test(g.sight.State==DriveTracking.Turning&&b.Azimuth is >0 and <.11&&g.trails.Count==0,"yaw waits");
+        Test(g.sight.State==DriveTracking.Turning&&b.Azimuth is >0 and <.11&&ShotsSeen()==0,"yaw waits");
         if(type==2)Shot("slew");
         bool aligned=false;
         for(int heading=0;heading<16&&!aligned;heading++)
@@ -116,9 +151,9 @@ public sealed partial class Combat
         }
         Test(aligned,"clear sight");
         b.Elevation=-.55;Step(input);
-        Test(g.sight.State==DriveTracking.Turning&&b.Elevation<-.43&&g.trails.Count==0,"tilt waits");
-        for(int i=0;i<38&&g.trails.Count==0;i++)Step(input);
-        Test(g.sight.State==DriveTracking.Ready&&g.trails.Count==1&&b.Burst==g.Time,"fire after alignment");
+        Test(g.sight.State==DriveTracking.Turning&&b.Elevation<-.43&&ShotsSeen()==0,"tilt waits");
+        for(int i=0;i<38&&ShotsSeen()==0;i++)Step(input);
+        Test(g.sight.State==DriveTracking.Ready&&ShotsSeen()==1&&b.Burst==g.Time,"fire after alignment");
         var marker=Dashboard.Marker(g.sight.Point,g.chase);
         Test(!marker.Offscreen&&Math.Abs(marker.X)+Math.Abs(marker.Y)<.001,"project center");
         var direction=Hardpoint.Direction(Math.PI/2-g.chase.Yaw,g.chase.Pitch);
@@ -126,7 +161,13 @@ public sealed partial class Combat
         Test(behind.Offscreen&&double.IsFinite(behind.X),"behind camera");
         var rig=Model(b,east);
         var frame=g.FrameFor(b,east);
-        var tail=g.trails[^1];
+        bool cannon=b.GearSet.Cannon(type,east);
+        var tail=cannon?new Trail(g.shells.Single().Start,g.sight.Point,g.Time,0):g.trails[^1];
+        if(cannon)
+        {
+            var round=g.shells.Single();
+            Test(round.Axis.Dot((g.sight.Point-round.Start).Unit)>.99999&&g.sight.Limit==90,"round follows ranged reticle");
+        }
         Test((tail.Start-frame.World(rig.Tip(b.Module,b.Hand))).Length<.001&&
              (tail.End-g.sight.Point).Length<.001&&frame.Vector(rig.Along).Dot((tail.End-frame.World(rig.Pivot)).Unit)>.99999,
              "socket, frame and trail");
@@ -136,11 +177,11 @@ public sealed partial class Combat
                 b.GearSet.Cycle(type)<.11,"scout burst, faction tracer, rate");
         }
         Step(input);
-        Test(g.trails.Count==1&&g.DriverState().Ready>0,"cooldown");
+        Test(ShotsSeen()==1&&g.DriverState().Ready>0,"cooldown");
         if(type!=3)
         {
             g.drivePitch=-.88;Step(input);
-            Test(g.sight.State==DriveTracking.Limit&&g.trails.Count==1,"lower stop");
+            Test(g.sight.State==DriveTracking.Limit&&ShotsSeen()==1,"lower stop");
         }
         g.drivePitch=type==3?-.52:-.235;
         g.orbit=type==3?-.56:-.85;
@@ -183,7 +224,7 @@ public sealed partial class Combat
             Test(g.sight.State==DriveTracking.Scan&&b.Seeker==null,"auto loses old contact");
         }
         if(type!=2)return;
-        g.SideChecks(p,east,Test,Shot);
+        g.shells.Clear();g.SideChecks(p,east,Test,Shot);
         if(!scene.Arena.Snow)
         {
             // Compare the actual front rim vertices to both firing sockets.
@@ -244,9 +285,9 @@ public sealed partial class Combat
                 if(g.cockpit)continue;
                 g.TrackView(default,2);
                 if(g.sight.State!=DriveTracking.Cover)continue;
-                int prior=g.trails.Count;
+                int prior=ShotsSeen();
                 g.TrackView(input,.025);
-                Test(g.sight.State==DriveTracking.Cover&&g.trails.Count==prior&&b.NextAttack==0,"rear camera cannot bypass cover");
+                Test(g.sight.State==DriveTracking.Cover&&ShotsSeen()==prior&&b.NextAttack==0,"rear camera cannot bypass cover");
                 Shot("cover");return;
             }
         }

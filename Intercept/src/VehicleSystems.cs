@@ -15,6 +15,7 @@ public sealed partial class Combat
     private void FitVehicle(int type)
     {
         if(home.Unit==0)return;
+        if(Rig.Bastion(home.Unit,Side<0)){ViewVehicle(4);return;}
         if((home.Blueprints&(1<<type))==0)
         {
             if(TeamCredits<VehicleFees[type]){Show("Недостаточно влияния","Need more influence");return;}
@@ -35,6 +36,7 @@ public sealed partial class Combat
     private void ChooseModule(Base b,Base other)
     {
         bool east=b.HQ==BaseFor(true).HQ;
+        if(Rig.Bastion(b.Unit,east))return;
         other=Chassis(other,3) is {} flyer&&InFlight(flyer)&&Intel(flyer.Position,east)&&Across(flyer.Position,b.Position)<980
             ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
         bool detected=other.Unit!=0&&Intel(other.Position,east);

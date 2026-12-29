@@ -7,16 +7,16 @@ public static class Balance
 {
     // Dimensionless multipliers for fictional classes. Rows follow DamageType.
     private static readonly double[,] impact={
-        {1,.50,.32,.24,.085,.29},
-        {1.24,.53,.24,.21,.062,.24},
+        {1,.50,.32,.16,0,0},
+        {1.24,.53,.24,.12,0,0},
         {.79,.85,.96,.96,.72,.92},
         {.62,.69,.79,1.33,1.54,.56},
         {0,0,0,0,0,1.72},
-        {1.31,.68,.30,.14,.045,.15},
-        {.79,.90,1.12,.96,.87,.83},
+        {1.31,.68,.30,0,0,0},
+        {.79,.90,1.12,0,0,0},
         {1,.62,.32,0,0,0},
-        {1,.76,.52,.52,.20,0},
-        {1,1,1,.52,.20,0},
+        {1,.76,.52,0,0,0},
+        {1,1,1,0,0,0},
         // Nose of a single-use rocket striking an operator. Near misses
         // and anti-vehicle damage still use the Siege row.
         {1.15,1.10,.79,1.33,1.54,.56}
@@ -25,6 +25,12 @@ public static class Balance
     internal static DamageType Impact(WeaponSpec model)=>model.Shape switch{
         "rocket"=>DamageType.Siege,"rotor" or "machinegun" or "smg"=>DamageType.Rapid,
         "flare"=>DamageType.Heat,"acid"=>DamageType.Acid,"pulse" or "vapor"=>DamageType.Plasma,_=>model.Id=="kite"?DamageType.Plasma:DamageType.Standard};
+    // Weapon identity matters. A KITE rifle is plasma against shields,
+    // but does not have the heavy emitter used by PHASE or COMET.
+    internal static double AgainstHull(WeaponSpec model,Plating target)=>
+        model.Shape is "rocket" or "vapor" or "pulse" ? Factor(Impact(model),target):
+        target!=Plating.Scout||model.Shape=="knife" ? 0:
+        Factor(model.Id=="kite"?DamageType.Standard:Impact(model),target);
     internal static int GuardLoss(DamageType type,int value)=>type switch
     {
         DamageType.Heat=>(value+3)/4,DamageType.Acid=>value+(value+3)/4,

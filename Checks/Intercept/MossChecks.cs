@@ -160,7 +160,7 @@ internal static class MossChecks
         Put(tank,"Unit",2);Put(tank,"Position",origin+new V(350,0,0));Put(tank,"Hull",390);
         game.Fire(camera);Finish();
         var hull=game.Snapshot().MossSplashes.Single();
-        Check(hull.Kind==MossTarget.Hull&&hull.Before==390&&hull.After==(int)Read(tank,"Hull")&&hull.Loss>0&&game.Hits==1,"actual chassis durability");
+        Check(hull.Kind==MossTarget.Hull&&hull.Before==390&&hull.After==(int)Read(tank,"Hull")&&hull.Loss==0&&game.Hits==0,"armour blocks acid without hit credit");
         Reset();
         var source=Actor(1,240);
         source.WeaponId="moss";

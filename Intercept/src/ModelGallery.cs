@@ -13,7 +13,7 @@ internal sealed partial class ModelGallery
     private readonly UiLanguage language;
     private Scene? scene;
     private readonly int[] selection={1,1,0,0,0};
-    private readonly Rig[] rigs=Enumerable.Range(0,8).Select(i=>new Rig(new(0,1),new(1,1),
+    private readonly Rig[] rigs=Enumerable.Range(0,8).Select(i=>i==3?Rig.StandardArms:new Rig(new(0,1),new(1,1),
         i%4==0?default:new(2,1),i%4==3?new(3,1):default,default)).ToArray();
     private int edge;
     private bool swinging;
@@ -29,8 +29,9 @@ internal sealed partial class ModelGallery
     private WeaponSpec Kit=>Blade?Combat.Kits["knife"]:Combat.Catalog[weapon];
     private string MainName(int kind)
     {
+        if(Rig.Bastion(Unit,east))return Rig.Name(1,Gear.Left.Kind,4,language)+"  /  "+Rig.Name(2,Gear.Right.Kind,4,language);
         int sample=GalleryMesh.Sample(Unit,east,kind);
-        return (sample<0?"":GalleryMesh.Name(sample)+"   ")+Rig.Name(0,kind,Unit,language);
+        return (sample<0?"":GalleryMesh.Name(sample)+"   ")+Rig.Name(0,kind,Unit,language,east);
     }
     private int PreviousSample;
     private int SampleId=>selection[4]+(east?3:0);
@@ -75,8 +76,8 @@ internal sealed partial class ModelGallery
                 new(L("Перезарядка","Reload"),L("От первого лица","First person"),Id:2,Chosen:tab==2),Open(Page.Falls,tab==3?Fall(selection[3]):"")};
             case Page.Falls:return Enumerable.Range(0,6).Select(i=>new Row(Fall(i),Id:i,Chosen:tab==3&&selection[3]==i)).ToArray();
             case Page.Chassis:return Enumerable.Range(0,4).Select(i=>new Row(Combat.ChassisName(i+1,east,language),Id:i,Chosen:selection[1]==i)).ToArray();
-            case Page.Slots:return Rig.Slots[Unit].Select(i=>new Row(Rig.Socket(i,Unit,east,language),Rig.Name(i,Gear.At(i).Kind,Unit,language),Page.Parts,i)).ToArray();
-            case Page.Parts:return Enumerable.Range(0,Rig.Count(slot)).Select(i=>new Row(slot==0?MainName(i):Rig.Name(slot,i,Unit,language),Id:i,Chosen:Gear.At(slot).Kind==i)).ToArray();
+            case Page.Slots:return Rig.Sockets(Unit,east).Select(i=>new Row(Rig.Socket(i,Unit,east,language),Rig.Name(i,Gear.At(i).Kind,Unit,language,east),Page.Parts,i)).ToArray();
+            case Page.Parts:return Enumerable.Range(0,Rig.Count(slot)).Select(i=>new Row(slot==0?MainName(i):Rig.Name(slot,i,Unit,language,east),Id:i,Chosen:Gear.At(slot).Kind==i)).ToArray();
             case Page.Samples:return Enumerable.Range(0,east?4:3).Select(i=>new Row(Sample(i+(east?3:0)),Id:i,Chosen:selection[4]==i)).ToArray();
             case Page.Arsenal:return Combat.Catalog.Select((w,i)=>(w,i)).Where(x=>ClassOf(x.w)==family)
                 .Select(x=>new Row(Armory.Name(x.w,east),Id:x.i,Chosen:x.w.Id==Kit.Id)).ToArray();
@@ -117,7 +118,7 @@ internal sealed partial class ModelGallery
         if(!Blade&&page==Page.Edges)Back();
         focus=Math.Min(focus,Options().Length-1);
         if(root==Page.Fleet&&tab!=4)View(1);
-        if(page==Page.Parts&&!Rig.Slots[Unit].Contains(slot))Back();
+        if(page==Page.Parts&&!Rig.Sockets(Unit,east).Contains(slot))Back();
     }
     private void Choose(int row)
     {
@@ -245,6 +246,11 @@ internal sealed partial class ModelGallery
                 if(Blade){edge=(edge+1)%3;if(page==Page.Edges)focus=edge;elapsed=0;}
                 else if(tab==4)Choose((selection[4]+1)%n);
                 else if(page==Page.Parts)Choose((Gear.At(slot).Kind+1)%n);
+                else if(tab==1&&Rig.Bastion(Unit,east))
+                {
+                    int arm=page==Page.Slots&&focus==0?1:2;
+                    rigs[RigId]=Gear.With(arm,new((Gear.At(arm).Kind+1)%4,1));
+                }
                 else if(tab==1)rigs[RigId]=Gear.With(0,new((Gear.Main.Kind+1)%4,1));
                 else if(page==Page.Arsenal)Choose((Array.FindIndex(Options(),r=>r.Chosen)+1)%n);
                 else if(!Blade)
@@ -386,20 +392,20 @@ internal sealed partial class ModelGallery
                 if(page==Page.Parts&&slot>0)
                 {
                     Part part=Gear.At(slot);
-                    T(443,850,Rig.Name(slot,part.Kind,Unit,language),23,mint);
+                    T(443,850,Rig.Name(slot,part.Kind,Unit,language,east),23,mint);
                     if(slot==4)T(802,850,L("Защита  ","Guard  ")+Gear.Guard.ToString("+0%;-0%;0%"),20);
-                    else if(part.Kind==0)T(802,850,L("Крепление свободно","Empty mount"),20,soft);
+                    else if(part.Kind==0&&!Rig.Bastion(Unit,east))T(802,850,L("Крепление свободно","Empty mount"),20,soft);
                     else
                     {
-                        T(802,850,L("Урон  ","Damage  ")+Rig.Pulse(part).ToString("F0"),21);
-                        T(1045,850,L("Цикл  ","Cycle  ")+Rig.Interval(part,Unit).ToString("F2")+L(" с"," s"),20,soft);
+                        T(802,850,L("Урон  ","Damage  ")+(Rig.Bastion(Unit,east)?Rig.ArmDamage(part):Rig.Pulse(part)).ToString("F0"),21);
+                        T(1045,850,L("Цикл  ","Cycle  ")+(Rig.Bastion(Unit,east)?Rig.ArmCycle(part):Rig.Interval(part,Unit)).ToString("F2")+L(" с"," s"),20,soft);
                     }
                 }
                 else
                 {
-                    T(443,850,MainName(Gear.Main.Kind),23,mint);
-                    T(802,850,L("Урон  ","Damage  ")+Gear.Impact(Unit).ToString("F0"),21);
-                    T(1045,850,L("Цикл  ","Cycle  ")+Gear.Cycle(Unit).ToString("F2")+L(" с"," s"),20,soft);
+                    T(443,850,MainName(Gear.Main.Kind),Rig.Bastion(Unit,east)?18:23,mint);
+                    T(802,850,L("Урон  ","Damage  ")+(Rig.Bastion(Unit,east)?Rig.ArmDamage(Gear.Right):Gear.Impact(Unit)).ToString("F0"),21);
+                    T(1045,850,L("Цикл  ","Cycle  ")+(Rig.Bastion(Unit,east)?Rig.ArmCycle(Gear.Right):Gear.Cycle(Unit)).ToString("F2")+L(" с"," s"),20,soft);
                 }
                 T(1303,850,L("Скорость  ","Speed  ")+Gear.Speed.ToString("P0"),19,soft);
             }
@@ -499,7 +505,13 @@ internal sealed partial class ModelGallery
                 {
                     if(page==Page.Parts&&slot is >=0 and <=3&&socket!=slot)return 0;
                     var part=gear.At(socket);
-                    if(socket!=0&&part.Kind==0)return 0;
+                    if(Rig.Bastion(unit,east))
+                {
+                    if(socket is not (1 or 2))return 0;
+                    double period=Rig.ArmCycle(part);
+                    return Math.Max(0,1-((t+period*socket*.29)%period)/(part.Kind==0?.58:.1));
+                }
+                if(socket!=0&&part.Kind==0)return 0;
                     double interval=socket==0?gear.Cycle(unit):Rig.Interval(part,unit);
                     return Math.Max(0,1-((t+interval*socket*.23)%interval)*8);
                 }

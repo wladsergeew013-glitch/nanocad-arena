@@ -150,6 +150,10 @@ public sealed partial class Combat
         internal int Stage,Claim=-1;
         internal V Goal;
         internal double FiredAt=-100;
+        internal Counter Drawn;
+        internal int Tubes;
+        internal bool HasArc;
+        internal double NextArc;
         internal double DecideAt;public bool Enemy,IsCt;public V Eye,Home;public bool LostInCabin;public double Health=100,DeadAt=-1,HitUntil,WalkPhase,Heading,TurnAt,NextShot;public int Deaths,Kills;
         internal V AimPoint;internal double SampleAimAt;
         internal V Breakaway;
@@ -611,6 +615,8 @@ public sealed partial class Combat
             else if(kind is not (MossTarget.Ally or MossTarget.Range))
             {
                 var change=StrikeSolid(kind,hit.Id,hit.Vehicle,Side,Weapon,damage,true);
+                if(kind==MossTarget.Hull&&change.Before==change.After)
+                    AddImpact(new(point,Time,false){Normal=direction*-1,Spark=true});
                 if(change.Before>change.After&&kind is not (MossTarget.Hull or MossTarget.Station or MossTarget.Base))
                     Confirm(change.Before-change.After,change.After==0);
             }
@@ -669,7 +675,7 @@ public sealed partial class Combat
         StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?model?.Shape:null;
-        bot.End=critical?EndEffect.Helmet:item=="DROP"?EndEffect.Crushed:item is "PULSE" or "STRIKE"?EndEffect.Burst:FinishEffect(visual);
+        bot.End=critical?EndEffect.Helmet:item=="DROP"?EndEffect.Crushed:item is "PULSE" or "STRIKE" or "SHELL"?EndEffect.Burst:FinishEffect(visual);
         bot.Loss=Injury(bot.End);LogLoss(bot.Id,bot.IsCt,bot.Loss);
         ReleaseCare(bot);
         if(Progression&&HelpWindow(bot)<=0)EndPersonalOrder(bot);
@@ -843,7 +849,7 @@ public sealed partial class Combat
                 // of the infantry target list, regardless of which team owns it.
                 if(!Demolition)
                 {
-                    bool specialist=AntiVehicle(Kits[bot.WeaponId]);
+                    bool specialist=AntiVehicle(Kits[bot.WeaponId])||bot.Tubes>0||bot.HasArc&&Time>=bot.NextArc;
                     double range=specialist?1380:Scout(bot)?575:945;
                     double oldLimit=nearest;
                     if(specialist&&target!=null)nearest=Math.Min(skill.Sight,Math.Max(nearest*1.35,Math.Min(725,nearest*2)));
@@ -852,6 +858,8 @@ public sealed partial class Combat
                         if(!Engaged(vehicle))continue;
                         var center=UnitCenter(vehicle);
                         if((center-bot.Eye).Length>range||!Sees(center,vehicle))continue;
+                        // Never abandon a viable infantry target just to shoot at armour we cannot pierce.
+                        if(target!=null&&Kits[bot.WeaponId].Range>=nearest&&!CanEngage(bot,vehicle,(center-bot.Eye).Length))continue;
                         occupied=vehicle;target=center;other=null;nearest=(bot.Eye-center).Length;
                         targetId=-1-vehicle.Unit;
                     }
@@ -868,9 +876,10 @@ public sealed partial class Combat
                     other=Bots.FirstOrDefault(b=>b.Id==bot.TargetId&&b.Alive&&b.Enemy!=bot.Enemy);
                     if(other is not null&&SpotBot(other,bot.Eye)){target=other.Eye;targetId=other.Id;}
                 }
-                if(target is {} remembered&&!Sees(remembered,occupied)){target=null;other=null;targetId=0;}
+                if(target is {} remembered&&!Sees(remembered,occupied)){target=null;other=null;occupied=null;targetId=0;}
                 if(target is not null)nearest=(target.Value-bot.Eye).Length;
             }
+            if(!Demolition)SelectCounter(bot,occupied,nearest);
             // Resolve perception before committing to the tool. A worker
             // returns fire using the same senses and reaction time as infantry.
             if(!retreat&&Progression&&bot.Role==3)
@@ -910,9 +919,13 @@ public sealed partial class Combat
                     else if(Time>=bot.ReloadUntil){int amount=Math.Min(Catalog.First(w=>w.Id==bot.WeaponId).Magazine,bot.ReserveAmmo);bot.Magazine=amount;bot.ReserveAmmo-=amount;bot.ReloadUntil=0;}
                 }
                 var currentGun=Kits[bot.WeaponId];
-                bool evade=occupied!=null&&(Scout(bot)||currentGun.Shape=="knife"||nearest>currentGun.Range||
-                    occupied.Unit is 2 or 4&&!AntiVehicle(currentGun));
-                if(occupied!=null&&(Scout(bot)||currentGun.Shape=="knife"||nearest>currentGun.Range))
+                bool evade=occupied!=null&&!CanEngage(bot,occupied,nearest);
+                if(occupied!=null&&bot.Drawn!=Counter.Primary)
+                {
+                    if(Time>=bot.ReactAt&&Time>=bot.NextShot&&Math.Abs(Math.IEEERemainder(desired-bot.Heading,2*Math.PI))<.095)
+                        FireCounter(bot,occupied);
+                }
+                else if(evade)
                 {
                     bot.SlashTarget=0;
                 }
@@ -1065,14 +1078,17 @@ public sealed partial class Combat
             if(Progression&&!b.Alive&&age>=b.WaveDelay&&
                (age>30||scene.ConstructionAt(b.Eye)))continue;
             V? careGoal=TreatingPoint(b);
+            string shown=VisibleKit(b);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
                 Aid=BotAid(b),Class=SpecialtyOf(b),Medic=Progression&&b.Role==2,CareGoal=careGoal,
                 CareProgress=careGoal!=null?(b.Id==rescuer?aid:b.Treating)/(b.Dressing?DressingDuration:AidSeconds):0,
-                GunMotion=b.Alive&&Time-b.FiredAt<=.53?WeaponMotion.At(Kits[b.WeaponId],Time,
-                    Math.Max(0,1-(Time-b.FiredAt)/Discharge.RecoilTime(Kits[b.WeaponId]))):default,
+                Attachments=b.HasArc&&shown==b.WeaponId?Module.Arc:Module.None,
+                Launcher=b.Drawn==Counter.Arc,
+                GunMotion=b.Alive&&Time-b.FiredAt<=.53?WeaponMotion.At(Kits[shown],Time,
+                    Math.Max(0,1-(Time-b.FiredAt)/Discharge.RecoilTime(Kits[shown]))):default,
                 LeftEdge=b.LeftEdge,EdgeTime=Time,EdgeMotion=Scout(b)&&b.Alive&&(b.SlashTarget!=0||Time>=b.SlashAt)?SweepPose(Time-b.SlashAt,0):0,
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":b.WeaponId,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":shown,
                 End=b.Alive?EndEffect.None:b.End,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };

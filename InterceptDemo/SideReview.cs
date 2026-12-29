@@ -68,11 +68,13 @@ public sealed partial class Combat
         Reset(1,3);Frame(buttons);
         check(trails.Count==1&&b.Servos[1].State==DriveTracking.WrongTarget,"AA independently refuses ground shot");
         Reset();GroupKey('X');
+        double intact=dummy.Health;
         Frame(new GameInput(Fire:true));
-        check(pilotTriggers==1&&trails.Count==1&&trails[0].Kind==TrailKind.Shell&&b.NextAttack>Time,
-            "left click always main after X");
-        check(bursts.Any(q=>q.Start==Time),"tank impact at shot contact");
-        Time+=.151;save("blast");
+        check(pilotTriggers==1&&shells.Count==1&&trails.Count==0&&b.NextAttack>Time&&dummy.Health==intact,
+            "left click launches one round after X without instant hit");
+        for(int step=0;step<24&&shells.Count>0;step++){BeginMossFrame();Time+=.02;TickRounds(player,.02);}
+        check(bursts.Any(q=>q.Radius==162)&&dummy.Health<intact&&shells.Count==0,"tank contact at arrival");
+        Time+=.15;save("blast");
         Reset();GroupKey('Z');
         var current=dummy.Health;
         Frame(buttons);
@@ -89,8 +91,9 @@ public sealed partial class Combat
         var far=new Bot{Id=4,Enemy=true,IsCt=!east,Eye=contact+lateral*300+new V(0,0,20)};
         Bots.Add(soldier);Bots.Add(friend);Bots.Add(far);
         current=dummy.Health;
-        TankBurst(b,trails[0].Start,contact,true,dummy,null);
-        check(soldier.Health<100&&friend.Health==100&&far.Health==100&&dummy.Health==current,
+        var salvo=new CannonRound(b,++flightSerial,Side,trails[0].Start,(contact-trails[0].Start).Unit,true,Time){Point=contact};
+        CannonImpact(salvo,new(.7,MossTarget.Actor,dummy.Id,null,dummy,dummy.Eye),player,Time);
+        check(soldier.Health<100&&friend.Health==100&&far.Health==100&&dummy.Health==current-b.GearSet.Impact(b.Unit),
             "splash radius, friendly and direct victim exclusions");
         check(back,"chase view has a clear direction");
         Stepped-=audio.Add;

@@ -76,7 +76,7 @@ internal static class Hangar
                 R(x-158,7,318*Math.Clamp(integrity,0,1),5,signal);
                 T(x-158,-22,Crew(slot),19,!slot.Vacant?mint:gold);
                 T(x+70,-22,slot.Hull+" HP",18,signal);
-                T(x-158,-54,Combat.Loadout(slot.Module,tier,g.Language),17,soft);
+                T(x-158,-54,Rig.Bastion(tier,slot.East)?Rig.Name(1,slot.Fitted.Left.Kind,4,g.Language)+"  /  "+Rig.Name(2,slot.Fitted.Right.Kind,4,g.Language):Rig.Name(0,slot.Module,tier,g.Language,slot.East),17,soft);
             }
             else
             {

@@ -3,10 +3,15 @@ namespace CadDustLab;
 public readonly record struct MissileView(int Id,int Source,V Center,V Axis,double Travel,int Side,bool Rocket,bool Guided)
 {
     public bool Cassette {get;init;}=false;
+    public bool Grenade {get;init;}=false;
+    public int Cannon {get;init;}=0;
 }
 public readonly record struct BlastView(int Id,V Center,double Start,int Side,bool Rocket,bool Breach=false)
 {
     public bool Air {get;init;}=false;
+    public double Radius {get;init;}=0;
+    public V Direction {get;init;}=default;
+    public bool Ground {get;init;}=false;
 }
 public sealed partial record CombatSnapshot
 {
@@ -33,8 +38,9 @@ public sealed partial class Combat
         public double Travel;
         public Base? Tracking;
         public bool Rocket=>Model.Shape=="rocket";
-        public int AntiArmor=>Model.Id=="salvo"?180:270;
-        public double Speed=>Rocket?1070:1680;
+        public bool Grenade=>Model.Id=="arc-shell";
+        public int AntiArmor=>Grenade?140:Model.Id=="salvo"?180:270;
+        public double Speed=>Grenade?720/OrbLife:Rocket?1070:1680;
         public RoundFlight(int id,int side,Bot? owner,V origin,V axis,Base? target,WeaponSpec model,
             double power,Module mods,double time)
         {
@@ -64,7 +70,7 @@ public sealed partial class Combat
     }
     private void ClearOrdnance()
     {
-        rocketHit=default;distanceUntil=0;roundsInFlight.Clear();bursts.Clear();ClearSight();
+        rocketHit=default;distanceUntil=0;roundsInFlight.Clear();shells.Clear();bursts.Clear();ClearSight();
     }
     private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage)
     {
@@ -77,24 +83,28 @@ public sealed partial class Combat
             if(kit.Id=="icebreaker")Cue(Side>0?Sound.Ignition:Sound.Rift);
         }
         else if(kit.Id=="icebreaker")WorldSound(team>0?Sound.Ignition:Sound.Rift,origin,true);
+        else if(round.Grenade)WorldSound(team>0?Sound.Lob:Sound.IonLob,origin,true);
         else NearbyShot(owner,origin+round.Axis*110,kit);
         return round.Id;
     }
     private MissileView[] FlightView()
     {
-        if(roundsInFlight.Count==0)return Array.Empty<MissileView>();
+        if(roundsInFlight.Count==0&&shells.Count==0)return Array.Empty<MissileView>();
         int count=Math.Min(roundsInFlight.Count,128);
-        var views=new MissileView[count];
+        var views=new MissileView[count+shells.Count];
         for(int i=0;i<count;i++)
         {
             var r=roundsInFlight[i];
-            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null){Cassette=r.Model.Id=="salvo"};
+            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null){Cassette=r.Model.Id=="salvo",Grenade=r.Grenade};
         }
+        foreach(var s in shells)
+            views[count++]=new(s.Id,-1,s.Point,s.Axis,s.Distance,s.Side,false,false){Cannon=s.Spec.Main.Kind+1};
         return views;
     }
     private void TickRounds(Player player,double dt)
     {
-        if(bursts.Count>0)bursts.RemoveAll(p=>Time-p.Start>.60);
+        if(bursts.Count>0)bursts.RemoveAll(p=>Time-p.Start>(p.Radius>0?1.52:.60));
+        if(shells.Count>0&&dt>0)TickCannon(player,dt);
         if(roundsInFlight.Count==0||dt<=0)return;
         if(!CanFight){roundsInFlight.Clear();return;}
         for(int i=0;i<roundsInFlight.Count;)
@@ -123,11 +133,12 @@ public sealed partial class Combat
                     }
                 }
                 V b=a+r.Axis*(step*r.Speed);
+                if(r.Grenade)b=ArcPath(r.Origin,r.Axis,(r.Travel+step*r.Speed)/720);
                 var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.Model.Range-1e-7,
                     r.Model.Id=="icebreaker"?2.88:0);
-                if(r.Owner!=null&&r.Rocket&&r.Travel>=65)
+                if(r.Owner!=null&&r.Rocket&&!r.Grenade&&r.Travel>=65)
                     PassingRocket(a,a+(b-a)*hit.Fraction,HearingEye,HearingYaw);
-                if(hit.Fraction<1)
+                if(hit.Fraction<1||r.Grenade&&r.Travel+step*r.Speed>=720-1e-7)
                 {
                     r.Center=a+(b-a)*hit.Fraction;r.Travel+=step*r.Speed*hit.Fraction;
                     Detonate(r,hit,player,t+step*hit.Fraction);

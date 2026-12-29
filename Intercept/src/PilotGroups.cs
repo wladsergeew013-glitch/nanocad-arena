@@ -12,13 +12,14 @@ public sealed partial class Combat
     // Only the preference belongs to the chassis profile. Cooldowns, a queued
     // click and the direction of each arm belong to this particular vehicle.
     private Equipment PilotConfig=>home.HQ.Equipment[home.Unit];
-    private int ActiveGroup=>HasGroup(PilotConfig.Selected)?PilotConfig.Selected:0;
-    private bool HasGroup(int slot)=>slot==0||slot is >=1 and <=3&&home.GearSet.At(slot).Kind!=0;
+    private bool WalkingRig=>Rig.Bastion(home.Unit,Side<0);
+    private int ActiveGroup=>WalkingRig?2:HasGroup(PilotConfig.Selected)?PilotConfig.Selected:0;
+    private bool HasGroup(int slot)=>WalkingRig?slot is 1 or 2:slot==0||slot is >=1 and <=3&&home.GearSet.At(slot).Kind!=0;
     private int pilotTriggers,blockedButtons;
     private PilotGroups GroupState()
     {
         GroupStatus Read(Servo servo)=>new(Math.Max(0,servo.Next-Time),servo.State);
-        return new(ActiveGroup,PilotConfig.Manual,pilotTriggers,
+        return new(ActiveGroup,WalkingRig||PilotConfig.Manual,pilotTriggers,
             Read(home.Servos[0]),Read(home.Servos[1]),Read(home.Servos[2]));
     }
     private void CancelGroupInput()
@@ -38,6 +39,11 @@ public sealed partial class Combat
 
     private void GroupKey(int key)
     {
+        if(WalkingRig)
+        {
+            Show("ЛКМ   правая    ПКМ   левая    СКМ   обе","LMB   right    RMB   left    MMB   both");
+            return;
+        }
         var config=PilotConfig;
         if(key=='Z')
         {
@@ -69,10 +75,16 @@ public sealed partial class Combat
         // A fresh press after closing the map may be held through the seat
         // animation. Suppress it only until the controls come online.
         int pressed=EntryLeft>0?0:held&~blockedButtons;
+        if(WalkingRig)
+        {
+            pilotTriggers=((pressed&1)!=0?4:0)|((pressed&4)!=0?2:0)|((pressed&2)!=0?6:0);
+            TrackArms(dt);
+            return;
+        }
         int selected=ActiveGroup;
         // A tank's main trigger never moves to a side mount. RMB requests
         // every installed sponson independently. MMB can test a single mount.
-        if(home.Unit==2)
+        if(home.Unit==2||home.Unit==4&&Side<0)
         {
             pilotTriggers=pressed&1;
             if((pressed&4)!=0)pilotTriggers|=(HasGroup(1)?2:0)|(HasGroup(2)?4:0);
@@ -87,7 +99,7 @@ public sealed partial class Combat
                 return;
             }
         var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        var target=Focus(chase.Eye,chase.Eye+direction*1640);
+        var target=Focus(chase.Eye,chase.Eye+direction*(home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+450:1640));
         if(home.Module!=3)TrackPrimary(target,dt,(pilotTriggers&1)!=0);
         if(!home.GearSet.Armed)return;
         for(int i=1;i<=3;i++)

@@ -1,6 +1,10 @@
 namespace CadDustLab;
 public enum DriveTracking { Offline, Turning, Limit, Cover, Ready, Scan, Locked, Flight, Range, WrongTarget }
-public readonly record struct PilotSight(DriveTracking State,V Point,double Pitch,double Low,double High,double Offset);
+public readonly record struct PilotSight(DriveTracking State,V Point,double Pitch,double Low,double High,double Offset)
+{
+    public double Meters {get;init;}=0;
+    public double Limit {get;init;}=0;
+}
 
 public sealed partial class Combat
 {
@@ -22,7 +26,7 @@ public sealed partial class Combat
         if(FirstHull(eye,end,ref t,home) is {} chassis&&!Allied(chassis))
         {kind=ContactKind.Unit;vehicle=chassis;}
         foreach(var b in Bots)
-            if(b.Enemy&&b.Alive)Pick(HitBox(eye,end,b.Eye),ContactKind.Actor,person:b);
+            if(b.Enemy&&b.Alive&&!b.Pilot)Pick(HitBox(eye,end,b.Eye),ContactKind.Actor,person:b);
         Pick(Strongholds.Intersect(eye,end,Side>0),ContactKind.Base);
         foreach(var s in sectors)
             if(s.Hull>0&&s.Owner!=Side)Pick(HitBox(eye,end,s.Center+new V(0,0,29)),ContactKind.Flag,s.Id);
@@ -54,7 +58,7 @@ public sealed partial class Combat
                     Math.Abs(requested.Pitch-home.Elevation)>.0001;
         if(limit||moving||EntryLeft>0)
         {
-            V line=axis*Math.Clamp(depth,115,1640);
+            V line=axis*Math.Clamp(depth,115,home.GearSet.Cannon(home.Unit,east)?home.GearSet.Reach:1640);
             sight=Reading(limit?DriveTracking.Limit:DriveTracking.Turning,pivot+line*FireTrace(pivot,pivot+line,home));
             return;
         }
@@ -65,12 +69,17 @@ public sealed partial class Combat
         {
             sight=Reading(DriveTracking.Cover,pivot+(tip-pivot)*clear);return;
         }
-        double stop=FireTrace(tip,target.Point,home,target.Kind==ContactKind.Unit?target.Vehicle:null);
+        bool cannon=home.GearSet.Cannon(home.Unit,east);
+        double length=(target.Point-tip).Length;
+        bool beyond=cannon&&length>home.GearSet.Reach;
+        V endpoint=beyond?tip+(target.Point-tip).Unit*home.GearSet.Reach:target.Point;
+        double stop=FireTrace(tip,endpoint,home,target.Kind==ContactKind.Unit?target.Vehicle:null);
         if(stop<.998)
         {
-            sight=Reading(DriveTracking.Cover,tip+(target.Point-tip)*stop);return;
+            sight=Reading(DriveTracking.Cover,tip+(endpoint-tip)*stop);return;
         }
-        sight=Reading(DriveTracking.Ready,target.Point);
+        sight=Reading(beyond?DriveTracking.Range:DriveTracking.Ready,endpoint);
+        if(cannon)sight=sight with{Meters=Math.Min(length,home.GearSet.Reach)/36,Limit=home.GearSet.Reach/36};
         if(fire&&Time>=home.NextAttack)CabinPulse(target);
     }
 

@@ -43,6 +43,25 @@ internal static partial class WorldArt
         double range=(c-eye).Length;
         if(range<18||local&&flight.Travel<16)yield break;
         bool west=flight.Side>0,rocket=flight.Rocket;
+        if(flight.Cannon!=0)
+        {
+            V rear=c-axis*Math.Min(flight.Travel,flight.Cannon==3?138:103);
+            var shot=new Mesh(eye,-6123);
+            int glow=west?0xFF802B:0x5DD9FF;
+            var flareSize=Math.Clamp(range*.0037,2.4,8.5);
+            shot.Streak(c,rear,flareSize*.69,glow);
+            shot.Streak(c,c+(rear-c)*.52,flareSize*.46,west?0xFFEF92:0xBFFFFF);
+            foreach(var face in shot.Sorted())yield return face;
+            yield return Flare(c,right,up,flareSize*1.52,glow);
+            yield return Flare(c+(eye-c).Unit*.62,right,up,flareSize,0xFFFEEC);
+            yield break;
+        }
+        if(flight.Grenade)
+        {
+            foreach(var part in OrbArt(new Orb(c,flight.Travel/1000,false)
+                {Tail=c-axis*Math.Min(27,flight.Travel),Axis=axis,Launched=true,Ionic=!west},eye,right,up))yield return part;
+            yield break;
+        }
         int plume=rocket?west?0xFF8534:0x9E7AFF:west?0xB590FF:0x50FFE5;
         int edge=west&&rocket?0xFFE583:0xA8FFFF;
         double length=Math.Min(flight.Travel*.79,rocket?118:65);

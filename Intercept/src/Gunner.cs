@@ -81,6 +81,12 @@ public sealed partial class Combat
         V delta=aim-pivot;
         if(axis.Dot(delta.Unit)<.9991||axis.Dot(aim-tip)<=0||!ClearBore(b,pivot,tip,player))return;
 
+        if(b.GearSet.Cannon(b.Unit,Machine(b)))
+        {
+            b.Hand=-b.Hand;b.Burst=Time;
+            SendShell(b,tip,axis,false);
+            return;
+        }
         double reach=b.Unit is 2 or 4?1270:960;
         var hit=GunRay(b,tip,axis,reach,player);
         b.Hand=-b.Hand;b.Burst=Time;
@@ -88,8 +94,6 @@ public sealed partial class Combat
         b.NextAttack=Time+b.GearSet.Cycle(b.Unit)*1.12;
         int side=Machine(b)?-1:1;
         VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side));
-        if((hit.Point-tip).Length<reach-.01)
-            TankBurst(b,tip,hit.Point,false,hit.Soldier,hit.Commander==null?player:null);
         var attack=Rig.Effect(b.Module);
         if(hit.Vehicle is {} hull)
         {

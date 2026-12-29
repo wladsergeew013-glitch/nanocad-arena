@@ -34,6 +34,7 @@ internal static class Armory
         "phase"=>new("NULL",0x59D6FF,"Луч распада   /   Тяжёлая цель","Decay beam   /   Heavy target"),
         "knife"=>new("SHARD",0x91FFEB,"Парные энергоклинки","Twin energy blades"),
         "salvo"=>new("TRIAD",0x98B7FF,"Три пуска   /   180 по технике","Three charges   /   180 vs vehicle"),
+        "arc-shell"=>new("ION",0x5FFEE3,"Подствольный заряд","Launcher grenade"),
         "icebreaker"=>new("RIFT",0xAA8CFF,"Разовый заряд по технике","Disposable anti-vehicle charge"),
         _=>throw new ArgumentOutOfRangeException(nameof(key),key,null)
     };

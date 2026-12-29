@@ -53,15 +53,16 @@ public sealed partial class Combat
             void Picture(string name)=>save(name+"-"+id,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
 
             Start();Supply();Keys('T','P');
+            bool east=team==Team.CT;
             int tankColumn=team==Team.T?2:1,fortColumn=3-tankColumn;
             void Open(int col)=>Click(-562+375*col,74);
-            void Select(int slot)=>Click(-749+(slot+.5)*847/Rig.Slots[g.bench].Length,-185);
+            void Select(int slot)=>Click(-749+(slot+.5)*847/Rig.Sockets(g.bench,east).Length,-185);
             void Option(int variant)=>Click(385,209-80*variant);
             void Buy()=>Click(474,-371);
             void Back()=>Click(-681,341);
             void CheckSlot(int slot,int type)
             {
-                Select(Array.IndexOf(Rig.Slots[g.bench],slot));Option(type);
+                Select(Array.IndexOf(Rig.Sockets(g.bench,east),slot));Option(type);
                 var view=g.WorkshopState()!;
                 Test(view.Choice==type&&view.Slot==slot,"socket "+slot+" preview "+type);
                 int budget=g.TeamCredits;
@@ -98,13 +99,26 @@ public sealed partial class Combat
             Back();Supply();Open(fortColumn);
             Test(g.bench==4,"heavy workshop");
             before=g.TeamCredits;
-            CheckSlot(1,1);CheckSlot(2,2);
-            Test(before==g.TeamCredits,"shared wing unlocks, second chassis free");
-            CheckSlot(3,3);CheckSlot(4,2);
-            CheckSlot(0,1);Select(3);Picture("fort-top");
-            Click(-729,77);Picture("fort-rotated");
-            Select(1);Picture("fort-arm");
-            Test(g.CurrentRig(4).Crown.Kind==3&&g.CurrentRig(2).Crown.Kind==0&&g.CurrentRig(2).Main.Kind==2,"independent loadouts");
+            if(east)
+            {
+                CheckSlot(1,1);CheckSlot(2,2);
+                Test(before==g.TeamCredits,"shared wing unlocks, second chassis free");
+                CheckSlot(3,3);CheckSlot(4,2);
+                CheckSlot(0,1);Select(3);Picture("fort-top");
+                Click(-729,77);Picture("fort-rotated");
+                Select(1);Picture("fort-arm");
+                Test(g.CurrentRig(4).Crown.Kind==3&&g.CurrentRig(2).Crown.Kind==0&&g.CurrentRig(2).Main.Kind==2,"independent loadouts");
+            }
+            else
+            {
+                Test(g.CurrentRig(4)==Rig.StandardArms&&g.fixture==1&&Rig.Sockets(4,false).SequenceEqual(new[]{1,2,4}),"two arms plus armour");
+                Picture("fort-arm");CheckSlot(1,0);CheckSlot(2,1);
+                Test(g.CurrentRig(4).Left.Grade==2&&g.CurrentRig(4).Right.Grade==2,"independent fist and gun upgrades");
+                CheckSlot(1,3);CheckSlot(2,2);CheckSlot(4,2);
+                Test(g.CurrentRig(4).Crown==default&&g.CurrentRig(4).Main==default,"no hidden roof or centre");
+                Click(-729,77);Picture("fort-rotated");CheckSlot(1,0);
+                Test(g.CurrentRig(4).Left.Grade==2&&g.CurrentRig(4).Right.Kind==2,"paid levels survive arm swap");
+            }
             Back();Open(3);Select(1);Option(3);Picture("wing");
             before=g.TeamCredits;Buy();Buy();
             Test(g.TeamCredits==before-175&&g.CurrentRig(3).Left.Grade==2&&g.CurrentRig(4).Crown.Grade==1,
@@ -118,7 +132,6 @@ public sealed partial class Combat
             Start();Supply();Keys('T','P','G','8');
             var frame=g.home;
             var target=g.rival;
-            bool east=team==Team.CT;
             var pilot=g.Bots.First(x=>!x.Enemy&&x.Alive&&x.Role!=3);
             // Exercise the real emitters at a clear, level line on each map.
             var origin=Strongholds.Approach(east);

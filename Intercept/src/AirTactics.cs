@@ -1,8 +1,7 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
-    // One observer, one local cluster. A team's reconnaissance opens
-    // the map, but the AI also needs an actual line of sight to its marks.
+    // The player may guess a location. Bots need live intel and direct sight.
     private bool BotStrike(Bot caller,Player player)
     {
         caller.NextStrikeAt=Time+1.25;
@@ -34,7 +33,7 @@ public sealed partial class Combat
             int points=0;
             foreach(var spot in marks)if(p.Distance(spot)<p.Radius*.83)points++;
             if(points<=best)return;
-            if(StrikeProblem(line?6:5,a,b,team)!="")return;
+            if(StrikeProblem(line?6:5,a,b,team,observer:true)!="")return;
             best=points;path=p;
         }
         for(int i=0;i<marks.Count;i++)

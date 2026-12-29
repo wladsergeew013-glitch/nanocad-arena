@@ -174,14 +174,23 @@ internal static class GroupChecks
                 Aim();Track(default,20);
                 Invoke(g,"UnitTick",b,east?-1:1,.025,p);
                 Check(g.Snapshot().Drive.Sight.State==DriveTracking.Ready,"air scan does not override selected group");
-                Put(b,"Unit",4);Put(b,"GearSet",rig with{Crown=new(3,1)});
-                Check(g.Snapshot().Drive.Groups is {Selected:0,Manual:false},"independent chassis defaults");
-                g.Handle('4');Aim();Track(default,12);
-                Check(g.Snapshot().Drive.Groups.Selected==3&&g.Snapshot().Drive.Sight.State==DriveTracking.WrongTarget,
-                    "dorsal group requires aircraft");
-                Put(b,"NextAttack",0d);g.Handle('G');
-                Check((g.Snapshot().Drive.Ready>0)==!east,"G reserved for Bastion");
-                g.Handle('X');Check(g.Snapshot().Drive.Groups.Selected==0,"wrap fourth group");
+                Put(b,"Unit",4);Put(b,"GearSet",east?rig with{Crown=new(3,1)}:new Rig(default,new(0,1),new(1,1),default,default));
+                if(east)
+                {
+                    Check(g.Snapshot().Drive.Groups is {Selected:0,Manual:false},"independent chassis defaults");
+                    g.Handle('4');Aim();Track(default,12);
+                    Check(g.Snapshot().Drive.Groups.Selected==3&&g.Snapshot().Drive.Sight.State==DriveTracking.WrongTarget,
+                        "dorsal group requires aircraft");
+                    Put(b,"NextAttack",0d);g.Handle('G');
+                    Check(g.Snapshot().Drive.Ready==0,"Monolith has no fist");
+                    g.Handle('X');Check(g.Snapshot().Drive.Groups.Selected==0,"wrap fourth group");
+                }
+                else
+                {
+                    g.Handle('4');Aim();Track(default,80);
+                    Check(g.Snapshot().Drive.Groups is {Selected:2,Manual:true},"Bastion cannot select roof");
+                    g.Handle('G');Check(g.Snapshot().Drive.Groups.Left.Wait>0,"G triggers actual left fist");
+                }
                 Put(b,"Unit",3);Put(b,"GearSet",rig);
                 Check(g.Snapshot().Drive.Groups is {Selected:2,Manual:true},"flyer preference restored");
                 Invoke(g,"ResetDrive");
@@ -243,7 +252,7 @@ internal static class GroupChecks
                     runner.Eye=still;
                     Put(g,"Time",82+n*.025);Invoke(g,"UpdateBots",p,.025,true);
                 }
-                Check(runner.Magazine<30&&(int)Read(b,"Hull")<135,"return fire needs a hit and consumes ammunition");
+                Check(runner.Magazine==30&&(int)Read(b,"Hull")==135,"rifle evades protected flyer without wasting ammunition");
                 Put(b,"Autonomous",false);runner.Eye=still;
                 Invoke(g,"UpdateBots",p,.025,true);
                 Check(runner.TargetId!=-4,"vacant hull no longer draws fire");

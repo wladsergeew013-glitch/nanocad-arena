@@ -12,8 +12,7 @@ public sealed partial class Combat
         return (aim+(side*Math.Cos(angle)+side.Cross(aim)*Math.Sin(angle))*radius).Unit;
     }
 
-    private static bool AntiVehicle(WeaponSpec gun)=>Balance.Impact(gun) is
-        DamageType.Plasma or DamageType.Acid or DamageType.Siege;
+    private static bool AntiVehicle(WeaponSpec gun)=>Balance.AgainstHull(gun,Plating.Tank)>0;
 
     // A knife or a short-range jet is not a reason to run into a tank.
     // Probe reachable lateral routes infrequently, preferring real cover
@@ -82,7 +81,7 @@ public sealed partial class Combat
         if(total<=0)return;
         if(occupied!=null)
         {
-            HitUnit(occupied,total*Balance.Factor(Balance.Impact(gun),Balance.Chassis(occupied.Unit)),false,gun);
+            HitUnit(occupied,total*Balance.AgainstHull(gun,Balance.Chassis(occupied.Unit)),false,gun);
             return;
         }
         if(other!=null)

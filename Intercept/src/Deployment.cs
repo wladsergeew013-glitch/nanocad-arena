@@ -114,7 +114,7 @@ public sealed partial class Combat
             if(bench>0)
             {
                 bool pending=awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench);
-                int hit=WorkshopScreen.Hit(pointer,bench,fixture,Chassis(home,bench)!=null,pending);
+                int hit=WorkshopScreen.Hit(pointer,bench,fixture,Chassis(home,bench)!=null,pending,Side<0);
                 if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;}
                 else if(hit!=0)WorkshopKey(hit);
                 return;

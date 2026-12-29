@@ -20,7 +20,7 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),
             Purchase.Study=>L("Наука · ","Tech · ")+Tech.Topic(Item,east,lang),
             Purchase.Vehicle=>Combat.ChassisName(Item,east,lang),
-            Purchase.Module when Item>=1000=>Combat.ChassisName(Item/100%10,east,lang)+" · "+Rig.Name(Item/10%10,Item%10,Item/100%10,lang),
+            Purchase.Module when Item>=1000=>Combat.ChassisName(Item/100%10,east,lang)+" · "+Rig.Name(Item/10%10,Item%10,Item/100%10,lang,east),
             Purchase.Module=>L("Модуль · ","Module · ")+Combat.Attachment(Item,lang),
             Purchase.Tower=>L("Башня базы","Base tower"),
             Purchase.Gear=>L("Снаряжение ","Squad gear ")+Item,

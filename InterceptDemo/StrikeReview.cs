@@ -131,7 +131,6 @@ public sealed partial class Combat
         Require(route.Valid()&&route.Line&&route.Impacts.Length>=4&&route.Impacts.Zip(route.Impacts.Skip(1)).All(p=>p.First.Y<p.Second.Y),"ordered pass");
         Require(StrikeProblem(5,Strongholds.Position(true),null,Side)!=""&&StrikeProblem(5,Strongholds.Position(false),null,Side)!="","both HQ zones");
         Require(StrikeProblem(6,new(TacticalView.East-33,110,64),new(TacticalView.East-33,442,64),Side)!="","map border");
-        Require(StrikeProblem(5,new(TacticalView.West+800,TacticalView.South+800,64),null,Side)!="","no blind area");
         // Freeze movement at the warning, simulate time up to each impact.
         if(rival.Vehicles.Count<2)_=new Base(rival.HQ){Design=4};
         var convoy=rival.Vehicles.Take(2).ToArray();
@@ -159,10 +158,13 @@ public sealed partial class Combat
         Key('Q');Key('5');Select(center);
         Require(strike.Ready,"area after pass");
         V old=lastEye;lastEye=new V(TacticalView.East-800,910,64);
+        AimStrike();
+        Require(strike.Ready&&strike.Blind&&StrikeProblem(6,a,b,Side,out bool unseen)==""&&unseen,"both blind modes available");
+        Require(StrikeProblem(6,a,b,Side,observer:true)!=""&&StrikeProblem(5,center,null,Side,observer:true)!="","bot still needs intel");
+        Picture("blind");
         CommitStrike();
-        Require(attacks.Count==0&&tickets==(earned&~32),"lost intel before confirmation");
-        lastEye=old;AimStrike();
-        Key(13);
+        Require(!Intel(center,Side<0),"blind strike grants no vision");
+        lastEye=old;
         Require(!callsOpen&&attacks.Count==1&&tickets==(earned&~48),"area keyboard commit");
         var cluster=soldiers.Where(x=>x.Enemy).Take(4).ToArray();
         foreach(var d in cluster)

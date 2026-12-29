@@ -2,13 +2,13 @@ namespace CadDustLab;
 internal static class WorkshopScreen
 {
     private const int bg=0x08131F,card=0x112637,ink=0xF2F9FF,soft=0xA6BBD0,mint=0x62F1D4,gold=0xFFCE76,red=0xFF8869,blue=0x86C8FF;
-    internal static int Hit(V p,int unit,int slot,bool built,bool pending)
+    internal static int Hit(V p,int unit,int slot,bool built,bool pending,bool east=false)
     {
         bool At(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(At(-772,318,158,44))return 'V';
         if(At(-749,44,55,80))return 37;
         if(At(37,44,54,80))return 39;
-        var slots=Rig.Slots[unit];
+        var slots=Rig.Sockets(unit,east);
         double w=847.0/slots.Length;
         for(int i=0;i<slots.Length;i++)if(At(-749+i*w,-222,w-8,84))return '1'+i;
         for(int i=0;i<Rig.Count(slot);i++)if(At(145,164-84*i,607,73))return 100+i;
@@ -44,13 +44,14 @@ internal static class WorkshopScreen
         var lang=g.Language;
         bool east=head.East,auto=Tech.Uncrewed(east,head.Mask);
         int unit=w.Unit,slot=w.Slot,accent=Banner.Color(east);
+        bool arms=Rig.Bastion(unit,east);
         var deployed=head.Unit==unit?head:g.OtherVehicles.FirstOrDefault(b=>b.Unit==unit&&b.East==east);
         bool built=deployed.Unit!=0;
-        var slots=Rig.Slots[unit];
+        var slots=Rig.Sockets(unit,east);
         var tip=g.Front.Pointer;
         var offer=w.Offer;
         bool pending=offer.Action==WorkshopAction.Pending;
-        int hover=Hit(tip,unit,slot,built,pending);
+        int hover=Hit(tip,unit,slot,built,pending,east);
         var next=w.Current.With(slot,w.Preview);
         int selected=Array.IndexOf(slots,slot);
         string title=Combat.ChassisName(unit,east,lang).ToUpperInvariant();
@@ -114,7 +115,7 @@ internal static class WorkshopScreen
             R(x,-222,step-8,84,on?0x234855:hover=='1'+i?0x243E56:card);
             if(on)R(x,-141,step-8,4,mint);
             T(x+11,-173,(i+1)+"  "+Rig.Socket(s,unit,east,lang),16,on?mint:ink);
-            string label=Rig.Name(s,part.Kind,unit,lang);
+            string label=Rig.Name(s,part.Kind,unit,lang,east);
             if(part.Grade>1)label+=" "+Rig.Roman(part.Grade);
             double size=Math.Min(14,(step-26)/(.68*label.Length));
             T(x+11,-205,label,size,soft);
@@ -168,7 +169,7 @@ internal static class WorkshopScreen
         // Choices are previews. Only the separate confirmation debits influence.
         R(145,260,607,57,0x183246);
         T(163,280,"0"+(selected+1)+"   /   "+Rig.Socket(slot,unit,east,lang).ToUpperInvariant(),20,mint);
-        T(541,280,slot switch{
+        T(541,280,arms&&slot!=4?slot==1?L("1   /   ПКМ","1   /   RMB"):L("2   /   ЛКМ","2   /   LMB"):slot switch{
             0=>L("1   /   ЛКМ","1   /   LMB"),1=>L("2   /   СКМ","2   /   MMB"),
             2=>L("3   /   ПКМ","3   /   RMB"),3=>L("4   /   X + ЛКМ","4   /   X + LMB"),
             _=>L("ЗАЩИТА","DEFENSE")},15,soft);
@@ -186,6 +187,11 @@ internal static class WorkshopScreen
                 if(kind==1){B(-12,-6,16,4,bg);B(-9,3,16,4,bg);}
                 return;
             }
+            if(arms&&slot!=4&&kind==0)
+            {
+                for(int j=0;j<4;j++)B(-19+j*10,1,8,j==0?13:16,c);
+                B(-19,-11,38,10,c);B(-12,-19,25,6,c);B(-24,-8,6,13,c);return;
+            }
             if(slot!=0&&kind==0){B(-17,-2,34,4,soft);B(-2,-17,4,34,soft);return;}
             B(-23,-14,22,28,0x4C657C);B(-13,-12,18,24,c);B(-19,-20,26,6,soft);
             if(kind==1){B(-24,-4,52,9,c);B(13,-9,10,19,ink);B(-26,-13,15,27,soft);}
@@ -202,16 +208,20 @@ internal static class WorkshopScreen
             if(on)R(145,y,5,76,mint);
             R(159,y+7,80,62,bg);
             Icon(i,198,y+38,c);
-            T(255,y+44,Rig.Name(slot,i,unit,lang)+(w.Grades[i]>1?"  "+Rig.Roman(w.Grades[i]):""),20,on?mint:ink);
+            T(255,y+44,Rig.Name(slot,i,unit,lang,east)+(w.Grades[i]>1?"  "+Rig.Roman(w.Grades[i]):""),20,on?mint:ink);
             string hint=slot==4?i switch{1=>L("Манёвренность ценой защиты","Faster, less protection"),2=>L("Поглощение урона","Damage absorption"),_=>L("Штатная скорость","Base speed")}:
                 i switch{1=>L("Против пехоты","Light targets"),2=>L("Против техники","Armor"),3=>L("Только воздушные цели","Air targets only"),
                     _=>slot==0?L("Универсальный","General purpose"):L("Отключить установку","Remove module")};
+            if(arms&&slot!=4)hint=i switch{
+                0=>L("Ближний бой   ·   удар по дуге","Melee   ·   close sweep"),
+                1=>L("Пехота и лёгкая техника","Infantry and light vehicles"),
+                2=>L("Разрывной снаряд   ·   70 м","Explosive shell   ·   70 m"),_=>hint};
             int sample=slot==0?GalleryMesh.Sample(unit,east,i):-1;
-            if(slot==0&&unit==2&&i!=3)
+            if(slot==0&&(unit==2||unit==4&&east)&&i!=3)
         {
             var rig=w.Current.With(0,new(i,w.Grades[i]));
-            hint=L("Радиус ","Radius ")+(rig.Radius(unit)/36).ToString("F1")+L(" м   ·   база "," m   ·   base ")+
-                (int)Math.Round(rig.Splash(unit))+L(" урона"," splash");
+            hint=(rig.Reach/36)+L(" м   ·   радиус "," m   ·   radius ")+(rig.Radius(unit)/36).ToString("0.#")+
+                        L(" м   ·   урон "," m   ·   damage ")+(int)Math.Round(rig.Splash(unit));
         }
         else if(sample>=0)hint=GalleryMesh.Name(sample)+"   /   "+hint;
             T(255,y+15,hint,15,soft);
@@ -247,11 +257,14 @@ internal static class WorkshopScreen
         }
         else
         {
-            double Power(Rig r)=>slot==0?r.Impact(unit):Rig.Pulse(r.At(slot));
-            double Cycle(Rig r)=>slot==0?r.Cycle(unit):Rig.Interval(r.At(slot),unit);
+            double Power(Rig r)=>arms?Rig.ArmDamage(r.At(slot)):slot==0?r.Impact(unit):Rig.Pulse(r.At(slot));
+            double Cycle(Rig r)=>arms?Rig.ArmCycle(r.At(slot)):slot==0?r.Cycle(unit):Rig.Interval(r.At(slot),unit);
             double Value(Rig r,Plating target)
             {
                 int k=r.At(slot).Kind;
+                if(arms&&k==0)return target==Plating.Flyer?0:Power(r)*(target==Plating.Tank?.77:1);
+                if(slot==0&&r.Cannon(unit,east)||arms&&k==2)
+                    return target==Plating.Tank?Power(r)*(k==2?1.35:k==1?.56:1):Math.Max(Power(r),r.Splash(unit))*Balance.Factor(DamageType.Standard,target);
                 if(slot!=0&&(k==2&&target!=Plating.Tank))return 0;
                 return Power(r)*Balance.Factor(Rig.Effect(k),target);
             }

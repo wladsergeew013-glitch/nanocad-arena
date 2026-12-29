@@ -123,12 +123,14 @@ public sealed partial class Combat
         Check(g.HelpWindow(unit)>0&&g.InfantryUse(g.home)==starting&&g.TeamCredits==cash&&h.Training.Count==1,"casualty retains its slot while recoverable");
         g.ReturnBot(unit,g.lastEye,true);
         Check(unit.Alive&&g.TeamCredits==cash&&h.Training.Count==1&&Deployed(unit)==Troop.Guard,"field revive is free and keeps original class");
-        Fall();g.Time+=8.2;g.TeamCredits=389;g.RefillSlot(unit);
-        Check(g.InfantryUse(g.home)==starting-1&&g.TeamCredits==389&&!unit.Alive&&h.Training.Count==1,"manual order waits for funding");
-        g.Time+=1;g.TeamCredits=390;
+        int heavyCost=Army.Cost(Troop.Heavy);
+        Check(heavyCost==230+160+330,"heavy includes both weapons");
+        Fall();g.Time+=8.2;g.TeamCredits=heavyCost-1;g.RefillSlot(unit);
+        Check(g.InfantryUse(g.home)==starting-1&&g.TeamCredits==heavyCost-1&&!unit.Alive&&h.Training.Count==1,"manual order waits for funding");
+        g.Time+=1;g.TeamCredits=heavyCost;
         int steel=h.Metal;double power=g.home.Power;
         g.RefillSlot(unit);g.Time+=1;g.RefillSlot(unit);
-        Check(unit.Alive&&Deployed(unit)==Troop.Heavy&&g.BotArmor(unit)==Plating.Heavy&&unit.WeaponId=="cyclone","heavy returns with heavy loadout");
+        Check(unit.Alive&&Deployed(unit)==Troop.Heavy&&g.BotArmor(unit)==Plating.Heavy&&unit.WeaponId=="cyclone"&&unit.Tubes==3,"heavy returns with heavy loadout");
         Check(g.TeamCredits==0&&steel==h.Metal&&g.home.Power==power&&h.Training.Count==0&&g.InfantryUse(g.home)==starting+2,"one influence payment; heavy costs three slots");
         g.Command('3');Fall();g.Time+=9;g.TeamCredits=500;g.RefillSlot(unit);
         Check(!unit.Alive&&!h.ReplaceLosses&&g.TeamCredits==500,"manual-only mode respected");

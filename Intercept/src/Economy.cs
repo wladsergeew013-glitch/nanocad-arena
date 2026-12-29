@@ -156,7 +156,8 @@ public sealed partial class Combat
             GivePass=null;LookForGap=0;YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
-            Fitted=GearSet,Pods=GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
+            Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
+                GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
             Metal=HQ.Metal,Campus=new(HQ.Lab,HQ.Works,HQ.Expansion,HQ.Expansion==null?0:
                 Math.Clamp(HQ.Built/HQ.Duration,0,1)){Worker=HQ.Builder},
             Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
@@ -182,7 +183,12 @@ public sealed partial class Combat
             foreach(bool east in new[]{false,true})
             {
                 var b=BaseFor(east);
-                var spawn=Strongholds.Bay(east);
+                if(!east)
+            {
+                var arms=b.HQ.Equipment[4];
+                arms.Spec=Rig.StandardArms;arms.Configured=arms.Manual=true;arms.Selected=2;
+            }
+            var spawn=Strongholds.Bay(east);
                 b.SetTrip(Strongholds.Approach(!east));
                 b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Unit=1;b.Hull=HullCapacity(1);b.Position=b.Launch=spawn;
                 b.Serial=1;b.Waypoint=0;b.NextAttack=Time+WarmupDuration+.5;b.ReassignAt=Time+WarmupDuration+2;
@@ -206,6 +212,11 @@ public sealed partial class Combat
             if(Chassis(b,key-6)!=null){Note("Уже на поле","Already deployed");return;}
             if(requested&&!CanExchange){Note("Сначала выйдите из кабины","Leave the vehicle first");return;}
             bool east=(local?Side:-Side)<0;
+            if(!east)
+            {
+                var arms=b.HQ.Equipment[4];
+                arms.Spec=Rig.StandardArms;arms.Configured=arms.Manual=true;arms.Selected=2;
+            }
             var spawn=Strongholds.Bay(east);
             bool air=local&&!planning&&!east&&airdrop;
             if(air&&!LandingPoint(cursor,true,out spawn))
@@ -230,7 +241,7 @@ public sealed partial class Combat
             b.Returning=false;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Position=b.Launch=spawn;b.Waypoint=0;b.Unit=key-6;b.Hull=HullCapacity(b.Unit);
             // Commit a loadout at the factory. Changing pilots, altitude or
             // nearby targets must never refit a vehicle in the field.
-            if(!equipment.Configured&&!requested&&(!local||autoEconomy))
+            if(!Rig.Bastion(b.Unit,east)&&!equipment.Configured&&!requested&&(!local||autoEconomy))
             {
                 ChooseModule(b,local?rival:home);
                 equipment.Spec=b.GearSet;
@@ -336,7 +347,7 @@ public sealed partial class Combat
         b.RunUp=b.Travel>previous+1&&b.YieldSince<0?Math.Min(.5,b.RunUp+dt):0;
         if(pilot!=null)pilot.Eye=CrewPosition(b.Unit,b.Position);
         if(b.Module==3){SkyTick(b,opponent,dt);return;}
-        AutoEngage(b,opponent,side,player);
+        if(!Rig.Bastion(b.Unit,side<0))AutoEngage(b,opponent,side,player);
     }
     private void AutoEngage(Base b,Base opponent,int side,Player player)
     {
@@ -345,7 +356,8 @@ public sealed partial class Combat
         var origin=UnitCenter(b);
         b.ScanAt=Time+.15;
         bool local=side==Side;
-        double reach=b.Unit is 2 or 4?875:b.Unit==1?580:665;
+        bool cannon=b.GearSet.Cannon(b.Unit,side<0);
+        double reach=cannon?1790:b.Unit is 2 or 4?875:b.Unit==1?580:665;
         bool Visible(V eye)=>(eye-origin).Length<reach&&FireTrace(origin,eye,b)>.999;
         // Preserve the very short opportunity earned by the squad at the gate.
         // A manual order elsewhere still wins, even if the core is visible.
@@ -356,7 +368,9 @@ public sealed partial class Combat
             b.Gunner.Clear();
             if(!Aligned(b,objective)||Time<b.NextAttack){b.ScanAt=Time+.06;return;}
             b.NextAttack=Time+.85;
-            VehicleTrail(b,Emit(b,side<0),objective,Banner.Owner(side));
+            var muzzle=Emit(b,side<0);
+            if(cannon){SendShell(b,muzzle,(objective-muzzle).Unit,false);return;}
+            VehicleTrail(b,muzzle,objective,Banner.Owner(side));
             StrikeBase(side>0,(18+10*b.Unit)*b.GearSet.Main.Boost,false);
             return;
         }
@@ -388,8 +402,8 @@ public sealed partial class Combat
             if(!Aligned(b,flag.Center)||Time<b.NextAttack){b.ScanAt=Time+.06;return;}
             b.NextAttack=Time+.92;
             var tip=Emit(b,side<0);
+            if(cannon){SendShell(b,tip,(flag.Center-tip).Unit,false);return;}
             VehicleTrail(b,tip,flag.Center,Banner.Owner(side));
-            TankBurst(b,tip,flag.Center,false,null,player);
             BreakTower(flag.Id,(15+9*b.Unit)*b.GearSet.Main.Boost);
             return;
         }
@@ -397,7 +411,7 @@ public sealed partial class Combat
     private static V UnitCenter(Base b)=>b.Position+new V(0,0,Strongholds.HullOffset(b.Unit));
     private void HitUnit(Base b,double damage,bool personal,WeaponSpec? fired=null)
     {
-        if(b.Unit==0)return;
+        if(b.Unit==0||damage<=0||fired!=null&&Balance.AgainstHull(fired,Balance.Chassis(b.Unit))<=0)return;
         b.Scar=personal||fired!=null?(fired??Weapon).Shape switch{"acid"=>0x96E542,"pulse" or "vapor"=>0xD6A0FF,_=>0xFFAF4F}:0xFFAF4F;
         int before=b.Hull;
         // Bill fractional damage once, not a whole point on every pellet.

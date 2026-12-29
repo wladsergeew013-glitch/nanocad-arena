@@ -45,6 +45,8 @@ internal static class Dashboard
 
         if(d.Cockpit)
         {
+            if(Rig.Bastion(b.Unit,b.East)&&view is {} cabin)
+                WorldArt.CabinArms(shapes,b,cabin);
             for(int sign=-1;sign<=1;sign+=2)
             {
                 V P(int x,int y)=>new(x*sign,y,0);
@@ -77,6 +79,8 @@ internal static class Dashboard
         var sight=d.Sight;
         var groups=d.Groups;
         int selected=groups.Selected;
+        bool arms=Rig.Bastion(b.Unit,b.East);
+        bool paired=b.Unit==2||b.Unit==4&&b.East;
         var locale=game.Language;
         var heading=view?.Yaw??game.PlayerYaw;
         var state=sight.State;
@@ -117,7 +121,7 @@ internal static class Dashboard
         T(671,-332,d.Boost.ToString("0%"),17,Ink);
         R(452,-357,282,10,Track);R(452,-357,282*d.Boost,10,Blue);
         T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+Math.Round(d.Altitude):
-            b.Unit==4&&!b.East?L("G   Удар","G   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
+            arms&&(b.Fitted.Left.Kind==0||b.Fitted.Right.Kind==0)?L("G   Удар","G   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
 
         string status=state switch
         {
@@ -144,32 +148,40 @@ internal static class Dashboard
             R(-89,y,178,2,tone);
             T(-status.Length*5.2,y+10,status,16,tone);
         }
-        int count=1+(b.Fitted.Left.Kind>0?1:0)+(b.Fitted.Right.Kind>0?1:0)+(b.Fitted.Crown.Kind>0?1:0);
+        if(sight.Limit>0&&d.Entry<=0)
+        {
+            bool over=state==DriveTracking.Range;
+            string meters=(over?L("ПРЕДЕЛ","FUSE"):sight.Meters.ToString("0.#"))+" / "+sight.Limit.ToString("0")+L(" м"," m");
+            R(46,-64,166,35,recess);R(52,-60,154,3,Track);
+            R(52,-60,154*Math.Clamp(sight.Meters/sight.Limit,0,1),3,over?Amber:Mint);
+            T(55,-51,meters,16,over?Amber:Ink);
+        }
+        int count=arms?2:1+(b.Fitted.Left.Kind>0?1:0)+(b.Fitted.Right.Kind>0?1:0)+(b.Fitted.Crown.Kind>0?1:0);
         int yRow=-409+33*(count-1);
         R(-216,-416,432,43+33*count,recess);
-        T(-201,yRow+40,count>1?L("X  ГРУППА","X  GROUP"):L("ОСНОВНОЙ","PRIMARY"),16,Mint);
-        if(count>1||b.Module==3)
+        T(-201,yRow+40,arms?L("МАНИПУЛЯТОРЫ","ARM MOUNTS"):count>1?L("X  ГРУППА","X  GROUP"):L("ОСНОВНОЙ","PRIMARY"),16,Mint);
+        if(!arms&&(count>1||b.Module==3))
             T(-82,yRow+40,groups.Manual?L("Z  РУЧНОЙ","Z  MANUAL"):L("Z  АВТО","Z  AUTO"),16,groups.Manual?Amber:Blue);
         T(200-status.Length*10,yRow+40,status,16,tone);
         for(int i=0;i<4;i++)
         {
             Part part=b.Fitted.At(i);
-            if(i!=0&&part.Kind==0)continue;
+            if(arms?i is 0 or 3:i!=0&&part.Kind==0)continue;
             bool active=i==selected;
             bool triggered=(groups.Triggers&(1<<i))!=0;
             bool auto=!groups.Manual&&(i==0?b.Module==3:!active&&!triggered);
             var side=groups.At(i);
             double wait=i==0?d.Ready:side.Wait;
-            double period=i==0?b.Fitted.Cycle(b.Unit):Rig.Interval(part,b.Unit);
+            double period=arms?Rig.ArmCycle(part):i==0?b.Fitted.Cycle(b.Unit):Rig.Interval(part,b.Unit);
             double ready=i==0&&b.Module==3&&wait<=0?b.Lock:Math.Clamp(1-wait/period,0,1);
             bool pulse=i==0?b.Flash>0:b.Pods.At(i).Pulse>0;
             int accent=pulse?Amber:active?Mint:triggered?Ink:Text;
             R(-210,yRow,420,30,active?0x1B424C:Panel);
             R(-210,yRow,4,30,accent);
-            T(-197,yRow+9,(i+1).ToString(),15,accent);
-            string key=b.Unit==2?(i==0?L("ЛКМ","LMB"):L("ПКМ","RMB")):active?L("ЛКМ","LMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
+            T(-197,yRow+9,arms?i==1?L("Л","L"):L("П","R"):(i+1).ToString(),15,accent);
+            string key=arms?i==1?L("ПКМ","RMB"):L("ЛКМ","LMB"):paired?(i==0?L("ЛКМ","LMB"):L("ПКМ","RMB")):active?L("ЛКМ","LMB"):i==1?L("СКМ","MMB"):i==2?L("ПКМ","RMB"):"";
             T(-170,yRow+9,key,15,accent);
-            string label=Rig.Name(i,part.Kind,b.Unit,locale);
+            string label=Rig.Name(i,part.Kind,b.Unit,locale,b.East);
             T(-121,yRow+9,label+" "+Rig.Roman(part.Grade),label.Length>12?14:16,active?Ink:Text);
             bool problem=i!=0&&side.State is DriveTracking.WrongTarget or DriveTracking.Range or DriveTracking.Limit or DriveTracking.Cover;
             string info=problem?side.State switch
@@ -183,7 +195,7 @@ internal static class Dashboard
             yRow-=33;
         }
         R(-216,-446,432,27,recess);
-        T(-199,-438,b.Unit==2&&count>1?L("ПКМ  Борты    V  Камера    R  Центр","RMB  Sides    V  Camera    R  Center"):count==1?L("V  Камера    M / V  Мастерская","V  Camera    M / V  Workshop"):
+        T(-199,-438,arms?L("СКМ  Обе руки    V  Камера    R  Центр","MMB  Both arms    V  Camera    R  Center"):paired&&count>1?L("ПКМ  Борты    V  Камера    R  Центр","RMB  Sides    V  Camera    R  Center"):count==1?L("V  Камера    M / V  Мастерская","V  Camera    M / V  Workshop"):
             L("1–4  Выбор    ЛКМ  Огонь    V  Камера","1–4  Select    LMB  Fire   V  Camera"),15,Ink);
         Instruments(shapes,labels,b,sight,heading,locale,tone);
         if(game.Notice.Length!=0||d.Blocked||health<30||d.CameraObstructed)
@@ -285,7 +297,7 @@ internal static class Dashboard
         for(int i=1;i<=3;i++)
         {
             var part=b.Fitted.At(i);
-            if(part.Kind==0)continue;
+            if(Rig.Bastion(b.Unit,b.East)?i==3:part.Kind==0)continue;
             var servo=b.Pods.At(i);
             int glow=servo.Pulse>0?Amber:Blue;
             double x=274+(i==2?2:i==3?1:0)*30;
@@ -294,6 +306,6 @@ internal static class Dashboard
             var axis=Axis(Math.PI/2-yaw-b.Course-servo.Yaw);
             Strip(center+Side(hull)*(i==1?-17:i==2?17:0)+hull*(i==3?-18:0),axis,1,16,2,glow);
         }
-        if(!b.Fitted.Armed)T(274,-388,lang.Pick("ОСНОВНОЙ","MAIN"));
+        if(!Rig.Bastion(b.Unit,b.East)&&!b.Fitted.Armed)T(274,-388,lang.Pick("ОСНОВНОЙ","MAIN"));
     }
 }

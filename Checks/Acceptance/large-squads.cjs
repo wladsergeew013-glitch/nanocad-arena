@@ -5,7 +5,7 @@ const fs=require('node:fs'),path=require('node:path'),vm=require('node:vm');
 const assert=require('node:assert/strict');
 const read=f=>fs.readFileSync(path.resolve(__dirname,f),'utf8');
 const review=read('../../Intercept/assets/review.html');
-const checklist=read('Intercept-0.41.11.html');
+const checklist=read('Intercept-0.41.12.html');
 function extract(source,start,stop){
  const i=source.indexOf(start),j=source.indexOf(stop,i);
  assert(i>=0&&j>i,'Missing template section '+start);
@@ -28,7 +28,7 @@ for(const [source,end] of [[review,'const aidTotal='],[checklist,'function addHe
 }
 const ctx=vm.createContext({});
 vm.runInContext(extract(checklist,'const views=','const clockOf='),ctx);
-const data={version:'0.41.11',arena:'Порт 17',host:'Benchmark',durationSeconds:100,lost:0,
+const data={version:'0.41.12',arena:'Порт 17',host:'Benchmark',durationSeconds:100,lost:0,
  groups:{},squads:[[5,64,59,1,2,2],[5,64,64,0,0,0]]};
 assert.equal(ctx.cleanReport(data).squads[1][1],64);
 assert.throws(()=>ctx.cleanReport({...data,squads:[[5,65,65,0,0,0],data.squads[1]]}));

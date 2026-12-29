@@ -13,7 +13,7 @@ internal static class Hardpoint
         return unit switch{1=>new(4,east?28:24,east?12:9),
             2=>east?new(9,31*k,19):new(9,32*k,7),
             3=>new(5,24*k,-6),
-            _=>east?new(11,33*k,14):new(12,33*k,13)};
+            _=>east?new(11,33*k,14):new(-2,25*k,12)};
     }
     internal static double Span(int kind)=>kind==1?23:kind==2?31:16;
     internal static V Direction(double yaw,double pitch)=>new(Math.Cos(yaw)*Math.Cos(pitch),Math.Sin(yaw)*Math.Cos(pitch),Math.Sin(pitch));
@@ -30,10 +30,12 @@ public sealed partial class Combat
         public double Yaw,Pitch,Next,Scan,Burst=-100,GoalYaw,GoalPitch;
         public readonly Gunner Tracker=new();
         public double TapUntil;
+        public bool Punch,Personal;
+        public ServoPose ArmPose(double time,Part part)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)/(part.Kind==0?.58:.1),0,1));
         public DriveTracking State;
         public void Reset(double time)
         {
-            Tracker.Clear();Yaw=Pitch=GoalYaw=GoalPitch=TapUntil=0;Scan=Next=time;Burst=-100;State=default;
+            Punch=Personal=false;Tracker.Clear();Yaw=Pitch=GoalYaw=GoalPitch=TapUntil=0;Scan=Next=time;Burst=-100;State=default;
         }
         public void Turn(double dt)
         {
@@ -49,6 +51,11 @@ public sealed partial class Combat
         slot==3||Math.Abs(angle)<=2.04&&(slot==1?angle:-angle)>=-.4;
     private void PodTick(Base v,bool east,Player player,double dt)
     {
+        if(Rig.Bastion(v.Unit,east))
+        {
+            if(v.AirUntil<=Time)ArmTick(v,player,dt);
+            return;
+        }
         if(!v.GearSet.Armed||v.Unit==0||v.AirUntil>0||!v.Autonomous&&v.Driver is not {Pilot:true,Health:>0}&&!(v==home&&Driving))return;
         var frame=FrameFor(v,east);
         V ToWorld(V p)=>frame.World(p);

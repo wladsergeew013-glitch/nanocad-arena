@@ -280,6 +280,12 @@ public sealed partial class Combat
         }
         else if(cockpit)chase=new(anchor,yaw,drivePitch+.12);
         else chase=new(anchor+arm*(distance*(1-.18*left*left)),yaw,drivePitch-.06*left*left);
+        double kick=Time-home.Burst;
+        if(home.GearSet.Cannon(home.Unit,Side<0)&&kick>=0&&kick<.34)
+        {
+            double shake=Math.Sin(17*kick)*Math.Exp(-9*kick)*(.34-kick)/.34;
+            chase=chase with{Pitch=chase.Pitch+shake*(cockpit?.043:.023)};
+        }
         lastEye=home.Unit==3?center:home.Position;lastYaw=yaw;
         player.Mounted(lastEye,yaw);
     }

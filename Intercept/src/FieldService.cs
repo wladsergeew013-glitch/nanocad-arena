@@ -119,9 +119,16 @@ internal static class InspectHud
             double modifier=armor.HasValue?Balance.Factor(Balance.Impact(g.Weapon),armor.Value):1;
             string effect=armor.HasValue?(modifier>=.9?L("Эффективно","Effective"):modifier<.5?L("Слабо","Weak"):L("Умеренно","Moderate"))+"  ×"+modifier.ToString("0.##"):
                 g.Weapon.Id=="comet"?L("Усиленный урон","Boosted damage"):L("Обычный урон","Normal damage");
-            if(armor is Plating.Scout or Plating.Tank or Plating.Flyer&&g.Weapon.Id=="salvo")
-                effect=L("До 180 по корпусу","Up to 180 hull damage");
-            info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):Armory.Name(g.Weapon,Armory.Machine(g))+"    /    "+effect;
+            if(armor is Plating.Scout or Plating.Tank or Plating.Flyer)
+            {
+                double hull=Balance.AgainstHull(g.Weapon,armor.Value);
+                effect=g.Calls.Single?L("До 270 по корпусу","Up to 270 hull damage"):
+                    g.ArcMode?L("До 140 по корпусу","Up to 140 hull damage"):
+                    g.Weapon.Id=="salvo"?L("До 180 по корпусу","Up to 180 hull damage"):
+                    hull<=0?L("Не пробивает","Cannot penetrate"):
+                    hull<.5?L("Слабо","Weak")+"  ×"+hull.ToString("0.##"):effect;
+            }
+            info=description.Length>0?description:east==g.Economy.Home.East?L("Союзный объект","Friendly asset"):(g.Calls.Single?(Armory.Machine(g)?"RIFT":L("Ледокол","Icebreaker")):g.ArcMode?L("Дуга","Arc"):Armory.Name(g.Weapon,Armory.Machine(g)))+"    /    "+effect;
             best=t;hp=health;max=capacity;machine=east;
         }
         double Box(V p,double w,double h)=>new ShelterWall(p-new V(w,w,0),p+new V(w,w,h),0).Fraction(eye,end,out _);

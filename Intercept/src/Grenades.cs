@@ -10,13 +10,15 @@ public sealed partial class Combat
         orbAt=Time;
         var aim=new V(Math.Sin(c.Yaw)*Math.Cos(c.Pitch),Math.Cos(c.Yaw)*Math.Cos(c.Pitch),Math.Sin(c.Pitch));
         orbOrigin=c.Eye-new V(0,0,9);
-        orbEnd=orbOrigin+aim*(arc?720:420)-new V(0,0,23);
+        orbEnd=arc?aim:orbOrigin+aim*420-new V(0,0,23);
         bool ionic=!Demolition&&Side<0;
         Pulse=new(orbOrigin,0,false){Tail=orbOrigin,Axis=aim,Launched=arc,Ionic=ionic};
         Cue(arc?ionic?Sound.IonLob:Sound.Lob:Sound.Throw);
     }
 
-    private V OrbPath(double u,bool arc)=>orbOrigin+(orbEnd-orbOrigin)*u+new V(0,0,(arc?80:248)*u*(1-u));
+    private static V ArcPath(V origin,V axis,double u)=>origin+axis*(720*u)+new V(0,0,80*u*(1-u)-23*u);
+    private V OrbPath(double u,bool arc)=>arc?ArcPath(orbOrigin,orbEnd,u):
+        orbOrigin+(orbEnd-orbOrigin)*u+new V(0,0,248*u*(1-u));
 
     private void UpdateOrb(double dt)
     {
@@ -116,7 +118,7 @@ public sealed partial class Combat
         }
         foreach(var unit in rival.Vehicles)
         {
-            if(unit.Unit==0||unit.AirUntil>Time)continue;
+            if(unit.Unit==0||unit.AirUntil>Time||unit.Unit!=1&&Pulse is not {Launched:true})continue;
             var center=UnitCenter(unit);
             double w=SplashWeight((center-p).Length);
             if(kind==MossTarget.Hull&&hit.Vehicle==unit)HitUnit(unit,140,true);

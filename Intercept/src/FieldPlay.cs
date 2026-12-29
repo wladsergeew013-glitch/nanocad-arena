@@ -5,7 +5,7 @@ public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, 
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
     Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
     Flux, VeilRay, Ion, Nimbus, Iris, Fan, Spark, Chord, Lumen, Wisp, Trace, Split, Vector, Lens, Glint, Zenith, Helios, Pulsar, Lattice, Corona, Nova, Flare, Lysis, NullRay, Shard, Coax, Evaporate, ShieldImpact, Reactor, Ricochet, Harbour, Spin, HelpPing, HelpReply, HelpCare, Panel, Locked, Salvo, Triad, AirAlert, Flyby, Passing, Chips, Kinetic, Ground, Ready, Chamber, FluxReady, Breech, Seal, Lob, IonLob, Snap, PulseHit, AcidHit, Sentry, Rotary, Slew, Seat, Fold, Descent, Retro, Pallet, Plant, Footing,
-    TreadA, TreadB, DriftA, DriftB, StrideA, StrideB, LoadStep, ServoStep, Cloak, Reveal, Scrape, EdgeHit, Approach, Collapse, OnlineWest, OnlineEast, WeldArc, Rivet }
+    TreadA, TreadB, DriftA, DriftB, StrideA, StrideB, LoadStep, ServoStep, Cloak, Reveal, Scrape, EdgeHit, Approach, Collapse, OnlineWest, OnlineEast, WeldArc, Rivet, ShellImpact, PowerFist }
 public enum TrailKind { Spark, Scatter, Acid, Fire, Laser, Plasma, Shell, Service, Bullet }
 public readonly record struct Trail(V Start,V End,double Time,int Color)
 {

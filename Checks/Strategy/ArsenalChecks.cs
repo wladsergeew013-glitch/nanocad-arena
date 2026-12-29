@@ -111,11 +111,11 @@ public sealed partial class Combat
             else g.LaunchRound(null,player.Eye,aim,null,Kits[id],Kits[id].Damage);
             ExpectArms(enemy.Hull==before,id+" no hitscan");
             for(int step=0;step<24;step++)g.Advance(player,new GameInput(),1d/30);
-            ExpectArms(enemy.Hull<before&&enemy.Hull>0&&g.roundsInFlight.Count==0&&g.mossBolts.Count==0,id+" swept hit");
+            ExpectArms((id=="moss"?enemy.Hull==before:enemy.Hull<before)&&enemy.Hull>0&&g.roundsInFlight.Count==0&&g.mossBolts.Count==0,id+" swept hit");
         }
         var snap=g.Snapshot();
         ExpectArms(snap.SpentBrass.Length==0,"no shell after switching");
-        Console.WriteLine("PASS delayed acid and plasma vs armour");
+        Console.WriteLine("PASS delayed acid blocked, heavy plasma penetrates armour");
     }
     private static void CheckHeavyPods(Scene scene,bool east)
     {
