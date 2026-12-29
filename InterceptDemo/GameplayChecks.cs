@@ -24,12 +24,13 @@ public sealed partial class Combat
         Damage(friend,999,false,friend.Eye,foe);
         Check(Drops.Count==1,"Human loot");
         foreach(var b in Bots.Where(b=>b.Enemy&&b.Alive).ToArray())Damage(b,999,true,b.Eye);
-        Check(run==5&&tickets==15,"Streak thresholds");
+        Check(run==5&&tickets==CallRules.StrikePass&&Radar(false).Scanning,"Streak thresholds");
         Check(!Buy(Kits["m249"]),"Suit required");
         SuitAction('1');
         Key('Q');Check(callsOpen,"Q key");save("calls");
-        Key('1');Check(singleReady&&tickets==14&&suit==0,"One-shot reward in light armour");
-        Key('Q');Check(!singleReady&&tickets==15,"Stow unused reward");
+        int free=TeamCredits;
+        Key('1');Check(singleReady&&tickets==CallRules.StrikePass&&suit==0,"One-shot in light armour");
+        Key('Q');Check(!singleReady&&tickets==CallRules.StrikePass&&TeamCredits==free,"Stow before purchase");
         Key('B');Key('8');Key('3');Key('B');
         Check(suit==2&&Mobility==.45&&Buy(Kits["m249"]),"Suit and weapon");
         SuitAction('1');Check(suit==2,"Cannot carry a heavy item in light armor");
@@ -39,19 +40,19 @@ public sealed partial class Combat
         Time+=1.3;
         Check(!PickupNearby(true,true,Drops.Last())&&suit==0,"Ground suit check");
         SuitAction('3');Key('Q');Key('1');
-        Check(singleReady&&tickets==14,"Single use");save("icebreaker");
+        Check(singleReady&&tickets==CallRules.StrikePass,"Single use");save("icebreaker");
         rival.Position=body.Eye+new V(0,243,0);rival.Unit=2;rival.Hull=245;rival.AirUntil=0;
-        nextShot=Time;int before=Ammo;
+        nextShot=Time;int before=Ammo;free=TeamCredits;
         rival.Autonomous=false;rival.NextAttack=rival.ReassignAt=rival.ReservedUntil=Time+2;
-        Check(Fire(body.Camera)&&rival.Hull==245&&Ammo==before&&!singleReady&&
+        Check(Fire(body.Camera)&&rival.Hull==245&&Ammo==before&&!singleReady&&TeamCredits==free-CallRules.Price(1)&&
             FlightView() is [{Rocket:true,Guided:false,Source:0}],"One direct launch with no instant damage or inventory cost");
         for(int i=0;i<24;i++)Advance(body,default,.02);
         Check(rival.Unit==0&&Ammo==before&&roundsInFlight.Count==0&&bursts.Count>0,"Rocket reached target before equipment change");
-        Key('Q');Key('2');Check(projecting&&postsInPlay.Count==0&&tickets==14,"Station preview");save("projection");
+        free=TeamCredits;Key('Q');Key('2');Check(projecting&&postsInPlay.Count==0&&TeamCredits==free,"Station preview");save("projection");
         Advance(body,new GameInput(Aim:true),.02);
-        Check(!projecting&&tickets==14,"Cancel retains charge");Key('Q');Key('2');
+        Check(!projecting&&TeamCredits==free,"Cancel is free");Key('Q');Key('2');
         Advance(body,new GameInput(Fire:true),.02);
-        Check(postsInPlay.Count==1&&tickets==12,"Station delivery");
+        Check(postsInPlay.Count==1&&tickets==CallRules.StrikePass&&TeamCredits==free-CallRules.Price(2),"Station delivery");
         body.Place(scene,postsInPlay[0].Eye,0);Time+=2;Key('E');Check(chair!=null&&!CanMove,"Station seat");
         Check(Fire(body.Camera)&&chair?.Charge==89,"Station discharge");save("station");
         Key('E');Check(chair==null&&CanMove,"Station exit");
@@ -61,7 +62,7 @@ public sealed partial class Combat
         Scavenge(collector);
         Check(drops.Count==count-1&&collector.WeaponId=="scout"&&collector.Magazine==5,"Scavenge nearest compatible gear");
         collector.Streak=2;Earn(collector);
-        Check(collector.Rewards==1&&tickets==12,"Independent bot rewards");
+        Check(collector.Rewards==0&&collector.Streak==3&&tickets==CallRules.StrikePass,"Independent bot rewards");
         Equip(Kits["aug"],true);count=drops.Count;
         HurtPlayer(10000,body);
         Check(Dead&&run==0&&tickets==0&&drops.Count>count&&!Owns("aug"),"Lost kit on death");

@@ -90,12 +90,13 @@ public sealed partial class Combat
                 b.SupplyAfter=Time+6;ConsumeCrate(i,b.Id);return;
             }
         }
-        if((b.Rewards&12)==0||Time<b.RequestAfter)return;
+        if(Time<b.RequestAfter||b==seat)return;
         b.RequestAfter=Time+1.5;
-        for(int slot=4;slot<=8;slot*=2)
+        var team=BaseFor(false);
+        for(int slot=3;slot<=4;slot++)
         {
-            if((b.Rewards&slot)==0||b.FallingBack&&slot!=4)continue;
-            bool med=slot==4,needed=NeedsKit(b,med);
+            if(!StaffCanOrder(team,slot)||b.FallingBack&&slot!=3)continue;
+            bool med=slot==3,needed=NeedsKit(b,med);
             if(!needed)
                 foreach(var ally in Bots)
                 {
@@ -110,7 +111,8 @@ public sealed partial class Combat
                 double a=b.Heading+j*Math.PI/2;
                 if(!scene.TryWalk(b.Eye,new V(Math.Sin(a)*64,Math.Cos(a)*64,0),out var spot,74)||
                    Airspace(b.Eye,spot).Length!=0)continue;
-                SendCrate(spot,med,b.Id);b.Rewards&=~slot;return;
+                if(PayCall(slot,b))SendCrate(spot,med,b.Id);
+                return;
             }
         }
     }

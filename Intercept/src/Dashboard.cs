@@ -6,6 +6,7 @@ public sealed partial class Combat
         1=>east?lang.Pick("БЛИК","GLINT"):lang.Pick("БАГГИ","BUGGY"),
         2=>east?lang.Pick("СОТА","HIVE"):lang.Pick("ТАНК","TANK"),
         4=>east?lang.Pick("МОНОЛИТ","MONOLITH"):lang.Pick("БАСТИОН","BASTION"),
+        5=>east?lang.Pick("ВЕНЕЦ","CORONA"):lang.Pick("РУБЕЖ","RAMPART"),
         3=>east?lang.Pick("СВОД","VAULT"):lang.Pick("ЛЕТУН","FLYER"),
         _=>""
     };

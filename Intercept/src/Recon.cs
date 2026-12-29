@@ -58,10 +58,16 @@ public sealed partial record CombatSnapshot
 }
 public sealed partial class Combat
 {
-    private IEnumerable<Recon> Scouts(bool east)
+    private IEnumerable<Recon> Scouts(bool east,bool radar=true)
     {
+        if(radar&&Radar(east).Scanning)
+        {
+            yield return new(TacticalView.WorldMid,TacticalView.Width);
+            yield break;
+        }
         yield return new(Strongholds.Position(east),640);
         yield return new(Strongholds.Core(east),330);
+        yield return new(Strongholds.Approach(east),330);
         yield return new(Strongholds.Rear(east),500);
         if(!Dead&&(Side<0)==east)yield return new(lastEye,545);
         foreach(var b in Bots)if(b.Alive&&b.IsCt==east)yield return new(b.Eye,545);
@@ -72,20 +78,20 @@ public sealed partial class Combat
         if(east&&factory is {} plant)yield return new(plant,350);
         if(!east)foreach(var post in posts)if(post.Hull>0)yield return new(post.Position,375);
     }
-    private bool Intel(V point,bool east=false)
+    private bool Intel(V point,bool east=false,bool radar=true)
     {
-        foreach(var area in Scouts(east))if(area.Covers(point))return true;
+        foreach(var area in Scouts(east,radar))if(area.Covers(point))return true;
         return false;
     }
     private bool LandingPoint(V mark,bool vehicle,out V spot)
     {
         spot=default;
-        if(!Intel(mark)||BlockedLanding(mark)||!CommandScreen.OnMap(CommandScreen.MapPoint(mark)))return false;
+        if(!Intel(mark,radar:false)||BlockedLanding(mark)||!CommandScreen.OnMap(CommandScreen.MapPoint(mark)))return false;
         var point=scene.Navigation.Nearest(mark).Closest(mark);
         if(Math.Abs(point.X-mark.X)>18||Math.Abs(point.Y-mark.Y)>18||
             !scene.CanOccupy(point)||!scene.TryWalk(point,new V(),out spot,32)||!scene.OpenColumn(spot)||
             (spot-Strongholds.Position(true)).Length<420||Strongholds.Reserved(spot,vehicle?90:CapsuleHull.Body)||
-            BlockedLanding(spot)||!Intel(spot))return false;
+            BlockedLanding(spot)||!Intel(spot,radar:false))return false;
         if(vehicle)
         {
             for(int i=0;i<8;i++)

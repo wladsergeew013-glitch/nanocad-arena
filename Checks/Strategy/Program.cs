@@ -9,6 +9,8 @@ public sealed partial class Combat
     static int Main(string[] args)
     {
         if(args.Length==2&&args[0]=="--placement-check")return CheckPads(args[1]);
+        if(args.Length==1&&args[0]=="--support-check")return CheckSupport();
+        if(args.Length==1&&args[0]=="--cruiser-check")return CheckCruisers();
         if(args.Length==1&&args[0]=="--support-fire")return SupportFire();
         if(args.Length==1&&args[0]=="--column-check")return ColumnChecks();
         if(args.Length==1&&args[0]=="--crowd-check")return CrowdChecks();
@@ -49,7 +51,7 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [--field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         CheckMatchPresets();
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {

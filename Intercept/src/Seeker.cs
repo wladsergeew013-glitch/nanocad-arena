@@ -9,7 +9,7 @@ public sealed partial class Combat
 {
     private bool sightUp;
     private double liftTime,focusTime,focusLife,watchEnd=-5;
-    private int watchId;
+    private int watchId,focusCruiser;
     private LaunchResult watchResult;
     private Base? focus;
     private const double RaiseTime=.38,FocusTime=.68;
@@ -18,7 +18,7 @@ public sealed partial class Combat
     private void ClearSight()
     {
         liftTime=focusTime=0;
-        sightUp=false;focus=null;watchEnd=-5;watchId=0;watchResult=LaunchResult.Flying;
+        sightUp=false;focus=null;focusCruiser=0;watchEnd=-5;watchId=0;watchResult=LaunchResult.Flying;
     }
     private static V SightAxis(double yaw,double pitch)=>
         new(Math.Sin(yaw)*Math.Cos(pitch),Math.Cos(yaw)*Math.Cos(pitch),Math.Sin(pitch));
@@ -26,6 +26,12 @@ public sealed partial class Combat
     {
         var c=FirstSolid(origin,UnitCenter(target),side);
         return c.Kind==MossTarget.Hull&&c.Vehicle==target;
+    }
+    private bool SeeCruiser(CruiserView ship,V origin,int side)
+    {
+        if(ship.Side==side||ship.Hull<=0)return false;
+        var hit=FirstSolid(origin,ship.Pose(Time).Center,side);
+        return hit.Kind==MossTarget.Cruiser&&hit.Id==ship.Id;
     }
     private void AimTube(CameraPose camera,double dt,bool toggle)
     {
@@ -37,7 +43,7 @@ public sealed partial class Combat
         }
         double was=liftTime;
         liftTime=Math.Clamp(was+(sightUp?1:-1)*dt/RaiseTime,0,1);
-        if(!sightUp||liftTime<.84){focus=null;focusTime=0;return;}
+        if(!sightUp||liftTime<.84){focus=null;focusCruiser=0;focusTime=0;return;}
         var direction=SightAxis(camera.Yaw,camera.Pitch);
         Base? best=null;
         double score=-1;
@@ -55,12 +61,22 @@ public sealed partial class Combat
             best=b;score=cosine;
             if(pinned)break;
         }
-        if(best!=focus||best==null||best.LostAt!=focusLife)
+        int ship=0;
+        if(cruiser is {Hull:>0} c&&c.Side!=Side)
         {
-            focusTime=0;focus=best;
+            V delta=c.Pose(Time).Center-camera.Eye;
+            bool pinned=c.Id==focusCruiser;
+            double cosine=direction.Dot(delta.Unit);
+            if(delta.Length<=WeaponMesh.Icebreaker.Range&&cosine>=Math.Cos(pinned?.178:.119)&&
+                (pinned||cosine>score)&&SeeCruiser(c,camera.Eye,Side))
+            {best=null;ship=c.Id;}
+        }
+        if(best!=focus||ship!=focusCruiser||best!=null&&best.LostAt!=focusLife)
+        {
+            focusTime=0;focus=best;focusCruiser=ship;
             focusLife=best?.LostAt??0;
         }
-        if(focus==null||focusTime>=FocusTime)return;
+        if(focus==null&&ship==0||focusTime>=FocusTime)return;
         focusTime=Math.Min(FocusTime,focusTime+Math.Min(dt,Math.Max(0,dt-(.84-was)*RaiseTime)));
         if(focusTime>=FocusTime)Cue(Sound.Acquired);
     }
@@ -69,16 +85,20 @@ public sealed partial class Combat
         if(liftTime<=0)return default;
         bool watch=WatchingShot;
         var unit=focus;
-        bool guided=watch&&roundsInFlight.Exists(r=>r.Id==watchId&&r.Tracking!=null);
-        if(watch&&!guided||unit==null||unit.Unit==0||unit.LostAt!=focusLife||!InSight(unit,lastEye,Side))
-            return new(TubeZoom,0,0,default,0,watch,guided,watchResult);
-        V d=UnitCenter(unit)-lastEye;
+        bool guided=watch&&roundsInFlight.Exists(r=>r.Id==watchId&&r.Guided);
+        V d;int kind;
+        if(watch&&!guided)return new(TubeZoom,0,0,default,0,true,false,watchResult);
+        if(focusCruiser>0&&cruiser is {} ship&&ship.Id==focusCruiser&&SeeCruiser(ship,lastEye,Side))
+        {d=ship.Pose(Time).Center-lastEye;kind=5;}
+        else if(unit!=null&&unit.Unit!=0&&unit.LostAt==focusLife&&InSight(unit,lastEye,Side))
+        {d=UnitCenter(unit)-lastEye;kind=unit.Unit;}
+        else return new(TubeZoom,0,0,default,0,watch,guided,watchResult);
         V axis=SightAxis(lastYaw,lastPitch),right=new(Math.Cos(lastYaw),-Math.Sin(lastYaw),0);
         double z=axis.Dot(d);
         if(z<=1)return new(TubeZoom,0,0,default,0,watch,guided,watchResult);
         double scale=720/Math.Tan(Fov*Math.PI/360)/z;
         V site=new(d.Dot(right)*scale,d.Dot(right.Cross(axis))*scale,scale);
-        return new(TubeZoom,focusTime/FocusTime,unit.Unit,site,(int)Math.Round(d.Length),watch,guided);
+        return new(TubeZoom,focusTime/FocusTime,kind,site,(int)Math.Round(d.Length),watch,guided);
     }
     private void LowerTube()
     {
@@ -89,7 +109,9 @@ public sealed partial class Combat
     {
         Base? locked=sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife==focus.LostAt&&
             InSight(focus,origin,Side)&&axis.Dot((UnitCenter(focus)-origin).Unit)>=Math.Cos(.133)?focus:null;
-        int id=LaunchRound(null,origin,axis,locked,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
+        int ship=sightUp&&focusTime>=FocusTime&&focusCruiser>0&&cruiser is {} c&&c.Id==focusCruiser&&
+            SeeCruiser(c,origin,Side)&&axis.Dot((c.Pose(Time).Center-origin).Unit)>=Math.Cos(.178)?c.Id:0;
+        int id=LaunchRound(null,origin,axis,locked,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage,ship);
         LastShotDirection=axis;
         singleReady=false;latchFire=true;
         Shots++;lastShot=Time;nextShot=Time+.65;
@@ -98,7 +120,7 @@ public sealed partial class Combat
         {
             liftTime=1;
             watchId=id;watchEnd=Time+2.42;
-            if(locked==null)focus=null;
+            focus=locked;focusCruiser=ship;
         }
         else LowerTube();
     }

@@ -75,7 +75,8 @@ public sealed partial class Combat
             V target=default;
             Bot? infantry=null;Base? hull=null;bool commander=false;
             double range=PodReach(part.Kind,v.Unit);
-            void Pick(V p,Bot? bot,Base? vehicle)
+            bool ship=false;
+            void Pick(V p,Bot? bot,Base? vehicle,bool large=false)
             {
                 V d=frame.Local(p-origin);
                 double length=d.Length;if(length>=range||length<1)return;
@@ -83,7 +84,7 @@ public sealed partial class Combat
                 if(!InArc(i,angle))return;
                 if(FireTrace(origin,p,v,vehicle)<.999)return;
                 infantry=bot;hull=vehicle;target=p;range=length;
-                commander=bot==null&&vehicle==null;
+                commander=bot==null&&vehicle==null&&!large;ship=large;
             }
             if(part.Kind==1)
             {
@@ -93,11 +94,12 @@ public sealed partial class Combat
             }
             else foreach(var other in BaseFor(!east).Vehicles)
                 if(other.Unit>0&&other.AirUntil<=0&&InFlight(other)==(part.Kind==3))Pick(UnitCenter(other),null,other);
-            if(hull==null&&infantry==null&&!commander)
+            if(part.Kind==3&&cruiser is {Hull:>0} c&&c.Side!=(east?-1:1))Pick(c.Pose(Time).Center,null,null,true);
+            if(hull==null&&infantry==null&&!commander&&!ship)
             {
                 servo.Tracker.Clear();servo.GoalYaw=servo.GoalPitch=0;continue;
             }
-            bool ready=servo.Tracker.Observe(hull!=null?hull:commander?player:infantry!,target,Time,
+            bool ready=servo.Tracker.Observe(ship?cruiserContact:hull!=null?hull:commander?player:infantry!,target,Time,
                 BotSkills[Difficulty],i+13*v.Serial,out var aim);
             var requested=AimAt(frame.Local(aim-origin));
             // Pick already rejected contacts outside the physical sector. A noisy
@@ -114,12 +116,12 @@ public sealed partial class Combat
             var hit=GunRay(v,tip,axis,PodReach(part.Kind,v.Unit),player);
             bool antiPerson=part.Kind==1;
             Base? struck=hit.Vehicle is {} unit&&!antiPerson&&InFlight(unit)==(part.Kind==3)?unit:null;
-            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false,v);
+            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false,v,part.Kind==3?hit.Ship:0);
         }
     }
 
     // One timing and damage path for AI, automatic support and the pilot.
-    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal,Base shooter)
+    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal,Base shooter,int ship=0)
     {
         bool east=Machine(shooter);
         servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part,shooter.Unit);servo.Scan=Time+.07;
@@ -127,7 +129,8 @@ public sealed partial class Combat
         int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
         if(part.Kind==1)RapidTrace(tip,target,east);
         else TraceLight(tip,target,color,false,part.Kind==2?"pulse":"vapor");
-        if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
+        if(ship>0)AircraftHit(shooter,ship,amount,personal);
+        else if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
         else if(infantry!=null)
         {
             if(personal)Hits++;

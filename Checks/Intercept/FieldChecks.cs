@@ -203,6 +203,10 @@ internal static class FieldChecks
         Park(guardTarget+new V(155,0,0),370);
         Assert(g.Snapshot().Posts.All(post=>post.Hull==0),"Opposing bot removes support post");
         g.ChangeTeam(Team.CT,p);g.RestartRound(p,true);
+        // Keep this a lone infantry vs tower exercise. Restart restores HQ
+        // automation and the starting vehicle's autonomous deployment.
+        Keys('M','T','V','P','0','M');
+        Assert(!g.Snapshot().Automatic,"No automatic reinforcements during the solo assault");
         rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;far=rival.Home;
         far=Strongholds.Rear(false);Keys('8');Park(far,324);
         p.Place(scene,Sector.Location(Sector.Control));Park(far,210);
@@ -217,7 +221,7 @@ internal static class FieldChecks
         var captured=g.Snapshot().Sectors[0];
         Assert(captured.Hull==0&&captured.Owner==1,$"Human attacks tower then captures without assistance. Hull {captured.Hull}, owner {captured.Owner}, bot {rival.Eye}");
         Console.WriteLine($"Human reclaimed sector A at {g.Time:F1}s.");
-        g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
+        g.RestartRound(p,true);Keys('M','T','V','P','0','M');rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         far=rival.Home;Keys('8');Park(far,323);
         p.Place(scene,new V(-120,672,64.03),Math.PI/2);
         Keys('5');Park(far,202);
@@ -245,18 +249,17 @@ internal static class FieldChecks
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
         Keys('6','5');Keys('E');
         Assert(g.Snapshot().Front.Crates.Single().Uses==3,"Ammo crate");
-        // Seed the streak without coupling the input test to the bot combat simulation.
+        // A paid medkit can be ordered at zero eliminations. Opening and aiming are free.
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
         p.Place(scene,new V(852,116,64.03));p.Look(0,164);
-        var earn=typeof(Combat).GetMethod("Earn",System.Reflection.BindingFlags.NonPublic|System.Reflection.BindingFlags.Instance)!;
-        earn.Invoke(g,new object?[]{null});earn.Invoke(g,new object?[]{null});
-        Keys('Q');Assert(g.Snapshot().Calls.Open&&g.Snapshot().Calls.Tickets==4,"DLL support ticket");
+        inf=g.TeamCredits;
+        Keys('Q');Assert(g.Snapshot().Calls is {Open:true,Tickets:0,Run:0}&&g.TeamCredits==inf,"DLL paid support menu");
         g.Advance(p,new GameInput(Dx:-120,Dy:100,Fire:true){PointerScale=1},.025);
         var preview=g.Snapshot();
-        Assert(preview.Projection!=null&&preview.ClearPad&&preview.Calls.Selection==3&&preview.Front.Crates.Length==0,"DLL mouse preview");
+        Assert(preview.Projection!=null&&preview.ClearPad&&preview.Calls.Selection==3&&preview.Front.Crates.Length==0&&g.TeamCredits==inf,"DLL mouse preview");
         Keys();g.Advance(p,new GameInput(Fire:true),.025);
         var box=g.Snapshot().Front.Crates.Single();
-        Assert(box.Airlift&&box.Health&&box.Source==0&&box.Ready>g.Time&&g.Snapshot().Calls.Tickets==0,"DLL inbound medkit");
+        Assert(box.Airlift&&box.Health&&box.Source==0&&box.Ready>g.Time&&g.Snapshot().Calls.Tickets==0&&g.TeamCredits==inf-CallRules.Price(3),"DLL inbound medkit");
         p.Place(scene,box.Ground+new V(0,-69,64));
         Keys('E');Assert(g.Snapshot().Front.Crates.Single().Uses==4,"DLL sealed until landing");
         Park(far,68);g.HurtPlayer(65,p);Keys('E');

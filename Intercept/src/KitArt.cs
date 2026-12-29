@@ -14,23 +14,31 @@ internal static class KitArt
         var spec=WeaponMesh.Resolve(id.Key);
         V sight=new V(-1,-.28,.22).Unit;
         if(spec.Id=="knife"&&id.East)sight=new V(-.41,-1,.05).Unit;
+        var mesh=WorldArt.DisplayWeapon(spec,sight*218,0,id.East,id.Paint);
+        return Profile(mesh,sight,spec.Category==1?148:193,68);
+    }
+    internal static ScreenPolygon[] Profile(IEnumerable<Patch> mesh,V sight,double width,double height)
+    {
         V across=sight.Cross(new(0,0,1)).Unit;
         V up=across.Cross(sight);
-        var mesh=WorldArt.DisplayWeapon(spec,sight*218,0,id.East,id.Paint);
         V Project(V p)=>new(across.Dot(p),up.Dot(p),0);
         var items=mesh.Select(q=>new ScreenPolygon(Array.ConvertAll(q.Points,Project),q.Color)).ToArray();
         var verts=items.SelectMany(q=>q.Points).ToArray();
         double l=verts.Min(p=>p.X),r=verts.Max(p=>p.X),b=verts.Min(p=>p.Y),t=verts.Max(p=>p.Y);
         var center=new V((l+r)*.5,(t+b)*.5,0);
-        double k=Math.Min((spec.Category==1?148:193)/(r-l),68/(t-b));
+        double k=Math.Min(width/(r-l),height/(t-b));
         foreach(var q in items)
             for(int j=0;j<q.Points.Length;j++)q.Points[j]=(q.Points[j]-center)*k;
         return items;
     }
     internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0,bool east=false)
     {
+        Place(list,Cards.GetOrAdd((w.Id,Math.Clamp(paint,0,3),east),Profile),x,y,k);
+    }
+    internal static void Place(List<ScreenPolygon> list,ScreenPolygon[] art,double x,double y,double k)
+    {
         var p=new V(x,y,0);
-        foreach(var q in Cards.GetOrAdd((w.Id,Math.Clamp(paint,0,3),east),Profile))
+        foreach(var q in art)
         {
             V[] row=new V[q.Points.Length];
             for(int i=0;i<row.Length;i++)row[i]=p+q.Points[i]*k;

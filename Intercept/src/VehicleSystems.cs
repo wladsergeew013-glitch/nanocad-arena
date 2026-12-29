@@ -41,7 +41,8 @@ public sealed partial class Combat
             ?flyer:NearestVehicle(other,b.Position,1100,false)??other;
         bool detected=other.Unit!=0&&Intel(other.Position,east);
         bool committed=b.Assignment==Sector.Count;
-        int choice=!committed&&detected&&InFlight(other)&&Across(b.Position,other.Position)<1000?
+        bool intercept=cruiser is {Hull:>0} ship&&ship.Side!=(east?-1:1)&&Across(b.Position,ship.Pose(Time).Center)<1380;
+        int choice=!committed&&(intercept||detected&&InFlight(other)&&Across(b.Position,other.Position)<1000)?
             3:(detected&&other.Unit is 2 or 4||b.Unit is 2 or 4)?2:b.Unit==3?1:0;
         if(choice==b.Module)return;
         int fee=(b.Blueprints&(1<<choice))!=0?0:VehicleFees[choice];
@@ -60,29 +61,60 @@ public sealed partial class Combat
     }
     private void SkyTick(Base b,Base opponent,double dt,bool release=true)
     {
-        if(Chassis(opponent,3) is not {} air||!InFlight(air))
-        {b.LookUntil=0;b.Lock=0;b.Seeker=null;return;}
-        opponent=air;
-        var p=UnitCenter(b);
-        var goal=UnitCenter(opponent);
+        int side=Machine(b)?-1:1;
+        V p=UnitCenter(b);
+        void DropLock()
+        {
+            b.LookUntil=0;b.Lock=0;b.Seeker=null;b.LockedShip=0;b.LockedPlane=null;
+        }
+        // A launched missile follows precisely the acquired craft. A replacement
+        // vehicle or a later cruiser cannot inherit an old launch or partial lock.
         if(b.Seeker is {} spark)
         {
-            V next=spark+(goal-spark).Unit*(dt*620);
-            if(FireTrace(spark,next,b,opponent)<.999){b.Seeker=null;return;}
-            if((goal-spark).Length<Math.Max(12,dt*620))
-            {
-                b.Seeker=null;HitUnit(opponent,b.GearSet.Impact(b.Unit)*Balance.Factor(DamageType.Air,Plating.Flyer),false);
-                Cue(Sound.Pulse);return;
-            }
-            b.Seeker=next;TraceLight(spark,next,0x9CFAFF);
-            return;
+            V aim;
+            if(b.LockedShip>0&&cruiser is {Hull:>0} locked&&locked.Id==b.LockedShip&&locked.Side!=side)
+                aim=locked.Pose(Time).Center;
+            else if(b.LockedPlane is {} plane&&plane.Serial==b.LockedSerial&&InFlight(plane)&&Machine(plane)!=Machine(b))
+                aim=UnitCenter(plane);
+            else {DropLock();return;}
+            V step=aim-spark;
+            V next=spark+step.Unit*Math.Min(step.Length,dt*620);
+            var barrier=FirstSolid(spark,next,side,ignore:b);
+            V end=spark+(next-spark)*barrier.Fraction;
+            TraceLight(spark,end,0x9CFAFF);
+            if(barrier.Fraction>=1&&step.Length>dt*620){b.Seeker=end;return;}
+            bool personal=b==home&&Driving;
+            if(b.LockedShip!=0&&barrier.Kind==MossTarget.Cruiser&&barrier.Id==b.LockedShip)
+                AircraftHit(b,b.LockedShip,b.GearSet.Impact(b.Unit)*3.6,personal);
+            else if(b.LockedPlane is {} target&&barrier.Vehicle==target)
+                HitUnit(target,b.GearSet.Impact(b.Unit)*Balance.Factor(DamageType.Air,Plating.Flyer),personal);
+            AddImpact(new(end,Time,false){Spark=true});
+            if(personal)Cue(Sound.Pulse);
+            DropLock();return;
         }
-        if((p-goal).Length>980||FireTrace(p,goal,b,opponent)<.999){b.LookUntil=0;b.Lock=0;return;}
+        Base? air=Chassis(opponent,3);
+        V goal=default;
+        if(air!=null)
+        {
+            goal=UnitCenter(air);
+            if(!InFlight(air)||(p-goal).Length>980||FireTrace(p,goal,b,air)<.999)air=null;
+        }
+        int id=0;
+        if(cruiser is {Hull:>0} ship&&ship.Side!=side)
+        {
+            var center=ship.Pose(Time).Center;
+            double range=(p-center).Length;
+            if(range<=1470&&(air==null||range<(p-goal).Length)&&FireTrace(p,center,b)>=.999)
+            {air=null;id=ship.Id;goal=center;}
+        }
+        if(id==0&&air==null){DropLock();return;}
+        if(b.LockedPlane!=air||b.LockedShip!=id||b.LockedSerial!=(air?.Serial??0))b.Lock=0;
+        b.LockedPlane=air;b.LockedSerial=air?.Serial??0;b.LockedShip=id;
         if(!Aligned(b,goal)||Time<b.NextAttack){b.Lock=0;return;}
         b.Lock=Math.Min(1,b.Lock+dt/1.1);
         if(b.Lock>=1&&release)
         {
-            b.Lock=0;b.Seeker=Emit(b,Allied(b)?Side<0:Side>0);b.NextAttack=Time+1.6;
+            b.Lock=0;b.Seeker=Emit(b,side<0);b.NextAttack=Time+1.6;
             if(Allied(b))Cue(Sound.Arc);
         }
     }

@@ -79,6 +79,11 @@ public sealed partial class Combat
                 observer.WeaponId="ak47";observer.Magazine=30;
                 for(int j=0;j<90;j++)Sense();
                 Check(observer.Magazine==30&&car.Hull==HullCapacity(2),"rifle does not waste ammunition");
+                Check(g.roundsInFlight.Count==1&&g.roundsInFlight[0].Model.Id=="icebreaker"&&
+                    g.enemyCredits==2400-CallRules.Price(1),"rifleman calls one paid anti-armour shot");
+                for(int j=0;j<34;j++){g.Time+=.025;g.TickRounds(p,.025);}
+                Check(g.roundsInFlight.Count==0&&car.Hull==HullCapacity(2)-270,"paid missile reaches occupied tank");
+                car.Hull=HullCapacity(2);
                 foreach(bool grenadier in new[]{true,false})
                 {
                     FitTroop(observer,grenadier?Troop.Guard:Troop.Heavy,1<<4);

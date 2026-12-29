@@ -37,6 +37,8 @@ public sealed partial class Combat
         public V Center,Axis;
         public double Travel;
         public Base? Tracking;
+        public int Ship;
+        public bool Guided=>Tracking!=null||Ship!=0;
         public bool Rocket=>Model.Shape=="rocket";
         public bool Grenade=>Model.Id=="arc-shell";
         public int AntiArmor=>Grenade?140:Model.Id=="salvo"?180:270;
@@ -72,11 +74,12 @@ public sealed partial class Combat
     {
         rocketHit=default;distanceUntil=0;roundsInFlight.Clear();shells.Clear();bursts.Clear();ClearSight();
     }
-    private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage)
+    private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage,int ship=0)
     {
         int team=owner==null?Side:owner.IsCt?-1:1;
         var round=new RoundFlight(++flightSerial,team,owner,origin,axis,track,kit,damage,
             owner==null&&kit.Shape!="rocket"?Installed:Module.None,Time);
+        round.Ship=ship;
         roundsInFlight.Add(round);
         if(owner==null)
         {
@@ -95,7 +98,7 @@ public sealed partial class Combat
         for(int i=0;i<count;i++)
         {
             var r=roundsInFlight[i];
-            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Tracking!=null){Cassette=r.Model.Id=="salvo",Grenade=r.Grenade};
+            views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Guided){Cassette=r.Model.Id=="salvo",Grenade=r.Grenade};
         }
         foreach(var s in shells)
             views[count++]=new(s.Id,-1,s.Point,s.Axis,s.Distance,s.Side,false,false){Cannon=s.Spec.Main.Kind+1};
@@ -117,19 +120,24 @@ public sealed partial class Combat
                 double step=Math.Min(.02,Math.Min(Time-t,(r.Model.Range-r.Travel)/r.Speed));
                 double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Clamp(u+step/dt,0,1);
                 var a=r.Center;
-                if(r.Tracking is {} target)
+                if(r.Guided)
                 {
-                    var c=UnitCenter(target);
-                    var moved=c-mossCenters.GetValueOrDefault(target,c);
-                    var towards=(c-moved*(1-v)-a).Unit;
-                    if(target.Unit==0||target.LostAt!=r.Life||target.AirUntil>Time||moved.Length>110||
-                        towards.Dot(r.Axis)<.23||!InSight(target,a,r.Side))r.Tracking=null;
+                    V towards=default;
+                    if(r.Tracking is {} target)
+                    {
+                        var c=UnitCenter(target);
+                        var moved=c-mossCenters.GetValueOrDefault(target,c);
+                        if(target.Unit>0&&target.LostAt==r.Life&&target.AirUntil<=Time&&moved.Length<=110&&InSight(target,a,r.Side))
+                            towards=(c-moved*(1-v)-a).Unit;
+                    }
+                    else if(cruiser is {} ship&&ship.Id==r.Ship&&SeeCruiser(ship,a,r.Side))
+                        towards=(ship.Pose(Time-dt*(1-v)).Center-a).Unit;
+                    double dot=towards.Dot(r.Axis);
+                    if(dot<.23){r.Tracking=null;r.Ship=0;}
                     else
                     {
-                        double arc=Math.Acos(Math.Clamp(towards.Dot(r.Axis),-1,1));
-                        double turn=step*2.9;
-                        if(arc<=turn)r.Axis=towards;
-                        else r.Axis=(r.Axis*Math.Sin(arc-turn)+towards*Math.Sin(turn)).Unit;
+                        double arc=Math.Acos(Math.Min(dot,1)),turn=step*2.9;
+                        r.Axis=arc<=turn?towards:(r.Axis*Math.Sin(arc-turn)+towards*Math.Sin(turn)).Unit;
                     }
                 }
                 V b=a+r.Axis*(step*r.Speed);
@@ -183,7 +191,9 @@ public sealed partial class Combat
         else if(hit.Kind!=MossTarget.Ally)
         {
             StructureChange changed;
-            if(hit.Kind==MossTarget.Hull&&r.Rocket)
+            if(hit.Kind==MossTarget.Cruiser&&r.Model.Id is "icebreaker" or "salvo")
+                changed=HitCruiser(hit.Id,r.Side,r.AntiArmor);
+            else if(hit.Kind==MossTarget.Hull&&r.Rocket)
             {
                 var target=hit.Vehicle!;
                 int before=target.Hull;
@@ -220,6 +230,7 @@ public sealed partial class Combat
         // A vehicle owns the fireball and its debris. Keep just the brief
         // contact flash on the armour so two explosions never hide one another.
         if(destroyed&&bursts.Count>0)bursts[^1]=bursts[^1] with{Breach=true};
+        if(hit.Kind==MossTarget.Cruiser&&fatal)destroyed=true;
         if(watchId==r.Id)watchResult=destroyed?LaunchResult.Destroyed:credited?LaunchResult.Hit:LaunchResult.Impact;
         if(credited)Hits++;
         if(r.Rocket)ReportRocket(r,hit.Kind,hit.Id,hp,guard,fatal,bystanders,secondaryLoss);

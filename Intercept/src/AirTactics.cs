@@ -5,9 +5,11 @@ public sealed partial class Combat
     private bool BotStrike(Bot caller,Player player)
     {
         caller.NextStrikeAt=Time+1.25;
-        if(!caller.Alive||caller.Pilot||caller==seat||Scout(caller)||attacks.Count>=4)return false;
+        bool fleet=(caller.Rewards&CallRules.CruiserPass)!=0&&cruiser==null;
+        if(!caller.Alive||caller.Pilot||caller==seat||Scout(caller))return false;
         int team=caller.IsCt?-1:1;
-        if(attacks.Any(x=>x.Path.Side==team))return false;
+        bool run=(caller.Rewards&CallRules.StrikePass)!=0&&attacks.Count<4&&!attacks.Any(x=>x.Path.Side==team);
+        if(!run&&!fleet)return false;
         var marks=new List<V>(8);
         bool Clear(V p)=>Across(caller.Eye,p)<846&&FirstSolid(caller.Eye,p,team).Fraction>=.999;
         foreach(var other in Bots)
@@ -23,7 +25,14 @@ public sealed partial class Combat
                 !InSight(unit,caller.Eye,team))continue;
             marks.Add(unit.Position);marks.Add(unit.Position);
         }
-        if(marks.Count<3)return false;
+        if(fleet)foreach(var mark in marks)
+        {
+            if(!DispatchCruiser(mark,caller))continue;
+            caller.Rewards&=~CallRules.CruiserPass;
+            caller.NextShot=Math.Max(caller.NextShot,Time+.43);
+            return true;
+        }
+        if(!run||marks.Count<3)return false;
         int best=2;
         AirPass path=default;
         void Consider(V a,V b,bool line)
@@ -39,8 +48,7 @@ public sealed partial class Combat
         for(int i=0;i<marks.Count;i++)
         {
             var center=marks[i] with{Z=64.03};
-            if((caller.Rewards&16)!=0)Consider(center,center,false);
-            if((caller.Rewards&32)==0)continue;
+            Consider(center,center,false);
             for(int j=i+1;j<marks.Count;j++)
             {
                 var other=marks[j] with{Z=64.03};
@@ -49,7 +57,7 @@ public sealed partial class Combat
             }
         }
         if(best<3||!DispatchStrike(path.Line?6:5,path.From,path.To,caller))return false;
-        caller.Rewards&=~(path.Line?32:16);
+        caller.Rewards&=~CallRules.StrikePass;
         caller.NextShot=Math.Max(caller.NextShot,Time+.43);
         return true;
     }
@@ -73,6 +81,16 @@ public sealed partial class Combat
     private bool EvadeStrike(Bot b,Player player,double dt)
     {
         if(b.Pilot||b.Project!=null||b.Helping>=0||b.Id==builder)return false;
+        if(cruiser is {Mark:V pin} ship&&ship.Side!=(b.IsCt?-1:1)&&ship.Fires-Time<.82-b.Id%5*.11)
+        {
+            var away=(b.Eye-pin) with{Z=0};
+            if(away.Length<CruiserView.Blast+14)
+            {
+                if(away.Length<4)away=Heading(b.Id*2.39);
+                WalkBot(b,player,dt,away.Unit,184*BotPace(b));
+                return true;
+            }
+        }
         foreach(var attack in attacks)
         {
             var wave=attack.Path;

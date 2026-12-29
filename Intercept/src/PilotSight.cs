@@ -9,7 +9,7 @@ public readonly record struct PilotSight(DriveTracking State,V Point,double Pitc
 public sealed partial class Combat
 {
     private PilotSight sight;
-    private enum ContactKind { World, Unit, Actor, Base, Flag, Factory, Post, Station }
+    private enum ContactKind { World, Unit, Actor, Base, Flag, Factory, Post, Station, Cruiser }
     private readonly record struct PilotContact(V Point,V Normal,ContactKind Kind,int Index,Bot? Actor,Base? Vehicle);
 
     // Query once per input sample. Only the committed pulse can change the world.
@@ -33,6 +33,8 @@ public sealed partial class Combat
         if(Side>0&&factory is {} site)Pick(HitBox(eye,end,site),ContactKind.Factory);
         if(Side<0)for(int i=0;i<posts.Count;i++)
             if(posts[i].Hull>0)Pick(CapsuleHull.Hit(eye,end,posts[i].Position),ContactKind.Post,i);
+        if(cruiser is {Hull:>0} c)
+            Pick(c.Intersect(eye,end,Time,Time),c.Side==Side?ContactKind.World:ContactKind.Cruiser,c.Id);
         int station=TraceStation(eye,end,ref t);
         if(station>=0){kind=ContactKind.Station;n=station;}
         return new(eye+(end-eye)*t,normal,kind,n,actor,vehicle);

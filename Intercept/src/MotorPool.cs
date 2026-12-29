@@ -7,6 +7,8 @@ public sealed partial record CombatSnapshot
 public sealed partial class Combat
 {
     private bool Allied(Base b)=>b.HQ==home.HQ;
+    private bool Engaged(Base vehicle)=>vehicle.Unit!=0&&vehicle.AirUntil<=Time&&
+        (vehicle.Autonomous||vehicle.Driver is {Pilot:true,Health:>0}||Driving&&vehicle==home);
     private static Base? Chassis(Base team,int unit)
     {
         foreach(var v in team.Vehicles)if(v.Unit==unit&&unit!=0)return v;

@@ -70,7 +70,7 @@ public sealed partial class Combat
     private PadStatus CheckPad(V mark,out V spot)
     {
         spot=default;
-        if(!Intel(mark))return PadStatus.Unknown;
+        if(!Intel(mark,radar:false))return PadStatus.Unknown;
         if(BlockedLanding(mark))return PadStatus.Contested;
         if(!LandingPoint(mark,false,out spot))return PadStatus.Covered;
         if(PodNearby(spot,CapsuleHull.Separation))return PadStatus.Busy;

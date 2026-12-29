@@ -46,10 +46,11 @@ public sealed partial class Combat
                                 for(int slot=2;slot<=(east?2:4);slot++)
                                 {
                                     var camera=new CameraPose(eye,yaw,pitch);
-                                    int price=1<<(slot-1);
-                                    g.tickets=price;g.callsOpen=true;
+                                    int price=CallRules.Price(slot);
+                                    g.TeamCredits=2400;g.home.HQ.Calls.Player[slot-1]=0;
+                                    g.tickets=CallRules.StrikePass;g.callsOpen=true;
                                     g.CallKey('0'+slot);
-                                    Check(g.projecting&&g.tickets==price,"select free preview");
+                                    Check(g.projecting&&g.TeamCredits==2400,"select free preview");
                                     g.UpdateProjection(camera);
                                     tested[pose]++;
                                     var at=g.projection;
@@ -57,7 +58,8 @@ public sealed partial class Combat
                                     if(valid)allow[pose]++;
                                     var note=g.problem;
                                     g.ConfirmPad();
-                                    bool ok=g.tickets==0;
+                                    bool ok=g.TeamCredits==2400-price;
+                                    Check(g.tickets==CallRules.StrikePass,"independent strike award");
                                     Check(valid==ok,"preview and commit disagree");
                                     Check(!ok||Across(at,point)<9,"projected site drift");
                                     Check(ok||!string.IsNullOrWhiteSpace(note),"missing rejection hint");
@@ -65,12 +67,12 @@ public sealed partial class Combat
                                     if(ok)
                                     {
                                         delivered[pose]++;
-                                        Check(!g.projecting,"spend ticket");
+                                        Check(!g.projecting&&g.BudgetView().Wait(slot)>0,"paid and cooling down");
                                         Check(slot==2?g.postsInPlay.Count==1:g.crates.Count==1,"one delivery");
                                     }
                                     else
                                     {
-                                        Check(g.projecting&&g.tickets==price,"denied order keeps ticket");
+                                        Check(g.projecting&&g.TeamCredits==2400&&g.BudgetView().Wait(slot)==0,"denied order is free");
                                         reasons[note]=reasons.GetValueOrDefault(note)+1;
                                     }
                                     rows.WriteLine(FormattableString.Invariant($"{tag.Split('-')[0]}\t{tag.Split('-')[1]}\t{band}\t{view}\t{pose}\t{slot}\t{point.X:0}\t{point.Y:0}\t{at.X:0.0}\t{at.Y:0.0}\t{Across(at,point):0.0}\t{stage}\t{note}"));

@@ -107,7 +107,7 @@ public sealed partial class Combat
     }
     public sealed class Bot
     {
-        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter,NextStrikeAt;
+        public int Id;internal int DroppedPackage,Streak,Rewards;internal double ScavengeAt,SupplyAfter,RequestAfter,NextStrikeAt,NextCallAt;
         public int Lane,Role;
         internal Troop Commission;
         internal double RequisitionAt;
@@ -442,6 +442,7 @@ public sealed partial class Combat
     private bool latchFire,middleWasHeld;
     public void Step(double dt,Player player,GameInput input)
     {
+        previousFrame=Time;
         BeginMossFrame();
         dt=Compat.Clamp(dt,0,.08);
         if(veilEnd>Time&&veilEnd<=Time+dt&&Infiltrator&&!Dead)
@@ -561,7 +562,9 @@ public sealed partial class Combat
         UpdateOrb(dt);
         TickMoss(player,dt);
         TickRounds(player,dt);
+        CruiserTick(player);
         StrikeTick(player);
+        if(Progression)CheckRadar();
         FinishAuroraFrame(player,input.Fire&&!latchFire&&!wasDriving&&!inMenu&&!choosingLanguage);
         if(Rounds)UpdateRound(player,dt,input.UseHeld&&!input.Fire&&!MenuOpen);
         if(MatchComplete&&!Demolition)CancelCare();
@@ -575,6 +578,12 @@ public sealed partial class Combat
         veilEnd=0;
         if(mannedPort>=0)return FireGunport();
         if(Infiltrator)return BeginCut(camera);
+        if(singleReady&&!PayCall(1))
+        {
+            singleReady=false;latchFire=true;ClearSight();
+            Show("Недостаточно свободного влияния","Insufficient available influence");
+            Cue(Sound.Locked);return false;
+        }
         if(SupportFire(camera))return true;
         if(arcMode&&(Installed&Module.Arc)!=0)
         {
@@ -681,7 +690,7 @@ public sealed partial class Combat
         StopWork(bot,"потеря инженера");
         bot.DeadAt=Time;bot.WaveDelay=Wave(bot.IsCt?-1:1);bot.Deaths++;NoteLoss(bot.IsCt,bot.Eye);
         var visual=item==null?model?.Shape:null;
-        bot.End=critical?EndEffect.Helmet:item=="DROP"?EndEffect.Crushed:item is "PULSE" or "STRIKE" or "SHELL"?EndEffect.Burst:FinishEffect(visual);
+        bot.End=critical?EndEffect.Helmet:item=="DROP"?EndEffect.Crushed:item is "PULSE" or "STRIKE" or "CRUISER" or "SHELL"?EndEffect.Burst:FinishEffect(visual);
         bot.Loss=Injury(bot.End);LogLoss(bot.Id,bot.IsCt,bot.Loss);
         ReleaseCare(bot);
         if(Progression&&HelpWindow(bot)<=0)EndPersonalOrder(bot);
@@ -792,18 +801,18 @@ public sealed partial class Combat
                 continue;
             }
             if(Progression&&pods.Count>0&&EvadePod(bot,player,dt))continue;
-            if(Progression&&attacks.Count>0&&EvadeStrike(bot,player,dt))continue;
+            if(Progression&&(attacks.Count>0||cruiser?.Mark!=null)&&EvadeStrike(bot,player,dt))continue;
             bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
             if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
-            if(Progression&&think&&!bot.IsCt&&(crates.Count!=0||(bot.Rewards&12)!=0))FieldSupport(bot);
+            if(Progression&&think&&!bot.IsCt&&(crates.Count!=0||Time>=bot.RequestAfter))FieldSupport(bot);
             if(!Demolition&&!retreat)
             {
                 if(bot.Id!=builder&&GiveWay(bot,dt))continue;
                 if(Progression)
                 {
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt&&Deployed(bot) is Troop.Line or Troop.Guard)Scavenge(bot);
-                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards&51)!=0)&&BotCall(bot,player))continue;
+                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards!=0||Time>=bot.NextCallAt))&&BotCall(bot,player))continue;
                 }
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
@@ -839,8 +848,6 @@ public sealed partial class Combat
                 if(!nearbyShot&&(Math.Sin(bot.Heading)*d.X+Math.Cos(bot.Heading)*d.Y)/length<(Demolition?.45:-.15))return false;
                 return FireTrace(bot.Eye,point,target:vehicle)>.999;
             }
-            bool Engaged(Base vehicle)=>vehicle.Unit!=0&&vehicle.AirUntil<=Time&&
-                (vehicle.Autonomous||vehicle.Driver is {Pilot:true,Health:>0}||Driving&&vehicle==home);
             if(think)
             {
                 TryVeil(bot);
@@ -1117,7 +1124,7 @@ public sealed partial class Combat
         FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
+        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,

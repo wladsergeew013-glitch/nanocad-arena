@@ -29,6 +29,8 @@ public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Si
 {
     public int Integrity {get;init;}=0;
     public GunportView? Gunport {get;init;}=null;
+    public CallBudget Budget {get;init;}=default;
+    public RadarSignal Radar {get;init;}=default;
     public StrikeSelection Strike {get;init;}=default;
     public LaunchSight Optic {get;init;}=default;
     public double Discard {get;init;}=0;
@@ -56,7 +58,7 @@ public sealed partial class Combat
         else if(input.Fire&&!mouseHeld)
         {
             latchFire=true;
-            int slot=CallHud.Hit(callPointer,Side>0);
+            int slot=SupportPanel.Hit(callPointer,Side>0);
             if(slot!=0)CallKey('0'+slot);
         }
     }
@@ -83,7 +85,8 @@ public sealed partial class Combat
             if(i==2||Math.Abs(corrected-length)<.5)break;
             length=corrected;
         }
-        problem=callSlot>=3?Airspace(camera.Eye,projection):StationProblem(camera.Eye,projection);
+        problem=CallProblem(callSlot);
+        if(problem.Length==0)problem=callSlot>=3?Airspace(camera.Eye,projection):StationProblem(camera.Eye,projection);
         clearPad=problem.Length==0;
     }
     private string StationProblem(V observer,V spot,Bot? caller=null)
@@ -109,16 +112,20 @@ public sealed partial class Combat
     private void ConfirmPad()
     {
         if(!CanFight||Dead||Driving||MatchComplete){projecting=false;return;}
-        int flag=1<<(callSlot-1);
-        if((tickets&flag)==0||callSlot is <2 or >4||Side<0&&callSlot!=2){projecting=false;return;}
+        if(callSlot is <2 or >4||Side<0&&callSlot!=2){projecting=false;return;}
         if(clearPad)
         {
-            problem=callSlot>=3?Airspace(lastEye,projection):StationProblem(lastEye,projection);
+            problem=CallProblem(callSlot);
+            if(problem.Length==0)problem=callSlot>=3?Airspace(lastEye,projection):StationProblem(lastEye,projection);
             clearPad=problem.Length==0;
         }
         if(clearPad&&callSlot==2&&!PlaceStation(projection,lastYaw,null))
         {
             problem=Language.Pick("Площадка занята","Pad blocked");clearPad=false;
+        }
+        if(clearPad&&callSlot>=3&&!PayCall(callSlot))
+        {
+            problem=Language.Pick("Нет свободного влияния","Insufficient available influence");clearPad=false;
         }
         if(!clearPad)
         {
@@ -128,7 +135,7 @@ public sealed partial class Combat
         }
         if(callSlot>=3)SendCrate(projection,callSlot==3,0);
         else JournalEvent((Side<0?"Вы   /   Автотурель":"Вы   /   Станция")+$"   /   {projection.X:0} {projection.Y:0}");
-        projecting=false;tickets&=~flag;Cue(Sound.Order);
+        projecting=false;Cue(Sound.Order);
     }
     private Emplacement? chair;
     private double spentLauncher=-5;
@@ -142,33 +149,17 @@ public sealed partial class Combat
         }
         ClearSight();strike=default;spentLauncher=-5;run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;mannedPort=-1;
     }
-    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();}
+    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();cruiser=null;cruiserCaller=null;}
     private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
     private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,AtGun,chair?.Charge??0,postsInPlay.ToArray())
-    {Strike=strike,Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Gunport=PortView(),
+    {Budget=callsOpen||projecting||singleReady?BudgetView():default,Radar=Progression?Radar(Side<0):default,
+        Strike=strike,Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Gunport=PortView(),
         Integrity=mannedPort>=0?endurance[Sector.Count+mannedPort]:chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
-    internal void Earn(Bot? actor)
-    {
-        if(!Progression||resolvingStrike)return;
-        int n=actor==null?++run:++actor.Streak;
-        bool dominion=actor==null?Side>0:!actor.IsCt;
-        int prize=n switch{2 when dominion=>4,3=>1,4 when dominion=>8,5=>2,7=>16,9=>32,_=>0};
-        if(prize==0)return;
-        JournalEvent($"#{actor?.Id??0}   Серия {n}   /   "+(prize switch{1=>dominion?"Ледокол":"RIFT",2=>dominion?"Станция":"Автотурель",4=>"Аптечка",16=>"Налёт",32=>"Проход",_=>"Боезапас"}));
-        if(actor!=null){actor.Rewards|=prize;return;}
-        tickets|=prize;
-        if(n==2)Show("Серия 2   /   Q  3   Аптечка","Streak 2   /   Q  3   Medkit");
-        else if(n==4)Show("Серия 4   /   Q  4   Боезапас","Streak 4   /   Q  4   Ammo");
-        else if(n==7)Show("Серия 7   /   Q  5   Налёт","Streak 7   /   Q  5   Area strike");
-        else if(n==9)Show("Серия 9   /   Q  6   Проход","Streak 9   /   Q  6   Strafing run");
-        else Show(n==3?"Серия 3   /   Q  1   "+(dominion?"Ледокол":"RIFT"):dominion?"Серия 5   /   Q  2   Станция":"Серия 5   /   Q  2   Автотурель",
-             n==3?"Streak 3   /   Q  1   "+(dominion?"Icebreaker":"RIFT"):dominion?"Streak 5   /   Q  2   Station":"Streak 5   /   Q  2   Sentry");
-        Cue(Sound.Order);
-    }
     private bool PlaceStation(V eye,double yaw,Bot? driver)
     {
         if(!scene.TryWalk(eye,new(),out var spot,64)||Math.Abs(spot.Z-eye.Z)>5||
             StationProblem(driver?.Eye??lastEye,spot,driver).Length!=0)return false;
+        if(!PayCall(2,driver))return false;
         bool auto=driver?.IsCt??Side<0;
         postsInPlay.Add(new(spot,auto,Time+1.6,auto?Time+51.6:0,-1,yaw,Emplacement.Capacity)
             {Claimant=auto?-1:driver?.Id??-1,ApproachBy=Time+2.35});
@@ -258,18 +249,18 @@ public sealed partial class Combat
         if(singleReady&&key==27)
         {
             if(sightUp)Cue(Sound.Snap);
-            sightUp=false;focus=null;focusTime=0;
+            sightUp=false;focus=null;focusCruiser=0;focusTime=0;
             return true;
         }
         if(singleReady&&key=='Q')
         {
-            singleReady=false;ClearSight();tickets|=1;
+            singleReady=false;ClearSight();
             Show(Side>0?"Ледокол   ·   Вернуть Q 1":"RIFT   ·   Вернуть Q 1",Side>0?"Icebreaker   ·   Equip Q 1":"RIFT   ·   Equip Q 1");
             return true;
         }
         if(singleReady&&key is '1' or '2' or '3' or '4' or '0')
         {
-            singleReady=false;ClearSight();tickets|=1;
+            singleReady=false;ClearSight();
             SelectSlot(key-'0');return true;
         }
         if(singleReady)return true;
@@ -277,27 +268,27 @@ public sealed partial class Combat
         if(key=='Q'&&(!MenuOpen||callsOpen)){callsOpen=!callsOpen;callPointer=default;Scoped=false;return true;}
         if(!callsOpen)return false;
         if(key==27||key=='0'){callsOpen=false;return true;}
-        if(!CanFight||key<'1'||key>'6'||Side<0&&key is '3' or '4')return true;
+        if(!CanFight||key<'1'||key>'7'||Side<0&&key is '3' or '4')return true;
         callSlot=key-'0';
-        int cost=1<<(callSlot-1);
-        if((tickets&cost)==0){Cue(Sound.Locked);return true;}
-        if(callSlot is 5 or 6)
+        if(callSlot>=5)
         {
+            int award=callSlot==7?CallRules.CruiserPass:CallRules.StrikePass;
+            if((tickets&award)==0||callSlot==7&&cruiser!=null){Cue(Sound.Locked);return true;}
             var zoom=new TacticalView(2,0,0).CenterAt(lastEye);
             callPointer=StrikeSelection.FromChart(zoom.Plot(lastEye));
             strike=new(callSlot,zoom,null,null,null,"");
             AimStrike();Cue(Sound.Panel);return true;
         }
-        if(cost==1)
+        if(CallProblem(callSlot).Length!=0){Cue(Sound.Locked);return true;}
+        callsOpen=false;Scoped=false;
+        if(callSlot==1)
         {
-            ClearSight();noticeUntil=0;spentLauncher=-5;singleReady=true;Scoped=false;WeaponHidden=false;reloadEnds=0;
+            // Equipping and stowing are free. The weapon is billed on launch.
+            ClearSight();noticeUntil=0;spentLauncher=-5;singleReady=true;WeaponHidden=false;reloadEnds=0;
+            Cue(Sound.Order);
         }
-        else
-        {
-            projecting=true;callsOpen=false;Scoped=false;return true;
-        }
-        JournalEvent("Вы   /   "+(Side>0?"Ледокол":"RIFT"));
-        tickets&=~cost;callsOpen=false;Cue(Sound.Order);return true;
+        else projecting=true;
+        return true;
     }
     private bool SupportFire(CameraPose camera)
     {
@@ -345,27 +336,35 @@ public sealed partial class Combat
             if(n>=0)postsInPlay[n]=postsInPlay[n] with{Driver=-1};
             return false;
         }
-        // A gunner can earn a second ticket while firing. Keep it until
-        // dismount so a launcher or another pad cannot fire from the seat.
+        // Never order a second emplacement or launch from the operator seat.
         if(n<0)
         {
-            if((b.Rewards&48)!=0&&Time>=b.NextStrikeAt&&BotStrike(b,player))return true;
-            // The disposable tube is a reward, independent of the regular armoury.
-            if((b.Rewards&1)!=0&&Time>=b.NextShot&&NearestVehicle(BaseFor(!b.IsCt),b.Eye,920) is {} enemy)
+            if((b.Rewards&(CallRules.StrikePass|CallRules.CruiserPass))!=0&&Time>=b.NextStrikeAt&&BotStrike(b,player))return true;
+            if(Time>=b.NextCallAt&&b.Project==null&&b.Tasks.Count==0)
             {
-                var target=UnitCenter(enemy);
-                if((target-b.Eye).Length<920&&InSight(enemy,b.Eye,b.IsCt?-1:1))
+                b.NextCallAt=Time+1.1;
+                var team=BaseFor(b.IsCt);
+                if(cruiser!=null&&CounterCruiser(b,player))return true;
+                // Use the observer's acquired target. Do not spend influence on
+                // parked chassis or replace a counter already carried by this unit.
+                if(b.TargetId< -1&&b.WeaponId!="knife"&&Time>=b.NextShot&&StaffCanOrder(team,1)&&
+                    Chassis(BaseFor(!b.IsCt),-1-b.TargetId) is {} enemy&&Engaged(enemy))
                 {
-                    JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
-                    b.Rewards&=~1;
-                    LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
-                    b.NextShot=Time+.7;return true;
+                    var target=UnitCenter(enemy);
+                    double range=(target-b.Eye).Length;
+                    if(range is >145 and <920&&!CanEngage(b,enemy,range)&&InSight(enemy,b.Eye,b.IsCt?-1:1)&&PayCall(1,b))
+                    {
+                        JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
+                        LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
+                        b.NextShot=Time+.7;return true;
+                    }
                 }
-            }
-            if((b.Rewards&2)!=0&&StationSpace(b.IsCt)&&sectors.Any(s=>s.Contains(b.Eye))&&PlaceStation(b.Eye,b.Heading,b))
-            {
-                b.Rewards&=~2;JournalEvent($"#{b.Id}   /   "+(b.IsCt?"Автотурель":"Станция"));
-                if(!b.IsCt)return true;
+                if(StaffCanOrder(team,2)&&StationSpace(b.IsCt)&&sectors.Any(s=>s.Contains(b.Eye)&&s.Attacked(b.IsCt?-1:1))&&
+                    PlaceStation(b.Eye,b.Heading,b))
+                {
+                    JournalEvent($"#{b.Id}   /   "+(b.IsCt?"Автотурель":"Станция"));
+                    if(!b.IsCt)return true;
+                }
             }
         }
         if(n<0&&Time>=b.StationRetry&&!b.IsCt&&(b.Project==null||b.Role==3&&b.Project.Directed==false)&&b.Tasks.Count==0&&Time>=b.NextShot)

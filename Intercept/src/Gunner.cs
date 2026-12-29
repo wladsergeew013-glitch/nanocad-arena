@@ -34,7 +34,7 @@ public sealed partial class Combat
         }
     }
 
-    private readonly record struct GunImpact(V Point,Base? Vehicle,Bot? Soldier,Player? Commander);
+    private readonly record struct GunImpact(V Point,Base? Vehicle,Bot? Soldier,Player? Commander,int Ship=0);
     // Muzzle obstruction and the outgoing ray include friendly hulls and bodies.
     // They stop the tracer without taking friendly fire.
     private GunImpact GunRay(Base shooter,V tip,V axis,double reach,Player player)
@@ -54,6 +54,11 @@ public sealed partial class Combat
         {
             double f=HitBox(tip,end,player.Eye);
             if(f<t){t=f;hull=null;infantry=null;commander=player;}
+        }
+        if(cruiser is {Hull:>0} c)
+        {
+            double contact=c.Intersect(tip,end,Time,Time);
+            if(contact<t)return new(tip+axis*(reach*contact),null,null,null,c.Side==(Machine(shooter)?-1:1)?0:c.Id);
         }
         bool local=Allied(shooter);
         return new(tip+axis*(reach*t),hull!=null&&Allied(hull)!=local?hull:null,
@@ -87,7 +92,7 @@ public sealed partial class Combat
             SendShell(b,tip,axis,false);
             return;
         }
-        double reach=b.Unit is 2 or 4?1270:960;
+        double reach=b.Unit==3?1380:b.Unit is 2 or 4?1270:960;
         var hit=GunRay(b,tip,axis,reach,player);
         b.Hand=-b.Hand;b.Burst=Time;
         bool tank=b.Module==2;
@@ -95,6 +100,11 @@ public sealed partial class Combat
         int side=Machine(b)?-1:1;
         VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side));
         var attack=Rig.Effect(b.Module);
+        if(hit.Ship>0&&b.Unit==3)
+        {
+            AircraftHit(b,hit.Ship,b.GearSet.Impact(b.Unit),false);
+            return;
+        }
         if(hit.Vehicle is {} hull)
         {
             HitUnit(hull,b.GearSet.Impact(b.Unit)*Balance.Factor(attack,Balance.Chassis(hull.Unit)),false);

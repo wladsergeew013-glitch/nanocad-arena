@@ -20,6 +20,7 @@ public sealed partial class Combat
         var hq=Strongholds.Position(east);
         Check(Across(core,hq)>700&&Strongholds.InCompound(Strongholds.Approach(east),east),"setback and original staging area");
         Check(scene.CanOccupy(Strongholds.Rear(east))&&scene.CanOccupy(Strongholds.Approach(east)),"infantry entrances");
+        Check(g.Intel(Strongholds.DropAim(east),east,radar:false),"initial drop marker in friendly vision");
         Check(g.grid.Any(cell=>cell.Point==BaseGenerator(east)),"map and grid generator positions agree");
         // Check the actual baked scene as well as a proposed wall whose centre
         // is outside the reserve but whose edge crosses into it.

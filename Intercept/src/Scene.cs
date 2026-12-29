@@ -784,7 +784,7 @@ public sealed partial class Scene
                 }
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false,RocketHit.Until:>0})
                     RocketHud.Draw(polygons,labels,combat);
-                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0))
+                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0||combat.Cruiser?.Mark!=null))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
             if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))

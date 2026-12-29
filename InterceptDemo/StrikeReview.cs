@@ -1,5 +1,6 @@
-using System.Drawing.Imaging;
 namespace CadDustLab;
+#if !STRATEGY_LAB
+using System.Drawing.Imaging;
 
 internal sealed partial class GameWindow
 {
@@ -25,6 +26,7 @@ internal sealed partial class GameWindow
     }
 }
 
+#endif
 public sealed partial class Combat
 {
     private void AirFrame(Player pilot,Action<Frame> draw)=>draw(scene.Render(Time,RenderCamera(pilot),Snapshot()));
@@ -86,13 +88,15 @@ public sealed partial class Combat
         for(int i=1;i<=9;i++)
         {
             Earn(null);
-            if(i==6)Require((tickets&48)==0,"locked before streak seven");
-            if(i==7)Require((tickets&48)==16,"area award at seven");
+            if(i==3)Require(Radar(Side<0).Scanning&&tickets==0,"periodic recon at three");
+            if(i==4)Require(tickets==0,"strike locked before five");
+            if(i is 5 or 6)Require(tickets==CallRules.StrikePass,"one shared strike at five");
+            if(i==7)Require(tickets==(CallRules.StrikePass|CallRules.CruiserPass),"cruiser at seven");
         }
         int earned=tickets;
-        Require((earned&48)==48,"line award at nine");
+        Require(earned==(CallRules.StrikePass|CallRules.CruiserPass),"no extra award at nine");
         Key('Q');Picture("support");
-        Click(new(-205,Side>0?-224:-98,0));
+        Click(new(232,35,0));
         Require(callsOpen&&strike.Slot==5,"area by mouse");
         Select(center);
         Require(strike.Ready&&tickets==earned,"preview does not spend");
@@ -118,7 +122,7 @@ public sealed partial class Combat
         Picture("line");
         Step(new GameInput(Aim:true));
         Require(callsOpen&&strike.Slot==0&&attacks.Count==0&&tickets==earned,"back preserves both");
-        Click(new(211,Side>0?-224:-98,0));
+        Click(new(232,-94,0));
         Require(strike.Slot==6,"line by mouse");
         Key(KeyActions.PreviousWeapon);
         Require(strike.View.Level==3,"zoom in");
@@ -126,7 +130,7 @@ public sealed partial class Combat
         Select(a);Select(b);
         Require(strike.Ready,"repeat after zoom");
         Click(new(461,-180,0));
-        Require(!callsOpen&&attacks.Count==1&&tickets==(earned&~32)&&Shots==0,"confirm once and suppress primary");
+        Require(!callsOpen&&attacks.Count==1&&tickets==CallRules.CruiserPass&&Shots==0,"confirm once and suppress primary");
         var route=attacks.Single().Path;
         Require(route.Valid()&&route.Line&&route.Impacts.Length>=4&&route.Impacts.Zip(route.Impacts.Skip(1)).All(p=>p.First.Y<p.Second.Y),"ordered pass");
         Require(StrikeProblem(5,Strongholds.Position(true),null,Side)!=""&&StrikeProblem(5,Strongholds.Position(false),null,Side)!="","both HQ zones");
@@ -155,6 +159,12 @@ public sealed partial class Combat
         Require(heard.Any(x=>x.Kind==Sound.Detonate),"local detonation");
         foreach(var v in convoy)v.Unit=0;
         home.Unit=0;bursts.Clear();
+        Key('Q');Key('5');
+        Require(callsOpen&&strike.Slot==0,"area and line are alternatives");
+        Key('Q');
+        EndRun();CheckRadar();
+        for(int i=1;i<=5;i++)Earn(null);
+        Time+=CallRules.ScanDuration+.1;
         Key('Q');Key('5');Select(center);
         Require(strike.Ready,"area after pass");
         V old=lastEye;lastEye=new V(TacticalView.East-800,910,64);
@@ -165,7 +175,7 @@ public sealed partial class Combat
         CommitStrike();
         Require(!Intel(center,Side<0),"blind strike grants no vision");
         lastEye=old;
-        Require(!callsOpen&&attacks.Count==1&&tickets==(earned&~48),"area keyboard commit");
+        Require(!callsOpen&&attacks.Count==1&&tickets==0,"area keyboard commit");
         var cluster=soldiers.Where(x=>x.Enemy).Take(4).ToArray();
         foreach(var d in cluster)
         {
@@ -179,7 +189,7 @@ public sealed partial class Combat
         Time=order.At+.05;StrikeTick(pilot);
         Require(cluster.Length>=3&&cluster.All(x=>!x.Alive)&&Kills==before+cluster.Length,"open cluster");
         Time=order.At+2;StrikeTick(pilot);
-        Require(run==9&&tickets==(earned&~48)&&ally.Health==100&&Health==100,"no cascading streak or team damage");
+        Require(run==5&&tickets==0&&ally.Health==100&&Health==100,"no cascading streak or team damage");
         Require(attacks.Count==0&&bursts.Count==order.Impacts.Length,"area resolves");
         // A real wall must intercept blast pressure even when the target is
         // inside the circle. Search the loaded collision map for a street edge.
@@ -207,9 +217,9 @@ public sealed partial class Combat
         Require(Cover(),"wall absorbs pressure");
         ResetCalls();Bots.Clear();bursts.Clear();
         var caller=cluster[0];
-        caller.Health=100;caller.Rewards=16;caller.Eye=pilot.Eye;caller.ScoutFrame=false;
+        caller.Health=100;caller.Rewards=CallRules.StrikePass;caller.Eye=pilot.Eye;caller.ScoutFrame=false;
         Bots.Add(caller);Bots.Add(ally);
-        Require(!BotStrike(caller,pilot)&&caller.Rewards==16,"AI keeps ticket against single contact");
+        Require(!BotStrike(caller,pilot)&&caller.Rewards==CallRules.StrikePass,"AI keeps ticket against single contact");
         foreach(var mate in soldiers.Where(s=>!s.Enemy&&s!=ally).Take(2))
         {
             mate.Health=100;mate.Eye=center+new V(0,mate.Id%2==0?43:-43,0);

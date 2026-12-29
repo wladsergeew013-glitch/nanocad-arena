@@ -36,6 +36,25 @@ internal static partial class MapIcons
             Box(p.X-2,p.Y+2,4,3,color);
         }
     }
+    internal static void Cruiser(List<ScreenPolygon> list,V p,double size,bool east,int color)
+    {
+        void Hull(double r,int c)
+        {
+            V Point(double x,double y)=>p+new V((east?-1:1)*x*r,y*r,0);
+            for(int k=-1;k<=1;k+=2)
+            {
+                if(east)
+                    list.Add(new(new[]{Point(-1.16,.41*k),Point(-.4,.74*k),Point(.59,.53*k),Point(1.33,.16*k),
+                        Point(.11,.24*k),Point(-.26,.4*k)},c));
+                else
+                    list.Add(new(new[]{Point(-1,.16*k),Point(-1,.65*k),Point(-.53,.65*k),Point(.3,.34*k),
+                        Point(1.02,.16*k)},c));
+            }
+            list.Add(new(new[]{Point(-1,-.18),Point(.57,-.23),Point(1.32,0),Point(.57,.23),Point(-1,.18)},c));
+        }
+        Hull(size+3,Ink);Hull(size,color);
+        PortHud.Box(list,p.X-size*.34,p.Y-size*.08,size*.68,size*.16,Ink);
+    }
     internal static void Crystal(List<ScreenPolygon> list,V p,double r,int color)
     {
         void Gem(double k,int c)=>list.Add(new(new[]{p+new V(0,k,0),p+new V(k,0,0),

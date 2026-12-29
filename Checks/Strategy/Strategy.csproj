@@ -11,5 +11,6 @@
     <Using Include="System.Drawing" />
     <Compile Remove="../../Intercept/src/GameShot.cs;../../Intercept/src/RoomPicker.cs" />
     <Compile Include="../../InterceptDemo/StrategyTest.cs" />
+    <Compile Include="../../InterceptDemo/GameplayChecks.cs;../../InterceptDemo/SupplyReview.cs;../../InterceptDemo/StrikeReview.cs;../../InterceptDemo/SightsReview.cs" />
   </ItemGroup>
 </Project>

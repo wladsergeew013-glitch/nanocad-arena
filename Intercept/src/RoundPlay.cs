@@ -227,7 +227,7 @@ public sealed partial class Combat
             bot.WeaponId=choice;
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
-            bot.JoinedUntil=0;bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=0;bot.Rank=bot.Template=0;bot.Pilot=false;
+            bot.JoinedUntil=0;bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;

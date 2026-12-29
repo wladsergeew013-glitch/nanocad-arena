@@ -45,6 +45,12 @@ public sealed partial class Combat
                     if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,i))vehicle=unit;
                 }
             }
+            if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=390)
+            {
+                double dt=Time-previousFrame;
+                Select(cShip.Intersect(a,b,Time-dt*(1-u),Time-dt*(1-v)),
+                    cShip.Side==side?MossTarget.Ally:MossTarget.Cruiser,cShip.Id);
+            }
             if(east&&factory is {} spot)Select(HitBox(a,b,spot),MossTarget.Factory,0);
             if(!east)for(int j=0;j<posts.Count;j++)
                 if(posts[j].Hull>0)Select(CapsuleHull.Hit(a,b,posts[j].Position),MossTarget.Post,j);

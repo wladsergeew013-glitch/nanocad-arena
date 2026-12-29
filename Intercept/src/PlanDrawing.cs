@@ -143,6 +143,21 @@ public sealed partial class PlanDrawing
         else
         {
             Recon.Shade(output,game.Sight,Map,25);
+            if(game.Calls.Radar is {Online:true} wave)
+            {
+                int tint=wave.Scanning?0x65FBD2:0xA9CBDA;
+                var west=Map(new V(TacticalView.West,TacticalView.South,0));
+                var east=Map(new V(TacticalView.East,TacticalView.North,0));
+                PortHud.Box(output,west.X,west.Y-28,east.X-west.X,28,0x0C1B29);
+                string message=wave.Scanning?game.Language.Pick("РАЗВЕДКА   /   ОБЗОР","RECON   /   SCANNING"):
+                    game.Language.Pick("РАЗВЕДКА   /   ","RECON   /   ")+Math.Ceiling(wave.Next)+game.Language.Pick(" с"," s");
+                labels.Add(new(new(west.X+12,west.Y-22,90),message,15,tint));
+                if(wave.Scanning)
+                {
+                    double f=(CallRules.ScanPeriod-wave.Next)/CallRules.ScanDuration;
+                    PortHud.Box(output,west.X+(east.X-west.X)*f,west.Y,2,east.Y-west.Y,tint);
+                }
+            }
             foreach(var pass in game.Incoming)
             {
                 var a=Map(pass.From);var b=Map(pass.To);
@@ -204,6 +219,22 @@ public sealed partial class PlanDrawing
             foreach(var unit in game.OtherVehicles)Icon(unit,unit.East==game.Economy.Home.East);
             Icon(game.Economy.Rival,false);
             Icon(game.Economy.Home,true);
+            if(game.Cruiser is {} ship)
+            {
+                bool ally=ship.Side==(game.PlayerTeam==Team.T?1:-1);
+                int color=ally?0x66F4D6:0xFF8869;
+                var bottom=Map(new V(TacticalView.West,TacticalView.South,0));
+                double left=bottom.X,y=bottom.Y-(game.Calls.Radar.Online?28:0)-46;
+                double width=Map(new V(TacticalView.East,TacticalView.South,0)).X-left;
+                MapIcons.Cruiser(output,Map(ship.Pose(game.Time).Center),9,ship.Side<0,color);
+                PortHud.Box(output,left,y,width,46,0x0C1B29);
+                PortHud.Box(output,left+10,y+6,width-20,5,0x284458);
+                if(ship.Hull>0)PortHud.Box(output,left+10,y+6,(width-20)*ship.Hull/CruiserView.Armor,5,color);
+                string name=Combat.ChassisName(5,ship.Side<0,game.Language);
+                labels.Add(new(new(left+11,y+20,90),name,15,color));
+                labels.Add(new(new(left+114,y+20,90),ship.Hull>0?ship.Hull+" HP":game.Language.Pick("СБИТ","DOWN"),15,color));
+                labels.Add(new(new(left+width-59,y+20,90),Math.Ceiling(ship.Remaining(game.Time))+game.Language.Pick(" с"," s"),15,0xEFF8FF));
+            }
         }
         foreach(var actor in game.Actors)
             if(actor.Aid.Open&&actor.IsCt==(game.PlayerTeam==Team.CT))AidHud.OnMap(output,labels,actor,Map(actor.Eye),true);

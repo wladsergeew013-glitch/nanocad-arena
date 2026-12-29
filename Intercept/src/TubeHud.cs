@@ -112,8 +112,8 @@ internal static class TubeHud
         }
         R(-2,-2,4,4,accent);
         double tx=tracking?Math.Clamp(scope.Site.X,-438,438):0,ty=tracking?Math.Clamp(scope.Site.Y,-216,216):0;
-        double w=tracking?Math.Clamp(scope.Site.Z*(scope.Unit==1?84:119),55,242):246;
-        double h=tracking?Math.Clamp(scope.Site.Z*(scope.Unit==3?46:68),44,148):170;
+        double w=tracking?Math.Clamp(scope.Site.Z*(scope.Unit==5?169:scope.Unit==1?84:119),55,242):246;
+        double h=tracking?Math.Clamp(scope.Site.Z*(scope.Unit==5?87:scope.Unit==3?46:68),44,148):170;
         w+=tracking?(1-scope.Lock)*32:0;h+=tracking?(1-scope.Lock)*18:0;
         double l=Math.Clamp(tx-w,-560,510),rgt=Math.Clamp(tx+w,-510,560);
         double extra=scope.Unit is 2 or 4?Math.Min(96,scope.Site.Z*52):0;

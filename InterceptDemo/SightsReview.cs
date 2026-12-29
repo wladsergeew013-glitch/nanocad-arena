@@ -1,5 +1,6 @@
-using System.Drawing.Imaging;
 namespace CadDustLab;
+#if !STRATEGY_LAB
+using System.Drawing.Imaging;
 
 internal sealed partial class GameWindow
 {
@@ -25,6 +26,7 @@ internal sealed partial class GameWindow
     }
 }
 
+#endif
 public sealed partial class Combat
 {
     internal void SightReview(Player body,StreamWriter report,Action<string,Frame> save)
@@ -180,7 +182,7 @@ public sealed partial class Combat
             HurtPlayer(10000,body);ReturnPlayer(body,street,false);
             Require(!Owns("cyclone")&&Owns("aug"),"manual discard persists");
             body.Place(scene,street,facing);lastEye=body.Eye;lastYaw=facing;
-            Key('2');tickets|=1;Key('Q');Key('1');
+            Key('2');Key('Q');Key('1');
             Require(singleReady&&!EscapeHandledBySupport,"hip keeps launcher on pause");
             Step(new GameInput(Aim:true));for(int i=0;i<17;i++)Step();
             Require(EscapeHandledBySupport&&sightUp&&TubeZoom>.8,"optic");

@@ -1,5 +1,6 @@
-using System.Drawing.Imaging;
 namespace CadDustLab;
+#if !STRATEGY_LAB
+using System.Drawing.Imaging;
 internal sealed partial class GameWindow
 {
     internal void SupplyReview(string folder)
@@ -12,6 +13,7 @@ internal sealed partial class GameWindow
         });
     }
 }
+#endif
 public sealed partial class Combat
 {
     internal static void CheckSupplies(string folder,Action<string,Frame> save)
@@ -43,7 +45,7 @@ public sealed partial class Combat
             if(!map.Demolition){p.Place(scene,new V(852,116,64.03));p.Look(0,164);}
             Keys();
             g.Earn(null);g.Earn(null);
-            Test(g.tickets==(!map.Demolition&&team==Team.T?4:0),"first logistics ticket");
+            Test(g.tickets==0&&!g.Radar(team==Team.CT).Online,"no award at two");
             Keys('Q');
             if(map.Demolition){Test(!g.callsOpen&&!g.projecting,"round mode excluded");continue;}
             if(team==Team.CT)
@@ -51,34 +53,35 @@ public sealed partial class Combat
                 Keys('3','4');
                 Test(g.callsOpen&&!g.projecting,"collective has no supplies");Keys('Q');
                 g.Earn(null);g.Earn(null);g.Earn(null);
-                Test(g.tickets==3,"collective old rewards");Keys('Q');Picture("machine-calls");continue;
+                Test(g.tickets==CallRules.StrikePass&&g.Radar(true).Scanning,"collective streak");Keys('Q');Picture("machine-calls");continue;
             }
-            Keys('4');Test(g.callsOpen&&!g.projecting,"locked choice stays in menu");
-            Keys('Q');g.Earn(null);g.Earn(null);
-            Test(g.tickets==13,"independent ammo ticket");
             g.TeamCredits=0;g.home.Power=0;
-            Keys('Q');Mouse(dx:-210,dy:35);Picture("calls");
+            Keys('4');Test(g.callsOpen&&!g.projecting,"insufficient funds stay in menu");
+            Keys('Q');g.Earn(null);g.Earn(null);
+            Test(g.tickets==0&&g.Radar(false).Scanning,"recon independent of influence");
+            g.incomeAt=g.Time+100;g.TeamCredits=900;
+            Keys('Q');Mouse(dx:-210,dy:110);Picture("calls");
             int shots=g.Shots;
             Mouse(true);Mouse(true);
             Test(g.projecting&&g.callSlot==3&&g.crates.Count==0&&g.Shots==shots,"click cannot double confirm");
             Mouse();Test(g.clearPad,"walkable pad");Picture("target");
-            Mouse(right:true);Test(!g.projecting&&g.tickets==13,"RMB cancel");
-            Keys('Q','4');Keys(27);Test(!g.projecting&&g.tickets==13,"escape cancel");
+            Mouse(right:true);Test(!g.projecting&&g.TeamCredits==900,"RMB cancel");
+            Keys('Q','4');Keys(27);Test(!g.projecting&&g.TeamCredits==900,"escape cancel");
             Keys('Q','3');
             var bot=g.Bots.First(x=>!x.Enemy&&x.Alive);
             var old=bot.Eye;
             bot.Eye=g.projection;
             Mouse(true);
-            Test(!g.clearPad&&g.projecting&&g.crates.Count==0&&g.tickets==13,"occupied at confirmation");
+            Test(!g.clearPad&&g.projecting&&g.crates.Count==0&&g.TeamCredits==900,"occupied at confirmation");
             Picture("occupied");
             bot.Eye=old;Mouse();Mouse(true);
-            Test(!g.projecting&&g.crates.Count==1&&g.tickets==9&&g.Shots==shots,"med delivery");
+            Test(!g.projecting&&g.crates.Count==1&&g.TeamCredits==750&&g.Shots==shots,"med delivery");
             var kit=g.crates[0];
             Test(kit.Health&&kit.Airlift&&!kit.East&&kit.Source==0&&kit.Uses==4,"crate attributes");
-            Test(g.TeamCredits==0&&g.home.Power<1,"no strategic cost");
+            Test(g.TeamCredits==750&&g.home.Power<1&&g.tickets==0,"influence only");
             Mouse(true);Test(g.Shots==shots,"confirmation held");
             Mouse();Keys('Q','4');Mouse(true);
-            Test(!g.clearPad&&g.projecting&&g.tickets==9,"no duplicate landing");Keys('Q');
+            Test(!g.clearPad&&g.projecting&&g.TeamCredits==750,"no duplicate landing");Keys('Q');
             g.lastEye=kit.Ground+BoxHeight;
             Test(g.NearbyBox()<0,"sealed during flight");
             Wait(23);Picture("landing");Wait(40);
@@ -99,7 +102,7 @@ public sealed partial class Combat
             g.Health=1;Keys('E');Keys('E');
             Test(g.Health==100&&g.crates.Count==0,"four uses total");
             Keys('Q','4');Mouse(true);Mouse();
-            Test(g.crates.Count==1&&g.tickets==1&&!g.crates[0].Health,"independent ammo drop");
+            Test(g.crates.Count==1&&g.TeamCredits==600&&!g.crates[0].Health,"independent ammo drop");
             Wait(67);var ammo=g.crates[0];
             p.Place(scene,ammo.Ground+BoxHeight+new V(0,-66,0));
             p.Look(0,247);Keys();Picture("ammo");
@@ -119,12 +122,14 @@ public sealed partial class Combat
             bot.Eye=ammo.Ground+BoxHeight;bot.Health=10;bot.SupplyAfter=0;
             g.FieldSupport(bot);
             Test(g.crates[0].Uses==4,"paid stock reserved");g.crates.Clear();
-            bot.Streak=1;g.Earn(bot);g.FieldSupport(bot);
-            Test(g.crates.Count==1&&g.crates[0].Source==bot.Id&&bot.Rewards==0,"bot requests medicine");
+            g.TeamCredits=2400;g.autoEconomy=true;bot.RequestAfter=0;g.FieldSupport(bot);
+            Test(g.crates.Count==1&&g.crates[0].Source==bot.Id&&g.TeamCredits==2250&&bot.Rewards==0,"bot pays for medicine");
             g.Time+=2;g.FieldSupport(bot);
             Test(bot.Health==60&&g.crates[0].Uses==3,"bot uses delivery");
-            bot.Health=100;bot.ReserveAmmo=0;bot.Streak=3;g.Earn(bot);g.FieldSupport(bot);
-            Test(g.crates.Count==2&&!g.crates[1].Health&&bot.Rewards==0,"bot requests ammo");
+            bot.Health=100;bot.ReserveAmmo=0;g.FieldSupport(bot);
+            Test(g.crates.Count==1&&g.TeamCredits==2250,"shared staff cooldown");
+            g.Time+=18;g.FieldSupport(bot);
+            Test(g.crates.Count==2&&!g.crates[1].Health&&bot.Rewards==0&&g.TeamCredits==2100,"bot pays for ammo");
             g.ChangeTeam(Team.CT,p);g.lastEye=g.crates[0].Ground+BoxHeight;
             Test(g.NearbyBox()<0&&g.tickets==0,"handover cannot steal stock");
             g.RestartRound(p);Test(g.crates.Count==0,"reset clears stock");
@@ -149,15 +154,16 @@ public sealed partial class Combat
         p.Place(scene,center,0);p.Look(0,164);
         foreach(var b in g.Bots){b.Eye=b.Home;b.NextShot=500;}
         for(int i=0;i<5;i++)g.Earn(null);
+        int before=g.TeamCredits;
         Keys();Keys('Q','2');
         Test(g.projecting&&!g.clearPad&&g.PadConflict(g.projection),"no landing on the flagpole");
         g.Advance(p,new GameInput(Fire:true),.025);
-        Test(g.postsInPlay.Count==0&&(g.tickets&2)!=0&&g.projecting,"blocked flag retains reward");
+        Test(g.postsInPlay.Count==0&&g.tickets==CallRules.StrikePass&&g.TeamCredits==before&&g.projecting,"blocked flag is free");
         center=center+new V(113,0,0);
         p.Place(scene,center,0);p.Look(0,164);Keys();
         Test(g.projecting&&g.clearPad,$"station preview {g.projecting} {g.Menu} {g.projection.X} {g.projection.Y} {g.projection.Z}");
         g.Advance(p,new GameInput(Fire:true),.025);
-        Test(g.postsInPlay.Count==1&&!g.projecting,"station delivery");
+        Test(g.postsInPlay.Count==1&&!g.projecting&&g.TeamCredits==before-CallRules.Price(2),"station delivery");
         var first=g.postsInPlay.Single();
         Test(first.East==(team==Team.CT)&&first.Driver==-1&&!first.Active(g.Time),"await touchdown");
         V point=first.Eye;

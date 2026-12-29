@@ -66,7 +66,7 @@ public static class GameDrawing
                 {
                     MossTarget.Range=>Pick("ПРЕДЕЛ","LIMIT"),MossTarget.Surface=>Pick("ПРЕГРАДА","COVER"),
                     MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),
-                    MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
+                    MossTarget.Cruiser=>Pick("КРЕЙСЕР","CRUISER"),MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
                 };
                 int x=game.Scoped&&game.Weapon.Shape!="sniper"?218:36;
                 int tint=shield?0x6EDEFF:blocked?0xFFB05D:0x98EAD0;

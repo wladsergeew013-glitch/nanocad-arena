@@ -175,7 +175,7 @@ public sealed partial class Combat
             bool east=mode=="rift",direct=mode=="direct";
             var g=Range(scene,east,out var player);
             g.suit=armor;
-            g.tickets=1;g.CallKey('Q');g.CallKey('1');g.nextShot=0;
+            g.CallKey('Q');g.CallKey('1');g.nextShot=0;
             var enemy=g.rival;
             enemy.Unit=mode=="air"?3:2;enemy.Hull=mode=="armour"?550:255;
             enemy.NextAttack=enemy.ReassignAt=enemy.ReservedUntil=1e6;

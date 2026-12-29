@@ -31,6 +31,39 @@ public sealed partial class Combat
         b.NextShot=Math.Max(b.NextShot,Time+(next==Counter.Salvo?.59:next==Counter.Arc?.5:.34));
     }
 
+    // The squad designates one available launcher at a time. Shared spacing
+    // keeps a 64-person defence from expending every missile on the same frame.
+    private bool CounterCruiser(Bot b,Player player)
+    {
+        int team=b.IsCt?-1:1;
+        if(Time<interceptAt||cruiser is not {Hull:>0} ship||ship.Side==team||!ship.Patrolling(Time)||
+            !b.Alive||b.WeaponId=="knife"||b.ReloadUntil>Time||Time<b.NextShot||Scout(b)||b.FallingBack)return false;
+        bool carried=b.Tubes>0;
+        if(!carried&&!StaffCanOrder(BaseFor(b.IsCt),1))return false;
+        V eye=b.Eye-new V(0,0,4);
+        V delta=ship.Pose(Time).Center-eye;
+        if(delta.Length>1450||!SeeCruiser(ship,eye,team))return false;
+        // A cassette is unguided. Lead by observed velocity; a turning
+        // target may still get out of the way.
+        const double sample=.18;
+        if(carried)
+        {
+            V drift=(ship.Pose(Time).Center-ship.Pose(Time-sample).Center)*(1/sample);
+            delta+=drift*(delta.Length/1070);
+        }
+        V axis=delta.Unit;
+        if(FirstContact(eye,eye+axis*110,team,b,eye,player,1,1).Fraction<1)return false;
+        var weapon=carried?Kits["salvo"]:WeaponMesh.Icebreaker;
+        if(carried)b.Tubes--;
+        else if(!PayCall(1,b))return false;
+        b.Heading=Math.Atan2(axis.X,axis.Y);
+        b.FiredAt=Time;b.NextShot=Time+weapon.Interval;b.VeilEnd=0;
+        LaunchRound(b,eye,axis,null,weapon,weapon.Damage,carried?0:ship.Id);
+        interceptAt=Time+5.25;
+        JournalEvent($"#{b.Id}   /   "+Armory.Name(weapon,b.IsCt)+"   →   "+ChassisName(5,ship.Side<0,Language));
+        return true;
+    }
+
     private void FireCounter(Bot b,Base target)
     {
         // Use the last observed aim point. No tracking, instant damage or

@@ -374,6 +374,96 @@ internal static partial class WorldArt
         return mesh.Sorted(lod==2);
     }
 
+    private static void DrawEmplacement(Mesh stand,V origin,bool east,double heading,double scale,int beacon,bool damaged,bool close)
+    {
+        V x=new(1,0,0),y=new(0,1,0);
+        var dir=new V(Math.Sin(heading),Math.Cos(heading),0);
+        var side=Z.Cross(dir);
+        var upAxis=Z*scale;
+        int shell=damaged?0x453A42:0x374C61;
+        stand.Round(origin,origin+upAxis*17,x,29*scale,25*scale,0x243849,.68);
+        stand.Round(origin+upAxis*17,origin+upAxis*48,x,10,10,0x485667,.9);
+        stand.Round(origin+upAxis*42,origin+upAxis*54,x,16,16,0x243849);
+        stand.Round(origin+upAxis*43,origin+upAxis*46,x,16.5,16.5,beacon);
+        if(close)
+        {
+            for(int j=0;j<4;j++)
+            {
+                var arm=(j%2==0?x:y)*(j<2?1:-1)*scale;
+                var tangent=Z.Cross(arm).Unit;
+                V foot=origin+arm*29;
+                stand.Part(foot+upAxis*5,origin+arm*11+upAxis*29,tangent,6,4,shell,.7);
+                stand.Part(foot,foot+upAxis*7,tangent,7,5,0x101E2B);
+                stand.Part(foot+upAxis*5,foot+upAxis*7,tangent,7.3,5.2,beacon);
+            }
+            stand.Round(origin+upAxis*31,origin+upAxis*35,x,11,11,0x12202C);
+            stand.Round(origin+upAxis*36,origin+upAxis*40,x,10,10,0x8597A6);
+        }
+        if(east)
+        {
+            V optic=origin+upAxis*66;
+            stand.Round(optic-upAxis*15,optic+upAxis*5,side,25,22,0x15313F);
+            stand.Round(optic+upAxis*5,optic+upAxis*17,side,26,22,0xA8BCC7,.58);
+            stand.Round(optic+dir*16,optic+dir*24,Z,12*scale,12*scale,0x091824);
+            stand.Round(optic+dir*24,optic+dir*26,Z,8*scale,8*scale,beacon);
+            stand.Round(optic+dir*26,optic+dir*27,Z,3*scale,3*scale,0xECFFFF);
+            if(close)for(int k=0;k<4;k++)
+            {
+                V vent=optic-dir*21+upAxis*(k*4-10);
+                stand.Part(vent-side*11,vent+side*11,Z,1*scale,2,k==3?beacon:0x648896);
+            }
+            for(int j=-1;j<=1;j+=2)
+            {
+                V root=optic+side*j*19;
+                stand.Part(root,root+upAxis*27-dir*16,side,4,8,0x446678,.36);
+                stand.Part(root-dir*5,root+upAxis*24-dir*19,side,3,2,beacon);
+                V wing=root-upAxis*8;
+                stand.Round(wing,wing+dir*32,Z,7*scale,6,0x284959,.74);
+                if(close)
+                {
+                    stand.Round(wing+dir*32,wing+dir*33,Z,3*scale,3,beacon);
+                    stand.Round(wing+side*j*4,wing+side*j*11,dir,12,10*scale,0xD6E4EC,.6);
+                    stand.Round(wing+side*j*11,wing+side*j*12,dir,5,5*scale,0x0C2030);
+                    stand.Round(wing+side*j*12,wing+side*j*13,dir,2,2*scale,beacon);
+                }
+            }
+        }
+        else for(int j=-1;j<=1;j+=2)
+        {
+            V pad=origin+upAxis*63+side*(j*17);
+            RailGun(stand,pad,dir,side,scale,beacon,close);
+            V panel=origin+dir*24+side*j*20;
+            stand.Part(panel+upAxis*22,panel+upAxis*79,side,17,5,shell,.84);
+            stand.Part(panel+upAxis*26+dir*5,panel+upAxis*66+dir*5,side,13,2,0x758FA3,.92);
+            stand.Part(panel+upAxis*67+dir*5,panel+upAxis*73+dir*5,side,14,2,beacon);
+            stand.Part(panel+upAxis*33+dir*7,panel+upAxis*37+dir*7,side,11,1,0x213748);
+            if(close)
+            {
+                V plate=panel+dir*9;
+                for(int k=0;k<3;k++)
+                {
+                    V bars=plate+side*(k-1)*6;
+                    stand.Part(bars+upAxis*41-side*2,bars+upAxis*49+side*2,side,1.8,.6,k==2?beacon:0xDAE6EB);
+                    var slit=plate+upAxis*(28+3*k);
+                    stand.Part(slit,slit+upAxis*1.6,side,10,.5,0x243546);
+                }
+                var rim=panel+side*(j*15);
+                stand.Part(rim+upAxis*28,rim+upAxis*75,side,2.4,6,0x25364D,.7);
+                stand.Part(rim+upAxis*32+dir*6,rim+upAxis*42+dir*6,side,1.1,1,beacon);
+            }
+            if(close)
+            {
+                V edge=panel-dir*5;
+                stand.Part(edge+upAxis*28,edge+upAxis*73,side,13,2,0x192939);
+                stand.Part(edge+upAxis*29-dir*2,edge+upAxis*33-dir*2,side,11,1,beacon);
+                for(int k=0;k<3;k++)
+                {
+                    V slot=edge-dir*2+upAxis*(37+4*k);
+                    stand.Part(slot,slot+upAxis*2,side,10,1,0x506579);
+                }
+            }
+        }
+    }
     private static void DrawKit(Mesh m,V p,bool med,int uses,int glow,bool near,bool preview)
     {
         V x=new(1,0,0),y=new(0,1,0);
@@ -438,6 +528,19 @@ internal static partial class WorldArt
         foreach(var flight in g.Flights)
             if(!Outside(flight.Center,140))
                 foreach(var fx in FlightArt(flight,g.Time,eye,right,up,flight.Source==g.Viewer))yield return fx;
+        if(g.Cruiser is {} cruiser)
+        {
+            var pose=cruiser.Pose(g.Time);
+            if(!Outside(pose.Center,246))
+            {
+                var model=new Mesh(eye,-5843,pivot:pose.Center);
+                DrawCruiser(model,pose,cruiser.Side<0,g.Time,cruiser.Hull<=0,g.Time-cruiser.HitAt<.11,cruiser.Mark,
+                    (pose.Center-eye).Length<1340);
+                foreach(var facet in model.Sorted(true))yield return facet;
+            }
+            if(cruiser.Mark is {} pin&&!Outside(pin,CruiserView.Blast+45))
+                foreach(var facet in CruiserWarning(scene,cruiser,g.Time,eye,pin))yield return facet;
+        }
         foreach(var pass in g.Incoming)
         for(int i=pass.Done;i<pass.Impacts.Length;i++)
         {
@@ -567,95 +670,9 @@ internal static partial class WorldArt
                     Brake(stand,origin+arm*18+Z*3,arm,vapour,origin.Z-basePos.Z,padAge,.88,p.East,j);
                 }
             }
-            var dir=new V(Math.Sin(p.Heading),Math.Cos(p.Heading),0);
-            var side=Z.Cross(dir);
-            var upAxis=Z*scale;
             int beacon=p.Blink>g.Time?0xFFFBDC:p.Hull<110?0xFF5F46:accent;
-            int shell=p.Hull<110?0x453A42:0x374C61;
-            if(padAge>=0)stand.Round(basePos,basePos+upAxis*2,x,33*scale,33*scale,beacon);
-            stand.Round(origin,origin+upAxis*17,x,29*scale,25*scale,0x243849,.68);
-            stand.Round(origin+upAxis*17,origin+upAxis*48,x,10,10,0x485667,.9);
-            stand.Round(origin+upAxis*42,origin+upAxis*54,x,16,16,0x243849);
-            stand.Round(origin+upAxis*43,origin+upAxis*46,x,16.5,16.5,beacon);
-            bool close=(origin-eye).Length<480;
-            if(close)
-            {
-                for(int j=0;j<4;j++)
-                {
-                    var arm=(j%2==0?x:y)*(j<2?1:-1)*scale;
-                    var tangent=Z.Cross(arm).Unit;
-                    V foot=origin+arm*29;
-                    stand.Part(foot+upAxis*5,origin+arm*11+upAxis*29,tangent,6,4,shell,.7);
-                    stand.Part(foot,foot+upAxis*7,tangent,7,5,0x101E2B);
-                    stand.Part(foot+upAxis*5,foot+upAxis*7,tangent,7.3,5.2,beacon);
-                }
-                stand.Round(origin+upAxis*31,origin+upAxis*35,x,11,11,0x12202C);
-                stand.Round(origin+upAxis*36,origin+upAxis*40,x,10,10,0x8597A6);
-            }
-            if(p.East)
-            {
-                V optic=origin+upAxis*66;
-                stand.Round(optic-upAxis*15,optic+upAxis*5,side,25,22,0x15313F);
-                stand.Round(optic+upAxis*5,optic+upAxis*17,side,26,22,0xA8BCC7,.58);
-                stand.Round(optic+dir*16,optic+dir*24,Z,12*scale,12*scale,0x091824);
-                stand.Round(optic+dir*24,optic+dir*26,Z,8*scale,8*scale,beacon);
-                stand.Round(optic+dir*26,optic+dir*27,Z,3*scale,3*scale,0xECFFFF);
-                if(close)for(int k=0;k<4;k++)
-                {
-                    V vent=optic-dir*21+upAxis*(k*4-10);
-                    stand.Part(vent-side*11,vent+side*11,Z,1*scale,2,k==3?beacon:0x648896);
-                }
-                for(int j=-1;j<=1;j+=2)
-                {
-                    V root=optic+side*j*19;
-                    stand.Part(root,root+upAxis*27-dir*16,side,4,8,0x446678,.36);
-                    stand.Part(root-dir*5,root+upAxis*24-dir*19,side,3,2,beacon);
-                    V wing=root-upAxis*8;
-                    stand.Round(wing,wing+dir*32,Z,7*scale,6,0x284959,.74);
-                    if(close)
-                    {
-                        stand.Round(wing+dir*32,wing+dir*33,Z,3*scale,3,beacon);
-                        stand.Round(wing+side*j*4,wing+side*j*11,dir,12,10*scale,0xD6E4EC,.6);
-                        stand.Round(wing+side*j*11,wing+side*j*12,dir,5,5*scale,0x0C2030);
-                        stand.Round(wing+side*j*12,wing+side*j*13,dir,2,2*scale,beacon);
-                    }
-                }
-            }
-            else for(int j=-1;j<=1;j+=2)
-            {
-                V pad=origin+upAxis*63+side*(j*17);
-                RailGun(stand,pad,dir,side,scale,beacon,close);
-                V panel=origin+dir*24+side*j*20;
-                stand.Part(panel+upAxis*22,panel+upAxis*79,side,17,5,shell,.84);
-                stand.Part(panel+upAxis*26+dir*5,panel+upAxis*66+dir*5,side,13,2,0x758FA3,.92);
-                stand.Part(panel+upAxis*67+dir*5,panel+upAxis*73+dir*5,side,14,2,beacon);
-                stand.Part(panel+upAxis*33+dir*7,panel+upAxis*37+dir*7,side,11,1,0x213748);
-                if(close)
-                {
-                    V plate=panel+dir*9;
-                    for(int k=0;k<3;k++)
-                    {
-                        V bars=plate+side*(k-1)*6;
-                        stand.Part(bars+upAxis*41-side*2,bars+upAxis*49+side*2,side,1.8,.6,k==2?beacon:0xDAE6EB);
-                        var slit=plate+upAxis*(28+3*k);
-                        stand.Part(slit,slit+upAxis*1.6,side,10,.5,0x243546);
-                    }
-                    var rim=panel+side*(j*15);
-                    stand.Part(rim+upAxis*28,rim+upAxis*75,side,2.4,6,0x25364D,.7);
-                    stand.Part(rim+upAxis*32+dir*6,rim+upAxis*42+dir*6,side,1.1,1,beacon);
-                }
-                if(close)
-                {
-                    V edge=panel-dir*5;
-                    stand.Part(edge+upAxis*28,edge+upAxis*73,side,13,2,0x192939);
-                    stand.Part(edge+upAxis*29-dir*2,edge+upAxis*33-dir*2,side,11,1,beacon);
-                    for(int k=0;k<3;k++)
-                    {
-                        V slot=edge-dir*2+upAxis*(37+4*k);
-                        stand.Part(slot,slot+upAxis*2,side,10,1,0x506579);
-                    }
-                }
-            }
+            if(padAge>=0)stand.Round(basePos,basePos+Z*(scale*2),x,33*scale,33*scale,beacon);
+            DrawEmplacement(stand,origin,p.East,p.Heading,scale,beacon,p.Hull<110,(origin-eye).Length<480);
             foreach(var m in stand.Sorted())yield return m;
         }
         foreach(var p in g.Debris)if((p.Base-eye).Length<(p.Kind<2?900:1660)&&!Outside(p.Base,p.Kind<2?110:260))

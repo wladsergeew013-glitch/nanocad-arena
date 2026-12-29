@@ -1,0 +1,239 @@
+namespace CadDustLab;
+
+// The path, gun mount, collision volumes and rendering share one moving frame.
+// X is the bow. At yaw = 0 the horizontal transverse axis points along world Y.
+internal readonly record struct AirFrame(V Center,V Forward,V Across,V Up)
+{
+    internal static AirFrame At(V center,double yaw,double pitch,double bank)
+    {
+        var f=new V(Math.Cos(yaw)*Math.Cos(pitch),Math.Sin(yaw)*Math.Cos(pitch),Math.Sin(pitch));
+        var wing=new V(-Math.Sin(yaw),Math.Cos(yaw),0);
+        wing=wing*Math.Cos(bank)+f.Cross(wing)*Math.Sin(bank);
+        return new(center,f,wing,f.Cross(wing));
+    }
+    internal V Point(double x,double y,double z)=>Center+Forward*x+Across*y+Up*z;
+    internal V Local(V p)
+    {
+        var d=p-Center;
+        return new(d.Dot(Forward),d.Dot(Across),d.Dot(Up));
+    }
+}
+
+public readonly record struct CruiserView(int Id,int Side,int Caller,V Patrol,double Started,int Hull)
+{
+    public const int Armor=810;
+    public const double Radius=900,Entry=4,Orbit=18,Exit=Entry+2*Orbit,Lifetime=Exit+4,Fall=1.8;
+    internal const double Lead=.96,Blast=110;
+    public V? Mark {get;init;}=default;
+    public double Fires {get;init;}=default;
+    public double Lost {get;init;}=-1;
+    public double HitAt {get;init;}=-10;
+    internal double Remaining(double time)=>Math.Max(0,(Hull>0?Started+Lifetime:Lost+Fall)-time);
+    internal bool Patrolling(double time)=>Hull>0&&time-Started>=Entry&&time-Started<Exit;
+    internal bool Valid()=>Id>0&&Side is -1 or 1&&Caller>=0&&Hull is >=0 and <=Armor&&
+        double.IsFinite(Patrol.Length)&&Fits(Patrol)&&double.IsFinite(Started)&&
+        double.IsFinite(Fires)&&double.IsFinite(HitAt)&&double.IsFinite(Lost)&&(Hull>0?Lost<0:Lost>=Started)&&
+        (!Mark.HasValue||double.IsFinite(Mark.Value.Length)&&AirPass.Span(Patrol,Mark.Value)<=Radius);
+    internal static bool Fits(V p)=>p.X>=TacticalView.West+Radius&&p.X<=TacticalView.East-Radius&&
+        p.Y>=TacticalView.South+Radius&&p.Y<=TacticalView.North-Radius;
+    internal AirFrame Pose(double time)
+    {
+        const double turn=2*Math.PI/Orbit,r=270,speed=r*turn;
+        double age=Math.Clamp((Hull>0?time:Lost)-Started,0,Lifetime);
+        double orbit=Math.Clamp(age-Entry,0,2*Orbit);
+        double angle=orbit*turn,yaw=angle+(Side<0?Math.PI:0);
+        double tangent=age-Entry-orbit;
+        double u=Math.Abs(tangent)/Entry;
+        // The tangent has the same speed as the orbit at both joins. Easing
+        // altitude and bank brings the deck level before the departure climb.
+        double height=492+88*u*u*(3-2*u);
+        double pitch=Math.Atan2(Math.Sign(tangent)*88*6*u*(1-u)/Entry,speed);
+        double bank=-.118*Math.Clamp(Math.Min(age-Entry,Exit-age)/1.5,0,1);
+        var center=new V(Patrol.X+Side*(r*Math.Sin(angle)+tangent*speed),Patrol.Y-Side*r*Math.Cos(angle),height);
+        if(Hull==0)
+        {
+            double t=Math.Clamp(time-Lost,0,Fall);
+            center+=new V(Math.Cos(yaw)*speed*t,Math.Sin(yaw)*speed*t,-42*t*t);
+            pitch-=.26*t;bank+=Side*.72*t;
+        }
+        return AirFrame.At(center,yaw,pitch,bank);
+    }
+    internal double Intersect(V a,V b,double start,double end)
+    {
+        if(Hull<=0||Math.Max(a.Z,b.Z)<390)return 1;
+        V x=Pose(start).Local(a),y=Pose(end).Local(b);
+        double best=1;
+        void Box(double p,double q,double r,double s,double z,double h)
+        {
+            var volume=new ShelterWall(new(p,r,z),new(q,s,h),0);
+            best=Math.Min(best,volume.Fraction(x,y,out _));
+        }
+        if(Side>0)
+        {
+            Box(-142,115,-39,39,-24,24);
+            Box(114,171,-24,24,-14,13);
+            Box(-76,14,-24,24,24,45);
+            for(int i=-1;i<=1;i+=2)Box(-155,70,i*57-17,i*57+17,-17,16);
+        }
+        else
+        {
+            Box(-140,65,-42,42,-25,25);
+            Box(-81,-28,-21,21,24,39);
+            for(int i=-1;i<=1;i+=2)
+            {
+                Box(-121,71,i*63-17,i*63+17,-15,16);
+                Box(56,167,i*27-15,i*27+15,-13,15);
+            }
+        }
+        Box(8,52,-19,19,-40,-20);
+        return best;
+    }
+}
+
+public sealed partial record CombatSnapshot
+{
+    public CruiserView? Cruiser {get;init;}
+}
+
+public sealed partial class Combat
+{
+    // One slot shared by both armies. An order owns it until departure or
+    // breakup. A caller dying never redirects a missile to their replacement.
+    private CruiserView? cruiser;
+    private Bot? cruiserCaller;
+    private object cruiserContact=new();
+    private double cruiserSearch,previousFrame,interceptAt;
+    private string CruiserProblem(V mark,int side,out bool blind,bool observer)
+    {
+        blind=false;
+        if(cruiser!=null)return Language.Pick("Крейсер уже над полем","Airspace occupied");
+        if(!CruiserView.Fits(mark))return Language.Pick("Сместите круг внутрь карты","Keep the circle inside the map");
+        if(Strongholds.InCompound(mark,false)||Strongholds.InCompound(mark,true)||Strongholds.Reserved(mark,72))
+            return Language.Pick("Защищённая зона штаба","HQ protected zone");
+        blind=!Intel(mark,side<0);
+        return observer&&blind?Language.Pick("Нет разведки в зоне","No sight in this area"):"";
+    }
+    private bool DispatchCruiser(V mark,Bot? issuer)
+    {
+        int team=issuer==null?Side:issuer.IsCt?-1:1;
+        if(!Progression||!CanFight||CruiserProblem(mark,team,out _,issuer!=null)!="")return false;
+        cruiser=new CruiserView(++strikeSerial,team,issuer?.Id??0,mark with{Z=64.03},Time,CruiserView.Armor);
+        cruiserContact=new();cruiserCaller=issuer;
+        cruiserSearch=Time+CruiserView.Entry;
+        interceptAt=cruiserSearch+1.25;
+        WorldSound(Sound.Flyby,cruiser.Value.Pose(Time).Center,true);
+        JournalEvent(FormattableString.Invariant($"#{issuer?.Id??0}   Крейсер   {mark.X:0} {mark.Y:0}"));
+        return true;
+    }
+    private StructureChange HitCruiser(int id,int side,int amount)
+    {
+        if(cruiser is not {Hull:>0} c||c.Id!=id||side==c.Side||amount<=0)return default;
+        int left=Math.Max(0,c.Hull-amount);
+        cruiser=c with{Hull=left,HitAt=Time};
+        if(left==0)
+        {
+            cruiser=cruiser.Value with{Lost=Time,Mark=null,Fires=0};
+            ShellBurst(c.Pose(Time).Center,c.Side,true);
+            JournalEvent("Крейсер сбит");
+            Show(c.Side==Side?"Союзный крейсер сбит":"Вражеский крейсер сбит",
+                c.Side==Side?"Allied cruiser down":"Enemy cruiser down");
+        }
+        return new(c.Hull,left,0,0);
+    }
+    private void AircraftHit(Base attacker,int id,double damage,bool personal)
+    {
+        var change=HitCruiser(id,Machine(attacker)?-1:1,(int)Math.Round(damage));
+        if(change.Before<=change.After)return;
+        if(personal){Hits++;Confirm(change.Before-change.After,change.After==0);}
+    }
+    private static bool Exposed(CruiserView c,V spot)=>AirPass.Span(c.Patrol,spot)<=CruiserView.Radius&&
+        !Strongholds.InCompound(spot,false)&&!Strongholds.InCompound(spot,true)&&!Strongholds.Reserved(spot,0);
+    private void CruiserTick(Player player)
+    {
+        if(cruiser is not {} c)return;
+        if(!CanFight||!Progression||c.Remaining(Time)<=0)
+        {
+            if(c.Hull<=0&&CanFight)ShellBurst(c.Pose(Time).Center,c.Side,true);
+            cruiser=null;cruiserCaller=null;
+            return;
+        }
+        if(!c.Patrolling(Time))return;
+        V muzzle=c.Pose(Time).Point(30,0,-46);
+        if(c.Mark is {} pin)
+        {
+            if(c.Fires>Time)return;
+            var hit=FirstSolid(muzzle,pin,c.Side);
+            V contact=muzzle+(pin-muzzle)*hit.Fraction;
+            if(hit.Fraction<1)contact+=(muzzle-pin).Unit*1.6;
+            if(trails.Count>=32)trails.RemoveAt(0);
+            trails.Add(new(muzzle,contact,Time,c.Side>0?0xFFB05A:0x68FFEC)
+                {Size=7,Kind=c.Side>0?TrailKind.Shell:TrailKind.Laser,Life=.19,Machine=c.Side<0});
+            ShellBurst(contact,c.Side,true);
+            cruiser=c with{Mark=null,Fires=0};
+            cruiserSearch=Time+1.54;
+            resolvingStrike=true;
+            try { CruiserDamage(c,contact,player); }
+            finally { resolvingStrike=false; }
+            return;
+        }
+        if(Time<cruiserSearch||Time-c.Started+CruiserView.Lead>=CruiserView.Exit)return;
+        cruiserSearch=Time+.33;
+        V? target=null;
+        double best=double.MaxValue;
+        void Acquire(V center,Base? vehicle=null)
+        {
+            if(!Exposed(c,center))return;
+            double score=(center-muzzle).Length*(vehicle!=null?.74:1);
+            if(score>=best)return;
+            var wall=FirstSolid(muzzle,center,c.Side);
+            if(wall.Fraction<.99999&&(vehicle==null||wall.Vehicle!=vehicle))return;
+            target=center;best=score;
+        }
+        foreach(var v in BaseFor(c.Side>0).Vehicles)
+            if(v.Unit is >0 and not 3&&v.AirUntil<=Time)Acquire(UnitCenter(v),v);
+        foreach(var b in Bots)
+            if(b.Alive&&b.IsCt==(c.Side>0)&&SpotBot(b,muzzle))Acquire(b.Eye-new V(0,0,24));
+        if(c.Side!=Side&&!Dead&&!Driving&&!landingPlayer&&SpotPlayer(muzzle))Acquire(player.Eye-new V(0,0,24));
+        if(target is not {} p)return;
+        cruiser=c with{Mark=p,Fires=Time+CruiserView.Lead};
+        if(c.Side!=Side&&Across(p,HearingEye)<235)Cue(Sound.AirAlert);
+    }
+
+    private void CruiserDamage(CruiserView ship,V hit,Player player)
+    {
+        bool local=ship.Side==Side,personal=local&&ship.Caller==0;
+        var issuer=cruiserCaller;
+        double Force(V center,Base? vehicle=null)
+        {
+            double d=(center-hit).Length;
+            if(d>=CruiserView.Blast||!Exposed(ship,center))return 0;
+            var wall=FirstSolid(hit,center,ship.Side);
+            if(wall.Fraction<.99999&&(vehicle==null||wall.Vehicle!=vehicle))return 0;
+            return 1-d*d/(CruiserView.Blast*CruiserView.Blast);
+        }
+        foreach(var bot in Bots)
+        {
+            if(!bot.Alive||bot.Enemy!=local)continue;
+            double amount=Force(bot.Eye-new V(0,0,24))*66;
+            if(amount<=0)continue;
+            Damage(bot,amount,personal,bot.Eye,issuer,"CRUISER",source:hit,shotModules:Module.None,impact:DamageType.Siege);
+            if(!bot.Alive&&issuer!=null){issuer.Kills++;PayBot(issuer,280);}
+        }
+        if(!local&&!Dead&&!Driving&&!landingPlayer)
+        {
+            double amount=Force(player.Eye-new V(0,0,24))*66;
+            if(amount>0)
+            {
+                HurtPlayer(amount,player,hit,DamageType.Siege,EndEffect.Burst);
+                if(Dead&&issuer!=null)
+                {issuer.Kills++;PayBot(issuer,280);Record(issuer.Id,0,issuer.IsCt,"CRUISER");}
+            }
+        }
+        foreach(var unit in (local?rival:home).Vehicles)
+        {
+            if(unit.Unit==0||unit.Unit==3||unit.AirUntil>Time)continue;
+            double amount=Force(UnitCenter(unit),unit)*98;
+            if(amount>0)HitUnit(unit,amount,personal);
+        }
+    }
+}

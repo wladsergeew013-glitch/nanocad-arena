@@ -25,6 +25,7 @@ internal static class RocketHud
         string result=hit.Kind switch
         {
             MossTarget.Actor=>hit.Destroyed?L("ЦЕЛЬ УСТРАНЕНА","ELIMINATED"):L("ПРЯМОЕ ПОПАДАНИЕ","DIRECT HIT"),
+            MossTarget.Cruiser=>hit.Destroyed?L("КРЕЙСЕР СБИТ","CRUISER DOWN"):L("КРЕЙСЕР","CRUISER HIT"),
             MossTarget.Hull=>hit.Destroyed?L("ТЕХНИКА УНИЧТОЖЕНА","VEHICLE KILL"):L("БРОНЯ","HULL HIT"),
             MossTarget.Shield=>L("СИЛОВОЙ БАРЬЕР","BARRIER"),
             MossTarget.Surface=>L("ПРЕГРАДА","COVER"),

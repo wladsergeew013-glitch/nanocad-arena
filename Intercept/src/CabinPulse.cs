@@ -17,6 +17,10 @@ public sealed partial class Combat
         V point=target.Point;
         switch(target.Kind)
         {
+            case ContactKind.Cruiser:
+                if(home.Unit==3)AircraftHit(home,target.Index,value,true);
+                else AddImpact(new(point,Time,false){Spark=true});
+                break;
             case ContactKind.Unit:
                 var unit=target.Vehicle!;
                 HitUnit(unit,value*Balance.Factor(flavor,Balance.Chassis(unit.Unit)),true);break;

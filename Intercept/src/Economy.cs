@@ -51,6 +51,7 @@ public sealed partial class Combat
     private sealed class Headquarters
     {
         public readonly Treasury Funds=new();
+        public readonly CallTimers Calls=new();
         public int Metal=InitialMetal;
         public int CashRemainder,MetalRemainder;
         public int Lab,Works;
@@ -131,6 +132,8 @@ public sealed partial class Combat
         }
         public double Lock;
         public V? Seeker;
+        public Base? LockedPlane;
+        public int LockedSerial,LockedShip;
         public int Unit,Hull,Design=1,Serial;
         public double NextAttack,ScanAt;
         public readonly Gunner Gunner=new();
@@ -358,6 +361,15 @@ public sealed partial class Combat
         bool local=side==Side;
         bool cannon=b.GearSet.Cannon(b.Unit,side<0);
         double reach=cannon?1790:b.Unit is 2 or 4?875:b.Unit==1?580:665;
+        if(b.Unit==3&&cruiser is {Hull:>0} ship&&ship.Side!=side)
+        {
+            V targetShip=ship.Pose(Time).Center;
+            if((targetShip-origin).Length<1380&&FireTrace(origin,targetShip,b)>=.999)
+            {
+                TrackContact(b,cruiserContact,targetShip,player);
+                return;
+            }
+        }
         bool Visible(V eye)=>(eye-origin).Length<reach&&FireTrace(origin,eye,b)>.999;
         // Preserve the very short opportunity earned by the squad at the gate.
         // A manual order elsewhere still wins, even if the core is visible.

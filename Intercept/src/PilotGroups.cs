@@ -136,8 +136,9 @@ public sealed partial class Combat
         bool world=target.Kind==ContactKind.World;
         Bot? actor=target.Kind==ContactKind.Actor?target.Actor:null;
         Base? vehicle=target.Kind==ContactKind.Unit?target.Vehicle:null;
+        int ship=target.Kind==ContactKind.Cruiser&&part.Kind==3?target.Index:0;
         bool valid=part.Kind==1?actor is {Alive:true}||vehicle is {Unit:>0}:
-            vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
+            ship>0||vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
         if(!valid&&(!world||part.Kind==3)){Stop(DriveTracking.WrongTarget);return;}
         double reach=PodReach(part.Kind,home.Unit);
         if(!world&&length>reach){Stop(DriveTracking.Range);return;}
@@ -146,7 +147,7 @@ public sealed partial class Combat
         if(FireTrace(pivot,tip,home,vehicle)<.999||FireTrace(tip,end,home,vehicle)<.998){Stop(DriveTracking.Cover);return;}
         servo.State=DriveTracking.Ready;
         if(!fire||Time<servo.Next)return;
-        PodPulse(servo,part,tip,end,vehicle,actor,null,true,home);
+        PodPulse(servo,part,tip,end,vehicle,actor,null,true,home,ship);
         if(world&&length<=reach)AddImpact(new(end,Time,false){Normal=target.Normal});
     }
 }

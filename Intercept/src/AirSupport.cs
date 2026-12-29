@@ -28,7 +28,7 @@ public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,doub
 public readonly record struct StrikeSelection(int Slot,TacticalView View,V? From,V? To,V? Hover,string Problem)
 {
     public bool Blind {get;init;}=false;
-    internal bool Ready=>From.HasValue&&(Slot==5||To.HasValue)&&string.IsNullOrEmpty(Problem);
+    internal bool Ready=>From.HasValue&&(Slot!=6||To.HasValue)&&string.IsNullOrEmpty(Problem);
     private const double DisplayScale=1.30;
     private static readonly V Mid=new(-285,-17,0);
     internal static V FromChart(V p)=>Mid+(p-TacticalView.Mid)*DisplayScale;
@@ -116,7 +116,7 @@ public sealed partial class Combat
         V? hover=TacticalView.Contains(chart)?strike.View.At(chart):null;
         strike=strike with{Hover=hover};
         V? a=strike.From??hover;
-        V? b=strike.Slot==5?a:strike.To??(strike.From!=null&&strike.From!=hover?hover:null);
+        V? b=strike.Slot!=6?a:strike.To??(strike.From!=null&&strike.From!=hover?hover:null);
         bool blind=false;
         string reason=a==null?"":StrikeProblem(strike.Slot,a.Value,b,Side,out blind);
         strike=strike with{Problem=reason,Blind=blind};
@@ -130,7 +130,7 @@ public sealed partial class Combat
         if(StrikeSelection.Cancel(callPointer)){LeaveStrike(true);return;}
         if(StrikeSelection.Submit(callPointer)){CommitStrike();return;}
         if(strike.Hover is not V point)return;
-        bool start=strike.Slot==5||strike.From==null||strike.To!=null;
+        bool start=strike.Slot!=6||strike.From==null||strike.To!=null;
         strike=start?strike with{From=point,To=null}:strike with{To=point};
         AimStrike();
         if(strike.Problem.Length>0)
@@ -148,6 +148,7 @@ public sealed partial class Combat
 
     private string StrikeProblem(int slot,V a,V? end,int side,out bool blind,bool observer=false)
     {
+        if(slot==7)return CruiserProblem(a,side,out blind,observer);
         blind=false;
         bool line=slot==6;
         V b=line?end??a:a;
@@ -183,15 +184,16 @@ public sealed partial class Combat
     private void CommitStrike()
     {
         AimStrike();
-        int slot=strike.Slot,ticket=1<<(slot-1);
+        int slot=strike.Slot,ticket=slot==7?CallRules.CruiserPass:CallRules.StrikePass;
         if(!strike.Ready||(tickets&ticket)==0||!CanFight||Dead||Driving||!Progression)
         {Cue(Sound.Locked);return;}
         V a=strike.From!.Value,b=strike.To??a;
-        if(!DispatchStrike(slot,a,b,null)){Cue(Sound.Locked);return;}
+        if(!(slot==7?DispatchCruiser(a,null):DispatchStrike(slot,a,b,null))){Cue(Sound.Locked);return;}
         tickets&=~ticket;
         LeaveStrike(false);latchFire=true;
         Cue(Sound.Order);
-        Show("Удар подтверждён   /   3,6 с","Air support confirmed   /   3.6s");
+        if(slot==7)Show("Крейсер в пути   /   4 с","Cruiser inbound   /   4s");
+        else Show("Удар подтверждён   /   3,6 с","Air support confirmed   /   3.6s");
     }
     private bool DispatchStrike(int slot,V a,V b,Bot? issuer)
     {
@@ -250,7 +252,7 @@ public sealed partial class Combat
     private void StrikeDamage(AttackWave wave,V hit,Player player)
     {
         var pass=wave.Path;
-        bool personal=wave.Issuer==null,local=pass.Side==Side;
+        bool local=pass.Side==Side,personal=wave.Issuer==null&&local;
         double Force(V center,double radius,Base? vehicle=null)
         {
             if(pass.Distance(center)>pass.Radius)return 0;
