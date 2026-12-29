@@ -95,7 +95,7 @@ public sealed partial class Combat
 
     private Bot? NearbyPatient()
     {
-        if(!Progression||Dead||Driving||chair!=null||projecting||singleReady)return null;
+        if(!Progression||Dead||Driving||AtGun||projecting||singleReady)return null;
         Bot? best=null;
         double limit=ReachAid;
         foreach(var b in Bots)

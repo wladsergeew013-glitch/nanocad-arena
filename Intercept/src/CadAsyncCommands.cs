@@ -58,8 +58,9 @@ public class Commands
     public void Menu()
     {
         if(GetModelDocument() is not {} doc)return;
-        if(walk is not {Disposed:false})Launch(doc,ArenaDefinition.Port);
-        walk?.OpenSetup();
+        bool first=walk is not {Disposed:false};
+        if(first)Launch(doc,ArenaDefinition.Port);
+        walk?.OpenSetup(first);
     }
     [CommandMethod(CommandGroup,"ICBOMB",CommandFlags.Modal)]
     public void LaunchBomb()
@@ -399,11 +400,13 @@ internal sealed class Walk:IDisposable
     private void OnLeaveModal(object? sender,EventArgs e){if(input is not null)input.Suspended=false;}
 #endif
     private void OnQuit(object? sender,EventArgs e)=>Dispose();
-    internal void OpenSetup()
+    internal void OpenSetup(bool first)
     {
         if(benchmark||disposed||input==null||combat==null)return;
         ++generation;
-        setup=new ModelMenu(MatchPlan.From(scene,combat,showFps),combat.MaxBots,combat.Time>0);
+        var saved=MatchPreset.Read(combat.Levels);
+        var draft=MatchPlan.From(scene,combat,showFps) with{RadioMode=saved?.RadioMode??2};
+        setup=new ModelMenu(first?saved??draft:draft,combat.MaxBots,combat.Time>0,saved);
         input.MenuOpen=true;
         doc.Editor.WriteMessage("\nICMENU   F6 — управление, 1–3 — карта, 4–5 — сторона, Enter — старт.\n");
     }
@@ -501,7 +504,11 @@ internal sealed class Walk:IDisposable
                         if(!disposed){setup?.Refresh();requestCapture=true;}
                         return;
                     }
-                    if(choice==MenuChoice.Start)ApplySetup(setup.Draft);
+                    if(choice==MenuChoice.Start)
+                    {
+                        ApplySetup(setup.Draft);
+                        MatchPreset.Save(setup.Draft);
+                    }
                     setup=null;generation++;camera.Reset();menuLatch=keys.Fire;
                     input.MenuOpen=combat!.MenuOpen;
                     keys=keys with{Actions=null,Dx=0,Dy=0,Aim=false};dt=0;

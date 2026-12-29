@@ -467,6 +467,11 @@ public sealed partial class Combat
         extendOrder=input.Walk;modifyGroup=input.Duck;
         if(!input.Fire)latchFire=false;
         if(!input.UseHeld)releaseTool=false;
+        if(mannedPort>=0)
+        {
+            if(!CanFight||!PortPowered(mannedPort)||!AtControls(mannedPort,player.Eye))LeaveGunport();
+            else if(!inMenu&&!choosingLanguage)AimGunport(input);
+        }
         if(callsOpen)SupportPointer(input);
         else if(MapOpen&&!Demolition)NavigateMap(input,dt);
         else if(Menu is >=0 and <6)
@@ -512,7 +517,7 @@ public sealed partial class Combat
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         ReloadTick();
         if(watchId>0&&(!WatchingShot||input.Aim||!CanFight))LowerTube();
-        if(!inMenu&&chair==null&&!singleReady&&!WatchingShot&&!DroppingTube)Interact(player,input,dt);else {hold=0;hint="";}
+        if(!inMenu&&!AtGun&&!singleReady&&!WatchingShot&&!DroppingTube)Interact(player,input,dt);else {hold=0;hint="";}
         if(Driving)
         {
             if(MenuOpen||inMenu||!wasDriving||choosingLanguage)
@@ -534,7 +539,7 @@ public sealed partial class Combat
         else if(!wasDriving&&!choosingLanguage&&!MenuOpen&&!inMenu)
         {
             if(singleReady)AimTube(player.Camera,dt,input.Aim);
-            else if(input.Aim&&chair==null&&!WatchingShot&&!DroppingTube)ToggleScope();
+            else if(input.Aim&&!AtGun&&!WatchingShot&&!DroppingTube)ToggleScope();
             if(input.Fire&&!latchFire&&CanFight&&!WeaponHidden)Fire(player.Camera);
         }
         ResolveCut(player.Camera);
@@ -568,6 +573,7 @@ public sealed partial class Combat
         if(Driving||Dead||WatchingShot||DroppingTube||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time+1e-9<nextShot)return false;
         if(veilEnd>Time)CloseSound(Sound.Reveal,camera.Eye,true);
         veilEnd=0;
+        if(mannedPort>=0)return FireGunport();
         if(Infiltrator)return BeginCut(camera);
         if(SupportFire(camera))return true;
         if(arcMode&&(Installed&Module.Arc)!=0)
@@ -1100,7 +1106,7 @@ public sealed partial class Combat
     {
         Streams=streams.ToArray(),HeatResult=heatResult,FlameMetres=flameMetres,
         RocketHit=Time<rocketHit.Until?rocketHit:default,ShotMeters=Time<distanceUntil?shotDistance:0,OutOfReach=Time<distanceUntil&&contact==MossTarget.Range,Contact=contact,GuardHit=guardHit,Flights=FlightView(),Bursts=bursts.ToArray(),MossFlights=VisibleMoss(),MossSplashes=mossSplashes.ToArray(),MossNotice=mossNotice,
-        Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,ShoulderView=UseShoulder,PlayerEye=lastEye,PlayerYaw=lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
+        Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,ShoulderView=UseShoulder,PlayerEye=lastEye,PlayerYaw=mannedPort>=0?PortCamera.Yaw:lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,Belt=BeltView(),
         ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot-Windup,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),

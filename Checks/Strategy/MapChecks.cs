@@ -31,6 +31,8 @@ public sealed partial class Combat
             Check(TacticalView.Contains(point+margin)&&TacticalView.Contains(point-margin),"clipped tag");
             Check(!g.grid.Any(cell=>view.OverBaseTag(view.Plot(cell.Point),east)),"obscured generator");
             Check(!view.OverBaseTag(view.Plot(Strongholds.Bay(east)),east),"obscured bay");
+            Check(!view.OverBaseTag(view.Plot(Strongholds.Core(east)),east),"obscured core");
+            Check(!view.OverBaseTag(view.Plot(Strongholds.FlightPad(east)),east),"obscured flight pad");
             foreach(var pos in new[]{point,view.Plot(hq)})
             {
                 g.deployIndex=5;g.dropPin=hq;

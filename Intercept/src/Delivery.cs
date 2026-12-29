@@ -37,7 +37,7 @@ public sealed partial class Combat
     internal static string Recipient(Delivery mode,UiLanguage language,bool auto)=>mode switch{
         Delivery.Crew=>auto?language.Pick("Автопилот","Autopilot"):language.Pick("Бот","Bot"),Delivery.Player=>language.Pick("Вы","You"),_=>language.Pick("Резерв","Hold")};
     private bool SeatPending=>awaitingSeat!=null||home.HQ.Queue.Exists(q=>q.Seat==Delivery.Player);
-    private bool BoardingBusy=>Driving||landingPlayer||chair!=null||projecting||singleReady||Infiltrator;
+    private bool BoardingBusy=>Driving||landingPlayer||AtGun||projecting||singleReady||Infiltrator;
     private int BoardingWait(Base v)=>(int)Math.Ceiling(Math.Max(0,Math.Max(Dead?deadAt+playerWave:freezeEnds,v.AirUntil)-Time));
     private string DeliveryStatus()
     {

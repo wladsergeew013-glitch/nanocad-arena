@@ -5,6 +5,7 @@ namespace CadDustLab;
 internal enum MatchOption { Skill, Bots, Sensitivity, Sound, Language, Detail, Fps, Rounds, Switch }
 internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences TeamSettings,MixLevels Levels,bool Detail,bool Fps)
 {
+    internal int RadioMode {get;init;}=2;
     internal bool Sound=>Levels.Audible;
     internal int RoundLimit {get;init;}=7;
     internal bool SwitchSides {get;init;}=true;
@@ -13,6 +14,7 @@ internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences 
     internal MatchPlan WithMap(ArenaDefinition map)=>this with{Map=map,TeamSettings=TeamSettings with{
         BotCount=map.Demolition?Math.Min(BattleSize.Network,TeamSettings.BotCount):TeamSettings.BotCount}};
     internal MatchPlan WithSide(Team side)=>this with{TeamSettings=TeamSettings with{Side=side}};
+    internal MatchPlan WithAudio(MixLevels levels)=>this with{Levels=levels};
     internal MatchPlan Step(MatchOption setting,int dir,int limit)
     {
         var p=TeamSettings;

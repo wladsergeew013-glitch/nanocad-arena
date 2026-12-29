@@ -101,7 +101,7 @@ internal static partial class WorldArt
         }
     }
 
-    private static void GunportModel(Mesh m,V pivot,V muzzle,int side,bool close)
+    private static void GunportModel(Mesh m,V pivot,V muzzle,int side,bool close,bool live)
     {
         V dir=(muzzle-pivot).Unit;
         int team=side<0?0x50F6E2:0xFF9843;
@@ -112,8 +112,24 @@ internal static partial class WorldArt
         m.Round(muzzle-dir*5,muzzle,Z,5,5,0x576F84);
         m.Round(muzzle,muzzle+dir*.4,Z,3,3,0x0C1726);
         if(!close)return;
+        V rear=new(-side,0,0),across=new(0,1,0);
+        V panel=pivot+rear*18;
+        int ready=live?0x90FFD6:0xDA5837;
+        m.Part(panel-Z*10,panel+Z*10,across,15,2,0x0C1928);
+        var glass=panel+rear*2.2;
+        m.Part(glass-Z*6,glass+Z*7,across,12,.5,live?0x1C5367:0x262F3C);
+        // Lit brackets, central dot, two handles and a separate power strip.
+        var marker=glass+rear*.72;
+        m.Part(marker-Z,marker+Z,across,1,.28,ready);
+        m.Part(marker-Z*9,marker-Z*7,across,8,.28,live?team:ready);
         for(int k=-1;k<=1;k+=2)
         {
+            var handle=panel+across*(18*k);
+            m.Part(handle-Z*11,handle+Z*5,across,2.1,2.7,0x263344);
+            m.Part(handle+Z*5,handle+Z*8,across,2.1,2.7,team);
+            var corner=marker+across*(8*k);
+            m.Part(corner-Z*2,corner+Z*3,across,.8,.28,ready);
+            m.Part(corner-across*(1.9*k)+Z*2,corner-across*(1.9*k)+Z*3.4,across,2,.28,ready);
             V cap=pivot+lateral*(11*k);
             m.Part(cap-dir*6,cap+dir*9,lateral,3,5,team,.8);
             var point=pivot+new V(14*side,k*43,0);

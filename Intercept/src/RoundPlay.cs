@@ -73,7 +73,7 @@ public sealed partial class Combat
     public bool MatchComplete=>Demolition?TWins>=WinsToFinish||CtWins>=WinsToFinish:roundResult!=UiMessage.Empty;
     public double Remaining=>!Demolition?Math.Max(0,(MatchComplete?resultEnds-ResultDuration:Time)-freezeEnds):Rounds?Math.Min(RoundDuration,Math.Max(0,roundEnds-Time)):0;
     public bool CanFight=>!Rounds||(Time>=freezeEnds&&RoundResult.Length==0);
-    public bool CanMove=>chair==null&&!Dead&&!Driving&&!MenuOpen&&CanFight;
+    public bool CanMove=>!AtGun&&!Dead&&!Driving&&!MenuOpen&&CanFight;
     public Spectator Observer {get;}=new();
     public PlayerDeathScene DeathScene {get;}=new();
     public Team PlayerTeam {get;private set;}
@@ -374,7 +374,7 @@ public sealed partial class Combat
         return false;
     }
     internal bool ShowingFall=>FieldCamera.HasValue||DeathScene.Active||Progression&&Dead&&DeathScene.HasBody&&!landingPlayer;
-    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?FieldCamera??DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
+    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?FieldCamera??DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):mannedPort>=0?PortCamera:UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
 }
 
 public enum SpectatorMode {Chase,Free,Plan}

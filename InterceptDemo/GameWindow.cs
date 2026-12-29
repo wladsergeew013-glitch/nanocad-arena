@@ -74,6 +74,12 @@ internal sealed partial class GameWindow : Form
         plan=MatchPlan.From(scene,game,showFps);
         if (!verify)
         {
+            lastChoice=MatchPreset.Read(game.Levels);
+            if(lastChoice is {} saved)
+            {
+                plan=saved;stagedRadio=saved.RadioMode;
+                focus=stagedBomb?1:stagedIce?16:0;
+            }
             if(Updates.OpenAtStartup)updates.Toggle();
             galleryTimer.Tick+=(_,_)=>{if(gallery?.Due==true&&ContainsFocus)Invalidate();};
             updateTimer.Tick+=(_,_)=>RefreshUpdates();

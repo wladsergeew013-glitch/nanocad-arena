@@ -31,15 +31,19 @@ internal sealed record MixLevels(int Master=100,int Steps=100,int Effects=100,in
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException){}
         return Default;
     }
-    internal bool Save(string? path=null)
+    internal bool Save(string? path=null)=>LocalSettings.WriteJson(path??FileName,this);
+}
+
+internal static class LocalSettings
+{
+    internal static bool WriteJson<T>(string target,T settings)
     {
         string? temp=null;
         try
         {
-            string target=path??FileName;
             Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(target))!);
             temp=target+"."+Guid.NewGuid().ToString("N")+".tmp";
-            File.WriteAllText(temp,JsonSerializer.Serialize(this));
+            File.WriteAllText(temp,JsonSerializer.Serialize(settings));
             File.Move(temp,target,true);
             return true;
         }

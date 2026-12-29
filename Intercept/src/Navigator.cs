@@ -146,7 +146,9 @@ internal static partial class CommandScreen
                 string name=type==2?L("Снабжение ","Supply "):type==0?L("Бункер ","Bunker "):
                     (g.Improved&(1<<slot))!=0?L("Огневая ячейка ","Gunport "):L("Укрытие ","Cover ");
                 if(type==2&&(s.Contested||s.Owner!=side))name=L("Отключено ","Offline ");
-                return name+s.Name+"   /   "+g.FacilityHealth[slot]+" HP";
+                string controls=type==1&&(g.Improved&(1<<slot))!=0&&side==s.Owner&&home.East==(side<0)?
+                    L("   /   E с тыла","   /   E at rear"):"";
+                return name+s.Name+"   /   "+g.FacilityHealth[slot]+" HP"+controls;
             }
         }
         foreach(var s in g.Sectors)if(s.Contains(spot))

@@ -8,10 +8,15 @@ public sealed partial class Combat
     private int builder=-1,workSector=-1;
     private double building,factoryReady,constructionUntil;
     private readonly double[] pointZap=new double[Sector.Count];
-    private bool ValidFactory(V p)=>!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
+    private bool ValidFactory(V p)=>!Strongholds.Reserved(p,60)&&!Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
     private bool StartFactory(V spot,bool local)
     {
         if(planning&&(local&&!home.HQ.Engineers||!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20)))return false;
+        if(Strongholds.Reserved(spot,60))
+        {
+            if(local)Show("Оставьте проход к ядру","Keep the core approach clear");
+            return false;
+        }
         if(buildSite!=null||Time<factoryReady||!ValidFactory(spot)||BaseFor(true).Power<20)
         {
             if(local)Show("Нужны свободная площадка вдали от точек и врагов, 20 энергии","Need clear ground away from flags and enemies, 20 power");
@@ -139,7 +144,8 @@ public sealed partial class Combat
         if(releaseTool){hold=0;return;}
         if(Driving||MenuOpen||Dead||!CanFight){hold=0;return;}
         if(Progression&&patient==0&&input.UseHeld&&NearbyPatient()!=null){hold=0;return;}
-        if(Progression&&patient==0&&AccessStation(player,input.Actions?.Contains((int)'E')==true))return;
+        bool tap=input.Actions?.Contains((int)'E')==true;
+        if(Progression&&patient==0&&(AccessStation(player,tap)||AccessGunport(player,tap)))return;
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;
@@ -149,12 +155,12 @@ public sealed partial class Combat
             hold=0;
             var box=crates[crate];
             hint=(box.Health?Language.Pick("E   АПТЕЧКА","E   MEDKIT"):Language.Pick("E   БОЕЗАПАС","E   AMMO"))+"   /   "+box.Uses;
-            if(input.Actions?.Contains((int)'E')==true)UseBox(crate);
+            if(tap)UseBox(crate);
             return;
         }
         if(Progression&&HelpCampus(input.UseHeld&&!input.Fire,dt))return;
         if(Progression&&UseTool(input.UseHeld&&!input.Fire,dt))return;
-        if(!Demolition&&ServiceHint(input.Actions?.Contains((int)'E')==true,input.UseHeld&&!input.Fire,dt))return;
+        if(!Demolition&&ServiceHint(tap,input.UseHeld&&!input.Fire,dt))return;
         if(sector>=0)
         {
             var s=sectors[sector];
@@ -175,7 +181,6 @@ public sealed partial class Combat
         }
         hold=0;
         if(Demolition&&BombSite.At(lastEye)>=0)return;
-        bool tap=input.Actions?.Contains((int)'E')==true;
         var drop=FocusedDrop();
         if(drop==null)return;
         if(!Demolition&&Side<0){hint=Kits[drop.Weapon].Name+Language.Pick("   /   ЧУЖАЯ ПЛАТФОРМА","   /   INCOMPATIBLE");return;}

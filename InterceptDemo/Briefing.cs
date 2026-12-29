@@ -11,6 +11,7 @@ internal sealed partial class GameWindow
     private bool briefing=true;
     private int stagedRadio=2, radioMode=2;
     private MatchPlan plan;
+    private MatchPlan? lastChoice;
     private bool stagedBomb=>plan.Map.Demolition;
     private bool stagedIce=>plan.Map.Snow;
     private bool stagedSound=>plan.Sound;
@@ -64,8 +65,14 @@ internal sealed partial class GameWindow
 
     private void StartPlan(MatchPlan next,FolderMatch? session)
     {
+        next=next with{RadioMode=briefing?stagedRadio:radioMode};
         var (level,pilot,match)=next.Create();
         if(session!=null)match.Attach(session);
+        else
+        {
+            lastChoice=next;
+            if(!verifying)MatchPreset.Save(next);
+        }
         plan=next;
         game.EndRecording();game.Disconnect();game.MixChanged-=audio.UpdateLevels;game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
@@ -82,9 +89,11 @@ internal sealed partial class GameWindow
         new(971,177,561,64),new(971,246,561,64),new(971,315,561,64),new(971,384,561,64),
         new(971,453,561,64),new(971,522,561,64),new(971,591,561,64),
         new(971,684,561,116),new(1024,44,244,56),new(1293,44,239,56),
-        new(65,821,267,55),new(991,821,541,55),new(68,326,842,140),new(690,44,260,56),new(965,44,303,56)
+        new(65,821,267,55),new(991,821,541,55),new(68,326,842,140),new(690,44,260,56),new(965,44,303,56),
+        new(635,125,275,45)
     };
-    private bool Available(int i)=>i>=0 && (i<17||stagedBomb)&&(i!=12||!stagedBomb)&&(i!=15||game.Time>0);
+    private bool Available(int i)=>i==19?lastChoice.HasValue:
+        i>=0 && (i<17||stagedBomb)&&(i!=12||!stagedBomb)&&(i!=15||game.Time>0);
     private int LobbyButton(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=1;
@@ -120,6 +129,11 @@ internal sealed partial class GameWindow
             case 13:ToggleFull();break;
             case 14:HelpWindow();break;
             case 15:briefing=false;Render();return;
+            case 19:
+                plan=lastChoice!.Value.WithAudio(game.Levels);
+                stagedRadio=plan.RadioMode;
+                focus=stagedBomb?1:stagedIce?16:0;
+                break;
         }
         Invalidate();
     }
@@ -130,6 +144,7 @@ internal sealed partial class GameWindow
         switch(key)
         {
             case Keys.F6:case Keys.Enter:Adjust(11,1);break;
+            case Keys.R:Adjust(19,1);break;
             case Keys.D1:case Keys.D2:case Keys.D3:Adjust(key==Keys.D1?0:key==Keys.D2?16:1,1);break;
             case Keys.F4:Adjust(stagedBomb?0:stagedIce?1:16,1);break;
             case Keys.F2:Adjust(9,1);break;
@@ -138,7 +153,7 @@ internal sealed partial class GameWindow
             case Keys.Escape:Adjust(15,1);break;
             case Keys.Tab:case Keys.Up:case Keys.Down:
                 int d=key==Keys.Up||key==Keys.Tab&&shift?-1:1;
-                int[] order={0,16,1,17,18,2,3,4,5,6,7,8,9,10,11,12,13,14,15};
+                int[] order={0,16,1,17,18,2,3,4,5,6,7,8,9,10,19,11,12,13,14,15};
                 do{focus=order[(Array.IndexOf(order,focus)+d+order.Length)%order.Length];}while(!Available(focus));
                 hot=-1;Invalidate();break;
             case Keys.Left:case Keys.Right:case Keys.Space:Adjust(focus,key==Keys.Left?-1:1);break;
@@ -202,6 +217,12 @@ internal sealed partial class GameWindow
             T(a.X+69,70,i==12?"Сетевая игра":full?"В окно":"Во весь экран",21,c,true);
         }
         T(68,147,"01   РЕЖИМ И КАРТА",20,dim,true,true);
+        if(Available(19))
+        {
+            var a=Buttons[19];
+            R(a.X,a.Y,a.Width,a.Height,Over(19)?0x213748:0x12212F);
+            T(a.X+18,147,"R   Прошлый выбор",20,mint,true);
+        }
         T(971,147,"03   НАСТРОЙКИ",20,dim,true,true);
         foreach(int i in new[]{0,16,1})
         {

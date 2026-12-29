@@ -30,17 +30,20 @@ public sealed partial class Combat
         sentryTips=copy;
     }
     private int improved;
+    private static readonly V WestGenerator=new(-3238,98,64.03);
+    internal static V BaseGenerator(bool east)=>east?MirrorNode(WestGenerator):WestGenerator;
+    private static V MirrorNode(V pos)=>new(1728-pos.X,1344-pos.Y,pos.Z);
     private void ResetGrid()
     {
         improved=0;sentryTips=Array.Empty<V>();Array.Clear(postAction,0,postAction.Length);
-        Array.Clear(gateHold,0,gateHold.Length);
+        Array.Clear(gateHold,0,gateHold.Length);Array.Clear(checkPort,0,checkPort.Length);
         ResetSalvage();
         for(int i=0;i<3;i++)
         {
             // Both outdoor arenas reserve flat approaches on the 54 and
             // 110 unit rings. Construction and service use different radii.
-            V pos=i switch{0=>new(-3238,98,64.03),1=>new(-2070,2478,64.03),_=>new(-96,-1474,64.03)};
-            grid[i]=new(pos,0,0);grid[5-i]=new(new V(1728-pos.X,1344-pos.Y,64.03),0,0);
+            V pos=i switch{0=>BaseGenerator(false),1=>new(-2070,2478,64.03),_=>new(-96,-1474,64.03)};
+            grid[i]=new(pos,0,0);grid[5-i]=new(MirrorNode(pos),0,0);
         }
     }
     private double Generation(int side)
@@ -220,10 +223,11 @@ public sealed partial class Combat
         for(int i=0;i<Sector.Count;i++)
         {
             int port=i+Sector.Count;
-            if((improved&(1<<port))!=0&&Time>=postAction[port])
+            if((improved&(1<<port))!=0&&Time>=checkPort[i])
             {
+                checkPort[i]=Time+.10;
                 UpdateShutter(i,player);
-                GunportTick(i,player);
+                if(i!=mannedPort&&Time>=postAction[port])GunportTick(i,player);
             }
             if((improved&(1<<i))==0||Time<postAction[i])continue;
             // The structure retains its builder's faction after a commander switch.

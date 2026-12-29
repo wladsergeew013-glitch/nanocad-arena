@@ -171,7 +171,7 @@ internal static class InspectHud
             {
                 Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],Combat.PortHull,w.Side<0,
                     "ОГНЕВАЯ ЯЧЕЙКА","GUNPORT",offline?status:w.Shutter?L("Ворота пропускают своих","Opens for friendly infantry"):
-                        L("Фронтальный огонь по пехоте","Frontal anti-infantry fire"));
+                        (w.Side<0)==g.Economy.Home.East?L("E с тыла   /   ЛКМ огонь","E at rear   /   LMB fire"):L("Фронтальный огонь по пехоте","Frontal anti-infantry fire"));
                 continue;
             }
             bool active=k<Sector.Count&&(g.Improved&(1<<k))!=0;

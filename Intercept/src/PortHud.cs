@@ -200,7 +200,7 @@ internal static class PortHud
                 Rect(-800,-450,thickness,900,0xF35D48);
                 Rect(800-thickness,-450,thickness,900,0xF35D48);
             }
-            if(!game.Scoped && game.RoundResult.Length==0)
+            if(!game.Scoped && game.Calls.Gunport==null && game.RoundResult.Length==0)
             {
                 V delta=(duel?site.Center:warning?Sector.Location(Strongholds.Gate(home.East)):
                     exposed?Strongholds.Beacon(!home.East):Sector.Location(Strongholds.Objective(game.Sectors,home.East)))-game.PlayerEye;

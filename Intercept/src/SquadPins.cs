@@ -21,6 +21,8 @@ public sealed partial class Combat
         var headquarters=Strongholds.Position(east);
         var focus=mapView.Plot(headquarters);
         var bay=mapView.Plot(Strongholds.Bay(east));
+        var core=mapView.Plot(Strongholds.Core(east));
+        var air=mapView.Plot(Strongholds.FlightPad(east));
         var depot=mapView.Plot(Depot(east));
         var staging=Strongholds.Rear(east);
         var rear=mapView.Plot(staging);
@@ -33,7 +35,7 @@ public sealed partial class Combat
         var visible=Squad().Skip(squadPage*9).Take(9).ToArray();
         bool AtRear(Bot b)=>LargeBattle&&Across(b.Eye,staging)<=480;
         bool CanPlace(Bot b)=>b.Alive&&!b.Enemy&&b!=seat&&!b.Pilot&&
-            (Across(b.Eye,headquarters)<=480||AtRear(b)||LargeBattle&&
+            (Strongholds.InCompound(b.Eye,east)||AtRear(b)||LargeBattle&&
              Across(b.Eye,b.Home)<155&&Across(b.Home,headquarters)<1750)&&
             (!LargeBattle||visible.Contains(b));
         foreach(var b in Bots)
@@ -46,7 +48,7 @@ public sealed partial class Combat
         {
             if(icon.X<TacticalView.Left+13||icon.X>TacticalView.Right-13||
                icon.Y<TacticalView.Bottom+13||icon.Y>TacticalView.Top-13)return false;
-            if(Near(icon,focus,29)||Near(icon,bay,24)||Near(icon,gate,30)||Near(icon,depot,23)||
+            if(Near(icon,focus,29)||Near(icon,bay,24)||Near(icon,core,24)||Near(icon,air,23)||Near(icon,gate,30)||Near(icon,depot,23)||
                Near(icon,rear,32)||(!Dead&&!Driving&&Near(icon,self,23)))return false;
             if(tag is {} t&&Math.Abs(t.X-icon.X)<TacticalView.TagHalfWidth+13&&
                Math.Abs(t.Y-icon.Y)<TacticalView.TagHalfHeight+13)return false;
@@ -67,7 +69,7 @@ public sealed partial class Combat
             {
                 // Battalion entries now start on several exit lanes. Fan out
                 // the active page around each unit, not around the old dock.
-                var center=LargeBattle?anchor:focus;
+                var center=LargeBattle||!Near(focus,anchor,52)?anchor:focus;
                 double best=LargeBattle?120*120:90*90;
                 int extent=LargeBattle?4:3;
                 for(int row=-extent;row<=extent;row++)

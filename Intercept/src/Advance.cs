@@ -14,11 +14,12 @@ public sealed partial class Combat
         // Tab covers the whole tactical map. Ignore orders and purchases under it.
         if(Progression&&MapOpen&&keys.Score)keys=new GameInput(Score:true);
         dt = Compat.Clamp(dt, 0, .08);
+        int aimPort=mannedPort;
         bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
         bool language = LanguageMenuInput(keys);
         bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
-        if (!language && !Dead && !Driving && !MenuOpen) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
+        if (!language && !Dead && !Driving && !MenuOpen && mannedPort<0) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
         Sprinting = !Demolition && (!Progression||suit!=2) && !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
             !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
         V startEye=player.Eye;
@@ -39,6 +40,6 @@ public sealed partial class Combat
         Step(dt, player, keys);
         ShoulderTick(player);
         PublishPeer(player);
-        return hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;
+        return aimPort!=mannedPort||hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;
     }
 }

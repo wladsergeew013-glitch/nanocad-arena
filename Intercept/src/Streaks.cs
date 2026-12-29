@@ -28,6 +28,7 @@ public readonly record struct Emplacement(V Eye,bool East,double Ready,double En
 public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Single,bool Seated,int Left,Emplacement[] Pads)
 {
     public int Integrity {get;init;}=0;
+    public GunportView? Gunport {get;init;}=null;
     public StrikeSelection Strike {get;init;}=default;
     public LaunchSight Optic {get;init;}=default;
     public double Discard {get;init;}=0;
@@ -41,8 +42,8 @@ public sealed partial class Combat
     private int run,tickets;
     // Escape lowers an active optic. At the hip it pauses the game,
     // leaving the unspent one-shot weapon in the operator's hands.
-    internal bool EscapeHandledBySupport=>projecting||(singleReady&&sightUp)||WatchingShot||chair!=null;
-    internal bool InSupport=>projecting||singleReady||WatchingShot||chair!=null;
+    internal bool EscapeHandledBySupport=>projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
+    internal bool InSupport=>projecting||singleReady||WatchingShot||AtGun;
     private V callPointer;
     private int callSlot;
     private string problem="";
@@ -89,6 +90,7 @@ public sealed partial class Combat
     {
         string L(string a,string b)=>Language.Pick(a,b);
         if(!StationSpace(caller?.IsCt??Side<0))return L("Уже 4 станции","4 active stations");
+        if(Strongholds.Reserved(spot,30))return L("Оставьте проход к ядру","Keep the core approach clear");
         if(postsInPlay.Any(post=>Across(spot,post.Eye)<112))return L("Рядом станция","Station nearby");
         if(PodNearby(spot,CapsuleHull.Turret))return L("Сброс капсулы","Pod landing");
         if(sectors.Any(s=>Across(spot,s.Center)<(s.Hull>0?122:66)))return L("Рядом редут","Outpost nearby");
@@ -138,12 +140,13 @@ public sealed partial class Combat
             int idx=postsInPlay.IndexOf(held);
             if(idx>=0)postsInPlay[idx]=held with{Driver=-1};
         }
-        ClearSight();strike=default;spentLauncher=-5;run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;
+        ClearSight();strike=default;spentLauncher=-5;run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;mannedPort=-1;
     }
     private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();}
     private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
-    private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,chair.HasValue,chair?.Charge??0,postsInPlay.ToArray())
-    {Strike=strike,Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Integrity=chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
+    private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,AtGun,chair?.Charge??0,postsInPlay.ToArray())
+    {Strike=strike,Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Gunport=PortView(),
+        Integrity=mannedPort>=0?endurance[Sector.Count+mannedPort]:chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
     internal void Earn(Bot? actor)
     {
         if(!Progression||resolvingStrike)return;
@@ -231,6 +234,11 @@ public sealed partial class Combat
         if(projecting)
         {
             if(key is 27 or 'Q' or '0')projecting=false;
+            return true;
+        }
+        if(mannedPort>=0)
+        {
+            if(key=='E'||key==27)LeaveGunport();
             return true;
         }
         if(chair is {} mount)

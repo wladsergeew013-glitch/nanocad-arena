@@ -61,6 +61,7 @@ public sealed partial class Combat
             : won ? new("РАУНД ВЫИГРАН", "ROUND WON") : new("РАУНД ПРОИГРАН", "ROUND LOST");
         if(!Demolition)
             roundResult=result==0?new("НИЧЬЯ","DRAW"):new("ЯДРО РАЗРУШЕНО","CORE DESTROYED");
+        if(mannedPort>=0)LeaveGunport();
         resultEnds = Time + ResultDuration;
         Scoped = false;
         CloseMenu();

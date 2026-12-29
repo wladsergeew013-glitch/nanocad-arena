@@ -161,7 +161,14 @@ internal sealed partial class ModelMenu
         g.Text(1008,740,active?(started?L("Начать заново","Restart match"):L("Начать матч","Start match")):L("Выбрать карту","Choose a map"),34,Dark);
         g.Text(1396,734,active?"ENTER":"F6",23,0x1A4D4B);
         g.Line(1474,725,1510,725,4,Dark);g.Line(1495,709,1510,725,4,Dark);g.Line(1495,741,1510,725,4,Dark);
-        g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     J  Камера","1-3  Map     4-5  Team     J  Camera"):
+        if(active&&lastChoice!=null)
+        {
+            bool hover=mouse&&Restore.Has(x,y);
+            g.Text(62,850,L("1-3 Карта  4-5 Сторона","1-3 Map  4-5 Team"),20,Dim);
+            g.Box(Restore.X,Restore.Y,Restore.Width,Restore.Height,hover?0x234656:0x163346);
+            g.Text(Restore.X+20,852,L("R   Прошлый выбор","R   Last setup"),22,hover?Ink:Sea);
+        }
+        else g.Text(62,850,active?L("1-3  Карта     4-5  Сторона     J  Камера","1-3  Map     4-5  Team     J  Camera"):
             L("F6   Включить управление          ICSTOP   Закрыть","F6   Enable controls          ICSTOP   Close"),21,active?Dim:Sea);
 #if LINUX
         if(!started)g.Text(991,850,L("Esc   Выйти","Esc   Exit"),21,over==Back?Ink:Dim);

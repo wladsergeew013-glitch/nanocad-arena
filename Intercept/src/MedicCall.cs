@@ -95,7 +95,7 @@ public sealed partial class Combat
     private const double DressingRange=100,DressingDuration=4;
     private bool CanDress(Bot? victim)
     {
-        if(victim==null)return !Dead&&Health<100&&!Driving&&!landingPlayer&&chair==null&&
+        if(victim==null)return !Dead&&Health<100&&!Driving&&!landingPlayer&&!AtGun&&
             Time>=damageUntil&&Time>=bandageAt;
         return victim.Alive&&victim!=seat&&!EnRoute(victim)&&victim.Health<100+10*BaseFor(victim.IsCt).Gear&&
             (victim.HitUntil==0||Time>=victim.HitUntil+.66)&&Time>=victim.BandageAt;

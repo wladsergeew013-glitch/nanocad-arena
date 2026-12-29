@@ -17,6 +17,7 @@ internal sealed class Program : IDisposable
     private Player player;
     private Combat game;
     private ModelMenu? menu;
+    private MatchPlan? lastChoice;
     private bool running=true,playing,started,showFps=true,saveShot,autoPaused;
     private int fps,frames;
 
@@ -41,8 +42,12 @@ internal sealed class Program : IDisposable
         if(!verify&&Updates.OpenAtStartup)updates.Toggle();
         player=new Player(scene);
         game=new Combat(scene,true);
-        if(!testing)game.SetLevels(MixLevels.Read());
-        menu=new ModelMenu(MatchPlan.From(scene,game,showFps),game.MaxBots,false);
+        if(!testing)
+        {
+            game.SetLevels(MixLevels.Read());
+            lastChoice=MatchPreset.Read(game.Levels);
+        }
+        menu=new ModelMenu(lastChoice??MatchPlan.From(scene,game,showFps),game.MaxBots,false,lastChoice);
         display=new Display(verify);
         sound=SDL_InitSubSystem(Audio)==0;
         if(!sound)Console.Error.WriteLine(Error);
@@ -54,8 +59,10 @@ internal sealed class Program : IDisposable
         game.Disconnect();
         (scene,player,game)=draft.Create();
         showFps=draft.Fps;
+        lastChoice=draft;
         if(!testing)
         {
+            MatchPreset.Save(draft);
             game.ReadCameraChoice();
             game.RecordMatches("Linux x64");
             audio.UpdateLevels(game.Levels);
@@ -136,7 +143,8 @@ internal sealed class Program : IDisposable
                 if(key==0x73)
                 {
                     Play(false);
-                    menu=new ModelMenu(MatchPlan.From(scene,game,showFps),game.MaxBots,true);
+                    menu=new ModelMenu(MatchPlan.From(scene,game,showFps),game.MaxBots,true,
+                        lastChoice?.WithAudio(game.Levels));
                     return;
                 }
                 if(key==0x75||(!playing&&key is 13 or 27)||
@@ -299,6 +307,18 @@ internal sealed class Program : IDisposable
                 if(!game.MapOpen)throw new InvalidOperationException("Command map failed");
                 Press(16);
                 Step(.025);
+                var previous=game;
+                Press(61); // F4: edit the draft without touching the running match.
+                Press(32);
+                Capture("edit-match");
+                if(menu?.Draft.Map!=ArenaDefinition.Foundry)throw new InvalidOperationException("Draft edit failed");
+                Press(21); // R
+                Capture("restore-match");
+                if(menu?.Draft!=lastChoice||menu?.Draft.Map!=map)throw new InvalidOperationException("Last match shortcut failed");
+                Press(41); // Esc
+                Step(.025);
+                if(menu!=null||playing||game!=previous)throw new InvalidOperationException("Cancel replaced match");
+                Press(63);
             }
             Press(63); // F6
             Capture($"pause-{index}");

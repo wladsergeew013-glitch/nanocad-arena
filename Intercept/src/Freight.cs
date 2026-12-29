@@ -26,6 +26,56 @@ internal static class Freight
         const int navy=0x152636,glass=0x38687B,amber=0xFFC26B,ivory=0xEDE6D1;
         switch(mat)
         {
+            case "motorpool":
+            case "stronghold":
+            {
+                // Only the two compounds have this material. Civilian stations,
+                // warehouses and ruins keep their neutral cladding on both maps.
+                bool east=points[0].X>TacticalView.WorldMid.X;
+                bool garage=mat=="motorpool";
+                int team=Banner.Color(east),steel=east?0x2F646F:0x46566D;
+                int window=east?0xB0FFF5:0xFFE0A6;
+                double height=garage?148:72;
+                Paint(lo,0,hi-lo,height,steel,3100);
+                Band(0,10,navy);Band(10,2,team);
+                Band(height-16,16,navy);Band(height-11,6,team);
+                if(garage)
+                {
+                    Band(93,26,navy);
+                    for(double x=Math.Floor(lo/36)*36;x<hi;x+=36)
+                    {
+                        Paint(x+3,96,29,19,glass);
+                        Paint(x+4,108,27,6,window,1200);
+                        Paint(x,12,3,80,navy,980);
+                    }
+                }
+                // Use a single badge per wall, aligned across BSP splits. The
+                // medical cross belongs exclusively to supply and field aid.
+                var center=garage?Strongholds.Bay(east)+new V(east?62:-62,0,0):
+                    (points[0]-Strongholds.Core(east)).Length<160?Strongholds.Core(east):Strongholds.Position(east);
+                double mid=center.Dot(u);
+                Paint(mid-26,15,52,38,navy,2200);
+                for(int k=-1;k<=1;k+=2)
+                {
+                    double vent=mid+(garage?66:43)*k;
+                    Paint(vent-(garage?25:12),18,garage?50:24,32,navy,1500);
+                    for(int i=0;i<4;i++)Paint(vent-(garage?21:9),22+7*i,garage?42:18,3,steel,1250);
+                    // Each badge half is a clipped sloping band. A split can
+                    // run across its centre, but never changes the slope.
+                    void Stripe(double z,double slope,double h,int color)
+                    {
+                        double a=Math.Max(lo,mid+(k<0?-19:0)),b=Math.Min(hi,mid+(k<0?0:19));
+                        if(b-a<.2||bottom>z+Math.Max(0,slope)+h||top<z+Math.Min(0,slope))return;
+                        double y1=z+Math.Abs(a-mid)*slope/19,y2=z+Math.Abs(b-mid)*slope/19;
+                        if(Math.Min(y1,y2)<bottom||Math.Max(y1,y2)+h>top)return;
+                        art.Add(new(new[]{Point(a,y1),Point(b,y2),Point(b,y2+h),Point(a,y1+h)},color,2000));
+                    }
+                    if(east){Stripe(43,-12,6,team);Stripe(19,12,6,team);}
+                    else {Stripe(42,-11,7,team);Stripe(30,-11,6,team);}
+                }
+                if(east)Paint(mid-3,31,6,6,window,1300);
+                break;
+            }
             case "tram":
                 Band(242,7,navy);Band(263,6,ivory);Band(274,50,0xF8DEC0);
                 Band(324,8,0x953728);
@@ -82,7 +132,7 @@ internal static class Freight
 
     internal static Layer[] Bake(V[] points,V normal,string material,bool demolition,int id)
     {
-        if(material is "pier" or "tram" or "viaduct" or "bridge" or "keel" or "gantry")
+        if(material is "pier" or "tram" or "viaduct" or "bridge" or "keel" or "gantry" or "motorpool" or "stronghold")
             return Landmark(points,normal,material);
         if(points.Length!=4||normal.Z<-.1||
             material is not ("crate" or "cargo" or "slate" or "frost" or "hangar" or "signal" or "tower"))

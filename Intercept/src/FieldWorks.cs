@@ -9,6 +9,7 @@ public sealed partial class Combat
     // a casualty, a living soldier or a vehicle passing through the work site.
     private bool FreeBuildSpace(ShelterWall piece)
     {
+        if(Strongholds.Reserved(piece))return false;
         foreach(var pod in pods)if(CapsuleHull.Intersects(pod.Position,piece))return false;
         foreach(var g in posts)if((g.Hull>0||g.Expire>Time)&&CapsuleHull.Intersects(g.Position,piece))return false;
         foreach(var post in postsInPlay)if(post.Fold<=0&&piece.Overlaps(post.Eye,false))return false;
@@ -63,7 +64,7 @@ public sealed partial class Combat
         if(!Dead&&!Driving&&StationAt(lastEye,Side)>=0)
         {
             if(Time>=damageUntil+2.16)Health=Math.Min(100,Health+StationRate);
-            if(!Infiltrator&&!singleReady&&chair==null&&Weapon.Shape!="knife")
+            if(!Infiltrator&&!singleReady&&!AtGun&&Weapon.Shape!="knife")
             {
                 var key=Weapon.Rule.Ammo.Id;
                 if(reserves.TryGetValue(key,out int ammo))reserves[key]=SupplyRound(ammo,Weapon);
@@ -148,30 +149,30 @@ public sealed partial class Combat
     private void GunportTick(int id,Player player)
     {
         int slot=Sector.Count+id,side=sectors[id].Owner;
-        postAction[slot]=Time+.25;
         if(side==0||!HasWall(slot,side))return;
         bool east=side<0;
-        var pivot=PortPivot(id);
-        V from=pivot+new V(4*side,0,0),tip=default;
+        V from=PortBreech(id,side),tip=default,point=default;
         double nearest=east?360:430;
-        int damage=east?6:12;
+        int damage=PortDamage(east);
         Bot? target=null;
         void Consider(V eye,Bot? victim)
         {
-            var d=eye-pivot;
+            var d=eye-from;
             if(d.Length>=nearest||d.X*side<Math.Max(15,d.Length*.48)||Math.Abs(d.Z)>d.Length*.31)return;
-            var muzzle=pivot+d.Unit*Math.Min(41,d.Length-1);
-            if(FireTrace(from,eye)<.999)return;
-            nearest=d.Length;tip=muzzle;target=victim;
+            var hit=FirstContact(from,eye,side,null,from,player,1,1,fromVehicle:true);
+            if(hit.Kind!=MossTarget.Actor||hit.Victim!=victim)return;
+            nearest=d.Length;target=victim;
+            point=from+d*hit.Fraction;
+            tip=from+d.Unit*Math.Min(37,d.Length*hit.Fraction*.9);
         }
         foreach(var b in Bots)
             if(b.Alive&&b.IsCt!=east&&SpotBot(b,from))Consider(b.Eye,b);
         if(Side!=side&&!Dead&&!Driving&&SpotPlayer(from))Consider(player.Eye,null);
         if(tip==default)return;
         postAction[slot]=Time+(east?.75:.5);
-        SetSentryTip(slot,tip);
-        TraceLight(tip,target?.Eye??player.Eye,east?0x6FFFEE:0xFFBB55,true);
-        if(target!=null)Damage(target,damage,false,target.Eye,item:"PORT",source:tip);
+        SetSentryTip(slot,from+(point-from).Unit*37);
+        EmplacedTrace(tip,point,east);
+        if(target!=null)Damage(target,damage,false,point,item:"PORT",source:tip);
         else
         {
             HurtPlayer(damage,player,tip);

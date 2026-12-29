@@ -61,6 +61,7 @@ public sealed partial class Combat
     private IEnumerable<Recon> Scouts(bool east)
     {
         yield return new(Strongholds.Position(east),640);
+        yield return new(Strongholds.Core(east),330);
         yield return new(Strongholds.Rear(east),500);
         if(!Dead&&(Side<0)==east)yield return new(lastEye,545);
         foreach(var b in Bots)if(b.Alive&&b.IsCt==east)yield return new(b.Eye,545);
@@ -83,7 +84,8 @@ public sealed partial class Combat
         var point=scene.Navigation.Nearest(mark).Closest(mark);
         if(Math.Abs(point.X-mark.X)>18||Math.Abs(point.Y-mark.Y)>18||
             !scene.CanOccupy(point)||!scene.TryWalk(point,new V(),out spot,32)||!scene.OpenColumn(spot)||
-            (spot-Strongholds.Position(true)).Length<420||BlockedLanding(spot)||!Intel(spot))return false;
+            (spot-Strongholds.Position(true)).Length<420||Strongholds.Reserved(spot,vehicle?90:CapsuleHull.Body)||
+            BlockedLanding(spot)||!Intel(spot))return false;
         if(vehicle)
         {
             for(int i=0;i<8;i++)

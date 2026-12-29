@@ -18,7 +18,19 @@ public sealed partial class Combat
                 g.Time=g.freezeEnds+16;
                 g.suit=2;
                 using var owner=FolderMatch.Create(root,true,9);
-                using var join=FolderMatch.Join(FolderMatch.Find(root).Single());
+                RoomInfo Current()=>FolderMatch.Find(root).Single();
+                var room=Current();
+                ExpectArms(room.Status==RoomStatus.Available,"owner lease");
+                using(var guest=FolderMatch.Join(room))
+                {
+                    ExpectArms(Current().Status==RoomStatus.Full,"guest lease");
+                    bool rejected=false;
+                    try{using var duplicate=FolderMatch.Join(room);}
+                    catch(IOException){rejected=true;}
+                    ExpectArms(rejected,"stale invitation cannot take an occupied seat");
+                }
+                ExpectArms(Current().Status==RoomStatus.Available,"seat released");
+                using var join=FolderMatch.Join(room);
                 g.Attach(owner);
                 var sounds=new List<GameAudio.Voice>();
                 g.Stepped+=sounds.Add;

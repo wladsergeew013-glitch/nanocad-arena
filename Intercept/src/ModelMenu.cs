@@ -25,6 +25,8 @@ internal sealed partial class ModelMenu
         new(980,544,560,60),new(980,669,560,112),new(980,811,560,57),new(928,29,258,58),new(1198,29,342,58)
     };
     private static readonly ArenaDefinition[] Arenas={ArenaDefinition.Port,ArenaDefinition.Glacier,ArenaDefinition.Foundry};
+    private static readonly Rect Restore=new(366,812,295,63);
+    private readonly MatchPlan? lastChoice;
     private readonly int limit;
     private readonly bool started;
     private bool firing,mouse;
@@ -36,9 +38,17 @@ internal sealed partial class ModelMenu
     private bool pending=true;
     private bool visible;
     internal bool Dirty {get=>pending||visible&&gallery?.Due==true;private set=>pending=value;}
-    internal ModelMenu(MatchPlan draft,int botLimit,bool started)
+    internal ModelMenu(MatchPlan draft,int botLimit,bool started,MatchPlan? lastChoice=null)
     {
         Draft=draft;limit=botLimit;this.started=started;focus=Array.IndexOf(Arenas,Draft.Map);
+        this.lastChoice=lastChoice;
+    }
+    private void RestoreChoice()
+    {
+        if(lastChoice is not {} saved)return;
+        Draft=saved;
+        focus=Array.IndexOf(Arenas,Draft.Map);
+        Dirty=true;
     }
     private int Hit()
     {
@@ -93,6 +103,7 @@ internal sealed partial class ModelMenu
         if(input.Actions!=null)foreach(int key in input.Actions)
         {
             if(key==27)return MenuChoice.Cancel;
+            if(key=='R'){mouse=false;RestoreChoice();continue;}
             if(key==13)return !mouse&&focus==Back?MenuChoice.Cancel:
                 !mouse&&focus==Network&&!Draft.Map.Demolition?MenuChoice.Network:MenuChoice.Start;
             if(key is KeyActions.NextWeapon or KeyActions.PreviousWeapon)
@@ -121,6 +132,7 @@ internal sealed partial class ModelMenu
         if(click)
         {
             mouse=true;Dirty=true;
+            if(Restore.Has(x,y)){RestoreChoice();return MenuChoice.Edit;}
             int index=Hit();
             return Change(index,x<(index==14?1057:1288)?-1:1);
         }

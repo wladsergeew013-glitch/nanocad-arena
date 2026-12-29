@@ -91,7 +91,7 @@ public sealed partial class Combat
         if(key is '0' or 27){suitOpen=false;return;}
         if(key=='7'&&Progression&&PlayerTeam==Team.CT)
         {
-            if(chair!=null||singleReady||projecting||Driving){Show("Сначала выйдите из режима поддержки","Exit support first");return;}
+            if(AtGun||singleReady||projecting||Driving){Show("Сначала выйдите из режима поддержки","Exit support first");return;}
             if(HeavyEquipped){Show("Сначала снимите тяжёлый комплект","Remove heavy equipment first");return;}
             if(!Attained(70))return;
             Armor=(licenses&8)==0?50:Math.Min(Armor,50);licenses|=8;suit=3;Equip(Kits["knife"],false);suitOpen=false;

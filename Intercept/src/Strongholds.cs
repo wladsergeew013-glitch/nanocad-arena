@@ -10,14 +10,35 @@ public static class Strongholds
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.
     public static int Pressure(double elapsed)=>elapsed>=1200?6:elapsed>=720?3:1;
-    public static V Position(bool east)=>new(east?4916:-3188,672,0);
+    // The HQ sits behind the motor pool. Keep the vehicle exits and infantry
+    // assault lanes tied to the front of the compound, not the rear building.
+    private static V Forecourt(bool east)=>new(east?4916:-3188,672,0);
+    public static V Position(bool east)=>Forecourt(east)+new V(east?288:-288,0,0);
     public static V Core(bool east)=>east?new(4518,379,0):new(-2790,965,0);
-    public static V Bay(bool east)=>Position(east)+new V(east?-6:6,east?207:-207,64.03);
+    internal const double CoreClearance=144;
+    internal static bool Reserved(V site,double radius)
+    {
+        double r=CoreClearance+radius;
+        static double Distance2(V d)=>d.X*d.X+d.Y*d.Y;
+        return Distance2(site-Core(false))<r*r||Distance2(site-Core(true))<r*r;
+    }
+    internal static bool Reserved(ShelterWall piece)
+    {
+        static bool Near(ShelterWall w,V p)
+        {
+            double x=p.X-Math.Clamp(p.X,w.Low.X,w.High.X),y=p.Y-Math.Clamp(p.Y,w.Low.Y,w.High.Y);
+            return x*x+y*y<CoreClearance*CoreClearance;
+        }
+        return Near(piece,Core(false))||Near(piece,Core(true));
+    }
+    internal static bool InCompound(V point,bool east)=>
+        (point-Position(east)).Length<460||(point-Forecourt(east)).Length<460;
+    public static V Bay(bool east)=>Forecourt(east)+new V(east?-6:6,east?207:-207,64.03);
     internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // A separate apron keeps landings clear of the main vehicle exit.
     public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-652:652,0);
-    public static V Approach(bool east)=>Position(east)+new V(east?-245:245,0,64.03);
+    public static V Approach(bool east)=>Forecourt(east)+new V(east?-245:245,0,64.03);
     // A pod can use the initial cursor, even when the defence tower is up.
     public static V DropAim(bool east)=>Approach(east)+new V(east?-138:138,-172,0);
     public static V Beacon(bool east)=>Core(east)+new V(0,0,125);

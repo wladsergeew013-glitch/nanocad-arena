@@ -10,7 +10,7 @@ public readonly record struct DropPod(int Id,V Position,double Arrival,bool Guar
         double u=Remaining(time);
         // Keep a real touchdown velocity. A long ease-out parked the
         // bottom plate inside standing infantry for almost a second.
-        return (354-Position.Z)*u*(1.9-.9*u);
+        return (Scene.DropCeiling-CapsuleHull.Cannon+64-Position.Z)*u*(1.9-.9*u);
     }
     public CameraPose Inside(double time)
     {
@@ -61,6 +61,7 @@ public sealed partial class Combat
     }
     private bool PadConflict(V spot)
     {
+        if(Strongholds.Reserved(spot,CapsuleHull.Body))return true;
         foreach(var p in postsInPlay)if(Across(p.Eye,spot)<CapsuleHull.Turret)return true;
         foreach(var c in crates)if(Across(c.Ground,spot)<CapsuleHull.Box)return true;
         foreach(var s in sectors)if(Across(s.Center,spot)<(s.Hull>0?CapsuleHull.Tower:CapsuleHull.Pole))return true;

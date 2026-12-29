@@ -79,6 +79,7 @@ public sealed partial class Combat
                     }
                 }
             }
+            if(i==mannedPort&&control!=Side)LeaveGunport();
             sectors[i]=s with{Owner=control,Lift=lift,West=west,East=east,
                 Capturing=lift==side?0:side,Contested=west==east&&west!=0};
         }

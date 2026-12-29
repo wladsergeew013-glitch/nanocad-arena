@@ -65,6 +65,8 @@ public sealed partial class FolderMatch
         if((File.GetAttributes(path)&(FileAttributes.ReparsePoint|FileAttributes.Directory))!=FileAttributes.Directory)
             throw new IOException("Выберите папку матча без перенаправления.");
     }
+    private static bool SharingViolation(IOException error)=>
+        (error.HResult&65535) is 32 or 33||OperatingSystem.IsLinux()&&error.HResult==11; // EAGAIN
     private static bool Busy(string file)
     {
         if(!Exists(file))return false;
@@ -73,7 +75,7 @@ public sealed partial class FolderMatch
             using var probe=new FileStream(file,FileMode.Open,FileAccess.Write,FileShare.ReadWrite);
             return false;
         }
-        catch(IOException e) when((e.HResult&65535) is 32 or 33){return true;}
+        catch(IOException e) when(SharingViolation(e)){return true;}
     }
     private static RoomInfo? Inspect(string path,bool? exact=null)
     {
@@ -132,7 +134,7 @@ public sealed partial class FolderMatch
     {
         UnauthorizedAccessException=>"Нет доступа. Нужна общая папка с правами чтения и записи.",
         FileNotFoundException or DirectoryNotFoundException=>"Путь не найден. Уточните адрес у ведущего.",
-        IOException io when (io.HResult&65535) is 32 or 33=>"Место уже занято. Обновите список.",
+        IOException io when SharingViolation(io)=>"Место уже занято. Обновите список.",
         InvalidDataException or IOException or InvalidOperationException=>e.Message,
         _=>"Проверьте путь и доступ к общей папке."
     };

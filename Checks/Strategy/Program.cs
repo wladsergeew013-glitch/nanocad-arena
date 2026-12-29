@@ -18,6 +18,20 @@ public sealed partial class Combat
         if(args.Length==1&&args[0]=="--arsenal-check")return CheckArsenal();
         if(args.Length>0&&args[0]=="--front-report")return FrontReport(args);
         if(args.Length==1&&args[0]=="--front-check")return CheckFront();
+        if(args.Length==1&&args[0]=="--field-check")
+        {
+            foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
+            {
+                var scene=Scene.Load(map);
+                foreach(bool east in new[]{false,true})
+                {
+                    CheckCompound(scene,east);
+                    CheckMapIcons(scene,east);
+                    CheckFieldWorks(scene,east);
+                }
+            }
+            return 0;
+        }
         if(args.Length==1&&args[0]=="--movement-check")return Scene.CheckMovement();
         if(args.Length==1&&args[0]=="--projection-check")return ProjectionCheck.Run();
         if(args.Length==1&&args[0]=="--formation-check")return CheckFormation();
@@ -35,7 +49,8 @@ public sealed partial class Combat
             });
             return 0;
         }
-        if(args.Length!=0){Console.Error.WriteLine("Strategy [--placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        if(args.Length!=0){Console.Error.WriteLine("Strategy [--field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --room-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
+        CheckMatchPresets();
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
@@ -49,6 +64,7 @@ public sealed partial class Combat
                 CheckGates(scene,east);
                 CheckRelief(scene,east);
                 CheckGunner(scene,east);
+                CheckCompound(scene,east);
                 CheckMapIcons(scene,east);
                 CheckAssault(scene,east);
                 CheckFieldWorks(scene,east);

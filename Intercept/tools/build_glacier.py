@@ -1,6 +1,6 @@
 """White Quarter. Reuse the two production bays and fixed objective sockets only."""
 import json
-from build_port import Box, build_assets, obstacle, opposite, outer, west, east, half, bake, Path, expand
+from build_port import Box, build_assets, obstacle, opposite, outer, west, east, half, bake, Path, expand, check_bases
 from build_relay_yard import write_json
 
 # West is a compact rail district, east is a broad, wind-scoured escarpment.
@@ -155,8 +155,8 @@ hall(3648,-1792,"brick","depot")
 # A and D moved away from the original tram terminus. Each outer gate
 # gets a real lookout across its flag, clear of the vehicle lane, support
 # sockets and the two independent doors. Opposite facades face the advance.
-hall(-2816,1024,"masonry","station",True)
-hall(4096,-64,"brick","depot",True)
+hall(-2624,1024,"masonry","station",True)
+hall(3968,-64,"brick","depot",True)
 for x,y,w,d,h,skin in [
     (-1616,385,176,708,272,"brick"),(-2352,1350,442,168,195,"masonry"),
     (3840,292,183,632,276,"masonry"),(3030,1255,363,153,148,"brick"),
@@ -180,12 +180,13 @@ drifts.extend([(-2603,1920,550,456,175),(-1397,1907,456,310,134),
     (-3771,3636,605,401,147),(5880,-2332,607,526,168)])
 
 if __name__=="__main__":
+    check_bases(structures)
     directory=Path(__file__).resolve().parents[1]/"assets"
     build_assets(name="White Quarter",outer=outer,boxes=structures,
         west=west,east=east,ground="dock",ceiling="night",prefix="glacier-",step=64,
         route=[(-2976,670,64.03),(-2250,198,64.03),(-1420,179,64.03),(-671,681,64.03),(30,648,64.03),(257,667,64.03)],
         labels=[["CANAL","КАНАЛ",857,587],["STATION","ВОКЗАЛ",-624,1068],
-                ["WEST POST","КАРАУЛ",-2592,1184],["EAST POST","ДОЗОР",4320,96],
+                ["WEST POST","КАРАУЛ",-2400,1184],["EAST POST","ДОЗОР",4192,96],
                 ["RAIL CUT","РАЗЪЕЗД",-1934,692],["BOILER","КОТЕЛЬНАЯ",3547,825],
                 ["VIADUCT","ВИАДУК",887,879],["HOSPITAL","БОЛЬНИЦА",418,1614],
                 ["QUARRY","КАРЬЕР",2150,-400],["DEPOT","ДЕПО",2578,290],

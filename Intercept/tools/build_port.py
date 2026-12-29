@@ -11,7 +11,7 @@ width, height = 1728, 1344
 flank = 1728
 apron = 3168
 extension = 5184
-outer = Box((-extension, -apron, 0), (width+extension, height + apron, 386), 'quay')
+outer = Box((-extension, -apron, 0), (width+extension, height + apron, 704), 'quay')
 west = [(-1310, 488), (-1212, 561), (-1288, 820), (-1198, 764),
         (-1248, 670), (-1350, 876), (-1240, 407), (-1210, 944)]
 west = [(x-flank,y) for x,y in west]
@@ -33,12 +33,12 @@ def opposite(box):
 
 half = [
     # Separate headquarters and shielded core. Both foundations are solid.
-    obstacle(-1522, 610, -1398, 734, 72, 'stronghold'),
+    obstacle(-1810, 610, -1686, 734, 72, 'stronghold'),
     obstacle(-1124, 903, -1000, 1027, 72, 'stronghold'),
     # Open vehicle works. The static walls belong to the same BSP as the terrain.
-    obstacle(-1632, 322, -1616, 608, 148, 'slate'),
-    obstacle(-1616, 322, -1409, 338, 148, 'hangar'),
-    obstacle(-1616, 592, -1409, 608, 148, 'hangar'),
+    obstacle(-1632, 322, -1616, 608, 148, 'motorpool'),
+    obstacle(-1616, 322, -1409, 338, 148, 'motorpool'),
+    obstacle(-1616, 592, -1409, 608, 148, 'motorpool'),
     Box((-1633, 321, 148), (-1402, 609, 164), 'canopy'),
     # Split departure lanes, a solar farm and an elevated loading dock.
     obstacle(-1180, 238, -1080, 344, 126, 'frost'),
@@ -61,6 +61,19 @@ half = [
     Box((345, 484, 200), (430, 794, 212), 'light'),
 ]
 half[:6]=[translate(b,-flank) for b in half[:6]]
+
+def check_bases(solids):
+    """Reserve the same ground as Strongholds.CoreClearance, including overhangs."""
+    for core in (half[1], opposite(half[1])):
+        x,y=((core.low[i]+core.high[i])/2 for i in range(2))
+        for box in solids:
+            if box==core:
+                continue
+            dx=max(box.low[0]-x,0,x-box.high[0])
+            dy=max(box.low[1]-y,0,y-box.high[1])
+            if dx*dx+dy*dy<144**2:
+                raise ValueError(f'Obstruction at core {(x,y)}: {box}')
+
 # The west warehouse district gives way to a dry dock and container crane.
 # Short roofed routes run through the shipping shed. Vehicles skirt the hull.
 boxes = half + [opposite(box) for box in half[:6]] + [
@@ -200,11 +213,12 @@ ridges.extend([(-2534,1698,408,591,151),(-1522,342,440,326,118),
     (681,-2496,512,447,166),(5572,3670,674,521,148)])
 
 if __name__ == '__main__':
+    check_bases(boxes)
     build_assets(name='Port 17', outer=outer, boxes=boxes, west=west, east=east,
                  ground='dock', ceiling='night', prefix='port-', step=96,
                  route=[(-2976,670,64.03),(-2340,68,64.03),(-1752,60,64.03),(-864,548,64.03), (-824,433,64.03), (199,423,64.03), (531,403,64.03),
                         (625,406,64.03), (816,417,64.03), (864,336,64.03)],
-                 labels=[['HQ', 'ШТАБ', -3188, 672], ['HQ', 'ШТАБ', 4916, 672],
+                 labels=[['HQ', 'ШТАБ', -3476, 672], ['HQ', 'ШТАБ', 5204, 672],
                          ['SILOS','ЭЛЕВАТОР',-1980,585],['LIFT','ПОДЪЁМНИК',3420,1500],
                          ['RIDGE', 'ГРЕБЕНЬ', 364, -206], ['SHIP', 'СУДНО', 1740, 1360],
                          ['TOWER', 'ВЫШКА', 510, 900], ['PIER', 'ПИРС', 98, 869],

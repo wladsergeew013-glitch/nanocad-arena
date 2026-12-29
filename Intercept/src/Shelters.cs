@@ -69,6 +69,7 @@ public sealed partial class Combat
     private void RemoveFacility(int slot,bool salvaged)
     {
         bool node=Sector.IsGrid(slot);
+        if(mannedPort>=0&&slot==mannedPort+Sector.Count)LeaveGunport();
         endurance[slot]=0;
         if(salvaged)damagedUntil[slot]=0;
         else
@@ -91,7 +92,7 @@ public sealed partial class Combat
         {
             improved&=~(1<<slot);
             postAction[slot]=0;
-            if(slot>=Sector.Count)gateHold[slot-Sector.Count]=0;
+            if(slot>=Sector.Count)gateHold[slot-Sector.Count]=checkPort[slot-Sector.Count]=0;
             if(slot<sentryTips.Length)SetSentryTip(slot,default);
         }
         // An upgrade cannot outlive the structure it was attached to.
@@ -322,7 +323,8 @@ internal static partial class WorldArt
                 var pivot=Combat.PortPivot(slot-Sector.Count);
                 var muzzle=slot<g.SentryTips.Length?g.SentryTips[slot]:default;
                 if(muzzle==default)muzzle=pivot+x*(41*first.Side);
-                GunportModel(mesh,pivot,muzzle,first.Side,(eye-center).Length<780);
+                if(g.Calls.Gunport?.Sector!=slot-Sector.Count)
+                    GunportModel(mesh,pivot,muzzle,first.Side,(eye-center).Length<780,g.Sectors[slot-Sector.Count].Owner==first.Side);
                 bool shut=false;
                 for(int j=i;j<g.Walls.Length;j++)if(g.Walls[j].Slot==slot&&g.Walls[j].Shutter){shut=true;break;}
                 GateModel(mesh,Combat.Facility(slot-Sector.Count,1),shut,(eye-center).Length<780);

@@ -16,7 +16,7 @@ public sealed partial class Combat
     private double planAt;
     private bool AtGarage=>(lastEye-Strongholds.Bay(Side<0)).Length<142;
     private bool AtBase=>Demolition?(Side>0?lastEye.X<=scene.Arena.West.BuyEdge:lastEye.X>=scene.Arena.East.BuyEdge):
-        (lastEye-Strongholds.Position(Side<0)).Length<460;
+        Strongholds.InCompound(lastEye,Side<0);
     private bool CanExchange=>!Driving;
     private void ClearOrder()=>home.HQ.Queue.Clear();
     private int ProductionChoice(Base b,bool east)

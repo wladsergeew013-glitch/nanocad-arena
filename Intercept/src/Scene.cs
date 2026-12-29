@@ -294,9 +294,9 @@ public sealed partial class Scene
         return false;
     }
 
-    // Both conquest BSPs close the world at Z=386. A support drop
+    // Both conquest BSPs close the world at Z=704. A support drop
     // travels through playable air, never through that sky boundary.
-    internal const double DropCeiling=378;
+    internal const double DropCeiling=696;
     internal bool OpenColumn(V p)=>p.Z<DropCeiling&&Trace(p,p with{Z=DropCeiling})>=.999;
     public double Trace(V from,V to)=>Trace(from,to,out _);
     public double Trace(V from,V to,out V normal)
@@ -539,7 +539,7 @@ public sealed partial class Scene
         int baseColor=material switch
         {
             "pier"=>0x55758A,"tram"=>0xCE4E32,"viaduct"=>0x344759,"bridge"=>0xDDD9C4,"keel"=>0x25445B,"gantry"=>0xEDA533,
-            "stronghold"=>0x253847,"night"=>0x917F9E,"dock"=>0x384554,"quay"=>0x49566C,"tower"=>0x324C64,
+            "stronghold"=>0x253847,"motorpool"=>0x334858,"night"=>0x917F9E,"dock"=>0x384554,"quay"=>0x49566C,"tower"=>0x324C64,
             "canopy"=>0x28394C,"hangar"=>0x394E68,"cargo"=>0xC95C3F,"frost"=>0x268088,
             "slate"=>0x546577,"crate"=>0xD09343,"signal"=>0x304455,"light"=>0x73F4DA,
             _=>0x415964

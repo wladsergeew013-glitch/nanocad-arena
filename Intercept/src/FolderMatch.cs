@@ -39,7 +39,10 @@ public sealed partial class FolderMatch : IDisposable
         room=Host?Guid.NewGuid():VerifyHost(root,snow,expected!.Value);
         string file=Path.Combine(root,Host?"owner.lock":"guest.lock");
         if(!Host)Exists(file); // Reject redirected lock files.
-        lease=new FileStream(file,Host?FileMode.CreateNew:FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.Read);
+        // On Linux FileShare.Read is a shared flock, so both a second writer
+        // and the lobby probe could acquire it. Reserve the seat exclusively.
+        lease=new FileStream(file,Host?FileMode.CreateNew:FileMode.OpenOrCreate,FileAccess.ReadWrite,
+            OperatingSystem.IsLinux()?FileShare.None:FileShare.Read);
         try
         {
             if(Host)
@@ -314,7 +317,7 @@ public sealed partial class Combat
             .Select(job=>job.East==b.IsCt?job:job with{Cash=0,Energy=0,Directed=false}).ToArray();
         var camera=lastPeer?.Shoulder==true&&b.Alive&&!peerAim&&!peerBody.Crouched?ShoulderPose(peerBody.Camera,b):null;
         while(peerCases.TryPeek(out double t)&&(t>Time||Time-t>.55))peerCases.Dequeue();
-        var state=source with{RocketHit=default,YardNumber=0,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var state=source with{RocketHit=default,YardNumber=0,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Gunport=null,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?65:90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),

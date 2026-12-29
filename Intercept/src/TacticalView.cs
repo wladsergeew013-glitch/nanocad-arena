@@ -16,6 +16,11 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
     internal static bool Contains(V p)=>p.X>=Left&&p.X<=Right&&p.Y>=Bottom&&p.Y<=Top;
     internal V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
     internal const double TagHalfWidth=31,TagHalfHeight=14;
+    // Try the outside of the compound first. When a zoomed HQ is close to
+    // the frame corner the inner two diagonals can be busy with the factory.
+    private static readonly (int X,int Y)[] TagOffsets={
+        (63,43),(-63,48),(-63,86),(-116,48),(-116,86),(63,88),
+        (0,115),(-63,123),(-120,123),(120,80),(-169,43),(-169,97)};
     internal V? BaseTag(bool east)
     {
         // Labels used to land on the two starting generators. Keep the tag
@@ -29,15 +34,18 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         var rear=Plot(Strongholds.Rear(east));
         var lab=Plot(Combat.CampusPad(Combat.CampusSlot(east,true)));
         var factory=Plot(Combat.CampusPad(Combat.CampusSlot(east,false)));
-        for(int i=0;i<10;i++)
+        var core=Plot(Strongholds.Core(east));
+        var flight=Plot(Strongholds.FlightPad(east));
+        var grid=Plot(Combat.BaseGenerator(east));
+        foreach(var (x,y) in TagOffsets)
+        for(int dir=-1;dir<=1;dir+=2)
         {
-            double x=side*(i<2?63:i<6?-63:-116);
-            double y=side*(i%2==0?-1:1)*(i<2?43:i<4||i is 6 or 7?48:86);
-            var p=anchor+new V(x,y,0);
+            var p=anchor+new V(side*x,side*y*dir,0);
             if(p.X-TagHalfWidth<Left+2||p.X+TagHalfWidth>Right-2||
                p.Y-TagHalfHeight<Bottom+2||p.Y+TagHalfHeight>Top-2)continue;
             bool Over(V v,double r)=>Math.Abs(p.X-v.X)<TagHalfWidth+r&&Math.Abs(p.Y-v.Y)<TagHalfHeight+r;
-            if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24)&&!Over(lab,12)&&!Over(factory,12))return p;
+            if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24)&&!Over(lab,12)&&!Over(factory,12)
+               &&!Over(core,14)&&!Over(flight,13)&&!Over(grid,12))return p;
         }
         return null;
     }

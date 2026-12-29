@@ -462,6 +462,9 @@ internal static partial class WorldArt
                 foreach(var fx in MossSplash(mark,eye,right,up,g.Time))yield return fx;
         foreach(var trace in g.Trails)
         {
+            // The scope sits immediately behind this muzzle. A full-size
+            // world flare there would mask the target in the operator view.
+            if(trace.MountedGun&&g.Calls.Gunport is {} port&&(trace.Start-Combat.PortPivot(port.Sector)).Length<=42)continue;
             double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
             if(trace.Gun!=null)
             {

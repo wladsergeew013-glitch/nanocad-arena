@@ -48,7 +48,7 @@ public sealed partial class Combat
         if(trails.Count>=32)trails.RemoveAt(0);
         trails.Add(new(a,b,Time,ion?0x68FFE0:0xFFCC6C)
             {Kind=ion?TrailKind.Plasma:TrailKind.Bullet,MountedGun=true,Machine=ion,Size=ion?4:1.55,Life=ion?.16:.106});
-        if(personal)Cue(Sound.Rotary);
+        if(personal)Cue(ion?Sound.Sentry:Sound.Rotary);
         else
         {
             WorldSound(ion?Sound.Sentry:Sound.Rotary,a);
