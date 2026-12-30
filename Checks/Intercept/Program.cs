@@ -25,6 +25,7 @@ if(args.Length==2&&args[0]=="--field")
     Directory.CreateDirectory(args[1]);
     FieldChecks.Run(scene);
     VehicleChecks.Run(scene);
+    OutfitChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
     PreviewChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
     AutopilotChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
     return;
@@ -497,6 +498,9 @@ VehicleChecks.Run(scene);
 if(args.Length==1)MossChecks.Run(args[0],(name,frame)=>{
     CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
 });
+if(args.Length==1)OutfitChecks.Run(args[0],(name,frame)=>{
+        CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+    });
 if(args.Length==1)PreviewChecks.Run(args[0],(name,frame)=>{
         CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
     });

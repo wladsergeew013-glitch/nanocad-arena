@@ -41,8 +41,10 @@ public sealed partial class Combat
         if(!Progression)return;
         int n=Array.IndexOf(issue,id);
         if(n>=0)issue[n]="";
-        if(id==issuedSidearm)issuedSidearm="";
+        bool sidearm=id==issuedSidearm;
+        if(sidearm)issuedSidearm="";
         if(id==nextWeapon)nextWeapon="";
+        if(n>=0||sidearm)infantryDirty=true;
     }
     private bool EligibleIssue(string id)
     {
@@ -107,7 +109,8 @@ public sealed partial class Combat
         }
         ActivatePrimary(id);
         if(Weapon.Id!=id)Equip(Kits[id],false);
-        if(id==issuedSidearm||issue.Contains(id))nextWeapon=id;
+        if(id!=nextWeapon&&(id==issuedSidearm||issue.Contains(id)))
+        {nextWeapon=id;infantryDirty=true;}
         string name=Armory.Name(Kits[id],Side<0);
         Show($"{slot}   ·   {name}",$"{slot}   ·   {name}");
     }

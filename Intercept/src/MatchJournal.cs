@@ -105,6 +105,7 @@ public sealed partial class Combat
     }
     public void EndRecording()
     {
+        FlushInfantry();
         if(journal!=null)
         {
             SampleReview(force:true);

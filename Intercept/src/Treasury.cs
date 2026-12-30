@@ -15,6 +15,7 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
             Purchase.Lab=>L("Лаборатория ","Laboratory ")+Item,
             Purchase.Works=>L("Завод ","Factory ")+Item,
             Purchase.Weapon when Item>=0&&Item<Combat.Catalog.Length=>Armory.Name(Combat.Catalog[Item],east),
+            Purchase.Weapon=>L("Комплект пехоты","Infantry loadout"),
             Purchase.Infantry=>Army.Name((Troop)Item,east,lang),
             Purchase.Reclaim=>WorkSpecs.Title(Kind,Item,0,lang,east),
             Purchase.Grid=>L("Генератор ","Generator ")+"E"+(Item+1),

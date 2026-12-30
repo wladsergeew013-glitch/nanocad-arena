@@ -238,7 +238,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){LeaveFieldBuild();CancelFieldKit();mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){LeaveFieldBuild();CancelFieldKit();mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -313,13 +313,13 @@ public sealed partial class Combat
         if(!Demolition&&Rounds&&RoundResult.Length==0)
         {
             if((key=='M'||key=='C')&&!MenuOpen){OpenCommand();return;}
-            if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
+            if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen&&!lockerOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
             if(key=='E'&&!MenuOpen&&!Dead&&!Driving&&AtGarage&&NearbyBox()<0&&NearbyPatient()==null){OpenCommand();garageOpen=true;return;}
         }
         if(Menu==SettingsMenu&&key=='7'){Menu=VolumeMenu;volumeRow=0;return;}
         if(Menu==VolumeMenu){VolumeKey(key);return;}
         if(Menu==SensitivityMenu){HandleSettings(key);return;}
-        if(key==KeyActions.LanguageKey){modulesOpen=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
+        if(key==KeyActions.LanguageKey){modulesOpen=lockerOpen=benchFromLocker=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
         if(Menu==LanguageMenu)
         {
             switch(key)
@@ -340,16 +340,19 @@ public sealed partial class Combat
             if(key is 0x31 or 0x32){requestedTeam=key==0x31?Team.T:Team.CT;CloseMenu();}
             return;
         }
-        if(key=='H')modulesOpen=false;
+        if(key=='H')modulesOpen=lockerOpen=benchFromLocker=false;
         if(HandleSettings(key))return;
         if(Dead){if(key==27)CloseMenu();return;}
+        if(lockerOpen&&Menu==0){LockerKey(key);return;}
+        if(key=='R'&&Menu==0&&CanRecall&&!suitOpen&&!modulesOpen){OpenLocker();return;}
         if(InfiltratorKey(key))return;
         if(key==0x42){if(MenuOpen)CloseMenu();else if(CheckBuy()){Menu=0;precisionMenu=false;Scoped=false;}return;}
         if(suitOpen&&Menu==0){SuitAction(key);return;}
         if(Menu is >=0 and <6&&key=='E')
         {
-            modulesOpen=!modulesOpen;Menu=0;precisionMenu=false;
-            if(modulesOpen)OpenBench();
+            Menu=0;precisionMenu=false;
+            if(modulesOpen)CloseBench();
+            else {modulesOpen=true;OpenBench();}
             return;
         }
         if(modulesOpen&&Menu==0){BenchKey(key);return;}
@@ -432,7 +435,7 @@ public sealed partial class Combat
         if(!CheckBuy()||!Fits(weapon,true))return false;
         int gate=Tech.Unlock(weapon.Id);
         if(!Demolition&&gate>=0&&!Tech.Has(home.Mask,gate))
-        {Show($"Сначала исследуйте модель   C / 5 / {gate+1}",$"Research this model first   C / 5 / {gate+1}");return false;}
+        {Show($"Сначала исследуйте модель   M / 5 / {gate+1}",$"Research this model first   M / 5 / {gate+1}");return false;}
         if(Owns(weapon.Id)){Show("Это оружие уже есть","You already own this weapon");return false;}
         if(Progression&&!Attained(UnlockXP(weapon.Id)))return false;
         int fee=Army.EquipmentCost(weapon.Id);
@@ -451,7 +454,7 @@ public sealed partial class Combat
         if(buy){Acquire(weapon);RecordIssue(weapon);magazines[weapon.Id]=weapon.Magazine;
             if(Progression||Demolition&&Rounds)Supply(weapon);
             var title=Infiltrator&&weapon.Id=="knife"?EdgeName(edgeKit,Language):Armory.Name(weapon,!Demolition&&Side<0);
-            if(Progression){Show("Выбрано   "+title,"Equipped   "+title);}
+            if(Progression){RememberInfantry();Show("Выбрано   "+title,"Equipped   "+title);}
             else Show($"Куплено   {title} за {weapon.Price} кр.",$"Bought {title} for {weapon.Price} CR");}
     }
     private void Show(string russian,string english){if(planning)return;notice=new(russian,english);noticeUntil=Time+3;}
@@ -504,11 +507,12 @@ public sealed partial class Combat
             double scale=Math.Max(.01,input.PointerScale);
             shopPointer=new(Math.Clamp(shopPointer.X+input.Dx*scale,-790,790),Math.Clamp(shopPointer.Y-input.Dy*scale,-418,440),0);
             if(input.Aim)Handle('0');
+            else if(lockerOpen)LockerPointer(input,scale);
             else if(modulesOpen)BenchPointer(input,scale);
             else if(input.Fire&&!mouseHeld)
             {
                 latchFire=true;
-                int hit=Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu);
+                int hit=Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu,CanRecall);
                 if(hit>=Shop.Tab&&hit<Shop.Tab+6)
                 {
                     int tab=hit-Shop.Tab;
@@ -1122,7 +1126,7 @@ public sealed partial class Combat
         Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,ShoulderView=UseShoulder,PlayerEye=lastEye,PlayerYaw=mannedPort>=0?PortCamera.Yaw:lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),
         DamageFrom=damageSource,Lost=damageTaken,Dealt=dealt,Elimination=Time<killUntil,Change=Time<changeUntil?change:0,
         ArcWait=Math.Max(0,arcReady-Time),ArcMode=arcMode&&(Installed&Module.Arc)!=0,Shift=Math.Clamp((Time-shiftStart)/.5,0,1),Arrivals=arrivals.ToArray(),Trails=trails.ToArray(),Events=events.ToArray(),Hidden=WeaponHidden||Driving,Sprint=Sprinting,HasOrb=HasOrb,Pulse=Pulse,Belt=BeltView(),
-        ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot-Windup,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Tuning=modulesOpen?workbench:default,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
+        ShotAge=Time-lastShot,ShotIndex=Shots,SpentBrass=Brass(Weapon),EdgeKit=Infiltrator?edgeKit:0,LeftEdge=leftEdge,EdgeMotion=Infiltrator?SweepPose(Time-lastShot-Windup,edgeKit):Weapon.Id=="knife"?Math.Sin(Math.PI*Math.Clamp((Time-lastShot)/.37,0,1)):0,Veil=Veil,VeilSeconds=Math.Max(0,veilEnd-Time),VeilWait=Math.Max(0,veilReady-Time),ShopPointer=shopPointer,Locker=ReadLocker(),CanRecall=CanRecall,PrecisionMenu=Menu==4&&precisionMenu,ModulesOpen=modulesOpen,Tuning=modulesOpen?workbench:default,Modules=Installed,Paid=Purchased,SoundOn=SoundOn,Levels=Levels,VolumeRow=volumeRow,AllyAvailable=Bots.Any(b=>b.Alive&&!b.Enemy&&b!=seat),
         YardNumber=Dead||Driving?0:YardNumberAt(lastEye),Yards=Progression?(MetalYard[])yards.Clone():Array.Empty<MetalYard>(),Wrecks=salvage.ToArray(),
         Limits=Progression?LimitsFor(home):default,OrdersForHQ=home.HQ.Training.ToArray(),ReplaceLosses=home.HQ.ReplaceLosses,
         OpenPositions=Progression?FallenCount(Side<0)+Math.Max(0,Manpower(home)-home.HQ.Additions):0,

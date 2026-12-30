@@ -63,16 +63,20 @@ internal static partial class WorldArt
 
     // Cache these three side views in the shop. The battle and the gallery
     // use exactly the same emitter, cutting edge and power rails.
+    internal static IEnumerable<Patch> DisplayEdge(int model,V sight)
+    {
+        var m=new Mesh(sight*180,-2151);
+        EdgeMount(m,model,1,default,new V(0,1,0),new V(1,0,0),0x78FFF2,true);
+        return m.Sorted();
+    }
+
     internal static ScreenPolygon[] EdgeCard(int model)
     {
-        var right=new V(1,0,0);
         V sight=new(.91,-.22,.35);
         V axis=sight.Cross(Z).Unit;
         V up=axis.Cross(sight).Unit;
-        var m=new Mesh(sight*180,-2151);
-        EdgeMount(m,model,1,default,new V(0,1,0),right,0x78FFF2,true);
         V Project(V p)=>new(-axis.Dot(p),up.Dot(p),0);
-        var panels=m.Sorted().Select(q=>new ScreenPolygon(q.Points.Select(Project).ToArray(),q.Color)).ToArray();
+        var panels=DisplayEdge(model,sight).Select(q=>new ScreenPolygon(q.Points.Select(Project).ToArray(),q.Color)).ToArray();
         var points=panels.SelectMany(q=>q.Points).ToArray();
         double left=points.Min(v=>v.X),bottom=points.Min(v=>v.Y);
         double width=points.Max(v=>v.X)-left,height=points.Max(v=>v.Y)-bottom;

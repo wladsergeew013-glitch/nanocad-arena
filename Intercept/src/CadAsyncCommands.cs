@@ -314,7 +314,7 @@ internal sealed class Walk:IDisposable
         savedLineweight=ReadCadSetting("LWDISPLAY");
         savedCursorType=ReadCadSetting("CURSORTYPE");savedPickbox=ReadCadSetting("PICKBOX");
         this.scene=scene;
-        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.UseGaragePresets();combat.RecordMatches("nanoCAD 26");MatchPreset.FollowControls(combat,MatchPlan.From(scene,combat,showFps));}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial,worksTrial!=null,workshopTrial!=null);}
+        if(interactive){player=new Player(scene);combat=new Combat(scene,rounds:true,preferences,!benchmark&&scene.Arena.Demolition?Random.Shared.Next():16044){Diagnostics=diagnostics};if(!benchmark){combat.SetLevels(MixLevels.Read());audio.Levels=combat.Levels;combat.MixChanged+=audio.UpdateLevels;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.UseGaragePresets();combat.UseInfantryPresets();combat.RecordMatches("nanoCAD 26");MatchPreset.FollowControls(combat,MatchPlan.From(scene,combat,showFps));}combat.RestartRound(player);if(benchmark)FrameTrial.Prepare(scene,combat,player,driveTrial,worksTrial!=null,workshopTrial!=null);}
         anchor.AddVertexAt(0,new(-800,-450),0,0,0);anchor.AddVertexAt(1,new(800,-450),0,0,0);
         anchor.AddVertexAt(2,new(800,450),0,0,0);anchor.AddVertexAt(3,new(-800,450),0,0,0);anchor.Closed=true;
         painter=new Painter(anchor,diagnostics);
@@ -418,7 +418,7 @@ internal sealed class Walk:IDisposable
         if(combat.Levels!=audio.Levels)audio.UpdateLevels(combat.Levels);
         combat.MixChanged+=audio.UpdateLevels;
         MatchPreset.FollowControls(combat,draft);
-        combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.UseGaragePresets();combat.RecordMatches("nanoCAD 26");
+        combat.Diagnostics=diagnostics;combat.Played+=audio.Play;combat.Stepped+=audio.Enqueue;combat.ReadCameraChoice();combat.UseGaragePresets();combat.UseInfantryPresets();combat.RecordMatches("nanoCAD 26");
         gameTime=fps=0;fpsAt=activeWallSeconds;fpsStart=activeFrames;lastSubmission=0;
         last=clock.Elapsed.TotalSeconds;
     }

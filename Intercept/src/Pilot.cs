@@ -94,7 +94,7 @@ public sealed partial class Combat
             if(AtGun||singleReady||projecting||Driving){Show("Сначала выйдите из режима поддержки","Exit support first");return;}
             if(HeavyEquipped){Show("Сначала снимите тяжёлый комплект","Remove heavy equipment first");return;}
             if(!Attained(70))return;
-            Armor=(licenses&8)==0?50:Math.Min(Armor,50);licenses|=8;suit=3;Equip(Kits["knife"],false);suitOpen=false;
+            FitSuit(3);Equip(Kits["knife"],false);suitOpen=false;RememberInfantry();
             Show("Призма    /    Z    Маскировка на 6 с","Prism    /    Z    Cloak for 6 s");return;
         }
         int n=key-'1';
@@ -107,13 +107,20 @@ public sealed partial class Combat
         }
         if(Progression&&n!=2&&HeavyEquipped)
         {Show("Сначала снимите тяжёлое снаряжение   /   Backspace","Remove heavy gear first   /   Backspace");return;}
-        int cost=(licenses&(1<<n))!=0?0:n==1?650:1800;
-        if(cost>0&&!Attained(n==2?100:0))return;
-        licenses|=1<<n;
-        if(cost>0)Armor=SuitArmor(n);
-        else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
-        bool restore=Infiltrator;veilEnd=0;suit=n;if(restore)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
+        if(!Attained(SuitXP(n)))return;
+        bool restore=Infiltrator,changed=suit!=n;
+        FitSuit(n);
+        if(restore)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
+        if(changed)RememberInfantry();
         Show("Костюм выбран. Заряд при выходе в бой","Suit selected. Recharges on deployment");
+    }
+    private int SuitXP(int n)=>(licenses&(1<<n))!=0?0:n switch{2=>100,3=>70,_=>0};
+    private void FitSuit(int n)
+    {
+        if((licenses&(1<<n))==0)Armor=SuitArmor(n);
+        else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
+        licenses|=1<<n;
+        veilEnd=0;suit=n;
     }
     private void ResetPilot()
     {

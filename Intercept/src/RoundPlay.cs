@@ -88,7 +88,9 @@ public sealed partial class Combat
         if(builder==0){builder=-1;buildSite=null;building=0;}
         foreach(var engineer in Bots)if(engineer.Project?.Directed==true)StopWork(engineer,"смена команды");
         ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
-        EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
+        EndRun();FlushInfantry();infantryDirty=infantrySaveFailed=false;
+        veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
+        ReadInfantryPages();
         (home,rival)=(rival,home);
         RestoreVehiclePresets();
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
@@ -156,6 +158,12 @@ public sealed partial class Combat
     public void RestartRound(Player player,bool manual=false)
     {
         if(manual&&journal!=null)EndRecording();
+        if(Progression&&(manual||RoundNumber==0))
+        {
+            FlushInfantry();infantryDirty=infantrySaveFailed=false;
+            Array.Clear(infantryLoaded,0,2);ReadInfantryPages();
+            finishes.Clear();edgeKit=0;
+        }
         if(manual&&MatchComplete)
         {
             TWins=CtWins=RoundNumber=Kills=Deaths=Shots=Hits=0;

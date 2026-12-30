@@ -9,6 +9,15 @@ internal sealed partial class GameWindow
         Directory.CreateDirectory(folder);
         using var report=File.CreateText(Path.Combine(folder,"sights-check.txt"));
         report.AutoFlush=true;
+        using(var target=new Bitmap(1280,720))
+        using(var painter=Graphics.FromImage(target))
+        {
+            canvas.Resize(target.Size);
+            OutfitChecks.Run(folder,(name,frame)=>{
+                canvas.Paint(painter,frame,false,null);
+                target.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+            });
+        }
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         foreach(var side in new[]{Team.T,Team.CT})
         {
@@ -18,6 +27,10 @@ internal sealed partial class GameWindow
             canvas.Resize(bitmap.Size);
             var field=Scene.Load(map);
             var game=new Combat(field,true,new CombatPreferences(9,1,4,10,side,UiLanguage.Russian,false));
+            Combat.CheckLocker(folder,field,side,report,(name,frame)=>{
+                canvas.Paint(graphics,frame,false,null);
+                bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+            });
             game.SightReview(new Player(field),report,(name,frame)=>{
                 canvas.Paint(graphics,frame,false,null);
                 bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);

@@ -85,6 +85,10 @@ if ($Verify) {
         $autoB = Get-FileHash -LiteralPath (Join-Path $results 'autopilot-check.txt')
         if($autoA.Hash -ne $autoB.Hash){throw 'Autopilot checks disagree.'}
         Write-Output "Identical autopilot checks $($autoA.Hash)"
+        $outfitA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'outfit-check.txt')
+        $outfitB = Get-FileHash -LiteralPath (Join-Path $results 'outfit-check.txt')
+        if ($outfitA.Hash -ne $outfitB.Hash) { throw 'Infantry loadouts disagree.' }
+        Write-Output "Identical infantry loadouts $($outfitA.Hash)"
         $previewA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'preview-check.txt')
         $previewB = Get-FileHash -LiteralPath (Join-Path $results 'preview-check.txt')
         if ($previewA.Hash -ne $previewB.Hash) { throw 'Gallery, collisions or camera differ across builds' }

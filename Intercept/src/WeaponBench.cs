@@ -32,7 +32,7 @@ public sealed partial class Combat
         if(!CheckBuy())return;
         if(workbench.Slot==Socket.Finish)
         {
-            finishes[Weapon.Id]=workbench.Paint(paint);
+            finishes[Weapon.Id]=workbench.Paint(paint);RememberInfantry();
             Cue(Sound.Order);return;
         }
         Module part=workbench.Part(Weapon);
@@ -49,12 +49,12 @@ public sealed partial class Combat
         else Cue(Sound.Order);
         disabledMods[Weapon.Id]=Purchased&~next;
         if((next&Module.Arc)==0){arcMode=false;shiftStart=-100;}
-        Scoped=false;
+        Scoped=false;RememberInfantry();
         Show((next&part)!=0?"Модуль установлен":"Модуль снят",(next&part)!=0?"Module fitted":"Module removed");
     }
     private void BenchKey(int key)
     {
-        if(key is '0' or 27){modulesOpen=false;return;}
+        if(key is '0' or 27){CloseBench();return;}
         if(key is >= '1' and <= '6'){BenchSelect((Socket)(key-'1'));return;}
         if(key==13){BenchApply();return;}
         if(key=='R'){workbench=workbench with{Turn=.32,Tilt=.16,Size=1,Dragging=false};return;}

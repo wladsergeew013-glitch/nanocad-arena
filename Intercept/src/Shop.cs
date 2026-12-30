@@ -12,7 +12,7 @@ internal static class Shop
         var list=precision?marksman:standard;
         return cell>=1&&cell<=list.Length?list[cell-1]:0;
     }
-    internal static int At(V p,bool suit,bool root,int menu=-1,bool precision=false)
+    internal static int At(V p,bool suit,bool root,int menu=-1,bool precision=false,bool recall=false)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(In(-754,-423,181,80))return suit?'0':'B';
@@ -27,6 +27,7 @@ internal static class Shop
             }
             return 0;
         }
+        if(root&&recall&&In(-77,310,346,75))return 'R';
         if(In(332,-286,393,57))return 'E';
         if(root&&In(313,-422,435,71))return 'V';
         if(menu>=0)for(int tab=0;tab<6;tab++)
@@ -60,6 +61,7 @@ internal static class Shop
     }
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {
+        if(game.Locker is {} drawer){Workbench.DrawLocker(shapes,labels,game,drawer);return;}
         if(game.ModulesOpen){Workbench.Draw(shapes,labels,game);return;}
         if(game.Pilot.Open){Suits.Draw(shapes,labels,game);Pointer(shapes,game.ShopPointer);return;}
         const int bg=0x091522,card=0x152B3D,shade=0x1B3549,soft=0xA6BFD1,mint=0x61EADB,orange=0xFF8559,gold=0xFFDA79,ink=0xEAF5FF;
@@ -75,12 +77,20 @@ internal static class Shop
             groups[7]=L("Второй заряд","Backup charge");
         }
         var w=game.Weapon;int menu=game.Menu;
+        void Loadouts()
+        {
+            if(!game.CanRecall||menu!=0)return;
+            bool hot=At(game.ShopPointer,false,true,recall:true)=='R';
+            Box(-77,310,346,75,hot?0x275360:0x173844);
+            Box(-56,330,39,36,mint);T(-45,340,"R",18,bg);
+            T(3,338,L("МОИ КОМПЛЕКТЫ","MY LOADOUTS"),19,ink);
+        }
         if(game.Pilot.Suit==3)
         {
             Box(-800,-450,1600,900,bg);
             T(-744,320,L("ПРИЗМА    /    БЛИЖНИЙ БОЙ","PRISM    /    MELEE"),35,mint);
             T(-744,258,L("Дальнобойный комплект сохранён. Смените скафандр, чтобы вернуть его.","Your ranged loadout is stored. Switch suits to restore it."),19,soft);
-            int key=At(game.ShopPointer,false,false);
+            Loadouts();int key=At(game.ShopPointer,false,false);
             string[] traits={L("Быстрая серия","Rapid chain"),L("Дальний выпад","Long reach"),L("Удар по группе","Area sweep")};
             for(int i=0;i<3;i++)
             {
@@ -124,6 +134,7 @@ internal static class Shop
         Box(-800,-450,1600,900,bg);
         Box(-748,376,47,8,mint);Box(-692,376,16,8,orange);
         T(-748,307,menu==0?L("АРСЕНАЛ","ARSENAL"):game.PrecisionMenu?L("СНАЙПЕРСКИЕ","PRECISION"):groups[menu].ToUpperInvariant(),39);
+        Loadouts();
         string[] tabs={L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("ПП","SMGs"),L("Штурмовые","Assault"),L("Снайперские","Precision"),L("Тяжёлое","Heavy")};
         int selected=menu==0?-1:menu==4?game.PrecisionMenu?4:3:menu==5?5:menu-1;
         for(int i=0;i<6;i++)
@@ -158,7 +169,7 @@ internal static class Shop
                 "smg"=>L("Быстрые очереди   /   Лёгкие цели","Rapid bursts   /   Light targets"),
                 "rotor" or "machinegun"=>L("Плотный огонь по пехоте","Sustained fire against infantry"),
                 "sniper"=>L("Оптика   /   Дальняя дистанция","Optics   /   Long distance"),
-                "pistol"=>L("Лёгкое   /   Второй слот","Light   /   Secondary"),
+                "pistol"=>game.Bomb.Enabled?L("Лёгкое   /   Слот 2","Light   /   Slot 2"):L("Лёгкое   /   Слот 3","Light   /   Slot 3"),
                 _=>L("Винтовка   /   Средняя дистанция","Rifle   /   Medium distance")};
             if(east)
             {

@@ -25,7 +25,7 @@ public sealed partial class Combat
         if(Menu==0&&key=='8'){suitOpen=true;return true;}
         if(key is >= '1' and <= '3')
         {
-            bladeAt=null;edgeKit=key-'1';CloseMenu();Cue(Sound.Shift);
+            bladeAt=null;edgeKit=key-'1';infantryDirty=true;CloseMenu();Cue(Sound.Shift);
             nextShot=Math.Max(nextShot,Time+.22);return true;
         }
         if(key=='0')CloseMenu();
