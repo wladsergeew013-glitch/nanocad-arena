@@ -87,7 +87,7 @@ internal sealed class Program : IDisposable
         autoPaused=automatic;
         input.Clear();
         player.StopMotion();
-        if(!active)audio.SilenceRadio();
+        if(!active){audio.SilenceRadio();game.CancelFieldKit();}
         if(!testing)Check(SDL_SetRelativeMouseMode(active?1:0));
     }
 

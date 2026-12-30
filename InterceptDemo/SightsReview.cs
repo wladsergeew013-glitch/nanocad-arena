@@ -162,6 +162,7 @@ public sealed partial class Combat
         ShotsForReview();
         TestArmoryRecall();
         TestSectorHud();
+        ReviewKits(body,street,facing,tag,Require,save);
         void TestSectorHud()
         {
             RestartRound(body,true);Time=freezeEnds+6;

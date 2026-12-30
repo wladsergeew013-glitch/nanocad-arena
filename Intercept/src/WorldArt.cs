@@ -626,6 +626,23 @@ internal static partial class WorldArt
             yield break;
         }
         V x=new(1,0,0),y=new(0,1,0);
+        if(g.Tools.Ground is {} kitBase)
+        {
+            var kit=new Mesh(eye,-5841);
+            int glow=g.Tools.Issue.Length>0?0xFF6047:0x65FADD;
+            DrawKit(kit,kitBase,g.Tools.Choice==1,4,glow,true,true);
+            for(int i=0;i<4;i++)
+            {
+                V dx=x*(i<2?1:-1),dy=y*(i%2==0?1:-1);
+                V corner=kitBase+dx*25+dy*20+Z*2;
+                kit.Part(corner,corner-dx*10,Z,1,1,glow);
+                kit.Part(corner,corner-dy*10,Z,1,1,glow);
+                kit.Part(corner,corner+Z*7,dx,1,1,glow);
+            }
+            V scan=kitBase+Z*(3+g.Time*29%20);
+            kit.Part(scan-x*22,scan+x*22,y,16,1,glow);
+            foreach(var part in kit.Sorted())yield return part;
+        }
         if(g.Projection is {} proj)
         {
             var ghost=new Mesh(eye,-5841);

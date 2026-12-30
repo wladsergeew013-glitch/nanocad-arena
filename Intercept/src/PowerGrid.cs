@@ -95,6 +95,7 @@ public sealed partial class Combat
         if(Dead||!CanFight||state.Target is not {} site||buildMode is <1 or >4)return;
         var kind=WorkSpecs.Items[buildMode-1];
         MarkTool(kind,n,site);
+        if(fieldBuild)CloseMenu();
     }
     private void MarkTool(Purchase kind,int n,V site)
     {
@@ -138,7 +139,7 @@ public sealed partial class Combat
         {hint=L("Освободите основание башни","Clear the tower pad");return true;}
         if(use)
         {
-            toolTick=Time;
+            toolTick=Time;Scoped=false;
             if(AssembleSite(Side<0,w,dt)>=w.Duration)
             {
                 if(CompleteProject(w,null))

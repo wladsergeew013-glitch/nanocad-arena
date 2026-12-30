@@ -16,6 +16,8 @@ public sealed partial class Combat
         bool held=keys.Fire;
         if(covered)keys=new GameInput(Score:true);
         dt = Compat.Clamp(dt, 0, .08);
+        var raw=keys;
+        bool kitInput=ReadFieldKit(ref keys,dt);
         int aimPort=mannedPort;
         bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
         bool language = LanguageMenuInput(keys);
@@ -42,6 +44,13 @@ public sealed partial class Combat
         Step(dt, player, keys);
         // A button pressed under Tab must be released before it can click a map.
         if(covered)mouseHeld=held;
+        if(kitInput)
+        {
+            // A click used by the wheel cannot fire, place a second item,
+            // or click a panel underneath until the button comes up.
+            mouseHeld=raw.Fire;middleWasHeld=raw.Middle;
+            latchFire|=raw.Fire;releaseTool|=raw.UseHeld;
+        }
         ShoulderTick(player);
         PublishPeer(player);
         return aimPort!=mannedPort||hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;

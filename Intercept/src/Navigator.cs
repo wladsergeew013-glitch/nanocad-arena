@@ -1,7 +1,7 @@
 namespace CadDustLab;
 internal static partial class CommandScreen
 {
-    private static void DrawNavigator(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
+    private static void DrawNavigator(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels,bool showTip)
     {
         var field=g.Field;var view=field.View;var ptr=g.Front.Pointer;
         string L(string a,string b)=>g.Language.Pick(a,b);
@@ -59,7 +59,7 @@ internal static partial class CommandScreen
         R(-59-length,223,length,2,soft);
         R(-59-length,223,2,6,soft);R(-61,223,2,6,soft);
         Text(-50,218,meters+L(" м"," m"),14,soft);
-        if(g.Notice.Length==0)
+        if(showTip)
             Text(-742,-435,TacticalView.OverMini(ptr)?L("ЛКМ   Перейти в район    /    Тяните для перемещения",
                 "LMB   Jump to area    /    Drag to pan"):
                 L("Колесо   Масштаб     WASD   Сдвиг     F   Найти     P   Сигнал",

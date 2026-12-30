@@ -296,7 +296,7 @@ internal sealed class InputCapture:IDisposable
             keys[1]||sample.FireTap,sample.AimTap,sample.Actions,keys[32]||sample.JumpTap,keys[17],keys[9]){
 #if INTERCEPT
             RightHeld=keys[2], Middle=keys[4]||sample.MiddleTap,
-            UseHeld=keys[0x45], PointerScale=Math.Max(1620d/Math.Max(1,bounds.Right-bounds.Left),912d/Math.Max(1,bounds.Bottom-bounds.Top)),
+            UseHeld=keys[0x45], ToolHeld=keys[0x35]||keys[0x65], PointerScale=Math.Max(1620d/Math.Max(1,bounds.Right-bounds.Left),912d/Math.Max(1,bounds.Bottom-bounds.Top)),
 #endif
             SpaceHeld=keys[32]};
     }

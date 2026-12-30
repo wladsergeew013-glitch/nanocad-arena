@@ -18,6 +18,7 @@ internal static partial class CommandScreen
         void Box(double x,double y,double w,double height,int c)=>PortHud.Box(shapes,x,y,w,height,c);
         void T(double x,double y,string text,double size=19,int c=ink)=>labels.Add(new(new(x,y,90),text,size,c));
         Box(-800,-450,1600,900,bg);
+        string detail=field.Tree?"":OutputHint(g);
         if(field.Tree)
         {
             string[] desc={L("+400 HP базы, башня II","+400 HP, tower II"),L("+400 HP базы, башня III","+400 HP, tower III"),L("+400 HP базы","+400 base HP"),
@@ -55,7 +56,7 @@ internal static partial class CommandScreen
             Box(-774,-337,808,625,card);
             var view=field.View;
             V Project(V world)=>view.Plot(world);
-            DrawNavigator(g,shapes,labels);
+            DrawNavigator(g,shapes,labels,detail.Length==0&&g.Notice.Length==0);
             int start=shapes.Count,firstText=labels.Count;
             plan.Terrain.Paint(shapes,g);
             plan.Terrain.Labels(labels,g);
@@ -338,7 +339,6 @@ internal static partial class CommandScreen
         T(128,band,L("Высадка  ","Deploy  ")+size.Returning,17,soft);
         T(355,band,L("TAB   Состав","TAB   Roster"),17,cold);
         if(!field.Tree&&!field.Direct&&field.Build==0)T(590,band,L("R   Отряд","R   Squad"),17,cold);
-        string detail=field.Tree?"":OutputHint(g);
         T(-742,-435,detail.Length>0?detail:g.Notice,17,gold);
         T(483,-435,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
         Header(g,shapes,labels);

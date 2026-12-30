@@ -154,6 +154,28 @@ internal static class FieldChecks
         Park(far,540);
         Assert(g.Snapshot().Sectors[1].Owner==1&&g.Snapshot().Front.Hint.Contains("800"),"Flag raised and build hint");
         Keys('7');Assert(g.Snapshot().Front.ClassId==1,"Field tool switch");
+        // Exercise the same physical-key samples as the CAD input bridge.
+        // No Windows Forms tests or private game hooks are needed here.
+        var kitTarget=g.Snapshot().Field.Cursor;
+        int kitCash=g.TeamCredits;
+        double kitYaw=p.Yaw,kitPitch=p.Pitch;
+        void KitHold()
+        {
+            g.Advance(p,new GameInput(Actions:new[]{(int)'5'}){ToolHeld=true},.025);
+            for(int i=0;i<9;i++)g.Advance(p,new GameInput{ToolHeld=true},.025);
+        }
+        KitHold();
+        g.Advance(p,new GameInput(Dx:125){ToolHeld=true,PointerScale=1},.025);
+        Assert(g.MenuOpen&&!g.MapOpen&&p.Yaw==kitYaw&&p.Pitch==kitPitch,"Tool selector captures look");
+        Keys(27);
+        Assert(!g.MenuOpen&&g.TeamCredits==kitCash&&g.Snapshot().Front.ClassId==1,"Tool selector cancellation");
+        KitHold();
+        g.Advance(p,new GameInput(Dx:-140){ToolHeld=true,PointerScale=1},.025);
+        Keys();
+        Assert(g.MapOpen&&g.Snapshot().Field.Build>0&&g.TeamCredits==kitCash,"Manual engineer preview from wheel");
+        Keys(27);
+        Assert(!g.MenuOpen&&g.Snapshot().Front.ClassId==2,"Back from engineer wheel");
+        Assert(g.Snapshot().Field.Cursor==kitTarget,"Engineer wheel preserves the deployment target");
         Keys('6');
         int cash=g.Money,team=g.TeamCredits;
         void Build(int n)

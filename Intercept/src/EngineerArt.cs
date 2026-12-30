@@ -226,7 +226,7 @@ internal static class CrewTags
     {
         foreach(var job in g.Projects)
         {
-            if(job.East!=g.Economy.Home.East)continue;
+            if(job.East!=g.Economy.Home.East||job.Worker==0&&g.Tools.Assembling)continue;
             var diff=job.Feet+new V(0,0,job.Progress>0?23:30)-eye;
             double z=diff.Dot(forward);
             if(z<55||z>720)continue;

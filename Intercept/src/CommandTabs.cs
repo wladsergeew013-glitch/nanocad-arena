@@ -7,6 +7,7 @@ public sealed partial class Combat
     private int topic;
     private void OpenDesk(Desk desk)
     {
+        if(desk!=Desk.Build)LeaveFieldBuild();
         if(desk==Desk.Deploy)
         {
             if(Dead)DeployKey(13);

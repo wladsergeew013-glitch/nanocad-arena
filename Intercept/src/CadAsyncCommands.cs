@@ -357,7 +357,7 @@ internal sealed class Walk:IDisposable
                     ApplySetup(draft with{Map=session.Snow?ArenaDefinition.Glacier:ArenaDefinition.Port});
                 combat.Attach(session);
                 setup=null;generation++;camera.Reset();
-                if(input!=null)input.MenuOpen=combat.MenuOpen;
+                if(input!=null)input.MenuOpen=combat.MenuOpen||combat.EscapeHandledBySupport;
                 doc.Editor.WriteMessage("\nСетевая игра   /   "+(session.Host?"Ведущий":"Второй игрок")+"   /   F6 или ICGO для продолжения. ICLAN — комната.\n");
             }
             catch{session.Dispose();throw;}
@@ -482,7 +482,7 @@ internal sealed class Walk:IDisposable
                     Shot();keys=keys with{Actions=keys.Actions.Where(key=>key is not (0x2C or 0x7B)).ToArray()};
                 }
                 if(changed){generation++;camera.Reset();lastCaptured=active;player.StopMotion();if(active)ResetGameView();SetGameCursor(active);}
-                if(changed){lastSubmission=0;if(!active)saveAfterTick=true;}
+                if(changed){lastSubmission=0;if(!active){saveAfterTick=true;combat?.CancelFieldKit();}}
                 if(setup!=null)
                 {
                     if(changed)setup.Refresh();
@@ -511,7 +511,7 @@ internal sealed class Walk:IDisposable
                         MatchPreset.Save(setup.Draft);
                     }
                     setup=null;generation++;camera.Reset();menuLatch=keys.Fire;
-                    input.MenuOpen=combat!.MenuOpen;
+                    input.MenuOpen=combat!.MenuOpen||combat.EscapeHandledBySupport;
                     keys=keys with{Actions=null,Dx=0,Dy=0,Aim=false};dt=0;
                 }
                 if(menuLatch){menuLatch=keys.Fire;keys=keys with{Fire=false,Aim=false};}
@@ -519,7 +519,7 @@ internal sealed class Walk:IDisposable
                 {
                     using var movement=diagnostics.Measure("collision_camera");
                     if(combat!.Advance(player,keys,dt)){camera.Reset();generation++;}
-                    input.MenuOpen=combat.MenuOpen;gameTime+=dt;
+                    input.MenuOpen=combat.MenuOpen||combat.EscapeHandledBySupport;gameTime+=dt;
                     pose=camera.Follow(combat.ViewPose(player),dt);
                 }
             }

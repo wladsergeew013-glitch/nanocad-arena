@@ -43,8 +43,8 @@ internal static class PortHud
         Text(-599,216,game.Snow?L("БЕЛЫЙ КВАРТАЛ   /   ЗАВОЕВАНИЕ","WHITE QUARTER   /   CONQUEST"):L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
-        Text(-702,14,L("M  Карта    V на карте  Техника    6–9  Набор","M  Map    V on map  Factory    6–9  Tools"),21,Muted);
-        Text(-702,-27,L("E  Строй у флага или помоги союзнику","Hold E at a flag or near a downed ally"),21,Muted);
+        Text(-702,14,L("M  Карта    V на карте  Техника    Держите 5  Наборы","M  Map    V on map  Factory    Hold 5  Field kits"),21,Muted);
+        Text(-702,-27,L("E  Строить или лечить     6–9  Выбор набора","E  Build or heal     6–9  Select kit"),21,Muted);
         }
         if(game.Bomb.Enabled)
         {
@@ -124,7 +124,7 @@ internal static class PortHud
         else
         {
             int factor=Strongholds.Pressure(game.Remaining);
-            if(factor>1&&game.RoundResult.Length==0)
+            if(factor>1&&game.RoundResult.Length==0&&!game.Tools.InHand)
             {
                 Rect(-158,223,316,32,Panel);
                 Rect(-158,223,4,32,Yellow);
@@ -160,7 +160,7 @@ internal static class PortHud
                 Rect(-800,-450,thickness,900,0xF35D48);
                 Rect(800-thickness,-450,thickness,900,0xF35D48);
             }
-            if(!game.Scoped && game.Calls.Gunport==null && game.RoundResult.Length==0)
+            if(!game.Tools.InHand&&!game.Scoped && game.Calls.Gunport==null && game.RoundResult.Length==0)
             {
                 V delta=(duel?site.Center:objective)-(!duel&&game.Drive.Active?home.Position:game.PlayerEye);
                 double angle=Math.Atan2(delta.X,delta.Y)-game.PlayerYaw;
@@ -182,6 +182,7 @@ internal static class PortHud
             if(!game.Drive.Active)
             {
             FieldMeters.Defense(shapes,labels,game);
+            if(!duel&&game.Tools.Available)ToolHud.Status(shapes,labels,game);
             if(!duel&&game.Rescue is {Restored:>0} link)
             {
                 Rect(-766,-438,304,27,Panel);
@@ -189,13 +190,13 @@ internal static class PortHud
                 Text(-751,-433,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),16,Ink);
                 Text(-576,-433,"+"+link.Restored+" HP",17,Mint);
             }
-            if(!game.Calls.Seated&&!game.Calls.Single)
+            if(!game.Tools.InHand&&!game.Calls.Seated&&!game.Calls.Single)
                 FieldMeters.Supply(shapes,labels,game);
             if(!game.Scoped&&!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
-                double width=Math.Clamp(game.Notice.Length*10+42,176,770);
+                double width=Math.Clamp(game.Notice.Length*10+42,176,game.Tools.Available?684:770);
                 Rect(-width*.5,-391,width,39,Panel);
-                Text(-width*.5+16,-378,game.Notice,17);
+                Text(-width*.5+16,-378,game.Notice,Math.Min(17,(width-32)*1.6/game.Notice.Length));
             }
             }
         }
@@ -207,7 +208,7 @@ internal static class PortHud
             Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
             Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
         }
-        if(!game.Hidden&&!game.Calls.Seated&&!game.Calls.Single&&game.Weapon.Shape=="flare")
+        if(!game.Tools.InHand&&!game.Hidden&&!game.Calls.Seated&&!game.Calls.Single&&game.Weapon.Shape=="flare")
         {
             int reach=Nozzle.Clamp(game.FlameMetres);
             double width=Nozzle.Width(reach);
@@ -224,7 +225,7 @@ internal static class PortHud
             Text(677,-299,(game.Language==UiLanguage.Russian?diameter.Replace('.',','):diameter)+unit,18,Ink);
             for(int i=0;i<=Nozzle.Max-Nozzle.Min;i++)Rect(489+i*16.3,-309,14,3,i==reach-Nozzle.Min?Yellow:Raised);
         }
-        else if(!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
+        else if(!game.Tools.InHand&&!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
         {
             bool active=game.ArcMode;
             Rect(488,-309,278,active?61:41,Panel);
@@ -236,7 +237,7 @@ internal static class PortHud
         }
         bool available=!game.Calls.Seated&&!game.Calls.Single;
         bool inYard=available&&game.YardNumber>0&&game.YardNumber<=game.Yards.Length;
-        bool action=available&&(!game.Scoped||game.Front.Hold>0)&&!string.IsNullOrEmpty(game.Front.Hint);
+        bool action=!game.Tools.InHand&&available&&(!game.Scoped||game.Front.Hold>0)&&!string.IsNullOrEmpty(game.Front.Hint);
         if(inYard)FieldMeters.Yard(shapes,labels,game);
         if(action)
         {

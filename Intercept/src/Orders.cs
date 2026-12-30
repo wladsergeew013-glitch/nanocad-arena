@@ -60,7 +60,7 @@ public sealed partial class Combat
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
         fundOpen=false;buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
         foreach(var b in Bots)ClearTasks(b);
-        ResetSectors();ResetSupport();construction.Clear();toolSite=null;toolTick=-1;releaseTool=false;
+        beforeFieldBuild=null;ResetSectors();ResetSupport();construction.Clear();toolSite=null;toolTick=-1;releaseTool=false;
         StartIndustry(manual||RoundNumber==0);
         TeamCredits=enemyCredits=2400;
         bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
@@ -88,8 +88,8 @@ public sealed partial class Combat
         if(buildMode==OfficePage){OfficeCommand(key);return;}
         if(buildMode>0)
         {
-            if(key=='C'){CloseMenu();return;}
-            if(key=='N'||key==27||key=='0'){buildMode=0;delegateWork=false;namedEngineer=0;return;}
+            if(key=='C'||fieldBuild&&key==27){CloseMenu();return;}
+            if(key=='N'||key==27||key=='0'){LeaveFieldBuild();buildMode=0;delegateWork=false;namedEngineer=0;return;}
             if(key=='R'){SwitchBuilder();return;}
             if(key=='X'){CancelAssignment();return;}
             if(key>='1'&&key<'1'+WorkSpecs.Items.Length)

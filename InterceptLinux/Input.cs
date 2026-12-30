@@ -77,7 +77,7 @@ internal sealed class Input
         var keys=new GameInput(Axis(26,22),Axis(7,4),held.Contains(225)||held.Contains(229),
             dx,dy,fire||tap,aim,actions.Drain(),held.Contains(44)||jump,
             held.Contains(224)||held.Contains(228),held.Contains(43))
-            {RightHeld=right,Middle=middle||middleTap,UseHeld=held.Contains(8),SpaceHeld=held.Contains(44),PointerScale=1/Display.Scale};
+            {RightHeld=right,Middle=middle||middleTap,UseHeld=held.Contains(8),ToolHeld=held.Contains(34)||held.Contains(93),SpaceHeld=held.Contains(44),PointerScale=1/Display.Scale};
         dx=dy=0;
         tap=aim=jump=middleTap=false;
         return keys;

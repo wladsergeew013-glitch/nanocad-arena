@@ -278,19 +278,26 @@ public sealed partial class Combat
         }
         if(classId==3)
         {
+            if(Infiltrator){Show("Призма    /    Только ближний бой","Prism    /    Melee only");return;}
             if(!HasOrb){HasOrb=true;supplyAt=Time+((skills&4)==0?30:21);Cue(Sound.Order);}
             return;
         }
         bool health=classId==1;
-        if(TeamCredits<150||home.Power<5){Show("Нужно 150 влияния и 5 энергии","Need 150 influence and 5 energy");return;}
         var p=scene.DropGround(lastEye,lastYaw);
         if((p-lastEye).Length>140)return;
-        if(ExtractorReserved(p+BoxHeight,19)){Show("Площадка экстрактора","Extractor site");return;}
-        if(!Pay(home,Purchase.Supply,150,5))return;
+        string issue=KitOccupancy(p+BoxHeight);
+        if(issue.Length>0){Show(issue,issue);return;}
+        DeployCache(p,health);
+    }
+    private bool DeployCache(V p,bool health)
+    {
+        if(TeamCredits<CachePrice||home.Power<CacheEnergy){Show("Нужно 150 влияния и 5 энергии","Need 150 influence and 5 energy");return false;}
+        if(!Pay(home,Purchase.Supply,CachePrice,CacheEnergy))return false;
         if(crates.Count(b=>!b.Airlift&&b.East==(Side<0))>=ManualLimit)
             crates.RemoveAt(crates.FindIndex(b=>!b.Airlift&&b.East==(Side<0)));
         crates.Add(new(p,health,4){East=Side<0});supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
         Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
+        return true;
     }
     private int NearbyBox()
     {

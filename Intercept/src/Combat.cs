@@ -10,6 +10,7 @@ public readonly record struct GameInput(double Forward=0,double Strafe=0,bool Wa
 {
     public double PointerScale {get;init;}=1;
     public bool UseHeld {get;init;}=false;
+    public bool ToolHeld {get;init;}=false;
     public bool SpaceHeld {get;init;}=false;
     // Aim stays edge-triggered for infantry, menus and the command map.
     public bool RightHeld {get;init;}=false;
@@ -202,7 +203,7 @@ public sealed partial class Combat
     public const int LanguageMenu=8;
     public UiLanguage Language {get;private set;}=UiLanguage.Russian;
     public bool TeamColorOutlines {get;private set;}=true;
-    public bool MenuOpen=>Menu>=0||MapOpen||callsOpen;
+    public bool MenuOpen=>Menu>=0||MapOpen||callsOpen||ChoosingKit;
     internal bool LanguageMenuInput(GameInput input)=>Menu==LanguageMenu||input.Actions?.Contains(KeyActions.LanguageKey)==true;
     public bool Dead=>Health<=0;
     public bool Scoped {get=>ZoomLevel>0;private set {if(!value)ZoomLevel=0;else if(ZoomLevel==0)ZoomLevel=1;}}
@@ -237,7 +238,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){LeaveFieldBuild();CancelFieldKit();mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=false;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -483,7 +484,7 @@ public sealed partial class Combat
             if(crates.Count!=0)SupplyTick(dt);
         }
         if(Infiltrator&&Weapon.Shape!="knife")Equip(Kits["knife"],false);
-        bool inMenu=MenuOpen,wasDriving=Driving,hadMapInput=MapOpen&&!callsOpen;
+        bool inMenu=MenuOpen||placingKit,wasDriving=Driving,hadMapInput=MapOpen&&!callsOpen;
         bool switchMode=input.Middle&&!middleWasHeld;
         middleWasHeld=input.Middle;
         if(switchMode&&!inMenu&&!Driving&&!Dead&&!InSupport&&!projecting&&!Infiltrator&&(Installed&Module.Arc)!=0)
@@ -528,6 +529,7 @@ public sealed partial class Combat
             else Handle(key);
             if(MenuOpen)inMenu=true;
         }
+        if(placingKit)ConfirmFieldKit(player,input);
         if(projecting)
         {
             inMenu=true;
@@ -1128,7 +1130,7 @@ public sealed partial class Combat
         Breaches=breaches,FacilityHealth=shelterMask==0?Array.Empty<int>():(int[])endurance.Clone(),Walls=scene.Shelters,Improved=improved,SentryTips=sentryTips,Grid=Demolition?Array.Empty<EnergyNode>():(EnergyNode[])grid.Clone(),Shelters=shelterMask,Pilot=PilotView(),Pods=pods.ToArray(),Posts=posts.ToArray(),
         Projects=Sites(),Blueprint=PreviewBuild(Language,out _,out _),
         Sight=Demolition?Array.Empty<Recon>():Scouts(Side<0).ToArray(),
-        Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
+        Tools=KitSnapshot(),Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,LeftHanded=LeftHanded,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,

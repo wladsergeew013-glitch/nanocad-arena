@@ -710,6 +710,7 @@ public sealed partial class Scene
             {
                 var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
                 {
+                    Engineer=combat.Tools.InHand,Working=combat.Tools.InHand,WorkPhase=combat.Time*5,
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
                     GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
@@ -824,7 +825,14 @@ public sealed partial class Scene
             Winter.Snowfall(polygons,combat.Time,eye,right,up,forward,focal,display);
         if(camera is not null&&!HideInterface)
         {
-            if(combat is {Calls.Open:true,Paused:false,Score:false,Dead:false})
+            if(combat is {Tools.Open:true,Paused:false,Score:false,Dead:false})
+            {
+                if(!combat.ShoulderView)ViewModels.Draw(polygons,combat);
+                ToolHud.DrawWheel(polygons,labels,combat);
+                FieldMeters.Defense(polygons,labels,combat);
+                SectorHud.Draw(polygons,labels,combat);
+            }
+            else if(combat is {Calls.Open:true,Paused:false,Score:false,Dead:false})
             {
                 polygons.Add(new ScreenPolygon(new[]{new V(-800,-450,0),new V(800,-450,0),new V(800,450,0),new V(-800,450,0)},0x040D17){Opacity=123});
                 CallHud.Draw(polygons,labels,combat);
@@ -842,8 +850,8 @@ public sealed partial class Scene
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Bomb.Enabled)
                     CrewTags.Draw(this,combat,eye,forward,right,up,focal,polygons,labels);
                 AidHud.InWorld(this,combat,eye,forward,right,up,focal,polygons,labels);
-                if(!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
-                if(!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
+                if(!combat.Tools.InHand&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
+                if(!combat.Tools.InHand&&!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
                 if(combat is {Paused:false,Score:false,Menu:<0,Calls.Open:false,Field.Open:false,Transmission:{} note})
                 {
@@ -859,7 +867,7 @@ public sealed partial class Scene
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0||combat.Cruiser?.Mark!=null))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
-            if(combat is null||(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
+            if(combat is null||(!combat.Tools.Open&&!combat.Tools.InHand&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

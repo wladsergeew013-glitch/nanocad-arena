@@ -75,6 +75,7 @@ public static partial class ViewModels
     }
     public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game)
     {
+        if(!game.Dead&&game.Tools.InHand){DrawDevice(shapes,game);return;}
         if(game.Dead || game.Hidden || (game.Scoped && Optics.FullScreen(game.Weapon,game.Modules)))return;
         int start=shapes.Count;
         if(game.Pilot.Suit==3||game.Weapon.Id=="knife"&&Armory.Machine(game))
