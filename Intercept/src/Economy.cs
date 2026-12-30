@@ -42,6 +42,7 @@ public readonly record struct BaseView(bool East,int Research,int Generator,int 
     public double CoreCharge {get;init;}=default;
     public double Rebuild {get;init;}=default;
     public bool Alert {get;init;}=default;
+    public double CoreHitFor {get;init;}=default;
     public int Science {get;init;}=default;
     public int Mask {get;init;}=default;
 }
@@ -74,7 +75,7 @@ public sealed partial class Combat
         public readonly List<Ticket> Queue=new(4);
         public readonly FactoryLine[] Factories={new(),new()};
         public int Integrity=Strongholds.Integrity,MaxIntegrity=Strongholds.Integrity;
-        public double Science=12,Power=30,AlertUntil,Turn,Rebuild,NextZap,DischargeAt;
+        public double Science=12,Power=30,AlertUntil,CoreHitUntil,Turn,Rebuild,NextZap,DischargeAt;
         public string Expense="";
         public int GroundOrders;
         public bool AutoCrew=true;
@@ -179,7 +180,7 @@ public sealed partial class Combat
                 Math.Clamp(HQ.Built/HQ.Duration,0,1)){Worker=HQ.Builder},
             Age=time-LostAt,Scar=Scar,LostUnit=LostUnit,LostCourse=LostCourse,
             TowerLevel=TowerTier,Autonomous=Autonomous,Recalled=Returning,PilotId=Driver?.Id??0,BoardingId=Pickup?.Id??0,Reserve=Math.Max(0,ReservedUntil-time),Module=Module,Blueprints=Blueprints,Lock=Lock,Seeker=Seeker,SeekerAxis=Seeker.HasValue?SeekerAxis:default,AirTime=Math.Clamp(AirUntil-time,0,3),Course=Course,Azimuth=Azimuth,Elevation=Elevation,Flash=Math.Clamp(1-(time-Burst)*8,0,1),Hand=Hand,Travel=Travel,Integrity=Integrity,MaxIntegrity=MaxIntegrity,Tower=Tower,Turn=Turn,CoreCharge=Tower>0&&east&&HQ.DischargeAt>0?Math.Clamp(1-(HQ.DischargeAt-time)/.58,0,1):0,Rebuild=Math.Max(0,Rebuild-time),
-            Alert=AlertUntil>time,Science=(int)Science,Mask=Mask};
+            Alert=AlertUntil>time,CoreHitFor=Math.Max(0,HQ.CoreHitUntil-time),Science=(int)Science,Mask=Mask};
     }
     private Base home=new(),rival=new();
     private double aiAt;

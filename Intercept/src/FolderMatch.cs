@@ -152,7 +152,7 @@ public sealed partial class FolderMatch : IDisposable
                     {
 
                         if(Read<World>("world.json",262144) is {Frame:{} f} view &&
-                           f.Weapon!=null&&Combat.Catalog.Contains(f.Weapon)&&f.Menu==-1&&!f.Field.Open&&
+                           f.Weapon!=null&&Combat.Catalog.Contains(f.Weapon)&&f.Menu==-1&&!f.Field.Open&&f.Field.Priority is >=-1 and <Sector.Count&&
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
                            f.Actors is {Length:<=19}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&

@@ -9,7 +9,7 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public RadioCall Signal {get;init;}=default;
     public int Build {get;init;}=default;
     internal int Focus {get;init;}=-1;
-    internal int Priority {get;init;}=-1;
+    public int Priority {get;init;}=-1;
     internal int Topic {get;init;}=default;
     public int[] Groups {get;init;}=Array.Empty<int>();
     public int Moving {get;init;}=default;
@@ -28,7 +28,7 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public bool Garage {get;init;}=default;
     public bool Airdrop {get;init;}=default;
     public bool Armored {get;init;}=default;
-    public static Orders Empty=>default;
+    public static Orders Empty=>new(false,default,null,0,false);
     public const int Price=1200, MaxHealth=320;
 }
 

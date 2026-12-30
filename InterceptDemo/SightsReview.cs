@@ -161,6 +161,77 @@ public sealed partial class Combat
         Require(Ammo==ammo&&signals.Contains(Side>0?Sound.Ready:Sound.Seal)&&signals.Contains(Side>0?Sound.Chamber:Sound.FluxReady),"synchronised reload");
         ShotsForReview();
         TestArmoryRecall();
+        TestSectorHud();
+        void TestSectorHud()
+        {
+            RestartRound(body,true);Time=freezeEnds+6;
+            body.Place(scene,street,facing);lastEye=body.Eye;lastYaw=facing;
+            bool east=Side<0;
+            int own=Strongholds.Gate(east),enemy=Strongholds.Gate(!east);
+            sectors[own]=new(own,Side,Side,false);
+            sectors[enemy]=new(enemy,-Side,-Side,false);
+            sectors[1]=new(1,-Side,-Side,false);
+            sectors[2]=new(2,Side,Side,false);
+            sectors[4]=new(4,0,.49,true){West=2,East=2};
+            sectors[5]=new(5,0,.67,false){West=3,East=1,Capturing=1};
+            sectors[6]=new(6,0,0,false);
+            CombatSnapshot Check(int hp,string expected,string? picture=null)
+            {
+                var state=Snapshot() with{Notice="",Field=Field with{Open=false},Menu=-1};
+                var labels=new List<ScreenLabel>();
+                var aim=SectorHud.Draw(new(),labels,state);
+                Require(labels.Count(x=>x.Text.EndsWith(" HP"))==hp&&
+                    labels.Any(x=>x.Text==expected)&&labels.Any(x=>x.Text==state.MatchClock())&&
+                    sectors.All(s=>labels.Any(x=>x.Text==s.Name))&&aim==SectorHud.Current(state).Where,
+                    "front "+expected+" / "+hp);
+                if(picture!=null)save(tag+picture,scene.Render(Time,RenderCamera(body),state));
+                return state;
+            }
+            string goal="ЗАХВАТИТЕ "+sectors[enemy].Name;
+            Check(0,goal);
+            attackSector=6;
+            var marked=Check(0,"АТАКУЙТЕ G","front");
+            Require(SectorHud.Current(marked).Where==sectors[6].Center,"map priority");
+            var patrol=marked with{Field=Orders.Empty with{Rally=street,Hold=true}};
+            Require(SectorHud.Current(patrol) is {Defend:true} guard&&guard.Where==street,"defensive rally");
+            var moved=marked with{Field=marked.Field with{Ping=street,Signal=RadioCall.Move}};
+            Require(SectorHud.Current(moved).Where==street,"temporary radio order");
+            attackSector=-1;
+            home.AlertUntil=Time+1;
+            Check(0,"ЗАЩИТИТЕ БАЗУ");
+            Time+=1.1;
+            StrikeBase(!east,340,false);
+            var held=Check(1,goal,"shield");
+            Require(held.Economy.Rival.Integrity==rival.MaxIntegrity&&held.Economy.Home.CoreHitFor==0,"shield blocks");
+            Time+=2;
+            sectors[own]=new(own,-Side,-Side,false);
+            string retake="ВЕРНИТЕ "+sectors[own].Name;
+            StrikeBase(east,640,false);
+            var alarm=Check(2,retake);
+            Require(alarm.Economy.Home.Integrity<home.MaxIntegrity,"unshielded hit");
+            Time+=1.1;
+            Check(1,retake,"pressure");
+            Time+=2;
+            Check(0,retake);
+            sectors[own]=new(own,Side,Side,false);
+            sectors[enemy]=new(enemy,Side,Side,false);
+            Time+=5;
+            Check(0,"РАЗРУШЬТЕ ЯДРО");
+            var here=Sector.Location(4);
+            body.Place(scene,here,facing);lastEye=body.Eye;
+            var local=Check(0,"РАЗРУШЬТЕ ЯДРО","contest");
+            var details=new List<ScreenLabel>();
+            SectorHud.Draw(new(),details,local);
+            Require(details.Any(t=>t.Text=="СПОРНАЯ")&&details.Any(t=>t.Text=="49%"),"nearby contest");
+            Require(details.All(t=>t.Position.Y>334),"clear target card");
+            details.Clear();
+            SectorHud.Draw(new(),details,local with{Language=UiLanguage.English,InterfaceSize=1});
+            Require(details.Any(t=>t.Text=="CONTESTED")&&details.Any(t=>t.Text=="DESTROY CORE"),"English small HUD");
+            details.Clear();
+            var core=Strongholds.Beacon(east);
+            InspectHud.Draw(scene,local,core-new V(0,156,0),new V(0,1,0),new(),details);
+            Require(details.Any(t=>t.Text=="СИЛОВОЕ ЯДРО")&&!details.Any(t=>t.Text.EndsWith(" HP")),"inspect without idle core HP");
+        }
         void TestWorkshop()
         {
             Require(Weapon.Id=="galil","workshop rifle");

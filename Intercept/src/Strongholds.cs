@@ -69,14 +69,17 @@ public sealed partial class Combat
     private void StrikeBase(bool east,double damage,bool personal)
     {
         if(Demolition||!CanFight||!Rounds)return;
+        var b=BaseFor(east);
+        if(b.Integrity<=0||damage<=0)return;
+        // The campus alarm also fires for factories. Only a hit on this
+        // particular shield or exposed core should bring up its life bar.
+        b.HQ.CoreHitUntil=Time+3;
         if(!Strongholds.Open(sectors,east))
         {
             if(personal)Show(east?"Щит ядра    /    Захватите D":"Щит ядра    /    Захватите A",
                              east?"Core shield    /    Capture D":"Core shield    /    Capture A");
             return;
         }
-        var b=BaseFor(east);
-        if(b.Integrity<=0)return;
         int amount=Math.Max(1,(int)Math.Round(damage*Strongholds.Pressure(Remaining)));
         // The gate is down. The local tower can share a hit with the base
         // but cannot become a second full shield on each rebuild.

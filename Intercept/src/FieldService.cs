@@ -124,11 +124,14 @@ internal static class InspectHud
             best=t;hp=health;max=capacity;machine=east;
         }
         double Box(V p,double w,double h)=>new ShelterWall(p-new V(w,w,0),p+new V(w,w,h),0).Fraction(eye,end,out _);
+        double coreDepth=double.PositiveInfinity;
         void Headquarters(BaseView b)
         {
             bool e=b.East;
+            double prior=best;
             Pick(Strongholds.Intersect(eye,end,e),b.Integrity,b.MaxIntegrity,e,"СИЛОВОЕ ЯДРО","CORE",
                 !Strongholds.Open(g.Sectors,e)?L("Щит активен    /    Точка ","Shield active    /    Site ")+(e?"D":"A"):"");
+            if(best<prior)coreDepth=best;
             if(b.Tower>0&&!e)Pick(Box(Strongholds.Defense(e)-new V(0,0,28),30,53),b.Tower,320+170*(b.TowerLevel-1),e,"БАШНЯ БАЗЫ","BASE TOWER");
         }
         Headquarters(g.Economy.Home);Headquarters(g.Economy.Rival);
@@ -238,10 +241,15 @@ internal static class InspectHud
         // The pad panel already displays our own extractor while standing in its ring.
         if(hp==0||best==yardDepth)return;
         int accent=best==neutralDepth?0xF5BA72:Banner.Color(machine);
-        PortHud.Box(shapes,-231,266,462,68,0x101C2B);PortHud.Box(shapes,-231,266,462d*hp/Math.Max(1,max),4,accent);
+        PortHud.Box(shapes,-231,266,462,68,0x101C2B);
+        // Keep the gate hint while aiming. The top strip owns core HP.
+        if(best!=coreDepth)
+        {
+            PortHud.Box(shapes,-231,266,462d*hp/Math.Max(1,max),4,accent);
+            labels.Add(new(new V(72,307,90),hp+" / "+max+" HP",15,0xEFF7FF));
+        }
         if(badge!=Specialty.None)MapIcons.Badge(shapes,new V(-207,314,0),11,badge);
         labels.Add(new(new V(badge==Specialty.None?-215:-185,307,90),label,Math.Min(16,392d/Math.Max(1,label.Length)),accent));
-        labels.Add(new(new V(72,307,90),hp+" / "+max+" HP",15,0xEFF7FF));
         labels.Add(new(new V(-215,281,90),info,15,0xBCD3DD));
     }
 }

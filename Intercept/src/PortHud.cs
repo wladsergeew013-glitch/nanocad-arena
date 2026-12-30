@@ -88,12 +88,9 @@ internal static class PortHud
         Rect(-288,341,195,5,Raised);
         Rect(93,341,195,5,Raised);
         }
-        var home=game.Economy.Home;var other=game.Economy.Rival;
-        bool exposed=Strongholds.Open(game.Sectors,!home.East);
-        bool warning=home.Alert||Strongholds.Open(game.Sectors,home.East);
-        var west=home.East?other:home;var east=home.East?home:other;
+        var home=game.Economy.Home;
         bool duel=game.Bomb.Enabled;
-        double Ratio(BaseView b)=>b.Integrity/(double)Math.Max(1,b.MaxIntegrity);
+        V objective=default;
         if(game.Bomb.Enabled)
         {
             Text(-265,381,game.TeamTitle(false),21,Coral);
@@ -105,18 +102,7 @@ internal static class PortHud
             for (int i=0;i<right;i++) Rect(153+15*i,357,11,6,Mint);
             Rect(-234,287,468,49,Panel);
         }
-        else
-        {
-            Rect(-263,384,526,48,Panel);
-            Rect(-263,384,205*Ratio(west),4,Coral);
-            Rect(58+205*(1-Ratio(east)),384,205*Ratio(east),4,Mint);
-            Text(-249,401,game.TeamTitle(false),16,Coral);
-            Text(-125,400,Ratio(west).ToString("0%"),17,Coral);
-            Text(-33,398,game.MatchClock(),20);
-            Text(70,400,Ratio(east).ToString("0%"),17,Mint);
-            Text(132,401,game.TeamTitle(true),16,Mint);
-            Rect(-194,346,388,34,Panel);
-        }
+        else objective=SectorHud.Draw(shapes,labels,game);
         var bomb=game.Bomb;
         if(bomb.Enabled)
         {
@@ -137,32 +123,6 @@ internal static class PortHud
         }
         else
         {
-            var nearest=game.Sectors.OrderBy(s=>(s.Center-game.PlayerEye).Length).FirstOrDefault();
-            if(game.Sectors.Length>0&&(nearest.Center-game.PlayerEye).Length<330)
-            {
-                int col=PlanDrawing.SectorColor(nearest,home.East);
-                Rect(-194,346,34,34,col);
-                Text(-183,355,nearest.Name,18,Panel);
-                string status=nearest.Contested?L("СПОРНАЯ","CONTESTED"):
-                    nearest.Capturing!=0?(nearest.Capturing==(home.East?-1:1)?L("ЗАХВАТ  →","CAPTURE  →"):L("←  АТАКА","←  ATTACK")):
-                    nearest.Owner==0?L("СВОБОДНА","OPEN"):game.TeamTitle(nearest.Owner<0);
-                if(game.Drive.Active&&nearest.Owner!=(home.East?-1:1)&&nearest.Capturing==0&&!nearest.Contested)
-                    status=L("НУЖНА ПЕХОТА","NEED INFANTRY");
-                Text(-144,356,status,16);
-                Text(-10,356,nearest.Numbers,16);
-                Text(93,356,Math.Abs(nearest.Lift).ToString("0%"),16,col);
-                double size=194*Math.Abs(nearest.Lift);
-                Rect(nearest.Lift>0?-size:0,342,size,5,Banner.Owner(Math.Sign(nearest.Lift)));
-                Rect(-1,339,2,10,Ink);
-            }
-            else
-            {
-                Text(-177,356,home.Alert?L("БАЗА ПОД АТАКОЙ","BASE UNDER ATTACK"):
-                    warning?L("ВЕРНИТЕ ","RETAKE ")+(home.East?"D":"A"):
-                    Strongholds.Objective(game.Sectors,home.East)==Sector.Control?L("ЗАХВАТИТЕ ЦЕНТР E","CAPTURE CENTRAL E"):
-                    !exposed?L("ЗАХВАТИТЕ ","CAPTURE ")+(home.East?"A":"D"):L("РАЗРУШЬТЕ ЯДРО","DESTROY CORE"),16,warning?Coral:Ink);
-                Text(85,356,warning||exposed?$"{(warning?home:other).Integrity} HP":L("ЩИТ","SHIELD"),17,Yellow);
-            }
             int factor=Strongholds.Pressure(game.Remaining);
             if(factor>1&&game.RoundResult.Length==0)
             {
@@ -202,11 +162,10 @@ internal static class PortHud
             }
             if(!game.Scoped && game.Calls.Gunport==null && game.RoundResult.Length==0)
             {
-                V delta=(duel?site.Center:warning?Sector.Location(Strongholds.Gate(home.East)):
-                    exposed?Strongholds.Beacon(!home.East):Sector.Location(Strongholds.Objective(game.Sectors,home.East)))-game.PlayerEye;
+                V delta=(duel?site.Center:objective)-(!duel&&game.Drive.Active?home.Position:game.PlayerEye);
                 double angle=Math.Atan2(delta.X,delta.Y)-game.PlayerYaw;
                 double dx=Math.Sin(angle),dy=Math.Cos(angle);
-                if(!duel||!site.Contains(game.PlayerEye))
+                if(duel?!site.Contains(game.PlayerEye):delta.X*delta.X+delta.Y*delta.Y>36*36)
                 {
                     V tip=new(dx*116,dy*116,0);
                     V tail=new(dx*99,dy*99,0);
