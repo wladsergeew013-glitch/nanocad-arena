@@ -25,6 +25,7 @@ internal sealed partial class ModelMenu
         new(980,544,560,60),new(980,669,560,112),new(980,811,560,57),new(928,29,258,58),new(1198,29,342,58)
     };
     private static readonly ArenaDefinition[] Arenas={ArenaDefinition.Port,ArenaDefinition.Glacier,ArenaDefinition.Foundry};
+    private static readonly Rect Hands=new(980,611,560,50);
     private static readonly Rect Restore=new(366,812,295,63);
     private readonly MatchPlan? lastChoice;
     private readonly int limit;
@@ -98,11 +99,12 @@ internal sealed partial class ModelMenu
         }
         if(input.Actions?.Contains((int)'G')==true||click&&x>=675&&x<951&&y>=812&&y<=875)
         {
-            gallery=new(Draft.TeamSettings.Language);Dirty=true;return MenuChoice.Edit;
+            gallery=new(Draft.TeamSettings.Language,null,Draft.TeamSettings.LeftHanded);Dirty=true;return MenuChoice.Edit;
         }
         if(input.Actions!=null)foreach(int key in input.Actions)
         {
             if(key==27)return MenuChoice.Cancel;
+            if(key=='9'){Draft=Draft.Step(MatchOption.Hand,1,limit);Dirty=true;continue;}
             if(key=='R'){mouse=false;RestoreChoice();continue;}
             if(key==13)return !mouse&&focus==Back?MenuChoice.Cancel:
                 !mouse&&focus==Network&&!Draft.Map.Demolition?MenuChoice.Network:MenuChoice.Start;
@@ -133,7 +135,13 @@ internal sealed partial class ModelMenu
         {
             mouse=true;Dirty=true;
             if(Restore.Has(x,y)){RestoreChoice();return MenuChoice.Edit;}
+            if(Hands.Has(x,y))
+            {
+                if(x<1240||(x<1390)!=Draft.TeamSettings.LeftHanded)Draft=Draft.Step(MatchOption.Hand,1,limit);
+                return MenuChoice.Edit;
+            }
             int index=Hit();
+            if(index==7&&x is >=1298 and <=1475)return Change(index,MatchPlan.SensitivityAt(x,1304,164)-Draft.TeamSettings.MouseSensitivity);
             return Change(index,x<(index==14?1057:1288)?-1:1);
         }
         return MenuChoice.Edit;

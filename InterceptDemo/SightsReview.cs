@@ -79,9 +79,9 @@ public sealed partial class Combat
         Key('B');Point(-677,259,true);Require(Menu==1,"pistols");
         Point(-303,267,true);Point(-620,185);Require(Menu==3,"submachine guns");Picture("range");
         Point(-155,265,true);Point(-240,-30);
-        Require(Menu==4&&!precisionMenu&&Shop.At(shopPointer,false,false,false,Menu,false)=='7',"assault slots");Picture("assault");
+        Require(Menu==4&&!precisionMenu&&Shop.At(shopPointer,false,false,Menu,false)=='7',"assault slots");Picture("assault");
         Point(21,266,true);Point(-249,123);
-        Require(Menu==4&&precisionMenu&&Shop.At(shopPointer,false,false,false,Menu,true)=='6',"sniper slots");Picture("precision");
+        Require(Menu==4&&precisionMenu&&Shop.At(shopPointer,false,false,Menu,true)=='6',"sniper slots");Picture("precision");
         Point(-249,123,true);Require(Weapon.Id=="awp"&&!MenuOpen,"mouse purchase");
         foreach(var id in new[]{"awp","scout","orion"})
         {
@@ -94,12 +94,13 @@ public sealed partial class Combat
         }
         Key('B');Key('4');Key('4');
         for(int i=0;i<9;i++)Step();
+        Picture("integral-hip");
         Step(new GameInput(Aim:true));
-        Require(Scoped&&Installed==Module.None&&Weapon.Id=="aug","stock sight active");
+        Require(Scoped&&Installed==Module.None&&Weapon.Id=="aug"&&Math.Abs(Fov-36.86989765)<1e-5,"fixed 3x sight active");
         Picture("integral");
         Step(new GameInput(Aim:true));
         foreach(var kit in Catalog.Where(w=>w.Shape is not ("knife" or "sniper")))
-        foreach(var attachment in new[]{Module.None,Module.Focus})
+        foreach(var attachment in Mounts.Options(kit,Socket.Optic))
         {
             var panels=WorldArt.FirstPerson(kit,0,Side<0,true,attachment,false,default,out _);
             bool Crosses(V[] points,double x,double y)
@@ -112,7 +113,13 @@ public sealed partial class Combat
                 }
                 return odd;
             }
-            int radius=kit.Id=="aug"&&Side>0&&attachment==Module.None?96:8;
+            if(Mounts.Zoom(kit,attachment)>1)
+            {
+                Require(panels.Length==0,"optical channel without receiver "+kit.Id+" "+attachment);
+                continue;
+            }
+            if(attachment==Module.Focus)Require(panels.Length>0,"visible sight housing "+kit.Id);
+            int radius=attachment==Module.Focus?53:8;
             bool clear=true;
             for(int j=0;j<=16;j++)
             {
@@ -121,11 +128,13 @@ public sealed partial class Combat
             }
             Require(clear,"sight clearance "+kit.Id+" "+attachment);
         }
-        Key('B');Key('E');Key('1');Key('X');Key('B');
+        Key('B');Key('E');Key('1');Key(40);Key(13);
+        Require(Installed==Module.None&&Purchased==Module.None,"integral scope protected");
+        Picture("workbench-fixed");Key('X');Key('B');
         drops.Clear();ownDropsUnderfoot.Clear();
-        Require(Installed==(Module.Focus|Module.Arc)&&Weapon.Id=="aug","two fitted modules");
+        Require(Installed==Module.Arc&&Weapon.Id=="aug","integral optic and launcher");
         for(int i=0;i<14;i++)Step();
-        Step(new GameInput(Aim:true));Require(Scoped,"reflex");Picture("aim");
+        Step(new GameInput(Aim:true));Require(Scoped,"prism");Picture("aim");
         Step(new GameInput(Aim:true));Key('X');Require(!arcMode,"no toggle from X");Picture("hip");
         for(int i=0;i<26;i++)
         {
@@ -152,6 +161,49 @@ public sealed partial class Combat
         Require(Ammo==ammo&&signals.Contains(Side>0?Sound.Ready:Sound.Seal)&&signals.Contains(Side>0?Sound.Chamber:Sound.FluxReady),"synchronised reload");
         ShotsForReview();
         TestArmoryRecall();
+        void TestWorkshop()
+        {
+            Require(Weapon.Id=="galil","workshop rifle");
+            Key('B');Point(528,-251,true);
+            Require(modulesOpen&&workbench.Slot==Socket.Optic&&Installed==Module.None,"click customize");
+            var cost=TeamCredits;
+            Point(-260,42,true);
+            Step(new GameInput(Fire:true){PointerScale=1});
+            Step(new GameInput(Dx:46,Dy:33,Fire:true){PointerScale=1});Step();
+            Require(Math.Abs(workbench.Turn-.32)>.25&&workbench.Tilt>.27&&!workbench.Dragging,"drag to inspect");
+            Key(KeyActions.PreviousWeapon);
+            Require(workbench.Size>1,"model zoom");
+            Point(148,-387,true);
+            Require(workbench.Size==1&&workbench.Turn==.32,"reset inspection");
+            foreach(var (i,m) in new[]{(1,Module.Focus),(2,Module.Scope2),(4,Module.Scope4),(3,Module.Scope3)})
+            {
+                Point(-448,201,true);Point(447,164-67*i,true);
+                Require(workbench.Part(Weapon)==m&&(Installed&m)==0,"preview only "+i);
+                if(i==3)Picture("workbench-optic");
+                Point(492,-372,true);
+                Require(Installed==m&&Purchased.HasFlag(m)&&TeamCredits==cost,"apply one optic "+i);
+                Key('B');Step(new GameInput(Aim:true));
+                Require(Scoped&&Math.Abs(1/Math.Tan(Fov*Math.PI/360)-i)<.00001,"optical scale "+i);
+                Picture("rail-"+i);Step(new GameInput(Aim:true));Key('B');Key('E');
+            }
+            Point(67,204,true);Point(501,108,true);Key(13);
+            Require(Installed==(Module.Scope3|Module.Brake),"muzzle socket");
+            Point(-567,-164,true);Point(478,100,true);Key(13);
+            Require(Installed.HasFlag(Module.Tempo),"feed socket");
+            Point(-75,-164,true);Point(467,102,true);Picture("workbench-grip");Point(375,-373,true);
+            Require(Installed.HasFlag(Module.SupportGrip),"foregrip");
+            Point(484,28,true);Key(13);
+            Require(!Installed.HasFlag(Module.SupportGrip)&&Installed.HasFlag(Module.Arc),"launcher replaces grip");
+            Point(467,102,true);Key(13);
+            Point(161,293,true);Point(493,-35,true);Key(13);
+            Require(paint==3&&!Installed.HasFlag(Module.Arc)&&Installed.HasFlag(Module.SupportGrip),"finish and grip saved");
+            Key(27);Require(!modulesOpen&&Menu==0,"bench back");
+            Picture("fitted");Key('B');
+            var held=Installed;
+            Key('3');Require(Installed==Module.None&&Weapon.Category==1,"independent sidearm");
+            Key('1');Require(Weapon.Id=="galil"&&Installed==held&&paint==3,"rifle state");
+            Picture("rail-hip");
+        }
         void TestArmoryRecall()
         {
             RestartRound(body,true);Time=freezeEnds+3;
@@ -159,6 +211,7 @@ public sealed partial class Combat
             Bots.Clear();xp=400;TeamCredits=1800;home.Mask=(1<<20)-1;
             body.Place(scene,street,facing);lastEye=body.Eye;
             suit=2;
+            TestWorkshop();
             Require(Buy(Kits["aug"])&&Buy(Kits["cyclone"]),"buy two rifles");
             int credits=TeamCredits;
             foreach(var (id,number) in new[]{("galil",1),("cyclone",0),("knife",4),("aug",2)})
@@ -182,7 +235,18 @@ public sealed partial class Combat
             HurtPlayer(10000,body);ReturnPlayer(body,street,false);
             Require(!Owns("cyclone")&&Owns("aug"),"manual discard persists");
             body.Place(scene,street,facing);lastEye=body.Eye;lastYaw=facing;
-            Key('2');Key('Q');Key('1');
+            Key('2');
+            // Deploy on the outdoor pad. The combat lane can have an overhang.
+            body.Place(scene,new V(852,116,64.03),0);body.Look(0,164);Step();
+            Key('Q');Key('1');
+            Require(projecting&&clearPad&&!singleReady,"open launcher drop "+problem);
+            Picture("pod-preview");Step(new GameInput(Fire:true));
+            Require(crates.Count==1&&crates[0].Launcher,"confirmed pod");
+            Time=crates[0].Ready-.19;body.Look(0,-129);Picture("pod-inbound");
+            Time+=.82;Step();
+            body.Place(scene,crates[0].Ground+new V(0,-83,64),0);body.Look(0,142);Step();
+            Picture("pod-landed");
+            Key('E');body.Place(scene,street,facing);
             Require(singleReady&&!EscapeHandledBySupport,"hip keeps launcher on pause");
             Step(new GameInput(Aim:true));for(int i=0;i<17;i++)Step();
             Require(EscapeHandledBySupport&&sightUp&&TubeZoom>.8,"optic");

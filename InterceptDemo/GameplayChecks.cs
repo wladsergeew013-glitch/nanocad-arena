@@ -29,8 +29,18 @@ public sealed partial class Combat
         SuitAction('1');
         Key('Q');Check(callsOpen,"Q key");save("calls");
         int free=TeamCredits;
-        Key('1');Check(singleReady&&tickets==CallRules.StrikePass&&suit==0,"One-shot in light armour");
-        Key('Q');Check(!singleReady&&tickets==CallRules.StrikePass&&TeamCredits==free,"Stow before purchase");
+        body.Place(scene,new V(852,116,64.03),0);body.Look(0,164);
+        Key('1');Check(projecting&&clearPad&&!singleReady&&tickets==CallRules.StrikePass&&suit==0,"Drop in light armour "+problem);
+        save("launcher-preview");
+        Advance(body,new GameInput(Fire:true),.02);
+        Check(crates.Count==1&&crates[0].Launcher&&!singleReady&&TeamCredits==free-CallRules.Price(1),"Launcher paid at drop");
+        var cargo=crates[0];
+        Time=cargo.Ready-.18;save("launcher-inbound");
+        Time=cargo.Ready+.55;
+        body.Place(scene,cargo.Ground+new V(0,-83,64),0);body.Look(0,142);save("launcher-landed");
+        Key('E');Check(singleReady&&crates.Count==0&&suit==0,"Pickup on foot");
+        Key('Q');Check(!singleReady&&tubeCarried&&tickets==CallRules.StrikePass,"Stow the paid weapon");
+        body.Place(scene,new V(852,328,64.03),0);
         Key('B');Key('8');Key('3');Key('B');
         Check(suit==2&&Mobility==.45&&Buy(Kits["m249"]),"Suit and weapon");
         SuitAction('1');Check(suit==2,"Cannot carry a heavy item in light armor");
@@ -44,7 +54,7 @@ public sealed partial class Combat
         rival.Position=body.Eye+new V(0,243,0);rival.Unit=2;rival.Hull=245;rival.AirUntil=0;
         nextShot=Time;int before=Ammo;free=TeamCredits;
         rival.Autonomous=false;rival.NextAttack=rival.ReassignAt=rival.ReservedUntil=Time+2;
-        Check(Fire(body.Camera)&&rival.Hull==245&&Ammo==before&&!singleReady&&TeamCredits==free-CallRules.Price(1)&&
+        Check(Fire(body.Camera)&&rival.Hull==245&&Ammo==before&&!singleReady&&TeamCredits==free&&
             FlightView() is [{Rocket:true,Guided:false,Source:0}],"One direct launch with no instant damage or inventory cost");
         for(int i=0;i<24;i++)Advance(body,default,.02);
         Check(rival.Unit==0&&Ammo==before&&roundsInFlight.Count==0&&bursts.Count>0,"Rocket reached target before equipment change");

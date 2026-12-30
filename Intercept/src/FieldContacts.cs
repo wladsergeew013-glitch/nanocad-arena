@@ -26,10 +26,24 @@ public sealed partial class Combat
         }
         if(!Demolition)
         {
-            if(first<1)
-                foreach(var wall in scene.Shelters)
-                    if((wall.Side!=side||Sector.IsGrid(wall.Slot))&&endurance[wall.Slot]>0)
-                        Select(wall.Fraction(a,b,out _),MossTarget.Facility,wall.Slot,true);
+            foreach(var wall in scene.Shelters)
+            {
+                int slot=wall.Slot;
+                if(endurance[slot]<=0)continue;
+                double f;
+                V n;
+                if(Sector.IsCampus(slot))
+                {
+                    var hq=BaseFor(wall.Side<0).HQ;
+                    f=CampusContact(wall,a,b,LabSlot(slot)?hq.Lab:hq.Works,out n);
+                }
+                else
+                {
+                    if(first>=1)continue;
+                    f=wall.Fraction(a,b,out n);
+                }
+                if(Select(f,wall.Side==side?MossTarget.Ally:MossTarget.Facility,slot,true))normal=n;
+            }
             Select(Strongholds.Intersect(a,b,east),Strongholds.Open(sectors,east)?MossTarget.Base:MossTarget.Shield,east?1:0,true);
             foreach(var s in sectors)
             {
@@ -49,13 +63,13 @@ public sealed partial class Combat
                     if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,unit.VehicleId))vehicle=unit;
                 }
             }
-            if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=CruiserView.Altitude-120)
+            if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=CruiserView.Altitude-180*CruiserView.Scale)
             {
                 double dt=Time-previousFrame;
                 Select(cShip.Intersect(a,b,Time-dt*(1-u),Time-dt*(1-v)),
                     cShip.Side==side?MossTarget.Ally:MossTarget.Cruiser,cShip.Id);
             }
-            if(east&&factory is {} spot)Select(HitBox(a,b,spot),MossTarget.Factory,0);
+            if(east&&factory is {} spot&&Select(AssemblyHull(spot).Fraction(a,b,out var front),MossTarget.Factory,0))normal=front;
             if(!east)for(int j=0;j<posts.Count;j++)
                 if(posts[j].Hull>0)Select(CapsuleHull.Hit(a,b,posts[j].Position),MossTarget.Post,j);
             for(int j=0;j<postsInPlay.Count;j++)

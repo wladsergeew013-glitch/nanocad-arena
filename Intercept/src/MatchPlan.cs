@@ -2,9 +2,13 @@ namespace CadDustLab;
 
 // A draft is a value. Neither host mutates the current arena or starts a replay
 // while the player is still choosing the next match.
-internal enum MatchOption { Skill, Bots, Sensitivity, Sound, Language, Detail, Fps, Rounds, Switch }
+internal enum MatchOption { Skill, Bots, Sensitivity, Sound, Language, Detail, Fps, Rounds, Switch, Hand }
 internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences TeamSettings,MixLevels Levels,bool Detail,bool Fps)
 {
+    internal static int SensitivityAt(double x,double left,double width)=>
+        1+(int)Math.Round((Combat.MaximumSensitivity-1)*Math.Clamp((x-left)/width,0,1));
+    internal static int SensitivityFill(int value,int width)=>
+        (int)Math.Round((value-1d)*width/(Combat.MaximumSensitivity-1));
     internal int RadioMode {get;init;}=2;
     internal bool Sound=>Levels.Audible;
     internal int RoundLimit {get;init;}=7;
@@ -23,6 +27,7 @@ internal readonly record struct MatchPlan(ArenaDefinition Map,CombatPreferences 
             MatchOption.Skill=>this with{TeamSettings=p with{Difficulty=(p.Difficulty+dir+Combat.BotSkills.Length)%Combat.BotSkills.Length}},
             MatchOption.Bots=>this with{TeamSettings=p with{BotCount=BattleSize.Change(p.BotCount,dir,Map.Demolition,!Map.Demolition&&limit==BattleSize.Network?BattleSize.Max:limit)}},
             MatchOption.Sensitivity=>this with{TeamSettings=p with{MouseSensitivity=Math.Clamp(p.MouseSensitivity+dir,1,Combat.MaximumSensitivity)}},
+            MatchOption.Hand=>this with{TeamSettings=p with{LeftHanded=!p.LeftHanded}},
             MatchOption.Language=>this with{TeamSettings=p with{Language=p.Language==UiLanguage.Russian?UiLanguage.English:UiLanguage.Russian}},
             MatchOption.Sound=>this with{Levels=Levels.Set(0,Math.Clamp((Sound?Levels.Master:0)+dir*10,0,100))},
             MatchOption.Detail=>this with{Detail=!Detail},

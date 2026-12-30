@@ -33,6 +33,20 @@ internal sealed record MatchPreset(int Version,string Map,CombatPreferences Team
         {return null;}
     }
 
+    // Live input preferences are local even when the game belongs to a host.
+    // Do not replace the previous map, roster or side with values from a room.
+    internal static void FollowControls(Combat game,MatchPlan initial,Action<MatchPlan>? remember=null,string? path=null)
+    {
+        game.ControlsChanged+=()=>
+        {
+            var match=Read(game.Levels,path)??initial;
+            var revised=match with{TeamSettings=match.TeamSettings with{
+                MouseSensitivity=game.MouseSensitivity,LeftHanded=game.LeftHanded}};
+            Save(revised,path);
+            remember?.Invoke(revised);
+        };
+    }
+
     internal static bool Save(MatchPlan plan,string? path=null)
     {
         var preset=new MatchPreset(1,plan.Map.Snow?"glacier":plan.Map.Demolition?"foundry":"port",

@@ -63,6 +63,7 @@ internal sealed class Program : IDisposable
         if(!testing)
         {
             MatchPreset.Save(draft);
+            MatchPreset.FollowControls(game,draft,saved=>lastChoice=saved);
             game.ReadCameraChoice();
             game.RecordMatches("Linux x64");
             audio.UpdateLevels(game.Levels);

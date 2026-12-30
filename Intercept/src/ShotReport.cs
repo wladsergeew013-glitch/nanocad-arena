@@ -9,16 +9,20 @@ public sealed partial class Combat
         public double Distance;
         public MossTarget Kind;
         public bool Guard;
+        public bool Stopped,Destroyed;
+        public int Loss,Remaining;
         private int rank;
         public bool Any=>rank!=0;
-        public void Add(double distance,MossTarget kind,bool guard)
+        public void Add(double distance,MossTarget kind,bool guard,int loss=0,bool destroyed=false,bool stopped=false,int remaining=-1)
         {
+            Loss+=loss;Destroyed|=destroyed;
             int value=kind switch
             {
                 MossTarget.Range=>1,MossTarget.Surface or MossTarget.Breach=>2,MossTarget.Ally=>3,
                 MossTarget.Shield=>4,MossTarget.Actor=>6,_=>5
             };
-            if(value<rank||value==rank&&distance>=Distance)return;
+            if(value<rank||value==rank&&distance>Distance)return;
+            Stopped=stopped;Remaining=remaining;
             Distance=distance;Kind=kind;Guard=guard;rank=value;
         }
     }

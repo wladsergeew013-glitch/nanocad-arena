@@ -61,10 +61,10 @@ public sealed class WeaponHandling
         double x,y;do{x=random.NextDouble()+random.NextDouble()-1;y=random.NextDouble()+random.NextDouble()-1;}while(x*x+y*y>1);
         return (forward+right*(x*spread)+up*(y*spread)).Unit;
     }
-    public void Kick(WeaponSpec weapon,double speed,bool grounded,bool crouched)
+    public void Kick(WeaponSpec weapon,double speed,bool grounded,bool crouched,double impulse=1)
     {
         var p=Profile(weapon);if(p.Kick==0)return;
-        double stance=!grounded?1.3:crouched?.72:speed>140?1.12:1;
+        double stance=(!grounded?1.3:crouched?.72:speed>140?1.12:1)*impulse;
         const double rad=Math.PI/180;
         Pitch=Math.Min(p.MaxKick*rad,Pitch+p.Kick*(1+Heat*.35)*stance*rad);
         Yaw=Compat.Clamp(Yaw+Math.Sin(++shot*1.7)*p.Side*(1+Heat)*stance*rad,-1.8*rad,1.8*rad);

@@ -100,8 +100,8 @@ internal static class InspectHud
     internal static void Draw(Scene scene,CombatSnapshot g,V eye,V ray,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
-        V end=eye+ray*1300;
-        double best=Math.Min(1,scene.TraceTerrain(eye,end,out _)+.002);
+        V end=eye+ray*(36*110);
+        double best=Math.Min(1,scene.TraceTerrain(eye,end,out _)+.0001);
         int hp=0,max=1;bool machine=false;string label="",info="";Specialty badge=Specialty.None;
         string L(string a,string b)=>g.Language.Pick(a,b);
         void Pick(double t,int health,int capacity,bool east,string ru,string en,string description="",Plating? armor=null)
@@ -171,7 +171,7 @@ internal static class InspectHud
                 var team=g.Economy.Home.East==(w.Side<0)?g.Economy.Home:g.Economy.Rival;
                 bool lab=Combat.LabSlot(k);
                 int tier=lab?team.Campus.Lab:team.Campus.Works;
-                Pick(w.Fraction(eye,end,out _),g.FacilityHealth[k],Combat.CampusHull(lab,tier),w.Side<0,
+                Pick(Combat.CampusContact(w,eye,end,tier,out _),g.FacilityHealth[k],Combat.CampusHull(lab,tier),w.Side<0,
                     (lab?"ЛАБОРАТОРИЯ ":"ЗАВОД ")+tier,(lab?"LAB ":"FACTORY ")+tier,
                     lab?L("Производит очки исследований","Generates research points"):L("Обеспечивает выпуск техники","Enables vehicle production"));
                 continue;
@@ -203,7 +203,7 @@ internal static class InspectHud
                 active?(w.Side<0?"РЕМОНТНЫЙ УЗЕЛ":"БУНКЕР С АВТОБАШНЕЙ"):k<Sector.Count?"БУНКЕР":k<Sector.GridStart?"УКРЫТИЕ":"ГЕНЕРАТОР",
                 active?(w.Side<0?"REPAIR RELAY":"SENTRY BUNKER"):k<Sector.Count?"BUNKER":k<Sector.GridStart?"COVER":"GENERATOR",aid);
         }
-        if(g.Support.Factory is {} station)Pick(Box(station-new V(0,0,64),37,98),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
+        if(g.Support.Factory is {} station)Pick(Combat.AssemblyHull(station).Fraction(eye,end,out _),g.Support.Hull,260,true,"МИНИ-ЗАВОД","ASSEMBLY");
         foreach(var pod in g.Posts)if(pod.Hull>0)Pick(CapsuleHull.Hit(eye,end,pod.Position),pod.Hull,265,false,"КАПСУЛА","POD");
         void Vehicle(BaseView b)
         {

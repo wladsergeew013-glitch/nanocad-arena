@@ -147,14 +147,32 @@ internal sealed partial class ModelMenu
             bool hover=over==i+5;
             g.Box(r.X,r.Y,r.Width,r.Height,hover?0x203D52:0x122437);
             if(hover)g.Box(r.X,r.Y,4,r.Height,Sea);
-            g.Text(r.X+22,r.Y+40,fields[i],22,hover?Ink:Dim);
             int k=r.Y+30;
+            if(i==2)
+            {
+                int fill=MatchPlan.SensitivityFill(p.MouseSensitivity,164);
+                g.Text(1002,k+8,L("Чувств. мыши","Mouse sens."),21,Dim);
+                g.Text(1181,k+8,values[i],22,Ink);
+                g.Box(1304,k-3,164,6,0x365466);
+                if(fill>0)g.Box(1304,k-3,fill,6,Sea);
+                g.Box(1300+fill,k-10,8,20,Sea);
+            }
+            else g.Text(r.X+22,r.Y+40,fields[i],22,hover?Ink:Dim);
             for(int j=-1;j<=1;j+=2)
             {
                 int a=1386+j*116,c=hover&&mouse&&(x<1288)==(j<0)?Ink:Sea;
                 g.Line(a,k,a-j*9,k-10,4,c);g.Line(a,k,a-j*9,k+10,4,c);
             }
-            g.Text(1386-values[i].Length*6,k+10,values[i],23,Ink);
+            if(i!=2)g.Text(1386-values[i].Length*6,k+10,values[i],23,Ink);
+        }
+        g.Box(Hands.X,Hands.Y,Hands.Width,Hands.Height,mouse&&Hands.Has(x,y)?0x203D52:0x122437);
+        g.Text(1002,644,L("9   Оружие","9   Weapon"),22,Dim);
+        for(int j=0;j<2;j++)
+        {
+            bool selected=p.LeftHanded==(j==0);
+            int start=1240+j*150;
+            if(selected){g.Box(start,611,148,50,0x194643);g.Box(start,658,148,3,Sea);}
+            g.Text(start+35,644,j==0?L("Слева","Left"):L("Справа","Right"),22,selected?Sea:Dim);
         }
         g.Box(980,669,560,112,over==Start?0xB0FFEB:Sea);
         g.Text(1008,740,active?(started?L("Начать заново","Restart match"):L("Начать матч","Start match")):L("Выбрать карту","Choose a map"),34,Dark);

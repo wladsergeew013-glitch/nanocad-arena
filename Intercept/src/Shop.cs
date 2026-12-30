@@ -12,7 +12,7 @@ internal static class Shop
         var list=precision?marksman:standard;
         return cell>=1&&cell<=list.Length?list[cell-1]:0;
     }
-    internal static int At(V p,bool mods,bool suit,bool root,int menu=-1,bool precision=false)
+    internal static int At(V p,bool suit,bool root,int menu=-1,bool precision=false)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(In(-754,-423,181,80))return suit?'0':'B';
@@ -28,21 +28,13 @@ internal static class Shop
             return 0;
         }
         if(In(332,-286,393,57))return 'E';
-        if(mods)
+        if(root&&In(313,-422,435,71))return 'V';
+        if(menu>=0)for(int tab=0;tab<6;tab++)
+            if(In(-748+tab*173,244,168,48))return Tab+tab;
+        for(int i=0;i<9;i++)if(In(-748+i%3*349,65-i/3*183,335,167))
         {
-            for(int i=0;i<6;i++)if(In(-748+i%2*522,101-i/2*144,507,131))return i==5?'X':'1'+i;
-            for(int i=0;i<4;i++)if(In(-468+i*192,-285,176,68))return '6'+i;
-        }
-        else
-        {
-            if(root&&In(313,-422,435,71))return 'V';
-            if(menu>=0)for(int tab=0;tab<6;tab++)
-                if(In(-748+tab*173,244,168,48))return Tab+tab;
-            for(int i=0;i<9;i++)if(In(-748+i%3*349,65-i/3*183,335,167))
-            {
-                int slot=Number(menu,precision,i+1);
-                return slot==0?0:'0'+slot;
-            }
+            int slot=Number(menu,precision,i+1);
+            return slot==0?0:'0'+slot;
         }
         return 0;
     }
@@ -68,6 +60,7 @@ internal static class Shop
     }
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game)
     {
+        if(game.ModulesOpen){Workbench.Draw(shapes,labels,game);return;}
         if(game.Pilot.Open){Suits.Draw(shapes,labels,game);Pointer(shapes,game.ShopPointer);return;}
         const int bg=0x091522,card=0x152B3D,shade=0x1B3549,soft=0xA6BFD1,mint=0x61EADB,orange=0xFF8559,gold=0xFFDA79,ink=0xEAF5FF;
         string L(string ru,string en)=>game.Language.Pick(ru,en);
@@ -81,13 +74,13 @@ internal static class Shop
             groups[6]=L("Основной заряд","Primary charge");
             groups[7]=L("Второй заряд","Backup charge");
         }
-        var w=game.Weapon;bool mods=game.ModulesOpen;int menu=game.Menu;
+        var w=game.Weapon;int menu=game.Menu;
         if(game.Pilot.Suit==3)
         {
             Box(-800,-450,1600,900,bg);
             T(-744,320,L("ПРИЗМА    /    БЛИЖНИЙ БОЙ","PRISM    /    MELEE"),35,mint);
             T(-744,258,L("Дальнобойный комплект сохранён. Смените скафандр, чтобы вернуть его.","Your ranged loadout is stored. Switch suits to restore it."),19,soft);
-            int key=At(game.ShopPointer,false,false,false);
+            int key=At(game.ShopPointer,false,false);
             string[] traits={L("Быстрая серия","Rapid chain"),L("Дальний выпад","Long reach"),L("Удар по группе","Area sweep")};
             for(int i=0;i<3;i++)
             {
@@ -125,25 +118,21 @@ internal static class Shop
             T(-528,-387,L("1–3   Смена модуля в бою","1–3   Switch module in combat"),18,soft);
             Pointer(shapes,game.ShopPointer);return;
         }
-        int hover=At(game.ShopPointer,mods,false,menu==0&&!game.Bomb.Enabled,menu,game.PrecisionMenu);
-        var preview=mods||menu==0?null:Combat.Catalog.FirstOrDefault(t=>t.Category==menu&&t.MenuSlot==hover-'0');
+        int hover=At(game.ShopPointer,false,menu==0&&!game.Bomb.Enabled,menu,game.PrecisionMenu);
+        var preview=menu==0?null:Combat.Catalog.FirstOrDefault(t=>t.Category==menu&&t.MenuSlot==hover-'0');
         if(preview!=null)w=preview;
         Box(-800,-450,1600,900,bg);
         Box(-748,376,47,8,mint);Box(-692,376,16,8,orange);
-        T(-748,307,mods?L("МОДУЛИ","MODULES"):menu==0?L("АРСЕНАЛ","ARSENAL"):game.PrecisionMenu?L("СНАЙПЕРСКИЕ","PRECISION"):groups[menu].ToUpperInvariant(),39);
-        if(mods)T(-746,259,L("КЛАВИША   /   СНЯТЬ ИЛИ УСТАНОВИТЬ","KEY   /   REMOVE OR FIT"),18,soft);
-        else
+        T(-748,307,menu==0?L("АРСЕНАЛ","ARSENAL"):game.PrecisionMenu?L("СНАЙПЕРСКИЕ","PRECISION"):groups[menu].ToUpperInvariant(),39);
+        string[] tabs={L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("ПП","SMGs"),L("Штурмовые","Assault"),L("Снайперские","Precision"),L("Тяжёлое","Heavy")};
+        int selected=menu==0?-1:menu==4?game.PrecisionMenu?4:3:menu==5?5:menu-1;
+        for(int i=0;i<6;i++)
         {
-            string[] tabs={L("Пистолеты","Pistols"),L("Дробовики","Shotguns"),L("ПП","SMGs"),L("Штурмовые","Assault"),L("Снайперские","Precision"),L("Тяжёлое","Heavy")};
-            int selected=menu==0?-1:menu==4?game.PrecisionMenu?4:3:menu==5?5:menu-1;
-            for(int i=0;i<6;i++)
-            {
-                int x=-748+173*i;
-                Box(x,244,168,48,i==selected?mint:hover==Tab+i?0x304E65:card);
-                T(x+14,260,tabs[i],17,i==selected?bg:hover==Tab+i?ink:soft);
-            }
-            if(menu==4)T(-182,320,L("9   СМЕНИТЬ ГРУППУ","9   SWITCH CLASS"),16,soft);
+            int x=-748+173*i;
+            Box(x,244,168,48,i==selected?mint:hover==Tab+i?0x304E65:card);
+            T(x+14,260,tabs[i],17,i==selected?bg:hover==Tab+i?ink:soft);
         }
+        if(menu==4)T(-182,320,L("9   СМЕНИТЬ ГРУППУ","9   SWITCH CLASS"),16,soft);
         T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
         if(!game.Bomb.Enabled)
         {
@@ -154,9 +143,9 @@ internal static class Shop
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
         T(335,129,Armory.Name(w,east),32);
-        KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east);
+        KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east,w.Id==game.Weapon.Id?game.Modules:Module.None);
         T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+w.Magazine,18,soft);
-        T(532,-54,w.Shape=="flare"?L("4–20 М","4–20 M"):L("ДО  ","MAX  ")+(w.Range/36).ToString("0.#")+L(" М"," M"),17,mint);
+        T(532,-54,w.Shape=="flare"?L("4–20 М","4–20 M"):L("ДО  ","MAX  ")+(Discharge.Reach(w)/36).ToString("0.#")+L(" М"," M"),17,mint);
         if(preview!=null)
         {
             string note=w.Shape switch{
@@ -206,35 +195,14 @@ internal static class Shop
         {
         T(337,-94,L("ЗАПАС","RESERVE")+"   "+game.Reserve,18,soft);
         T(337,-143,L("УСТАНОВЛЕНО","FITTED")+"   "+System.Numerics.BitOperations.PopCount((uint)game.Modules),18);
-        for(int i=0;i<6;i++)if(((int)game.Modules&(1<<i))!=0)KitArt.Symbol(shapes,i,360+62*i,-190,mint);
+        int zoom=Mounts.Zoom(w,game.Modules);
+        if(zoom>0)T(337,-197,L("Оптика ×","Optics ×")+zoom,18,mint);
+        int xIcon=zoom>0?489:358;
+        for(int i=1;i<6;i++)if(((int)game.Modules&(1<<i))!=0){KitArt.Symbol(shapes,i,xIcon,-190,mint);xIcon+=49;}
         }
         Box(332,-286,393,57,hover=='E'?ink:mint);
-        T(353,-266,mods?L("E    КАТАЛОГ","E    CATALOG"):L("E    НАСТРОИТЬ","E    CUSTOMIZE"),23,bg);
-        if(mods)
-        {
-            string[] names={L("Фокус","Focus"),L("Темп","Tempo"),L("Контракт","Bounty"),L("Регенерация","Recovery"),L("Сборщик","Salvage"),L("Дуга","Arc")};
-            string[] desc={L("Коллиматор и увеличение","Sight and extra zoom"),L("Перезарядка быстрее на 26%","Reload time reduced by 26%"),game.Bomb.Enabled?L("+350 кр. за устранение","+350 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),L("+15 HP за устранение","+15 HP per elimination"),L("+1 магазин за устранение","+1 magazine per elimination"),L("СКМ   Подствольник   /   8 с","MMB   Launcher   /   8 s")};
-            for(int i=0;i<6;i++)
-            {
-                int x=-748+i%2*522,y=101-i/2*144;
-                bool fits=Combat.Fits(w,i+1),on=((int)game.Modules&(1<<i))!=0,paid=((int)game.Paid&(1<<i))!=0;
-                int price=game.Bomb.Enabled?Combat.Costs[i]:Combat.ModuleXP(i),color=!fits?soft:on?mint:paid?ink:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
-                Box(x,y,507,131,hover==(i==5?'X':'1'+i)?0x26485C:on?shade:card);Box(x,y,5,131,color);
-                KitArt.Symbol(shapes,i,x+50,y+66,color);
-                T(x+90,y+81,(i==5?"X":(i+1).ToString())+"   "+names[i],21);
-                T(x+90,y+42,desc[i],17,soft);
-                T(x+335,y+84,!fits?L("НЕЛЬЗЯ","N/A"):on?L("АКТИВЕН","FITTED"):paid?L("СНЯТ","OFF"):game.Bomb.Enabled?price.ToString():price>game.Pilot.XP?price+" XP":L("ДОСТУПЕН","READY"),16,color);
-            }
-            T(-746,-260,L("ЦВЕТ КОРПУСА","FINISH"),22);
-            for(int i=0;i<4;i++)
-            {
-                int x=-468+i*192;
-                Box(x,-285,176,68,game.Front.Paint==i?ink:shade);
-                Box(x+52,-275,112,48,KitArt.Color(w,i));
-                T(x+17,-261,(i+6).ToString(),21,game.Front.Paint==i?bg:ink);
-            }
-        }
-        else for(int cell=1;cell<=9;cell++)
+        T(353,-266,L("E    НАСТРОИТЬ","E    CUSTOMIZE"),23,bg);
+        for(int cell=1;cell<=9;cell++)
         {
             int i=Number(menu,game.PrecisionMenu,cell);
             if(i==0)continue;
@@ -254,7 +222,7 @@ internal static class Shop
             Box(x,y,335,167,over?0x28485D:unavailable?0x16232F:owned?shade:card);
             if(over)Box(x,y,335,4,mint);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
-            if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.18,game.Weapon.Id==model.Id?game.Front.Paint:0,east);
+            if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.18,game.Weapon.Id==model.Id?game.Front.Paint:0,east,w.Id==game.Weapon.Id?game.Modules:Module.None);
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:Armory.Name(model!,east),19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";
@@ -278,7 +246,7 @@ internal static class Shop
             T(-367,-392,game.Notice.Length>0?game.Notice:L("Выбери ствол клавишей слота, чтобы запомнить его","Use a slot key to remember your issued weapon"),14,game.Notice.Length>0?gold:soft);
         }
         else T(-367,-387,game.Notice,15,gold);
-        if(!game.Bomb.Enabled&&!mods&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
+        if(!game.Bomb.Enabled&&menu==0){Box(313,-422,435,71,gold);T(335,-396,L("V    ЗАВОД ТЕХНИКИ","V    VEHICLE FACTORY"),22,bg);}
         if(!game.Bomb.Enabled)
         {
             var p=game.ShopPointer;

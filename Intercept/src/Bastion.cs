@@ -22,7 +22,7 @@ public sealed partial class Combat
     {
         if(cabin is not {} player)return;
         V direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
-        double range=ZenithFitted?FlightRules.AirDefence+CameraAllowance:2670;
+        double range=home.GearSet.Left.Kind==1||home.GearSet.Right.Kind==1?FlightRules.WeaponRange:ZenithFitted?FlightRules.AirDefence+CameraAllowance:2670;
         var target=Focus(chase.Eye,chase.Eye+direction*range);
         bool airborne=target.Kind==ContactKind.Cruiser||target.Kind==ContactKind.Unit&&target.Vehicle is {} unit&&InFlight(unit);
         int selected=(pilotTriggers&6)==2?1:2;
@@ -122,7 +122,7 @@ public sealed partial class Combat
         }
         if(part.Kind==3&&!airborne)
         {arm.State=DriveTracking.WrongTarget;return;}
-        double reach=Rig.ArmRange(part.Kind);
+        double reach=part.Kind==1?FlightRules.WeaponRange:Rig.ArmRange(part.Kind);
         if(!world&&delta.Length>reach){arm.State=DriveTracking.Range;return;}
         var bore=Hardpoint.Direction(b.Course+arm.Yaw,arm.Pitch);
         var tip=frame.World(socket+bore*Rig.ArmSpan(part.Kind));
@@ -142,10 +142,16 @@ public sealed partial class Combat
         var hit=FirstContact(tip,end,1,null,tip,player,1,1,vehicle:b);
         V point=tip+(end-tip)*hit.Fraction;
         double amount=Rig.ArmDamage(part);
-        if(part.Kind==1)RapidTrace(tip,point,false);
+        if(part.Kind==1)
+        {
+            amount*=Discharge.Mounted((point-tip).Length);
+            RapidTrace(tip,point,false,hit.Fraction<1);
+        }
         else TraceLight(tip,point,0x74E8FF,false,"vapor");
         VehicleVoice(part.Kind==1?Sound.Coax:Sound.Arc,tip,personal);
         if(hit.Fraction>=1)return;
+        int left=-1;
+        bool blocked=hit.Kind==MossTarget.Hull&&hit.Vehicle is {} hull&&Balance.Factor(Rig.Effect(part.Kind),Balance.Chassis(hull.Unit))<=0;
         if(part.Kind==3&&hit.Kind==MossTarget.Cruiser)
             AircraftHit(b,hit.Id,amount,personal);
         else if(hit.Kind==MossTarget.Hull&&hit.Vehicle is {} unit)
@@ -161,7 +167,8 @@ public sealed partial class Combat
         }
         else if(hit.Kind is MossTarget.Surface or MossTarget.Breach)AddImpact(new(point,Time,false){Normal=hit.Normal});
         else if(part.Kind==1&&hit.Kind!=MossTarget.Ally)
-            StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,1,Kits["m249"],amount*.34,personal);
+            left=MountedStructure(hit,1,point,amount*.34,false,personal);
+        if(personal)RangeReport((point-tip).Length,hit.Kind,stopped:blocked,remaining:left);
     }
 
     private void StartFist(Servo servo,Part part,bool personal)

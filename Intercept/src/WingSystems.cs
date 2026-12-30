@@ -113,22 +113,29 @@ public sealed partial class Combat
             V tip=ToWorld(socket+Hardpoint.Direction(v.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
             if(Math.Abs(AngleTo(servo.Yaw,yaw))>.035||Math.Abs(servo.Pitch-requested.Pitch)>.035||
                 axis.Dot(aim-tip)<=0||!ClearBore(v,origin,tip,player))continue;
-            var hit=GunRay(v,tip,axis,PodReach(part.Kind,v.Unit),player);
+            var hit=GunRay(v,tip,axis,part.Kind==1?FlightRules.WeaponRange:PodReach(part.Kind,v.Unit),player);
             bool antiPerson=part.Kind==1;
-            Base? struck=hit.Vehicle is {} unit&&!antiPerson&&InFlight(unit)==(part.Kind==3)?unit:null;
-            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false,v,part.Kind==3?hit.Ship:0);
+            Base? struck=hit.Vehicle is {} unit&&(antiPerson||InFlight(unit)==(part.Kind==3))?unit:null;
+            PodPulse(servo,part,tip,hit.Point,struck,antiPerson?hit.Soldier:null,antiPerson?hit.Commander:null,false,v,part.Kind==3?hit.Ship:0,hit.Contact);
         }
     }
 
     // One timing and damage path for AI, automatic support and the pilot.
-    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal,Base shooter,int ship=0)
+    private void PodPulse(Servo servo,Part part,V tip,V target,Base? hull,Bot? infantry,Player? commander,bool personal,Base shooter,int ship,ProjectileContact contact)
     {
         bool east=Machine(shooter);
         servo.TapUntil=0;servo.Burst=Time;servo.Next=Time+Rig.Interval(part,shooter.Unit);servo.Scan=Time+.07;
         var type=Rig.Effect(part.Kind);double amount=Rig.Pulse(part);
         int color=part.Kind==1?0xFFBD5C:part.Kind==2?0xD6A4FF:0x74E8FF;
-        if(part.Kind==1)RapidTrace(tip,target,east);
+        double distance=(target-tip).Length;
+        if(part.Kind==1)
+        {
+            amount*=Discharge.Mounted(distance);
+            RapidTrace(tip,target,east,contact.Fraction<1);
+        }
         else TraceLight(tip,target,color,false,part.Kind==2?"pulse":"vapor");
+        int remaining=-1,shield=infantry?.Vest??0;
+        bool blocked=hull!=null&&Balance.Factor(type,Balance.Chassis(hull.Unit))==0;
         if(ship>0)AircraftHit(shooter,ship,amount,personal);
         else if(hull!=null)HitUnit(hull,amount*Balance.Factor(type,Balance.Chassis(hull.Unit)),personal);
         else if(infantry!=null)
@@ -137,6 +144,14 @@ public sealed partial class Combat
             Damage(infantry,amount,personal,target,item:"POD",source:tip,impact:type);
         }
         else if(commander!=null)HurtPlayer(amount,commander,tip,type);
+        else if(contact.Fraction<1&&part.Kind!=3)
+        {
+            if(contact.Kind is MossTarget.Facility or MossTarget.Post or MossTarget.Factory or MossTarget.Station or MossTarget.Extractor or MossTarget.Breach or MossTarget.Base or MossTarget.Flag or MossTarget.Shield)
+                remaining=MountedStructure(contact,east?-1:1,target,amount,part.Kind==2,personal);
+            else if(personal&&contact.Kind==MossTarget.Surface)AddImpact(new(target,Time,false){Normal=contact.Normal});
+        }
+        if(personal)RangeReport(distance,contact.Fraction>=1?MossTarget.Range:contact.Kind,shield>(infantry?.Vest??0),
+            stopped:blocked||contact.Kind==MossTarget.Cruiser&&ship==0,remaining:remaining);
         VehicleVoice(part.Kind==1?east?Sound.Lattice:Sound.Coax:part.Kind==2?Sound.Reactor:Sound.Arc,tip,personal);
         if(!personal&&part.Kind==1)FlyBy(tip,target);
     }

@@ -152,7 +152,7 @@ public sealed partial class Combat
         }
         foreach(var actor in Bots)
             if(actor.Alive&&!actor.Pilot&&actor!=owner)
-                Actor(actor,actor.Eye,mossEyes.GetValueOrDefault(actor,actor.Eye),actor.IsCt?-1:1);
+                Actor(actor,actor.Eye,u==1?actor.Eye:mossEyes.GetValueOrDefault(actor,actor.Eye),actor.IsCt?-1:1);
         if((owner!=null||vehicle!=null||fromVehicle)&&player!=null&&!Dead&&!Driving&&!landingPlayer)Actor(null,player.Eye,mossPlayer,Side);
         if(!Demolition&&kind==MossTarget.Actor&&postsInPlay.Count>0)
         {

@@ -104,12 +104,12 @@ public sealed partial class Combat
             }
         var direction=Hardpoint.Direction(Math.PI/2-chase.Yaw,chase.Pitch);
         double primary=home.GearSet.Cannon(home.Unit,Side<0)?home.GearSet.Reach+CameraAllowance:FlightRules.Primary(home.Unit);
-        double range=ZenithFitted?Math.Max(primary,FlightRules.AirDefence+CameraAllowance):primary;
+        bool machineGun=home.GearSet.Left.Kind==1||home.GearSet.Right.Kind==1||home.GearSet.Crown.Kind==1;
+        double range=machineGun?FlightRules.WeaponRange:ZenithFitted?Math.Max(primary,FlightRules.AirDefence+CameraAllowance):primary;
         var target=Focus(chase.Eye,chase.Eye+direction*range);
         if(home.Module!=3)
         {
-            // Share the contact query without granting the scout gun the
-            // extra range of a side-mounted air defence pod.
+            // Side guns can reach beyond a cannon's timed fuse.
             var contact=range>primary&&(target.Point-chase.Eye).Length>primary?
                 new PilotContact(chase.Eye+direction*primary,default,ContactKind.World,0,null,null):target;
             TrackPrimary(contact,dt,(pilotTriggers&1)!=0);
@@ -153,14 +153,17 @@ public sealed partial class Combat
         bool valid=part.Kind==1?actor is {Alive:true}||vehicle is {Unit:>0}:
             ship>0||vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
         if(!valid&&(!world||part.Kind==3)){Stop(DriveTracking.WrongTarget);return;}
-        double reach=PodReach(part.Kind,home.Unit);
+        double reach=part.Kind==1?FlightRules.WeaponRange:PodReach(part.Kind,home.Unit);
         if(!world&&length>reach){Stop(DriveTracking.Range);return;}
         V tip=frame.World(socket+Hardpoint.Direction(home.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
         V end=length<=reach?target.Point:pivot+(target.Point-pivot)*(reach/length);
         if(FireTrace(pivot,tip,home,vehicle)<.999||FireTrace(tip,end,home,vehicle)<.998){Stop(DriveTracking.Cover);return;}
         servo.State=DriveTracking.Ready;
         if(!fire||Time<servo.Next)return;
-        PodPulse(servo,part,tip,end,vehicle,actor,null,true,home,ship);
-        if(world&&length<=reach)AddImpact(new(end,Time,false){Normal=target.Normal});
+        var direction=(end-tip).Unit;
+        var hit=FirstContact(tip,part.Kind==1?tip+direction*reach:end,Side,null,tip,null,1,1,true,vehicle:home,fromVehicle:true);
+        end=tip+direction*(hit.Fraction*(part.Kind==1?reach:(end-tip).Length));
+        PodPulse(servo,part,tip,end,hit.Kind==MossTarget.Hull?hit.Vehicle:null,
+            hit.Kind==MossTarget.Actor&&part.Kind==1?hit.Victim:null,null,true,home,hit.Kind==MossTarget.Cruiser?ship:0,hit);
     }
 }

@@ -194,7 +194,7 @@ public sealed partial class Combat
         {Cue(Sound.Locked);return;}
         V a=strike.From!.Value,b=strike.To??a;
         if(!(slot==7?DispatchCruiser(a,null):DispatchStrike(slot,a,b,null))){Cue(Sound.Locked);return;}
-        tickets&=~ticket;
+        stock.Spend(ticket);
         LeaveStrike(false);latchFire=true;
         Cue(Sound.Order);
         if(slot==7)Show("Крейсер в пути   /   4 с","Cruiser inbound   /   4s");

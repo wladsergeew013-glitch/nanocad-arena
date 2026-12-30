@@ -48,6 +48,9 @@ internal sealed partial class WeaponMesh
     internal V Mouth {get;private set;}
     internal V Rest {get;private set;} // contact under the handguard
     internal double Radius {get;private set;}
+    internal V FeedPoint {get;private set;}
+    internal double FeedWidth {get;private set;}
+    internal Module ValidSights(Module m)=>Mounts.Allows(gun,m&Mounts.Optics)?m:m&~Mounts.Optics;
     internal double Sight {get;private set;}
     internal double Height {get;private set;}
     internal readonly double GroundClearance;
@@ -55,9 +58,9 @@ internal sealed partial class WeaponMesh
     internal bool Collective {get;}
     internal V LauncherRoot=>new(0,Math.Max(13,Math.Min(Rest.Y-.89,Mouth.Y-9.67)),-Radius-1.42);
     internal V LauncherGrip=>LauncherRoot+new V(-1.28,.85,1.14);
-    internal bool IntegralScope=>!Collective&&gun.Id=="aug";
-    internal const double IlosAxis=5.27;
-    internal double LensLine=>IntegralScope?6.35:Sight+2.35;
+    internal bool IntegralScope=>gun.Id=="aug";
+    internal const double IlosAxis=4.56;
+    internal double LensLine=>IntegralScope?(Collective?4.33:IlosAxis):Sight+2.35;
     internal bool Pistol=>gun.Category==1;
     internal bool Blade=>gun.Category==0;
     internal bool Heavy=>gun.Category==5;
@@ -123,6 +126,12 @@ internal sealed partial class WeaponMesh
             Tube(7,12.5,rad,Black,z:-1.1,tip:.87,mount:Stock.Link);
             Tube(8.5,10,rad+.24,0xC4E4DF,z:-1.1,level:1,mount:Stock.Link);
             Tube(11,11.55,rad*.96,Lamp,z:-1.1,level:1,mount:Stock.Link);
+        }
+        if(FeedWidth==0)
+        {
+            FeedPoint=Collective?P(10,-1.47-(Pistol?2.45:Heavy?4.7:3.35)):
+                Pistol?P(10.9,-7.42):P(15,-Math.Max(2.6,Radius));
+            FeedWidth=Collective||Heavy?Radius*.94:Pistol?1.55:1.88;
         }
         Parts=pieces.OrderBy(p=>p.Detail).ToArray();
         double start=Parts.Where(p=>p.Stock!=(collective?Stock.Shoulder:Stock.Link)).Min(p=>Math.Min(p.A.Y,p.B.Y));

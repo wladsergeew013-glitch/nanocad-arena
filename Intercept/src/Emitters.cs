@@ -315,11 +315,12 @@ internal sealed partial class WeaponMesh
     }
     private void Lens(double start,double end,double h,double r)
     {
-        Strut(P(start+1,h*.36),P(start+2,h),X,r*.66,1,Iron);
-        Tube(start,end,r,c,z:h,tip:.84);
-        Tube(start-1,start,r*.91,Seal,z:h);
-        Tube(start-1.11,start-.98,r*.71,signal,z:h,level:1);
-        Tube(start-1.19,start-1.12,r*.32,Frost,z:h,level:2);
-        Tube(end,end+.47,r*.76,signal,z:h,level:1);
+        var mount=IntegralScope?Stock.FactorySight:Stock.Both;
+        Strut(P(start+1,h*.36),P(start+2,h),X,r*.66,1,Iron,mount:mount);
+        Tube(start,end,r,c,z:h,tip:.84,mount:mount);
+        Tube(start-1,start,r*.91,Seal,z:h,mount:mount);
+        Tube(start-1.11,start-.98,r*.71,signal,z:h,level:1,mount:mount);
+        Tube(start-1.19,start-1.12,r*.32,Frost,z:h,level:2,mount:mount);
+        Tube(end,end+.47,r*.76,signal,z:h,level:1,mount:mount);
     }
 }

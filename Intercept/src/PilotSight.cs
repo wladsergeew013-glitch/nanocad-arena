@@ -9,35 +9,21 @@ public readonly record struct PilotSight(DriveTracking State,V Point,double Pitc
 public sealed partial class Combat
 {
     private PilotSight sight;
-    private enum ContactKind { World, Unit, Actor, Base, Flag, Factory, Post, Station, Cruiser }
+    private enum ContactKind { World, Unit, Actor, Cruiser }
     private readonly record struct PilotContact(V Point,V Normal,ContactKind Kind,int Index,Bot? Actor,Base? Vehicle);
 
     // Query once per input sample. Only the committed pulse can change the world.
     private PilotContact Focus(V eye,V end)
     {
-        double t=scene.Trace(eye,end,out var normal);
-        ContactKind kind=ContactKind.World;
-        int n=0;Bot? actor=null;Base? vehicle=null;
-        void Pick(double at,ContactKind key,int id=0,Bot? person=null,Base? ride=null)
+        var hit=FirstContact(eye,end,Side,null,eye,null,1,1,true,vehicle:home,fromVehicle:true);
+        var kind=hit.Kind switch
         {
-            if(at<0||at>=1||at>t+.000001)return;
-            t=at;kind=key;n=id;actor=person;vehicle=ride;
-        }
-        if(FirstHull(eye,end,ref t,home) is {} chassis&&!Allied(chassis))
-        {kind=ContactKind.Unit;n=chassis.VehicleId;vehicle=chassis;}
-        foreach(var b in Bots)
-            if(b.Enemy&&b.Alive&&!b.Pilot)Pick(HitBox(eye,end,b.Eye),ContactKind.Actor,person:b);
-        Pick(Strongholds.Intersect(eye,end,Side>0),ContactKind.Base);
-        foreach(var s in sectors)
-            if(s.Hull>0&&s.Owner!=Side)Pick(HitBox(eye,end,s.Center+new V(0,0,29)),ContactKind.Flag,s.Id);
-        if(Side>0&&factory is {} site)Pick(HitBox(eye,end,site),ContactKind.Factory);
-        if(Side<0)for(int i=0;i<posts.Count;i++)
-            if(posts[i].Hull>0)Pick(CapsuleHull.Hit(eye,end,posts[i].Position),ContactKind.Post,i);
-        if(cruiser is {Hull:>0} c)
-            Pick(c.Intersect(eye,end,Time,Time),c.Side==Side?ContactKind.World:ContactKind.Cruiser,c.Id);
-        int station=TraceStation(eye,end,ref t);
-        if(station>=0){kind=ContactKind.Station;n=station;}
-        return new(eye+(end-eye)*t,normal,kind,n,actor,vehicle);
+            MossTarget.Hull=>ContactKind.Unit,
+            MossTarget.Actor=>ContactKind.Actor,
+            MossTarget.Cruiser=>ContactKind.Cruiser,
+            _=>ContactKind.World
+        };
+        return new(eye+(end-eye)*hit.Fraction,hit.Normal,kind,hit.Id,hit.Victim,hit.Vehicle);
     }
     private PilotSight Reading(DriveTracking state,V point)=>
         new(state,point,home.Elevation,LowerLimit(home.Unit),UpperLimit(home.Unit,home.Module),AngleTo(home.Course,home.Azimuth));
@@ -82,7 +68,7 @@ public sealed partial class Combat
         }
         sight=Reading(beyond?DriveTracking.Range:DriveTracking.Ready,endpoint);
         if(cannon)sight=sight with{Meters=Math.Min(length,home.GearSet.Reach)/36,Limit=home.GearSet.Reach/36};
-        else if(home.Unit==3)sight=sight with{Meters=length/36,Limit=FlightRules.WeaponRange/36};
+        else if(home.Unit is 1 or 3)sight=sight with{Meters=length/36,Limit=FlightRules.WeaponRange/36};
         if(fire&&Time>=home.NextAttack)CabinPulse(target);
     }
 

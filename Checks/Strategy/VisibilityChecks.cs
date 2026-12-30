@@ -126,8 +126,8 @@ public sealed partial class Combat
                     FieldMeters.Yard(panels,words,inRing with{Yards=new[]{installation}});
                     Check(words.Any(w=>w.Text.Contains(text)),"yard message "+text);
                 }
-                // The silhouettes change with distance. Check the actual role
-                // colours in each model, including the smallest moving LOD.
+                // An infantry model has one set of geometry. Verify all classes
+                // from either side of the former range thresholds.
                 foreach(bool medic in new[]{true,false})
                 foreach(int suit in new[]{0,1,2})
                 foreach(int size in new[]{12,24,52,100,180})
@@ -136,9 +136,8 @@ public sealed partial class Combat
                     {
                         Heading=0,Kit="moss",Suit=suit,Speed=68,Medic=medic,Engineer=!medic
                     };
-                    V eye=new(-50,158,73);
-                    var shapes=(size<80?WorldArt.DistantSoldier(model,eye,size,new GeometryScratch()):
-                        WorldArt.Soldier(model,eye,null,detail:size>120)).ToArray();
+                    V eye=new V(-50,158,9).Unit*(72.0*720/size)+model.Eye;
+                    var shapes=WorldArt.Soldier(model,eye,null,scratch:new GeometryScratch()).ToArray();
                     string role=$"role medic={medic} size={size} suit={suit}";
                     Check(shapes.Length>0&&shapes.All(t=>t.Points.All(p=>double.IsFinite(p.Length))),role+" geometry");
                     // Mesh.Part shades RGB together according to the face normal.
@@ -146,7 +145,23 @@ public sealed partial class Combat
                         int r=t.Color>>16,g=(t.Color>>8)&255,b=t.Color&255;
                         return medic?r>=130&&g>r&&b>=g-4&&b<=g:r>=140&&g>r*.64&&g<r*.77&&b<r*.23;
                     })>=4,role+" missing plate");
-                    if(medic&&size>42)Check(shapes.Any(t=>t.Color==(size<80?0x088861:0x078964)),role+" missing badge");
+                    if(medic)Check(shapes.Any(t=>t.Color==0x078964),role+" missing badge");
+                }
+                // No generic dark infantry proxy at the detail transition.
+                foreach(int suit in new[]{0,1,2})
+                foreach(int size in new[]{12,24,52,79,80,81,120})
+                foreach(double facing in new[]{0d,1.35,Math.PI})
+                {
+                    var model=new ActorView(17,new V(0,0,64),east,.13,0,false)
+                        {Heading=facing,Kit="galil",Suit=suit,Speed=68};
+                    V eye=new V(-50,158,9).Unit*(72.0*720/size)+model.Eye;
+                    var shapes=WorldArt.Soldier(model,eye,null,scratch:new GeometryScratch()).ToArray();
+                    int accents=shapes.Count(t=>{
+                        int r=t.Color>>16,g=(t.Color>>8)&255,b=t.Color&255;
+                        return east?g>r*1.6&&g>87&&b>68&&b<=g*1.12:
+                            r>=125&&g>=52&&r>g*1.17&&b<r*.57;
+                    });
+                    Check(accents>=2,$"unit armour lost / {suit} / {size}px / {facing} / {accents}");
                 }
                 foreach(int repairer in new[]{19,0})
                 {

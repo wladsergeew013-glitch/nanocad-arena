@@ -63,6 +63,7 @@ internal static partial class WorldArt
         var shift=t.Machine?new V(10,6,-14):plan.Hip?
             new V(plan.SideGrip?8.7:11.2,4.4,plan.SideGrip?-26:-35):new V(2,0,-12);
         var anchor=plan.Mouth+shift;
+        if(t.Source==g.Viewer&&g.Weapon.Id==kit.Id)anchor+=new V(0,Mounts.Extension(g.Modules),0);
         var offset=side*anchor.X+along*anchor.Y+Z*anchor.Z;
         return t.Start+offset*Math.Min(1,(t.End-t.Start).Length/Math.Max(1,offset.Length+1));
     }

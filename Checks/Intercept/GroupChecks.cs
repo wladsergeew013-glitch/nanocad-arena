@@ -109,10 +109,11 @@ internal static class GroupChecks
                 g.Handle('2');Track(default,6);
                 bot.Eye=eye+along*426;Track(default,6);
                 Check(g.Snapshot().Drive.Sight.State==DriveTracking.Ready,"flyer pod reaches beyond scout range");
-                // The same pod still has its shorter range on the ground.
+                // A manual ground shot now continues past the old 350-unit cut-off.
                 Put(b,"Unit",1);g.Handle('2');Aim();
                 bot.Eye=g.RenderCamera(p).Eye+along*426;Track(fire,6);
-                Check(g.Snapshot().Drive.Sight.State==DriveTracking.Range&&bot.Health==100-loss,"scout range feedback");
+                Check(g.Snapshot().Drive.Sight.State==DriveTracking.Ready&&bot.Health==100-loss*2,"scout side gun reaches beyond old cutoff");
+                bot.Health=100-loss;
                 Put(b,"Unit",3);Aim();
                 bot.Eye=eye+along*176+new V(0,0,12);
                 Aim(1.2);Track(fire,4);

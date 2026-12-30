@@ -217,7 +217,7 @@ public sealed partial class Combat
         Require(Cover(),"wall absorbs pressure");
         ResetCalls();Bots.Clear();bursts.Clear();
         var caller=cluster[0];
-        caller.Health=100;caller.Rewards=CallRules.StrikePass;caller.Eye=pilot.Eye;caller.ScoutFrame=false;
+        caller.Health=100;caller.Stock.Grant(CallRules.StrikePass);caller.Eye=pilot.Eye;caller.ScoutFrame=false;
         Bots.Add(caller);Bots.Add(ally);
         Require(!BotStrike(caller,pilot)&&caller.Rewards==CallRules.StrikePass,"AI keeps ticket against single contact");
         foreach(var mate in soldiers.Where(s=>!s.Enemy&&s!=ally).Take(2))

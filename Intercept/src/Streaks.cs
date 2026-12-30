@@ -27,6 +27,9 @@ public readonly record struct Emplacement(V Eye,bool East,double Ready,double En
 }
 public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Single,bool Seated,int Left,Emplacement[] Pads)
 {
+    public bool Carried {get;init;}=false;
+    public int Strikes {get;init;}=0;
+    public int Cruisers {get;init;}=0;
     public int Integrity {get;init;}=0;
     public GunportView? Gunport {get;init;}=null;
     public CallBudget Budget {get;init;}=default;
@@ -41,7 +44,9 @@ public readonly record struct SupportCalls(int Run,int Tickets,bool Open,bool Si
 public sealed partial record CombatSnapshot { public SupportCalls Calls {get;init;} public V? Projection {get;init;} public bool ClearPad {get;init;} }
 public sealed partial class Combat
 {
-    private int run,tickets;
+    private int run;
+    private RewardStock stock;
+    private int tickets=>stock.Mask;
     // Escape lowers an active optic. At the hip it pauses the game,
     // leaving the unspent one-shot weapon in the operator's hands.
     internal bool EscapeHandledBySupport=>projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
@@ -62,7 +67,13 @@ public sealed partial class Combat
             if(slot!=0)CallKey('0'+slot);
         }
     }
-    private bool callsOpen,singleReady,projecting,clearPad;
+    private bool callsOpen,singleReady,tubeCarried,projecting,clearPad;
+    private void EquipTube()
+    {
+        ClearSight();noticeUntil=0;spentLauncher=-5;singleReady=true;
+        Scoped=false;WeaponHidden=false;reloadEnds=0;
+        latchFire=true;Cue(Sound.Order);
+    }
     private V projection;
     private void UpdateProjection(CameraPose camera)
     {
@@ -86,7 +97,7 @@ public sealed partial class Combat
             length=corrected;
         }
         problem=CallProblem(callSlot);
-        if(problem.Length==0)problem=callSlot>=3?Airspace(camera.Eye,projection):StationProblem(camera.Eye,projection);
+        if(problem.Length==0)problem=callSlot!=2?Airspace(camera.Eye,projection,callSlot==1,Side<0):StationProblem(camera.Eye,projection);
         clearPad=problem.Length==0;
     }
     private string StationProblem(V observer,V spot,Bot? caller=null)
@@ -113,18 +124,18 @@ public sealed partial class Combat
     private void ConfirmPad()
     {
         if(!CanFight||Dead||Driving||MatchComplete){projecting=false;return;}
-        if(callSlot is <2 or >4||Side<0&&callSlot!=2){projecting=false;return;}
+        if(callSlot is <1 or >4||Side<0&&callSlot>2||callSlot==1&&tubeCarried){projecting=false;return;}
         if(clearPad)
         {
             problem=CallProblem(callSlot);
-            if(problem.Length==0)problem=callSlot>=3?Airspace(lastEye,projection):StationProblem(lastEye,projection);
+            if(problem.Length==0)problem=callSlot!=2?Airspace(lastEye,projection,callSlot==1,Side<0):StationProblem(lastEye,projection);
             clearPad=problem.Length==0;
         }
         if(clearPad&&callSlot==2&&!PlaceStation(projection,lastYaw,null))
         {
             problem=Language.Pick("Площадка занята","Pad blocked");clearPad=false;
         }
-        if(clearPad&&callSlot>=3&&!PayCall(callSlot))
+        if(clearPad&&callSlot!=2&&!PayCall(callSlot))
         {
             problem=Language.Pick("Нет свободного влияния","Insufficient available influence");clearPad=false;
         }
@@ -134,7 +145,13 @@ public sealed partial class Combat
             JournalEvent($"Сброс {callSlot}   /   отказ   /   {projection.X:0} {projection.Y:0}   /   {problem}");
             return;
         }
-        if(callSlot>=3)SendCrate(projection,callSlot==3,0);
+        if(callSlot==1)
+        {
+            SendTube(projection,Side<0,0,lastYaw);
+            Show("Капсула в пути","Pod inbound");
+            noticeUntil=Math.Min(noticeUntil,Time+FallTime);
+        }
+        else if(callSlot>=3)SendCrate(projection,callSlot==3,0);
         else JournalEvent((Side<0?"Вы   /   Автотурель":"Вы   /   Станция")+$"   /   {projection.X:0} {projection.Y:0}");
         projecting=false;Cue(Sound.Order);
     }
@@ -148,12 +165,12 @@ public sealed partial class Combat
             int idx=postsInPlay.IndexOf(held);
             if(idx>=0)postsInPlay[idx]=held with{Driver=-1};
         }
-        ClearSight();strike=default;spentLauncher=-5;run=tickets=0;projecting=singleReady=callsOpen=false;chair=null;mannedPort=-1;
+        ClearSight();strike=default;spentLauncher=-5;run=0;stock=default;projecting=singleReady=tubeCarried=callsOpen=false;chair=null;mannedPort=-1;
     }
-    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();cruiser=null;cruiserCaller=null;}
+    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();deckRounds.Clear();gunRounds=0;cruiser=null;cruiserCaller=null;}
     private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
     private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,AtGun,chair?.Charge??0,postsInPlay.ToArray())
-    {Budget=callsOpen||projecting||singleReady?BudgetView():default,Radar=Progression?Radar(Side<0):default,
+    {Carried=tubeCarried,Strikes=stock.Strikes,Cruisers=stock.Cruisers,Budget=callsOpen||projecting||singleReady?BudgetView():default,Radar=Progression?Radar(Side<0):default,
         Strike=strike,Optic=ScopeView(),Discard=DroppingTube?Math.Max(.0001,(Time-spentLauncher)/.38):0,Gunport=PortView(),
         Integrity=mannedPort>=0?endurance[Sector.Count+mannedPort]:chair?.Hull??0,Selection=projecting?callSlot:0,Pointer=callPointer,Problem=projecting?problem:""};
     private bool PlaceStation(V eye,double yaw,Bot? driver)
@@ -281,15 +298,9 @@ public sealed partial class Combat
             strike=new(callSlot,zoom,null,null,null,"");
             AimStrike();Cue(Sound.Panel);return true;
         }
+        if(callSlot==1&&tubeCarried){callsOpen=false;EquipTube();return true;}
         if(CallProblem(callSlot).Length!=0){Cue(Sound.Locked);return true;}
-        callsOpen=false;Scoped=false;
-        if(callSlot==1)
-        {
-            // Equipping and stowing are free. The weapon is billed on launch.
-            ClearSight();noticeUntil=0;spentLauncher=-5;singleReady=true;WeaponHidden=false;reloadEnds=0;
-            Cue(Sound.Order);
-        }
-        else projecting=true;
+        callsOpen=false;Scoped=false;projecting=true;
         return true;
     }
     private bool SupportFire(CameraPose camera)
@@ -349,13 +360,15 @@ public sealed partial class Combat
                 if(cruiser!=null&&CounterCruiser(b,player))return true;
                 // Use the observer's acquired target. Do not spend influence on
                 // parked chassis or replace a counter already carried by this unit.
-                if(b.TargetId< -1&&b.WeaponId!="knife"&&Time>=b.NextShot&&StaffCanOrder(team,1)&&
+                if(b.TargetId< -1&&b.WeaponId!="knife"&&Time>=b.NextShot&&(b.HasTube||StaffCanOrder(team,1))&&
                     TrackedVehicle(b) is {} enemy)
                 {
                     var target=UnitCenter(enemy);
                     double range=(target-b.Eye).Length;
-                    if(range is >145 and <920&&!CanEngage(b,enemy,range)&&InSight(enemy,b.Eye,b.IsCt?-1:1)&&PayCall(1,b))
+                    if(range is >145 and <920&&!CanEngage(b,enemy,range)&&InSight(enemy,b.Eye,b.IsCt?-1:1))
                     {
+                        if(!b.HasTube)return RequestTube(b);
+                        b.HasTube=false;
                         JournalEvent($"#{b.Id}   /   "+(b.IsCt?"RIFT":"Ледокол"));
                         LaunchRound(b,b.Eye,(target-b.Eye).Unit,enemy,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage);
                         b.NextShot=Time+.7;return true;

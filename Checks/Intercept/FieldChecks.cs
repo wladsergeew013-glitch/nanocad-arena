@@ -107,11 +107,13 @@ internal static class FieldChecks
             "Research opens a slot and HQ pays for the line replacement");
         g.RestartRound(p,true);
         Assert(g.Bots.Count==originalCount,"Restart returns to configured population");
-        Keys('B','E','2');
+        Keys('B','E','2',40,13);
         Assert(g.ReloadTime<g.Weapon.Reload&&g.Installed.HasFlag(CadDustLab.Module.Tempo),"Module installed");
         int budget=g.Money;
-        Keys('2');
-        Assert(g.Money==budget,"No duplicate module fee");
+        Keys(38,13,40,13);
+        Assert(g.Installed.HasFlag(CadDustLab.Module.Tempo)&&g.Money==budget,"No duplicate module fee");
+        Keys(38,13);
+        Assert(g.Installed==0&&g.Purchased.HasFlag(CadDustLab.Module.Tempo),"Removing the fast feed retains the purchase");
         Keys(27,27);
         g.ToggleScope();Assert(g.Scoped&&g.Fov<90,"Default aim");
         Keys('V');Assert(g.WeaponHidden&&!g.Scoped&&!g.Fire(p.Camera),"Holster");

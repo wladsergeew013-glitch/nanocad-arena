@@ -174,7 +174,7 @@ internal static partial class CommandScreen
                     var supplyPos=MapIcons.StockPosition(shapes,crate.Ground,crate.Health,g.Sectors,Project,false);
                     MapIcons.Stock(shapes,supplyPos,crate,g.Time,8.5);
                     Box(supplyPos.X-12,supplyPos.Y-17,24,5,bg);
-                    Box(supplyPos.X-11,supplyPos.Y-16,5.5*crate.Uses,3,crate.Health?0xFF7667:gold);
+                    Box(supplyPos.X-11,supplyPos.Y-16,crate.Launcher?22:5.5*crate.Uses,3,crate.Launcher?0x7CE3FF:crate.Health?0xFF7667:gold);
                 }
             foreach(var post in g.Calls.Pads??Array.Empty<Emplacement>())
             {

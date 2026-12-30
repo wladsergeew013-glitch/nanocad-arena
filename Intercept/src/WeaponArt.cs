@@ -35,15 +35,15 @@ internal static partial class WorldArt
     }
 
     private static void FitWeapon(Mesh mesh,WeaponMesh plan,V origin,V along,V right,
-        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false,bool throughGlass=false)
+        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false)
     {
+        attachments=plan.ValidSights(attachments);
         V up=right.Cross(along);
         V Axis(V v)=>right*v.X+along*v.Y+up*v.Z;
         V At(V v)=>origin+Axis(v);
         foreach(ref readonly var p in plan.Parts.AsSpan())
         {
             if(p.Detail>lod)break;
-            if(p.Stock==Stock.FactorySight&&(throughGlass||(attachments&Module.Focus)!=0))continue;
             if(p.Stock==(arm?Stock.Shoulder:Stock.Link))continue;
             var a=At(motion.Apply(p.A,p.Motion));var b=At(motion.Apply(p.B,p.Motion));
             var x=Axis(p.Across);
@@ -52,34 +52,7 @@ internal static partial class WorldArt
             else mesh.Part(a,b,x,p.Width,p.Depth,p.Color,p.Tip);
         }
         if(plan.Blade)return;
-        if(throughGlass)
-        {
-            // At eye relief the rear lens images the scene. The external glass,
-            // reflection and opaque objective used in the world must stay out of this view.
-            V axis=origin+up*WeaponMesh.IlosAxis;
-            const int count=32;
-            V Dial(int i,double radius,double depth)
-            {
-                double a=(i+.5)*Math.Tau/count;
-                return axis+along*depth+(right*Math.Cos(a)+up*Math.Sin(a))*radius;
-            }
-            void Ring(double a,double b,double z,int top,int bottom)
-            {
-                for(int i=0;i<count;i++)mesh.Quad(Dial(i,a,z),Dial(i,b,z),Dial(i+1,b,z),Dial(i+1,a,z),i<count/2?top:bottom);
-            }
-            // The mounting saddle ends at the lower edge of the aperture.
-            mesh.Bevel(origin+along*13.9+up*1.41,origin+along*13.9+up*3.65,right,1.08,1.01,0x293949,1.18);
-            Ring(1.63,1.73,12.86,0x86A7B3,0x314858);
-            Ring(1.54,1.65,12.84,0x466376,0x1B2C40);
-            Ring(1.27,1.56,12.81,0x121F2C,0x0A1522);
-            Ring(1.21,1.29,12.79,0x243849,0x41586B);
-            Ring(1.18,1.22,12.77,0x255461,0x79B4BC);
-            for(int i=0;i<4;i++)
-            {
-                int k=i*8-1;
-                mesh.Quad(Dial(k,1.34,12.65),Dial(k,1.46,12.65),Dial(k+1,1.46,12.65),Dial(k+1,1.34,12.65),i==1?0xFF9255:0x6E8797);
-            }
-        }
+        Hardware(mesh,plan,origin,along,right,attachments);
         if((attachments&Module.Focus)!=0)
         {
             // The lens axis is shared with the ADS camera. The open centre
@@ -144,10 +117,7 @@ internal static partial class WorldArt
         }
     }
 
-    private static int WeaponDetail(bool detail,V eye,V anchor)
-        =>!detail?0:(eye-anchor).Dot(eye-anchor)<250*250?2:1;
-
-    internal static IEnumerable<Patch> DisplayWeapon(WeaponSpec kit,V eye,double t,bool collective=false,int paint=0)
+    internal static IEnumerable<Patch> DisplayWeapon(WeaponSpec kit,V eye,double t,bool collective=false,int paint=0,Module attachments=Module.None)
     {
         var plan=WeaponMesh.Get(kit,paint,collective);
         var mesh=new Mesh(eye,-2100);
@@ -163,7 +133,7 @@ internal static partial class WorldArt
             }
             return mesh.Sorted(true);
         }
-        FitWeapon(mesh,plan,new(0,-plan.Center,plan.Pistol?1.92:1),new(0,1,0),new(1,0,0),WeaponMotion.At(kit,t,0),2,collective);
+        FitWeapon(mesh,plan,new(0,-plan.Center,plan.Pistol?1.92:1),new(0,1,0),new(1,0,0),WeaponMotion.At(kit,t,0),2,collective,attachments);
         return mesh.Sorted(true);
     }
 
@@ -171,6 +141,10 @@ internal static partial class WorldArt
         Module attachments,bool launcher,WeaponMotion motion,out V tip,int lift=0,int gripStep=0)
     {
         var plan=WeaponMesh.Get(kit,paint,machine);
+        attachments=plan.ValidSights(attachments);
+        // Magnified optics have a separate sight picture. Only a reflex
+        // housing stays in view when aiming through a removable sight.
+        if(ads&&Optics.FullScreen(kit,attachments)){tip=default;return Array.Empty<ScreenPolygon>();}
         bool shortArm=kit.Category==3;
         if(plan.Blade&&!plan.Collective)return KnifeView(plan,motion,out tip);
         bool drum=plan.Hip&&!plan.SideGrip;
@@ -187,13 +161,7 @@ internal static partial class WorldArt
             eye+=new V(-1.6,-2.16,-4.43)*blend;focal-=blend*38;
         }
         double rise=lift/18d;
-        bool throughGlass=ads&&plan.IntegralScope&&(attachments&Module.Focus)==0;
-        if(throughGlass)
-        {
-            eye=new(0,6.6,WeaponMesh.IlosAxis);
-            focal=675;
-        }
-        else if(rocket&&lift>0)
+        if(rocket&&lift>0)
         {
             // Align the eye to the eyepiece first, then approach the glass.
             var glass=machine?new V(0,14.4,0):new V(-5.25,13.83,5.5);
@@ -211,20 +179,13 @@ internal static partial class WorldArt
         var center=new V(0,plan.Center,0);
         var mesh=new Mesh(eye,-6105,pivot:center);
         V forward=new(0,1,0),right=new(1,0,0);
-        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher,throughGlass);
-        if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,(attachments&Module.Arc)!=0);
-        tip=project(launcher?plan.LauncherRoot+forward*8.64:plan.Mouth);
+        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher);
+        if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,attachments);
+        tip=project(launcher?plan.LauncherRoot+forward*8.64:plan.Mouth+forward*Mounts.Extension(attachments));
         var output=new List<ScreenPolygon>(240);
         foreach(var face in mesh.Sorted(true))
         {
             var poly=face.Points;
-            // A real magnified image comes from beyond the front objective.
-            // Keep the receiver and front sight out of the optical channel.
-            if(throughGlass&&poly.Any(p=>p.Y>12.9))
-            {
-                poly=Clip(poly,p=>(eye.Z-p.Z)*focal-(p.Y-eye.Y)*134);
-                if(poly.Length<3)continue;
-            }
             if(poly.Any(p=>p.Y<eye.Y+1.8))poly=Clip(poly,p=>p.Y-eye.Y-1.8);
             if(poly.Length<3)continue;
             var vertices=Array.ConvertAll(poly,project);
@@ -234,7 +195,7 @@ internal static partial class WorldArt
         }
         return output.ToArray();
     }
-    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion,double transfer,bool fitted)
+    private static void GunHands(Mesh m,WeaponMesh gun,bool machine,WeaponMotion motion,double transfer,Module parts)
     {
         V forward=new(0,1,0),across=new(1,0,0);
         const int recess=0x172637,glove=0x2F516F,cap=0x4C799F,light=0x92B6D2;
@@ -282,7 +243,8 @@ internal static partial class WorldArt
         if(gun.Pistol||gun.Blade)return;
         // The support glove releases the handguard, clears the module
         // on its outer side and closes on the ridged sleeve under the barrel.
-        var normal=fitted?gun.Rest+new V(-.82,1.8,-.4):gun.Rest;
+        var normal=(parts&Module.Arc)!=0?gun.Rest+new V(-.82,1.8,-.4):
+            (parts&Module.SupportGrip)!=0?gun.Rest+new V(-.34,-.6,-1.56):gun.Rest;
         V saddle=gun.LauncherGrip;
         double open=4*transfer*(1-transfer);
         var edgeL=normal+(saddle-normal)*transfer+new V(-2.2,-1.35,-1.93)*open;

@@ -29,6 +29,54 @@ public sealed partial class Combat
         return east?new V(1728-p.X,1344-p.Y,0):p;
     }
     internal static int CampusHull(bool lab,int tier)=>lab?400+tier*120:590+tier*160;
+    // Weapons can strike roof vents, door frames and laboratory vanes.
+    // These are not navigation obstacles for a soldier standing below them.
+    // Query once per campus (the top plate) and keep the original wall slot.
+    internal static double CampusContact(ShelterWall plate,V a,V b,int tier,out V normal)
+    {
+        double best=plate.Fraction(a,b,out var axis);
+        normal=axis;
+        bool lab=LabSlot(plate.Slot);
+        if(plate.Low.Z!=(lab?79:103))return best;
+        var p=CampusPad(plate.Slot);
+        double x=plate.Side<0?-1:1;
+        if(Math.Max(a.X,b.X)<p.X-107||Math.Min(a.X,b.X)>p.X+107||
+           Math.Max(a.Y,b.Y)<p.Y-86||Math.Min(a.Y,b.Y)>p.Y+86)return best;
+        void Hit(double dx,double dy,double z,double w,double d,double height)
+        {
+            V c=p+new V(x*dx,dy,z);
+            var part=new ShelterWall(c-new V(w,d,0),c+new V(w,d,height),0);
+            double f=part.Fraction(a,b,out var n);
+            if(f<best){best=f;axis=n;}
+        }
+        if(lab)
+        {
+            double top=plate.High.Z;
+            Hit(0,0,top-10,49,49,15);Hit(0,0,top+5,32,32,12);
+            for(int j=0;j<tier;j++)Hit(0,0,85+j*16,44,44,9);
+            int count=plate.Side<0?3:4;
+            for(int j=0;j<count;j++)
+            {
+                double angle=(j+.5)*Math.Tau/count;
+                Hit(x*66*Math.Cos(angle),66*Math.Sin(angle),14,11,11,77);
+            }
+        }
+        else
+        {
+            Hit(92,0,15,6,Math.Min(52,46+6*(tier-1)),76);
+            for(int s=-1;s<=1;s+=2)
+            {
+                Hit(6,65*s,83,100,10,28);
+                Hit(92,65*s,3,12,10,92);
+                Hit(-54,30*s,125,16,16,33);
+            }
+            if(tier>=2)Hit(0,0,126,33,33,29);
+        }
+        normal=axis;
+        return best;
+    }
+    internal static ShelterWall AssemblyHull(V p)=>new(p-new V(28,34,64),p+new V(28,34,16),0);
+
     // The Hive and the Bastion walk. The Monolith and the tank use tracks.
     internal static int Seats(int model,bool east)=>model switch{1 or 3=>2,2=>east?3:4,4=>east?4:3,_=>0};
     private int CountGround(Base group,bool air)

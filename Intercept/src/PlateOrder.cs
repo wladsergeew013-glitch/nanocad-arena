@@ -48,7 +48,9 @@ internal static partial class WorldArt
         V right=ahead.Cross(Math.Abs(ahead.Z)>.94?new V(1,0,0):Z).Unit;
         V up=right.Cross(ahead);
         int n=surfaces.Count;
-        if(n<2||n>1024)return;
+        // A cruiser has four turbines and a vector fallback for every
+        // pocket of gas. Keep plate ordering active throughout its exhaust cycle.
+        if(n<2||n>2048)return;
         var pool=ArrayPool<Plate>.Shared;
         Plate[] data=pool.Rent(n);
         try

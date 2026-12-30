@@ -1,7 +1,12 @@
 namespace CadDustLab;
 
 internal readonly record struct CombatPreferences(int BotCount,int Difficulty,int InterfaceSize,
-    int MouseSensitivity,Team Side,UiLanguage Language,bool TeamColorOutlines);
+    int MouseSensitivity,Team Side,UiLanguage Language,bool TeamColorOutlines)
+{
+#if INTERCEPT
+    public bool LeftHanded {get;init;}=false;
+#endif
+}
 
 public sealed partial class Combat
 {
@@ -22,7 +27,11 @@ public sealed partial class Combat
     private const int BotLimit=9;
     public int MaxBots=>Math.Min(BotLimit,Math.Min(scene.CounterSpawns.Length,scene.TerroristSpawns.Length)*2-1);
 #endif
-    internal CombatPreferences Preferences=>new(BotCount,Difficulty,InterfaceSize,MouseSensitivity,PlayerTeam,Language,TeamColorOutlines);
+    internal CombatPreferences Preferences=>new(BotCount,Difficulty,InterfaceSize,MouseSensitivity,PlayerTeam,Language,TeamColorOutlines)
+#if INTERCEPT
+        {LeftHanded=LeftHanded}
+#endif
+        ;
     private int? requestedBotCount;
     public static double InterfaceScale(int size)=>Compat.Clamp(size,1,MaximumInterfaceSize) switch{1=>.55,2=>.7,3=>.85,_=>1};
     private void OpenLanguageMenu(bool fromSettings)
@@ -40,7 +49,14 @@ public sealed partial class Combat
             else if(key==13)
             {
                 if(int.TryParse(SensitivityEntry,out int value)&&value>=1&&value<=MaximumSensitivity)
-                {MouseSensitivity=value;Menu=SettingsMenu;SensitivityError=false;}
+                {
+#if INTERCEPT
+                    SetSensitivity(value);
+#else
+                    MouseSensitivity=value;
+#endif
+                    Menu=SettingsMenu;SensitivityError=false;
+                }
                 else SensitivityError=true;
             }
             else if(key>=0x30&&key<=0x39&&SensitivityEntry.Length<3)

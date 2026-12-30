@@ -47,6 +47,8 @@ public sealed partial class Combat
                 g.lastEye=b.Eye+new V(64,0,0);g.lastYaw=0;g.EnableSound(true);
                 g.Equip(Kits["cyclone"],true);
                 g.lastShot=g.Time-.032;
+                var victim=new Bot{Id=411,IsCt=!east,Enemy=true,Health=900,WeaponId="ak47",Eye=b.Eye+new V(0,100,18)};
+                g.Bots.Add(victim);
                 b.WeaponId="m3";b.Magazine=8;b.NextShot=0;
                 Key(true);
                 ExpectArms(b.Magazine==7&&g.trails.Count(t=>t.Source==b.Id&&t.Machine==east)==7,"network spread");
@@ -68,6 +70,9 @@ public sealed partial class Combat
                 var f=join.Latest!.Frame;
                 ExpectArms(f.SpentBrass.Length==(east?0:1)&&f.Flash&&f.ShotAge<.05&&f.Weapon.Id=="m3","guest visual");
                 ExpectArms(f.Actors.Any(a=>a.Id==0&&a.GunMotion.Kick>0),"host recoil");
+                ExpectArms(victim.Health<900&&f.HitMarker&&f.Dealt==(int)(900-victim.Health)&&f.Contact==MossTarget.Actor&&
+                    f.ShotMeters>2&&f.ShotMeters<3&&!g.Snapshot().HitMarker,"P2 has its own confirmed damage, distance and tracer");
+                g.Bots.Remove(victim);
                 var frame=scene.Render(f.Time,join.Latest!.Camera,f);
                 ExpectArms(frame.Polygons.Count>0,"guest rendered");
                 b.WeaponId="comet";b.Magazine=3;b.NextShot=0;g.Time+=.8;

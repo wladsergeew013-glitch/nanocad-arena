@@ -118,6 +118,28 @@ public sealed partial class Combat
             var player=new Player(scene);
             assault.RestartRound(player,true);
             assault.Time=assault.freezeEnds+40;
+            // The centre alone can be free while a corner of the new lab
+            // intersects a warehouse, clipping the last portal of the engineer.
+            var lab=CampusPad(CampusSlot(east,true))+SocketHeight;
+            var works=CampusPad(CampusSlot(east,false))+SocketHeight;
+            foreach(int x in new[]{-1,0,1})
+            foreach(int y in new[]{-1,0,1})
+            {
+                Test(scene.CanOccupy(lab+new V(68*x,66*y,0)),$"Lab footprint east={east} {x}/{y}");
+                Test(scene.CanOccupy(works+new V(98*x,79*y,0)),$"Factory footprint east={east} {x}/{y}");
+            }
+            // Test real work points and the last stride, not just a path
+            // to a nearby grid cell. No teleportation or enlarged tool range.
+            foreach(var approach in new[]{works,Strongholds.Rear(east),BaseGenerator(east)})
+            {
+                var engineer=new Bot{Role=3,Eye=approach,IsCt=east};
+                var job=assault.NewSite(engineer,Purchase.Lab,CampusSlot(east,true),true);
+                Test(job!=null,$"Lab work point east={east} from {approach}");
+                if(job==null)continue;
+                var route=scene.Navigation.Path(approach,job.Site);
+                Test(route.Count>0&&(route[^1]-job.Site).Length+14<65&&scene.Trace(route[^1],job.Site)>.999,
+                    $"Lab approach east={east} from {approach} to {job.Site}");
+            }
             int gate=Strongholds.Gate(east),side=east?1:-1;
             var rifleman=new Bot{Id=77,Eye=Strongholds.Approach(east),Health=100,IsCt=!east,WeaponId="ak47"};
             Test(!assault.AttackBase(rifleman)&&rifleman.FiredAt<0,"Shielded base");

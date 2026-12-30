@@ -115,7 +115,7 @@ public sealed partial class Combat
             SeeCruiser(c,origin,Side)&&axis.Dot((c.Pose(Time).Center-origin).Unit)>=Math.Cos(.178)?c.Id:0;
         int id=LaunchRound(null,origin,axis,locked,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage,ship);
         LastShotDirection=axis;
-        singleReady=false;latchFire=true;
+        singleReady=tubeCarried=false;latchFire=true;
         Shots++;lastShot=Time;nextShot=Time+.65;
         // Only a raised scope stays up to let the shooter observe the hit.
         if(TubeZoom>=.83&&sightUp)

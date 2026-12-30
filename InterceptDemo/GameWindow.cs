@@ -25,7 +25,7 @@ internal sealed partial class GameWindow : Form
     {
         if(gallery==null)
         {
-            gallery=new(plan.TeamSettings.Language,scene);galleryTimer.Start();
+            gallery=new(plan.TeamSettings.Language,scene,plan.TeamSettings.LeftHanded);galleryTimer.Start();
         }
         else if(!gallery.Press(key))
         {
@@ -341,6 +341,7 @@ internal sealed partial class GameWindow : Form
         if(gallery!=null){GalleryKey(e.Delta>0?KeyActions.PreviousWeapon:KeyActions.NextWeapon);return;}
         if(volumeEdit!=null){WheelVolume(e.Location,Math.Sign(e.Delta));return;}
         if(playing)actions.Wheel(e.Delta);
+        else if(!briefing&&PauseHit(e.Location,out _)==5)PauseCommand(5,Math.Sign(e.Delta));
         else if(briefing&&LobbyButton(e.Location,out _) is >=4 and <=10 and int id)Adjust(id,Math.Sign(e.Delta));
     }
 

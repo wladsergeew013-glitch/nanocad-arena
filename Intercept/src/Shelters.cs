@@ -103,18 +103,6 @@ public sealed partial class Combat
             construction.Remove((false,k,id));construction.Remove((true,k,id));
         }
     }
-    private void HitCover(V contact,double value)
-    {
-        foreach(var wall in scene.Shelters)
-        {
-            if(contact.X<wall.Low.X-.05||contact.X>wall.High.X+.05||
-               contact.Y<wall.Low.Y-.05||contact.Y>wall.High.Y+.05||
-               contact.Z<wall.Low.Z-.05||contact.Z>wall.High.Z+.05)continue;
-            if((Sector.IsGrid(wall.Slot)||wall.Side!=Side)&&DamageFacility(wall.Slot,Side,value))
-                Confirm(value,false);
-            break;
-        }
-    }
     private bool AttackFacility(Bot unit,int slot=-1)
     {
         if(shelterMask==0||unit.Id==builder)return false;

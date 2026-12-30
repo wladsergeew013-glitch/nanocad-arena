@@ -20,6 +20,8 @@ public sealed partial record CombatSnapshot
     public bool OutOfReach {get;init;}
     public MossTarget Contact {get;init;}
     public bool GuardHit {get;init;}
+    public bool Deflected {get;init;}
+    public int StructureLeft {get;init;}=-1;
     public MissileView[] Flights {get;init;}=Array.Empty<MissileView>();
     public BlastView[] Bursts {get;init;}=Array.Empty<BlastView>();
 }
@@ -63,11 +65,12 @@ public sealed partial class Combat
     private RocketReport rocketHit;
     private double distanceUntil,shotDistance;
     private MossTarget contact;
-    private bool guardHit;
-    private void RangeReport(double length,MossTarget kind,bool shield=false,bool acid=false)
+    private bool guardHit,deflected;
+    private int structureLeft=-1;
+    private void RangeReport(double length,MossTarget kind,bool shield=false,bool acid=false,bool stopped=false,int remaining=-1)
     {
         shotDistance=Math.Max(.01,length/36);
-        contact=kind;guardHit=shield;
+        contact=kind;guardHit=shield;deflected=stopped;structureLeft=remaining;
         distanceUntil=Time+.81;
         ContactSound(kind,shield,length,acid);
     }
@@ -101,14 +104,15 @@ public sealed partial class Combat
     }
     private MissileView[] FlightView()
     {
-        if(roundsInFlight.Count==0&&shells.Count==0)return Array.Empty<MissileView>();
-        int count=Math.Min(roundsInFlight.Count,128);
-        var views=new MissileView[count+shells.Count];
+        if(roundsInFlight.Count==0&&shells.Count==0&&deckRounds.Count==0)return Array.Empty<MissileView>();
+        int count=Math.Min(roundsInFlight.Count,Math.Max(0,128-shells.Count-deckRounds.Count));
+        var views=new MissileView[count+shells.Count+deckRounds.Count];
         for(int i=0;i<count;i++)
         {
             var r=roundsInFlight[i];
             views[i]=new(r.Id,r.Owner?.Id??0,r.Center,r.Axis,r.Travel,r.Side,r.Rocket,r.Guided){Cassette=r.Model.Id=="salvo",Grenade=r.Grenade};
         }
+        foreach(var missile in deckRounds)views[count++]=missile.View;
         foreach(var s in shells)
             views[count++]=new(s.Id,-1,s.Point,s.Axis,s.Distance,s.Side,false,false){Cannon=s.Spec.Main.Kind+1};
         return views;

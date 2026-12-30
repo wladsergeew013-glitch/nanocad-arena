@@ -22,6 +22,7 @@ internal sealed partial class WeaponMesh
     private void BoxMag(double y,double length,double slant,int skin=Iron,double breadth=2)
     {
         V A(double t)=>P(y+t*slant,-1-length*t);
+        FeedPoint=A(1.11);FeedWidth=1.77;
         Strut(A(0),A(.97),X,1.26,breadth,skin,.96,sides:8);
         Strut(A(.91),A(1.04),X,1.44,breadth+.2,Seal);
         Strut(A(.86),A(.92),X,1.34,breadth+.09,trim,level:1);

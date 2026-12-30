@@ -84,18 +84,30 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
     };
     internal static bool Visible(WeaponSpec gun,double age)=>age>=0&&age<Math.Min(.068,gun.Interval*.64);
 
-    // The shop and the simulation use the same curve.
+    // A direct round travels until first contact, including beyond its effective
+    // distance. The safety bound lies outside either playable map. Keep special
+    // projectiles, jets and melee on their own travel / lifetime rules.
+    internal static bool Direct(WeaponSpec gun)=>gun.Shape is not ("rocket" or "pulse" or "acid" or "flare" or "knife");
+    internal static double Reach(WeaponSpec gun)=>Direct(gun)?FlightRules.WeaponRange:gun.Range;
+    internal static double Falloff(double distance,double near,double far,double minimum)=>
+        1-(1-minimum)*Math.Clamp((distance-near)/(far-near),0,1);
+    internal static double Mounted(double distance)=>Falloff(distance,36*40,36*160,.40);
+
+    // One curve for host, guest and AI.
     internal static (double near,double far,double minimum) Decay(WeaponSpec gun)=>gun.Shape switch
         {
             "smg" when gun.Id=="ump45"=>(430,1420,.56),
             "smg"=>(340,1270,.42),
             "shotgun"=>(215,880,.33),
             "pistol" when gun.Id!="deagle"=>(595,1320,.65),
+            "pistol"=>(900,2400,.62),
+            "rifle" or "machinegun" or "rotor"=>(1620,5220,.38),
+            "vapor"=>(2340,6480,.57),
             _=>(0,1,1)
         };
     internal static double Retained(WeaponSpec gun,double distance)
     {
         var (near,far,minimum)=Decay(gun);
-        return 1-(1-minimum)*Math.Clamp((distance-near)/(far-near),0,1);
+        return Falloff(distance,near,far,minimum);
     }
 }

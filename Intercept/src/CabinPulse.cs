@@ -12,53 +12,67 @@ public sealed partial class Combat
             SendShell(home,origin,(target.Point-origin).Unit,true);
             return;
         }
-        double value=home.GearSet.Impact(home.Unit);
+        // A barrel can be off-axis from both pilot cameras. Trace from
+        // the actual muzzle toward the reticle, including intervening bodies.
+        var axis=(target.Point-origin).Unit;
+        var reach=FlightRules.Primary(home.Unit);
+        var hit=FirstContact(origin,origin+axis*reach,Side,null,origin,null,1,1,true,vehicle:home,fromVehicle:true);
+        double length=reach*hit.Fraction;
+        var point=origin+axis*length;
+        double value=home.GearSet.Impact(home.Unit)*(home.Unit==1?Discharge.Mounted(length):1);
         var flavor=heavy?DamageType.Siege:echo?DamageType.Rapid:DamageType.Standard;
-        V point=target.Point;
-        switch(target.Kind)
+        var kind=hit.Fraction>=1?MossTarget.Range:hit.Kind;
+        bool blocked=false,guard=false;
+        int remaining=-1;
+        switch(kind)
         {
-            case ContactKind.Cruiser:
-                if(home.Unit==3)AircraftHit(home,target.Index,value,true);
-                else AddImpact(new(point,Time,false){Spark=true});
+            case MossTarget.Cruiser:
+                if(home.Unit==3)AircraftHit(home,hit.Id,value,true);
+                else blocked=true;
                 break;
-            case ContactKind.Unit:
-                var unit=target.Vehicle!;
-                HitUnit(unit,value*home.GearSet.MainFactor(home.Unit,Balance.Chassis(unit.Unit)),true);break;
-            case ContactKind.Actor:
-                var b=target.Actor!;
-                Hits++;Damage(b,value,true,point,item:"DRIVE",source:origin,impact:flavor);
+            case MossTarget.Hull:
+                var unit=hit.Vehicle!;
+                double factor=home.GearSet.MainFactor(home.Unit,Balance.Chassis(unit.Unit));
+                blocked=factor<=0;
+                HitUnit(unit,value*factor,true);break;
+            case MossTarget.Actor:
+                var b=hit.Victim!;
+                int shield=b.Vest;
+                Hits++;Damage(b,value,true,point,item:"DRIVE",source:origin,impact:flavor,shotModules:Module.None);
+                guard=shield>b.Vest;
                 if(echo&&home.Unit!=2)foreach(var other in Bots)
                     if(other!=b&&other.Enemy&&other.Alive&&(other.Eye-point).Length<87&&FireTrace(point,other.Eye,home)>.999)
-                        Damage(other,.45*value,true,other.Eye,item:"ECHO",source:point,impact:flavor);
+                        Damage(other,.45*value,true,other.Eye,item:"ECHO",source:point,impact:flavor,shotModules:Module.None);
                 break;
-            case ContactKind.Base:StrikeBase(Side>0,value,true);break;
-            case ContactKind.Flag:BreakTower(target.Index,value);Confirm(value,false);break;
-            case ContactKind.Factory:HitFactory(value);Confirm(value,factory==null);break;
-            case ContactKind.Post:HitPost(target.Index,value);Confirm(value,false);break;
-            case ContactKind.Station:HitStation(target.Index,value,true);break;
+            case MossTarget.Range:case MossTarget.Ally:break;
+            case MossTarget.Surface:
+                if(hit.Vehicle!=null)kind=MossTarget.Ally;
+                else AddImpact(new(point,Time,false){Normal=hit.Normal});
+                break;
             default:
-                if((point-chase.Eye).Length<FlightRules.Primary(home.Unit)-.01)
-                {
-                    var end=point+(point-origin).Unit*.1;
-                    var contact=FirstSolid(origin,end,Side,ignore:home);
-                    if(contact.Kind==MossTarget.Extractor)
-                    {
-                        point=origin+(end-origin)*contact.Fraction;
-                        var change=HitExtractor(contact.Id,Side,value);
-                        if(change.Before>change.After)Confirm(change.Before-change.After,false);
-                        if(change.After==0)break;
-                    }
-                    else if(heavy&&contact.Kind==MossTarget.Breach)
-                    {
-                        point=origin+(end-origin)*contact.Fraction;
-                        if(BreakPanel(contact.Id,point,value).After==0)break;
-                    }
-                    else if(shelterMask!=0)HitCover(point,value);
-                    AddImpact(new(point,Time,false){Normal=target.Normal});
-                }
+                remaining=MountedStructure(hit,Side,point,value,heavy,true);
                 break;
         }
-        VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF);
+        if(blocked)AddImpact(new(point,Time,false){Spark=true});
+        RangeReport(length,kind,guard,stopped:blocked,remaining:remaining);
+        VehicleTrail(home,origin,point,heavy?0xCDADFF:Side>0?0xFFB05D:0x5DFFDF,hit.Fraction<1);
         home.NextAttack=Time+home.GearSet.Cycle(home.Unit);
+    }
+
+    private int MountedStructure(ProjectileContact hit,int side,V point,double value,bool heavy,bool personal)
+    {
+        if(hit.Kind==MossTarget.Breach&&!heavy)
+        {
+            if(personal)AddImpact(new(point,Time,false){Normal=hit.Normal});
+            return -1;
+        }
+        var change=hit.Kind==MossTarget.Breach?BreakPanel(hit.Id,point,value):
+            StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,side,Kits[heavy?"comet":"m249"],value,personal);
+        int loss=Math.Max(0,change.Before-Math.Max(0,change.After));
+        if(personal&&loss>0&&hit.Kind is not (MossTarget.Station or MossTarget.Base))
+            Confirm(loss,change.After==0&&hit.Kind is not (MossTarget.Extractor or MossTarget.Breach));
+        if(personal&&change.After>0)AddImpact(new(point,Time,false){Normal=hit.Normal,Spark=true});
+        return hit.Kind is MossTarget.Facility or MossTarget.Post or MossTarget.Factory or MossTarget.Flag
+            or MossTarget.Station or MossTarget.Extractor?Math.Max(0,change.After):-1;
     }
 }

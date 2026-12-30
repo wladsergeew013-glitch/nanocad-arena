@@ -164,9 +164,9 @@ internal static partial class WorldArt
                 continue;
             }
             var plan=WeaponMesh.Get(actor.Model,actor.Paint,true);
-            int lod=WeaponDetail(fine,eye,tip);
+            int lod=fine?2:0;
             FitWeapon(m,plan,tip-f*10,f,r,actor.GunMotion,lod,true,actor.Attachments,actor.Launcher);
         }
-        return m.Sorted(fine&&(specialist||(eye-cage).Length<250));
+        return m.Sorted(specialist||(eye-cage).Length<250);
     }
 }

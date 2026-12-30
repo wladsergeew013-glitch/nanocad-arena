@@ -89,11 +89,11 @@ internal static partial class WorldArt
             {
                 double flare=1-t/.44;
                 yield return Star(a,5*flare,shot.Color);
-                yield return Beam(a,a+axis*(17*flare),2.3*flare,hot);
+                yield return Beam(a,a+axis*Math.Min(length,17*flare),2.3*flare,hot);
             }
             yield return Beam(head-axis*tail,head,.74*alpha,shot.Color);
             yield return Beam(head-axis*(tail*.47),head,.39*alpha,hot);
-            if(t>.55)
+            if(!shot.Miss&&t>.55)
             {
                 double spread=(t-.55)*26;
                 for(int j=0;j<3;j++)

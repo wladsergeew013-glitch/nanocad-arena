@@ -99,9 +99,14 @@ internal static partial class MapIcons
     }
     internal static void Stock(List<ScreenPolygon> list,V p,CacheBox box,double time,double size)
     {
-        int c=box.Health?0xFF7667:Gold;
+        int c=box.Launcher?0x7CE3FF:box.Health?0xFF7667:Gold;
         if(box.Ready>time)Signal(list,p,size*1.6,c,time);
-        Supplies(list,p,size,box.Health,c);
+        if(!box.Launcher){Supplies(list,p,size,box.Health,c);return;}
+        Disc(list,p,size*1.45,Ink);
+        V At(double x,double y)=>p+new V(x*size,y*size,0);
+        list.Add(new(new[]{At(0,1.22),At(.39,.54),At(.39,-.36),At(.81,-.96),At(0,-.7),
+            At(-.81,-.96),At(-.39,-.36),At(-.39,.54)},c));
+        DraftGeometry.AddLine(list,At(0,-.87),At(0,-1.25),Gold,size*.33);
     }
     internal static void Contact(List<ScreenPolygon> list,V p,Sighting sight,double time,double size)
     {

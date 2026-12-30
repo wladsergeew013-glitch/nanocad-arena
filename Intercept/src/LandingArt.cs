@@ -237,6 +237,44 @@ internal static partial class WorldArt
         }
     }
 
+    // An air-braked canister. The two leaves pivot on low trunnions so
+    // the actual carried launcher is visible on its cradle after touchdown.
+    private static void LauncherPod(Mesh m,V pos,bool east,double yaw,double age,int? preview=null)
+    {
+        V f=new(Math.Sin(yaw),Math.Cos(yaw),0),r=new(f.Y,-f.X,0);
+        int coat=preview??(east?0x277F89:0xC95A2A),lamp=preview??(east?0x6CFFEE:0xFFCE6A);
+        const int baseplate=0x203044,edge=0x9FBBC4;
+        double open=EaseInOut(age/.4);
+        m.Round(pos,pos+Z*6,r,22,22,baseplate,.93,true);
+        m.Round(pos+Z*6,pos+Z*9,r,20,20,coat,.91,true);
+        m.Round(pos+Z*9,pos+Z*11,r,17,17,0x354A59,.88,true);
+        var column=pos+f*10;
+        m.Bevel(column+Z*8,column+Z*62,r,8,4,baseplate,.72);
+        m.Part(column+Z*60,column+Z*63,r,6,5,lamp);
+        for(int s=-1;s<=1;s+=2)
+        {
+            V side=r*s,hinge=pos+side*14+Z*8;
+            double angle=open*1.63;
+            var up=Z*Math.Cos(angle)+side*Math.Sin(angle);
+            var outwards=side*Math.Cos(angle)-Z*Math.Sin(angle);
+            var shoulder=hinge+up*49;
+            m.Round(hinge-f*16,hinge+f*16,r,4.4,4.4,edge);
+            m.Bevel(hinge,shoulder,f,14.4,4.4,coat);
+            m.Bevel(shoulder,shoulder+up*12-outwards*7,f,14.4,4.6,edge,.62);
+            m.Part(hinge+outwards*4+up*6,shoulder+outwards*4-up*6,f,8,1,baseplate);
+            for(int i=0;i<3;i++)
+            {
+                V q=hinge+outwards*5+up*(12+10*i);
+                m.Part(q,q+up*3,f,6,1,lamp);
+            }
+            V strip=hinge-f*14;
+            m.Part(strip+up*6,strip+up*44,outwards,2.4,1,lamp);
+            m.Part(hinge-outwards*4+up*9,shoulder-outwards*4-up*5,f,8,1.1,baseplate);
+        }
+        // The muzzle points up. The shoulder end clears the base ring.
+        FitWeapon(m,WeaponMesh.Get(WeaponMesh.Icebreaker,0,east),pos-f*3+Z*12,r.Cross(f),r,default,2,east);
+    }
+
     private static void CargoRig(Mesh m,V ground,V pos,double age,PlumeView air,bool snow,int tint)
     {
         m.LandingShadow(ground,28,pos.Z-ground.Z);

@@ -351,8 +351,9 @@ public sealed partial class Combat
         if(unit==1)
         {
             for(int i=0;i<42;i++){Time+=dt;Follow(UnitCenter(rival),true);}
-            Require(rival.Hull==HullCapacity(3)&&sight.State==DriveTracking.Ready&&
-                (sight.Point-chase.Eye).Length<=FlightRules.Primary(unit)+.01,"no range upgrade for scout pulse");
+            Require(rival.Hull<HullCapacity(3)&&sight.State==DriveTracking.Ready&&
+                (sight.Point-chase.Eye).Length>2800&&servo.Burst<=0,$"scout pulse reaches distant hull independently of Zenith / {sight} {rival.Hull}");
+            rival.Hull=HullCapacity(3);
         }
         if(!arms)Handle('1'+slot);
         for(int i=0;i<54&&rival.Hull==HullCapacity(3);i++){Time+=dt;Follow(UnitCenter(rival));}

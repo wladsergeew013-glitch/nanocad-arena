@@ -4,7 +4,24 @@ namespace CadDustLab;
 // paint scheme, slide or optic reaches the gallery and both player views.
 public static partial class ViewModels
 {
-    private sealed record Model(ScreenPolygon[] Panels,V Tip);
+    private sealed record Model(ScreenPolygon[] Panels,V Tip)
+    {
+        // The cached right-hand projection is also used by other windows.
+        // Mirroring it in place would flip every subsequent view.
+        private ScreenPolygon[]? mirrored;
+        internal ScreenPolygon[] Left=>mirrored??=Panels.Select(Mirror).ToArray();
+    }
+    private static V Flip(V v)=>new(-v.X,v.Y,v.Z);
+    private static ScreenPolygon Mirror(ScreenPolygon panel)
+    {
+        var points=new V[panel.Points.Length];
+        for(int i=0;i<points.Length;i++)points[i]=Flip(panel.Points[points.Length-i-1]);
+        return panel with{Points=points};
+    }
+    private static void MirrorFrom(List<ScreenPolygon> shapes,int first)
+    {
+        for(int i=first;i<shapes.Count;i++)shapes[i]=Mirror(shapes[i]);
+    }
     private readonly record struct Pose(string Id,int Paint,bool Machine,bool Ads,Module AddOns,bool Launcher,WeaponMotion Motion,int Lift=0,int Grip=0);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Pose,Model> Models=new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<Pose> Order=new();
@@ -28,7 +45,7 @@ public static partial class ViewModels
         u=u*u*(3-2*u);
         int grip=(g.Modules&Module.Arc)==0?0:(int)Math.Round((g.ArcMode?u:1-u)*16);
         return Render(new(g.Weapon.Id,Math.Clamp(g.Front.Paint,0,3),!g.Bomb.Enabled&&g.PlayerTeam==Team.CT,g.Scoped,
-            g.Modules&(Module.Arc|Module.Focus),g.ArcMode,WeaponMotion.At(g.Weapon,g.Time,g.Recoil),
+            g.Modules&Mounts.Visible,g.ArcMode,WeaponMotion.At(g.Weapon,g.Time,g.Recoil),
             g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip));
     }
     public static void WarmUp()
@@ -58,8 +75,14 @@ public static partial class ViewModels
     }
     public static void Draw(List<ScreenPolygon> shapes,CombatSnapshot game)
     {
-        if(game.Dead || game.Hidden || (game.Scoped && game.Weapon.Shape=="sniper"))return;
-        if(game.Pilot.Suit==3||game.Weapon.Id=="knife"&&Armory.Machine(game)){WorldArt.EdgeView(shapes,game);return;}
+        if(game.Dead || game.Hidden || (game.Scoped && Optics.FullScreen(game.Weapon,game.Modules)))return;
+        int start=shapes.Count;
+        if(game.Pilot.Suit==3||game.Weapon.Id=="knife"&&Armory.Machine(game))
+        {
+            WorldArt.EdgeView(shapes,game);
+            if(game.LeftHanded)MirrorFrom(shapes,start);
+            return;
+        }
         var model=Select(game);
         var pose=Position(game);
         double shift=(game.Modules&Module.Arc)!=0&&game.Shift is >0 and <1?Math.Sin(game.Shift*Math.PI):0;
@@ -67,18 +90,26 @@ public static partial class ViewModels
         if(game.Weapon.Shape!="knife")Flare(shapes,game,tip);
         if(shift==0&&pose.Static)
         {
-            foreach(var panel in model.Panels)AddPanel(shapes,panel);
-            Eject(shapes,game,tip);return;
+            if(game.LeftHanded)MirrorFrom(shapes,start);
+            foreach(var panel in game.LeftHanded?model.Left:model.Panels)AddPanel(shapes,panel);
+            start=shapes.Count;
+            Eject(shapes,game,tip);
+            if(game.LeftHanded)MirrorFrom(shapes,start);
+            return;
         }
+        if(game.LeftHanded)MirrorFrom(shapes,start);
         for(int index=0;index<model.Panels.Length;index++)
         {
             var panel=model.Panels[index];
             // A small dip follows the offhand shifting between the two grips.
             V offset=new V(-8*shift,-13*shift,0);
             var points=new V[panel.Points.Length];
-            for(int i=0;i<points.Length;i++)points[i]=pose.Move(panel.Points[i])+offset;
+            for(int i=0;i<points.Length;i++)
+                points[i]=game.LeftHanded?Flip(pose.Move(panel.Points[points.Length-1-i])+offset):pose.Move(panel.Points[i])+offset;
             AddPanel(shapes,panel with{Points=points});
         }
+        start=shapes.Count;
         Eject(shapes,game,tip);
+        if(game.LeftHanded)MirrorFrom(shapes,start);
     }
 }

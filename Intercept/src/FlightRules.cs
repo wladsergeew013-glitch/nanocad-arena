@@ -11,5 +11,5 @@ internal static class FlightRules
     internal const int AirDefence=90*36;
     internal const double Deck=64.03,Service=Deck+5*36,Departure=Deck+12*36,Ceiling=Deck+50*36;
     internal static double AntiAir(int unit)=>unit==3?WeaponRange:AirDefence;
-    internal static double Primary(int unit)=>unit==3?WeaponRange:1640;
+    internal static double Primary(int unit)=>unit is 1 or 3?WeaponRange:1640;
 }

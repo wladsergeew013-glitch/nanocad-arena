@@ -48,7 +48,7 @@ public sealed partial class Combat
         if(Time<interceptAt||cruiser is not {Hull:>0} ship||ship.Side==team||!ship.Patrolling(Time)||
             !b.Alive||b.WeaponId=="knife"||b.ReloadUntil>Time||Time<b.NextShot||Scout(b)||b.FallingBack)return false;
         bool carried=b.Tubes>0;
-        if(!carried&&!StaffCanOrder(BaseFor(b.IsCt),1))return false;
+        if(!carried&&!b.HasTube&&!StaffCanOrder(BaseFor(b.IsCt),1))return false;
         V eye=b.Eye-new V(0,0,4);
         V delta=ship.Pose(Time).Center-eye;
         if(delta.Length>1450||!SeeCruiser(ship,eye,team))return false;
@@ -64,7 +64,8 @@ public sealed partial class Combat
         if(FirstContact(eye,eye+axis*110,team,b,eye,player,1,1).Fraction<1)return false;
         var weapon=carried?Kits["salvo"]:WeaponMesh.Icebreaker;
         if(carried)b.Tubes--;
-        else if(!PayCall(1,b))return false;
+        else if(!b.HasTube)return RequestTube(b);
+        else b.HasTube=false;
         b.Heading=Math.Atan2(axis.X,axis.Y);
         b.FiredAt=Time;b.NextShot=Time+weapon.Interval;b.VeilEnd=0;
         LaunchRound(b,eye,axis,null,weapon,weapon.Damage,carried?0:ship.Id);

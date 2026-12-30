@@ -18,18 +18,17 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
-        var m=new Mesh(eye,machine?-5010:-5011,scale,v);
+        var m=new Mesh(eye,machine?-5010:-5011,scale,v,scratch);
         m.Tilt(up);
         V x=new(Math.Cos(course),Math.Sin(course),0),y=Z.Cross(x);
-        bool near=(eye-v).Length<(type==2?540*scale:640);
         if(type==3)v+=Z*(2.5*Math.Sin(time*2.7));
         V P(double a,double b,double h)=>v+x*a+y*b+Z*h;
         void Hull(double a,double b,double width,double depth,int color,double tip=1)=>
-            m.Round(P(0,0,a),P(0,0,b),x,width,depth,color,tip,near);
+            m.Round(P(0,0,a),P(0,0,b),x,width,depth,color,tip,true);
         void Slab(double a,double b,double h,double l,double w,double thick,int color,double tip=1)=>
             m.Part(P(a,b,h),P(a,b,h+thick),x,l,w,color,tip);
         if(type==4&&!machine)
@@ -42,7 +41,7 @@ internal static partial class WorldArt
                 double lift=Math.Max(0,s*Math.Cos(travel/15))*5;
                 V hip=P(-4,s*11,0),joint=P(6+s*4*swing,s*14,-10+lift),ankle=P(s*8*swing,s*15,-22+lift);
                 m.Round(hip,joint,y,7.7,7.4,steel,.8);
-                m.Round(joint-y*8,joint+y*8,x,6.6,6.6,carbon,1,near);
+                m.Round(joint-y*8,joint+y*8,x,6.6,6.6,carbon,1,true);
                 m.Part(ankle,joint,y,8.5,8,plate,.91);
                 m.Part(joint+x*8-Z*2,joint+x*10+Z*5,y,6,3,bone,.7);
                 m.Part(ankle-Z*(4+lift*.35),ankle+Z*3+x*2,y,9.5,12,carbon,.79);
@@ -55,15 +54,15 @@ internal static partial class WorldArt
                 m.Round(elbow-y*8,elbow+y*8,x,7,7,steel);
                 var arm=s==1?1:2;
                 var fit=equipment==default?Rig.StandardArms:equipment;
-                BastionArm(m,elbow,course,s,fit.At(arm),poses.At(arm),near);
+                BastionArm(m,elbow,course,s,fit.At(arm),poses.At(arm),true);
                 Slab(-14,s*11,17,5,5,20,steel,.82);
                 Slab(-14,s*11,35,4,4,2,edge);
             }
             Hull(-3,6,15,14,carbon);
             Hull(6,24,16,15,plate,1.29);
             Hull(24,33,20,19,steel,.52);
-            m.Round(P(5,0,20),P(16,0,21),y,11,11,carbon,.93,near);
-            m.Round(P(16,0,21),P(21,0,21),y,8.4,7.6,edge,.54,near);
+            m.Round(P(5,0,20),P(16,0,21),y,11,11,carbon,.93,true);
+            m.Round(P(16,0,21),P(21,0,21),y,8.4,7.6,edge,.54,true);
             Slab(17,0,22,4,6,2,lamp);
             Slab(15,0,5,4,10,7,amber,.83);
         }
@@ -72,7 +71,7 @@ internal static partial class WorldArt
             // Monolith. Divided tracked pods and a faceted luminous mantle.
             for(int s=-1;s<=1;s+=2)
             {
-                m.Round(P(0,24*s,-14)-y*9,P(0,24*s,-14)+y*9,x,51,13,carbon,1,near);
+                m.Round(P(0,24*s,-14)-y*9,P(0,24*s,-14)+y*9,x,51,13,carbon,1,true);
                 for(int i=-2;i<=2;i++)
                 {
                     var q=P(17*i,25*s,-11);
@@ -109,16 +108,13 @@ internal static partial class WorldArt
                     foreach(int k in new[]{-1,1})
                     {
                         V hub=P(k*25,s*21,-12);
-                        m.Round(hub-y*7,hub+y*7,x,14,14,carbon,1,near);
+                        m.Round(hub-y*7,hub+y*7,x,14,14,carbon,1,true);
                         V face=hub+y*(s*7);
                         m.Round(face,face+y*(s*1),x,9,9,steel,.9);
                         m.Round(face+y*s,face+y*(s*2),x,5,5,amber);
-                        if(near)
-                        {
-                            V d=(x*Math.Cos(travel/14)+Z*Math.Sin(travel/14))*4.5;
-                            m.Part(face+y*(s*2.4)-d,face+y*(s*2.4)+d,y,.7,1.2,bone);
-                            Slab(k*25,s*21,2.5,12,8,2,dark);
-                        }
+                        V d=(x*Math.Cos(travel/14)+Z*Math.Sin(travel/14))*4.5;
+                        m.Part(face+y*(s*2.4)-d,face+y*(s*2.4)+d,y,.7,1.2,bone);
+                        Slab(k*25,s*21,2.5,12,8,2,dark);
                     }
                 }
             }
@@ -127,14 +123,11 @@ internal static partial class WorldArt
                 // Rhino. Broad segmented skirts and an offset, stepped turret.
                 foreach(int s in new[]{-1,1})
                 {
-                    m.Round(P(0,s*21,-14)-y*9,P(0,s*21,-14)+y*9,x,51,13,carbon,1,near);
+                    m.Round(P(0,s*21,-14)-y*9,P(0,s*21,-14)+y*9,x,51,13,carbon,1,true);
                     for(int i=-2;i<=2;i++)
                     {
-                        if(near)
-                        {
-                            m.Round(P(i*17,s*29,-15),P(i*17,s*31,-15),x,8,8,steel);
-                            m.Round(P(i*17,s*31,-15),P(i*17,s*32,-15),x,3,3,carbon);
-                        }
+                        m.Round(P(i*17,s*29,-15),P(i*17,s*31,-15),x,8,8,steel);
+                        m.Round(P(i*17,s*31,-15),P(i*17,s*32,-15),x,3,3,carbon);
                         Slab(i*17,s*24,-9,7.7,8,11,i==1?amber:steel,.86);
                     }
                 }
@@ -152,24 +145,24 @@ internal static partial class WorldArt
                     m.Part(P(46,s*20,-4),P(47,s*20,-4),y,4.4,1,lamp);
                     m.Part(P(-46,s*21,-8),P(-48,s*21,-8),y,6,2,amber);
                     Slab(-24,s*13,10.94,5,4,1.3,carbon);
-                    if(near)for(int j=0;j<4;j++)Slab(-27+2*j,s*13,12.19,.52,3,.6,steel);
+                    for(int j=0;j<4;j++)Slab(-27+2*j,s*13,12.19,.52,3,.6,steel);
                 }
             }
             else
             {
                 // Kestrel. Two lift fans, swept wings, split tail.
-                m.Round(P(-42,0,1),P(18,0,0),y,9,9,steel,1.8,near);
-                m.Round(P(18,0,0),P(43,0,-4),y,16,14,bone,.4,near);
-                m.Round(P(1,0,9),P(32,0,4),y,12,12,glass,.67,near);
+                m.Round(P(-42,0,1),P(18,0,0),y,9,9,steel,1.8,true);
+                m.Round(P(18,0,0),P(43,0,-4),y,16,14,bone,.4,true);
+                m.Round(P(1,0,9),P(32,0,4),y,12,12,glass,.67,true);
                 foreach(int s in new[]{-1,1})
                 {
                     m.Part(P(7,s*8,3),P(-12,s*44,6),x,18,4,amber,.65);
                     m.Part(P(-29,s*4,5),P(-44,s*13,23),x,10,3,amber,.48);
                     V hub=P(-10,s*41,8);
-                    m.Round(hub-Z*9,hub+Z*4,x,16,16,carbon,1.14,near);
-                    m.Round(hub+Z*4,hub+Z*6,x,18,18,bone,1,near);
-                    m.Round(hub+Z*6,hub+Z*6.5,x,15,15,steel,1,near);
-                    for(int j=0;near&&j<3;j++)
+                    m.Round(hub-Z*9,hub+Z*4,x,16,16,carbon,1.14,true);
+                    m.Round(hub+Z*4,hub+Z*6,x,18,18,bone,1,true);
+                    m.Round(hub+Z*6,hub+Z*6.5,x,15,15,steel,1,true);
+                    for(int j=0;j<3;j++)
                     {
                         double a=time*11+j*Math.PI/3;
                         V d=x*Math.Cos(a)+y*Math.Sin(a);
@@ -184,8 +177,8 @@ internal static partial class WorldArt
         {
             // Vault. A broad swept manta wing, a split prow and two trailing fins.
             const int obsidian=0x203147,alloy=0x527989,ceramic=0x97D6D6,cyan=0x72FFF3;
-            m.Round(P(-44,0,1),P(16,0,3),y,8,7,obsidian,1.9,near);
-            m.Round(P(16,0,3),P(48,0,-6),y,15,12,sea,.06,near);
+            m.Round(P(-44,0,1),P(16,0,3),y,8,7,obsidian,1.9,true);
+            m.Round(P(16,0,3),P(48,0,-6),y,15,12,sea,.06,true);
             m.Round(P(-21,0,10),P(12,0,14),y,8,5,alloy,1.1);
             m.Round(P(12,0,14),P(32,0,2),y,8,5,cyan,.12);
             foreach(int k in new[]{-1,1})
@@ -203,7 +196,7 @@ internal static partial class WorldArt
                 m.Part(P(-24,23*k,18),P(-51,33*k,30),y,2,2,glow,.26);
                 m.Round(P(-5,k*27,1),P(-37,k*36,-4),y,8,8,carbon,.74);
                 m.Round(P(-37,k*36,-4),P(-46,k*39,-5),y,6,6,cyan,.22);
-                if(near)for(int j=0;j<3;j++)
+                for(int j=0;j<3;j++)
                 {
                     var p=P(14-j*7,k*29,13);
                     m.Part(p,p-x*3+y*(k*11)+Z*4,x,1.6,1.35,obsidian);
@@ -216,20 +209,20 @@ internal static partial class WorldArt
             // Glint. A floating shield hull with two outriggers and a suspended drive.
             const int jade=0x197984,light=0x49BDB6,pearl=0xC5E5D9;
             v+=Z*(1.9*Math.Sin(time*2.7));
-            m.Round(P(-44,0,0),P(-9,0,0),y,13,6,carbon,2.1,near);
-            m.Round(P(-9,0,0),P(24,0,-1),y,27,13,jade,.38,near);
-            m.Round(P(-27,0,6),P(-6,0,10),y,15,7,light,1.08,near);
-            m.Round(P(-6,0,10),P(19,0,3),y,16,8,carbon,.34,near);
-            m.Round(P(-3,0,10),P(13,0,8),y,10,7,0x337F98,.33,near);
+            m.Round(P(-44,0,0),P(-9,0,0),y,13,6,carbon,2.1,true);
+            m.Round(P(-9,0,0),P(24,0,-1),y,27,13,jade,.38,true);
+            m.Round(P(-27,0,6),P(-6,0,10),y,15,7,light,1.08,true);
+            m.Round(P(-6,0,10),P(19,0,3),y,16,8,carbon,.34,true);
+            m.Round(P(-3,0,10),P(13,0,8),y,10,7,0x337F98,.33,true);
             m.Part(P(20,0,0),P(24,0,0),y,7,2,glow,.61);
             m.Round(P(-10,0,-10),P(-10,0,-15),x,20,17,carbon,.8);
             m.Round(P(-10,0,-15),P(-10,0,-17),x,15,13,glow,.85);
             foreach(int k in new[]{-1,1})
             {
                 V stern=P(-46,k*24,3),root=P(-12,k*25,1),elbow=P(23,k*23,2),nose=P(62,k*12,-4);
-                m.Round(stern,root,y,6,4,0x246072,2.3,near);
-                m.Round(root,elbow,y,14,9,jade,.83,near);
-                m.Round(elbow,nose,y,11.8,7.6,light,.12,near);
+                m.Round(stern,root,y,6,4,0x246072,2.3,true);
+                m.Round(root,elbow,y,14,9,jade,.83,true);
+                m.Round(elbow,nose,y,11.8,7.6,light,.12,true);
                 m.Part(root+Z*8,elbow+Z*7,y,9,2,light,.84);
                 m.Part(elbow+Z*7,nose+Z,y,7,2,pearl,.08);
                 m.Part(P(0,37*k,1),P(26,34*k,1),Z,2,1.3,glow,.8);
@@ -244,7 +237,7 @@ internal static partial class WorldArt
                     m.Round(n,n-Z*5,x,12,8,dark,.8);
                     m.Round(n-Z*5,n-Z*(7+.6*Math.Sin(time*5+j)),x,9,5,glow,.66);
                 }
-                if(near)for(int j=0;j<4;j++)m.Part(P(-6+j*6,k*22,10),P(-3+j*6,k*31,9),x,1.4,.65,carbon);
+                for(int j=0;j<4;j++)m.Part(P(-6+j*6,k*22,10),P(-3+j*6,k*31,9),x,1.4,.65,carbon);
             }
             m.Round(P(-11,0,13),P(-11,0,23),x,17,14,0x314D5E,.65);
             m.Part(P(-9,0,20),P(13,0,16),y,10,4,light,.64);
@@ -256,10 +249,10 @@ internal static partial class WorldArt
             Hull(2,7,33,27,sea,.86);
             Hull(7,9,29,25,glow,.92);
             Hull(9,21,29,24,0x245664,.69);
-            m.Round(P(-21,0,9),P(16,0,9),y,20,15,steel,.95,near);
-            m.Round(P(13,0,9),P(26,0,9),y,20,14,sea,.64,near);
-            m.Round(P(25,0,9),P(30,0,9),y,12,9,carbon,.81,near);
-            m.Round(P(30,0,9),P(31,0,9),y,7.8,5.5,glow,.86,near);
+            m.Round(P(-21,0,9),P(16,0,9),y,20,15,steel,.95,true);
+            m.Round(P(13,0,9),P(26,0,9),y,20,14,sea,.64,true);
+            m.Round(P(25,0,9),P(30,0,9),y,12,9,carbon,.81,true);
+            m.Round(P(30,0,9),P(31,0,9),y,7.8,5.5,glow,.86,true);
             for(int sign=-1;sign<=1;sign+=2)
             {
                 V pad=P(9,sign*25,19);
@@ -271,7 +264,7 @@ internal static partial class WorldArt
                     m.Part(P(-6,sign*27,17),P(10,sign*27,17),y,1,3,carbon,.68);
                     m.Part(P(-2,sign*28,17),P(7,sign*28,17),y,.7,.85,glow,.7);
                 }
-                else m.Round(pad,pad+y*(6*sign),x,6,6,carbon,1,near);
+                else m.Round(pad,pad+y*(6*sign),x,6,6,carbon,1,true);
                 m.Part(P(-19,12*sign,13),P(-26,18*sign,24),x,6,5,0x83ADB3,.68);
                 m.Part(P(-25,17*sign,22),P(-27,19*sign,26),x,4.2,3,sea,.64);
             }
@@ -298,23 +291,20 @@ internal static partial class WorldArt
                     m.Round(knee,knee+(toe-knee)*.16,u,7.6,7.6,glow,.93);
                     m.Part(toe-Z*3,toe+Z*4,d,6,4.5,carbon,.72);
                     m.Part(toe+Z*3,toe+Z*5,d,4,3.8,sea,.77);
-                    if(near)
-                    {
-                        m.Round(knee+d*6-Z*3,toe+d*3+Z*4,u,2.1,2.1,steel,.74);
-                        m.Part(knee+d*6-Z*4,knee+d*5-Z*10,u,5,2.8,bone,.68);
-                        m.Part(toe+d*4,toe+d*9-Z*2,u,3,1.7,bone,.56);
-                    }
+                    m.Round(knee+d*6-Z*3,toe+d*3+Z*4,u,2.1,2.1,steel,.74);
+                    m.Part(knee+d*6-Z*4,knee+d*5-Z*10,u,5,2.8,bone,.68);
+                    m.Part(toe+d*4,toe+d*9-Z*2,u,3,1.7,bone,.56);
                 }
-                m.Round(P(-4,0,19),P(-4,0,28),x,16,15,carbon,.85,near);
-                m.Round(P(-4,0,25),P(-4,0,27),x,14.7,14,glow,.95,near);
+                m.Round(P(-4,0,19),P(-4,0,28),x,16,15,carbon,.85,true);
+                m.Round(P(-4,0,25),P(-4,0,27),x,14.7,14,glow,.95,true);
             }
         }
         // The same fitted rig drives the world, workshop, hangar and gallery.
         int module=equipment.Main.Kind;
         var mount=new Mount(type,machine,module,course,yaw??course,elevation);
-        if(!Rig.Bastion(type,machine))FitVisual(m,module,type,machine,v,mount,near,flash,emitterSide);
+        if(!Rig.Bastion(type,machine))FitVisual(m,module,type,machine,v,mount,true,flash,emitterSide);
         if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)
-            Extras(m,v,type,machine,course,mount,equipment,poses,near);
+            Extras(m,v,type,machine,course,mount,equipment,poses,true);
         return m.Sorted();
     }
 }

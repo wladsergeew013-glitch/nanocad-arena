@@ -19,10 +19,58 @@ public sealed partial class Combat
                 game.TestCruiserOrders(p);
                 game=Range(scene,east,out p);
                 game.TestCruiserRange(p);
+                foreach(var hz in new[]{30,60,144})
+                {
+                    game=Range(scene,east,out p);
+                    game.TestCruiserVolley(p,hz);
+                }
             }
         }
         Console.WriteLine("PASS cruiser calls, patrol, cover, interception & lifecycle");
         return 0;
+    }
+    private void TestCruiserVolley(Player pilot,int hz)
+    {
+        var aim=new V(888,1395,64.03);
+        pilot.Place(scene,aim-new V(175,0,0),0);
+        lastEye=pilot.Eye;rival.Unit=home.Unit=0;
+        var enemy=new Bot{Id=8,Enemy=true,IsCt=Side>0,Eye=aim,Health=1000};
+        var friend=new Bot{Id=6,Enemy=false,IsCt=Side<0,Eye=aim+new V(63,0,0),Health=100};
+        Bots.Add(enemy);Bots.Add(friend);
+        if(!DispatchCruiser(aim,null))throw new InvalidOperationException("volley order");
+        Time+=CruiserView.Entry+.01;previousFrame=Time;CruiserTick(pilot);
+        var pair=FlightView();
+        if(pair.Length!=2||pair.Any(s=>!s.Rocket)||(pair[0].Center-pair[1].Center).Length<155)
+            throw new InvalidOperationException("distinct hardpoints");
+        var c=cruiser!.Value;
+        int n=0,last=0;
+        double fire=-1,damage=0;
+        V prior=pair[0].Center;
+        for(int i=1;i<=hz*4;i++)
+        {
+            previousFrame=Time;
+            Time+=1d/hz;
+            enemy.Eye=aim+new V(0,37*Math.Sin(i*2d/hz),0);
+            CruiserTick(pilot);
+            if(i<hz*.8)
+            {
+                var inAir=FlightView();
+                if(inAir.Length!=2||inAir[0].Travel<=0||(prior-inAir[0].Center).Length<1)
+                    throw new InvalidOperationException("two actual flying rounds");
+                prior=inAir[0].Center;
+            }
+            if(cruiser is {} next&&next.GunAt>fire)
+            {
+                if(last==next.Barrel||fire>0&&next.GunAt-fire<CruiserView.GunInterval-1e-6||
+                    (trails[^1].End-enemy.Eye).Length>50||!trails[^1].MountedGun)
+                    throw new InvalidOperationException("burst did not track moving actor");
+                fire=next.GunAt;last=next.Barrel;n++;
+            }
+            if(i==(int)(hz*.87))damage=1000-enemy.Health;
+        }
+        if(n!=12||damage<=0||1000-enemy.Health<=damage*2||friend.Health!=100||run!=0||bursts.Count!=4)
+            throw new InvalidOperationException($"volley {hz}Hz, n={n}, MG={damage}, HP={enemy.Health}, ally={friend.Health}, bursts={bursts.Count}");
+        Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} {hz} Hz / {n} gun rounds and {bursts.Count} rockets / {1000-enemy.Health} damage");
     }
     private void TestCruiser(Player pilot)
     {
@@ -85,12 +133,13 @@ public sealed partial class Combat
                 Math.Abs(frame.Across.Length-1)<1e-8,"smooth flight");
             foreach(int x in new[]{-166,173})foreach(int y in new[]{-80,80})
             {
-                V roof=frame.Point(x,y,48);
+                V roof=frame.Point(x*CruiserView.Scale,y*CruiserView.Scale,48*CruiserView.Scale);
                 Require(roof.Z<Scene.SkyCeiling-80&&roof.X<TacticalView.East&&roof.X>TacticalView.West&&
-                    roof.Y<TacticalView.North&&roof.Y>TacticalView.South&&frame.Point(x,y,-49).Z>1010,"clearance");
+                    roof.Y<TacticalView.North&&roof.Y>TacticalView.South&&frame.Point(x*CruiserView.Scale,y*CruiserView.Scale,-49*CruiserView.Scale).Z>970,"clearance");
             }
             Require(c.Intersect(frame.Point(0,0,-169),frame.Center,t,t)<1,"solid belly");
-            Require(c.Intersect(frame.Point(220,0,-190),frame.Point(220,0,180),t,t)==1,"no invisible bounding box");
+            Require(c.Intersect(frame.Point(220*CruiserView.Scale,0,-190),frame.Point(220*CruiserView.Scale,0,180),t,t)==1,"no invisible bounding box");
+            Require(c.Intersect(frame.Point(-185,0,-190),frame.Point(-185,0,180),t,t)<1,"scaled aft hull hittable");
             pose=frame;
         }
         var ally=new Bot{Id=4,IsCt=Side<0,Eye=patrol,Health=100};
@@ -103,7 +152,7 @@ public sealed partial class Combat
         var point=cruiser!.Value.Mark!.Value;
         foe.Eye+=new V(232,0,0);
         Time=cruiser.Value.Fires+.01;CruiserTick(pilot);
-        Require(foe.Health==100&&ally.Health==100&&!Dead&&cruiser?.Mark==null&&bursts.Count==1,"evade fixed impact");
+        Require(foe.Health==100&&ally.Health==100&&!Dead&&cruiser?.Mark==null&&bursts.Count==2,"evade both rockets");
         foe.Eye=patrol;
         var previous=scene.Shelters;
         try
@@ -168,7 +217,7 @@ public sealed partial class Combat
         Require(DispatchCruiser(patrol,null),"launch");
         Time+=CruiserView.Entry+.18;
         var ship=cruiser!.Value;
-        V Tip(double seconds)=>ship.Pose(Time+seconds).Point(30,0,-46);
+        V Tip(double seconds)=>ship.Pose(Time+seconds).Point(30*CruiserView.Scale,0,-49*CruiserView.Scale);
         V? FarOpenGround()
         {
             for(int r=6550;r>=3600;r-=330)
@@ -211,9 +260,11 @@ public sealed partial class Combat
         Time=ship.Started+CruiserView.Exit-CruiserView.Lead-.01;
         CruiserTick(player);
         Require(cruiser?.Mark is {} late&&AirPass.Span(late,priority.Eye)<.01,"last patrol warning");
-        Time=cruiser!.Value.Fires-.01;CruiserTick(player);
-        Require(priority.Health==100&&cruiser?.Mark!=null,"wait through penultimate sample");
-        Time+=.03;CruiserTick(player);
+        // The hull can be hit just before the centre is reached. Sample
+        // while the missiles are still clear of the capsule.
+        Time=cruiser!.Value.Fires-.06;CruiserTick(player);
+        Require(priority.Health==100&&cruiser?.Mark!=null&&deckRounds.Count==2,"clear before contact");
+        Time+=.08;CruiserTick(player);
         Require(cruiser is {Mark:null,Fires:0}&&priority.Health<100,"departure resolves scheduled shot");
         double after=priority.Health;
         Time+=2;CruiserTick(player);
@@ -293,7 +344,7 @@ public sealed partial class Combat
         Require(System.Text.Json.JsonSerializer.Deserialize<CruiserView>(wire)==first&&
             !(first with{Course=first.Course!.Value with{Straight=double.NaN}}).Valid(),"validated snapshot");
         Input('M');Time+=1.38;
-        tickets=CallRules.CruiserPass;
+        stock.Grant(CallRules.CruiserPass);
         Input('Q','7');Mark(south);
         Require(callsOpen&&strike.Redirect==original.Id&&strike.Ready&&!MapOpen,"Q7 can re-route a moving vessel");
         var submit=new V(447,-186,0);
@@ -457,7 +508,9 @@ public sealed partial class Combat
         }
         Require(locked&&launched&&cruiser!.Value.Hull<start,$"AA lock {locked} fired {launched}");
         air.Unit=0;air.Seeker=null;
-        var guard=new Bot{Id=33,IsCt=Side<0,Eye=center+new V(119,0,0),Tubes=1};
+        // Keep the stationary test gunner alive through counter-fire so
+        // both the issued cassette and a resupply are tested on one life.
+        var guard=new Bot{Id=33,IsCt=Side<0,Eye=center+new V(119,0,0),Tubes=1,Health=500};
         Bots.Add(guard);
         interceptAt=0;TeamCredits=2400;
         int previous=cruiser!.Value.Hull;
@@ -471,8 +524,11 @@ public sealed partial class Combat
         home.Funds.Automatic=false;
         Require(!CounterCruiser(guard,player)&&TeamCredits==2400,"no staff charge while disabled");
         home.Funds.Automatic=true;
-        Require(CounterCruiser(guard,player)&&roundsInFlight.Single().Ship==cruiser?.Id&&
-            TeamCredits==2400-CallRules.Price(1),"one paid heavy tube after exhausting carried weapons");
+        Require(CounterCruiser(guard,player)&&roundsInFlight.Count==0&&crates.Any(c=>c.Launcher&&c.Source==guard.Id)&&
+            TeamCredits==2400-CallRules.Price(1)&&AwaitTube(guard),$"one paid heavy tube delivered by pod HP={guard.Health} influence={TeamCredits} crates={crates.Count}");
+        Time+=FallTime+.1;
+        Require(!AwaitTube(guard)&&guard.HasTube&&CounterCruiser(guard,player)&&!guard.HasTube&&
+            roundsInFlight.Single().Ship==cruiser?.Id&&TeamCredits==2400-CallRules.Price(1),"one paid launch after pickup");
         Console.WriteLine($"PASS {scene.Arena.Name(Language)} side {Side} / {count} rocket, plane and AA checks");
     }
 }

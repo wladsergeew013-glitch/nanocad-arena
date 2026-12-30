@@ -78,15 +78,16 @@ internal static class SupportPanel
         T(-186,267,p.Budget.Available+L(" ВЛ"," INF"),22,Gold);
         T(16,267,L("СЕРИЯ УСТРАНЕНИЙ","KILL STREAK"),22,Mint);
         T(358,267,p.Run.ToString(),22,Mint);
-        for(int j=0;j<7;j++)R(412+j*25,271,19,10,p.Run>j?Mint:Edge);
+        for(int j=0;j<7;j++)R(412+j*25,271,19,10,CallRules.Progress(p.Run)>j?Mint:Edge);
         for(int slot=0;slot<=7;slot++)
         {
             if(east&&slot is 3 or 4)continue;
             var (x,y,h)=Cell(slot,!east);
             int cost=CallRules.Price(slot),wait=p.Budget.Wait(slot);
+            bool carried=slot==1&&p.Carried;
             bool paid=cost>0,hover=slot!=0&&slot==hot;
             int need=slot==0?CallRules.ScanAt:slot==7?CallRules.CruiserAt:CallRules.StrikeAt;
-            bool ready=paid?cost<=p.Budget.Available&&wait==0:slot==0?p.Radar.Online:
+            bool ready=paid?carried||cost<=p.Budget.Available&&wait==0:slot==0?p.Radar.Online:
                 (p.Tickets&(slot==7?CallRules.CruiserPass:CallRules.StrikePass))!=0;
             bool command=slot==7&&g.Cruiser is {} ship&&ship.Commandable(east?-1:1,g.Time);
             bool busy=slot==7&&g.Cruiser!=null&&!command;
@@ -102,11 +103,12 @@ internal static class SupportPanel
             }
             else Scanner(list,new(x+39,y+h-37,0),g.Time,accent);
             T(x+71,y+h-43,CallRules.Name(slot,east,g.Language).ToUpperInvariant(),22);
-            T(x+438,y+h-41,paid?cost+L(" ВЛ"," INF"):command?L("ПРИКАЗ","ORDER"):L("СЕРИЯ ","STREAK ")+need,17,accent);
+            T(x+438,y+h-41,carried?L("В РАНЦЕ","PACKED"):paid?cost+L(" ВЛ"," INF"):command?L("ПРИКАЗ","ORDER"):L("СЕРИЯ ","STREAK ")+need,17,accent);
             string detail=slot switch
             {
                 0=>L("Обзор карты на 3 с каждые 12 с","Full map for 3 s every 12 s"),
-                1=>L("ПКМ   Захват цели     ЛКМ   Пуск","RMB   Lock on     LMB   Launch"),
+                1=>carried?L("ПКМ   Захват цели     ЛКМ   Пуск","RMB   Lock on     LMB   Launch"):
+                    L("ЛКМ   Сброс капсулы    E   Подобрать","LMB   Drop pod    E   Pick up"),
                 2=>east?L("Автоогонь   /   90 зарядов   /   50 с","Automatic   /   90 shots   /   50 s"):
                         L("E   Занять   /   90 зарядов","E   Operate   /   90 shots"),
                 3=>L("4 заряда по 50 здоровья","4 uses of 50 health"),
@@ -122,9 +124,9 @@ internal static class SupportPanel
             {
                 if(east)WorldArt.CargoCard(list,slot,true,x+280,y+143,1.76);
                 else WorldArt.CargoCard(list,slot,false,x+471,y+48,slot==2?.96:.9);
-                status=wait>0?L("ПОВТОР ЧЕРЕЗ ","READY IN ")+wait+L(" с"," s"):
+                status=carried?L("ДОСТАТЬ","EQUIP"):wait>0?L("ПОВТОР ЧЕРЕЗ ","READY IN ")+wait+L(" с"," s"):
                     !ready?L("НЕ ХВАТАЕТ ","NEED ")+(cost-p.Budget.Available)+L(" ВЛ"," INF"):
-                    slot==1?L("ОПЛАТА ПРИ ПУСКЕ","CHARGED ON LAUNCH"):L("ОПЛАТА ПРИ СБРОСЕ","CHARGED ON DROP");
+                    L("ОПЛАТА ПРИ СБРОСЕ","CHARGED ON DROP");
             }
             else
             {
@@ -133,15 +135,17 @@ internal static class SupportPanel
                 status=command&&g.Cruiser is {} active?L("СМЕНИТЬ КУРС   /   ","SET COURSE   /   ")+active.Hull+" HP":
                     busy&&g.Cruiser is {} c?L("ЗАНЯТО    ","BUSY    ")+Math.Ceiling(c.Remaining(g.Time))+L(" с"," s")+
                         (ready?L("   /   ВЫЗОВ СОХРАНЁН","   /   REWARD HELD"):""):
-                    !ready?p.Run>=need?L("ИСПОЛЬЗОВАНО","USED"):L("ОСТАЛОСЬ   ","TO GO   ")+(need-p.Run):
+                    !ready?L("ОСТАЛОСЬ   ","TO GO   ")+CallRules.Until(p.Run,need):
                     slot==0?p.Radar.Scanning?L("СКАНИРОВАНИЕ","SCANNING"):
                         L("ДО ИМПУЛЬСА   ","NEXT SWEEP   ")+Math.Ceiling(p.Radar.Next)+L(" с"," s"):
                     hover?L("ВЫБРАТЬ ЦЕЛЬ","SELECT TARGET"):L("ГОТОВО","READY");
             }
+            int count=slot==7?p.Cruisers:slot is 5 or 6?p.Strikes:0;
+            if(count>0)status+="   × "+count;
             T(x+20,y+18,status,16,paid&&!ready?Coral:accent);
         }
         T(-580,-361,L("ПКМ   Отмена без оплаты","RMB   Cancel without charge"),17,Muted);
-        T(18,-361,L("Один обстрел на выбор    /    5 или 6","One strike per streak    /    5 or 6"),17,Muted);
+        T(18,-361,L("Цикл 7   /   Обстрел общий для 5 и 6","Every 7 kills   /   5 and 6 share a strike"),17,Muted);
         Shop.Pointer(list,p.Pointer);
     }
 }

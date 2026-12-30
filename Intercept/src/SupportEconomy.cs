@@ -6,6 +6,12 @@ public static class CallRules
 {
     public const int StrikePass=1<<4,CruiserPass=1<<6;
     internal const int ScanAt=3,StrikeAt=5,CruiserAt=7;
+    public static int Progress(int total)=>total%CruiserAt;
+    public static int Until(int total,int threshold)
+    {
+        int left=threshold-Progress(total);
+        return left>0?left:left+CruiserAt;
+    }
     internal const double ScanDuration=3,ScanPeriod=12;
     public static int Price(int slot)=>slot switch{1=>350,2=>500,3 or 4=>150,_=>0};
     internal static double Recovery(int slot)=>slot switch{1=>20,2=>40,3 or 4=>14,_=>0};
@@ -21,6 +27,26 @@ public static class CallRules
             7=>L("Боевой крейсер","Battlecruiser"),
             _=>L("Разведка","Recon")
         };
+    }
+}
+
+// A second lap may finish before the first ship leaves the sky. A mask alone
+// cannot represent both unused calls. Only commit spends a charge.
+internal struct RewardStock
+{
+    internal int Strikes {get;private set;}
+    internal int Cruisers {get;private set;}
+    internal readonly int Mask=>(Strikes>0?CallRules.StrikePass:0)|(Cruisers>0?CallRules.CruiserPass:0);
+    internal void Grant(int pass)
+    {
+        if(pass==CallRules.StrikePass)Strikes++;
+        else if(pass==CallRules.CruiserPass)Cruisers++;
+    }
+    internal void Spend(int pass)
+    {
+        if(pass==CallRules.StrikePass&&Strikes>0)Strikes--;
+        else if(pass==CallRules.CruiserPass&&Cruisers>0)Cruisers--;
+        else throw new InvalidOperationException("No earned support call");
     }
 }
 
@@ -104,9 +130,10 @@ public sealed partial class Combat
     {
         if(!Progression||resolvingStrike||(actor==null?Dead:actor.Health<=0||actor.Taken))return;
         int n=actor==null?++run:++actor.Streak;
-        if(n is not (CallRules.ScanAt or CallRules.StrikeAt or CallRules.CruiserAt))return;
+        int step=CallRules.Progress(n-1)+1;
+        if(step is not (CallRules.ScanAt or CallRules.StrikeAt or CallRules.CruiserAt))return;
         bool east=actor?.IsCt??(Side<0);
-        if(n==CallRules.ScanAt)
+        if(step==CallRules.ScanAt)
         {
             // Multiple living observers keep a single periodic sweep alive.
             var timers=BaseFor(east).HQ.Calls;
@@ -114,15 +141,15 @@ public sealed partial class Combat
         }
         else
         {
-            int reward=n==CallRules.StrikeAt?CallRules.StrikePass:CallRules.CruiserPass;
-            if(actor==null)tickets|=reward;else actor.Rewards|=reward;
+            int reward=step==CallRules.StrikeAt?CallRules.StrikePass:CallRules.CruiserPass;
+            if(actor==null)stock.Grant(reward);else actor.Stock.Grant(reward);
         }
-        string action=n switch{CallRules.ScanAt=>"Разведка",CallRules.StrikeAt=>"Обстрел",_=>"Боевой крейсер"};
+        string action=step switch{CallRules.ScanAt=>"Разведка",CallRules.StrikeAt=>"Обстрел",_=>"Боевой крейсер"};
         JournalEvent($"#{actor?.Id??0}   Серия {n}   /   {action}");
         if(actor!=null)return;
-        if(n==CallRules.ScanAt)Show("Серия 3   /   Разведка каждые 12 с","Streak 3   /   Recon every 12 s");
-        else if(n==CallRules.StrikeAt)Show("Серия 5   /   Обстрел   Q 5 или Q 6","Streak 5   /   Strike   Q 5 or Q 6");
-        else Show("Серия 7   /   Боевой крейсер   Q 7","Streak 7   /   Battlecruiser   Q 7");
+        if(step==CallRules.ScanAt)Show($"Серия {n}   /   Разведка каждые 12 с",$"Streak {n}   /   Recon every 12 s");
+        else if(step==CallRules.StrikeAt)Show($"Серия {n}   /   Обстрел   Q 5 или Q 6",$"Streak {n}   /   Strike   Q 5 or Q 6");
+        else Show($"Серия {n}   /   Боевой крейсер   Q 7",$"Streak {n}   /   Battlecruiser   Q 7");
         Cue(Sound.Order);
     }
 }

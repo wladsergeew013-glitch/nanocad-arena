@@ -48,7 +48,7 @@ public sealed partial class Combat
                                     var camera=new CameraPose(eye,yaw,pitch);
                                     int price=CallRules.Price(slot);
                                     g.TeamCredits=2400;g.home.HQ.Calls.Player[slot-1]=0;
-                                    g.tickets=CallRules.StrikePass;g.callsOpen=true;
+                                    g.stock.Grant(CallRules.StrikePass);g.callsOpen=true;
                                     g.CallKey('0'+slot);
                                     Check(g.projecting&&g.TeamCredits==2400,"select free preview");
                                     g.UpdateProjection(camera);

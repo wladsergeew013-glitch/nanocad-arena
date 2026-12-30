@@ -5,6 +5,8 @@ public readonly record struct CacheBox(V Ground,bool Health,int Uses)
     public int Source {get;init;}=-1;
     public double Ready {get;init;}=default;
     public bool Airlift=>Source>=0;
+    public bool Launcher {get;init;}=false;
+    public double Bearing {get;init;}=0;
 }
 public readonly record struct FieldView(V Pointer,int Selected,int ClassId,int Available,CacheBox[] Crates,
     double Ability,V? Site,double Assembly,double Lockout,string Hint,double Hold,int Paint)
@@ -295,7 +297,8 @@ public sealed partial class Combat
         int result=-1;double distance=116;
         for(int i=0;i<crates.Count;i++)
         {
-            if(crates[i].East!=(Side<0)||Time<crates[i].Ready)continue;
+            if(crates[i].East!=(Side<0)||Time<crates[i].Ready||
+                crates[i].Launcher&&(Infiltrator||tubeCarried))continue;
             var p=crates[i].Ground+new V(0,0,10);
             if((p-lastEye).Length>=distance||scene.Trace(lastEye,p)<.999)continue;
             distance=(p-lastEye).Length;result=i;
@@ -305,7 +308,14 @@ public sealed partial class Combat
     private void UseBox(int index)
     {
         var box=crates[index];
-        if(box.Health)
+        if(box.Launcher)
+        {
+            if(tubeCarried||Infiltrator||box.East!=(Side<0)||Time<box.Ready)return;
+            tubeCarried=true;
+            EquipTube();
+            hint="";
+        }
+        else if(box.Health)
         {
             if(Health>=100){Show("Здоровье полное","Health full");return;}
             Health=Math.Min(100,Health+50);

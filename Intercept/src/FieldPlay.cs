@@ -1,6 +1,10 @@
 namespace CadDustLab;
 
-[Flags] public enum Module { None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32 }
+[Flags] public enum Module
+{
+    None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32,
+    Scope2=64, Scope3=128, Scope4=256, Brake=512, Precision=1024, SupportGrip=2048
+}
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
     Lark, Mica, Anvil, Arc16, Ram, Gate, Swift, Swift25, Wren, Vesper, Strut, Ember, Delta, Ilos, Span, SpanHeavy, Kite, Orion, Weld, Cyclone, Comet, Moss, Phase, Blade,
@@ -12,6 +16,7 @@ public readonly record struct Trail(V Start,V End,double Time,int Color)
     public TrailKind Kind {get;init;}=default;
     public string? Gun {get;init;}=default;
     public bool Secondary {get;init;}=default;
+    public bool Miss {get;init;}=default;
     public bool MountedGun {get;init;}=default;
     public double Bearing {get;init;}=default;
     public int Source {get;init;}=default;
@@ -86,30 +91,12 @@ public sealed partial class Combat
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife"&&!arcMode;
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
-    public double ReloadTime=>Weapon.Reload*(Installed.HasFlag(Module.Tempo)?.74:1)*(Progression?Tech.ReloadScale(home.Mask):1);
+    public double ReloadTime=>Weapon.Reload*Mounts.Reload(Installed)*(Progression?Tech.ReloadScale(home.Mask):1);
     public event Action<Sound>? Played;
     private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
     public static readonly int[] Costs={750,650,450,900,800,1100};
-    public static bool Fits(WeaponSpec item,int slot)=>(slot!=6||item.Shape is "rifle" or "smg") && item.Shape!="knife" && (slot!=1 || item.Shape!="sniper");
-    private void Upgrade(int slot)
-    {
-        if(!CheckBuy())return;
-        if(slot is >=6 and <=9){finishes[Weapon.Id]=slot-6;Cue(Sound.Order);return;}
-        if(slot=='X'-'0')slot=6;
-        else if(slot<1||slot>5)return;
-        Module mod=(Module)(1<<(slot-1));
-        if(!Fits(Weapon,slot)){Show("Несовместимо","Incompatible");return;}
-        if((Purchased&mod)!=0)
-        {
-            disabledMods[Weapon.Id]=disabledMods.GetValueOrDefault(Weapon.Id)^mod;
-            if(mod==Module.Arc)arcMode=false;
-            Cue(Sound.Order);return;
-        }
-        if(Progression&&!Attained(ModuleXP(slot-1)))return;
-        if(!Spend(Costs[slot-1],"модуль "+mod))return;
-        upgrades[Weapon.Id]=Purchased|mod;
-        Show("Модуль установлен","Module installed");
-    }
+    public static bool Fits(WeaponSpec item,int slot)=>slot is >=1 and <=6&&
+        Mounts.Allows(item,(Module)(1<<(slot-1)));
     private void Award(int amount,string reason="объект")
     {
         if(Progression)return;
@@ -185,7 +172,7 @@ public sealed partial class Combat
         ambienceAt=Time+.28;
         Cue(Demolition?Sound.Furnace:port?Sound.Harbour:Sound.Ice);
     }
-    private void VehicleTrail(Base b,V origin,V end,int color)
+    private void VehicleTrail(Base b,V origin,V end,int color,bool contact=true)
     {
         bool heavy=b.Unit==2||b.Unit==4&&b.Module!=1||b.Module==2;
         if(heavy)
@@ -193,17 +180,17 @@ public sealed partial class Combat
             if(trails.Count>=32)trails.RemoveAt(0);
             trails.Add(new(origin,end,Time,color){Size=8,Kind=TrailKind.Shell,Life=.135,Machine=Machine(b)});
         }
-        else RapidTrace(origin,end,Machine(b));
+        else RapidTrace(origin,end,Machine(b),contact);
         bool personal=b==home&&Driving;
         VehicleVoice(heavy?Machine(b)?Sound.Reactor:Sound.Cannon:
             Machine(b)?Sound.Lattice:Sound.Coax,origin,personal,heavy);
         if(!heavy&&!personal)FlyBy(origin,end);
     }
-    private void RapidTrace(V origin,V end,bool machine)
+    private void RapidTrace(V origin,V end,bool machine,bool contact=true)
     {
         if(trails.Count>=32)trails.RemoveAt(0);
         trails.Add(new(origin,end,Time,machine?0x52EDE3:0xFFBB55)
-            {Kind=TrailKind.Bullet,Life=machine?.105:.084,Machine=machine});
+            {Kind=TrailKind.Bullet,Miss=!contact,Life=machine?.105:.084,Machine=machine});
     }
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {

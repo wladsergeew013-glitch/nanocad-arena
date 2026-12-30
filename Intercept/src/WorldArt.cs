@@ -78,12 +78,12 @@ internal static partial class WorldArt
         {
             foreach(var p in surfaces){var d=p.Center-eye;p.SortKey=d.Dot(d);}
             surfaces.Sort(static (a,b)=>b.SortKey.CompareTo(a.SortKey));
-            if((resolveOverlap||id is -5010 or -5011)&&(eye-pivot).Length<1000*scale)
+            if(id is -5010 or -5011 or -5843||resolveOverlap&&(eye-pivot).Length<1000*scale)
                 ResolvePlates(surfaces,eye,pivot);
             return surfaces;
         }
         // Elliptical sections for cloth and anatomy. Reject the hidden half before
-        // allocating polygons. Use fewer facets for silhouettes at medium distance.
+        // allocating polygons. Ring size belongs to the part, not the camera.
         private static readonly (double X,double Y)[][] Rings=new[]{6,10}.Select(n=>
             Enumerable.Range(0,n).Select(i=>(Math.Cos(i*Math.Tau/n),Math.Sin(i*Math.Tau/n))).ToArray()).ToArray();
 
@@ -359,13 +359,13 @@ internal static partial class WorldArt
             }
             if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
             {
-                if(s>0)Fist(mesh,knife.Frame,detail&&(eye-wrist).Length<155);
-                else GuardHand(mesh,wrist,f,r,detail&&(eye-wrist).Length<209);
+                if(s>0)Fist(mesh,knife.Frame,detail);
+                else GuardHand(mesh,wrist,f,r,detail);
                 continue;
             }
             if(braced)
             {
-                Fist(mesh,hand,detail&&(eye-wrist).Length<180);
+                Fist(mesh,hand,detail);
                 continue;
             }
             mesh.Round(wrist-face,wrist+face*4.5,ax,2.8,2.6,matte,.87);
@@ -375,14 +375,14 @@ internal static partial class WorldArt
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
-        if(actor.Working)return mesh.Sorted(specialist&&detail);
-        int lod=WeaponDetail(detail,eye,mount);
+        if(actor.Working)return mesh.Sorted(specialist);
+        int lod=detail?2:0;
         if(plan.Blade)
         {
             FitWeapon(mesh,plan,knife.Hand-knife.Forward*14.77,knife.Forward,knife.Lateral,actor.GunMotion,lod,false);
         }
         else FitWeapon(mesh,plan,mount,f,r,actor.GunMotion,lod,false,actor.Attachments,actor.Launcher);
-        return mesh.Sorted(lod==2||specialist&&detail);
+        return mesh.Sorted(specialist||(eye-mount).Length<250);
     }
 
     private static void DrawEmplacement(Mesh stand,V origin,bool east,double heading,double scale,int beacon,bool damaged,bool close)
@@ -543,11 +543,13 @@ internal static partial class WorldArt
         if(g.Cruiser is {} cruiser)
         {
             var pose=cruiser.Pose(g.Time);
-            if(!Outside(pose.Center,246))
+            if(!Outside(pose.Center,292*CruiserView.Scale))
             {
-                var model=new Mesh(eye,-5843,pivot:pose.Center);
-                DrawCruiser(model,pose,cruiser.Side<0,g.Time,cruiser.Hull<=0,g.Time-cruiser.HitAt<.11,cruiser.Mark,
-                    (pose.Center-eye).Length<1340);
+                var model=new Mesh(eye,-5843,CruiserView.Scale,pose.Center,scratch)
+                    {VapourView=vapour,VapourAge=g.Time,LongRange=true,ColdPlasma=cruiser.Side<0};
+                DrawCruiser(model,pose,cruiser.Side<0,g.Time,cruiser.Hull<=0,g.Time-cruiser.HitAt<.11,
+                    cruiser.Mark.HasValue?cruiser.Aim??cruiser.Mark:null,true,
+                    g.Time-cruiser.GunAt<.081?cruiser.Barrel:0);
                 foreach(var facet in model.Sorted(true))yield return facet;
             }
             if(cruiser.Mark is {} pin&&!Outside(pin,CruiserView.Blast+45))
@@ -635,7 +637,9 @@ internal static partial class WorldArt
                 V Edge(double k)=>ground+(x*Math.Cos(k*Math.PI/10)+y*Math.Sin(k*Math.PI/10))*41;
                 ghost.Part(Edge(j),Edge(j+.78),Z,1.3,1.5,c);
             }
-            if(g.Calls.Selection>=3)
+            if(g.Calls.Selection==1)
+                LauncherPod(ghost,ground,g.PlayerTeam==Team.CT,g.PlayerYaw,-1,c);
+            else if(g.Calls.Selection>=3)
             {
                 DrawKit(ghost,ground+Z*(5+Math.Sin(g.Time*4)*1.6),g.Calls.Selection==3,4,c,true,true);
                 for(int j=-1;j<=1;j+=2)
@@ -653,7 +657,9 @@ internal static partial class WorldArt
                 ghost.Part(ground+r*16+Z*64-d*18,ground+r*16+Z*64+d*61,Z,2,2,c);
             }
             double scan=4+g.Time*43%(g.Calls.Selection>=3?38:60);
-            if(g.Calls.Selection>=3)
+            if(g.Calls.Selection==1)
+                LauncherPod(ghost,ground,g.PlayerTeam==Team.CT,g.PlayerYaw,-1,c);
+            else if(g.Calls.Selection>=3)
                 ghost.Part(ground+Z*scan-d*22,ground+Z*(scan+.65)-d*22,new V(d.Y,-d.X,0),26,.55,c);
             else ghost.Round(ground+Z*scan,ground+Z*(scan+1.6),x,20,20,c);
             foreach(var part in ghost.Sorted())yield return part;
@@ -774,11 +780,12 @@ internal static partial class WorldArt
             V a=box.Ground;
             double age=box.Airlift?g.Time-box.Ready:10;
             V pos=a+Z*CargoHeight(age,a.Z);
-            if(Outside(pos,46)&&(age>1||Outside(a,68)))continue;
+            if(Outside(pos,box.Launcher?90:46)&&(age>1||Outside(a,68)))continue;
             var crate=new Mesh(eye,-5121){VapourView=vapour,VapourAge=age+1.6};
-            int c=box.Health?0xFF695E:0xFFD055;
+            int c=box.Launcher?0x7CE3FF:box.Health?0xFF695E:0xFFD055;
             if(box.Airlift)CargoRig(crate,a,pos,age,vapour,scene.Arena.Snow,c);
-            DrawKit(crate,pos,box.Health,box.Uses,c,(pos-eye).Length<430,false);
+            if(box.Launcher)LauncherPod(crate,pos,box.East,box.Bearing,age);
+            else DrawKit(crate,pos,box.Health,box.Uses,c,(pos-eye).Length<430,false);
             foreach(var p in crate.Sorted())yield return p;
         }
         if(g.Support.Factory is {} plant)
@@ -1089,9 +1096,10 @@ internal static partial class WorldArt
                 V roadNormal=b.Unit==3?b.Air.Up(b.Course):default;
                 if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
-                double pixels=(b.Unit==3?241:176)*focal/Math.Max((v-eye).Dot(forward),1);
-                var model=pixels<57?DistantVehicle(b,eye,v,roadNormal,g.Time):
-                    Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods);
+                // Keep the installed hardpoints, moving joints and faction armour
+                // for every visible chassis, including the far side of the harbour.
+                var model=Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),
+                    roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods,scratch);
                 foreach(var p in model)yield return p;
             }
         }

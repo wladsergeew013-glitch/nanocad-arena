@@ -99,18 +99,68 @@ internal sealed partial class WeaponMesh
         Strut(P(12.44,-6.76),P(18.54,-6.75),X,1.53,.81,c);
         Strut(P(18.02,-6.82),P(20.87,-1.77),X,1.33,1.11,c,.87);
         Strut(P(22.54,-1.22),P(24.26,-5.88),X,1.19,1.41,Seal,.93);
-        Tube(25.46,39,1.21,Alloy);
-        Tube(27.1,31.76,1.64,Iron);
+        // A continuous upper with a vented heat jacket and a dark bolt channel.
+        // The rail belongs to the receiver when the factory optic is removed.
+        Shell(23.48,33.65,-.04,2.38,2.02,Iron,tip:.81);
+        Tube(32.86,37.51,1.21,Alloy);
+        Tube(34.15,35.17,1.45,Seal,level:1);
+        Tube(35.17,35.52,1.42,Copper,level:2);
         Muzzle(37.37,41.12,1.38,true);
-        Strut(P(14.03,1.18),P(16.01,4.31),X,1.64,1.13,c,mount:Stock.FactorySight);
-        Strut(P(24.82,1.42),P(21.63,4.46),X,1.54,1.31,c,mount:Stock.FactorySight);
-        Tube(12.77,25.46,1.41,Seal,z:5.27,mount:Stock.FactorySight);
-        Tube(12.86,16.3,1.71,Alloy,z:5.27,mount:Stock.FactorySight);
-        Tube(12.7,12.88,1.37,Black,z:5.27,level:1,mount:Stock.FactorySight);
-        Tube(12.58,12.74,.91,0x236586,z:5.27,level:1,mount:Stock.FactorySight);
-        Tube(12.55,12.57,.35,Lamp,z:5.53,x:-.24,level:2,mount:Stock.FactorySight);
-        Tube(22.6,25.55,1.79,c,z:5.27,mount:Stock.FactorySight);
-        Catch(19.33,1.45,-1,2.32);
+        Shell(9.8,24.76,2.21,2.17,.54,Seal);
+        Shell(24.76,34.83,2.2,2.14,.55,Seal,tip:.77);
+        Box(11.02,33.47,2.78,1.25,.13,Alloy,level:1);
+        for(int s=-1;s<=1;s+=2)
+        {
+            Shell(11.85,22.26,-.37,.24,1.53,Iron,2.64*s);
+            Shell(12.53,21.8,-.4,.28,1.22,c,2.71*s,level:1);
+            Box(13.08,17.92,.17,.12,.17,Frost,2.98*s,level:2);
+            Box(13.08,14.46,-.46,.1,.33,trim,2.98*s,level:2);
+            Shell(21.86,25.14,-.27,.25,1.58,Seal,2.66*s,tip:.83);
+            Disc(23.23,-.2,2.83*s,.17*s,.66,Alloy);
+            Disc(23.23,-.2,3*s,.11*s,.38,Black,level:2);
+            Shell(25.33,32.85,.02,.36,1.32,c,2.02*s,tip:.86);
+            for(int j=0;j<4;j++)
+            {
+                double d=26.42+1.46*j;
+                Strut(P(d,-.7,2.38*s),P(d+.41,.74,2.38*s),X,.09,.38,Seal,1,1);
+            }
+            Box(11.17,17.31,2.46,.14,.12,Plate,s*1.95,level:1);
+        }
+        Window(14.03,20.87,1.21,-2.62,Alloy);
+        Catch(19.33,1.31,-1,2.56,.63);
+        IlosOptic();
+    }
+    private void IlosOptic()
+    {
+        const Stock scope=Stock.FactorySight;
+        const double axis=IlosAxis;
+        // A low 3x prism on the continuous rail, with a single integral saddle.
+        Shell(14.55,25.24,2.95,1.58,.33,Iron,mount:scope);
+        Shell(15.68,24.38,3.55,1.24,.66,Seal,mount:scope);
+        Shell(15.01,17.04,axis,1.47,1.37,Seal,mount:scope);
+        Shell(17.04,17.55,axis,1.48,1.38,Copper,mount:scope);
+        Shell(17.55,23.51,axis,1.45,1.34,c,tip:.88,mount:scope);
+        Shell(23.51,24.64,axis,1.28,1.19,Iron,mount:scope);
+        Tube(24.64,24.72,.92,0x296979,z:axis,mount:scope);
+        Tube(14.84,15.01,1.23,Black,z:axis,mount:scope);
+        Tube(14.76,14.84,1.07,Alloy,z:axis,mount:scope);
+        Tube(14.68,14.76,.94,0x173A57,z:axis,mount:scope);
+        Tube(14.62,14.68,.74,0x105875,z:axis,mount:scope);
+        Tube(14.56,14.62,.54,0x123757,z:axis,level:1,mount:scope);
+        Tube(14.5,14.56,.16,0x8EEBEE,z:axis+.34,x:-.41,level:2,mount:scope);
+        Tube(14.5,14.56,.08,Frost,z:axis+.24,x:-.14,level:2,mount:scope);
+        Box(18.64,21.04,axis+1.32,.68,.11,Iron,level:1,mount:scope);
+        for(int s=-1;s<=1;s+=2)
+        {
+            Shell(18.08,22.58,axis-.08,.13,.52,Iron,1.38*s,tip:.74,level:1,mount:scope);
+            for(int j=0;j<3;j++)
+            {
+                double d=18.41+.84*j;
+                Box(d,d+.41,axis,.08,.23,j==0?Copper:Plate,1.5*s,level:2,mount:scope);
+            }
+            Strut(P(16.73,3.32,s*1.22),P(16.73,3.32,s*1.57),Y,.32,.32,Plate,1,2,scope,sides:10);
+            Strut(P(23.01,3.32,s*1.22),P(23.01,3.32,s*1.57),Y,.32,.32,Plate,1,2,scope,sides:10);
+        }
     }
     private void Kite()
     {

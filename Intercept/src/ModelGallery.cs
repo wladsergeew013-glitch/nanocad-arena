@@ -56,7 +56,9 @@ internal sealed partial class ModelGallery
     private bool CloseWeapon=>Kit.Shape=="knife";
     private string EdgeAction=>!Blade?(east?L("Удар клинками","Blade attack"):L("Удар ножом","Knife attack")):edge switch{0=>L("Двойной удар","Double cut"),1=>L("Выпад","Lunge"),_=>L("Взмах","Sweep")};
     private string ClipName=>tab==3?Fall(selection[3]):CloseWeapon&&swinging?EdgeAction:tab==2&&!CloseWeapon?L("Перезарядка","Reload"):walking?L("Ходьба","Walk"):L("Стойка","Idle");
-    internal ModelGallery(UiLanguage lang,Scene? field=null){language=lang;scene=field;}
+    private readonly bool leftHand;
+    internal ModelGallery(UiLanguage lang,Scene? field=null):this(lang,field,false){}
+    internal ModelGallery(UiLanguage lang,Scene? field,bool leftHanded){language=lang;scene=field;leftHand=leftHanded;}
     private Row[] Options()
     {
         Row Open(Page child,string value="")=>new(Category(child),value,child);
@@ -451,7 +453,7 @@ internal sealed partial class ModelGallery
         {
             var snap=new CombatSnapshot(t,Array.Empty<ActorView>(),Array.Empty<Impact>(),kit,kit.Magazine,
                 !melee&&tick>1.3?(tick-1.3)/1.2:0,hit,!melee&&Discharge.Visible(kit,age),false,100,100,0,-1,false,false,"",Array.Empty<string>())
-                {ShotAge=age,ShotIndex=(int)(t/kit.Interval),SpentBrass=!melee&&!east&&age<.52?new[]{age}:Array.Empty<double>(),
+                {LeftHanded=leftHand,ShotAge=age,ShotIndex=(int)(t/kit.Interval),SpentBrass=!melee&&!east&&age<.52?new[]{age}:Array.Empty<double>(),
                  PlayerTeam=east?Team.CT:Team.T,MoveSpeed=melee&&!walking?0:60,WalkPhase=t*.9,
                  Pilot=new Pilot(Blade?3:selection[0],0,0,0,0,1,Array.Empty<string>(),false),EdgeKit=Blade?edge:0,EdgeMotion=motion,LeftEdge=left};
             var parts=new List<ScreenPolygon>();ViewModels.Draw(parts,snap);

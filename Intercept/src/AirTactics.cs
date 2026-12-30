@@ -28,7 +28,7 @@ public sealed partial class Combat
         if(fleet)foreach(var mark in marks)
         {
             if(!DispatchCruiser(mark,caller))continue;
-            caller.Rewards&=~CallRules.CruiserPass;
+            caller.Stock.Spend(CallRules.CruiserPass);
             caller.NextShot=Math.Max(caller.NextShot,Time+.43);
             return true;
         }
@@ -57,7 +57,7 @@ public sealed partial class Combat
             }
         }
         if(best<3||!DispatchStrike(path.Line?6:5,path.From,path.To,caller))return false;
-        caller.Rewards&=~CallRules.StrikePass;
+        caller.Stock.Spend(CallRules.StrikePass);
         caller.NextShot=Math.Max(caller.NextShot,Time+.43);
         return true;
     }

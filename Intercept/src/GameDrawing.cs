@@ -53,7 +53,8 @@ public static class GameDrawing
             ViewModels.Draw(shapes,game);
             Refraction.Hand(shapes,start,game);
         }
-        if(game.Scoped&&!game.Dead&&!game.Calls.Single&&game.Weapon.Shape=="sniper")
+        bool optic=game.Scoped&&Optics.FullScreen(game.Weapon,game.Modules);
+        if(optic&&!game.Dead&&!game.Calls.Single&&!game.Drive.Active&&!game.Calls.Seated)
             Optics.Draw(shapes,labels,game);
         if(!game.Dead&&!game.Score&&game.Menu<0&&!game.Drive.Active&&!game.Calls.Open&&!game.Calls.Seated)
         {
@@ -61,39 +62,29 @@ public static class GameDrawing
             {
                 var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
                 bool shield=game.GuardHit||game.Contact==MossTarget.Shield;
-                bool blocked=game.Contact is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Range;
-                string verdict=shield?Pick("ЩИТ","SHIELD"):game.Contact switch
+                bool blocked=game.Deflected||game.Contact is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Range;
+                string verdict=game.Deflected?Pick("НЕ ПРОБИТО","NO PENETRATION"):shield?Pick("ЩИТ","SHIELD"):game.Contact switch
                 {
                     MossTarget.Range=>Pick("ПРЕДЕЛ","LIMIT"),MossTarget.Surface=>Pick("ПРЕГРАДА","COVER"),
                     MossTarget.Breach=>Pick("КЛАДКА","INFILL"),MossTarget.Extractor=>Pick("ЭКСТРАКТОР","EXTRACTOR"),
                     MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),
                     MossTarget.Cruiser=>Pick("КРЕЙСЕР","CRUISER"),MossTarget.Hull=>Pick("БРОНЯ","HULL"),_=>Pick("ОБЪЕКТ","STRUCTURE")
                 };
-                int x=game.Scoped&&game.Weapon.Shape!="sniper"?218:36;
+                int x=game.Scoped&&!optic?218:36;
                 int tint=shield?0x6EDEFF:blocked?0xFFB05D:0x98EAD0;
+                if(game.StructureLeft==0)verdict=Pick("РАЗРУШЕНО","DESTROYED");
+                else if(game.StructureLeft>0)verdict+="   "+game.StructureLeft+" HP";
                 var label=verdict+"   "+value;
                 Rect(x,-74,label.Length*10+21,26,0x0B1926);
                 Rect(x,-74,3,26,tint);
                 Text(x+10,-68,label,15,tint);
             }
-            if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&game.Weapon.Shape!="sniper")
+            if(game.Scoped&&!game.ShoulderView&&!game.Calls.Single&&!optic)
             {
                 bool reflex=(game.Modules&Module.Focus)!=0;
-                bool ilos=!Armory.Machine(game)&&game.Weapon.Id=="aug"&&!reflex;
                 int hot=Armory.Machine(game)?0x72FFF3:0xFF5223;
-                if(ilos)
-                {
-                    for(int s=-1;s<=1;s+=2)
-                    {
-                        Rect(s>0?42:-121,-1,79,2,0x12212B);
-                        Rect(s>0?86:-121,-2,35,4,0x12212B);
-                    }
-                    Rect(-1,-121,2,93,0x12212B);
-                    Rect(-2,-121,4,39,0x12212B);
-                    for(int i=1;i<=3;i++)Rect(-4-2*i,-20*i-5,8+4*i,2,0x12212B);
-                }
                 Rect(-3,-3,6,6,0x141C25);Rect(-2,-2,4,4,hot);Rect(-1,-1,2,2,0xFFF6A7);
-                if(reflex||ilos)for(int s=-1;s<=1;s+=2){Rect(14*s-4,-1.5,8,3,0x152B35);Rect(14*s-3,-.74,6,1.48,hot);}
+                if(reflex)for(int s=-1;s<=1;s+=2){Rect(14*s-4,-1.5,8,3,0x152B35);Rect(14*s-3,-.74,6,1.48,hot);}
             }
         }
         if(!game.Calls.Open&&game.HeatResult is {} heat&&!game.Score&&game.Menu<0&&!game.Dead)
@@ -176,6 +167,7 @@ public static class GameDrawing
                 Text(-490,26,Pick("5  Язык","5  Language")+": "+
                     Pick("Русский","English"),24);
                 Text(-490,-18,Pick("6  Чувствительность мыши","6  Mouse sensitivity")+$": {game.MouseSensitivity}",24);
+                Text(56,-18,Pick("9  Оружие   ","9  Weapon   ")+(game.LeftHanded?Pick("СЛЕВА","LEFT"):Pick("СПРАВА","RIGHT")),23);
                 Text(56,-66,Pick("8  Выбор команды","8  Choose team"),23);
                 Text(-490,-66,Pick("7  Громкость    ","7  Volume    ")+(game.SoundOn?game.Levels.Master+"%":Pick("ВЫКЛ.","OFF")),24);
             }

@@ -34,35 +34,15 @@ public sealed partial class Combat
         }
     }
 
-    private readonly record struct GunImpact(V Point,Base? Vehicle,Bot? Soldier,Player? Commander,int Ship=0);
+    private readonly record struct GunImpact(V Point,Base? Vehicle,Bot? Soldier,Player? Commander,int Ship=0,ProjectileContact Contact=default);
     // Muzzle obstruction and the outgoing ray include friendly hulls and bodies.
     // They stop the tracer without taking friendly fire.
     private GunImpact GunRay(Base shooter,V tip,V axis,double reach,Player player)
     {
-        V end=tip+axis*reach;
-        double t=scene.Trace(tip,end);
-        Base? hull=FirstHull(tip,end,ref t,shooter);
-        Bot? infantry=null;Player? commander=null;
-        foreach(var bot in Bots)
-        {
-            if(!bot.Alive)continue;
-            double f=HitBox(tip,end,bot.Eye);
-            if(f>=t)continue;
-            t=f;hull=null;infantry=bot;
-        }
-        if(!Driving&&!Dead)
-        {
-            double f=HitBox(tip,end,player.Eye);
-            if(f<t){t=f;hull=null;infantry=null;commander=player;}
-        }
-        if(cruiser is {Hull:>0} c)
-        {
-            double contact=c.Intersect(tip,end,Time,Time);
-            if(contact<t)return new(tip+axis*(reach*contact),null,null,null,c.Side==(Machine(shooter)?-1:1)?0:c.Id);
-        }
-        bool local=Allied(shooter);
-        return new(tip+axis*(reach*t),hull!=null&&Allied(hull)!=local?hull:null,
-            infantry?.Enemy==local?infantry:null,local?null:commander);
+        var hit=FirstContact(tip,tip+axis*reach,Machine(shooter)?-1:1,null,tip,player,1,1,true,vehicle:shooter,fromVehicle:true);
+        bool actor=hit.Kind==MossTarget.Actor;
+        return new(tip+axis*(reach*hit.Fraction),hit.Kind==MossTarget.Hull?hit.Vehicle:null,
+            actor?hit.Victim:null,actor&&hit.Victim==null?player:null,hit.Kind==MossTarget.Cruiser?hit.Id:0,hit);
     }
 
     private bool ClearBore(Base shooter,V pivot,V tip,Player player)
@@ -92,13 +72,14 @@ public sealed partial class Combat
             SendShell(b,tip,axis,false);
             return;
         }
-        double reach=b.Unit==3?FlightRules.WeaponRange:b.Unit is 2 or 4?1270:960;
+        double reach=FlightRules.Primary(b.Unit);
         var hit=GunRay(b,tip,axis,reach,player);
         b.Hand=-b.Hand;b.Burst=Time;
         bool tank=b.Module==2;
         b.NextAttack=Time+b.GearSet.Cycle(b.Unit)*1.12;
         int side=Machine(b)?-1:1;
-        VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side));
+        VehicleTrail(b,tip,hit.Point,tank?0xB4C4FF:Banner.Owner(side),hit.Contact.Fraction<1);
+        double cost=b.GearSet.Impact(b.Unit)*(b.Unit==1?Discharge.Mounted((hit.Point-tip).Length):1);
         var attack=Rig.Effect(b.Module);
         if(hit.Ship>0&&b.Unit==3)
         {
@@ -107,11 +88,15 @@ public sealed partial class Combat
         }
         if(hit.Vehicle is {} hull)
         {
-            HitUnit(hull,b.GearSet.Impact(b.Unit)*b.GearSet.MainFactor(b.Unit,Balance.Chassis(hull.Unit)),false);
+            HitUnit(hull,cost*b.GearSet.MainFactor(b.Unit,Balance.Chassis(hull.Unit)),false);
             return;
         }
-        if(hit.Commander==null&&hit.Soldier==null)return;
-        double cost=b.GearSet.Impact(b.Unit);
+        if(hit.Commander==null&&hit.Soldier==null)
+        {
+            if(hit.Contact.Fraction<1&&hit.Contact.Kind is MossTarget.Facility or MossTarget.Factory or MossTarget.Post or MossTarget.Station or MossTarget.Extractor)
+                MountedStructure(hit.Contact,side,hit.Point,cost,tank,false);
+            return;
+        }
         if(hit.Commander!=null)
         {
             HurtPlayer(cost,player,tip,attack);

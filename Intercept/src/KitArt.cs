@@ -9,12 +9,13 @@ internal static class KitArt
     // Side cards are projected once from the same rotating gallery model.
     // The small cache stores local vertices only, never screen-space cursors.
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(string,int,bool),ScreenPolygon[]> Cards=new();
-    private static ScreenPolygon[] Profile((string Key,int Paint,bool East) id)
+    private static ScreenPolygon[] Profile((string Key,int Paint,bool East) id)=>Profile(id,Module.None);
+    private static ScreenPolygon[] Profile((string Key,int Paint,bool East) id,Module parts)
     {
         var spec=WeaponMesh.Resolve(id.Key);
         V sight=new V(-1,-.28,.22).Unit;
         if(spec.Id=="knife"&&id.East)sight=new V(-.41,-1,.05).Unit;
-        var mesh=WorldArt.DisplayWeapon(spec,sight*218,0,id.East,id.Paint);
+        var mesh=WorldArt.DisplayWeapon(spec,sight*218,0,id.East,id.Paint,parts);
         return Profile(mesh,sight,spec.Category==1?148:193,68);
     }
     internal static ScreenPolygon[] Profile(IEnumerable<Patch> mesh,V sight,double width,double height)
@@ -31,9 +32,16 @@ internal static class KitArt
             for(int j=0;j<q.Points.Length;j++)q.Points[j]=(q.Points[j]-center)*k;
         return items;
     }
-    internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0,bool east=false)
+    [ThreadStatic] private static (string Id,int Paint,bool East,Module Mods) last;
+    [ThreadStatic] private static ScreenPolygon[]? fitted;
+    internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0,bool east=false,Module parts=Module.None)
     {
-        Place(list,Cards.GetOrAdd((w.Id,Math.Clamp(paint,0,3),east),Profile),x,y,k);
+        parts&=Mounts.Visible;
+        var id=(w.Id,Math.Clamp(paint,0,3),east);
+        if(parts==Module.None){Place(list,Cards.GetOrAdd(id,Profile),x,y,k);return;}
+        var key=(w.Id,paint,east,parts);
+        if(last!=key||fitted==null){last=key;fitted=Profile(id,parts);}
+        Place(list,fitted,x,y,k);
     }
     internal static void Place(List<ScreenPolygon> list,ScreenPolygon[] art,double x,double y,double k)
     {

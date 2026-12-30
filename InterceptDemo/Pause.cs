@@ -9,6 +9,8 @@ internal sealed partial class GameWindow
     {
         <5=>new(80,302+n*89,473,73),
         16=>new(689,463,481,73),
+        17=>new(1216,139,116,54),
+        18=>new(1336,139,127,54),
         14=>new(694,628,367,74),
         15=>new(1078,628,367,74),
         _=>new(683,217+(n-5)*67,780,57)
@@ -16,6 +18,12 @@ internal sealed partial class GameWindow
     private int PauseHit(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=q.X<1315?-1:1;
+        if(pauseTab==1)
+        {
+            for(int i=17;i<=18;i++)if(PauseRect(i).Contains((int)q.X,(int)q.Y))return i;
+            if(PauseRect(5).Contains((int)q.X,(int)q.Y)&&q.X is >=1010 and <=1167)
+                dir=MatchPlan.SensitivityAt(q.X,1016,144)-game.MouseSensitivity;
+        }
         if(pauseTab==0&&!game.Demolition&&PauseRect(16).Contains((int)q.X,(int)q.Y))return 16;
         for(int i=0;i<16;i++)
             if((i<5||pauseTab==1&&i is >=5 and <14||pauseTab==4&&i>=14)&&
@@ -42,6 +50,7 @@ internal sealed partial class GameWindow
                 break;
             case 14:pauseTab=0;break;
             case 15:Close();return;
+            case 17:case 18:game.SetHand(button==17);break;
             case 16:if(!verifying&&!game.Demolition)OpenRoom(false);return;
         }
         Invalidate();
@@ -119,8 +128,16 @@ internal sealed partial class GameWindow
             T(680,167,pauseTab==1?"Настройки матча":pauseTab==2?"Управление":"Завершить игру?",37,white,true);
             if(pauseTab==1)
             {
+                T(1107,166,"Оружие",22,dim);
+                for(int i=17;i<=18;i++)
+                {
+                    var r=PauseRect(i);bool selected=game.LeftHanded==(i==17);
+                    R(r,selected?0x194643:pauseHover==i?0x234556:0x132A3C);
+                    if(selected)R(new(r.X,r.Bottom-3,r.Width,3),mint);
+                    T(r.X+r.Width/2,166,i==17?"Слева":"Справа",21,selected?mint:dim,selected,false,true);
+                }
                 string On(bool on)=>on?"Вкл":"Выкл";
-                string[] titles={"Чувствительность","Сложность","Громкость","Адъютант","Графика","Счётчик FPS","Во весь экран","Размер интерфейса","Смена стороны"};
+                string[] titles={"Чувствительность мыши","Сложность","Громкость","Адъютант","Графика","Счётчик FPS","Во весь экран","Размер интерфейса","Смена стороны"};
                 string[] values={game.MouseSensitivity.ToString(),Combat.BotSkills[game.Difficulty].Name,game.SoundOn?game.Levels.Master+"%":"Выкл",
                     radioMode==0?"Выкл":radioMode==1||!game.SoundOn?"Текст":"Голос + текст",
                     scene.DetailedLinework?"Контуры":"Заливка",On(showFps),On(full),game.InterfaceSize+" / 4",team};
@@ -129,6 +146,11 @@ internal sealed partial class GameWindow
                     var a=PauseRect(n+5);
                     R(a,pauseHover==n+5?0x254556:0x132A3C);
                     T(a.X+20,a.Y+28,titles[n],23,dim);
+                    if(n==0)
+                    {
+                        int k=a.Y+28,fill=MatchPlan.SensitivityFill(game.MouseSensitivity,144);
+                        R(new(1016,k-3,144,6),0x365466);R(new(1016,k-3,fill,6),mint);R(new(1012+fill,k-10,8,20),mint);
+                    }
                     if(n==2){T(1172,a.Y+28,"Настроить",21,mint,true);T(1400,a.Y+28,values[n],23,white,true,false,true);continue;}
                     T(1192,a.Y+27,"‹",32,mint,true,false,true);T(1315,a.Y+28,values[n],23,white,true,false,true);
                     T(1440,a.Y+27,"›",32,mint,true,false,true);

@@ -156,7 +156,7 @@ public sealed partial class FolderMatch : IDisposable
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
                            f.Actors is {Length:<=19}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
-                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1)&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
+                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1&&(!c.Launcher||c.Airlift&&!c.Health&&c.Uses==1&&double.IsFinite(c.Bearing)))&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=20}&&f.Scores.All(a=>a!=null)&&
                            f.Wrecks is {Length:<=Combat.MaxWrecks}&&f.Yards is {Length:<=3}&&f.Yards.All(y=>y.Valid)&&
                            f.OrdersForHQ is {Length:<=3}&&f.OrdersForHQ.All(k=>k>=Troop.Line&&k<=Troop.Prism)&&
@@ -210,12 +210,13 @@ public sealed partial class Combat
         bool guest=IsGuest;
         link?.Dispose();link=null;seat=null;peerBody=null;lastPeer=null;peerAim=false;
         if(guest){Time=localTime;score=false;}
-        guestShoulder=false;heardRoom=null;ResetSoundstage();serial=taps=aims=reloads=jumps=0;mouseX=mouseY=0;peerShot=-100;peerSequence=0;peerCases.Clear();peerAim=false;
+        guestShoulder=false;heardRoom=null;ResetSoundstage();serial=taps=aims=reloads=jumps=0;mouseX=mouseY=0;peerShot=-100;peerSequence=0;peerReportedAt=-100;peerReport=default;peerCases.Clear();peerAim=false;
     }
     private void SendControls(GameInput input)
     {
         score=input.Score;
-        mouseX+=input.Dx;mouseY+=input.Dy;
+        double sensitivity=(double)MouseSensitivity/DefaultSensitivity;
+        mouseX+=input.Dx*sensitivity;mouseY+=input.Dy*sensitivity;
         if(input.Actions?.Contains((int)'J')==true)guestShoulder=!guestShoulder;
         // Absolute setting survives skipped mailbox writes without duplicating scrolls.
         if(!score&&link!.Latest?.Frame is {Dead:false,Weapon.Shape:"flare"}&&input.Actions is {} actions)
@@ -241,10 +242,10 @@ public sealed partial class Combat
     public CameraPose ViewPose(Player player)=>IsGuest&&link!.Latest is {} w?w.Camera:RenderCamera(player);
     public CombatSnapshot ViewState()
     {
-        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score};
+        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score,LeftHanded=LeftHanded,MouseSensitivity=MouseSensitivity};
         return Snapshot() with{Network=NetworkLabel};
     }
-    private void PeerTick(double dt)
+    private void PeerTick(double dt,Player? player=null)
     {
         if(link?.Host!=true||link.Controls is not {} input)
         {
@@ -265,7 +266,7 @@ public sealed partial class Combat
         var old=lastPeer??input;lastPeer=input;
         if(input.Aim!=old.Aim)peerAim=!peerAim;
         var body=peerBody;
-        double scale=peerAim?.65:1;
+        double scale=peerAim?Mounts.AimFov(Kits[b.WeaponId],Module.None,1)/90:1;
         body.Look(Math.Clamp(input.X-old.X,-800,800)*scale,Math.Clamp(input.Y-old.Y,-800,800)*scale);
         if(!b.Alive||!CanFight)return;
         body.Move(scene,Math.Clamp(input.Forward,-1,1),Math.Clamp(input.Strafe,-1,1),false,dt,
@@ -305,31 +306,10 @@ public sealed partial class Combat
         }
         if(spec.Shape=="acid"){LaunchMoss(b,b.Eye,direction,spec.Damage);return;}
         if(spec.Id is "comet" or "salvo"){LaunchRound(b,b.Eye,direction,null,spec,spec.Damage);return;}
+        ShotReport report=default;
         for(int pellet=0;pellet<spec.Pellets;pellet++)
-        {
-            var end=b.Eye+Fan(spec,direction,b.Heading,peerSequence,pellet)*spec.Range;
-            var wall=FirstSolid(b.Eye,end,b.IsCt?-1:1);
-            double hit=wall.Fraction;
-            Bot? victim=null;
-            foreach(var other in Bots)
-            {
-                if(!other.Alive||other.Pilot||other==b)continue;
-                double t=HitBox(b.Eye,end,other.Eye);
-                if(t<hit){hit=t;victim=other;}
-            }
-            var p=b.Eye+(end-b.Eye)*hit;
-            GunLight(b,b.Eye,p,spec,pellet);
-            double amount=spec.Damage*Discharge.Retained(spec,(p-b.Eye).Length);
-            if(victim==null)
-            {
-                if(hit<1)StrikeSolid(wall.Kind,wall.Id,wall.Vehicle,b.IsCt?-1:1,spec,amount,false);
-                continue;
-            }
-            if(victim.IsCt==b.IsCt)continue;
-            bool head=p.Z>victim.Eye.Z-10;
-            Damage(victim,amount*(head?2.5:1),false,p,b,critical:head&&spec.Id is "orion" or "awp");
-            if(!victim.Alive)b.Kills++;
-        }
+            DirectRound(ref report,b,player,b.Eye,Fan(spec,direction,b.Heading,peerSequence,pellet),spec,pellet);
+        peerReport=report;peerReportedAt=Time;
     }
     private void PublishPeer(Player host)
     {
@@ -349,12 +329,18 @@ public sealed partial class Combat
         // The pad meter belongs to the operator in this camera, even if
         // the host is on a different pad (or nowhere near one).
         int peerYard=b.Alive?YardNumberAt(b.Eye):0;
-        var state=source with{RocketHit=default,YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+        var direct=Time-peerReportedAt<.81&&peerReport.Any?peerReport:default;
+        bool marked=Time-peerReportedAt<.38&&direct.Loss>0;
+        var state=source with{RocketHit=default,
+            ShotMeters=direct.Any?direct.Distance/36:0,Contact=direct.Kind,GuardHit=direct.Guard,
+            OutOfReach=direct.Any&&direct.Kind==MossTarget.Range,Deflected=direct.Stopped,
+            StructureLeft=direct.Any?direct.Remaining:-1,Dealt=marked?direct.Loss:0,Elimination=marked&&direct.Destroyed,
+            YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Strikes=0,Cruisers=0,Carried=false,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
-            Scoped=peerAim,Fov=peerAim?65:90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
+            Scoped=peerAim,Fov=peerAim?Mounts.AimFov(kit,Module.None,1):90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),
             Viewer=b.Id,HeatResult=peerHeatResult,FlameMetres=Nozzle.Clamp(lastPeer?.NozzleMetres??Nozzle.Default),
-            WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=peerMossNotice is {Loss:>0}||peerHeatResult is {Loss:>0},MossNotice=peerMossNotice,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
+            WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=marked||peerMossNotice is {Loss:>0}||peerHeatResult is {Loss:>0},MossNotice=peerMossNotice,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
             Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=false,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",
             Front=source.Front with{Flight=null,Target=null,Pinned=false,Issue="",Hint="",Hold=0,Paint=0},ArcMode=false,Shift=1,ArcWait=0,ModulesOpen=false,

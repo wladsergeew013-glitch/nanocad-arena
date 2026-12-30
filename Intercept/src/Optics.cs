@@ -2,11 +2,14 @@ namespace CadDustLab;
 
 internal static class Optics
 {
+    internal static bool FullScreen(WeaponSpec gun,Module parts)=>gun.Shape=="sniper"||Mounts.Zoom(gun,parts)>1;
     internal static void Draw(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot frame)
     {
         const int shell=0x07121C,ridge=0x233849,edge=0x516579,night=0x07131E,lit=0xCFECF4;
-        bool fast=frame.Weapon.Id=="scout",digital=frame.Weapon.Id=="orion",east=Armory.Machine(frame);
+        int power=Mounts.Zoom(frame.Weapon,frame.Modules);
+        bool fast=frame.Weapon.Id=="scout",digital=frame.Weapon.Id=="orion"||power==2,east=Armory.Machine(frame);
         int accent=digital?east?0xB7A1FF:0x73FBE3:east?0x39F6FF:fast?0xFF933C:0xFFCE69;
+        if(power>=2)accent=east?0x60F7EA:0xFF9054;
         bool high=frame.ZoomLevel==2;
         void Panel(int color,params V[] vertices)=>shapes.Add(new(vertices,color));
         void Box(double x,double y,double w,double h,int color)=>PortHud.Box(shapes,x,y,w,h,color);
@@ -22,7 +25,7 @@ internal static class Optics
             V At(double theta,double radius)=>new(Math.Cos(theta)*radius,Math.Sin(theta)*radius,0);
             Panel(color,At(a,r),At(b,r),At(b,r-width),At(a,r-width));
         }
-        double rx=digital?498:fast?365:348,ry=digital?318:rx;
+        double rx=power==2?536:digital?498:power==3?384:fast?365:348,ry=power==2?337:digital?318:rx;
         // The digital sight has a wide, chamfered aperture. The rim is
         // geometry too, so both renderers share the same clear field of view.
         V Rim(int i)
@@ -55,13 +58,51 @@ internal static class Optics
             }
         }
         string scale=(1/Math.Tan(Math.PI*Math.Clamp(frame.Fov,1,90)/360)).ToString("0.0",System.Globalization.CultureInfo.InvariantCulture)+"×";
-        int readX=digital?549:430;
+        int readX=power==2?589:digital?549:power==3?455:430;
         Text(-readX-141,-13,Armory.Name(frame.Weapon,east),19,lit);
         Box(-readX-141,15,32,3,accent);
-        Text(readX,-12,scale,23,accent);
-        for(int i=0;i<2;i++)Box(readX+27*i,18,22,4,i==frame.ZoomLevel-1?accent:edge);
+        Text(readX,-12,power>=2?power+"×":scale,23,accent);
+        if(power>=2)Box(readX,18,42,3,accent);
+        else for(int i=0;i<2;i++)Box(readX+27*i,18,22,4,i==frame.ZoomLevel-1?accent:edge);
         // Keep the central few pixels clear, including over pale concrete and snow.
-        if(fast)
+        if(power==2)
+        {
+            // Wide window and open horseshoe for tracking a moving target.
+            for(int i=0;i<56;i++)
+            {
+                if(i%14 is 0 or 13||i is >=36 and <48)continue;
+                double a=i*Math.Tau/56,b=(i+1)*Math.Tau/56;
+                Ring(a,b,42,7,night);Ring(a,b,40,3,accent);
+            }
+            for(int side=-1;side<=1;side+=2)
+            {
+                Stroke(58*side,0,131*side,0,4,night);
+                Stroke(61*side,0,92*side,0,1.5,accent);
+            }
+            Box(-3.4,-3.4,6.8,6.8,night);Box(-2,-2,4,4,accent);
+            for(int i=1;i<=3;i++)Box(-3,-30*i,6,2,night);
+        }
+        else if(power==3)
+        {
+            // Fixed-power prism. Open centre, illuminated tip and a short ladder.
+            for(int side=-1;side<=1;side+=2)
+            {
+                Stroke(36*side,0,rx*side,0,1.6,night);
+                Stroke(160*side,0,rx*side,0,6,night);
+                Stroke(163*side,0,209*side,0,2,accent);
+                Stroke(0,0,side*14,-13,5,night);Stroke(0,0,side*13,-12,2.4,accent);
+                for(int i=1;i<5;i++)Box(side*(48+21*i)-1,-4,2,8,night);
+            }
+            Stroke(0,-26,0,-169,1.8,night);
+            for(int i=1;i<=5;i++)
+            {
+                int w=5+i*4,y=-28*i;
+                Box(-w,y-1,w*2,2,night);
+                if(i%2==0)Box(-2,y-1,4,2,accent);
+            }
+            Box(-1.5,-1,3,3,lit);
+        }
+        else if(fast)
         {
             for(int i=0;i<40;i++)
             {

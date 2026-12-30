@@ -661,7 +661,7 @@ public sealed partial class Scene
         double focal=combat is {Drive.Active:true,Drive.Zoom:>1}?720*combat.Drive.Zoom:
             combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
-        List<HeatSpot>? flames=combat is {Streams.Length:>0} or {Bursts.Length:>0}||
+        List<HeatSpot>? flames=combat is {Cruiser:not null} or {Streams.Length:>0} or {Bursts.Length:>0}||
             combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat))?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
         bool outdoor=!Arena.Demolition;
@@ -720,24 +720,26 @@ public sealed partial class Scene
             }
             int downed=0;
             foreach(var a in combat.Actors)if(a.Fall>0&&(a.Eye-eye).Length<440)downed++;
+            visibleActors.Clear();
             foreach(var actor in combat.Actors)
             {
                 // Allow for extended weapons and separated parts during a fall.
                 var center=actor.Eye-new V(0,0,30);
                 if(ActorCullingEnabled&&(lens.Outside(center,124)||Occluded(center,124)))continue;
                 if(actor.Fall==0&&actor.CareGoal==null&&actor.Veil<=0&&HiddenByPanel(center-eye))continue;
+                visibleActors.Add(actor);
+            }
+            BuildFormation(combat,eye);
+            for(int i=0;i<visibleActors.Count;i++)
+            {
+                var actor=visibleActors[i];
                 if(actor.Fall>0)
                 {
                     foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6,scratch:renderScratch))
                         Insert(root,patch,actors);
                     continue;
                 }
-                int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
-                double depth=(center-eye).Dot(forward);
-                double pixels=72*focal/Math.Max(depth,1);
-                var body=outdoor&&pixels<81&&actor.Veil<=0&&actor.CareGoal==null
-                    ?WorldArt.DistantSoldier(actor,eye,pixels,renderScratch)
-                    :WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,depth<=focal,renderScratch);
+                var body=formation[i];
                 if(GroupModels&&actor.Veil<=0&&body is List<Patch> parts)InsertModel(parts,actors);
                 else foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))
                     Insert(root,patch,actors);

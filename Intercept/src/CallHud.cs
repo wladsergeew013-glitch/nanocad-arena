@@ -12,7 +12,7 @@ internal static class CallHud
         bool dominion=g.PlayerTeam==Team.T;
         if(g.Projection!=null)
         {
-            string target=p.Selection switch{3=>L("АПТЕЧКА","MEDKIT"),4=>L("БОЕЗАПАС","AMMO"),_=>dominion?L("СТАНЦИЯ","STATION"):L("АВТОТУРЕЛЬ","SENTRY")};
+            string target=p.Selection switch{1=>CallRules.Name(1,!dominion,g.Language).ToUpperInvariant(),3=>L("АПТЕЧКА","MEDKIT"),4=>L("БОЕЗАПАС","AMMO"),_=>dominion?L("СТАНЦИЯ","STATION"):L("АВТОТУРЕЛЬ","SENTRY")};
             int color=g.ClearPad?mint:0xFF876A;
             R(-390,-274,780,54,navy);R(-390,-274,6,54,color);
             T(-363,-253,target,18,color);
@@ -25,13 +25,19 @@ internal static class CallHud
         {
             if(g.Scoped||g.Freeze>0||g.MatchComplete)return;
             int supportY=g.Weapon.Shape=="flare"?-254:(g.Modules&Module.Arc)!=0?g.ArcMode?-241:-261:-308;
-            int goal=p.Run<CallRules.ScanAt?CallRules.ScanAt:p.Run<CallRules.StrikeAt?CallRules.StrikeAt:CallRules.CruiserAt;
+            int progress=CallRules.Progress(p.Run);
+            int goal=progress<CallRules.ScanAt?CallRules.ScanAt:progress<CallRules.StrikeAt?CallRules.StrikeAt:CallRules.CruiserAt;
             int color=p.Tickets!=0?mint:0xA6BED0;
             R(438,supportY,328,40,navy);
             R(444,supportY+6,30,28,color);T(454,supportY+12,"Q",17,navy);
             T(483,supportY+13,g.Field.Budget+L(" ВЛ"," INF"),16,gold);
-            for(int i=0;i<7;i++)R(588+13*i,supportY+15,9,10,i<p.Run?mint:steel);
-            T(688,supportY+13,p.Run+" / "+goal,16,color);
+            for(int i=0;i<7;i++)R(588+13*i,supportY+15,9,10,i<progress?mint:steel);
+            T(688,supportY+13,progress+" / "+goal,16,color);
+            if(p.Strikes+p.Cruisers>0)
+            {
+                R(709,supportY+40,57,24,mint);
+                T(719,supportY+44,"× "+(p.Strikes+p.Cruisers),15,navy);
+            }
             return;
         }
         if(p.Gunport is {} port)
@@ -89,7 +95,7 @@ internal static class CallHud
             R(496,-298,268d*p.Integrity/Emplacement.Strength,9,shield);
         }
         R(482,-417,296,106,navy);R(482,-314,296,4,c);
-        T(496,-355,p.Single?CallRules.Name(1,!dominion,g.Language)+"   /   "+CallRules.Price(1)+L(" ВЛ"," INF"):L("СТАНЦИЯ   ","STATION   ")+p.Left,21,c);
+        T(496,-355,p.Single?CallRules.Name(1,!dominion,g.Language)+"   /   1":L("СТАНЦИЯ   ","STATION   ")+p.Left,21,c);
         T(496,-394,p.Single?L("ПКМ  Прицел    Q  Убрать","RMB  Sight    Q  Stow"):L("E   Покинуть","E   Release"),17,white);
     }
 }

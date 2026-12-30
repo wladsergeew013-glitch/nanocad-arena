@@ -41,7 +41,7 @@ public sealed partial class Combat
         return bot.Breakaway=chosen;
     }
 
-    private void BotBurst(Bot b,BotSkill skill,Player player,V target,Bot? other,Base? occupied,double nearest,double speed)
+    private void BotBurst(Bot b,BotSkill skill,Player player,Base? occupied,double nearest,double speed)
     {
         var gun=Kits[b.WeaponId];
         int limit=gun.Shape=="rotor"?skill.Burst*3:gun.Shape=="machinegun"?skill.Burst*2:skill.Burst;
@@ -64,49 +64,53 @@ public sealed partial class Combat
         double power=(skill.Damage+BaseFor(b.IsCt).Gear*2+b.Rank*2)*gun.Damage/30;
         if(gun.Shape=="acid"){LaunchMoss(b,b.Eye,aim,power);return;}
         if(gun.Id is "comet" or "salvo"){LaunchRound(b,b.Eye,aim.Unit,null,gun,power);return;}
-        double total=0;
-        var contact=target;
+        // A missed shot may reach a different target further down the lane.
+        // Resolve pellets together per target, once all paths have been sampled.
+        int side=b.IsCt?-1:1;
+        double reach=Discharge.Reach(gun);
+        var groups=gun.Pellets==1?null:new List<(ProjectileContact Contact,V Point,double Damage)>(gun.Pellets);
         for(int pellet=0;pellet<gun.Pellets;pellet++)
         {
             var direction=Fan(gun,aim.Unit,b.Heading,b.Magazine,pellet);
-            var end=b.Eye+direction*Math.Min(gun.Range,aim.Length+135);
-            double f=scene.Trace(b.Eye,end,out _,out int obstacle);
-            var shield=FirstHull(b.Eye,end,ref f,target:occupied);
-            double at=occupied==null?HitBox(b.Eye,end,target):VehicleHit(b.Eye,end,occupied);
-            V shot=b.Eye+(end-b.Eye)*Math.Min(at,f);
+            var hit=FirstContact(b.Eye,b.Eye+direction*reach,side,b,b.Eye,player,1,1,true);
+            double distance=reach*hit.Fraction;
+            V shot=b.Eye+direction*distance;
             GunLight(b,b.Eye,shot,gun,pellet);
-            double amount=power*Discharge.Retained(gun,(shot-b.Eye).Length);
-            if(at>=f)
+            if(hit.Fraction>=1||hit.Kind is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Cruiser)continue;
+            double amount=power*Discharge.Retained(gun,distance);
+            if(groups==null){Resolve(hit,shot,amount);return;}
+            int index=0;
+            while(index<groups.Count)
             {
-                // A stray pellet can hit machinery, but it may have met a
-                // vehicle before the pad. Never apply both hits.
-                if(shield==null&&obstacle>=BreachView.Limit)
-                    StrikeSolid(MossTarget.Extractor,obstacle-BreachView.Limit,null,b.IsCt?-1:1,gun,amount,false);
-                continue;
+                var old=groups[index];
+                if(old.Contact.Kind==hit.Kind&&old.Contact.Id==hit.Id&&old.Contact.Vehicle==hit.Vehicle)break;
+                index++;
             }
-            contact=shot;
-            total+=amount;
+            if(index==groups.Count)groups.Add((hit,shot,amount));
+            else groups[index]=(hit,shot,groups[index].Damage+amount);
         }
-        // Resolve a single combined impact to avoid multiple kills / pay-outs.
-        if(total<=0)return;
-        if(occupied!=null)
+        if(groups!=null)foreach(var group in groups)Resolve(group.Contact,group.Point,group.Damage);
+        void Resolve(ProjectileContact hit,V shot,double total)
         {
-            HitUnit(occupied,total*Balance.AgainstHull(gun,Balance.Chassis(occupied.Unit)),false,gun);
-            return;
+            if(hit.Kind!=MossTarget.Actor)
+            {
+                StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,side,gun,total,false);
+                return;
+            }
+            if(hit.Victim is {} other)
+            {
+                if(!other.Alive)return;
+                Damage(other,total,false,shot,b,source:b.Eye);
+                if(other.Alive)return;
+            }
+            else
+            {
+                if(Dead)return;
+                HurtPlayer(total,player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
+                if(!Dead)return;
+                Earn(b);Record(b.Id,0,b.IsCt,Armory.Name(gun,!Demolition&&b.IsCt));
+            }
+            b.Kills++;PayBot(b,Demolition?EliminationPay:280);
         }
-        if(other!=null)
-        {
-            bool live=other.Alive;
-            Damage(other,total,false,contact,b);
-            if(!live||other.Alive)return;
-        }
-        else
-        {
-            if(Dead)return;
-            HurtPlayer(total,player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
-            if(!Dead)return;
-            Earn(b);Record(b.Id,0,b.IsCt,Armory.Name(gun,!Demolition&&b.IsCt));
-        }
-        b.Kills++;PayBot(b,Demolition?EliminationPay:280);
     }
 }

@@ -47,7 +47,11 @@ public static partial class ViewModels
         double dy=Math.Abs(Math.Cos(phase))*6*speed+kick*(game.Scoped?7:16)-reload*(dropping?523:120)-(game.Sprint?58:0);
         return new(Math.Cos(tilt),Math.Sin(tilt),dx,dy);
     }
-    internal static V Muzzle(CombatSnapshot game)=>Position(game).Move(Select(game).Tip);
+    internal static V Muzzle(CombatSnapshot game)
+    {
+        var tip=Position(game).Move(Select(game).Tip);
+        return game.LeftHanded?Flip(tip):tip;
+    }
     private static void Flare(List<ScreenPolygon> shapes,CombatSnapshot game,V p)
     {
         var desc=Discharge.For(game.Weapon,Armory.Machine(game));

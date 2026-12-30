@@ -1,5 +1,38 @@
 namespace CadDustLab;
 
+public sealed partial class Scene
+{
+    // Only the independent poses can be built concurrently. Preserve BSP
+    // insertion order, including optical distortion and falling bodies.
+    private readonly List<ActorView> visibleActors=new(48);
+    private IEnumerable<Patch>[] formation=Array.Empty<IEnumerable<Patch>>();
+    private readonly GeometryScratch[] poses=Enumerable.Range(0,Math.Clamp(Environment.ProcessorCount-1,1,4))
+        .Select(_=>new GeometryScratch()).ToArray();
+
+    private void BuildFormation(CombatSnapshot combat,V eye)
+    {
+        int count=visibleActors.Count;
+        if(count==0)return;
+        if(formation.Length<count)Array.Resize(ref formation,Math.Max(16,count*2));
+        int workers=Math.Min(poses.Length,Math.Max(1,count/5));
+        void Build(int worker)
+        {
+            var arena=poses[worker];
+            arena.Reset();
+            for(int i=worker;i<count;i+=workers)
+            {
+                var actor=visibleActors[i];
+                if(actor.Fall>0)continue;
+                int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
+                // Same hands, armour and weapon throughout the entire field.
+                formation[i]=WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,scratch:arena);
+            }
+        }
+        if(workers==1)Build(0);
+        else System.Threading.Tasks.Parallel.For(0,workers,Build);
+    }
+}
+
 // One arena per Scene. A model can still be in a BSP leaf when the next one is
 // built, so references are recycled only at the start of the next projection.
 public sealed partial class GeometryScratch

@@ -157,10 +157,25 @@ internal static class Dashboard
             R(-89,y,178,2,tone);
             T(-status.Length*5.2,y+10,status,16,tone);
         }
+        if(d.Entry<=0&&game.ShotMeters>0)
+        {
+            string report=game.Deflected?L("НЕ ПРОБИТО","NO PENETRATION"):
+                game.Contact==MossTarget.Ally?L("СВОИ","FRIENDLY"):
+                game.Contact==MossTarget.Shield||game.GuardHit?L("ЩИТ","SHIELD"):
+                game.StructureLeft==0?L("РАЗРУШЕНО","DESTROYED"):
+                game.StructureLeft>0?L("ОБЪЕКТ  ","STRUCTURE  ")+game.StructureLeft+" HP":"";
+            if(report.Length>0)
+            {
+                R(-251,-64,205,35,recess);
+                T(-240,-53,report,16,game.Deflected?Amber:Mint);
+            }
+        }
         if(sight.Limit>0&&d.Entry<=0)
         {
             bool over=state==DriveTracking.Range;
             string meters=(over?L("ПРЕДЕЛ","FUSE"):sight.Meters.ToString("0.#"))+" / "+sight.Limit.ToString("0")+L(" м"," m");
+            if(b.Unit==1)meters=sight.Meters>=sight.Limit-.01?L("НЕТ КОНТАКТА","CLEAR"):
+                sight.Meters.ToString("0.#")+L(" м   "," m   ")+Discharge.Mounted(sight.Meters*36).ToString("0%");
             R(46,-64,166,35,recess);R(52,-60,154,3,Track);
             R(52,-60,154*Math.Clamp(sight.Meters/sight.Limit,0,1),3,over?Amber:Mint);
             T(55,-51,meters,16,over?Amber:Ink);

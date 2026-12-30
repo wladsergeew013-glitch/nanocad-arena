@@ -15,9 +15,7 @@ public sealed partial class Combat
     public bool Rounds {get;}
     public int Difficulty {get;private set;}
     public int ZoomLevel {get;private set;}
-    public double Fov=>TubeZoom>0?90-56*TubeZoom:ZoomLevel==0?90:Weapon.Id switch{
-        "awp"=>ZoomLevel==1?40:18,"scout"=>ZoomLevel==1?45:24,"orion"=>ZoomLevel==1?48:20,
-        _=>Installed.HasFlag(Module.Focus)?52:Weapon.Shape=="pistol"?71:65};
+    public double Fov=>TubeZoom>0?90-56*TubeZoom:ZoomLevel==0?90:Mounts.AimFov(Weapon,Installed,ZoomLevel);
     public double MouseScale=>Fov/90*MouseSensitivity/DefaultSensitivity;
     public int RoundNumber {get;private set;}
     public int TWins {get;private set;}
@@ -114,7 +112,7 @@ public sealed partial class Combat
             if(spare!=null)
             {
                 for(int i=0;i<home.Groups.Length;i++)home.Groups[i]&=~Bit(spare);
-                spare.IsCt=!east;spare.Streak=spare.Rewards=0;spare.JoinedUntil=0;ClearTasks(spare);JoinSquad(spare);
+                spare.IsCt=!east;spare.Streak=0;spare.Stock=default;spare.JoinedUntil=0;ClearTasks(spare);JoinSquad(spare);
                 spare.Home=scene.GroundNear((east?scene.TerroristSpawns:scene.CounterSpawns)[4]);
                 spare.Eye=spare.Home;spare.Heading=-Side*Math.PI/2;
                 spare.Path.Clear();spare.Avoid.Clear();spare.Waypoint=0;spare.DecideAt=0;
@@ -152,7 +150,7 @@ public sealed partial class Combat
         if(Dead||MenuOpen||reloadEnds>Time||WeaponHidden||!CanAim)return;
         int levels=Weapon.Shape=="sniper"?2:1;
         ZoomLevel=levels==0?0:(ZoomLevel+1)%(levels+1);
-        if(Weapon.Shape=="sniper"||Weapon.Id=="aug"||(Installed&Module.Focus)!=0)Cue(Sound.Snap);
+        if(Weapon.Shape=="sniper"||Weapon.Id=="aug"||(Installed&Mounts.Optics)!=0)Cue(Sound.Snap);
     }
     public void RestartRound(Player player,bool manual=false)
     {
@@ -227,7 +225,7 @@ public sealed partial class Combat
             bot.WeaponId=choice;
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
-            bot.JoinedUntil=0;bot.Streak=bot.Rewards=0;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
+            bot.JoinedUntil=0;bot.Streak=0;bot.Stock=default;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
             bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;

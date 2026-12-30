@@ -232,7 +232,7 @@ internal static class PortHud
             }
             if(!game.Calls.Seated&&!game.Calls.Single)
                 FieldMeters.Supply(shapes,labels,game);
-            if(!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
+            if(!game.Scoped&&!game.Calls.Open&&game.Projection==null&&game.Notice.Length>0&&game.RoundResult.Length==0&&!game.Calls.Seated&&!game.Calls.Single)
             {
                 double width=Math.Clamp(game.Notice.Length*10+42,176,770);
                 Rect(-width*.5,-391,width,39,Panel);
@@ -277,7 +277,7 @@ internal static class PortHud
         }
         bool available=!game.Calls.Seated&&!game.Calls.Single;
         bool inYard=available&&game.YardNumber>0&&game.YardNumber<=game.Yards.Length;
-        bool action=available&&!string.IsNullOrEmpty(game.Front.Hint);
+        bool action=available&&(!game.Scoped||game.Front.Hold>0)&&!string.IsNullOrEmpty(game.Front.Hint);
         if(inYard)FieldMeters.Yard(shapes,labels,game);
         if(action)
         {

@@ -65,6 +65,7 @@ public sealed partial class Combat
         member.Role=kind switch{Troop.Engineer=>3,Troop.Medic=>2,Troop.Guard=>1,_=>0};
         member.ScoutFrame=kind==Troop.Prism;
         member.Commission=kind;
+        member.HasTube=false;
         member.Tubes=kind==Troop.Heavy?Kits["salvo"].Magazine:0;
         member.HasArc=kind==Troop.Guard&&Army.ReserveCost(kind,mask)>0;
         member.Drawn=Counter.Primary;member.NextArc=0;

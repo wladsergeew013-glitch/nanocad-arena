@@ -81,6 +81,8 @@ internal sealed partial class GameWindow
         Check(audition==2&&audio.Levels.Audible,"preview effect from keyboard");
         Click(819,430);OnMouseUp(new(MouseButtons.Left,1,0,0,0));Save("volume");
         Tap(Keys.Escape);Check(plan.Levels==MixLevels.Default&&volumeEdit==null&&audio.Levels==volumeBefore,"Cancel audio edit");
+        Click(1350,147);Check(draft.LeftHanded,"lobby left view");
+        Click(1470,147);Check(!draft.LeftHanded,"lobby right view");
         Click(280,532);Click(724,726);Click(1500,209);Click(1500,277);Click(1500,344);Click(1500,420);
         Check(stagedBomb&&draft.Side==Team.CT&&draft.Difficulty==2&&!stagedSound&&draft.BotCount==10,"Foundry settings");
         Save("foundry");Tap(Keys.Enter);Step();
@@ -115,7 +117,7 @@ internal sealed partial class GameWindow
         for(int i=0;i<22;i++)Step();
         Save("arc");
         Tap(Keys.F5);Step();Tap(Keys.B);Tap(Keys.E);Step();
-        Tap(Keys.D1);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
+        Tap(Keys.D1);Tap(Keys.Down);Tap(Keys.Enter);Step();Check(game.Installed.HasFlag(CadDustLab.Module.Focus),"Module");
         Tap(Keys.B);Step();Tap(Keys.F5);Step();
         Tap(Keys.B);Tap(Keys.D8);Step();Check(game.Snapshot().Pilot.Open,"Suits");Save("suits");Tap(Keys.B);Step();
         Tap(Keys.M);Step();Save("command");
@@ -204,6 +206,10 @@ internal sealed partial class GameWindow
         Save("autopause");
         Click(300,425);Check(!playing&&pauseTab==1,"Pause settings");
         Click(1430,244);Check(game.MouseSensitivity==11,"Mouse sensitivity");Click(1190,244);
+        Click(1270,166);Check(game.Snapshot().LeftHanded,"left hand in pause");
+        Click(1088,244);Check(game.MouseSensitivity is 50 or 51,"direct sensitivity slider");
+        Click(1395,166);Check(!game.Snapshot().LeftHanded,"right hand in pause");
+        game.SetSensitivity(10);
         Save("pause-options");Click(989,372);Tap(Keys.Down);Tap(Keys.Left);Tap(Keys.Enter);
         Check(game.Levels.Steps==95&&!playing&&pauseTab==1&&game.Time==frozen,"Pause volume apply");
         Click(989,372);Tap(Keys.R);Tap(Keys.Enter);Check(game.Levels==MixLevels.Default,"Restore audio");

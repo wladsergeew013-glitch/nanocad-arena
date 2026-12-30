@@ -74,6 +74,7 @@ internal sealed partial class GameWindow
             if(!verifying)MatchPreset.Save(next);
         }
         plan=next;
+        if(!verifying)MatchPreset.FollowControls(match,next,saved=>lastChoice=saved);
         game.EndRecording();game.Disconnect();game.MixChanged-=audio.UpdateLevels;game.Played-=audio.Play;game.Stepped-=audio.Enqueue;
         game=match;scene=level;player=pilot;
         if(!verifying){if(audio.Levels!=game.Levels)audio.UpdateLevels(game.Levels);game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.RecordMatches("EXE");}
@@ -90,10 +91,10 @@ internal sealed partial class GameWindow
         new(971,453,561,64),new(971,522,561,64),new(971,591,561,64),
         new(971,684,561,116),new(1024,44,244,56),new(1293,44,239,56),
         new(65,821,267,55),new(991,821,541,55),new(68,326,842,140),new(690,44,260,56),new(965,44,303,56),
-        new(635,125,275,45)
+        new(635,125,275,45),new(1300,126,112,44),new(1416,126,116,44)
     };
-    private bool Available(int i)=>i==19?lastChoice.HasValue:
-        i>=0 && (i<17||stagedBomb)&&(i!=12||!stagedBomb)&&(i!=15||game.Time>0);
+    private bool Available(int i)=>i is 20 or 21|| (i==19?lastChoice.HasValue:
+        i>=0 && (i<17||stagedBomb)&&(i!=12||!stagedBomb)&&(i!=15||game.Time>0));
     private int LobbyButton(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=1;
@@ -101,6 +102,7 @@ internal sealed partial class GameWindow
             if(Available(i)&&Buttons[i].Contains((int)Math.Floor(q.X),(int)Math.Floor(q.Y)))
             {
                 if(i>=4&&i<=10&&q.X<1285||i==17&&q.X<820)dir=-1;
+                if(i==6&&q.X is >=1260 and <=1476)dir=MatchPlan.SensitivityAt(q.X,1268,201)-draft.MouseSensitivity;
                 return i;
             }
         return -1;
@@ -129,6 +131,7 @@ internal sealed partial class GameWindow
             case 13:ToggleFull();break;
             case 14:HelpWindow();break;
             case 15:briefing=false;Render();return;
+            case 20:case 21:plan=plan with{TeamSettings=draft with{LeftHanded=id==20}};break;
             case 19:
                 plan=lastChoice!.Value.WithAudio(game.Levels);
                 stagedRadio=plan.RadioMode;
@@ -145,6 +148,7 @@ internal sealed partial class GameWindow
         {
             case Keys.F6:case Keys.Enter:Adjust(11,1);break;
             case Keys.R:Adjust(19,1);break;
+            case Keys.D9:Adjust(draft.LeftHanded?21:20,1);break;
             case Keys.D1:case Keys.D2:case Keys.D3:Adjust(key==Keys.D1?0:key==Keys.D2?16:1,1);break;
             case Keys.F4:Adjust(stagedBomb?0:stagedIce?1:16,1);break;
             case Keys.F2:Adjust(9,1);break;
@@ -153,7 +157,7 @@ internal sealed partial class GameWindow
             case Keys.Escape:Adjust(15,1);break;
             case Keys.Tab:case Keys.Up:case Keys.Down:
                 int d=key==Keys.Up||key==Keys.Tab&&shift?-1:1;
-                int[] order={0,16,1,17,18,2,3,4,5,6,7,8,9,10,19,11,12,13,14,15};
+                int[] order={0,16,1,17,18,2,3,4,5,6,20,21,7,8,9,10,19,11,12,13,14,15};
                 do{focus=order[(Array.IndexOf(order,focus)+d+order.Length)%order.Length];}while(!Available(focus));
                 hot=-1;Invalidate();break;
             case Keys.Left:case Keys.Right:case Keys.Space:Adjust(focus,key==Keys.Left?-1:1);break;
@@ -224,6 +228,15 @@ internal sealed partial class GameWindow
             T(a.X+18,147,"R   Прошлый выбор",20,mint,true);
         }
         T(971,147,"03   НАСТРОЙКИ",20,dim,true,true);
+        T(1204,147,"Оружие",20,dim);
+        for(int i=20;i<=21;i++)
+        {
+            var a=Buttons[i];
+            bool chosen=draft.LeftHanded==(i==20);
+            R(a.X,a.Y,a.Width,a.Height,chosen?0x194643:Over(i)?0x234556:0x122332);
+            if(chosen)R(a.X,a.Bottom-3,a.Width,3,mint);
+            T(a.X+a.Width/2,147,i==20?"Слева":"Справа",19,chosen?mint:dim,chosen,false,true);
+        }
         foreach(int i in new[]{0,16,1})
         {
             var a=Buttons[i];bool bomb=i==1,ice=i==16,chosen=bomb==stagedBomb&&ice==stagedIce;
@@ -284,6 +297,15 @@ internal sealed partial class GameWindow
         {
             var a=Buttons[4+i];
             R(a.X,a.Y,a.Width,a.Height,Over(4+i)?0x20384A:0x122332);
+            if(i==2)
+            {
+                int k=a.Y+32,fill=MatchPlan.SensitivityFill(draft.MouseSensitivity,201);
+                T(a.X+20,k,"Чувств. мыши",20,0xC6D9E5);
+                T(1180,k,values[i],24,white,true,true,true);
+                T(1233,k-1,"−",27,mint,true,false,true);T(1504,k-1,"+",27,mint,true,false,true);
+                R(1268,k-3,201,6,0x365466);R(1268,k-3,fill,6,mint);R(1264+fill,k-10,8,20,mint);
+                continue;
+            }
             if(i==3)
             {
                 T(a.X+20,a.Y+30,"Громкость",23,0xC6D9E5);
