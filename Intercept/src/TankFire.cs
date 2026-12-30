@@ -117,7 +117,7 @@ public sealed partial class Combat
         if(kind==MossTarget.Hull&&hit.Vehicle is {} target)
         {
             if(s.Personal&&!recorded)Hits++;
-            HitUnit(target,direct*(s.Spec.Main.Kind switch{1=>.56,2=>1.35,_=>1}),s.Personal);
+            HitUnit(target,s.Spec.ShellHull(direct),s.Personal);
         }
         else if(kind is not (MossTarget.Actor or MossTarget.Ally or MossTarget.Surface or MossTarget.Range))
         {

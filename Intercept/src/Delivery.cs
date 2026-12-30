@@ -82,6 +82,7 @@ public sealed partial class Combat
            (!planning||mode==Delivery.Player&&workshopSeat==mode))
         {
             workshopVehicle=vehicle;workshopSerial=vehicle.Serial;
+            ClearFittings();
         }
         JournalEvent("Завод · Готово · "+ChassisName(vehicle.Unit,Side<0,Language)+" · "+Recipient(mode,Language));
     }

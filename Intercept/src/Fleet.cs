@@ -18,7 +18,7 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null,bool tagSockets=false)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
@@ -46,6 +46,7 @@ internal static partial class WorldArt
                 m.Part(joint+x*8-Z*2,joint+x*10+Z*5,y,6,3,bone,.7);
                 m.Part(ankle-Z*(4+lift*.35),ankle+Z*3+x*2,y,9.5,12,carbon,.79);
                 m.Part(ankle+x*10-Z*2,ankle+x*11+Z*2,y,8,2,edge,.85);
+                if(tagSockets)m.SurfaceId=s==1?1:2;
                 var elbow=P(-2,s*25,12);
                 m.Round(P(-4,s*18,23),elbow,y,7,6,carbon,.8);
                 Slab(0,s*24,20,13,9,13,plate,.74);
@@ -55,6 +56,7 @@ internal static partial class WorldArt
                 var arm=s==1?1:2;
                 var fit=equipment==default?Rig.StandardArms:equipment;
                 BastionArm(m,elbow,course,s,fit.At(arm),poses.At(arm),true);
+                if(tagSockets)m.SurfaceId=-1;
                 Slab(-14,s*11,17,5,5,20,steel,.82);
                 Slab(-14,s*11,35,4,4,2,edge);
             }
@@ -302,9 +304,10 @@ internal static partial class WorldArt
         // The same fitted rig drives the world, workshop, hangar and gallery.
         int module=equipment.Main.Kind;
         var mount=new Mount(type,machine,module,course,yaw??course,elevation);
+        if(tagSockets)m.SurfaceId=0;
         if(!Rig.Bastion(type,machine))FitVisual(m,module,type,machine,v,mount,true,flash,emitterSide);
         if(equipment.Armed||equipment.Armor.Kind!=0||equipment.Main.Level>1)
-            Extras(m,v,type,machine,course,mount,equipment,poses,true);
+            Extras(m,v,type,machine,course,mount,equipment,poses,true,tagSockets);
         return m.Sorted();
     }
 }

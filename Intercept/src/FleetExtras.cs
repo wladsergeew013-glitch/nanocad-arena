@@ -1,7 +1,7 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    private static void Extras(Mesh m,V center,int unit,bool east,double course,Mount rig,Rig equipment,Pods poses,bool near)
+    private static void Extras(Mesh m,V center,int unit,bool east,double course,Mount rig,Rig equipment,Pods poses,bool near,bool tagSockets)
     {
         const int carbon=0x101C29,shadow=0x26374A,ceramic=0xD5DFE6;
         int plate=east?0x32898B:0x52769D,stripe=east?0x51F6DC:0xFF883E;
@@ -26,6 +26,7 @@ internal static partial class WorldArt
         }
         if(equipment.Armor.Kind!=0)
         {
+            if(tagSockets)m.SurfaceId=4;
             bool light=equipment.Armor.Kind==1;
             double width=unit switch{1=>east?26:19,2=>east?25:25,3=>12,_=>east?28:16};
             double height=unit switch{1=>1,2=>east?9:0,3=>0,_=>east?5:12};
@@ -60,6 +61,7 @@ internal static partial class WorldArt
         for(int i=1;i<=3;i++)
         {
             Part p=equipment.At(i);if(p.Kind==0)continue;
+            if(tagSockets)m.SurfaceId=i;
             var pose=poses.At(i);
             V pivot=At(i);
             var d=Hardpoint.Direction(course+pose.Yaw,pose.Pitch);

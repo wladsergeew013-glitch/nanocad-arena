@@ -91,7 +91,9 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
     internal static double Reach(WeaponSpec gun)=>Direct(gun)?FlightRules.WeaponRange:gun.Range;
     internal static double Falloff(double distance,double near,double far,double minimum)=>
         1-(1-minimum)*Math.Clamp((distance-near)/(far-near),0,1);
-    internal static double Mounted(double distance)=>Falloff(distance,36*40,36*160,.40);
+    internal const int MountedFullMetres=40,MountedFloorMetres=160;
+    internal const double MountedMinimum=.40;
+    internal static double Mounted(double distance)=>Falloff(distance,36*MountedFullMetres,36*MountedFloorMetres,MountedMinimum);
 
     // One curve for host, guest and AI.
     internal static (double near,double far,double minimum) Decay(WeaponSpec gun)=>gun.Shape switch

@@ -95,7 +95,7 @@ public sealed partial class Combat
     }
     internal static int HullCapacity(int type)=>type==4?485:type==2?430:type==3?225:200;
     internal static int MinimumTech(int type)=>type==4?2:type;
-    private void RequestVehicle(int key)
+    private void RequestVehicle(int key,Rig? draft=null)
     {
         int wanted=key-6;
         if(RecipientChoice==Delivery.Player&&SeatPending)
@@ -108,13 +108,14 @@ public sealed partial class Combat
         if(!autoEconomy||airdrop||home.Order==0&&FactoryBlock(home,wanted,Language)==""&&home.Research>=MinimumTech(wanted)&&home.Generator>0&&
             AffordableChassis(key))
         {
-            Invest(key,true);return;
+            Invest(key,true,draft);return;
         }
         if(RestrictedOrder(wanted))
         {
             Show("Автозаказ ограничен. Y открывает бюджет","Queue restricted. Open the budget with Y");
             return;
         }
+        if(draft is {} plan)SaveEquipment(wanted,plan);
         QueueVehicle(wanted,RecipientChoice);
     }
     private bool AffordableChassis(int key)

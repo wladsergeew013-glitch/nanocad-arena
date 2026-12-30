@@ -115,10 +115,22 @@ public sealed partial class Combat
         {
             if(bench>0)
             {
-                bool pending=WorkshopOffer().Action==WorkshopAction.Pending;
-                int hit=WorkshopScreen.Hit(pointer,bench,fixture,EditedVehicle(bench)!=null,pending,Side<0);
+                if(WorkshopState() is not {} view)return;
+                int hit=WorkshopScreen.Action(pointer,view,EditedVehicle(bench)!=null,Side<0);
+                if(hit==WorkshopScreen.Rotate||WorkshopScreen.InModel(pointer,view.Expanded)&&hit is >= '1' and <= '5')
+                {
+                    // A drag may start on a gun. Defer selection until release.
+                    rotatingRig=true;rigTravel=default;rigClick=hit==WorkshopScreen.Rotate?0:hit;
+                    return;
+                }
+                if(hit is 'U' or 'O'&&!Tech.Has(home.Mask,Tech.FactoryReserve))
+                {
+                    if(view.Locked){OpenDesk(Desk.Research);topic=Tech.FactoryReserve;}
+                    else Show("Сначала примените или отмените комплект","Apply or revert the loadout first");
+                    return;
+                }
                 if(hit=='F'&&pointer.Y>=263&&awaitingSeat?.Unit!=bench&&!home.HQ.Queue.Exists(t=>t.Unit==bench))return;
-                if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;}
+                if(hit is >=100 and <104){choice=hit-100;noticeUntil=0;Cue(Sound.Panel);}
                 else if(hit!=0)WorkshopKey(hit);
                 return;
             }

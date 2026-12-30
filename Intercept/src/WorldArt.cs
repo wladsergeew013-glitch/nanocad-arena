@@ -9,10 +9,13 @@ internal static partial class WorldArt
     {
         private readonly V eye;
         private readonly int id;
+        // The garage tags selectable faces as they are built. The model id
+        // still governs occlusion sorting, regardless of the active socket.
+        public int SurfaceId;
         private readonly GeometryScratch? scratch;
         private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
         private void Add(V[] vertices,int color)
-            =>surfaces.Add(scratch?.Facet(vertices,color,id)??new(vertices,color,FaceId:id));
+            =>surfaces.Add(scratch?.Facet(vertices,color,SurfaceId)??new(vertices,color,FaceId:SurfaceId));
         public void Quad(V a,V b,V c,V d,int color)
         {
             var points=Vertices(4);
@@ -49,7 +52,7 @@ internal static partial class WorldArt
         {
             V Direction(V p)=>basisZ.Z==0?p:Rotate(p);
             V anchor=pivot+Direction(center+rig.Pivot-pivot)*scale;
-            GalleryMesh.Model(sample).Mounted(surfaces,eye,id,anchor,Direction(rig.Side.Cross(Z)),
+            GalleryMesh.Model(sample).Mounted(surfaces,eye,SurfaceId,anchor,Direction(rig.Side.Cross(Z)),
                 Direction(rig.Side),Direction(Z),Direction(rig.Along),Direction(rig.Up),scale*rig.Width,
                 kind,rig.Span,flash,hand);
         }
@@ -61,7 +64,7 @@ internal static partial class WorldArt
         private V Rotate(V p)=>basisX*p.X+basisY*p.Y+basisZ*p.Z;
         public Mesh(V eye,int id,double scale=1,V pivot=default,GeometryScratch? scratch=null)
         {
-            this.eye=eye;this.id=id;this.scale=scale;this.pivot=pivot;this.scratch=scratch;
+            this.eye=eye;this.id=SurfaceId=id;this.scale=scale;this.pivot=pivot;this.scratch=scratch;
             surfaces=scratch?.Model()??new(64);
         }
         private void Size(ref V a,ref V b,ref V across,ref double width,ref double depth)

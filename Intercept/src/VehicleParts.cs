@@ -26,6 +26,8 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     };
     internal bool Cannon(int unit,bool east)=>(unit==2||unit==4&&east)&&Main.Kind!=3;
     internal double Reach=>36*(Main.Kind switch{1=>96,2=>102,_=>90});
+    internal double ShellHull(double direct)=>direct*(Main.Kind switch{1=>.56,2=>1.35,_=>1});
+    internal static double FistHull(double direct)=>direct*.77;
     internal double Velocity=>Main.Kind switch{1=>1836,2=>2520,_=>2160};
     internal double Radius(int unit)=>unit is 2 or 4?Main.Kind switch{0=>216,1=>288,2=>162,_=>0}:0;
     internal double Splash(int unit)=>Radius(unit)>0?Main.Boost*(Main.Kind switch{1=>156,2=>97,_=>129}):0;
@@ -90,7 +92,16 @@ public readonly record struct Pods(ServoPose Left,ServoPose Right,ServoPose Crow
 {
     internal ServoPose At(int slot)=>slot==1?Left:slot==2?Right:Crown;
 }
-internal sealed record WorkshopView(int Unit,int Slot,int Choice,double Angle,Rig Current,Part Preview,int Fee,int[] Prices,int[] Grades,bool Upgrade,bool Locked,VehicleOffer Offer);
+internal sealed record WorkshopView(int Unit,int Slot,int Choice,double Angle,Rig Current,Part Preview,int Fee,int[] Prices,int[] Grades,bool Upgrade,bool Locked,VehicleOffer Offer)
+{
+    internal bool LocalSaveFailed {get;init;}
+    internal bool Expanded {get;init;}
+    internal double Tilt {get;init;}
+    internal double Zoom {get;init;}=1;
+    internal Rig Shown {get;init;}
+    internal int Changed {get;init;}
+    internal bool Dirty(int slot)=>(Changed&(1<<slot))!=0;
+}
 public sealed partial record CombatSnapshot { internal WorkshopView? Workshop {get;init;} }
 public sealed partial class Combat
 {
@@ -100,7 +111,11 @@ public sealed partial class Combat
         public bool Configured,Customized;
     }
     private int bench,fixture,choice;
-    private double angle;
+    private double angle,workshopTilt,workshopZoom=1;
+    private bool rotatingRig,expandedRig;
+    private V rigTravel;
+    private int rigClick;
+    private readonly int[] fittings={-1,-1,-1,-1,-1};
     private Base? workshopVehicle;
     private int workshopSerial;
     private Base? EditedVehicle(int unit)
@@ -118,16 +133,37 @@ public sealed partial class Combat
         if(!Driving&&workshopVehicle!=null)home=workshopVehicle;
         bool ownTicket=!fresh&&home.HQ.Queue.Exists(t=>t.Unit==unit&&t.Seat==Delivery.Player);
         workshopSeat=Driving||SeatPending&&!ownTicket?Delivery.Crew:Delivery.Player;
-        bench=unit;angle=0;noticeUntil=0;
-        ViewSocket(Rig.Sockets(unit,Side<0)[0]);Cue(Sound.Order);
+        bench=unit;ResetRigView();expandedRig=false;noticeUntil=0;
+        Array.Fill(fittings,-1);
+        fixture=Rig.Sockets(unit,Side<0)[0];
+        choice=CurrentRig(bench).At(fixture).Kind;Cue(Sound.Order);
     }
     private Rig CurrentRig(int unit)=>(EditedVehicle(unit)?.GearSet??home.HQ.Equipment[unit].Spec)
         .WithTech(unit,Side<0,home.Mask);
+    private void ResetRigView()
+    {
+        angle=workshopTilt=0;workshopZoom=1;rotatingRig=false;
+    }
+
     private void ViewSocket(int slot)
     {
         if(!Rig.Sockets(bench,Side<0).Contains(slot))return;
-        fixture=slot;choice=CurrentRig(bench).At(slot).Kind;
-        angle=0;noticeUntil=0;
+        if(fixture!=slot)
+        {
+            // Different mounts can be tried together. The selected choice is
+            // live, the rest of the draft is independent of the installed rig.
+            var current=CurrentRig(bench);
+            fittings[fixture]=choice==current.At(fixture).Kind?-1:choice;
+            fixture=slot;
+            choice=fittings[slot]<0?current.At(slot).Kind:fittings[slot];
+        }
+        noticeUntil=0;
+    }
+    private void ClearFittings()
+    {
+        Array.Fill(fittings,-1);
+        choice=CurrentRig(bench).At(fixture).Kind;
+        noticeUntil=0;
     }
     private WorkshopView? WorkshopState()
     {
@@ -135,33 +171,50 @@ public sealed partial class Combat
         var current=CurrentRig(bench);
         int[] grades=new int[Rig.Count(fixture)];
         for(int i=0;i<grades.Length;i++)grades[i]=Rig.Grade(fixture,i,bench,Side<0,home.Mask);
-        var part=new Part(choice,grades[choice]);
-        bool installed=current.At(fixture).Kind==choice;
-        return new(bench,fixture,choice,angle,current,part,0,new int[grades.Length],grades,false,installed,WorkshopOffer());
+        var shown=current;
+        int changed=0;
+        foreach(int slot in Rig.Sockets(bench,Side<0))
+        {
+            int kind=fixture==slot?choice:fittings[slot];
+            if(kind<0||kind==current.At(slot).Kind)continue;
+            changed|=1<<slot;
+            shown=shown.With(slot,new(kind,Rig.Grade(slot,kind,bench,Side<0,home.Mask)));
+        }
+        return new(bench,fixture,choice,angle,current,shown.At(fixture),0,new int[grades.Length],grades,false,changed==0,WorkshopOffer())
+            {Expanded=expandedRig,Tilt=workshopTilt,Zoom=workshopZoom,Shown=shown,Changed=changed,LocalSaveFailed=garageSaveFailed};
+    }
+
+    private void SaveEquipment(int model,Rig rig)
+    {
+        var gear=home.HQ.Equipment[model];
+        gear.Configured=gear.Customized=true;
+        gear.Spec=rig;
+        RememberVehicle(model,rig);
+        if(bench==model)ClearFittings();
     }
     private void ConfirmEquipment()
     {
         if(WorkshopState() is not {} w||w.Locked)return;
-        var gear=home.HQ.Equipment[bench];
-        var part=w.Preview;
-        gear.Configured=gear.Customized=true;
-        // A live edit applies to this serial and becomes the next factory
-        // template. Other machines of the same type keep their own loadout.
-        gear.Spec=w.Current.With(fixture,part);
+        // Only this serial is refitted. A gun in another socket keeps its
+        // target and cooldown, and a previous production ticket stays sealed.
         if(EditedVehicle(bench) is {} v)
         {
-            v.GearSet=gear.Spec;
-            if(fixture is >=1 and <=3&&v.Selected==fixture&&choice==0&&!Rig.Bastion(bench,Side<0))v.Selected=0;
-            if(fixture==0)
+            v.GearSet=w.Shown;
+            if(w.Dirty(0))
             {
                 v.Lock=0;v.Seeker=null;
                 v.NextAttack=Math.Max(v.NextAttack,Time+.6);
             }
-            else if(fixture<4)v.Servos[fixture-1].Reset(Time+.6);
+            for(int s=1;s<=3;s++)if(w.Dirty(s))
+            {
+                if(v.Selected==s&&v.GearSet.At(s).Kind==0&&!Rig.Bastion(bench,Side<0))v.Selected=0;
+                v.Servos[s-1].Reset(Time+.6);
+            }
         }
+        SaveEquipment(bench,w.Shown);
         Cue(Sound.Order);
-        string name=Rig.Name(fixture,choice,bench,Language,Side<0);
-        Show("Установлено   /   "+name+"   "+Rig.Roman(part.Grade),"Installed   /   "+name+"   "+Rig.Roman(part.Grade));
+        string name=ChassisName(bench,Side<0,Language);
+        Show(name+"   /   Комплект установлен",name+"   /   Loadout fitted");
     }
     private VehicleOffer WorkshopOffer()
     {
@@ -233,9 +286,11 @@ public sealed partial class Combat
         {
             case WorkshopAction.Build:
             case WorkshopAction.Queue:
-                RequestVehicle(bench+6);
+                // Use the entire preview for this order, even before Enter.
+                RequestVehicle(bench+6,WorkshopState()!.Shown);
                 break;
             case WorkshopAction.Claim:
+                ConfirmEquipment();
                 var v=EditedVehicle(bench)!;
                 if(v.Pickup!=null)CancelPickup(v);
                 v.ReservedUntil=0;v.CallCrew=v.Autonomous=v.Returning=false;awaitingSeat=v;
@@ -249,6 +304,21 @@ public sealed partial class Combat
     }
     private void WorkshopKey(int key)
     {
+        rotatingRig=false;
+        if(key==WorkshopScreen.Revert){ClearFittings();Cue(Sound.Panel);return;}
+        if(key=='X'){expandedRig=!expandedRig;Cue(Sound.Panel);return;}
+        if(key is 8 or WorkshopScreen.ResetCamera){ResetRigView();return;}
+        if(key is KeyActions.NextWeapon or KeyActions.PreviousWeapon)
+        {
+            bool add=key==KeyActions.PreviousWeapon;
+            if(WorkshopScreen.InModel(pointer,expandedRig))
+            {
+                workshopZoom=Math.Clamp(workshopZoom+(add?.10:-.10),.69,1.59);
+                return;
+            }
+            if(pointer.X<145||pointer.Y>250||pointer.Y< -88)return;
+            key=add?38:40;
+        }
         if(key is 27 or 'V' or '0'){bench=0;noticeUntil=0;return;}
         if(key=='C'){CloseMenu();return;}
         if(key is 'U' or 'O'){SelectFactory(key=='U'?0:1);return;}
@@ -284,7 +354,7 @@ public sealed partial class Combat
         if(key=='B'){ConfirmChassis();return;}
         if(key=='F'&&(awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench)))
         {CancelVehicleOrder(bench);return;}
-        if(key=='0'+(bench==4?6:bench+6)){RequestVehicle(bench+6);return;}
+        if(key=='0'+(bench==4?6:bench+6)){RequestVehicle(bench+6,WorkshopState()!.Shown);return;}
         if(EditedVehicle(bench)!=home)return;
         if(key=='F')HoldVehicle();
         if(key=='R')CrewRequest();

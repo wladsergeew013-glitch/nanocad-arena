@@ -45,7 +45,7 @@ public sealed partial class Combat
         }
         public ServoPose Pose(double time)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)*8,0,1));
     }
-    private static double PodReach(int kind,int unit)=>unit==3||kind==3?FlightRules.AntiAir(unit):
+    internal static double PodReach(int kind,int unit)=>unit==3||kind==3?FlightRules.AntiAir(unit):
         unit==2?kind==1?1470:1580:kind==1?350:545;
     private static bool InArc(int slot,double angle)=>
         slot==3||Math.Abs(angle)<=2.04&&(slot==1?angle:-angle)>=-.4;

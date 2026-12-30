@@ -60,7 +60,16 @@ public sealed partial class Combat
                 first.Unit=second.Unit=2;first.Hull=second.Hull=HullCapacity(2);
                 Sense(true);
                 observer.NextCallAt=observer.NextShot=0;
-                Check(g.BotCall(observer,p)&&g.roundsInFlight.Single().Tracking==second,"order paid missile on second vehicle");
+                int funds=g.enemyCredits;
+                Check(g.BotCall(observer,p)&&g.crates.Count==1&&g.roundsInFlight.Count==0&&
+                    g.enemyCredits==funds-CallRules.Price(1),"pay once for a pod, no immediate projectile");
+                var pod=g.crates[0];
+                Check(pod.Launcher&&pod.Source==observer.Id&&pod.East==observer.IsCt&&
+                    g.AwaitTube(observer)&&!observer.HasTube,"wait for own launcher");
+                g.Time=pod.Ready;
+                Check(!g.AwaitTube(observer)&&observer.HasTube,"pick up after landing");
+                Check(g.BotCall(observer,p)&&g.roundsInFlight.Count==1&&g.roundsInFlight[0].Tracking==second&&
+                    !observer.HasTube&&g.enemyCredits==funds-CallRules.Price(1),"fire at second hull, no repeat cost");
                 for(int i=0;i<34;i++){g.Time+=.025;g.TickRounds(p,.025);}
                 Check(first.Hull==HullCapacity(2)&&second.Hull==HullCapacity(2)-270,"paid missile impact");
 

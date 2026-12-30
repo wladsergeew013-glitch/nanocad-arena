@@ -40,9 +40,12 @@ public sealed partial class Combat
                 var hq=g.home.HQ;
                 var first=hq.Factories[0];var second=hq.Factories[1];
                 g.ViewVehicle(2);Select(0);
-                Check(first.Unit==0,"locked");
-                g.Study(g.home,Tech.FactoryReserve,true);
+                Check(first.Unit==0&&g.treeOpen&&g.topic==Tech.FactoryReserve&&g.home.Science==36,
+                    "locked line opens reserve research without charging");
+                g.Command(13);
                 Check(g.home.Science==0&&Tech.Has(g.home.Mask,Tech.FactoryReserve),"one research payment");
+                g.Command('M');g.Command('V');g.ViewVehicle(2);
+                Check(g.garageOpen&&!g.treeOpen&&g.WorkshopState()?.Unit==2,"return to workshop after research");
                 Select(1);Check(second.Unit==0,"second factory absent");
                 g.ViewVehicle(3);Select(0);Check(first.Unit==0,"air production needs second factory");
                 g.ViewVehicle(2);g.ViewSocket(0);g.choice=2;g.Command(13);Select(0);

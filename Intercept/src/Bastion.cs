@@ -201,7 +201,7 @@ public sealed partial class Combat
         }
         if(Side<0&&!Driving&&!Dead&&Within(player.Eye-new V(0,0,21)))HurtPlayer(amount,player,start);
         foreach(var unit in BaseFor(true).Vehicles)
-            if(unit.Unit!=0&&unit.AirUntil<=Time&&!InFlight(unit)&&Within(UnitCenter(unit),unit))HitUnit(unit,amount*.77,personal);
+            if(unit.Unit!=0&&unit.AirUntil<=Time&&!InFlight(unit)&&Within(UnitCenter(unit),unit))HitUnit(unit,Rig.FistHull(amount),personal);
         var hit=FirstSolid(start,start+axis*reach,1,ignore:b);
         double length=reach*hit.Fraction;
         var point=start+axis*(hit.Kind is MossTarget.Breach or MossTarget.Extractor?length:Math.Min(110,length));

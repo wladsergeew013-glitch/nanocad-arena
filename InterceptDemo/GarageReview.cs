@@ -383,6 +383,7 @@ public sealed partial class Combat
                 called.Driver!=null&&called.Driver.Role!=3),"explicit order with dispatch off");
             Test(called.CallCrew==east&&called.Pickup==null,"only explicit autonomous deployment persists");
 
+            CheckInteractiveGarage(folder,scene,prefs,id,east,report,save);
             if(east==map.Snow)
             {
                 Start();

@@ -90,6 +90,7 @@ public sealed partial class Combat
         ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
         EndRun();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         (home,rival)=(rival,home);
+        RestoreVehiclePresets();
         (TeamCredits,enemyCredits)=(enemyCredits,TeamCredits);
         orbit=driveSpeed=waitUntil=hold=aid=pingUntil=0;
         foreach(var v in rival.Vehicles){v.ReservedUntil=0;v.FactoryWaiting=v.CallCrew=false;if(v.Autonomous)v.Returning=false;}

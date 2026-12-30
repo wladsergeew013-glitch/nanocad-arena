@@ -20,6 +20,7 @@ public sealed partial class Combat
         gear.Configured=gear.Customized=true;
         home.Module=type;
         gear.Spec=home.GearSet;
+        RememberVehicle(home.Unit,gear.Spec);
         home.Lock=0;home.Seeker=null;
         home.NextAttack=Math.Max(home.NextAttack,Time+.6);
         Cue(Sound.Order);

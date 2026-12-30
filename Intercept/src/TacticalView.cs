@@ -98,6 +98,31 @@ public sealed partial class Combat
     {
         double scale=input.PointerScale>0?input.PointerScale:1;
         V move=new(input.Dx*scale,-input.Dy*scale,0);
+        if(garageOpen&&bench!=0&&!fundOpen)
+        {
+            if(input.Aim){rotatingRig=false;ClearFittings();}
+            if(rotatingRig&&mouseHeld)
+            {
+                rigTravel+=move;
+                if(rigClick!=0&&rigTravel.Length>=5)
+                {
+                    rigClick=0;
+                    move=rigTravel;
+                }
+                if(rigClick==0)
+                {
+                    angle=Math.IEEERemainder(angle+move.X*.009,Math.Tau);
+                    workshopTilt=Math.Clamp(workshopTilt-move.Y*.006,-1.2,1.2);
+                }
+                if(!input.Fire)
+                {
+                    rotatingRig=false;
+                    if(rigClick!=0){WorkshopKey(rigClick);Cue(Sound.Panel);}
+                }
+                return;
+            }
+        }
+        rotatingRig=false;
         bool zoom=MapCanvas&&mapView.Level>0;
         bool newDrag=MapCanvas&&!mouseHeld&&input.Fire&&input.SpaceHeld&&TacticalView.Contains(pointer);
         if(newDrag)mapPanning=true;

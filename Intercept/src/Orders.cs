@@ -62,6 +62,7 @@ public sealed partial class Combat
         foreach(var b in Bots)ClearTasks(b);
         beforeFieldBuild=null;ResetSectors();ResetSupport();construction.Clear();toolSite=null;toolTick=-1;releaseTool=false;
         StartIndustry(manual||RoundNumber==0);
+        RestoreVehiclePresets();
         TeamCredits=enemyCredits=2400;
         bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
         cursor=Strongholds.DropAim(Side<0);incomeAt=Time+WarmupDuration+5;

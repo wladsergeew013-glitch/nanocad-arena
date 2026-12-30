@@ -37,7 +37,7 @@ public sealed partial class Combat
         if(home.Research<MinimumTech(bench))
         {Show("Сначала откройте модель в M → 5","Unlock the model in M → 5 first");return;}
         if(line.Unit==0)line.Start(Math.Max(Time,freezeEnds));
-        line.Unit=bench;line.Spec=CurrentRig(bench);line.Manual=true;
+        line.Unit=bench;line.Spec=WorkshopState()?.Shown??CurrentRig(bench);line.Manual=true;
         line.RetryAt=0;
         string name=ChassisName(bench,Side<0,Language);
         int no=index+1;

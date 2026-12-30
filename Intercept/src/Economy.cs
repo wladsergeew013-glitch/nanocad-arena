@@ -213,7 +213,7 @@ public sealed partial class Combat
             }
         }
     }
-    private void Invest(int key,bool local)
+    private void Invest(int key,bool local,Rig? draft=null)
     {
         var b=local?home:rival;
         if(key==4){ExpandGrid(local);return;}
@@ -227,7 +227,7 @@ public sealed partial class Combat
             if(b.Generator==0 || b.Research<MinimumTech(key-6)){Note("Нужны генератор и исследование базы","Generator and research required");return;}
             if(b.Power<Energy[key]){Note("Мало энергии","More power required");return;}
             bool requested=local&&(!planning||b.Order>0);
-            var ticket=requested&&planning?b.HQ.Queue[0]:new Ticket(key-6,RecipientChoice);
+            var ticket=requested&&planning?b.HQ.Queue[0]:new Ticket(key-6,RecipientChoice,draft);
             if(requested&&ticket.Seat==Delivery.Player&&!CanExchange){Note("Сначала выйдите из кабины","Leave the vehicle first");return;}
             bool east=(local?Side:-Side)<0;
             if(!east)
@@ -242,6 +242,8 @@ public sealed partial class Combat
             if(air?!ParkingClear(key-6,spawn):!FindPad(key-6,east,out spawn))
             {Note("Площадка занята. Освободите выезд","No clear parking pad");return;}
             if(!Pay(b,Purchase.Vehicle,Prices[key],Energy[key],item:key-6))return;
+            // Failed placement, payment or a full vehicle cap must leave the template untouched.
+            if(draft is {} plan)SaveEquipment(key-6,plan);
             b=RollOut(b,key-6,east,spawn,air,ticket.Loadout,requested,!requested&&(!local||autoEconomy));
             if(requested)
             {
@@ -479,6 +481,14 @@ public sealed partial class Combat
             if(b==awaitingSeat)CancelSeat(lost:true);
             b.CallCrew=false;b.ReservedUntil=0;if(b==home)DriverLost();
             LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;WorldSound(Sound.Detonate,b.Wreck,true);
+            if(garageOpen&&bench!=0&&workshopVehicle==b&&workshopSerial==b.Serial)
+            {
+                // Invalidate only the wreck's unfinished changes. A fresh
+                // order must use the last fitted loadout and the current seat.
+                workshopVehicle=null;workshopSerial=0;rotatingRig=false;
+                ClearFittings();
+                Show("Машина потеряна. Открыт новый корпус","Vehicle lost. Showing a new hull");
+            }
             if(personal)Award(650);
         }
     }
