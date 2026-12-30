@@ -54,7 +54,7 @@ $exe = Join-Path $demo 'InterceptDemo.exe'
 if ($Verify) {
     $run = Join-Path $proof ([Guid]::NewGuid().ToString('N'))
     $visual = New-Item -Path (Join-Path $run 'windows') -ItemType Directory -Force
-    foreach ($test in '--verify','--garage-test','--crews-test','--supply-test','--cabin-test','--tactics-test','--engineer-test','--sights-test') {
+    foreach ($test in '--verify','--garage-test','--crews-test','--supply-test','--cabin-test','--tactics-test','--engineer-test','--sights-test','--command-test') {
         $child = Start-Process -FilePath $exe -WorkingDirectory $demo -WindowStyle Hidden -PassThru -Wait -ArgumentList $test, ('"' + $visual.FullName + '"')
         if ($child.ExitCode -ne 0) { throw "EXE $test failed. See $($visual.FullName)\error.txt" }
     }
@@ -85,6 +85,10 @@ if ($Verify) {
         $autoB = Get-FileHash -LiteralPath (Join-Path $results 'autopilot-check.txt')
         if($autoA.Hash -ne $autoB.Hash){throw 'Autopilot checks disagree.'}
         Write-Output "Identical autopilot checks $($autoA.Hash)"
+        $deskA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'desk-check.txt')
+        $deskB = Get-FileHash -LiteralPath (Join-Path $results 'desk-check.txt')
+        if ($deskA.Hash -ne $deskB.Hash) { throw 'Tactical map controls disagree.' }
+        Write-Output "Identical map controls $($deskA.Hash)"
         $outfitA = Get-FileHash -LiteralPath (Join-Path $visual.FullName 'outfit-check.txt')
         $outfitB = Get-FileHash -LiteralPath (Join-Path $results 'outfit-check.txt')
         if ($outfitA.Hash -ne $outfitB.Hash) { throw 'Infantry loadouts disagree.' }

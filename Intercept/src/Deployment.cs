@@ -84,19 +84,23 @@ public sealed partial class Combat
     }
     private void MapClick()
     {
-        if(buildMode==OfficePage)
+        if(!direct&&!treeOpen&&!garageOpen)
         {
-            int hit=CommandScreen.OfficeHit(pointer);
-            if(hit!=0)Command(hit);
-            else if(pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251)Command('Y');
-            else if(pointer.X>=-747&&pointer.X< -588&&pointer.Y>=-290&&pointer.Y<=-251)ToggleEconomy();
-            return;
+            if(CommandScreen.FundsZone(pointer)){Command('Y');return;}
+            if(CommandScreen.AutoZone(pointer)){ToggleEconomy();return;}
+            if(buildMode==OfficePage)
+            {
+                int hit=CommandScreen.OfficeHit(pointer);
+                if(hit!=0)Command(hit);
+                return;
+            }
+            if(buildMode==0)
+            {
+                if(CommandScreen.PriorityButton(pointer)){TogglePriority();return;}
+                if(CommandScreen.SquadZone(pointer)){Command('R');return;}
+                if(CommandScreen.EngineerZone(pointer)){Command('N');return;}
+            }
         }
-        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-588&&pointer.X<=-261&&pointer.Y>=-290&&pointer.Y<=-251){Command('Y');return;}
-        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-747&&pointer.X<=-265&&pointer.Y>=-290&&pointer.Y<=-251){ToggleEconomy();return;}
-        if(!direct&&!garageOpen&&!treeOpen&&buildMode==0&&CommandScreen.PriorityButton(pointer)){TogglePriority();return;}
-        if(!direct&&!treeOpen&&!garageOpen&&pointer.X>=-745&&pointer.X<=-360&&pointer.Y>=-345&&pointer.Y< -314)
-        {Command('R');return;}
         if(buildMode>0)
         {
             if(CommandScreen.OnMap(pointer))BuildAtMark();
@@ -193,29 +197,19 @@ public sealed partial class Combat
         }
         if(Dead)
         {
-            if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314){Command('N');return;}
-            if(pointer.X<70||pointer.X>755)return;
-            if(pointer.Y>=-305&&pointer.Y<=-219)
-            {
-                if(pointer.X>=386&&HelpWindow(null)>0)CallMedic();
-                else DeployKey(13);
-                return;
-            }
+            bool waiting=Time<deadAt+playerWave;
+            if(waiting&&CommandScreen.RescueAt(pointer)){CallMedic();return;}
+            if(CommandScreen.LaunchAt(pointer,waiting)){DeployKey(13);return;}
             if(Side>0&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}
-            if(pointer.Y>=-119&&pointer.Y< -51&&pointer.X>=85&&pointer.X<745)
-            {
-                int cell=(int)(pointer.X-85);
-                if(cell%167<159)SelectClass(cell/167);
-                return;
-            }
+            if(CommandScreen.KitAt(pointer) is >=0 and var kit){SelectClass(kit);return;}
             int choice=CommandScreen.SpawnHit(pointer,Side<0);
             if(choice>=0)deployIndex=choice;
         }
-        else if(pointer.X>=-357&&pointer.X<=-10&&pointer.Y>=-345&&pointer.Y< -314)Command('N');
         else
         {
             int hit=CommandScreen.PanelHit(pointer,Side<0);
-            if(hit>CommandScreen.Equipment)
+            if(hit=='0')ChooseOrder(hit);
+            else if(hit>CommandScreen.Equipment)
             {
                 garageOpen=true;
                 ViewVehicle(hit-CommandScreen.Equipment);

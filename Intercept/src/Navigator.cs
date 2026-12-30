@@ -126,7 +126,8 @@ internal static partial class CommandScreen
             var job=b.Job.Length==0?L("Пехота","Infantry"):b.Job;
             return b.IsCt==home.East
                 ?"#"+b.Id+"   "+job+"   /   "+b.Life+" HP"+(b.ProjectPercent>=0?
-                    L("   /   Монтаж ","   /   Build ")+b.ProjectPercent+"%":L("   /   ЛКМ выбрать","   /   LMB select"))
+                    L("   /   Монтаж ","   /   Build ")+b.ProjectPercent+"%":
+                    field.Targeting.Action!=0||field.Build!=0||g.Dead&&!field.Direct?"":L("   /   ЛКМ выбрать","   /   LMB select"))
                 :L("Противник   /   ","Enemy   /   ")+job;
         }
         foreach(var force in new[]{home,g.Economy.Rival})

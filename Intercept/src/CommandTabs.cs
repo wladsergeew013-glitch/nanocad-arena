@@ -7,6 +7,7 @@ public sealed partial class Combat
     private int topic;
     private void OpenDesk(Desk desk)
     {
+        DropTarget();
         if(desk!=Desk.Build)LeaveFieldBuild();
         if(desk==Desk.Deploy)
         {
@@ -36,8 +37,9 @@ public sealed partial class Combat
         if(CommandScreen.TabAt(point) is {} next){OpenDesk(next);return true;}
         if(point.Y<318)return false;
         if(fundOpen)return false;
-        if(point.X>=412&&point.Y<364)
+        if(point.X>=412&&point.X<=772&&point.Y<362)
         {
+            DropTarget();
             if(Dead)CallMedic();
             else {fundOpen=true;fundPage=0;noticeUntil=0;}
         }
@@ -125,7 +127,7 @@ internal static partial class CommandScreen
                 Desk.Map=>L("M     Обстановка и место высадки","M     Situation and deployment"),
                 Desk.Orders=>L("R     Выберите бойцов рамкой. ПКМ отправляет их к цели.","R     Drag to select. Right-click a destination."),
                 Desk.Garage=>L("V     Машины, модули и очередь производства","V     Vehicles, loadouts and production"),
-                Desk.Research=>L("Выберите узел для просмотра. Подтвердите покупку отдельно.","Inspect any node. Confirm research separately."),
+                Desk.Research=>L("Выберите технологию для просмотра. Enter подтверждает изучение.","Inspect any technology. Enter confirms research."),
                 Desk.Build=>L("N     Закажите постройку или назначьте инженера.","N     Order a building or assign an engineer."),
                 Desk.HQ=>L("J     Лаборатория, завод и набор пехоты","J     Laboratory, factory and recruitment"),
                 _=>!g.Dead?L("Закрыть карту и вернуться в бой","Close map and resume"):
@@ -148,7 +150,7 @@ internal static partial class CommandScreen
             }
             string stock=Resources.Draw(g,shapes,labels,p,-480,318,220);
             if(stock.Length!=0)hint=stock;
-            bool hotCall=p.X>=412&&p.Y>=318&&p.Y<364;
+            bool hotCall=p.X>=412&&p.X<=772&&p.Y>=318&&p.Y<362;
             bool ask=g.Dead&&g.Support.Self.Open;
             R(412,318,360,44,hotCall&&(!g.Dead||ask)?0x2F5167:card);
             if(ask)
@@ -157,11 +159,17 @@ internal static partial class CommandScreen
                 T(472,331,g.Rescue.Called?g.Rescue.Medic>0?L("Иду к тебе","On my way"):L("Ищем союзника","Searching"):
                     h.East?L("Позвать механика","Call mechanic"):L("Позвать медика","Call medic"),19,cold);
             }
-            else T(433,331,g.Dead?ExitLabel(g,front.Selected):L("Y    Бюджет штаба","Y    HQ budget"),18,g.Dead?soft:cold);
+            else
+            {
+                Glyph(shapes,g.Dead?DeskGlyph.Ping:DeskGlyph.Budget,443,340,g.Dead?soft:cold);
+                T(472,331,g.Dead?ExitLabel(g,front.Selected):L("Бюджет штаба","HQ budget"),18,g.Dead?soft:cold);
+                if(!g.Dead)T(739,331,"Y",16,soft);
+            }
             if(hotCall)hint=ask?(g.Rescue.Called?AidHud.Hint(g):L("Позвать ближайшего свободного союзника для помощи","Request the nearest free responder")):
-                g.Dead?AidHud.Hint(g):L("Y     Резерв, автоматические расходы и история покупок","Y     Reserve, automated spending and transaction history");
+                g.Dead?front.Issue.Length>0?front.Issue:ExitLabel(g,front.Selected):L("Y     Резерв, автоматические расходы и история покупок","Y     Reserve, automated spending and transaction history");
         }
         if(hint.Length==0)hint=labels.Find(t=>t.Tooltip!=null)?.Tooltip??"";
+        if(hint.Length==0)hint=DeskHelp(g);
         if(hint.Length>0)
         {
             labels.RemoveAll(t=>t.Position.Y< -411);

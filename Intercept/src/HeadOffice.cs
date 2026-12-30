@@ -49,7 +49,7 @@ internal static partial class CommandScreen
     {
         bool Inside(int x,int y,int w,int h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(Inside(-244,-290,240,39))return 'J';
-        if(Inside(-744,-338,430,39))return 'N';
+        if(Inside(-746,-334,742,39))return 'N';
         if(Inside(82,94,328,113))return '1';
         if(Inside(420,94,328,113))return '2';
         if(Inside(498,38,250,42))return '3';
@@ -85,12 +85,6 @@ internal static partial class CommandScreen
             else PortHud.Box(list,p.X-4,p.Y-4,8,8,tint);
         }
     }
-    private static void OfficeFooter(CombatSnapshot g,List<ScreenPolygon> list,List<ScreenLabel> labels)
-    {
-        PortHud.Box(list,-244,-290,240,39,raised);
-        labels.Add(new(new V(-226,-276,90),g.Language.Pick("J   К карте","J   Back to map"),16,cold));
-        labels.Add(new(new V(-741,-324,90),g.Language.Pick("N   Инженер   /   Полевые постройки и сбор металла","N   Engineer   /   Fieldworks and metal"),16,ink));
-    }
     private static void DrawOffice(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         var h=g.Economy.Home;var c=h.Campus;var s=g.Limits;
@@ -118,7 +112,10 @@ internal static partial class CommandScreen
             bool active=c.Construction==kind;
             int tone=active?gold:lab?blue:cold;
             R(x,94,328,113,Face('1'+i));R(x,94,4,113,tone);
-            TechIcon(shapes,new V(x,131,0),lab?12+Math.Max(0,tier-1):6+Math.Max(0,tier-1),tone);
+            R(x+13,143,50,53,bg);
+            if(lab)Resources.Icon(shapes,Resources.Science,x+38,169,18,tone);
+            else Glyph(shapes,DeskGlyph.Plant,x+38,169,tone,17);
+            for(int j=0;j<cap;j++)R(x+13+j*18,139,14,3,j<tier?tone:low);
             T(x+76,176,lab?L("Лаборатория","Laboratory"):tier==0?L("Завод I","Factory I"):tier==1?L("Завод II","Factory II"):L("Заводы I + II","Factories I + II"),19);
             T(x+76,152,tier==0?L("Нет здания","No building"):(lab?L("Уровень ","Level "):L("Заводы ","Factories "))+tier+" / "+cap,15,tone);
             T(x+302,178,(i+1).ToString(),15,soft);
@@ -140,7 +137,9 @@ internal static partial class CommandScreen
         T(84,51,L("ПОПОЛНЕНИЕ","REINFORCEMENTS"),17);
         T(298,52,L("Вакансии  ","Vacancies  ")+g.OpenPositions,15,soft);
         R(498,38,250,42,hover=='3'?0x365876:g.ReplaceLosses?0x224448:raised);
-        T(512,53,g.ReplaceLosses?L("3   Автонабор вкл.","3   Auto-fill on"):L("3   Автонабор выкл.","3   Auto-fill off"),16,g.ReplaceLosses?cold:gold);
+        Glyph(shapes,g.ReplaceLosses?DeskGlyph.Auto:DeskGlyph.Hand,521,59,g.ReplaceLosses?cold:gold,10);
+        T(545,53,g.ReplaceLosses?L("Автонабор вкл.","Auto-fill on"):L("Автонабор выкл.","Auto-fill off"),16,g.ReplaceLosses?cold:gold);
+        T(722,53,"3",16,soft);
         for(int i=0;i<6;i++)
         {
             int x=82+i%2*338,y=-38-74*(i/2);
@@ -159,10 +158,16 @@ internal static partial class CommandScreen
                 Resources.Price(g,shapes,labels,x+57,y+12,Army.Cost(kind,h.Mask));
                 T(x+146,y+12,points+(points==1?L(" место"," slot"):L(" места"," slots")),15,soft);
             }
-            else T(x+57,y+12,L("Нужна наука   ","Research   ")+Tech.Topic(Army.Requires(kind),h.East,g.Language),15,hot);
+            else
+            {
+                Glyph(shapes,DeskGlyph.Locked,x+65,y+18,hot,8);
+                T(x+84,y+12,Tech.Topic(Army.Requires(kind),h.East,g.Language),15,hot);
+            }
         }
         T(83,-225,L("Очередь","Queue"),16,soft);
-        R(606,-238,142,36,Face('X'));T(617,-225,L("X   Отменить","X   Undo"),14,ink);
+        R(606,-238,142,36,Face('X'));
+        Glyph(shapes,DeskGlyph.Cancel,623,-220,g.OrdersForHQ.Length==0?soft:hot,8);
+        T(642,-225,L("Отмена  X","Undo  X"),15,g.OrdersForHQ.Length==0?soft:ink);
         for(int i=0;i<3;i++)
         {
             int x=185+i*138;

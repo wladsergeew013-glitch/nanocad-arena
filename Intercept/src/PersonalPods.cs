@@ -95,6 +95,9 @@ public sealed partial class Combat
         PadStatus.Covered=>Language.Pick("Нужна открытая площадка вдали от ядра","Pick open ground away from the core"),
         _=>""
     };
+    private Bot? WaitingPassenger()=>Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&
+        Time+DropPod.Duration>=b.DeadAt+b.WaveDelay&&Ready(b.Id)<=Time&&(!planning||!NeedsCrewAtHome(b)));
+
     private void RequestPod(V mark,bool local)
     {
         void Note(string ru,string en){if(local)Show(ru,en);}
@@ -104,8 +107,7 @@ public sealed partial class Combat
             var h=BaseFor(false).HQ;
             if(!h.ReplaceLosses&&h.Training.Count==0)
             {Note("Нет заказа на пополнение   /   J","Queue a replacement   /   J");return;}
-            var ally=Bots.FirstOrDefault(b=>!b.IsCt&&!b.Alive&&!b.Pilot&&b!=seat&&!b.Taken&&b.DeadAt>=0&&
-                Time+DropPod.Duration>=b.DeadAt+b.WaveDelay&&Ready(b.Id)<=Time&&(!planning||!NeedsCrewAtHome(b)));
+            var ally=WaitingPassenger();
             if(ally==null){Note("Нет ожидающих бойцов","Nobody waiting");return;}
             id=ally.Id;
         }

@@ -8,7 +8,7 @@ public sealed partial class Combat
 
     private void UseGroup(int slot,bool save,bool erase=false)
     {
-        dragOrigin=null;
+        DropTarget();dragOrigin=null;
         dragTask=null;
         int n=slot+1;
         if(erase)
@@ -56,6 +56,7 @@ public sealed partial class Combat
         if(from<0)return false;
         var lead=Squad().FirstOrDefault(Picked);
         if(lead==null||from>=lead.Tasks.Count)return true;
+        DropTarget();
         var drag=new DragTask(selectedMask,from,lead.Tasks.Select(s=>s.Batch).ToArray());
         if(input.Aim)EditQueue(drag,-1,false);
         else dragTask=drag;

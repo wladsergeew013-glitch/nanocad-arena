@@ -290,34 +290,18 @@ internal static partial class CommandScreen
             }
             if(!field.Direct)
             {
-                string hint=field.Build==Combat.OfficePage?L("Л   Лаборатория     З   Завод","L   Laboratory     F   Factory"):
+                string hint=field.Targeting.Action=='0'?L("ЛКМ  Подтвердить    ПКМ  Отмена","LMB  Confirm    RMB  Cancel"):
+                    field.Build==Combat.OfficePage?L("Л   Лаборатория     З   Завод","L   Laboratory     F   Factory"):
                     field.Build==9?L("Укажите М, остов или постройку","Pick a yard, wreck or wall"):
                     field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
                     field.Build==6?L("Башня на своей базе","Tower at allied base"):
                     field.Build==3?L("Выберите энергоузел E","Select an E node"):L("Выберите свой флаг","Select an allied flag"):deployment?
-                    L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
+                    !h.East&&front.Selected==5?L("ЛКМ  Метка   ПКМ  Снять","LMB  Pin   RMB  Unpin"):L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
                 T(-740,218,hint,15,cold);
                 T(-353,218,view.Level==0?L("Колесо  Приблизить","Wheel  Zoom in"):L("Пробел + ЛКМ  Сдвиг","Space + LMB  Pan"),15,soft);
             }
-            if(!field.Direct)
-            {
-                Box(-746,-290,154,39,g.Automatic?0x224448:raised);
-                T(-731,-276,g.Automatic?L("T   АВТО","T   AUTO"):L("T   ВРУЧНУЮ","T   MANUAL"),16,g.Automatic?cold:gold);
-                bool hovered=front.Pointer.X>=-588&&front.Pointer.X<=-261&&front.Pointer.Y>=-290&&front.Pointer.Y<=-251;
-                Box(-588,-290,327,39,hovered?0x315977:raised);
-                T(-573,-276,L("Y  БЮДЖЕТ","Y  BUDGET"),16,cold);
-                T(-465,-276,L("Резерв и расходы","Limits and log"),15,soft);
-                if(field.Build==0)
-                {
-                    PriorityAction(g,shapes,labels);
-                    T(-742,-308,g.Dead?!h.East&&front.Selected==5?
-                        L("ЛКМ   Закрепить    ПКМ   Снять метку","LMB   Pin    RMB   Unpin"):L("ЛКМ   Выбрать место","LMB   Choose spawn"):L("1  Автономно    2  К метке и закрыть","1  Auto     2  Rally and close"),17,cold);
-                    T(-742,-335,L("R   Отряд   /   Выделите рамкой ЛКМ","R   Squad   /   Drag with LMB"),16,gold);
-                    T(-352,-335,g.Dead?L("N   Инженер","N   Engineer"):L("N   Строительство","N   Construction"),16,gold);
-                }
-                else if(field.Build==Combat.OfficePage)OfficeFooter(g,shapes,labels);
-                else BuildPanel.Footer(g,shapes,labels);
-            }
+            if(!field.Direct&&field.Targeting.Action=='0')TargetStrip(g,shapes,labels);
+            else if(!field.Direct)ActionRow(g,shapes,labels);
             Box(58,-337,716,625,card);
             if(field.Build==Combat.OfficePage)DrawOffice(g,shapes,labels);
             else if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
@@ -328,23 +312,15 @@ internal static partial class CommandScreen
             }
             else DrawCommandPanel(g,shapes,labels);
         }
-        var size=g.Strength(h.East);
-        int band=field.Tree?-398:-380;
-        Box(-772,band-11,1544,39,card);Box(-772,band-11,5,39,Banner.Color(h.East));
-        T(-749,band,L("МАТЧ  ","MATCH  ")+g.MatchClock(),18,ink);
-        T(-567,band,L("ОТРЯД  ","TEAM  ")+size.Count+" / "+size.Limit,18,cold);
-        T(-350,band,L("Пешком  ","On foot  ")+size.Foot,17);
-        T(-186,band,L("Пилоты  ","Pilots  ")+size.Pilots,17,blue);
-        T(-36,band,(h.East?L("Ремонт  ","Repair  "):L("Ранены  ","Wounded  "))+size.Wounded,17,gold);
-        T(128,band,L("Высадка  ","Deploy  ")+size.Returning,17,soft);
-        T(355,band,L("TAB   Состав","TAB   Roster"),17,cold);
-        if(!field.Tree&&!field.Direct&&field.Build==0)T(590,band,L("R   Отряд","R   Squad"),17,cold);
-        T(-742,-435,detail.Length>0?detail:g.Notice,17,gold);
-        T(483,-435,field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
+        StrengthBar(g,shapes,labels);
+        string note=detail.Length>0?detail:g.Notice;
+        if(note.Length>0)T(-742,-435,note,Math.Min(17,1820d/note.Length),gold);
+        T(483,-435,field.Targeting.Active?L("Esc   Отмена","Esc   Cancel"):field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
         Header(g,shapes,labels);
         V tip=front.Pointer;
         if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip);
-        shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
+        if(field.Targeting.Action!=0&&OnMap(tip))TargetCross(g,shapes);
+        else shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=lines};
     }
 }

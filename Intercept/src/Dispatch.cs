@@ -18,6 +18,7 @@ public readonly record struct OrderStop(V Point,bool Hold,int Flag=-1,int Node=-
 
 public sealed partial class Combat
 {
+    private bool rosterHeld;
     private bool direct,holdRally,extendOrder,modifyGroup,dragAdd;
     private int selection;
     private Formation selectedMask;
@@ -42,13 +43,13 @@ public sealed partial class Combat
     private bool Picked(Bot b)=>(selectedMask&Bit(b))!=0;
     private void SelectGroup(Formation mask)
     {
-        dragTask=null;
+        DropTarget();dragTask=null;
         selectedMask=mask;
         selection=mask==0?0:Squad().FirstOrDefault(Picked)?.Id??0;
         if(selection==0)selectedMask=0;
         else if(LargeBattle)squadPage=Squad().TakeWhile(b=>b.Id!=selection).Count()/9;
     }
-    private void ClearGroup(){dragTask=null;dragOrigin=null;selection=0;selectedMask=0;}
+    private void ClearGroup(){rosterHeld=false;DropTarget();dragTask=null;dragOrigin=null;selection=0;selectedMask=0;}
     private void Pick(Bot b)=>SelectGroup(modifyGroup?selectedMask^Bit(b):Bit(b));
     private V Badge(Bot b,UnitPin[]? pins)=>RideOf(b) is {} vehicle?mapView.Vehicle(vehicle.View(Side<0,Time),sectors):
         UnitPin.Locate(pins,b.Id,mapView.Plot(b.Eye));
@@ -56,8 +57,14 @@ public sealed partial class Combat
     {
         bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
         if(!canSelect)dragOrigin=null;
-        if(!MapOpen)return;
-        if(NavigationClick(input))return;
+        if(!MapOpen||input.Score)return;
+        if(!fundOpen&&!garageOpen&&dragOrigin==null&&dragTask==null&&input.Fire&&!mouseHeld&&CommandScreen.RosterAt(pointer,treeOpen))
+        {
+            targetHeld=false;rosterHeld=score=true;return;
+        }
+        if(!canSelect||fundOpen||!direct&&(targetOrder!='0'||Dead))DropTarget();
+        if(NavigationClick(input)){targetHeld=false;return;}
+        if(ChoosingOrder&&TargetButtons(input))return;
         if(input.Fire&&!mouseHeld&&dragOrigin==null&&dragTask==null&&TabClick(pointer))return;
         if(fundOpen)
         {
@@ -137,7 +144,8 @@ public sealed partial class Combat
             if(members.Length>1){Show("Выберите одного пилота","Choose a single pilot");return;}
             ToggleDriver(members[0]);return;
         }
-        if(key is 'B' or 'E' or 'X')GiveOrder(key);
+        if(key is 'B' or 'E')PointCommand(key);
+        else if(key=='X')GiveOrder(key);
     }
     private Bot? MemberAtPointer()
     {
@@ -169,8 +177,8 @@ public sealed partial class Combat
         else if(LargeBattle&&pointer.Y>=230&&pointer.Y<274&&
                 (pointer.X is >=466 and <559 or >=655 and <748))TurnSquadPage(pointer.X<607?-1:1);
         else if(CommandScreen.RowAt(pointer) is >=0 and var row)DispatchKey('0'+row);
-        else if(pointer.X>=81&&pointer.X<=752&&pointer.Y<=-202&&pointer.Y>=-275)
-            DispatchKey(pointer.X<306?'E':pointer.X<530?'B':'X');
+        else if(CommandScreen.OrderButton(pointer) is int action&&action!=0)
+            ChooseOrder(action);
     }
 
     private int YardNearOrder(V point)
@@ -230,8 +238,9 @@ public sealed partial class Combat
     }
     private void GiveOrder(int key)
     {
-        bool clear=key=='X',hold=key=='B',append=!clear&&extendOrder;
-        var group=Squad().Where(b=>(b.Alive||b.Pilot)&&(selectedMask==0?b.Priority==null&&b.Project?.Directed!=true:Picked(b))).ToArray();
+        bool clear=key=='X',hold=key=='B',append=!clear&&(extendOrder||queueNext);
+        DropTarget();
+        var group=Squad().Where(CanOrder).ToArray();
         if(group.Length==0&&(!clear||selectedMask!=0))
         {Show("Нет свободных бойцов","No available units");return;}
         if(append&&group.Any(b=>b.Tasks.Count>=MaxOrders))

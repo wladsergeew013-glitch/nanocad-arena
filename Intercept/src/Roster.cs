@@ -128,16 +128,21 @@ public sealed partial class Combat
         if(pick==null){Show("Нет свободного бойца","No available crew");return;}
         ToggleDriver(pick);
     }
+    private string DriverIssue(Bot bot)
+    {
+        if(Equipped(home))return Language.Pick("Работает автопилот. Боец останется в отряде","Autopilot active. Unit stays with squad");
+        if(approaching==bot||home.Driver==bot)return "";
+        if(Driving||home.Driver!=null||approaching!=null)return Language.Pick("Место пилота занято","Driver seat occupied");
+        if(!bot.Alive||bot.Enemy||EnRoute(bot)||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
+            return Language.Pick("Нужны свободный боец и техника","Need available unit and vehicle");
+        if(home==awaitingSeat)return Language.Pick("Сначала отмените свою посадку","Cancel your boarding first");
+        return "";
+    }
     private void ToggleDriver(Bot bot)
     {
-        if(Equipped(home)){Show("Работает автопилот. Боец останется в отряде","Autopilot active. Unit stays with squad");return;}
+        if(DriverIssue(bot) is {Length:>0} reason){Show(reason,reason);return;}
         if(approaching==bot){CancelPickup(home);waitUntil=Time+15;Cue(Sound.Order);return;}
         if(home.Driver==bot){LeaveVehicle(home,false);Cue(Sound.Order);return;}
-        if(Driving||home.Driver!=null||approaching!=null)
-        {Show("Место пилота занято","Driver seat occupied");return;}
-        if(!bot.Alive||bot.Enemy||EnRoute(bot)||bot.Id==builder||bot==seat||home.Unit==0||home.AirUntil>Time)
-        {Show("Нужны свободный боец и техника","Need available unit and vehicle");return;}
-        if(home==awaitingSeat){Show("Сначала отмените свою посадку","Cancel your boarding first");return;}
         if(!SendDriver(home,bot)){Show("Нет пути до машины","No route to vehicle");return;}
         home.FactoryWaiting=home.CallCrew=false;waitUntil=0;
         Cue(Sound.Order);Show("Боец идёт к машине    R  Отмена в ангаре","Pilot en route    R  Cancel in garage");

@@ -20,6 +20,11 @@ if(args.Length==3&&args[0]=="--room-test")
     RoomTrial.Run(scene,session,pilot,args[1],args[2]);
     return;
 }
+if(args.Length==2&&args[0]=="--command-test")
+{
+    DeskChecks.Run(args[1],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
+    return;
+}
 if(args.Length==2&&args[0]=="--field")
 {
     Directory.CreateDirectory(args[1]);
@@ -496,6 +501,9 @@ foreach(bool detailed in new[]{false,true})
 FieldChecks.Run(scene);
 VehicleChecks.Run(scene);
 if(args.Length==1)MossChecks.Run(args[0],(name,frame)=>{
+    CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
+});
+if(args.Length==1)DeskChecks.Run(args[0],(name,frame)=>{
     CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
 });
 if(args.Length==1)OutfitChecks.Run(args[0],(name,frame)=>{

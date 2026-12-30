@@ -94,14 +94,6 @@ internal static class BuildPanel
             CommandScreen.Bracket(shapes,p,23,g.Blueprint.Ready?Gold:0xFA7C55);
         }
     }
-    internal static void Footer(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
-    {
-        string L(string a,string b)=>g.Language.Pick(a,b);
-        bool over=Hit(g.Front.Pointer)=='N';
-        PortHud.Box(shapes,-244,-290,240,39,over?Mint:Panel);
-        labels.Add(new(new V(-226,-276,90),L("N   К карте","N   Back to map"),16,over?Bg:Mint));
-        labels.Add(new(new V(-742,-324,90),g.Blueprint.CanCancel?L("F   К стройке    X   Отозвать    R   Сменить исполнителя","F   Locate    X   Cancel    R   Switch builder"):L("ЛКМ   Подтвердить    R   Исполнитель    M   Назад","LMB   Confirm     R   Builder     M   Back"),17,Ink));
-    }
     internal static void Draw(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         var state=g.Blueprint;var h=g.Economy.Home;
@@ -122,7 +114,8 @@ internal static class BuildPanel
             int x=X(k),color=selected?Mint:Muted;
             R(x,169,329,49,selected?0x205261:hover==Direct+k?0x325877:Panel);
             R(x,169,329,3,color);
-            T(x+15,187,k==0?L("Своими руками","Field tool"):L("Инженер","Engineer")+
+            CommandScreen.Glyph(shapes,k==0?DeskGlyph.Hand:DeskGlyph.Gear,x+23,193,color);
+            T(x+47,187,k==0?L("Своими руками","Field tool"):L("Инженер","Engineer")+
                 (state.Engineer>0?"   #"+state.Engineer:""),18,g.Dead&&k==0?0x70869A:color);
             T(x+288,187,"R",15,Muted);
         }
@@ -178,14 +171,17 @@ internal static class BuildPanel
             T(102,-153,use,16,Muted);
         }
         R(82,-245,329,45,hover=='F'?0x335B75:Panel);
-        T(103,-228,active?L("F    К стройке","F    Locate job"):L("F    К инженеру","F    Find engineer"),17,state.Engineer>0?Mint:Muted);
+        CommandScreen.Glyph(shapes,DeskGlyph.Focus,107,-223,state.Engineer>0?Mint:Muted);
+        T(133,-228,active?L("F    К стройке","F    Locate job"):L("F    К инженеру","F    Find engineer"),17,state.Engineer>0?Mint:Muted);
         R(420,-245,329,45,state.CanCancel?(hover=='X'?0x7B4544:0x492F37):Panel);
-        T(440,-228,L("X    Отозвать заказ","X    Cancel job"),17,state.CanCancel?0xFFA377:0x7991A4);
+        CommandScreen.Glyph(shapes,DeskGlyph.Cancel,445,-223,state.CanCancel?0xFFA377:Muted,10);
+        T(470,-228,L("X    Отозвать заказ","X    Cancel job"),17,state.CanCancel?0xFFA377:0x7991A4);
         R(82,-317,667,57,state.Ready?(hover==13?0x94FCE8:Mint):0x243B50);
         string go=state.CanCancel?L("Заказ в работе","Order active"):
             !state.Ready?state.State:state.Delegated?L("Назначить    /    ","Assign    /    ")+state.Location:
             L("Отметить    /    ","Mark    /    ")+state.Location;
-        T(104,-295,go,state.Ready||state.CanCancel?19:16,state.Ready?Bg:state.CanCancel?Gold:Ink);
+        CommandScreen.Glyph(shapes,state.CanCancel?DeskGlyph.Timer:state.Ready?DeskGlyph.Ready:DeskGlyph.Locked,109,-289,state.Ready?Bg:state.CanCancel?Gold:Muted);
+        T(134,-295,go,Math.Min(state.Ready||state.CanCancel?19:16,(state.Ready?790:915)/Math.Max(1,go.Length)),state.Ready?Bg:state.CanCancel?Gold:Ink);
         if(state.Ready)T(667,-295,"ENTER",16,Bg);
     }
 }

@@ -18,7 +18,7 @@ internal static class ToolHud
     {
         labels.Add(new(new V(x-caption.Length*height*.3,y-height*.39,90),caption,height,c));
     }
-    private static void Icon(List<ScreenPolygon> list,int slot,double x,double y,double size,int c,int baseColor,bool east)
+    internal static void Icon(List<ScreenPolygon> list,int slot,double x,double y,double size,int c,int baseColor,bool east)
     {
         double k=size/24;
         void R(double a,double b,double w,double h,int color)=>PortHud.Box(list,x+a*k,y+b*k,w*k,h*k,color);

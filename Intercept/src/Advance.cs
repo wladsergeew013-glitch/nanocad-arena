@@ -12,9 +12,17 @@ public sealed partial class Combat
     {
         if(IsGuest){SendControls(keys);return false;}
         // Tab also covers the support chart opened directly from Q.
-        bool covered=Progression&&(MapOpen||callsOpen)&&keys.Score;
+        rosterHeld&=MapOpen&&keys.Fire;
+        bool covered=Progression&&(MapOpen||callsOpen)&&(keys.Score||rosterHeld);
         bool held=keys.Fire;
-        if(covered)keys=new GameInput(Score:true);
+        if(covered)
+        {
+            // A covered map cannot commit a held order, box selection or drag.
+            targetHeld=mapPanning=miniHeld=false;
+            dragTask=null;dragOrigin=null;pressedMember=null;
+            int[]? pages=LargeBattle?keys.Actions?.Where(k=>k is KeyActions.NextWeapon or KeyActions.PreviousWeapon or 'Q' or 'Z').ToArray():null;
+            keys=new GameInput(Score:true,Actions:pages);
+        }
         dt = Compat.Clamp(dt, 0, .08);
         var raw=keys;
         bool kitInput=ReadFieldKit(ref keys,dt);

@@ -30,6 +30,7 @@
     <Compile Include="../Checks/Intercept/AutopilotChecks.cs" />
     <Compile Include="../Checks/Intercept/PreviewChecks.cs" />
     <Compile Include="../Checks/Intercept/OutfitChecks.cs" />
+    <Compile Include="../Checks/Intercept/DeskChecks.cs" />
     <EmbeddedResource Include="../Intercept/assets/advisors.png;../Intercept/assets/maps.png;../Intercept/assets/port-dry.png" LogicalName="Art.%(Filename)" />
     <Compile Include="../Checks/Intercept/VehicleTrips.cs" />
     <EmbeddedResource Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" LogicalName="Docs.%(Filename)%(Extension)" />

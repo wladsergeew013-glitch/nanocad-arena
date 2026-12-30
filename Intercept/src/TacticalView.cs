@@ -14,7 +14,7 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
     internal double Scale=>Sector.MapScale*Zoom;
     internal V Center=>WorldMid+new V(OffsetX,OffsetY,0);
     internal static bool Contains(V p)=>p.X>=Left&&p.X<=Right&&p.Y>=Bottom&&p.Y<=Top;
-    internal V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
+    public V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
     internal const double TagHalfWidth=31,TagHalfHeight=14;
     // Try the outside of the compound first. When a zoomed HQ is close to
     // the frame corner the inner two diagonals can be busy with the factory.

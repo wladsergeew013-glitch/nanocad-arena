@@ -5,6 +5,7 @@ public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool
     public TacticalView View {get;init;}=default;
     internal UnitPin[]? Pins {get;init;}=default;
     internal V UnitIcon(int id,V eye)=>UnitPin.Locate(Pins,id,View.Plot(eye));
+    internal OrderPick Targeting {get;init;}=default;
     public V? Ping {get;init;}=default;
     public RadioCall Signal {get;init;}=default;
     public int Build {get;init;}=default;
@@ -44,7 +45,7 @@ public sealed partial class Combat
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
     private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?home.Groups.Select(group=>group.Word).ToArray():Array.Empty<int>(),
-        LocalGroups=direct&&LargeBattle?(Formation[])home.Groups.Clone():null,LocalUnits=LargeBattle?selectedMask:null,Page=direct?squadPage:0,
+        Targeting=OrderPreview(),LocalGroups=direct&&LargeBattle?(Formation[])home.Groups.Clone():null,LocalUnits=LargeBattle?selectedMask:null,Page=direct?squadPage:0,
         Focus=focusSector,Priority=attackSector,Topic=topic,Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask.Word,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetCommander()
     {
@@ -69,6 +70,17 @@ public sealed partial class Combat
     }
     private void Command(int key)
     {
+        if(!direct&&targetOrder=='0'&&key is not ('F' or 8 or KeyActions.NextWeapon or KeyActions.PreviousWeapon))
+        {
+            DropTarget();
+            if(key is '0' or 27 or 'X'){Cue(Sound.Panel);return;}
+        }
+        if(direct&&ChoosingOrder)
+        {
+            if(key is 27 or 'X'){DropTarget();Cue(Sound.Panel);return;}
+            if(key is 'N' or 'Y' or 'K' or 'J' or 'M' or 'R' or 'G' or 'V')DropTarget();
+        }
+        if(direct&&key=='P'){PointCommand(key);return;}
         if(MapNavigation(key))return;
         if(fundOpen){FundKey(key,extendOrder);return;}
         if(key=='Y')
@@ -172,7 +184,7 @@ public sealed partial class Combat
         if(key=='V'){garageOpen=true;noticeUntil=0;return;}
         if(key=='X'&&Side>0){airdrop=!airdrop;return;}
         if(key=='5'){treeOpen=true;return;}
-        if(key=='0'){Deploy(Side<0,cursor,true);return;}
+        if(key=='0'){PointCommand(key);return;}
         if(key>='7'&&key<='9'){RequestVehicle(key-'0');return;}
         if(key=='4'){QuickSite(3,true);return;}
         if(key=='6'){Invest(6,true);return;}

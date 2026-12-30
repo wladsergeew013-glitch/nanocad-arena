@@ -89,7 +89,10 @@ internal static partial class CommandScreen
             string branch=Tech.IsInfluence(i)?$"+{Tech.IncomeStep} "+L("ВЛ / 5 с","INF / 5 s"):(i+1).ToString("00")+"  "+note;
             T(p.X+78,p.Y+10,branch,15,color);
             if(known)
-                T(p.X+w-77,p.Y+14,h.East&&i==Tech.Autopilot?L("Всегда","Native"):L("Готово","Done"),15,cold);
+            {
+                Glyph(shapes,DeskGlyph.Ready,p.X+w-28,p.Y+34,cold,11);
+                if(h.East&&i==Tech.Autopilot)T(p.X+w-99,p.Y+14,L("Всегда","Native"),15,cold);
+            }
             else
             {
                 Resources.Icon(shapes,Resources.Science,p.X+w-64,p.Y+22,9,color);
@@ -97,12 +100,7 @@ internal static partial class CommandScreen
                     g.Front.Pointer.Y>=p.Y+9&&g.Front.Pointer.Y<p.Y+36;
                 labels.Add(new(new(p.X+w-46,p.Y+14,90),Tech.Price(i).ToString(),16,priceHover?ink:color)
                     {Tooltip=priceHover?Resources.CostDetail(g,Resources.Science,Tech.Price(i)):null});
-                if(!Open(i))
-                {
-                    R(p.X+w-34,p.Y+46,15,10,soft);
-                    R(p.X+w-31,p.Y+56,9,7,soft);
-                    R(p.X+w-29,p.Y+56,5,5,card);
-                }
+                if(!Open(i))Glyph(shapes,DeskGlyph.Locked,p.X+w-27,p.Y+51,soft,9);
             }
         }
         int fee=Tech.Price(active),tone=Tone(active);
@@ -155,10 +153,12 @@ internal static partial class CommandScreen
             T(316,-158,bonus,18,cold);
         }
         R(316,-231,425,52,LabButton(ptr)?0x2F5167:raised);
-        T(334,-213,L("Лаборатория в штабе","Laboratory at HQ"),18,ink);
+        TabIcon(shapes,345,-205,Desk.HQ,cold);
+        T(375,-213,L("Лаборатория в штабе","Laboratory at HQ"),18,ink);
         T(701,-213,"J",18,cold);
         R(316,-331,425,67,enabled?(ConfirmStudy(ptr)?ink:cold):raised);
-        T(341,-305,owned?L("Изучено","Researched"):L("Изучить","Research"),22,enabled?bg:soft);
+        Glyph(shapes,owned?DeskGlyph.Ready:enabled?DeskGlyph.Gear:DeskGlyph.Locked,346,-298,enabled?bg:owned?cold:soft);
+        T(376,-305,owned?L("Изучено","Researched"):L("Изучить","Research"),22,enabled?bg:soft);
         if(!owned)T(640,-304,"ENTER",18,enabled?bg:soft);
         if(g.Notice.Length==0)
             T(-742,-435,L("ЛКМ    Подробнее      1–9    Выбор      R    Заводской резерв      Enter    Изучить",

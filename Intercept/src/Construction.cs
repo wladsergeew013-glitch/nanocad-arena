@@ -8,8 +8,9 @@ public sealed partial class Combat
     private int builder=-1,workSector=-1;
     private double building,factoryReady,constructionUntil;
     private readonly double[] pointZap=new double[Sector.Count];
-    private bool ValidFactory(V p)=>!Strongholds.Reserved(p,60)&&!ExtractorReserved(p,60)&&
-        !Threat(p,true,310)&&sectors.All(s=>(s.Center-p).Length>=265);
+    private bool FactoryGround(V p)=>!Strongholds.Reserved(p,60)&&!ExtractorReserved(p,60)&&
+        sectors.All(s=>(s.Center-p).Length>=265);
+    private bool ValidFactory(V p)=>FactoryGround(p)&&!Threat(p,true,310);
     private bool StartFactory(V spot,bool local)
     {
         if(planning&&(local&&!home.HQ.Engineers||!WithinLimits(BaseFor(true),Purchase.Transit,FactoryCost,20)))return false;

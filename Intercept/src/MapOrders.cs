@@ -181,44 +181,57 @@ internal static partial class CommandScreen
             }
             if(rowIndex is >=1 and <=9)names.Add(new(new V(badge.X+(unit.Pilot?14:7),badge.Y+(unit.Pilot?12:7),90),rowIndex.ToString(),14,ink));
         }
-        if(chosen.Length>0&&lead.Route.Length>0)
+        if(field.Targeting.Active)
         {
-            int nLead=pages>1?lead.Id:Array.FindIndex(field.Squad,u=>u.Id==lead.Id)+1;
-            T(-738,-277,L("ПУТЬ  ","PATH  ")+nLead,17,soft);
-            V previous=default;
-            for(int i=0;i<lead.Route.Length;i++)
+            TargetStrip(g,shapes,labels);
+            if(field.Targeting.Action is 'E' or 'B'&&OnMap(pointer)&&chosen.Length>0)
             {
-                var step=lead.Route[i];var target=field.View.Plot(step.Point);
-                bool moving=i+1==field.Moving,over=TaskAt(pointer)==i;
-                int tone=moving?cold:step.Hold?blue:gold;
-                if(i!=0)Dash(marks,previous,target,tone);
-                previous=target;
-                double x=-630+i*122;
-                Box(x,-290,114,37,moving?0x215263:over?0x315977:raised);
-                if(over)Box(x,-290,114,3,cold); Box(x,-290,4,37,tone);
-                T(x+11,-278,(i+1).ToString(),16,tone);T(x+36,-278,Goal(step),16);
-                Bracket(marks,target,13,tone);
-                if(!OnMap(target))continue;
-                double l=Math.Clamp(target.X+11,-730,-25),b=Math.Clamp(target.Y+11,-243,181);
-                PortHud.Box(marks,l,b,19,19,tone);names.Add(new(new V(l+5,b+4,90),(i+1).ToString(),13,bg));
+                V origin=field.Targeting.Queue&&lead.Route.Length>0?field.View.Plot(lead.Route[^1].Point):
+                    lead.Pilot?field.View.Vehicle(h,g.Sectors):field.UnitIcon(lead.Id,lead.Eye);
+                Dash(marks,origin,pointer,TargetTint(field.Targeting));
             }
-        }
-        else T(-742,-277,L("Укажите флаг, окно или узел E. ПКМ отдаёт приказ.","Choose a flag, bay or E node. RMB assigns the task."),17,gold);
-        if(field.Moving>0)
-        {
-            if(OnMap(pointer))Bracket(marks,pointer,18,cold);
-            T(-742,-308,L("Перетащите на другую задачу или укажите новую цель на карте",
-                "Drop on another task to reorder or on the map to retarget"),16,cold);
-            T(-742,-334,L("ПКМ   Отменить перенос","RMB   Cancel drag"),16,soft);
         }
         else
         {
-            T(-742,-308,L("ЛКМ  Рамка    Ctrl  Добавить    ПКМ  Приказ    Shift  В очередь",
-                "LMB  Box    Ctrl  Add    RMB  Order    Shift  Queue"),16,cold);
-            T(-742,-334,lead.Route is {Length:>0}?
-                L("Задачу можно перетащить в очереди или на карту. ПКМ удаляет её.",
-                  "Drag a task to reorder or retarget on the map. RMB removes it."):
-                L("До 5 задач    /    Оборона в очереди длится 4 с","Up to 5 tasks    /    Queued defense lasts 4 s"),16,soft);
+            if(chosen.Length>0&&lead.Route.Length>0)
+            {
+                int nLead=pages>1?lead.Id:Array.FindIndex(field.Squad,u=>u.Id==lead.Id)+1;
+                T(-738,-277,L("ПУТЬ  ","PATH  ")+nLead,17,soft);
+                V previous=default;
+                for(int i=0;i<lead.Route.Length;i++)
+                {
+                    var step=lead.Route[i];var target=field.View.Plot(step.Point);
+                    bool moving=i+1==field.Moving,over=TaskAt(pointer)==i;
+                    int tone=moving?cold:step.Hold?blue:gold;
+                    if(i!=0)Dash(marks,previous,target,tone);
+                    previous=target;
+                    double x=-630+i*122;
+                    Box(x,-290,114,37,moving?0x215263:over?0x315977:raised);
+                    if(over)Box(x,-290,114,3,cold); Box(x,-290,4,37,tone);
+                    T(x+11,-278,(i+1).ToString(),16,tone);T(x+36,-278,Goal(step),16);
+                    Bracket(marks,target,13,tone);
+                    if(!OnMap(target))continue;
+                    double l=Math.Clamp(target.X+11,-730,-25),b=Math.Clamp(target.Y+11,-243,181);
+                    PortHud.Box(marks,l,b,19,19,tone);names.Add(new(new V(l+5,b+4,90),(i+1).ToString(),13,bg));
+                }
+            }
+            else T(-742,-277,L("Укажите флаг, окно или узел E. ПКМ отдаёт приказ.","Choose a flag, bay or E node. RMB assigns the task."),17,gold);
+            if(field.Moving>0)
+            {
+                if(OnMap(pointer))Bracket(marks,pointer,18,cold);
+                T(-742,-308,L("Перетащите на другую задачу или укажите новую цель на карте",
+                    "Drop on another task to reorder or on the map to retarget"),16,cold);
+                T(-742,-334,L("ПКМ   Отменить перенос","RMB   Cancel drag"),16,soft);
+            }
+            else
+            {
+                T(-742,-308,L("ЛКМ  Рамка    Ctrl  Добавить    ПКМ  Приказ    Shift  В очередь",
+                    "LMB  Box    Ctrl  Add    RMB  Order    Shift  Queue"),16,cold);
+                T(-742,-334,lead.Route is {Length:>0}?
+                    L("Задачу можно перетащить в очереди или на карту. ПКМ удаляет её.",
+                      "Drag a task to reorder or retarget on the map. RMB removes it."):
+                    L("До 5 задач    /    Оборона в очереди длится 4 с","Up to 5 tasks    /    Queued defense lasts 4 s"),16,soft);
+            }
         }
         for(int i=0;i<3;i++)
         {
@@ -241,22 +254,7 @@ internal static partial class CommandScreen
         }
         MapCrop.Apply(marks,0,names,0);
         shapes.AddRange(marks);labels.AddRange(names);
-        int groupHover=GroupAt(pointer);
-        T(90,-334,groupHover>=0?
-            L("ЛКМ  Выбрать     +  Записать состав     ПКМ  Очистить",
-              "LMB  Select     +  Save selection     RMB  Clear"):
-            L("+  Сохранить    Shift + 1–3  Выбрать группу",
-              "+  Save     Shift + 1–3  Recall group"),16,soft);
-        for(int i=0;i<3;i++)
-        {
-            int x=82+i*224;
-            bool hover=pointer.X>=x&&pointer.X<=x+217&&pointer.Y>=-270&&pointer.Y<=-210;
-            Box(x,-270,217,60,hover?0x315977:raised);
-            Box(x,-270,4,60,i==0?gold:i==1?blue:soft);
-        }
-        T(100,-249,L("E   Атака","E   Attack"),19);T(325,-249,L("B   Оборона","B   Defend"),19);
-        T(550,-249,L("X   Отмена","X   Clear"),19);
-        T(90,-309,L("G   Шаблон     V   Пилот     P   Сигнал     R   Назад","G   Kit     V   Pilot     P   Ping     R   Back"),17,gold);
+        DrawOrderBar(g,shapes,labels,chosen.Length);
     }
     internal static void Dash(List<ScreenPolygon> p,V a,V b,int color)
     {

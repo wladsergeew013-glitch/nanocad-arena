@@ -20,6 +20,14 @@ internal static partial class CommandScreen
         }
         return -1;
     }
+    internal static int KitAt(V p)
+    {
+        if(p.Y< -119||p.Y>=-51||p.X<85||p.X>=745)return -1;
+        int x=(int)(p.X-85);
+        return x%167<159?x/167:-1;
+    }
+    internal static bool LaunchAt(V p,bool waiting)=>p.X>=85&&p.X<(waiting?375:745)&&p.Y>=-303&&p.Y< -224;
+    internal static bool RescueAt(V p)=>p.X>=386&&p.X<737&&p.Y>=-296&&p.Y< -231;
     private static void DrawDeployment(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         string L(string a,string b)=>g.Language.Pick(a,b);
@@ -51,9 +59,17 @@ internal static partial class CommandScreen
             bool ok=(front.Available&(1<<i))!=0,on=front.Selected==i;
             R(x,y,w,62,on?0x2C4E63:i==hit?0x28455B:raised);
             if(on)R(x,y,4,62,gold);
+            Glyph(shapes,ok?DeskGlyph.Ready:DeskGlyph.Locked,x+w-21,y+44,on?gold:ok?cold:soft,9);
             T(x+14,y+35,i+"   "+ExitLabel(g,i),18,on?gold:ink);
-            T(x+14,y+10,ok?L("Доступно","Ready"):
-                i is >=1 and <=4&&g.Sectors[Sector.SpawnSite(i)].Contested?L("Спорная","Contested"):L("Закрыто","Blocked"),15,ok?cold:soft);
+            string status=ok?L("Доступно","Ready"):L("Закрыто","Blocked");
+            if(!ok&&i is >=1 and <=4)
+            {
+                var site=g.Sectors[Sector.SpawnSite(i)];
+                status=site.Contested?L("Спорная","Contested"):
+                    site.Owner==0?L("Нейтральна","Neutral"):
+                    site.Owner<0?L("У противника","Enemy held"):L("Небезопасно","Unsafe");
+            }
+            T(x+14,y+10,status,15,ok?cold:soft);
             if(!h.East&&i==5)
             {
                 Resources.Price(g,shapes,labels,x+134,y+9,Combat.Fare);
@@ -70,8 +86,11 @@ internal static partial class CommandScreen
         for(int i=0;i<4;i++)
         {
             int x=85+167*i;
-            bool on=i==front.ClassId,over=p.Y>=-119&&p.Y< -51&&p.X>=x&&p.X<x+159;
-            R(x,-119,159,68,on?cold:over?0x2C4E63:raised);
+            bool on=i==front.ClassId,over=KitAt(p)==i;
+            int face=on?cold:over?0x2C4E63:raised;
+            R(x,-119,159,68,face);
+            if(i<3)ToolHud.Icon(shapes,i,x+131,-74,15,on?bg:cold,face,h.East);
+            else Glyph(shapes,DeskGlyph.Kit,x+131,-74,on?bg:cold);
             T(x+12,-78,(i+6).ToString(),16,on?bg:soft);
             T(x+12,-105,Combat.ClassName(g.Language,i,h.East),17,on?bg:ink);
         }
@@ -92,7 +111,8 @@ internal static partial class CommandScreen
             R(85,-303,290*Math.Clamp(1-g.Support.Respawn/10,0,1),5,cold);
             AidHud.Card(shapes,labels,g,true);
         }
-        T(110,-271,showAid?L("Выход через  ","Deploy in  ")+Math.Ceiling(g.Support.Respawn)+L(" с"," s"):
+        Glyph(shapes,showAid?DeskGlyph.Timer:ready?DeskGlyph.Ready:DeskGlyph.Locked,112,-264,ready?bg:soft);
+        T(141,-271,showAid?L("Выход через  ","Deploy in  ")+Math.Ceiling(g.Support.Respawn)+L(" с"," s"):
             queued?L("Место зарезервировано","Seat reserved"):ready?L("ENTER    Высадиться","ENTER    Deploy"):L("Выберите доступную точку","Select an available site"),21,ready?bg:soft);
     }
 }

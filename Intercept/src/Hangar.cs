@@ -22,6 +22,19 @@ internal static class Hangar
         if(p.Y>=280&&p.Y<318&&p.X>=275&&p.X<738)return 'X';
         return 0;
     }
+    internal static string Requirement(CombatSnapshot g,int tier)
+    {
+        string L(string a,string b)=>g.Language.Pick(a,b);
+        var b=g.Economy.Home;
+        int price=Combat.Prices[tier+6],energy=Combat.Energy[tier+6],level=Combat.MinimumTech(tier);
+        int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
+            return Combat.ProductionBlock(b.Campus,g.Limits,tier,g.Language) is {Length:>0} block?block:
+                b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
+                b.Research<level?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
+                g.Field.Budget<price?L("Нужно ещё ","Need ")+(price-g.Field.Budget)+L(" ВЛ"," INF"):
+                b.Power<energy?L("Заряд   ","Charging   ")+b.Power+" / "+energy:
+                !g.CanExchange?L("Выйдите из кабины","Leave the vehicle"):"";
+    }
     internal static Frame Draw(CombatSnapshot g)
     {
         if(g.Workshop is {} workshop)return WorkshopScreen.Draw(g,workshop);
@@ -98,13 +111,7 @@ internal static class Hangar
                 Resources.Price(g,shapes,text,x-159,-15,price,energy,size:18);
                 T(x+27,-15,Combat.Seats(tier,east)+L(" мест."," slots"),16,soft);
             }
-            int next=Tech.Has(b.Mask,6)?Tech.Has(b.Mask,7)?8:7:6;
-            string missing=Combat.ProductionBlock(b.Campus,g.Limits,tier,g.Language) is {Length:>0} block?block:
-                b.Generator==0?L("Генератор    M • 4","Generator    M • 4"):
-                b.Research<level?L("Наука   M • 5 • ","Tech   M • 5 • ")+(next+1)+"    /    "+Tech.Price(next)+L(" ОИ"," RP"):
-                g.Field.Budget<price?L("Нужно ещё ","Need ")+(price-g.Field.Budget)+L(" ВЛ"," INF"):
-                b.Power<energy?L("Заряд   ","Charging   ")+b.Power+" / "+energy:
-                !g.CanExchange?L("Выйдите из кабины","Leave the vehicle"):"";
+            string missing=Requirement(g,tier);
             if(!built)T(x-159,-55,missing.Length==0?L("Готово к производству","Ready to build"):missing,17,missing.Length>0?soft:mint);
             bool ready=built||missing.Length==0||g.Automatic&&!g.Field.Airdrop;
             int fill=queued||booked?gold:current?0x274159:ready?accent:0x26394C;
