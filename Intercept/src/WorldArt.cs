@@ -183,6 +183,11 @@ internal static partial class WorldArt
             head+=(f*8-Z*2)*bend;
         }
         V ax=r,face=f;
+        if(actor.Throw.Active)
+        {
+            var offset=CastTurn(actor.Throw,f,r,out face,out ax);
+            chest+=offset;neck+=offset;head+=offset*.83;
+        }
         V up=(head-neck).Unit;
         V spine=chest-hip;
         bool heavy=!demolition&&actor.Suit==2;
@@ -250,7 +255,7 @@ internal static partial class WorldArt
         var plan=WeaponMesh.Get(kit,actor.Paint);
         double reach=plan.Pistol?16:plan.Rest.Y;
         var knife=plan.Blade?DirectGrip(actor.GunMotion,foot-Z*bob,r,f,false):default;
-        bool braced=plan.Hip&&!actor.Working&&actor.CareGoal==null;
+        bool braced=!actor.Throw.Active&&plan.Hip&&!actor.Working&&actor.CareGoal==null;
         V mount=braced?foot+Z*((plan.SideGrip?38:29)-bob)+r*(plan.SideGrip?8.7:11.2)+f*(4.4-actor.GunMotion.Kick*.53):
             foot+Z*(52-bob)+r*2;
         for(int s=-1;s<=1;s+=2)
@@ -258,6 +263,7 @@ internal static partial class WorldArt
             double lift=Math.Max(0,s*Math.Cos(phase))*Math.Min(1,actor.Speed/85)*6;
             V knee=foot+r*s*4.7+Z*(18+lift)+f*(3.4+stride*7*s+1.9*s);
             V ankle=foot+r*s*5.7+Z*(4.4+lift)+f*(stride*12*s-1+3*s);
+            if(actor.Throw.Active)CastStep(actor.Throw,s,f,r,actor.Speed,ref knee,ref ankle);
             if(braced)
             {
                 knee+=r*s*2.9-f*(s*4.85-1.6);
@@ -316,6 +322,8 @@ internal static partial class WorldArt
                 wrist=hand.Wrist;
                 elbow=foot+r*(s<0?-13.9:17.2)+f*(s<0?8.75:-3.67)+Z*((s<0?37.46:35.65)-bob);
             }
+            if(actor.Throw is {Active:true} pose)
+                CastArm(mesh,pose,s,foot,f,r,bob,machine,detail,shoulder,ref elbow,ref wrist);
             if(heavy)
             {
                 elbow+=r*s*(braced?1.52:2.73);
@@ -360,6 +368,7 @@ internal static partial class WorldArt
                 RolePlate(mesh,actor,shoulder,face,ax,s,detail);
                 FieldGuard(mesh,actor,knee,ankle,f,ax,heavy?8:scout?4.7:6.1,detail);
             }
+            if(actor.Throw.Active)continue;
             if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
             {
                 if(s>0)Fist(mesh,knife.Frame,detail);
@@ -378,7 +387,8 @@ internal static partial class WorldArt
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
-        if(actor.Working)return mesh.Sorted(specialist);
+        if(actor.Throw.Active)SlingDuringCast(mesh,actor,mount,chest,f,r,false,detail);
+        if(actor.Working||actor.Throw.Active)return mesh.Sorted(specialist||actor.Throw.Active);
         int lod=detail?2:0;
         if(plan.Blade)
         {
@@ -593,7 +603,8 @@ internal static partial class WorldArt
         {
             var kit=new Mesh(eye,-5841,pivot:kitBase+Z*11,scratch:scratch);
             int glow=g.Tools.Issue.Length>0?0xFF6047:0x65FADD;
-            DrawKit(kit,kitBase,g.Tools.Choice==1,4,g.PlayerTeam==Team.CT,1,glow,g.PlayerYaw);
+            if(g.Tools.Choice==3)new Gear(kit,kitBase,x,Z,1,1,glow).Mine(g.PlayerTeam==Team.CT,true);
+            else DrawKit(kit,kitBase,g.Tools.Choice==1,4,g.PlayerTeam==Team.CT,1,glow,g.PlayerYaw);
             V along=new(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
             V side=along.Cross(Z);
             for(int i=0;i<4;i++)
@@ -1089,6 +1100,26 @@ internal static partial class WorldArt
         }
         // A grenade's detonation is already in Bursts; never put the old
         // flat HUD ring on top of the volumetric flash.
+        foreach(var c in g.Thrown)
+        {
+            var delta=c.Point-eye;
+            if(delta.Length<16||delta.Dot(forward)<-12)continue;
+            double spin=c.Age*11;
+            V lift=c.Direction.Length<.1?Z:new V(Math.Sin(spin),0,Math.Cos(spin));
+            var round=new Mesh(eye,-5144,pivot:c.Point,scratch:scratch);
+            new Gear(round,c.Point,new(0,-1,0),lift,.46,delta.Length<150?2:delta.Length<440?1:0)
+                .Grenade(!g.Bomb.Enabled&&c.Side<0,c.Kind,1,true);
+            foreach(var part in round.Sorted(true))yield return part;
+        }
+        foreach(var c in g.Mines)
+        {
+            var delta=c.Point-eye;
+            if(delta.Dot(forward)<-15||delta.Length>1600)continue;
+            var mine=new Mesh(eye,-5145,pivot:c.Point,scratch:scratch);
+            new Gear(mine,c.Point,new V(0,1,0).Cross(c.Normal).Unit,c.Normal,1,delta.Length<180?2:delta.Length<520?1:0)
+                .Mine(c.Side<0,c.Active);
+            foreach(var part in mine.Sorted(true))yield return part;
+        }
         if(g.Pulse is {Burst:false} orb)
             foreach(var part in OrbArt(orb,eye,right,up))yield return part;
     }

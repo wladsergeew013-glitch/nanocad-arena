@@ -44,10 +44,9 @@ public sealed partial class Combat
         string L(string a,string b)=>Language.Pick(a,b);
         if(slot==2)return "";
         if(slot==3&&Infiltrator)return L("Только ближний бой","Melee only");
-        if(slot==3&&HasOrb)return L("Граната уже есть","Grenade equipped");
         if(Time<toolReady[slot])return L("Готово через ","Ready in ")+
             (int)Math.Ceiling(toolReady[slot]-Time)+L(" с"," s");
-        if(slot==3)return "";
+        if(slot==3)return MineIssue(Side);
         if(TeamCredits<CachePrice)return L("Не хватает влияния","Need influence");
         if(home.Power<CacheEnergy)return L("Не хватает энергии","Need energy");
         var held=MaterialsHeld();
@@ -68,7 +67,7 @@ public sealed partial class Combat
         }
         string problem=placingKit?kitIssue:open&&choice>=0?KitProblem(choice):"";
         return new(true,open,choice,toolPointer,wait,placingKit?kitGround:null,problem,
-            toolHoldTime-ToolHold,Infiltrator||HasOrb)
+            toolHoldTime-ToolHold,Infiltrator||classId==3&&MineIssue(Side)!="")
         {
             Construction=classId==2&&!ChoosingKit&&toolSite is {} job&&toolTick==Time?
                 ProgressAt(Side<0,job)/job.Duration:null
@@ -222,6 +221,13 @@ public sealed partial class Combat
             if(scene.Trace(center,edge)<.999||scene.Trace(edge,edge-new V(0,0,22))>=1)
                 return L("Нужна ровная площадка","Find level ground");
         }
+        if(classId==3)
+        {
+            string busy=MineIssue(Side,floor);
+            if(busy!="")return busy;
+            if(scene.Trace(floor+new V(0,0,9),floor-new V(0,0,12),out var n)>=1||n.Z<.76)
+                return L("Нужна ровная площадка","Find level ground");
+        }
         return KitOccupancy(stand);
     }
 
@@ -256,6 +262,6 @@ public sealed partial class Combat
         if(kitIssue.Length==0)kitIssue=obstruction;
         if(!input.Fire||mouseHeld||latchFire)return;
         latchFire=true;
-        if(kitIssue.Length==0&&DeployCache(kitGround,classId==1))CancelFieldKit();
+        if(kitIssue.Length==0&&(classId==3?PlaceMine(kitGround):DeployCache(kitGround,classId==1)))CancelFieldKit();
     }
 }

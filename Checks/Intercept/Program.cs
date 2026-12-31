@@ -503,6 +503,7 @@ VehicleChecks.Run(scene);
 if(args.Length==1)MossChecks.Run(args[0],(name,frame)=>{
     CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
 });
+if(args.Length==1)GrenadeChecks.Run(args[0],(name,frame)=>CheckBatch(VectorBatch.Build(frame)));
 if(args.Length==1)DeskChecks.Run(args[0],(name,frame)=>{
     CheckBatch(VectorBatch.Build(frame));SaveFrame(frame,Path.Combine(args[0],name+".png"));
 });

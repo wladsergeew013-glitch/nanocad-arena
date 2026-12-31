@@ -6,14 +6,18 @@ internal readonly record struct PackChoice(int Value,string Name,string Detail,b
 internal sealed record PackView(InfantryPreset Loadout,int Tool,int Row,int Page,PackChoice[] Options,
     IssueQuote Quote,string[] Returns,bool Changed,bool Confirming,bool Pending,bool Cancelling,string Notice,double Orbit,double Tilt,bool Rotating)
 {
-    internal const int Blade=4,Suit=5,Utility=6,PageSize=6;
+    internal const int Blade=4,Suit=5,Utility=6,Grenades=7,PageSize=6;
+    internal Payload Grenade {get;init;}
+    internal int Units {get;init;}
+    internal int Issued {get;init;}
+    internal int Art=>Row==Grenades?4+(int)Grenade:Tool;
     internal int Pages=>Math.Max(1,(Options.Length+PageSize-1)/PageSize);
     internal static string ToolName(int i,bool east,UiLanguage lang)=>i switch
     {
         0=>east?lang.Pick("Блок питания","Power cells"):lang.Pick("Ящик патронов","Ammo crate"),
         1=>east?lang.Pick("Ремкомплект","Repair kit"):lang.Pick("Аптечка","Medkit"),
         2=>east?lang.Pick("Сборщик","Assembler"):lang.Pick("Монтажный пистолет","Construction gun"),
-        _=>east?lang.Pick("Ионная граната","Ion grenade"):lang.Pick("Запасная граната","Spare grenade")
+        _=>Payloads.Name(Payload.Mine,east,lang)
     };
     internal static string ArmorName(int index,UiLanguage lang)=>index switch
     {
@@ -24,11 +28,16 @@ internal sealed record PackView(InfantryPreset Loadout,int Tool,int Row,int Page
 
 public sealed partial class Combat
 {
-    private sealed record NextPack(InfantryPreset Set,int Limit);
+    private sealed record NextPack(InfantryPreset Set,int Limit,Payload Charge,int Count);
     private NextPack? pendingPack;
     private InfantryPreset? packDraft,packOriginal,packRanged;
     private int packTool,packRow,packPage,packConfirmation=-1;
     private string packNote="";
+    private Payload packGrenade;
+    private int packCount;
+    private int CarriedAtIssue=>Dead?1:grenadeCount;
+    private bool NewBombs=>packDraft is {Prism:false}&&(packGrenade!=selectedGrenade||packCount>CarriedAtIssue);
+    private int ExtraFee=>packDraft is {Prism:false}?Math.Max(0,packCount-CarriedAtIssue)*Payloads.FieldPrice:0;
     private double packOrbit,packTilt;
     private bool rotatingTool;
     private void ResetToolCamera()
@@ -38,7 +47,7 @@ public sealed partial class Combat
     }
     private bool DragTool(GameInput input,V move)
     {
-        if(!inventoryOpen||packRow!=PackView.Utility||fundOpen||input.Score)
+        if(!inventoryOpen||packRow is not (PackView.Utility or PackView.Grenades)||fundOpen||input.Score)
         {rotatingTool=false;return false;}
         if(input.Aim&&(rotatingTool||PackScreen.OnPreview(pointer)))
         {ResetToolCamera();return true;}
@@ -49,7 +58,9 @@ public sealed partial class Combat
         return true;
     }
     private bool inventoryOpen=>packDraft!=null;
-    private bool PackChanged=>packDraft!=null&&(packTool!=classId||!packDraft.Same(pendingPack?.Set??packOriginal!));
+    private bool PackChanged=>packDraft!=null&&(packTool!=classId||
+        !packDraft.Prism&&(packGrenade!=(pendingPack?.Charge??selectedGrenade)||packCount!=(pendingPack?.Count??CarriedAtIssue))||
+        !packDraft.Same(pendingPack?.Set??packOriginal!));
     private void ClearInventory()
     {
         ResetToolCamera();
@@ -82,6 +93,8 @@ public sealed partial class Combat
         packOriginal=IssuedPreset()??RangedPack(suit);
         packDraft=Dead&&pendingPack!=null?pendingPack.Set:packOriginal;
         packRanged=packDraft.Prism?RangedPack(1):packDraft;
+        packGrenade=pendingPack?.Charge??selectedGrenade;
+        packCount=pendingPack?.Count??CarriedAtIssue;
         packTool=classId;packRow=PackView.Utility;packPage=0;
     }
     private string SlotLock(int row)
@@ -96,6 +109,9 @@ public sealed partial class Combat
         var set=packDraft!;
         string L(string a,string b)=>Language.Pick(a,b);
         bool east=set.East;
+        if(packRow==PackView.Grenades)
+            return Enumerable.Range(0,3).Select(i=>new PackChoice(i,Payloads.Name((Payload)i,east,Language),
+                Payloads.Tag((Payload)i,Language),i==(int)packGrenade,0,set.Prism?L("Только ближний бой","Melee only"):"")).ToArray();
         if(packRow==PackView.Utility)
         {
             var tools=new PackChoice[4];
@@ -106,10 +122,10 @@ public sealed partial class Combat
                     0=>L("Пополнение боезапаса","Refill ammunition"),
                     1=>east?L("Ремонт союзников","Repair allies"):L("Лечение союзников","Heal allies"),
                     2=>east?L("Мини-завод и укрепления","Plant and fortifications"):L("Полевые укрепления","Field fortifications"),
-                    _=>L("Вернуть одну гранату","Replace a spent grenade")
+                    _=>L("Инженер · защита прохода","Engineer · area defence")
                 };
                 tools[i]=new(i,PackView.ToolName(i,east,Language),detail,i==packTool,0,
-                    i==3&&set.Prism?L("У «Призмы» нет гранат","Prism cannot use grenades"):"");
+                    i==3&&set.Prism?L("Только ближний бой","Melee only"):"");
             }
             return tools;
         }
@@ -153,10 +169,15 @@ public sealed partial class Combat
         bool weapons=!set.Same(packOriginal!);
         var order=weapons?InspectOrder(set,-1,Dead):null;
         var quote=order?.Whole??new IssueQuote(0,"");
+        if(quote.Ready&&ExtraFee>0)
+        {
+            int amount=quote.Fee+ExtraFee;
+            quote=new(amount,FeeHint(amount,Math.Max(0,TeamCredits-MaterialsHeld().Cash)));
+        }
         if(IsGuest||!Progression)quote=new(0,Language.Pick("Доступно командиру","Commander only"));
         return new(set,packTool,packRow,packPage,PackOptions(),quote,order?.Returns??Array.Empty<string>(),
-            PackChanged,packConfirmation>=0&&quote.Fee==packConfirmation,pendingPack!=null,pendingPack!=null&&!weapons,packNote,
-            packOrbit,packTilt,rotatingTool);
+            PackChanged,packConfirmation>=0&&quote.Fee==packConfirmation,pendingPack!=null,pendingPack!=null&&!weapons&&!NewBombs,packNote,
+            packOrbit,packTilt,rotatingTool){Grenade=packGrenade,Units=packCount,Issued=CarriedAtIssue};
     }
 
     private void FocusPack(int row)
@@ -173,6 +194,7 @@ public sealed partial class Combat
         if(option.Block.Length>0){packNote=option.Block;return;}
         var current=packDraft!;
         int n=option.Value;
+        if(packRow==PackView.Grenades){ResetToolCamera();packGrenade=(Payload)n;return;}
         if(packRow==PackView.Utility){ResetToolCamera();packTool=n;return;}
         if(packRow==PackView.Suit)
         {
@@ -212,7 +234,7 @@ public sealed partial class Combat
     }
     private void InventoryClick(V pointer)
     {
-        if(packRow==PackView.Utility&&PackScreen.OnPreview(pointer)){rotatingTool=true;return;}
+        if(packRow is PackView.Utility or PackView.Grenades&&PackScreen.OnPreview(pointer)){rotatingTool=true;return;}
         if(InventoryState() is {} state)InventoryKey(PackScreen.Hit(pointer,state));
     }
     private void InventoryKey(int key)
@@ -222,8 +244,15 @@ public sealed partial class Combat
         if(key=='R')
         {
             BeginInventory();
-            packDraft=packOriginal;
+            packDraft=packOriginal;packGrenade=selectedGrenade;packCount=CarriedAtIssue;
             packRanged=packOriginal!.Prism?RangedPack(1):packOriginal;
+            return;
+        }
+        if(key=='G'){FocusPack(PackView.Grenades);return;}
+        if(packRow==PackView.Grenades&&key is Shop.Less or Shop.More or 37 or 39)
+        {
+            ResetPackApproval();
+            if(!current.Prism)packCount=Math.Clamp(packCount+(key is 37 or Shop.Less?-1:1),CarriedAtIssue,Payloads.Limit);
             return;
         }
         if(key=='Y'){fundOpen=true;fundPage=0;return;}
@@ -236,7 +265,7 @@ public sealed partial class Combat
         {
             FocusPack(key switch{'1'=>0,'2'=>1,'0'=>2,'3'=>3,'4'=>4,_=>PackView.Utility});return;
         }
-        if(key>=PackScreen.Slot&&key<=PackScreen.Slot+PackView.Utility)
+        if(key>=PackScreen.Slot&&key<=PackScreen.Slot+PackView.Grenades)
         {FocusPack(key-PackScreen.Slot);return;}
         if(key is KeyActions.NextWeapon or KeyActions.PreviousWeapon)
         {

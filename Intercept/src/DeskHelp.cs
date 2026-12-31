@@ -72,12 +72,13 @@ internal static partial class CommandScreen
         if(LabButton(p))return L("J    Открыть штаб для строительства и улучшения лаборатории.","J    Visit HQ to build or upgrade your lab.");
         bool buy=ConfirmStudy(p);
         int i=buy?g.Field.Topic:NodeAt(p);
+        if(i<0)i=StudyLink(g.Field.Topic,p,h.East);
         if(i<0||i>=Tech.Count)return "";
         string name=Tech.Topic(i,h.East,g.Language);
         string prefix=buy?"Enter    ":L("ЛКМ    Подробнее    /    ","LMB    Inspect    /    ");
         if(Tech.Has(h.Mask,i)||h.East&&i==Tech.Autopilot)return prefix+name+L("    /    Уже действует.","    /    Already active.");
         if(h.Campus.Lab<Tech.LabTier(i))return prefix+name+L("    /    Нужна лаборатория уровня ","    /    Requires lab tier ")+Tech.LabTier(i)+"    (J)";
-        if(!Tech.Eligible(h.Mask,i))return prefix+name+L("    /    Сначала изучите ","    /    Research first    ")+Tech.Topic(Tech.Previous(i),h.East,g.Language);
+        if(!Tech.Eligible(h.Mask,i))return prefix+name+L("    /    Требуется   ","    /    Research first    ")+Tech.Topic(Tech.Previous(i),h.East,g.Language);
         int price=Tech.Price(i);
         if(h.Science<price)return prefix+name+L("    /    Не хватает ","    /    Missing ")+(price-h.Science)+L(" ОИ"," RP");
         return buy?prefix+name+L("    /    Изучить за ","    /    Research for ")+price+L(" ОИ"," RP"):
@@ -93,7 +94,7 @@ internal static partial class CommandScreen
         {
             var kind=Combat.OfficeOption(action-'4',h.East);
             string key=(char)action+"    "+Army.Name(kind,h.East,g.Language)+"    /    ";
-            return key+(!Army.Open(kind,h.East,h.Mask)?L("Сначала изучите ","Research first    ")+Tech.Topic(Army.Requires(kind),h.East,g.Language):
+            return key+(!Army.Open(kind,h.East,h.Mask)?L("Требуется   ","Research first    ")+Tech.Topic(Army.Requires(kind),h.East,g.Language):
                 g.OrdersForHQ.Length>=3?L("Очередь заполнена. X снимает последний заказ.","Queue full. X removes the last order."):
                 L("В очередь. Влияние спишется при высадке.","Queue this unit. Influence is spent on deployment."));
         }

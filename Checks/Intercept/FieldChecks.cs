@@ -103,8 +103,11 @@ internal static class FieldChecks
         Assert(g.Bots.Count==originalCount&&g.TeamCredits==2400&&g.Snapshot().Economy.Home.Science==12,
             "Without a lab, research cannot spend points or fill a new slot");
         ReadyBuilding("Lab",1);Keys('4',13);
-        Assert(g.Bots.Count==originalCount+1&&g.Bots.Last().Alive&&g.TeamCredits==2320,
-            "Research opens a slot and HQ pays for the line replacement");
+        var recruit=g.Bots.Last();
+        int charges=(int)recruit.GetType().GetField("Charges",System.Reflection.BindingFlags.Instance|
+            System.Reflection.BindingFlags.NonPublic)!.GetValue(recruit)!;
+        Assert(g.Bots.Count==originalCount+1&&recruit.Alive&&charges==1&&g.TeamCredits==2400-80-25,
+            $"One new slot, one line soldier and one paid grenade / slots={g.Bots.Count-originalCount}, charges={charges}, budget={g.TeamCredits}");
         g.RestartRound(p,true);
         Assert(g.Bots.Count==originalCount,"Restart returns to configured population");
         Keys('B','E','2',40,13);

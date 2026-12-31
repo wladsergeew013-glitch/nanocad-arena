@@ -92,12 +92,14 @@ internal static partial class WorldArt
         if(actor.Suit==3){if(!actor.Hit)paint=0x30435F;light=0x82FFFF;}
         V pelvis=foot+Z*(35-2*Math.Abs(stride)-(actor.Working?6:0))-f*2;
         V cage=pelvis+Z*17+f*4;
+        V front=f,rail=r;
+        if(actor.Throw.Active)cage+=CastTurn(actor.Throw,f,r,out front,out rail);
         m.Round(pelvis-r*8,pelvis+r*8,Z,4.8,5,black,.96);
         m.Round(pelvis,pelvis+Z*9,r,4.6,4.6,metal,.61);
-        Shell(m,cage,Z,f,r,paint,light,actor.Suit,fine,actor.Working);
+        Shell(m,cage,Z,front,rail,paint,light,actor.Suit,fine,actor.Working);
         bool specialist=actor.Medic||actor.Engineer;
         if(specialist)FieldHelmet(m,actor,cage+Z*19+f*2,f,r,Z,fine);
-        bool edges=actor.Suit==3||actor.Kit=="knife"&&!actor.Working&&actor.CareGoal==null;
+        bool edges=(actor.Suit==3||actor.Kit=="knife")&&!actor.Throw.Active&&!actor.Working&&actor.CareGoal==null;
         for(int s=-1;s<=1;s+=2)
         {
             V side=r*s;
@@ -105,6 +107,7 @@ internal static partial class WorldArt
             V hip=pelvis+side*6.6;
             V toe=foot+side*10+Z*(3+raise)+f*(s*3+10*swing);
             V knee=hip+side*5-Z*(11-raise*.42)+f*(10+swing*5);
+            if(actor.Throw.Active)CastStep(actor.Throw,s,f,r,actor.Speed,ref knee,ref toe);
             V hock=toe+Z*10-f*6;
             m.Part(hip,knee,r,4.9*tier,5.4,paint,.62);
             m.Round(knee-r*4,knee+r*4,f,3.8,3.8,black);
@@ -124,7 +127,7 @@ internal static partial class WorldArt
                 m.Part(knee+f*7+Z*2,knee+f*8-Z*5,r,5,2.7,ceramic,.75);
                 m.Part(hip+side*5,knee+side*5+Z*2,r,4.6,6.6,paint,.79);
             }
-            var pivot=cage+side*(actor.Suit==0?10:actor.Suit==2?17:13)+Z*2;
+            var pivot=cage+rail*s*(actor.Suit==0?10:actor.Suit==2?17:13)+Z*2;
             if(specialist)
             {
                 RolePlate(m,actor,pivot,f,r,s,fine);
@@ -137,6 +140,8 @@ internal static partial class WorldArt
                 hinge+=f*8;
                 tip=DeviceAnchor(actor,foot,f)+side*4;
             }
+            if(actor.Throw is {Active:true} pose)
+                CastArm(m,pose,s,foot,f,r,0,true,fine,pivot,ref hinge,ref tip);
             double beat=EdgeBeat(actor.EdgeKit,s,actor.LeftEdge,actor.EdgeMotion);
             if(edges)
             {
@@ -158,6 +163,7 @@ internal static partial class WorldArt
                 EdgeMount(m,actor.EdgeKit,s,tip,roll,transverse,light,fine,actor.EdgeTime,beat);
                 continue;
             }
+            if(actor.Throw.Active)continue;
             if(actor.Working||s<0)
             {
                 for(int k=-1;k<=1;k+=2)m.Part(tip+Z*(k*2),tip+f*6+Z*(k*.55),r,1.8,1.6,ceramic,.28);
@@ -167,6 +173,7 @@ internal static partial class WorldArt
             int lod=fine?2:0;
             FitWeapon(m,plan,tip-f*10,f,r,actor.GunMotion,lod,true,actor.Attachments,actor.Launcher);
         }
+        if(actor.Throw.Active)SlingDuringCast(m,actor,cage+r*10+f*4-Z*2,cage,f,r,true,fine);
         return m.Sorted(specialist||(eye-cage).Length<250);
     }
 }

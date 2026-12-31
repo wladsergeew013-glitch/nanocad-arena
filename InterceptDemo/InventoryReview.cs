@@ -53,8 +53,14 @@ public sealed partial class Combat
         {
             var grid=new List<ScreenPolygon>();
             PortHud.Box(grid,-800,-450,1600,900,0x08131E);
-            for(int item=0;item<4;item++)
+            for(int item=0;item<7;item++)
             {
+                if(item==4)
+                {
+                    save("desk-"+tag+"-angles",new Frame(grid,default,0,0){Labels=new(),Strokes=new()});
+                    grid=new List<ScreenPolygon>();
+                    PortHud.Box(grid,-800,-450,1600,900,0x08131E);
+                }
                 int fewest=int.MaxValue,most=0;
                 for(int frame=0;frame<24;frame++)
                 foreach(double tilt in new[]{0,-.64,.78})
@@ -65,14 +71,14 @@ public sealed partial class Combat
                         throw new InvalidOperationException($"{tag} clipped kit {item} at {frame} / {tilt}");
                     fewest=Math.Min(fewest,shapes.Length);most=Math.Max(most,shapes.Length);
                     if(tilt!=0||frame%4!=0)continue;
-                    var center=new V((frame/4-2.5)*266,337.5-item*225,0);
-                    PortHud.Box(grid,center.X-131,center.Y-110,262,220,0x102536);
+                    var center=new V((frame/4-2.5)*266,item<4?337.5-item*225:(5-item)*300,0);
+                    PortHud.Box(grid,center.X-131,center.Y-(item<4?110:147),262,item<4?220:294,0x102536);
                     foreach(var part in shapes)
                         grid.Add(new(Array.ConvertAll(part.Points,p=>center+p*.64),part.Color));
                 }
                 Require(fewest>45&&most<1024,$"kit {item} 72 poses in bounds, {fewest} to {most} faces");
             }
-            save("desk-"+tag+"-angles",new Frame(grid,default,0,0){Labels=new(),Strokes=new()});
+            save("desk-"+tag+"-grenade-angles",new Frame(grid,default,0,0){Labels=new(),Strokes=new()});
         }
         int funds=TeamCredits,energy=(int)home.Power;
         Key('I');Require(MapOpen&&inventoryOpen,"direct inventory from gameplay");

@@ -1,6 +1,6 @@
 namespace CadDustLab;
 public sealed partial record CombatSnapshot { public V ShopPointer {get;init;} public bool PrecisionMenu {get;init;} }
-internal static class Shop
+internal static partial class Shop
 {
     internal const int Tab=9051;
     // Keep every original buy code, including B45/B46/B48, while the
@@ -30,6 +30,7 @@ internal static class Shop
         if(root&&recall&&In(-77,310,346,75))return 'R';
         if(In(332,-286,393,57))return 'E';
         if(root&&In(313,-422,435,71))return 'V';
+        if(menu>=0&&In(313,244,435,48))return 'G';
         if(menu>=0)for(int tab=0;tab<6;tab++)
             if(In(-748+tab*173,244,168,48))return Tab+tab;
         for(int i=0;i<9;i++)if(In(-748+i%3*349,65-i/3*183,335,167))
@@ -128,6 +129,7 @@ internal static class Shop
             T(-528,-387,L("1–3   Смена модуля в бою","1–3   Switch module in combat"),18,soft);
             Pointer(shapes,game.ShopPointer);return;
         }
+        if(game.ShopGrenade.HasValue){DrawGrenadeShop(shapes,labels,game);return;}
         int hover=At(game.ShopPointer,false,menu==0&&!game.Bomb.Enabled,menu,game.PrecisionMenu);
         var preview=menu==0?null:Combat.Catalog.FirstOrDefault(t=>t.Category==menu&&t.MenuSlot==hover-'0');
         if(preview!=null)w=preview;
@@ -143,6 +145,10 @@ internal static class Shop
             Box(x,244,168,48,i==selected?mint:hover==Tab+i?0x304E65:card);
             T(x+14,260,tabs[i],17,i==selected?bg:hover==Tab+i?ink:soft);
         }
+        Box(313,244,435,48,hover=='G'?0x304E65:card);
+        ToolHud.Icon(shapes,3,342,268,16,mint,card,east);
+        T(372,260,L("G   Гранаты","G   Grenades"),18,mint);
+        T(662,260,game.BeltGrenades.Count+" / "+Payloads.Limit,17,soft);
         if(menu==4)T(-182,320,L("9   СМЕНИТЬ ГРУППУ","9   SWITCH CLASS"),16,soft);
         T(331,348,game.Bomb.Enabled?L("ЛИЧНЫЙ СЧЁТ","PERSONAL WALLET"):L("ОПЫТ БОЙЦА","EXPERIENCE"),16,soft);
         if(!game.Bomb.Enabled)

@@ -37,11 +37,11 @@ public sealed partial class Combat
             }
             void Finish()
             {
-                for(int step=0;step<80&&(g.roundsInFlight.Count>0||g.shells.Count>0||g.Pulse is {Burst:false});step++)
+                for(int step=0;step<80&&(g.roundsInFlight.Count>0||g.shells.Count>0||g.flying.Count!=0||g.Pulse is {Burst:false});step++)
                 {
-                    g.BeginMossFrame();g.Time+=dt;g.UpdateOrb(dt);g.TickRounds(player,dt);
+                    g.BeginMossFrame();g.Time+=dt;g.UpdateOrb(dt);g.TickLobs(player);g.TickRounds(player,dt);
                 }
-                Check(g.roundsInFlight.Count==0&&g.shells.Count==0&&g.Pulse is not {Burst:false},"round expires");
+                Check(g.roundsInFlight.Count==0&&g.shells.Count==0&&g.flying.Count==0&&g.Pulse is not {Burst:false},"round expires");
             }
             for(int id=0;id<scene.BreachSites.Length;id++)
             {
@@ -170,8 +170,8 @@ public sealed partial class Combat
                 var shielded=new Bot{Id=1,IsCt=!east,Enemy=true,Eye=middle+axis*43,Health=200};
                 var exposed=new Bot{Id=2,IsCt=!east,Enemy=true,Eye=middle-axis*46+flank*40,Health=200};
                 g.Bots.Add(shielded);g.Bots.Add(exposed);
-                if(i==0){g.ThrowOrb(player);Finish();Check(!g.HasOrb,"hand grenade consumed");}
-                if(i==1){g.Launch(player.Camera,true);Finish();}
+                if(i==0){g.ThrowTestImpact(player);Finish();Check(!g.HasOrb,"hand grenade consumed");}
+                if(i==1){g.LaunchArc(player.Camera);Finish();}
                 if(i==2)
                 {
                     player.Place(scene,Strongholds.Rear(east));

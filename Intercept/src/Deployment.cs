@@ -39,7 +39,7 @@ public sealed partial class Combat
     private double hold;
     internal static string ClassName(UiLanguage lang,int id,bool machine)=>id switch{
         0=>lang.Pick("Припасы","Supply"),1=>lang.Pick(machine?"Ремонт":"Аптечка",machine?"Repair":"Medkit"),
-        2=>lang.Pick(machine?"Сборка":"Монтаж",machine?"Assembly":"Builder"),_=>lang.Pick("Резерв","Reserve")};
+        2=>lang.Pick(machine?"Сборка":"Монтаж",machine?"Assembly":"Builder"),_=>lang.Pick("Мина","Mine")};
     private FieldView FrontView()
     {
         int available=1;
@@ -157,6 +157,7 @@ public sealed partial class Combat
         if(treeOpen)
         {
             int index=CommandScreen.NodeAt(pointer);
+            if(index<0)index=CommandScreen.StudyLink(topic,pointer,Side<0);
             if(index>=0){if(topic!=index)Cue(Sound.Panel);topic=index;noticeUntil=0;}
             else if(CommandScreen.ConfirmStudy(pointer))Study(home,topic,true);
             else if(CommandScreen.LabButton(pointer))OpenDesk(Desk.HQ);
@@ -299,7 +300,9 @@ public sealed partial class Combat
         if(classId==3)
         {
             if(Infiltrator){Show("Призма    /    Только ближний бой","Prism    /    Melee only");return;}
-            if(!HasOrb){HasOrb=true;supplyAt=Time+((skills&4)==0?30:21);Cue(Sound.Order);}
+            string problem=KitProblem(3);
+            if(problem!=""){Show(problem,problem);return;}
+            Scoped=false;noticeUntil=0;placingKit=true;Cue(Sound.Order);
             return;
         }
         bool health=classId==1;

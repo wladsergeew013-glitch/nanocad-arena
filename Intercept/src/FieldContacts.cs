@@ -22,7 +22,7 @@ public sealed partial class Combat
         bool Select(double f,MossTarget what,int index=-1,bool tie=false)
         {
             if(f>=1||f<0||f>first||(!tie&&f==first))return false;
-            first=f;kind=what;id=index;vehicle=null;return true;
+            first=f;kind=what;id=index;vehicle=null;normal=default;return true;
         }
         if(!Demolition)
         {
@@ -49,7 +49,7 @@ public sealed partial class Combat
             {
                 if(s.Hull<=0||s.Owner==side)continue;
                 var tower=new ShelterWall(s.Center-new V(54,54,64),s.Center+new V(54,54,60),0);
-                Select(tower.Fraction(a,b,out _),MossTarget.Flag,s.Id);
+                if(Select(tower.Fraction(a,b,out var strike),MossTarget.Flag,s.Id))normal=strike;
             }
             for(int sideIndex=0;sideIndex<2;sideIndex++)
             {
@@ -60,7 +60,8 @@ public sealed partial class Combat
                     if(unit==ignore||unit.Unit==0||unit.AirUntil>Time)continue;
                     V c=UnitCenter(unit),move=u==1?default:c-mossCenters.GetValueOrDefault(unit,c);
                     if(move.Length>110)move=default;
-                    if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit),sideIndex==0?MossTarget.Hull:MossTarget.Surface,unit.VehicleId))vehicle=unit;
+                    if(Select(VehicleHit(a+move*(1-u),b+move*(1-v),unit,out var n),sideIndex==0?MossTarget.Hull:MossTarget.Surface,unit.VehicleId))
+                    {vehicle=unit;normal=n;}
                 }
             }
             if(cruiser is {Hull:>0} cShip&&Math.Max(a.Z,b.Z)>=CruiserView.Altitude-180*CruiserView.Scale)

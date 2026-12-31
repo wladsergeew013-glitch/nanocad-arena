@@ -2,164 +2,245 @@ namespace CadDustLab;
 
 internal static partial class CommandScreen
 {
-    // The reserve branches off Battery. It has a full-width row under the
-    // vehicle line, so its controls fit alongside the cost in either language.
-    private const int NodeHeight=67;
-    private static int NodeWidth(int i)=>i==Tech.FactoryReserve?1020:314;
-    private static V Node(int i)
+    // Columns correspond to the laboratory tier, including the two vehicle
+    // side branches and the extra infantry capacity opened by Logistics.
+    private const int StudyWidth=267,StudyHeight=57;
+    private static int Row(int i)=>i switch
     {
-        int row=i==Tech.FactoryReserve?3:i/3+(i>=9?1:0);
-        return new(-770+353*(i%3),213-72*row,0);
-    }
+        <6=>i/3,18 or 19 or 20=>2,6 or 7 or 8=>3,Tech.FactoryReserve or Tech.Autopilot=>4,
+        9 or 10 or 11=>5,12 or 13 or 14=>6,15 or 16 or 17=>7,_=>8
+    };
+    private static V Node(int i)=>new(-628+298*(Tech.LabTier(i)-1),198-69*Row(i),0);
     internal static int NodeAt(V p)
     {
         for(int i=0;i<Tech.Count;i++)
         {
             V d=p-Node(i);
-            if(d.X>=0&&d.X<NodeWidth(i)&&d.Y>=0&&d.Y<NodeHeight)return i;
+            if(d.X>=0&&d.X<StudyWidth&&d.Y>=0&&d.Y<StudyHeight)return i;
         }
         return -1;
     }
     internal static bool ConfirmStudy(V p)=>p.X>=316&&p.X<741&&p.Y>=-331&&p.Y< -264;
     internal static bool LabButton(V p)=>p.X>=316&&p.X<741&&p.Y>=-231&&p.Y< -179;
+    // Each auxiliary button is a navigation link, never a transaction.
+    internal static int StudyLink(int i,V p,bool east)
+    {
+        if(i<0||i>=Tech.Count||p.X<316||p.X>=741)return -1;
+        if(p.Y>=-87&&p.Y< -48)return i==Tech.Autopilot&&east?-1:Tech.Previous(i);
+        if(p.Y< -158||p.Y>=-119)return -1;
+        int n=p.X<523?0:p.X>=534?1:2;
+        for(int j=0;j<Tech.Count;j++)
+            if(Tech.Previous(j)==i&&(!east||j!=Tech.Autopilot)&&n--==0)return j;
+        return -1;
+    }
+
     private static void DrawResearch(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels,string[] desc)
     {
-        var h=g.Economy.Home;
-        var ptr=g.Front.Pointer;
-        int hover=NodeAt(ptr);
+        var h=g.Economy.Home;var ptr=g.Front.Pointer;
+        int active=Math.Clamp(g.Field.Topic,0,Tech.Count-1);
+        int link=StudyLink(active,ptr,h.East),hover=NodeAt(ptr);
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double ht,int c)=>PortHud.Box(shapes,x,y,w,ht,c);
         void T(double x,double y,string text,double size,int c)=>labels.Add(new(new(x,y,90),text,size,c));
         string Topic(int id)=>Tech.Topic(id,h.East,g.Language);
-        string[] branches={L("Защита","Defense"),L("Снабжение","Supply"),L("Техника","Vehicles"),L("Редуты","Outposts"),
-            L("Энергия","Energy"),L("Ремонт","Recovery"),L("Резерв","Personnel"),L("Автономность","Autonomy")};
-        string Branch(int i)=>i==Tech.FactoryReserve?branches[2]:Tech.IsInfluence(i)?L("Экономика","Economy"):branches[i/3];
+        string[] group={L("Защита","Defense"),L("Арсенал","Arsenal"),L("Пехота","Infantry"),
+            L("Техника","Vehicles"),L("Завод","Factory"),L("Редуты","Outposts"),
+            L("Энергия","Power"),L("Ремонт","Repair"),L("Влияние","Influence")};
+        int[] tint={0x75B8FF,0xF9A56F,0x79D6E4,0xFBC46A,0xFBC46A,0xFF917E,0x81C8FA,0x72DFB6,0xFFDB71};
+        int Prev(int i)=>i==Tech.Autopilot&&h.East?-1:Tech.Previous(i);
         bool Known(int i)=>Tech.Has(h.Mask,i)||i==Tech.Autopilot&&h.East;
         bool Lab(int i)=>h.Campus.Lab>=Tech.LabTier(i);
         bool Open(int i)=>Lab(i)&&Tech.Eligible(h.Mask,i);
         int Tone(int i)=>Known(i)?cold:!Open(i)?soft:h.Science<Tech.Price(i)?blue:gold;
-        int active=Math.Clamp(g.Field.Topic,0,Tech.Count-1);
+        bool Route(int id)
+        {
+            for(int j=active;j>=0;j=Prev(j))if(j==id)return true;
+            return false;
+        }
+        int count=0;
+        Span<int> totals=stackalloc int[9],known=stackalloc int[9];
+        totals.Clear();known.Clear();
         for(int i=0;i<Tech.Count;i++)
         {
-            var p=Node(i);bool known=Known(i);
-            int color=Tone(i);
-            int w=NodeWidth(i),height=NodeHeight;
-            if(i%3!=0&&Tech.Previous(i)==i-1)
+            totals[Row(i)]++;
+            if(Known(i)){count++;known[Row(i)]++;}
+        }
+        R(-772,265,1017,35,card);
+        T(-757,275,L("ОТКРЫТО ","KNOWN ")+count+"/"+Tech.Count,15,cold);
+        for(int rank=1;rank<=3;rank++)
+        {
+            int x=-628+298*(rank-1);
+            bool ready=h.Campus.Lab>=rank;
+            int color=ready?cold:soft;
+            for(int n=0;n<3;n++)R(x+9+n*9,276,6,6+n*4,n<rank?color:0x364D60);
+            T(x+50,274,L("Лаборатория ","Laboratory ")+Rig.Roman(rank),17,ready?ink:soft);
+            Glyph(shapes,ready?DeskGlyph.Ready:DeskGlyph.Locked,x+242,282,color,9);
+        }
+        for(int row=0;row<group.Length;row++)
+        {
+            int y=198-row*69;
+            int c=tint[row];
+            if(row==Row(active))R(-772,y,130,StudyHeight,card);
+            R(-772,y+8,3,41,c);
+            T(-757,y+28,group[row],17,row==Row(active)?ink:0xBFD3E0);
+            for(int n=0;n<totals[row];n++)R(-756+n*23,y+12,18,4,n<known[row]?cold:0x314B5E);
+        }
+        void RightArrow(double x,double y,int c)
+            =>shapes.Add(new(new[]{new V(x-8,y+5,0),new V(x,y,0),new V(x-8,y-5,0)},c));
+        for(int i=0;i<Tech.Count;i++)
+        {
+            int source=Prev(i);
+            if(source<0)continue;
+            var a=Node(source);var b=Node(i);
+            int c=Known(source)?cold:Route(i)||i==hover?gold:0x395265;
+            if(a.Y==b.Y)
             {
-                int signal=Known(i-1)?cold:0x37536B;
-                R(p.X-39,p.Y+33,26,3,signal);
-                shapes.Add(new(new[]{p+new V(-16,42,0),p+new V(-5,34,0),p+new V(-16,26,0)},signal));
+                R(a.X+StudyWidth,b.Y+27,23,2,c);
+                RightArrow(b.X-3,b.Y+28,c);
             }
-            if(i==active)R(p.X-3,p.Y-3,w+6,height+6,ink);
-            R(p.X,p.Y,w,height,i==active?0x204158:i==hover?0x2F5167:known?0x143439:Open(i)?raised:card);
-            R(p.X,p.Y,4,height,color);
-            if(i==Tech.FactoryReserve)
+            else if(a.X==b.X)
             {
-                double x=p.X+40,y=p.Y+34;
-                R(x-24,y-25,48,50,bg);
-                R(x-18,y-15,36,19,color);R(x-17,y+4,7,15,color);
-                R(x-6,y+4,9,6,color);R(x+8,y+4,9,6,color);
-                for(int j=0;j<3;j++)R(x-14+j*11,y-6,6,6,bg);
-                R(x-7,y-15,14,5,bg);
-                R(p.X+298,p.Y+17,35,34,color);
-                T(p.X+309,p.Y+24,"R",18,bg);
-                T(p.X+358,p.Y+38,L("По одной бесплатной машине на завод","One free vehicle per factory"),19,ink);
-                T(p.X+358,p.Y+11,L("Выбор модели    M → V → U / O    ·    Заводы I и II",
-                    "Choose model    M → V → U / O    ·    Factories I and II"),16,color);
-            }
-            else if(i==Tech.Autopilot)
-            {
-                double x=p.X+40,y=p.Y+40;
-                R(x-13,y-12,26,24,color);R(x-9,y-8,18,16,card);R(x-5,y-4,10,8,color);
-                for(int j=-1;j<=1;j++){R(x-20,y-2+7*j,6,4,color);R(x+14,y-2+7*j,6,4,color);}
-            }
-            else if(Tech.IsInfluence(i))
-            {
-                Resources.Icon(shapes,Resources.Cash,p.X+40,p.Y+44,18,color);
-                for(int j=0;j<2;j++)R(p.X+23+j*19,p.Y+14,15,4,j==0||i==Tech.InfluenceII?color:raised);
-            }
-            else TechIcon(shapes,p-new V(0,6,0),i,known||Open(i)?color:0x708698);
-            T(p.X+78,p.Y+38,Topic(i),21,known||Open(i)?ink:soft);
-            string note=i switch
-            {
-                1 or 2=>L("Броня ","Armor ")+Rig.Roman(i+1),
-                7 or 8=>L("Оружие ","Weapons ")+Rig.Roman(i-5),
-                _=>Branch(i)
-            };
-            string branch=Tech.IsInfluence(i)?$"+{Tech.IncomeStep} "+L("ВЛ / 5 с","INF / 5 s"):(i+1).ToString("00")+"  "+note;
-            T(p.X+78,p.Y+10,branch,15,color);
-            if(known)
-            {
-                Glyph(shapes,DeskGlyph.Ready,p.X+w-28,p.Y+34,cold,11);
-                if(h.East&&i==Tech.Autopilot)T(p.X+w-99,p.Y+14,L("Всегда","Native"),15,cold);
+                R(a.X+24,a.Y-9,2,10,c);
+                shapes.Add(new(new[]{a+new V(20,-5,0),a+new V(30,-5,0),a+new V(25,-11,0)},c));
             }
             else
             {
-                Resources.Icon(shapes,Resources.Science,p.X+w-64,p.Y+22,9,color);
-                bool priceHover=g.Front.Pointer.X>=p.X+w-84&&g.Front.Pointer.X<p.X+w&&
-                    g.Front.Pointer.Y>=p.Y+9&&g.Front.Pointer.Y<p.Y+36;
-                labels.Add(new(new(p.X+w-46,p.Y+14,90),Tech.Price(i).ToString(),16,priceHover?ink:color)
-                    {Tooltip=priceHover?Resources.CostDetail(g,Resources.Science,Tech.Price(i)):null});
-                if(!Open(i))Glyph(shapes,DeskGlyph.Locked,p.X+w-27,p.Y+51,soft,9);
+                double x=a.X+StudyWidth+9;
+                R(x,b.Y+27,2,a.Y-b.Y+2,c);R(x,b.Y+27,b.X-x-8,2,c);
+                RightArrow(b.X-3,b.Y+28,c);
             }
         }
-        int fee=Tech.Price(active),tone=Tone(active);
-        bool owned=Known(active),enabled=!owned&&Open(active)&&h.Science>=fee;
-        int parent=Tech.Previous(active);
-        string effect=active==Tech.FactoryReserve?
-            L("Бесплатная машина через 90 с","One free vehicle after 90 s"):Tech.IsInfluence(active)?
-            L($"Штаб даёт ещё {Tech.IncomeStep} ВЛ каждые 5 с",$"HQ gains {Tech.IncomeStep} extra INF per 5 s"):active==Tech.Autopilot?
-            (h.East?L("Машины автономны изначально","Vehicles are autonomous by default"):
-            L("Пилоты вернутся в отряд","Pilots return to the squad")):desc[active];
-        if(active is 7 or 8)
-            effect+=L("   ·   Урон +","   ·   Damage +")+(active==7?20:40)+"%";
-        R(285,-363,487,659,card);
-        R(285,290,487,6,tone);
-        T(316,247,Branch(active).ToUpperInvariant()+"    /    "+(active+1).ToString("00"),18,tone);
-        T(316,190,Topic(active),32,ink);
-        T(316,147,effect,Math.Min(19,670d/effect.Length),ink);
-        T(316,107,owned?L("ИЗУЧЕНО","RESEARCHED"):enabled?L("ДОСТУПНО","AVAILABLE"):
-            Open(active)?L("НЕ ХВАТАЕТ ОЧКОВ","NOT ENOUGH POINTS"):L("НУЖНЫ УСЛОВИЯ","LOCKED"),18,tone);
-        R(316,79,425,2,raised);
-        string tier=L("Лаборатория  ","Laboratory  ")+Tech.LabTier(active);
-        T(316,38,tier,19,ink);
-        T(568,38,L("Уровень  ","Level  ")+h.Campus.Lab,17,Lab(active)||owned?cold:hot);
-        T(316,-4,parent<0?L("Начальный узел","Starting node"):L("Нужен узел    ","Requires    ")+Topic(parent),
-            18,Tech.Eligible(h.Mask,active)||owned?soft:gold);
-        Resources.Icon(shapes,Resources.Science,330,-62);
-        T(359,-70,L("Запас  ","Stored  ")+h.Science,19,blue);
-        T(558,-70,L("Цена  ","Cost  ")+(owned?0:fee),19,ink);
-        T(316,-117,owned?L("Улучшение действует","Upgrade active"):
-            h.Science<fee?L("Не хватает  ","Missing  ")+(fee-h.Science)+L(" ОИ"," RP"):
-            L("Останется  ","Remaining  ")+(h.Science-fee)+L(" ОИ"," RP"),18,h.Science>=fee||owned?cold:gold);
-        if(active==Tech.FactoryReserve)
-            T(316,-158,L("Ещё 90 с после потери машины","Replacement 90 s after destruction"),18,cold);
-        else if(Tech.IsInfluence(active))
+        for(int i=0;i<Tech.Count;i++)
         {
-            int amount=Combat.HeadquartersIncome(g.BotCount,h.Mask);
-            string gain=owned?"":$"  →  {amount+Tech.IncomeStep}";
-            Resources.Icon(shapes,Resources.Cash,330,-149,11,gold);
-            T(359,-158,L("Штаб  ","HQ  ")+amount+gain+L(" ВЛ / 5 с"," INF / 5 s"),18,gold);
-        }
-        else if(active is 1 or 2 or 7 or 8 or 18)
-        {
-            string bonus=active switch
+            var p=Node(i);
+            bool owned=Known(i),opened=Open(i),chosen=i==active,over=i==hover||i==link;
+            int text=owned||opened||chosen?ink:0xB5C9D8;
+            int dark=chosen?0x234760:over?0x224055:owned?0x103036:opened?card:0x0F202E;
+            int glyph=owned?cold:chosen||opened?tint[Row(i)]:0x6E899F;
+            if(chosen||over)R(p.X-2,p.Y-2,StudyWidth+4,StudyHeight+4,chosen?cold:0x678DA3);
+            else if(Route(i))R(p.X-1,p.Y-1,StudyWidth+2,StudyHeight+2,owned?0x367B74:0x9E8351);
+            R(p.X,p.Y,StudyWidth,StudyHeight,dark);
+            StudyBadge(shapes,i,p+new V(28,29,0),glyph,opened||owned||chosen?ink:0x92A9B8);
+            string title=Topic(i);
+            T(p.X+57,p.Y+31,title,Math.Min(18.5,265d/title.Length),text);
+            if(i<9||i==Tech.FactoryReserve)
             {
-                1 or 2=>L("Броня всех машин ","All vehicle armor ")+Rig.Roman(active+1),
-                7=>L("6 мест наземной техники","6 ground vehicle slots"),
-                8=>L("10 мест на земле, 4 в воздухе","10 ground slots, 4 air slots"),
-                _=>L("+2 места на земле и +2 в воздухе","+2 ground and +2 air slots")
-            };
-            T(316,-158,bonus,18,cold);
+                R(p.X+58,p.Y+7,21,18,0x253C4C);
+                T(p.X+64,p.Y+9,i==Tech.FactoryReserve?"R":(i+1).ToString(),14,soft);
+            }
+            int x=i<9||i==Tech.FactoryReserve?88:57;
+            string state=owned?i==Tech.Autopilot&&h.East?L("Встроен","Native"):L("Изучено","Researched"):
+                !Lab(i)?L("Нужна лаб. ","Need lab ")+Rig.Roman(Tech.LabTier(i)):
+                !opened?L("Закрыто","Locked"):h.Science<Tech.Price(i)?L("Копим ОИ","Need RP"):L("Доступно","Available");
+            T(p.X+x,p.Y+9,state,14,Tone(i));
+            if(owned)Glyph(shapes,DeskGlyph.Ready,p.X+242,p.Y+27,cold,10);
+            else
+            {
+                if(!opened)Glyph(shapes,DeskGlyph.Locked,p.X+245,p.Y+41,soft,8);
+                Resources.Icon(shapes,Resources.Science,p.X+211,p.Y+16,8,opened?blue:soft);
+                V d=ptr-p;
+                labels.Add(new(new(p.X+226,p.Y+8,90),Tech.Price(i).ToString(),16,opened?ink:soft)
+                    {Tooltip=d.X>=197&&d.X<267&&d.Y>=0&&d.Y<29?Resources.CostDetail(g,Resources.Science,Tech.Price(i)):null});
+            }
         }
+        // The two unoccupied cells are intentionally left out of the hit grid.
+        T(-14,-335,L("Цена в очках исследований","Research point cost"),14,soft);
+        Resources.Icon(shapes,Resources.Science,211,-327,10,blue);
+        int cost=Tech.Price(active),tone=Tone(active),parent=Prev(active);
+        bool done=Known(active),enabled=!done&&Open(active)&&h.Science>=cost;
+        string headline=done?L("Изучено","Researched"):enabled?L("Доступно","Available"):
+            !Lab(active)?L("Нужна лаборатория","Lab required"):!Tech.Eligible(h.Mask,active)?
+            L("Нужна технология","Study required"):L("Не хватает ОИ","Need more RP");
+        R(270,-363,502,663,card);R(270,295,502,5,tint[Row(active)]);
+        T(310,261,group[Row(active)].ToUpperInvariant(),17,tint[Row(active)]);
+        T(733-headline.Length*10,261,headline,16,tone);
+        T(310,214,Topic(active),31,ink);
+        R(309,69,429,130,0x0B1C2A);
+        for(int i=1;i<16;i++)R(309+27*i,69,1,130,0x142C3C);
+        for(int i=1;i<5;i++)R(309,69+26*i,429,1,0x142C3C);
+        foreach(int s in new[]{-1,1})
+        {
+            double x=s<0?315:732;
+            R(x,78,2,12,tint[Row(active)]);R(x,180,2,12,tint[Row(active)]);
+            R(s<0?x:x-10,78,12,2,tint[Row(active)]);R(s<0?x:x-10,190,12,2,tint[Row(active)]);
+        }
+        shapes.AddRange(WorldArt.Specimen(active,h.East));
+        string effect=active switch{
+            Tech.FactoryReserve=>L("Машина бесплатно через 90 с","One free vehicle after 90 s"),
+            Tech.Autopilot=>h.East?L("Машины автономны изначально","Vehicles are autonomous by default"):
+                L("Машинам больше не нужен пилот","Vehicles no longer need pilots"),
+            Tech.InfluenceI or Tech.InfluenceII=>L($"Штаб приносит ещё {Tech.IncomeStep} ВЛ за 5 с",$"HQ earns {Tech.IncomeStep} extra INF per 5 s"),
+            4=>L("Второй слот оружия и ","Second weapon slot and ")+Topic(4),
+            5=>L("Третий слот оружия и ","Third weapon slot and ")+Topic(5),
+            _=>desc[active]};
+        int amount=Combat.HeadquartersIncome(g.BotCount,h.Mask);
+        string extra=active switch{
+            0=>L("Укрепляет ядро","Reinforces the core"),
+            1=>L("Броня машин II и тяжёлая пехота","Vehicle armour II and heavy infantry"),
+            2=>L("Броня всей техники III","All vehicle armour III"),
+            3=>L("Подкрепления за влияние","Reinforcements cost influence"),
+            4=>L("Снайперы и вторая граната у стрелков","Marksmen and a second rifleman grenade"),
+            5=>L("Новое оружие снайперов","Upgrades marksman loadouts"),
+            6=>L("Доступ к заводскому резерву","Opens the factory reserve branch"),
+            7=>L("Орудия +20% урона   ·   6 мест на земле","Guns +20% damage   ·   6 ground slots"),
+            8=>L("Урон +40%   ·   10 мест на земле, 4 в небе","Damage +40%   ·   10 ground, 4 air slots"),
+            9=>L("Против пехоты   ·   10,8 → 13,6 м","Infantry targets   ·   10.8 → 13.6 m"),
+            10=>L("Защита захваченных точек","Protects controlled flags"),
+            11=>L("Между выстрелами   0,46 → 0,33 с","Shot interval   0.46 → 0.33 s"),
+            12=>L("Действует на все генераторы","Applies to all generators"),
+            13=>L("Бонус точек начисляется отдельно","Sector income is added separately"),
+            14=>L("Работает и без генераторов","Works without generators"),
+            15=>L("Рядом с союзной точкой","At allied control points"),
+            16=>L("На базе и у союзных точек","At the base and friendly flags"),
+            17=>L("Вне боя при активном щите","Out of combat with shield online"),
+            18=>L("+2 места на земле и +2 в воздухе","+2 ground and +2 air slots"),
+            19 or 20=>L("Новые места пополняются за влияние","New units still cost influence"),
+            Tech.Autopilot=>h.East?L("Уже действует для Коллектива","Native to the Collective"):
+                L("Пилоты вернутся в отряд","Pilots return to the squad"),
+            Tech.FactoryReserve=>L("Повтор через 90 с   ·   M → V → U / O","Replacement in 90 s   ·   M → V → U / O"),
+            _=>L("Штаб  ","HQ  ")+amount+(done?"":" → "+(amount+Tech.IncomeStep))+L(" ВЛ / 5 с"," INF / 5 s")};
+        T(311,35,effect,Math.Min(20,674d/effect.Length),ink);
+        T(311,6,extra,Math.Min(16,665d/extra.Length),0xBBD5E4);
+        R(310,-12,429,2,raised);
+        T(316,-37,L("Условия","Requires"),15,soft);
+        if(parent>=0)
+        {
+            R(316,-87,425,39,link==parent?0x30506A:raised);
+            Glyph(shapes,Known(parent)?DeskGlyph.Ready:DeskGlyph.Locked,335,-68,Known(parent)?cold:gold,8);
+            T(357,-76,Topic(parent),17,ink);T(711,-75,"←",19,cold);
+        }
+        else T(316,-75,active==Tech.Autopilot?L("Встроено","Built in"):L("Начальная технология","Starting technology"),17,cold);
+        int next=0;
+        for(int j=0;j<Tech.Count;j++)
+        {
+            if(Prev(j)!=active)continue;
+            int x=next++==0?316:534;
+            R(x,-158,207,39,link==j?0x30506A:raised);
+            T(x+11,-146,"→",17,cold);
+            var title=Topic(j);
+            T(x+36,-146,title,Math.Min(16,252d/title.Length),Known(j)?cold:ink);
+        }
+        if(next>0)T(316,-108,L("Открывает","Unlocks"),15,soft);
+        else T(316,-131,L("Завершает ветку","End of branch"),16,soft);
         R(316,-231,425,52,LabButton(ptr)?0x2F5167:raised);
-        TabIcon(shapes,345,-205,Desk.HQ,cold);
-        T(375,-213,L("Лаборатория в штабе","Laboratory at HQ"),18,ink);
-        T(701,-213,"J",18,cold);
+        int accent=Lab(active)||done?cold:hot;
+        TabIcon(shapes,345,-205,Desk.HQ,accent);
+        T(375,-213,active==Tech.Autopilot&&h.East?L("Встроено","Built in"):
+            L($"Лаб. {h.Campus.Lab}   Требуется {Tech.LabTier(active)}",$"Lab {Tech.LabTier(active)} required   Have {h.Campus.Lab}"),16,accent);
+        T(602,-213,L("В штаб   J","To HQ   J"),16,ink);
         R(316,-331,425,67,enabled?(ConfirmStudy(ptr)?ink:cold):raised);
-        Glyph(shapes,owned?DeskGlyph.Ready:enabled?DeskGlyph.Gear:DeskGlyph.Locked,346,-298,enabled?bg:owned?cold:soft);
-        T(376,-305,owned?L("Изучено","Researched"):L("Изучить","Research"),22,enabled?bg:soft);
-        if(!owned)T(640,-304,"ENTER",18,enabled?bg:soft);
+        int button=enabled?bg:done?cold:soft;
+        Glyph(shapes,done?DeskGlyph.Ready:enabled?DeskGlyph.Gear:DeskGlyph.Locked,346,-298,button);
+        T(376,-305,done?L("Изучено","Researched"):L("Изучить","Research"),22,button);
+        if(!done)
+        {
+            Resources.Icon(shapes,Resources.Science,548,-297,12,button);
+            T(572,-306,cost.ToString(),21,button);T(657,-305,"ENTER",16,button);
+        }
+        string stock=L("Запас  ","Stored  ")+h.Science+L(" ОИ"," RP");
+        T(316,-355,stock,15,blue);
+        if(!done)T(533,-355,(h.Science<cost?L("Не хватает  ","Missing  "):L("Останется  ","Remaining  "))+
+            Math.Abs(h.Science-cost)+L(" ОИ"," RP"),15,h.Science<cost?gold:cold);
         if(g.Notice.Length==0)
             T(-742,-435,L("ЛКМ    Подробнее      1–9    Выбор      R    Заводской резерв      Enter    Изучить",
                 "LMB    Inspect      1–9    Select      R    Factory reserve      Enter    Research"),16,soft);

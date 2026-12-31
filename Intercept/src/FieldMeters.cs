@@ -136,10 +136,10 @@ internal static class FieldMeters
         g.Box(762,-406,4,91,side);
         if(!prism)
         {
-            int grenade=game.HasOrb?Mint:Ash;
+            int grenade=game.HasOrb?Payloads.Color(game.BeltGrenades.Kind,machine):Ash;
             g.Box(437,-394,70,68,Slate);
             g.Grenade(455,-350,grenade);
-            g.Say(480,-361,game.HasOrb?"1":"0",23,grenade);
+            g.Say(480,-361,game.BeltGrenades.Count.ToString(),23,grenade);
             g.Box(443,-389,58,14,grenade);
             g.Say(468,-389,"G",13,Night);
         }

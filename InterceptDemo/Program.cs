@@ -35,11 +35,12 @@ internal static class Program
         bool strikeTest=args.Length==2&&args[0]=="--strike-test";
         bool arrivals=args.Length==2&&args[0] is "--arrival-test" or "--arrival-take";
         bool sightsTest=args.Length==2&&args[0]=="--sights-test";
+        bool grenadeTest=args.Length==2&&args[0] is "--grenade-test" or "--grenade-take" or "--grenade-side";
         bool commandTest=args.Length==2&&args[0]=="--command-test";
         bool careTest=args.Length==2&&args[0]=="--care-test";
         bool soundTest=args.Length==2&&args[0]=="--sound-test";
         bool structures=args.Length==2&&args[0] is "--structures-test" or "--structures-take";
-        bool verify = harbor || structures || infantry || arrivals || sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
+        bool verify = grenadeTest || harbor || structures || infantry || arrivals || sightsTest || strikeTest || commandTest || careTest || soundTest || scale || engineers || tactics || cabin || supplies || garage || dispatch || foundry || field || crews || prism || probe || moss || aurora || endurance || traffic || strategy || timing || room || args.Length == 2 && args[0] == "--verify";
         Application.SetHighDpiMode(HighDpiMode.PerMonitorV2);
         Application.EnableVisualStyles();
         Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
@@ -63,6 +64,7 @@ internal static class Program
             else if(arrivals)window.ArrivalReview(args[1],args[0]=="--arrival-take");
             else if(sightsTest)window.SightsReview(args[1]);
             else if(strikeTest)window.StrikeReview(args[1]);
+            else if(grenadeTest)window.GrenadeReview(args[1],args[0]!="--grenade-test",args[0]=="--grenade-side");
             else if(commandTest)window.CommandReview(args[1]);
             else if(careTest)window.CareReview(args[1]);
             else if(scale)

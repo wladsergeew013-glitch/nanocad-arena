@@ -39,7 +39,7 @@ public sealed partial class Combat
                 {
                     join.Send(new(++index,0,0,0,0,false,false,fire,index/2,0,0,0));
                     ExpectArms(SpinWait.SpinUntil(()=>owner.Controls?.Serial==index,3000),"mailbox input");
-                    g.PeerTick(.016);
+                    g.PeerTick(.016,player);
                 }
                 Key(false);
                 var b=g.seat??throw new InvalidOperationException("missing guest");
@@ -93,7 +93,39 @@ public sealed partial class Combat
                 var guestFrame=join.Latest!.Frame;
                 ExpectArms(!guestFrame.Field.Open&&!guestFrame.Calls.Open&&guestFrame.Calls.Strike==default&&
                     guestFrame.Cruiser!.Value.Pose(guestFrame.Time)==g.cruiser!.Value.Pose(g.Time),"guest view during a turn");
-                Console.WriteLine($"PASS room {(east?"Collective":"Dominion")} / 7 pellets, 1 trigger, spatial audio, plasma and cruiser course");
+                // Exercise P2 through the real file mailbox, including repeated
+                // delivery and loss of the peer while holding a live fuse.
+                b.Charges=2;b.Loaded=Payload.Fragment;
+                int actions=0,triggers=index/2;
+                void CastKey(bool held=false,bool draw=false,double elapsed=.04)
+                {
+                    if(draw)actions++;
+                    if(held)triggers++;
+                    join.Send(new(++index,0,0,0,0,false,false,held,triggers,0,0,0,Grenade:actions,LeftHanded:east));
+                    ExpectArms(SpinWait.SpinUntil(()=>owner.Controls?.Serial==index,3000),"grenade command");
+                    g.Time+=elapsed;g.PeerTick(.016,player);
+                }
+                CastKey();CastKey(draw:true);
+                g.PeerTick(.016,player);
+                ExpectArms(g.remoteThrow.Lifted&&g.remoteThrow.Left==east&&b.Charges==2,"idempotent draw");
+                CastKey(draw:true);
+                ExpectArms(!g.remoteThrow.Lifted&&b.Charges==2,"cancel");
+                CastKey(draw:true);CastKey(true);CastKey(true,elapsed:.42);
+                g.PublishPeer(player);
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.BeltGrenades is
+                    {Hand.Armed:true,Count:1,Path.Length:>1},4000),"live P2 path");
+                ExpectArms(g.Snapshot().Actors.Single(a=>a.Id==b.Id).Throw.Armed&&
+                    !g.Snapshot().BeltGrenades.Active,"P1 sees the thrower's pose only");
+                CastKey();CastKey(elapsed:.16);CastKey(elapsed:.22);
+                g.PublishPeer(player);
+                ExpectArms(SpinWait.SpinUntil(()=>join.Latest?.Frame.Thrown.Any(t=>t.OwnerId==b.Id)==true,4000),
+                    "P2 sees his own projectile");
+                ExpectArms(g.flying.Count==1&&!g.remoteThrow.Lifted&&b.Magazine==2&&b.Charges==1,"one P2 delivery");
+                CastKey(draw:true);CastKey(true);CastKey(true,elapsed:.39);
+                g.Disconnect();
+                ExpectArms(g.flying.Count==2&&g.flying.All(c=>c.Owner==b)&&b.Charges==0&&
+                    !g.remoteThrow.Lifted,"disconnect drops a live grenade");
+                Console.WriteLine($"PASS room {(east?"Collective":"Dominion")} / 7 pellets, 1 trigger, spatial audio, plasma, cruiser course and P2 grenade");
             }
             finally
             {

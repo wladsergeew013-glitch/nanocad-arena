@@ -22,7 +22,7 @@ internal static class WorkSpecs
     internal static readonly Purchase[] Items={Purchase.Bunker,Purchase.Cover,Purchase.Grid,Purchase.Upgrade,Purchase.Flag,Purchase.Tower,Purchase.Station,Purchase.Embrasure,Purchase.Reclaim};
     internal static int Metal(Purchase kind)=>kind switch
     {
-        Purchase.Lab=>24,Purchase.Works=>36,
+        Purchase.Mine=>8,Purchase.Lab=>24,Purchase.Works=>36,
         Purchase.Cover=>20,Purchase.Bunker=>52,Purchase.Station=>36,Purchase.Embrasure=>32,
         Purchase.Tower=>36,Purchase.Upgrade=>40,Purchase.Flag=>46,_=>0
     };

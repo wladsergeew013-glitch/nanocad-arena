@@ -19,6 +19,7 @@ public readonly record struct GameInput(double Forward=0,double Strafe=0,bool Wa
 public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fall,bool Hit)
 {public double Heading {get;init;}public double Speed {get;init;}public bool Fragment {get;init;}
  public string Kit {get;init;}="ak47";
+ public LobPose Throw {get;init;}
  public EndEffect End {get;init;}
  public double FallAge {get;init;}
  public int Variant {get;init;}
@@ -159,6 +160,12 @@ public sealed partial class Combat
         internal double FiredAt=-100;
         internal Counter Drawn;
         internal int Tubes;
+        internal int Charges,MineStock;
+        internal Payload Loaded;
+        internal double TossAt,TossThink,ChargedAt,ThreatAt,RetreatUntil,CheckMine,ReleasedAt=-100;
+        internal int ThreatId;
+        internal V EscapeGoal,TossAim;
+        internal bool Preparing;
         internal bool HasTube;
         internal bool HasArc;
         internal double NextArc;
@@ -238,7 +245,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -345,6 +352,9 @@ public sealed partial class Combat
         if(HandleSettings(key))return;
         if(Dead){if(key==27)CloseMenu();return;}
         if(lockerOpen&&Menu==0){LockerKey(key);return;}
+        if(grenadeShop&&Menu is >=0 and <6){GrenadeShopKey(key);return;}
+        if(key=='G'&&Menu is >=0 and <6&&!suitOpen&&!modulesOpen&&!Infiltrator)
+        {OpenGrenadeShop();return;}
         if(key=='R'&&Menu==0&&CanRecall&&!suitOpen&&!modulesOpen){OpenLocker();return;}
         if(InfiltratorKey(key))return;
         if(key==0x42){if(MenuOpen)CloseMenu();else if(CheckBuy()){Menu=0;precisionMenu=false;Scoped=false;}return;}
@@ -488,7 +498,7 @@ public sealed partial class Combat
             if(crates.Count!=0)SupplyTick(dt);
         }
         if(Infiltrator&&Weapon.Shape!="knife")Equip(Kits["knife"],false);
-        bool inMenu=MenuOpen||placingKit,wasDriving=Driving,hadMapInput=MapOpen&&!callsOpen;
+        bool inMenu=MenuOpen||placingKit||Throwing,wasDriving=Driving,hadMapInput=MapOpen&&!callsOpen;
         bool switchMode=input.Middle&&!middleWasHeld;
         middleWasHeld=input.Middle;
         if(switchMode&&!inMenu&&!Driving&&!Dead&&!InSupport&&!projecting&&!Infiltrator&&(Installed&Module.Arc)!=0)
@@ -509,6 +519,14 @@ public sealed partial class Combat
             double scale=Math.Max(.01,input.PointerScale);
             shopPointer=new(Math.Clamp(shopPointer.X+input.Dx*scale,-790,790),Math.Clamp(shopPointer.Y-input.Dy*scale,-418,440),0);
             if(input.Aim)Handle('0');
+            else if(grenadeShop)
+            {
+                if(input.Fire&&!mouseHeld)
+                {
+                    latchFire=true;
+                    GrenadeShopKey(Shop.GrenadeAt(shopPointer));
+                }
+            }
             else if(lockerOpen)LockerPointer(input,scale);
             else if(modulesOpen)BenchPointer(input,scale);
             else if(input.Fire&&!mouseHeld)
@@ -531,9 +549,17 @@ public sealed partial class Combat
             if(CallKey(key)){inMenu=true;continue;}
             if(Infiltrator&&!Driving&&!MenuOpen&&key is 'G' or 'F' or 'Q'){Show("Призма    /    Только ближний бой","Prism    /    Melee only");continue;}
             if(!MenuOpen&&key=='F')BoardOrExit(player);
-            else if(!MenuOpen&&!Driving&&!Dead&&key=='G')ThrowOrb(player);
+            else if(!MenuOpen&&!Driving&&!Dead&&key=='G')DrawGrenade();
             else Handle(key);
             if(MenuOpen)inMenu=true;
+        }
+        if(Throwing)
+        {
+            bool pressed=input.Fire&&!mouseHeld&&!latchFire;
+            inMenu=true;
+            WorkHand(localThrow,player,null,player,pressed,input.Fire);
+            if(input.Fire)latchFire=true;
+            input=input with{UseHeld=false,Middle=false,Aim=false};
         }
         if(placingKit)ConfirmFieldKit(player,input);
         if(projecting)
@@ -592,6 +618,8 @@ public sealed partial class Combat
             UpdateBots(player,dt,think);
         }
         UpdateOrb(dt);
+        TickLobs(player);
+        TickMines(player);
         TickMoss(player,dt);
         TickRounds(player,dt);
         CruiserTick(player);
@@ -605,7 +633,7 @@ public sealed partial class Combat
     }
     public bool Fire(CameraPose camera)
     {
-        if(Driving||Dead||WatchingShot||DroppingTube||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time+1e-9<nextShot)return false;
+        if(Throwing||Driving||Dead||WatchingShot||DroppingTube||WeaponHidden||MenuOpen||!CanFight||reloadEnds>Time||Time+1e-9<nextShot)return false;
         if(veilEnd>Time)CloseSound(Sound.Reveal,camera.Eye,true);
         veilEnd=0;
         if(mannedPort>=0)return FireGunport();
@@ -614,7 +642,7 @@ public sealed partial class Combat
         if(arcMode&&(Installed&Module.Arc)!=0)
         {
             if(Time<arcReady||Pulse.HasValue)return false;
-            Launch(camera,true);arcReady=Time+ArcDelay;nextShot=Time+.5;lastShot=Time;Shots++;return true;
+            LaunchArc(camera);arcReady=Time+ArcDelay;nextShot=Time+.5;lastShot=Time;Shots++;return true;
         }
         if(Ammo<=0){Reload();return false;}
         if(Weapon.Shape=="knife")return BeginCut(camera);
@@ -788,12 +816,15 @@ public sealed partial class Combat
             bot.Speed=0;
             if(!bot.Alive)
             {
+                bot.Preparing=false;
                 if(Rounds)continue;
                 var spawnGap=bot.Home-player.Eye;
                 if(!Dead&&Math.Abs(spawnGap.Z)<60&&new V(spawnGap.X,spawnGap.Y,0).Length<40)continue;
                 if(Time-bot.DeadAt>10){bot.Eye=bot.Home;bot.Health=100;bot.DeadAt=-1;bot.NextShot=Time+1;bot.Path.Clear();bot.TargetId=0;bot.Avoid.Clear();}
                 continue;
             }
+            if(flying.Count!=0&&EvadeExplosive(bot,player,dt))continue;
+            if(bot.Preparing&&FinishLob(bot,player,dt))continue;
             if(bot.Id==rescuer)
             {
                 if(Dead&&DeathScene.HasBody)
@@ -907,7 +938,11 @@ public sealed partial class Combat
                     bot.WorkTime=0;
                     if(bot.Project is {Directed:false}&&postsInPlay.Count!=0&&BotCall(bot,player))continue;
                 }
-                else if(FieldRepair(bot,player,dt,think)||BuildAsEngineer(bot,dt))continue;
+                else
+                {
+                    if(think)MineApproach(bot);
+                    if(FieldRepair(bot,player,dt,think)||BuildAsEngineer(bot,dt))continue;
+                }
             }
             V motion=new();double speed=!Demolition&&bot.IsCt?230:221;
             if(Demolition)
@@ -928,6 +963,7 @@ public sealed partial class Combat
                     bot.ReactAt=Time+skill.Reaction+random.NextDouble()*skill.Reaction*.65;bot.Burst=0;
                 }
                 bot.LastSeen=Time;bot.LastKnown=target.Value;
+                if(think&&!retreat&&occupied==null&&PlanLob(bot,player,false))continue;
                 // A moving target can leave the line of fire between observations.
                 if(Time>=bot.SampleAimAt)
                 {
@@ -995,6 +1031,7 @@ public sealed partial class Combat
             }
             else
             {
+                if(think&&!retreat&&PlanLob(bot,player,true))continue;
                 bot.TargetId=0;
                 if(!retreat&&Scout(bot)&&StrikeSite(bot,dt))continue;
                 bot.SlashTarget=0;
@@ -1106,6 +1143,8 @@ public sealed partial class Combat
             string shown=VisibleKit(b);
             yield return new(b.Id,b.Eye,b.IsCt,b.WalkPhase,Math.Min(1,age/.6),b.Alive&&b.HitUntil>Time)
             {
+                Throw=!b.Alive?default:b==seat?remoteThrow.Lifted?remoteThrow.Pose(Time):default:
+                    BotCastPose(b),
                 Aid=BotAid(b),Class=SpecialtyOf(b),Medic=Progression&&b.Role==2,CareGoal=careGoal,RepairPoint=weld,
                 CareProgress=careGoal!=null?(b.Id==rescuer?aid:b.Treating)/(b.Dressing?DressingDuration:AidSeconds):0,
                 Attachments=b.HasArc&&shown==b.WeaponId?Module.Arc:Module.None,
@@ -1123,6 +1162,8 @@ public sealed partial class Combat
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/ReloadTime:0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
+        BeltGrenades=ThrowSnapshot(localThrow,new(lastEye,lastYaw,lastPitch),Side,grenadeCount,selectedGrenade),
+        Thrown=FlyingView(),Mines=MineSnapshot(),ShopGrenade=grenadeShop?browseGrenade:null,ShopUnits=grenadeUnits,
         Streams=streams.ToArray(),HeatResult=heatResult,FlameMetres=flameMetres,
         RocketHit=Time<rocketHit.Until?rocketHit:default,ShotMeters=Time<distanceUntil?shotDistance:0,OutOfReach=Time<distanceUntil&&contact==MossTarget.Range,Contact=contact,GuardHit=guardHit,Deflected=Time<distanceUntil&&deflected,StructureLeft=Time<distanceUntil?structureLeft:-1,Flights=FlightView(),Bursts=bursts.ToArray(),MossFlights=VisibleMoss(),MossSplashes=mossSplashes.ToArray(),MossNotice=mossNotice,
         Drive=DriverState(),Bomb=BombView(),Terminal=Terminal,ShoulderView=UseShoulder,PlayerEye=lastEye,PlayerYaw=mannedPort>=0?PortCamera.Yaw:lastYaw,DamagePulse=Math.Max(0,(damageUntil-Time)/.84),

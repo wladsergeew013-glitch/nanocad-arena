@@ -121,18 +121,40 @@ public sealed partial class Combat
         Click(-612,165);
         Require(topic==3&&home.Mask==0&&home.Science>=108,"preview never spends");
         Snap("tree");
+        Click(597,-138);
+        Require(topic==18&&!Tech.Eligible(home.Mask,18)&&home.Science>=108,"preview the personnel branch from logistics");
+        Click(456,-65);
+        Require(topic==3&&home.Mask==0,"follow prerequisite with no debit");
+        // Exercise every column and the native Collective autopilot exception.
+        int[,] ids={{0,1,2},{3,4,5},{18,19,20},{6,7,8},{-1,24,21},{9,10,11},{12,13,14},{15,16,17},{22,23,-1}};
+        var visited=new HashSet<int>();
+        for(int r=0;r<9;r++)for(int col=0;col<3;col++)
+        {
+            int id=ids[r,col];double x=-495+298*col,y=226-69*r;
+            Require(CommandScreen.NodeAt(new(x,y,0))==id,"research row "+r+" column "+col);
+            if(id<0)continue;
+            Click(x,y);
+            Require(visited.Add(id)&&topic==id&&home.Mask==0&&Tech.LabTier(id)==col+1,"technology inspection "+id);
+            var art=WorldArt.Specimen(topic,Side<0);
+            Require(art.Length>0&&art.All(s=>s.Points.All(p=>p.X>=309&&p.X<=738&&p.Y>=68&&p.Y<=200)),
+                "illustration bounds "+id);
+            if(!scene.Arena.Snow&&Language==UiLanguage.Russian&&id is 1 or 4 or 7 or 8 or 13 or 18 or Tech.FactoryReserve)
+                save("study-"+tag+"-"+id,scene.Render(Time,RenderCamera(pilot),Snapshot()));
+        }
+        Require(visited.Count==Tech.Count,"all technologies reachable");
+        Click(-515,157);
         Click(461,-293);
         double paid=home.Science;
         Require(Tech.Has(home.Mask,3)&&Math.Abs(paid-108+Tech.Price(3))<1,"confirm logistics");
         Click(461,-293);Require(home.Science>=paid,"duplicate confirm is free");
-        Click(-683,-343);Require(topic==Tech.Autopilot,"autopilot node");Snap("autopilot");
-        Click(53,-329);Click(461,-293);
+        Click(110,-49);Require(topic==Tech.Autopilot,"autopilot node");Snap("autopilot");
+        Click(-198,-329);Click(461,-293);
         Require(topic==Tech.InfluenceII&&!Tech.Has(home.Mask,Tech.InfluenceII),"influence prerequisite");
         int rate=Income(Side),slots=Manpower(home);
-        Click(-273,-329);Require(topic==Tech.InfluenceI&&Income(Side)==rate,"income preview is free");Snap("income");
+        Click(-507,-329);Require(topic==Tech.InfluenceI&&Income(Side)==rate,"income preview is free");Snap("income");
         Click(461,-293);
         Require(Income(Side)==rate+240&&Manpower(home)==slots,"influence I without new slots");
-        Click(53,-329);Click(461,-293);
+        Click(-198,-329);Click(461,-293);
         Require(Income(Side)==rate+480&&Manpower(home)==slots,"influence II without new slots");Snap("income-ready");
         Select(Desk.Map);
         Require(mapView.Equals(view)&&!direct&&!garageOpen&&!treeOpen&&buildMode==0,"same camera on return");

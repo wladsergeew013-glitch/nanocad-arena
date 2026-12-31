@@ -13,7 +13,12 @@ internal static class Army
     // Include the secondary loadout in the same one-time infantry order.
     internal static int ReserveCost(Troop kind,int mask)=>kind==Troop.Heavy?EquipmentCost("salvo"):
         kind==Troop.Guard&&Tech.Has(mask,4)?65:0;
-    internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+ReserveCost(kind,mask)+(kind switch
+    internal static int Charges(Troop kind,int mask)=>kind switch
+    {
+        Troop.Line=>Tech.Has(mask,4)?2:1,Troop.Guard=>1,_=>0
+    };
+    internal static int ChargeFee(Troop kind,int mask)=>Charges(kind,mask)*25;
+    internal static int Cost(Troop kind,int mask=0)=>EquipmentCost(Kit(kind,mask,0))+ReserveCost(kind,mask)+ChargeFee(kind,mask)+(kind switch
     {
         Troop.Guard=>100,Troop.Medic=>110,Troop.Engineer=>120,Troop.Marksman=>155,
         Troop.Heavy=>230,Troop.Prism=>170,_=>80
@@ -65,6 +70,7 @@ public sealed partial class Combat
         member.Role=kind switch{Troop.Engineer=>3,Troop.Medic=>2,Troop.Guard=>1,_=>0};
         member.ScoutFrame=kind==Troop.Prism;
         member.Commission=kind;
+        SupplyExplosives(member,kind,mask);
         member.HasTube=false;
         member.Tubes=kind==Troop.Heavy?Kits["salvo"].Magazine:0;
         member.HasArc=kind==Troop.Guard&&Army.ReserveCost(kind,mask)>0;

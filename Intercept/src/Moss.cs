@@ -1,6 +1,6 @@
 namespace CadDustLab;
 
-public enum MossTarget { Range, Surface, Ally, Actor, Hull, Base, Shield, Flag, Station, Facility, Post, Factory, Cruiser, Breach, Extractor }
+public enum MossTarget { Range, Surface, Ally, Actor, Hull, Base, Shield, Flag, Station, Facility, Post, Factory, Cruiser, Breach, Extractor, Detonation }
 public readonly record struct MossDrop(int Shot,V Tail,V Center)
 {
     public int Source {get;init;}=default;
@@ -69,7 +69,7 @@ public sealed partial class Combat
     }
     private void BeginMossFrame()
     {
-        if(mossBolts.Count==0&&roundsInFlight.Count==0&&Pulse is not {Burst:false})return;
+        if(mossBolts.Count==0&&roundsInFlight.Count==0&&flying.Count==0&&Pulse is not {Burst:false})return;
         mossPlayer=lastEye;
         mossEyes.Clear();mossCenters.Clear();
         foreach(var b in Bots)if(b.Alive)mossEyes[b]=b.Eye;

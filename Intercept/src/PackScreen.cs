@@ -5,8 +5,8 @@ internal static partial class PackScreen
     internal const int Slot=0x5000,Pick=0x5010;
     private const int Ink=0xEDF6FF,Quiet=0xA0B9CB,Accent=0x64EED2,Gold=0xFFD072,
         Bg=0x091521,Panel=0x132637,Well=0x0C1E2C,Selected=0x204648,Hover=0x28455B;
-    private static readonly int[] Rows={PackView.Suit,0,1,2,3,PackView.Blade,PackView.Utility};
-    internal static int RowY(int i)=>154-i*75;
+    private static readonly int[] Rows={PackView.Suit,0,1,2,3,PackView.Blade,PackView.Utility,PackView.Grenades};
+    internal static int RowY(int i)=>161-i*65;
     internal static int OptionY(int i,bool tools)=>tools?125-i*105:154-i*75;
     internal static bool OnPreview(V p)=>p.X is >=-366 and <234&&p.Y is >=-63 and <223;
     internal static int Hit(V p,PackView view)
@@ -14,13 +14,18 @@ internal static partial class PackScreen
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.X<x+w&&p.Y>=y&&p.Y<y+h;
         if(In(-772,-395,235,74))return 'R';
         if(In(279,-395,493,74))return 13;
-        for(int i=0;i<Rows.Length;i++)if(In(-762,RowY(i),361,69))return Slot+Rows[i];
+        for(int i=0;i<Rows.Length;i++)if(In(-762,RowY(i),361,61))return Slot+Rows[i];
         if(view.Pages>1)
         {
             if(view.Page>0&&In(607,241,47,45))return KeyActions.PreviousWeapon;
             if(view.Page+1<view.Pages&&In(711,241,47,45))return KeyActions.NextWeapon;
         }
-        bool tools=view.Row==PackView.Utility;
+        bool tools=view.Row is PackView.Utility or PackView.Grenades;
+        if(view.Row==PackView.Grenades&&!view.Loadout.Prism)
+        {
+            if(In(285,-229,65,58))return Shop.Less;
+            if(In(474,-229,65,58))return Shop.More;
+        }
         for(int i=0;i<PackView.PageSize&&i+view.Page*PackView.PageSize<view.Options.Length;i++)
             if(In(273,OptionY(i,tools),488,tools?98:69))return Pick+i;
         if(view.Row<4&&view.Loadout.Items[view.Row].Id!="")
@@ -35,6 +40,7 @@ internal static partial class PackScreen
         0=>lang.Pick("Основное","Primary"),1=>lang.Pick("Второе","Secondary"),
         2=>lang.Pick("Запасное","Reserve"),3=>lang.Pick("Пистолет","Sidearm"),
         PackView.Suit=>lang.Pick("Броня","Armor"),PackView.Blade=>lang.Pick("Ближний бой","Melee"),
+        PackView.Grenades=>lang.Pick("Гранаты","Grenades"),
         _=>lang.Pick("Полевой комплект","Field kit")
     };
     private static string SlotItem(PackView view,int row,UiLanguage lang,int capacity)
@@ -43,6 +49,7 @@ internal static partial class PackScreen
         return row switch
         {
             PackView.Suit=>PackView.ArmorName(set.Suit,lang),
+            PackView.Grenades=>set.Prism?lang.Pick("Недоступно","Unavailable"):Payloads.Name(view.Grenade,set.East,lang)+" × "+view.Units,
             PackView.Utility=>PackView.ToolName(view.Tool,set.East,lang),
             PackView.Blade=>set.Prism?Combat.EdgeName(set.Blade,lang):set.East?lang.Pick("Парные клинки","Twin blades"):lang.Pick("Боевой нож","Combat knife"),
             _ when set.Prism=>lang.Pick("Недоступно","Unavailable"),
@@ -54,7 +61,7 @@ internal static partial class PackScreen
     internal static Frame Draw(CombatSnapshot g,PackView v)
     {
         var set=v.Loadout;var lang=g.Language;var p=g.Front.Pointer;
-        int hit=Hit(p,v);int row=v.Row;bool tools=row==PackView.Utility;
+        int hit=Hit(p,v);int row=v.Row;bool ordnance=row==PackView.Grenades,tools=row==PackView.Utility||ordnance;
         var list=new List<ScreenPolygon>(2400);var text=new List<ScreenLabel>(90);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
         void T(double x,double y,string value,double size=17,int color=Ink,double max=900)
@@ -69,30 +76,31 @@ internal static partial class PackScreen
         for(int i=0;i<Rows.Length;i++)
         {
             int k=Rows[i],y=RowY(i);
-            bool on=k==row,hot=hit==Slot+k,locked=k<4&&(set.Prism||k is 1 or 2&&k>=g.Pilot.Capacity);
+            bool on=k==row,hot=hit==Slot+k,locked=k==PackView.Grenades&&set.Prism||k<4&&(set.Prism||k is 1 or 2&&k>=g.Pilot.Capacity);
             int face=on?Selected:hot?Hover:Well,tone=on?Accent:locked?Quiet:Ink;
-            R(-762,y,361,69,face);
-            if(on||hot)R(-762,y,4,69,Accent);
-            if(k==PackView.Suit)CommandScreen.Glyph(list,DeskGlyph.Defend,-704,y+35,Banner.Color(set.East),19);
-            else if(k==PackView.Utility)ToolHud.Icon(list,v.Tool,-704,y+35,20,Accent,face,set.East);
-            else if(locked)CommandScreen.Glyph(list,DeskGlyph.Locked,-704,y+35,Quiet,14);
-            else if(k==PackView.Blade)KitArt.Model(list,Combat.Kits["knife"],-704,y+35,.47,set.KnifeFinish,set.East);
+            R(-762,y,361,61,face);
+            if(on||hot)R(-762,y,4,61,Accent);
+            if(k==PackView.Suit)CommandScreen.Glyph(list,DeskGlyph.Defend,-704,y+31,Banner.Color(set.East),19);
+            else if(k==PackView.Utility)ToolHud.Icon(list,v.Tool==3?4:v.Tool,-704,y+31,20,Accent,face,set.East);
+            else if(locked)CommandScreen.Glyph(list,DeskGlyph.Locked,-704,y+31,Quiet,14);
+            else if(k==PackView.Grenades)ToolHud.Icon(list,3,-704,y+31,19,Payloads.Color(v.Grenade,set.East),face,set.East);
+            else if(k==PackView.Blade)KitArt.Model(list,Combat.Kits["knife"],-704,y+31,.47,set.KnifeFinish,set.East);
             else if(set.Items[k].Id!="")
             {
-                var fit=set.Items[k];KitArt.Model(list,fit.Gun,-704,y+35,.47,fit.Finish,set.East,fit.Parts);
+                var fit=set.Items[k];KitArt.Model(list,fit.Gun,-704,y+31,.47,fit.Finish,set.East,fit.Parts);
             }
             else R(-716,y+34,24,2,Quiet);
-            T(-645,y+41,SlotTitle(k,lang),15,on?Accent:Quiet);
-            T(-645,y+13,Name(k),18,tone,201);
+            T(-645,y+37,SlotTitle(k,lang),15,on?Accent:Quiet);
+            T(-645,y+10,Name(k),18,tone,201);
             if(k!=PackView.Suit)
             {
-                int key=k==PackView.Utility?5:InfantryPreset.Key(k);
-                T(-429,y+39,key.ToString(),16,Quiet);
+                string key=k==PackView.Grenades?"G":k==PackView.Utility?"5":InfantryPreset.Key(k).ToString();
+                T(-429,y+36,key,16,Quiet);
                 if(k==set.Start)CommandScreen.Glyph(list,DeskGlyph.Ready,-424,y+20,Accent,9);
             }
         }
 
-        string title=tools?L("ПОЛЕВОЙ КОМПЛЕКТ","FIELD KIT"):row==PackView.Suit?L("БРОНЯ","ARMOR"):
+        string title=ordnance?L("ТИП ГРАНАТЫ","GRENADE TYPE"):tools?L("ПОЛЕВОЙ КОМПЛЕКТ","FIELD KIT"):row==PackView.Suit?L("БРОНЯ","ARMOR"):
             row==PackView.Blade?L("БЛИЖНИЙ БОЙ","MELEE"):L("ОРУЖИЕ","WEAPONS");
         T(289,252,title,20);
         if(v.Pages>1)
@@ -114,8 +122,8 @@ internal static partial class PackScreen
             int x=tools?367:297;
             if(tools)
             {
-                FieldThumbnail(list,i,set.East);
-                T(690,y+40,(6+i).ToString(),17,Quiet);
+                FieldThumbnail(list,ordnance?4+i:i,set.East);
+                if(!ordnance)T(690,y+40,(6+i).ToString(),17,Quiet);
             }
             T(x,y+(tools?55:39),o.Name,tools?21:19,o.On?Accent:locked?Quiet:Ink,305);
             T(x,y+(tools?23:12),locked?o.Block:o.Detail,16,locked?Gold:Quiet,tools?310:402);
@@ -136,22 +144,47 @@ internal static partial class PackScreen
         for(int j=1;j<=14;j++)R(-366+j*40,-63,1,286,0x112A3A);
         for(int j=1;j<=6;j++)R(-366,-60+j*40,600,1,0x112A3A);
         Model(list,v);
-        if(tools)
+        if(ordnance)
+        {
+            var type=v.Grenade;
+            T(-350,-107,Payloads.Detail(type,lang),19,Ink,558);
+            T(-350,-151,Payloads.Tag(type,lang),18,Payloads.Color(type,set.East));
+            T(-14,-151,L("Радиус  ","Radius  ")+(Payloads.Radius(type)/36).ToString("0.#")+L(" м"," m"),17,Quiet);
+            R(-350,-183,568,2,Hover);
+            T(-350,-222,L("G   Достать    ЛКМ   Удержать и отпустить","G   Equip    LMB   Hold, then release"),18,Accent,558);
+            T(-350,-267,type==Payload.Fragment?L("После снятия чеки взорвётся даже в руке.","Once armed, it can explode in your hand."):
+                type==Payload.Impact?L("Без отскока. Сработает и при ударе о стену.","No bounce. Even a wall triggers it."):
+                L("В руке таймер не идёт. Учитывайте отскоки.","Timer starts on release. Watch the bounces."),17,Quiet,558);
+            T(288,-127,L("ВЗЯТЬ С СОБОЙ","CARRY"),17,Quiet);
+            if(set.Prism)T(288,-203,L("Недоступно для «Призмы»","Unavailable to Prism"),18,Gold);
+            else
+            {
+                R(285,-229,65,58,hit==Shop.Less?Hover:Well);
+                R(474,-229,65,58,hit==Shop.More?Hover:Well);
+                T(307,-212,"−",29,v.Units>v.Issued?Accent:Quiet);
+                T(496,-212,"+",29,v.Units<Payloads.Limit?Accent:Quiet);
+                T(374,-211,v.Units+" / "+Payloads.Limit,25,Ink);
+                T(574,-187,L("Ещё одна","One more"),16,Quiet);
+                Resources.Price(g,list,text,577,-220,Payloads.FieldPrice,size:17);
+                T(288,-273,L("X у ящика    +1 за заряд","X at ammo crate    +1 per charge"),17,Quiet,450);
+            }
+        }
+        else if(tools)
         {
             string effect=v.Tool switch
             {
-                0=>L("E    Пополнить до двух магазинов на оружие.","E    Refill up to two magazines per weapon."),
+                0=>L("E   Патроны    X   +1 граната за один заряд","E   Ammunition    X   +1 grenade per charge"),
                 1=>L("E    Восстановить 50 здоровья, максимум 100.","E    Restore 50 health, up to 100."),
                 2=>set.East?L("Ставит мини-завод для высадки союзников.","Builds a forward spawn plant for allies."):
                     L("Открывает строительство рядом с бойцом.","Opens construction near your position."),
-                _=>L("Восполняет гранату, если вы уже бросили её.","Replaces one grenade after you throw it.")
+                _=>L("Мина реагирует на врага. Своих пропускает.","Enemy proximity trigger. Allies pass safely.")
             };
             string detail=v.Tool switch
             {
                 0 or 1=>L("4 заряда. Установка","4 charges. Placement cost"),
                 2=>set.East?L("Стойте рядом 8 с. Цена за завод","Stay for 8 s. Plant cost"):
                     L("Цена зависит от выбранной постройки.","Cost depends on the selected structure."),
-                _=>L("Одна граната в запасе. Бросок на G.","One grenade at a time. Press G to throw.")
+                _=>L("8 металла. Взведение через 1,5 с.","8 metal. Arms after 1.5 s.")
             };
             T(-350,-110,effect,19,Ink,568);
             T(-350,-151,detail,17,Quiet,v.Tool<2||v.Tool==2&&set.East?407:563);
@@ -163,13 +196,13 @@ internal static partial class PackScreen
             {
                 0 or 1=>L("Поставить перед собой","Deploy in front of you"),
                 2=>set.East?L("Развернуть мини-завод","Deploy a forward plant"):L("Выбрать постройку","Select a structure"),
-                _=>L("Взять гранату из резерва","Equip the spare grenade")
+                _=>L("Разместить мину","Position a mine")
             },18);
             T(-349,-272,v.Tool switch
             {
                 0 or 1=>L("Удерживайте 5, чтобы выбрать место установки.","Hold 5 to preview placement on the ground."),
                 2=>L("Удерживайте 5 для выбора чертежа. Строить — E.","Hold 5 for blueprints. Hold E to build."),
-                _=>L("Удерживайте 5, чтобы открыть полевой комплект.","Hold 5 to open the field kit wheel.")
+                _=>L("ЛКМ   Установить     ПКМ   Отменить","LMB   Place     RMB   Cancel")
             },16,Quiet,560);
         }
         else if(row==PackView.Suit)
@@ -223,7 +256,7 @@ internal static partial class PackScreen
             v.Returns.Length>0?L("На склад   ","Return to HQ   ")+string.Join(", ",v.Returns):
             v.Quote.Fee>0?(g.Dead?L("Оплата при высадке. Если вас поднимут, списания не будет.","Pay on deployment. No charge if revived."):
                 L("Оплата при подтверждении.","Charged on confirmation.")):
-            L("Выбор полевого комплекта бесплатный.","Selecting a field kit is free.");
+            ordnance?L("Смена типа бесплатна. Доплата за количество.","Changing type is free. Extra grenades cost influence."):L("Выбор полевого комплекта бесплатный.","Selecting a field kit is free.");
         T(-502,-380,sub,16,Quiet,728);
         int faceColor=!ready?Hover:hit==13?0x96FFE5:v.Confirming?Gold:Accent;
         R(279,-395,493,74,faceColor);
@@ -237,8 +270,8 @@ internal static partial class PackScreen
             Resources.Price(g,list,text,650,-365,v.Quote.Fee,size:17);
         }
         else T(681,-366,"ENTER",17,ready?Bg:Quiet);
-        T(-756,-437,L("ЛКМ   Выбрать     6–9   Комплект     Enter   Применить     Esc   Назад без изменений",
-            "LMB   Choose     6–9   Field kit     Enter   Apply     Esc   Back without changes"),17,Quiet);
+        T(-756,-437,L("ЛКМ   Выбрать     6–9   Комплект     G   Гранаты     Enter   Применить     Esc   Назад без изменений",
+            "LMB   Choose     6–9   Field kit     G   Grenades     Enter   Apply     Esc   Back without changes"),17,Quiet);
         CommandScreen.Header(g,list,text);
         list.Add(new(new[]{p,p+new V(7,-24,0),p+new V(12,-13,0),p+new V(23,-11,0)},Ink));
         return new(list,g.PlayerEye,0,0){Labels=text,Strokes=new(),CaptionPage=(Desk.Inventory,g.Language)};

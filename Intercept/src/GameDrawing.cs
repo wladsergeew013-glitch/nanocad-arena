@@ -58,13 +58,14 @@ public static class GameDrawing
             Optics.Draw(shapes,labels,game);
         if(!game.Dead&&!game.Score&&game.Menu<0&&!game.Drive.Active&&!game.Calls.Open&&!game.Calls.Seated)
         {
-            if(game.ShotMeters>0&&game.RocketHit.Until==0)
+            if(!game.BeltGrenades.Active&&game.ShotMeters>0&&game.RocketHit.Until==0)
             {
                 var value=game.ShotMeters.ToString("0.#")+Pick(" м"," m");
                 bool shield=game.GuardHit||game.Contact==MossTarget.Shield;
                 bool blocked=game.Deflected||game.Contact is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Range;
                 string verdict=game.Deflected?Pick("НЕ ПРОБИТО","NO PENETRATION"):shield?Pick("ЩИТ","SHIELD"):game.Contact switch
                 {
+                    MossTarget.Detonation=>Pick("ВЗРЫВ","BURST"),
                     MossTarget.Range=>Pick("ПРЕДЕЛ","LIMIT"),MossTarget.Surface=>Pick("ПРЕГРАДА","COVER"),
                     MossTarget.Breach=>Pick("КЛАДКА","INFILL"),MossTarget.Extractor=>Pick("ЭКСТРАКТОР","EXTRACTOR"),
                     MossTarget.Ally=>Pick("СВОИ","FRIENDLY"),MossTarget.Actor=>Pick("ЦЕЛЬ","HIT"),

@@ -83,7 +83,7 @@ public sealed partial class Combat
                         V floor=pad-axis*47-new V(0,0,63);
                         g.crates.Add(new(floor,false,4){East=east});
                         g.reserves[g.Weapon.Rule.Ammo.Id]=0;
-                        Both("AMMO");
+                        Both("Ammo    X   +1 grenade");
                         var use=new GameInput(Actions:new[]{(int)'E'});
                         g.Interact(player,use,.025);
                         Check(g.crates[0].Uses==3,"collect ammunition on pad");
@@ -167,8 +167,20 @@ public sealed partial class Combat
                     player.Place(scene,origin,east?Math.PI:0);g.lastEye=player.Eye;
                     Check(g.HitExtractor(id,side,140).After==120,"damaged machine");
                     V burst=(center-dir*33) with{Z=25};
-                    if(w==0)g.ThrowOrb(player);
-                    if(w==1)g.Launch(player.Camera,true);
+                    if(w==0)
+                    {
+                        // At this short range the overhead release can clear
+                        // the roof. Aim down at the front and require the guide
+                        // to predict a strike there before testing shielding.
+                        player.Look(0,320);
+                        var shot=g.Cast(player.Camera,side,false);
+                        var predicted=g.EndOfPath(shot,side,Payload.Impact,Payloads.Fuse(Payload.Impact));
+                        Check((predicted-center).Dot(dir)<-20&&predicted.Z>0&&predicted.Z<ExtractorHeight&&
+                            Across(predicted,center)<ExtractorRadius*1.6,"impact forecast on near face");
+                        g.ThrowTestImpact(player);
+                        Check((g.flying[0].Landing-predicted).Length<.01,"impact forecast shared with throw");
+                    }
+                    if(w==1)g.LaunchArc(player.Camera);
                     if(w==2)
                     {
                         player.Place(scene,Strongholds.Rear(east));
@@ -176,11 +188,19 @@ public sealed partial class Combat
                     }
                     if(w==3)g.LaunchRound(null,origin,dir,null,WeaponMesh.Icebreaker,200);
                     if(w==4)g.StrikeDamage(new AttackWave(new(1,side,burst,burst,false,g.Time,new[]{burst},0),null),burst,player);
-                    if(w==5)g.CruiserDamage(new(1,side,0,burst,g.Time,CruiserView.Armor),burst,player);
-                    double dt=east?.08:.025;
-                    for(int step=0;step<40&&(g.roundsInFlight.Count>0||g.shells.Count>0||g.Pulse is {Burst:false});step++)
+                    if(w==5)
                     {
-                        g.BeginMossFrame();g.Time+=dt;g.UpdateOrb(dt);g.TickRounds(player,dt);
+                        // Each cruiser splash can remove at most 95 HP. Verify
+                        // both the initial impact and the final wave's occlusion.
+                        var ship=new CruiserView(1,side,0,burst,g.Time,CruiserView.Armor);
+                        g.CruiserDamage(ship,burst,player);
+                        Check(g.yards[id].Hull==25&&sentry.Health==400,"first missile absorbed");
+                        g.CruiserDamage(ship,burst,player);
+                    }
+                    double dt=east?.08:.025;
+                    for(int step=0;step<40&&(g.roundsInFlight.Count>0||g.shells.Count>0||g.flying.Count!=0||g.Pulse is {Burst:false});step++)
+                    {
+                        g.BeginMossFrame();g.Time+=dt;g.UpdateOrb(dt);g.TickLobs(player);g.TickRounds(player,dt);
                     }
                     Check(g.yards[id].Wrecked&&sentry.Health==400,$"absorbs final wave, HP={g.yards[id].Hull}, infantry={sentry.Health}");
                     Restart();

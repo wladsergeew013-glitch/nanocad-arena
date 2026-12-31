@@ -156,6 +156,12 @@ internal static partial class CommandScreen
             if(unlocked)
             {
                 Resources.Price(g,shapes,labels,x+57,y+12,Army.Cost(kind,h.Mask));
+                if(Army.Charges(kind,h.Mask)>0||kind==Troop.Engineer)
+                {
+                    bool mine=kind==Troop.Engineer;
+                    ToolHud.Icon(shapes,mine?4:3,x+253,y+18,10,cold,raised,h.East);
+                    T(x+270,y+12,mine?"1":Army.Charges(kind,h.Mask).ToString(),15,cold);
+                }
                 T(x+146,y+12,points+(points==1?L(" место"," slot"):L(" места"," slots")),15,soft);
             }
             else

@@ -87,7 +87,6 @@ public sealed partial class Combat
     public bool WeaponHidden {get;private set;}
     public bool SoundOn {get=>Levels.Audible;private set{if(value!=Levels.Audible)SetLevels(Levels.Toggle());}}
     internal void EnableSound(bool on)=>SoundOn=on;
-    public bool HasOrb {get;private set;}=true;
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife"&&!arcMode;
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
@@ -113,7 +112,7 @@ public sealed partial class Combat
             Supply(item);
         }
         arcMode=Sprinting=WeaponHidden=modulesOpen=false;shiftStart=-100;arcReady=0;
-        HasOrb=true;Pulse=null;damageSource=null;damageTaken=dealt=0;
+        ResetThrows(manual);Pulse=null;damageSource=null;damageTaken=dealt=0;
         killUntil=0;ResetSoundstage();events.Clear();trails.Clear();
         ResetOrders(manual);
     }
@@ -132,6 +131,7 @@ public sealed partial class Combat
         awaitDeployment=landingPlayer=deployRequested=false;
         if(Demolition&&ally.Id==carrier)carrier=0;
         ally.Taken=true;
+        grenadeCount=ally.Charges;selectedGrenade=ally.Loaded;ally.Charges=0;
         player.Place(scene,ally.Eye,ally.Heading);
         lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;
         Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=Demolition?ally.Vest:0;
@@ -199,11 +199,5 @@ public sealed partial class Combat
             "service"=>TrailKind.Service,_=>TrailKind.Spark};
         trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,_=>1}});
         if(remote)RemoteAudio(origin,end,false);
-    }
-    private void ThrowOrb(Player player)
-    {
-        if(!CanFight||!HasOrb||Dead||MenuOpen||Pulse.HasValue)return;
-        HasOrb=false;Scoped=false;
-        Launch(player.Camera,false);
     }
 }

@@ -210,7 +210,9 @@ public sealed partial class Combat
             foreach(var b in Bots){b.SquadSlot=-1;b.Commission=Troop.Line;b.RequisitionAt=0;b.Rank=b.Template=0;}
             foreach(var b in Bots)JoinSquad(b);
         }
+        int kept=Demolition&&survived?grenadeCount:0;
         ResetEquipment(manual||swap);
+        if(kept>1)grenadeCount=kept;
         Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;spentCases.Clear();hitUntil=0;ResetMoss();ResetAurora();effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
         if(RoundNumber==0||!manual)RoundNumber++;
@@ -228,6 +230,7 @@ public sealed partial class Combat
             if(fresh&&Demolition)Credit(bot,Money-bot.Wallet,swap?"смена сторон":"старт");
             if(!Demolition)bot.Wallet=0;
             bool keep=Demolition&&!fresh&&bot.Alive;
+            int retained=keep?bot.Charges:0;
             if(!keep)bot.Vest=0;
             string choice=BuyForRound(bot,fresh);
             int spare=keep&&choice==bot.WeaponId?bot.ReserveAmmo:0;
@@ -239,6 +242,19 @@ public sealed partial class Combat
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
+            if(Progression)SupplyExplosives(bot,Deployed(bot),BaseFor(bot.IsCt).Mask);
+            else
+            {
+                SupplyExplosives(bot,Troop.Line,0);
+                if(Demolition)
+                {
+                    // Both sides receive the same opening belt. Only extra
+                    // charges cost money, just like the human's shop.
+                    bot.Charges=Math.Max(1,retained);
+                    if(!fresh&&bot.Charges<2&&bot.Wallet>=Payloads.CreditPrice+100&&bot.Id%3!=0)
+                    {Credit(bot,-Payloads.CreditPrice,"граната");bot.Charges++;}
+                }
+            }
             Restock(bot);
             if(Demolition)bot.ReserveAmmo=Math.Max(spare,Stock(Kits[choice]));
             bot.Heading=bot.IsCt?-Math.PI/2:Math.PI/2;
@@ -283,6 +299,7 @@ public sealed partial class Combat
         ReportDamage(shieldBefore,taken);
         Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
+        if(Throwing)WorkHand(localThrow,player,null,player,false,false);
         ClearPatient(0);StartObservation(player);ResetFieldCall();playerLoss=Injury(ending);LogLoss(0,Side<0,playerLoss);lostKits.Clear();lastKit=Weapon.Id;
         veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);

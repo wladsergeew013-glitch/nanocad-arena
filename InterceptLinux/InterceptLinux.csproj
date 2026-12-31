@@ -19,7 +19,7 @@
   <ItemGroup>
     <Using Include="System.Drawing" />
     <Compile Remove="../Intercept/src/GameShot.cs" />
-    <Compile Include="../InterceptDemo/BandRaster.cs;../Checks/Intercept/Replay.cs" />
+    <Compile Include="../InterceptDemo/BandRaster.cs;../Checks/Intercept/Replay.cs;../Checks/Intercept/GrenadeChecks.cs" />
     <None Include="../LICENSE-INTERCEPT.txt;../LICENSE.txt;../THIRD-PARTY.txt;../AUTHORS.md;../Intercept/README.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Include="../InterceptDemo/Intercept.svg" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />
     <None Update="Linux.txt" CopyToOutputDirectory="PreserveNewest" CopyToPublishDirectory="PreserveNewest" ExcludeFromSingleFile="true" />

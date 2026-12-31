@@ -5,20 +5,19 @@ public sealed partial class Combat
     internal const double ArcDelay=8,OrbRadius=155,OrbLife=.72;
     private const int OrbSteps=48;
 
-    private void Launch(CameraPose c,bool arc)
+    private void LaunchArc(CameraPose c)
     {
         orbAt=Time;
         var aim=new V(Math.Sin(c.Yaw)*Math.Cos(c.Pitch),Math.Cos(c.Yaw)*Math.Cos(c.Pitch),Math.Sin(c.Pitch));
         orbOrigin=c.Eye-new V(0,0,9);
-        orbEnd=arc?aim:orbOrigin+aim*420-new V(0,0,23);
+        orbEnd=aim;
         bool ionic=!Demolition&&Side<0;
-        Pulse=new(orbOrigin,0,false){Tail=orbOrigin,Axis=aim,Launched=arc,Ionic=ionic};
-        Cue(arc?ionic?Sound.IonLob:Sound.Lob:Sound.Throw);
+        Pulse=new(orbOrigin,0,false){Tail=orbOrigin,Axis=aim,Launched=true,Ionic=ionic};
+        Cue(ionic?Sound.IonLob:Sound.Lob);
     }
 
     private static V ArcPath(V origin,V axis,double u)=>origin+axis*(720*u)+new V(0,0,80*u*(1-u)-23*u);
-    private V OrbPath(double u,bool arc)=>arc?ArcPath(orbOrigin,orbEnd,u):
-        orbOrigin+(orbEnd-orbOrigin)*u+new V(0,0,248*u*(1-u));
+    private V OrbPath(double u)=>ArcPath(orbOrigin,orbEnd,u);
 
     private void UpdateOrb(double dt)
     {
@@ -32,14 +31,13 @@ public sealed partial class Combat
         double age=Time-orbAt;
         if(orb.Burst){Pulse=age>.46?null:orb with {Age=age};return;}
         double from=orb.Age/OrbLife,to=age>=OrbLife-1e-10?1:age/OrbLife;
-        // Keep the hand throw's high arc. The launcher flies on a flatter arc.
         // Match every chord to actor and vehicle positions in that part of the frame.
         for(int step=(int)Math.Floor(from*OrbSteps)+1;from<to&&step<=OrbSteps;step++)
         {
             double next=Math.Min(to,step/(double)OrbSteps);
             if(next<=from)continue;
             double u=Math.Clamp(1-(age-from*OrbLife)/dt,0,1),v=Math.Clamp(1-(age-next*OrbLife)/dt,0,1);
-            V a=OrbPath(from,orb.Launched),b=OrbPath(next,orb.Launched);
+            V a=OrbPath(from),b=OrbPath(next);
             var hit=FirstContact(a,b,Side,null,orbOrigin,null,u,v,next>=1);
             if(hit.Fraction<1||next>=1)
             {
@@ -58,8 +56,8 @@ public sealed partial class Combat
             }
             from=next;
         }
-        var tail=OrbPath(Math.Max(0,to-.085),orb.Launched);
-        V center=OrbPath(to,orb.Launched);
+        var tail=OrbPath(Math.Max(0,to-.085));
+        V center=OrbPath(to);
         Pulse=orb with{Position=center,Age=age,Tail=tail,Axis=age>0?(center-tail).Unit:orb.Axis};
     }
 

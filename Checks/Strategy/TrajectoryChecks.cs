@@ -2,6 +2,19 @@ namespace CadDustLab;
 
 public sealed partial class Combat
 {
+    // Take the short throw path through the same arm, release and contact
+    // callbacks as the player without advancing unrelated combatants.
+    private void ThrowTestImpact(Player player)
+    {
+        selectedGrenade=Payload.Impact;
+        DrawGrenade();
+        WorkHand(localThrow,player,null,player,true,true);
+        Time+=.24;
+        WorkHand(localThrow,player,null,player,false,false);
+        Time+=.15;
+        WorkHand(localThrow,player,null,player,false,false);
+        if(flying.Count!=1||grenadeCount!=0)throw new InvalidOperationException("impact handoff");
+    }
     private static int CheckTrajectories()
     {
         int cases=0;
@@ -36,15 +49,23 @@ public sealed partial class Combat
             var battle=Range(scene,east,out var p);
             battle.lastEye=origin;
             var kit=Kits[orb?"aug":weapon];
-            double max=orb?hand?420:720:kit.Range;
-            double seconds=orb?OrbLife:weapon=="moss"?MossDuration:max/(weapon=="salvo"?1070:1680);
+            // Hand impacts have no artificial range cutoff. Use a short safety
+            // fuse here to exercise exact terminal contact and splash beyond it.
+            double max=orb?hand?200:720:kit.Range;
+            double seconds=hand?.4:orb?OrbLife:weapon=="moss"?MossDuration:max/(weapon=="salvo"?1070:1680);
             string info=$"{weapon} CT={east} dt={dt:F4} moving={moves} limit +{over}";
             battle.Equip(kit,true);
             var bot=new Bot{IsCt=!east,Enemy=true,Id=2,Health=800};
             battle.Bots.Add(bot);
             V Target(double t)=>origin+new V(max+over+13,moves?470*(t-seconds):0,orb?0:16);
             bot.Eye=Target(0);
-            if(orb)battle.Launch(new(origin,Math.PI/2,0),!hand);
+            AirCharge? charge=null;
+            if(hand)
+            {
+                battle.AddLob(Payload.Impact,null,origin,new(500,0,.5*GravityLob*seconds),seconds);
+                charge=battle.flying.Single();
+            }
+            else if(orb)battle.LaunchArc(new(origin,Math.PI/2,0));
             else if(kit.Shape=="acid")battle.LaunchMoss(null,origin,axis,kit.Damage);
             else battle.LaunchRound(null,origin,axis,null,kit,kit.Damage);
             double start=battle.Time;
@@ -54,10 +75,11 @@ public sealed partial class Combat
                 battle.BeginMossFrame();
                 bot.Eye=Target(i*dt);
                 battle.Time=start+i*dt;
-                battle.UpdateOrb(dt);battle.TickMoss(p,dt);battle.TickRounds(p,dt);
+                battle.UpdateOrb(dt);battle.TickLobs(p);battle.TickMoss(p,dt);battle.TickRounds(p,dt);
                 if(battle.distanceUntil>0)
                 {
-                    bool hit=battle.contact==MossTarget.Actor;
+                    bool hit=hand?charge!.Motion.P.X<origin.X+max-.1:battle.contact==MossTarget.Actor;
+                    if(hand)Test(bot.Health<800&&battle.flying.Count==0,info+" splash on fuse or impact");
                     Test(hit==(over<=0),info+" / contact "+battle.contact);
                     Test(Math.Abs(battle.shotDistance*36-(max+Math.Min(0,over)))<1,info+" / range "+battle.shotDistance*36);
                     if(hit)Test(bot.Health<800,info+" direct damage");
@@ -65,8 +87,15 @@ public sealed partial class Combat
                     Test(battle.roundsInFlight.Count+battle.mossBolts.Count==0&&battle.Pulse is null or {Burst:true},info+" consumed");
                     fired=true;break;
                 }
-                if(orb&&battle.Pulse is {} body)
-                    Test((body.Position-battle.OrbPath((battle.Time-start)/seconds,!hand)).Length<.001,info+" shell position");
+                if(hand)
+                {
+                    var m=charge!.Motion;
+                    double age=m.Elapsed;
+                    V expect=origin+new V(500*age,0,.5*GravityLob*age*(seconds-age));
+                    Test((m.P-expect).Length<.001&&age<=battle.Time-start+.00001,info+" free flight");
+                }
+                else if(orb&&battle.Pulse is {} body)
+                    Test((body.Position-battle.OrbPath((battle.Time-start)/seconds)).Length<.001,info+" shell position");
                 if(!orb&&weapon!="moss")
                     Test(Math.Abs((battle.FlightView().Single().Center-origin).Length-max*i*dt/seconds)<.001,info+" plasma/rocket position");
                 else if(!orb)

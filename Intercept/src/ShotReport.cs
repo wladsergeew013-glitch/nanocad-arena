@@ -30,7 +30,7 @@ public sealed partial class Combat
     private double impactAt,boltAt;
     private void ContactSound(MossTarget kind,bool shield,double distance,bool acid=false)
     {
-        if(planning||!SoundOn||Time<impactAt||kind is MossTarget.Range or MossTarget.Ally)return;
+        if(planning||!SoundOn||Time<impactAt||kind is MossTarget.Range or MossTarget.Ally or MossTarget.Detonation)return;
         // Quiet confirmations at the listener. Delay a surface response by the
         // travel time of sound, and don't broadcast missed shots across the map.
         bool wall=kind is MossTarget.Surface or MossTarget.Breach;

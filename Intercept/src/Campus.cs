@@ -21,6 +21,29 @@ public sealed partial class Combat
 {
     internal const int OfficePage=10;
     public static int CampusSlot(bool east,bool lab)=>Sector.CampusStart+(east?2:0)+(lab?0:1);
+    internal static List<ShelterWall> CampusBody(bool east,bool lab,int n)
+    {
+        int slot=CampusSlot(east,lab),side=east?-1:1;
+        var pos=CampusPad(slot);
+        var parts=new List<ShelterWall>(4);
+        void Plate(int z,int width,int depth,int height,int tint)
+        {
+            parts.Add(new(pos+new V(-width,-depth,z),pos+new V(width,depth,z+height),tint){Side=side,Slot=slot});
+        }
+        int tone=east?0x50EBD0:0xFF8A49;
+        if(lab)
+        {
+            Plate(0,68,66,21,0x293F50);Plate(21,51,51,50,0x456479);
+            Plate(71,55,55,8,tone);Plate(79,35,35,38+14*n,0x203649);
+        }
+        else
+        {
+            Plate(0,98,79,16,0x253848);Plate(16,87,72,76,east?0x2F5966:0x3D5976);
+            Plate(92,93,76,11,tone);Plate(103,82,61,23,0x253848);
+        }
+        return parts;
+    }
+
     internal static bool LabSlot(int slot)=>(slot-Sector.CampusStart)%2==0;
     public static V CampusPad(int slot)
     {
@@ -188,27 +211,12 @@ public sealed partial class Combat
         h.Built=Math.Min(h.Duration,h.Built+dt);
         if(h.Built<h.Duration)return;
         bool lab=kind==Purchase.Lab,east=h==BaseFor(true).HQ;
-        int n=(lab?h.Lab:h.Works)+1,slot=CampusSlot(east,lab),side=east?-1:1;
+        int n=(lab?h.Lab:h.Works)+1,slot=CampusSlot(east,lab);
         var pos=CampusPad(slot);
         if(Time<damagedUntil[slot])return;
         // A wide, layered chassis leaves the rest of the rear lane open.
         // Replacement geometry only becomes visible once the footprint is free.
-        var parts=new List<ShelterWall>(4);
-        void Plate(int z,int width,int depth,int height,int tint)
-        {
-            parts.Add(new(pos+new V(-width,-depth,z),pos+new V(width,depth,z+height),tint){Side=side,Slot=slot});
-        }
-        int tone=east?0x50EBD0:0xFF8A49;
-        if(lab)
-        {
-            Plate(0,68,66,21,0x293F50);Plate(21,51,51,50,0x456479);
-            Plate(71,55,55,8,tone);Plate(79,35,35,38+14*n,0x203649);
-        }
-        else
-        {
-            Plate(0,98,79,16,0x253848);Plate(16,87,72,76,east?0x2F5966:0x3D5976);
-            Plate(92,93,76,11,tone);Plate(103,82,61,23,0x253848);
-        }
+        var parts=CampusBody(east,lab,n);
         foreach(var part in parts)if(!FreeBuildSpace(part))return;
         var old=lab?h.Lab:h.Works;
         int missing=old==0?0:CampusHull(lab,old)-endurance[slot];

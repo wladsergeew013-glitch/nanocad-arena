@@ -12,7 +12,7 @@ internal static class ToolHud
         0=>east?lang.Pick("БЛОК ПИТАНИЯ","POWER CELLS"):lang.Pick("БОЕЗАПАС","AMMO"),
         1=>lang.Pick(east?"РЕМКОМПЛЕКТ":"АПТЕЧКА",east?"REPAIR KIT":"MEDKIT"),
         2=>east?lang.Pick("СБОРЩИК","ASSEMBLER"):lang.Pick("МОНТАЖ","BUILDER"),
-        _=>lang.Pick("ГРАНАТА","GRENADE")
+        _=>lang.Pick("МИНА","MINE")
     };
     private static void Center(List<ScreenLabel> labels,double x,double y,string caption,double height,int c=Ink)
     {
@@ -56,6 +56,10 @@ internal static class ToolHud
                 P(c,-22,-17,-4,1,2,-5,-16,-23);
                 P(c,3,-12,9,-18,14,-18,14,-22,5,-22,0,-17);
                 break;
+            case 4:
+                R(-21,-10,42,12,c);R(-15,3,30,7,c);R(-6,11,12,6,c);
+                R(-17,-15,8,4,c);R(9,-15,8,4,c);R(-5,-6,10,5,baseColor);
+                break;
             case 3:
                 P(c,-17,5,-11,11,7,11,13,5,13,-14,7,-20,-11,-20,-17,-14);
                 R(-8,11,12,6,c);R(-10,18,23,4,c);
@@ -83,7 +87,7 @@ internal static class ToolHud
         bool ready=wait<=0&&(id!=3||!tools.Blocked);
         int color=ready?Banner.Color(east):Soft;
         PortHud.Box(list,-414,-406,63,79,Panel);
-        Icon(list,id,-382,-348,14,color,Panel,east);
+        Icon(list,id==3?4:id,-382,-348,14,color,Panel,east);
         PortHud.Box(list,-406,-399,47,19,ready?color:Rail);
         Center(labels,-382,-390,"5",16,ready?Panel:Ink);
         if(wait>0)Center(labels,-382,-370,(int)Math.Ceiling(wait)+game.Language.Pick(" с"," s"),14,Gold);
@@ -110,9 +114,10 @@ internal static class ToolHud
         int c=valid?Mint:Red;
         PortHud.Box(list,-214,211,428,79,Panel);
         PortHud.Box(list,-214,211,4,79,c);
-        Icon(list,id,-177,264,16,c,Panel,east);
+        Icon(list,id==3?4:id,-177,264,16,c,Panel,east);
         Center(labels,-60,264,Name(id,game.Language,east),20);
-        Cost(list,labels,game,116,264);
+        if(id==3)Center(labels,116,264,L("8 металла","8 metal"),17,Gold);
+        else Cost(list,labels,game,116,264);
         string hint=valid?L("ЛКМ  Поставить     ПКМ  Отмена","LMB  Place     RMB  Cancel"):
             tools.Issue+L("   /   ПКМ  Отмена","   /   RMB  Cancel");
         Center(labels,0,230,hint,Math.Min(17,650d/Math.Max(1,hint.Length)),c);
@@ -207,17 +212,17 @@ internal static class ToolHud
             T(0,48,Name(hover,lang,east),hover==1&&east?20:22);
             string detail=hover switch
             {
-                0=>L("4 × 2 магазина","4 × 2 magazines"),
+                0=>L("Патроны / гранаты","Ammo / grenades"),
                 1=>L("4 × 50 ОЗ","4 × 50 HP"),
                 2=>L("Чертёж на карте","Map blueprint"),
-                _=>L("Резерв  +1","Reserve  +1")
+                _=>L("8 металла","8 metal")
             };
             T(0,13,detail,17,Soft);
             string action=hover switch
             {
                 0 or 1=>L("Размещение","Place on ground"),
                 2=>L("Строительство","Construction"),
-                _=>L("Пополнить","Resupply")
+                _=>L("Установить","Place")
             };
             if(hover<2)Cost(list,labels,game,0,-24);
             else R(-39,-26,78,2,Rail);

@@ -2,7 +2,7 @@ namespace CadDustLab;
 
 // Restrictions apply to the currently delegated HQ. Direct player actions can
 // draw on the reserve. A faction controlled entirely by the AI has no player veto.
-public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim,Lab,Works,Infantry,Weapon,Support }
+public enum Purchase { Grid,Study,Vehicle,Module,Tower,Gear,Transit,Bunker,Cover,Upgrade,Flag,Supply,Refund,Station,Embrasure,Reclaim,Lab,Works,Infantry,Weapon,Support,Grenades,Mine }
 internal readonly record struct Payment(int Second,Purchase Kind,int Item,int Influence,double Energy,int Research,bool Staff)
 {
     internal int Worker {get;init;}=default;
@@ -12,6 +12,8 @@ internal readonly record struct Payment(int Second,Purchase Kind,int Item,int In
         string L(string a,string b)=>lang.Pick(a,b);
         return Kind switch
         {
+            Purchase.Grenades=>L("Гранаты · ","Grenades · ")+Payloads.Name((Payload)Item,east,lang),
+            Purchase.Mine=>Payloads.Name(Payload.Mine,east,lang),
             Purchase.Lab=>L("Лаборатория ","Laboratory ")+Item,
             Purchase.Works=>L("Завод ","Factory ")+Item,
             Purchase.Weapon when Item>=0&&Item<Combat.Catalog.Length=>Armory.Name(Combat.Catalog[Item],east),
@@ -52,8 +54,8 @@ public sealed partial class Combat
         {
             if(kind==Purchase.Lab)kind=Purchase.Study;
             if(kind==Purchase.Works)kind=Purchase.Vehicle;
-            if(kind is Purchase.Infantry or Purchase.Support)kind=Purchase.Gear;
-            if(kind is Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade or Purchase.Station or Purchase.Embrasure)kind=Purchase.Tower;
+            if(kind is Purchase.Infantry or Purchase.Support or Purchase.Grenades)kind=Purchase.Gear;
+            if(kind is Purchase.Mine or Purchase.Flag or Purchase.Cover or Purchase.Bunker or Purchase.Upgrade or Purchase.Station or Purchase.Embrasure)kind=Purchase.Tower;
             return (Blocked&(1<<(int)kind))==0;
         }
     }

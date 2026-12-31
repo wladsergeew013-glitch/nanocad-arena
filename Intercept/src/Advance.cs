@@ -24,6 +24,19 @@ public sealed partial class Combat
             keys=new GameInput(Score:true,Actions:pages);
         }
         dt = Compat.Clamp(dt, 0, .08);
+        if(Throwing)
+        {
+            if(localThrow.Pressed>=0)
+                keys=keys with{Actions=null,Aim=false,Middle=false,UseHeld=false,ToolHeld=false,Walk=false};
+            else if(keys.Aim||keys.Actions?.Any(k=>k is 27 or 'G')==true)
+            {
+                localThrow.Lifted=false;
+                latchFire|=keys.Fire;
+                keys=keys with{Actions=null,Fire=false,Aim=false,Middle=false,UseHeld=false,ToolHeld=false};
+                mouseHeld=true;
+            }
+            else if(keys.Actions?.Any(k=>k!='J')==true)localThrow.Lifted=false;
+        }
         var raw=keys;
         bool kitInput=ReadFieldKit(ref keys,dt);
         int aimPort=mannedPort;
@@ -32,7 +45,7 @@ public sealed partial class Combat
         bool restart = !language && Menu != SensitivityMenu && keys.Actions?.Contains(0x74) == true;
         if (restart) RestartRound(player, true);
         if (!language && !Dead && !Driving && !MenuOpen && mannedPort<0) player.Look(keys.Dx * MouseScale, keys.Dy * MouseScale);
-        Sprinting = !Demolition && (!Progression||suit!=2) && !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
+        Sprinting = !Throwing && !Demolition && (!Progression||suit!=2) && !language && CanMove && keys.Walk && keys.Forward>0 && !keys.Duck &&
             !keys.Fire && !keys.Aim && !Scoped && reloadEnds<=Time;
         V startEye=player.Eye;
         double distanceBefore=player.DistanceMoved;

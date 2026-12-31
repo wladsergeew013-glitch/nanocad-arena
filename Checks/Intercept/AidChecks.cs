@@ -125,7 +125,7 @@ internal static class AidChecks
             p.Place(scene,origin,yaw);
             string kit=g.Weapon.Id;
             ((Dictionary<string,int>)Read(g,"magazines"))[kit]=4;
-            Put(g,"HasOrb",false);
+            Put(g,"grenadeCount",0);
             if(map.Snow&&east)g.RecordMatches("Benchmark",Path.Combine(folder,"aid-demo"));
             g.HurtPlayer(500,p);Step(54);
             var a=Bot(2,184,true);var backup=Bot(3,169,true);
@@ -142,7 +142,7 @@ internal static class AidChecks
             for(int i=0;i<100&&g.Dead;i++)Step();
             Check(!g.Snapshot().Actors.Any(x=>x.CareGoal!=null),"animation cleared");
             Check(!g.Dead&&g.Health==50&&g.Armor==0&&!g.MapOpen&&g.Deaths==1&&(p.Eye-origin).Length<3,"medic returns player in place");
-            Check(g.Weapon.Id==kit&&g.Ammo==4&&!g.HasOrb&&g.Drops.Count==0,"kit and consumables conserved");
+            Check(g.Weapon.Id==kit&&g.Ammo==4&&!g.HasOrb&&g.Snapshot().BeltGrenades.Count==0&&g.Drops.Count==0,"kit and consumables conserved");
             Check((double)Read(a,"NextCare")>g.Time+13&&(int)Read(a,"Helping")==-1,"medic cooldown");
             if(map.Snow&&east)
             {

@@ -16,18 +16,23 @@ public sealed partial class Combat
             z0=location.Z+(type!=3||location.Z<=76?-64:Strongholds.HullOffset(type)-24);
             z1=location.Z+Strongholds.HullOffset(type)+9+(type==1?38:type==3?33:56);
         }
-        public double Trace(V start,V end)
+        public double Trace(V start,V end)=>Trace(start,end,out _);
+        public double Trace(V start,V end,out V normal)
         {
             var a=start-center;var path=end-start;
+            V contact=default;
             double lo=0,hi=1;
-            bool Clip(double value,double move,double radius)
+            bool Clip(double value,double move,double radius,V axis)
             {
                 if(Math.Abs(move)<1e-8)return Math.Abs(value)<=radius;
                 double x=(-radius-value)/move,y=(radius-value)/move;
-                lo=Math.Max(lo,Math.Min(x,y));hi=Math.Min(hi,Math.Max(x,y));return hi>=lo;
+                if(Math.Min(x,y)>lo){lo=Math.Min(x,y);contact=move<0?axis:axis*(-1);}
+                hi=Math.Min(hi,Math.Max(x,y));return hi>=lo;
             }
-            return Clip(a.Dot(front),path.Dot(front),length)&&Clip(a.Dot(right),path.Dot(right),width)&&
-                   Clip(start.Z-(z0+z1)*.5,path.Z,(z1-z0)*.5)?lo:1;
+            bool intersects=Clip(a.Dot(front),path.Dot(front),length,front)&&Clip(a.Dot(right),path.Dot(right),width,right)&&
+                Clip(start.Z-(z0+z1)*.5,path.Z,(z1-z0)*.5,new V(0,0,1));
+            normal=contact;
+            return intersects?lo:1;
         }
         // Separate the two floor footprints on all four rectangle axes.
         public bool Overlaps(ShelterWall wall)
@@ -56,7 +61,8 @@ public sealed partial class Combat
             return normal.Length<.001?0:Math.Max(0,velocity.Dot(normal.Unit));
         }
     }
-    private static double VehicleHit(V from,V end,Base chassis)
+    private static double VehicleHit(V from,V end,Base chassis)=>VehicleHit(from,end,chassis,out _);
+    private static double VehicleHit(V from,V end,Base chassis,out V normal)
     {
         if(chassis.Unit==3&&chassis.Air!=default)
         {
@@ -70,10 +76,12 @@ public sealed partial class Combat
                     var d=p-center;
                     return center+new V(d.Dot(x),d.Dot(y),d.Dot(up));
                 }
-                from=Level(from);end=Level(end);
+                double t=new Bounds3(chassis.Unit,chassis.Position,chassis.Course).Trace(Level(from),Level(end),out var n);
+                normal=x*n.X+y*n.Y+up*n.Z;
+                return t;
             }
         }
-        return new Bounds3(chassis.Unit,chassis.Position,chassis.Course).Trace(from,end);
+        return new Bounds3(chassis.Unit,chassis.Position,chassis.Course).Trace(from,end,out normal);
     }
     private Base? FirstHull(V from,V to,ref double limit,Base? shooter=null,Base? target=null)
     {

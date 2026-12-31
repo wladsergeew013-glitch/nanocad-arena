@@ -27,6 +27,9 @@ internal static class AutopilotChecks
             hq.GetType().GetField("Works",Flags)!.SetValue(hq,2);
             foreach(string name in new[]{"planAt","aiAt"})typeof(Combat).GetField(name,Flags)!.SetValue(g,5000d);
             BaseView Home()=>g.Snapshot().Economy.Home;
+            // The checker is in a separate assembly when running against nanoCAD.
+            var topic=typeof(Orders).GetProperty("Topic",Flags)!;
+            bool AutopilotSelected()=>topic.GetValue(g.Snapshot().Field) is 21;
             void Check(bool ok,string part)
             {
                 if(!ok)throw new InvalidOperationException(tag+" / "+part+" / "+g.Time+" / "+Home().Position+" / "+Home().Progress+" / "+g.Snapshot().Notice);
@@ -41,8 +44,8 @@ internal static class AutopilotChecks
                 Keys();
             }
             void Picture(string part)=>save("auto-"+tag+"-"+part,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
-            Keys('M','T','5');Click(-610,-336);
-            Check(g.Snapshot().Field.Tree&&Home().Science==100&&Home().Mask==0,"locked or built in is free");
+            Keys('M','T','5');Click(101,-50); // Autopilot, laboratory III / factory branch
+            Check(g.Snapshot().Field.Tree&&AutopilotSelected()&&Home().Science==100&&Home().Mask==0,"locked or built in is free");
             Picture("tree");
             if(east)
             {
@@ -64,8 +67,8 @@ internal static class AutopilotChecks
                 int losses=man.Deaths;
                 Keys('5');
                 int points=Home().Science;
-                Click(-610,-340);
-                Check((Home().Mask&(1<<21))==0&&Home().Science==points,"preview native autonomy without spending");
+                Click(101,-50);
+                Check(AutopilotSelected()&&(Home().Mask&(1<<21))==0&&Home().Science==points,"preview native autonomy without spending");
                 Click(500,-292);
                 Check((Home().Mask&(1<<21))!=0&&points-Home().Science is 47 or 48,"one research payment");
                 points=Home().Science;Click(500,-292);

@@ -11,7 +11,7 @@ internal static partial class PackScreen
     {
         var set=pack.Loadout;bool east=set.East;
         int row=pack.Row;
-        if(row==PackView.Utility)
+        if(row is PackView.Utility or PackView.Grenades)
         {
             FieldPortrait(list,pack);
             return;

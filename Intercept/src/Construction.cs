@@ -151,14 +151,26 @@ public sealed partial class Combat
         int sector=Demolition?-1:FocusSector();
         if(workSector!=sector){workSector=sector;hold=0;}
         if(patient!=0)return;
+        if(Progression&&MineInteraction(player,tap))return;
         int crate=Progression?NearbyBox():-1;
         if(crate>=0)
         {
             hold=0;
             var box=crates[crate];
-            hint=box.Launcher?Language.Pick("E   ПОДОБРАТЬ   ","E   PICK UP   ")+CallRules.Name(1,box.East,Language):
+            bool ordnance=!box.Launcher&&!box.Health&&!Infiltrator;
+            hint=ordnance?Language.Pick("E   Патроны    X   +1 граната    ","E   Ammo    X   +1 grenade    ")+box.Uses+" / 4":
+                box.Launcher?Language.Pick("E   ПОДОБРАТЬ   ","E   PICK UP   ")+CallRules.Name(1,box.East,Language):
                 "E   "+ToolHud.Name(box.Health?1:0,Language,box.East)+"   "+box.Uses+" / 4";
-            if(tap)UseBox(crate);
+            if(ordnance&&input.Actions?.Contains((int)'X')==true)
+            {
+                if(grenadeCount>=Payloads.Limit)Show("Гранаты в комплекте","Grenades full");
+                else
+                {
+                    grenadeCount++;ConsumeCrate(crate,0);Cue(Sound.Buy);
+                    Show("Граната получена   "+grenadeCount+" / 3","Grenade added   "+grenadeCount+" / 3");
+                }
+            }
+            else if(tap)UseBox(crate);
             return;
         }
         if(Progression&&HelpCampus(input.UseHeld&&!input.Fire,dt))return;

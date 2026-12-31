@@ -118,6 +118,7 @@ public sealed partial class Combat
             else {b.WeaponId="arc";Restock(b);}
         }
         else {b.WeaponId=KitFor(b,BaseFor(b.IsCt).Mask);Restock(b);}
+        b.Preparing=false;b.ReleasedAt=-100;b.ThreatId=0;b.RetreatUntil=0;b.LastKnown=default;b.LastSeen=-100;
         b.NextShot=Time+.6;
         b.TargetId=b.Waypoint=b.Burst=0;b.Path.Clear();b.Avoid.Clear();b.RepathAt=Time;b.Fragment=false;b.End=EndEffect.None;
         b.StationRetry=0;
@@ -131,11 +132,11 @@ public sealed partial class Combat
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         ClearPatient(0);ResetFieldCall();casualtyCamera=null;playerLoss=default;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
+        if(!help)grenadeCount=1;
         string kitNote=CompleteInventory(help);
         if(help)RecoverCarriedKit();
         else
         {
-            HasOrb=true;
             SupplyKit();
             if(secondary.Length==0)secondary=Side>0?"glock":"usp";
             foreach(string id in stored.Concat(new[]{primary,secondary}))

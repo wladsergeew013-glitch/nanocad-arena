@@ -320,6 +320,11 @@ internal sealed class Program : IDisposable
                 Press(36);Capture("inventory"); // 7, preview a medical kit
                 if(game.ViewState().Field.Inventory is not {Tool:1,Row:PackView.Utility})
                     throw new InvalidOperationException("Inventory preview");
+                Press(10);Step(.025); // G
+                Press(79);Capture("grenade-inventory"); // right arrow
+                if(game.ViewState().Field.Inventory is not {Row:PackView.Grenades,Units:2})
+                    throw new InvalidOperationException("Grenade quantity");
+
                 Press(41);Step(.025); // Esc
                 var restored=game.ViewState().Field;
                 if(!playing||!restored.Open||restored.Inventory!=null||!restored.View.Expanded)
@@ -346,6 +351,11 @@ internal sealed class Program : IDisposable
             index++;
         }
         Console.WriteLine("PASS 3 maps, input, pause, rendering");
+        GrenadeChecks.Run(folder,(name,frame)=>{
+            Paint(frame);
+            display.Save(Path.Combine(folder,name+".png"));
+        });
+        Console.WriteLine("PASS 4 grenade paths, hand fuse, throw and recovery");
         string digest=Replay.Digest();
         File.WriteAllText(Path.Combine(folder,"replay.txt"),digest);
         Console.WriteLine("Linux "+digest);

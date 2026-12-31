@@ -34,9 +34,9 @@ public sealed partial class Combat
         Check(Tech.Price(node)==36&&Tech.Previous(node)==6&&Tech.LabTier(node)==2&&
             Development[Array.IndexOf(Development,7)+1]==node&&RadioBank.Script(east).ContainsKey("tech"+node),"research rules");
         Check(CommandScreen.NodeAt(new(-612,165,0))==3&&CommandScreen.NodeAt(new(-602,144,0))==3&&
-            CommandScreen.NodeAt(new(-683,-343,0))==Tech.Autopilot&&
-            CommandScreen.NodeAt(new(-273,-329,0))==Tech.InfluenceI&&CommandScreen.NodeAt(new(53,-329,0))==Tech.InfluenceII,
-            "existing research buttons");
+            CommandScreen.NodeAt(new(110,-49,0))==Tech.Autopilot&&
+            CommandScreen.NodeAt(new(-507,-329,0))==Tech.InfluenceI&&CommandScreen.NodeAt(new(-198,-329,0))==Tech.InfluenceII,
+            "tier columns and research hit targets");
         Keys('M','5','R');
         Check(g.treeOpen&&g.topic==node,"M -> 5 -> R");
         foreach(var lang in new[]{UiLanguage.English,UiLanguage.Russian})
@@ -49,7 +49,7 @@ public sealed partial class Combat
         g.home.Mask=1<<6;g.home.HQ.Lab=1;Keys(13);Check(!Known(),"lab II required");
         g.home.HQ.Lab=2;g.home.Science=35;Keys(13);Check(!Known(),"insufficient science");
         Keys('1');Check(g.topic!=node,"switch topic");
-        Click(170,38);Check(g.topic==node&&!Known(),"inspect full width row");
+        Click(-198,-49);Check(g.topic==node&&!Known(),"inspect factory branch");
         g.home.Science=36;
         if(east)Keys(13);else Click(461,-293);
         Check(Known()&&g.home.Science<1,"research from keyboard or mouse");

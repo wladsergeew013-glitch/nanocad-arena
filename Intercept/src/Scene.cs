@@ -711,7 +711,7 @@ public sealed partial class Scene
             {
                 var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
                 {
-                    Engineer=combat.Tools.InHand,Working=combat.Tools.InHand,WorkPhase=combat.Time*5,
+                    Throw=combat.BeltGrenades.Hand,Engineer=combat.Tools.InHand,Working=combat.Tools.InHand,WorkPhase=combat.Time*5,
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
                     GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
@@ -843,6 +843,11 @@ public sealed partial class Scene
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped)
                     plan.Value.Radar(polygons,combat,labels);
                 bool sight=combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Single:true,Calls.Optic.Raise:>0};
+                if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false,Drive.Active:false})
+                {
+                    if(combat.BeltGrenades.Active)ThrowHud.Guide(polygons,combat,eye,forward,right,up,focal);
+                    if(!combat.Scoped)ThrowHud.Danger(this,polygons,labels,combat,eye,right,forward);
+                }
                 if(!sight)GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Bomb.Enabled&&combat.Field.Ping is {} destination)
@@ -851,8 +856,8 @@ public sealed partial class Scene
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Bomb.Enabled)
                     CrewTags.Draw(this,combat,eye,forward,right,up,focal,polygons,labels);
                 AidHud.InWorld(this,combat,eye,forward,right,up,focal,polygons,labels);
-                if(!combat.Tools.InHand&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
-                if(!combat.Tools.InHand&&!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
+                if(!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Calls.Open&&!combat.Calls.Seated&&!combat.Calls.Single)InspectHud.Draw(this,combat,eye,forward,polygons,labels);
+                if(!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Network.StartsWith("P2")&&!combat.Bomb.Enabled&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Drive.Active)
                     CallHud.Draw(polygons,labels,combat);
                 if(combat is {Paused:false,Score:false,Menu:<0,Calls.Open:false,Field.Open:false,Transmission:{} note})
                 {
@@ -868,7 +873,7 @@ public sealed partial class Scene
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0||combat.Cruiser?.Mark!=null))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
-            if(combat is null||(!combat.Tools.Open&&!combat.Tools.InHand&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
+            if(combat is null||(!combat.Tools.Open&&!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

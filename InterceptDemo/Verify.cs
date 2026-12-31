@@ -152,7 +152,11 @@ internal sealed partial class GameWindow
         game.HurtPlayer(28,player,player.Eye+new V(42,0,0));Step();Save("damage");
         Tap(Keys.D4);Step();Check(game.HasOrb&&!game.Pulse.HasValue,"Slot 4 never throws grenades");
         var carried=game.Weapon.Id;
-        Tap(Keys.G);Step();Check(!game.HasOrb&&game.Pulse.HasValue&&game.Weapon.Id==carried,"G throws grenade and keeps weapon");
+        Tap(Keys.G);Step();Check(game.HasOrb&&game.Snapshot().BeltGrenades.Active&&game.Weapon.Id==carried,"G readies a grenade without consuming it");
+        OnMouseDown(new(MouseButtons.Left,1,1,1,0));Step();
+        OnMouseUp(new(MouseButtons.Left,1,1,1,0));
+        for(int i=0;i<22;i++)Step();
+        Check(!game.HasOrb&&game.Snapshot().Thrown.Any(c=>c.OwnerId==0)&&game.Weapon.Id==carried,"LMB throws once and keeps weapon");
         double yaw = player.Yaw;
         TickGame(.025, 15, 3);
         Check(player.Yaw != yaw, "Look");
