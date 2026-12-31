@@ -50,7 +50,7 @@ public sealed partial class Combat
         if(!direct)
         {
             if(Dead||Demolition||targetOrder!='0'&&CommandScreen.PanelHit(pointer,Side<0)!='0')return default;
-            return new(targetOrder,false,0,false,TransitIssue(TacticalView.Contains(pointer)));
+            return new(targetOrder,false,0,false,TransitIssue(mapView.Inside(pointer)));
         }
         int n=0;bool full=false;string? pilot=null;
         foreach(var b in Squad())
@@ -102,8 +102,8 @@ public sealed partial class Combat
     // last position crossed on the way to a panel button.
     private void PointCommand(int key)
     {
-        if((!direct&&key!='0')||dragOrigin!=null||dragTask!=null||mapPanning||miniHeld)return;
-        if(!TacticalView.Contains(pointer)){ChooseOrder(key);return;}
+        if((!direct&&key!='0')||dragOrigin!=null||dragTask!=null||mapPanning)return;
+        if(!mapView.Inside(pointer)){ChooseOrder(key);return;}
         cursor=mapView.At(pointer);
         if(key=='0')
         {
@@ -117,10 +117,10 @@ public sealed partial class Combat
 
     private bool TargetButtons(GameInput input)
     {
-        if(input.Aim&&(targetOrder!=0||!TacticalView.Contains(pointer)))
+        if(input.Aim&&(targetOrder!=0||!mapView.Inside(pointer)))
         {DropTarget();Cue(Sound.Panel);return true;}
         if(targetOrder==0)return false;
-        if(input.Fire&&!mouseHeld&&!TacticalView.Contains(pointer))
+        if(input.Fire&&!mouseHeld&&!mapView.Inside(pointer))
         {
             if(targetOrder=='0')
             {
@@ -133,11 +133,11 @@ public sealed partial class Combat
         {
             if(input.Fire)return true;
             targetHeld=false;
-            if(TacticalView.Contains(pointer))PointCommand(targetOrder);
+            if(mapView.Inside(pointer))PointCommand(targetOrder);
             else DropTarget();
             return true;
         }
-        if(!input.Fire||mouseHeld||!TacticalView.Contains(pointer))return false;
+        if(!input.Fire||mouseHeld||!mapView.Inside(pointer))return false;
         targetHeld=true;queueNext|=extendOrder&&targetOrder!='P';
         return true;
     }

@@ -34,7 +34,7 @@ public readonly record struct Recon(V Center,double Radius)
             void ShadeRun(double left,double right,int color)
             {
                 V a=project(new(left,y,0)),b=project(new(right,y+step,0));
-                if(view!=null&&(a.X>TacticalView.Right||b.X<TacticalView.Left))return;
+                if(view is {} chart&&(a.X>chart.XMax||b.X<chart.XMin))return;
                 PortHud.Box(shapes,a.X,a.Y,b.X-a.X,b.Y-a.Y+.4,color);
             }
             void Gap(double left,double right)

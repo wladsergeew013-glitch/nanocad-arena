@@ -130,7 +130,7 @@ internal sealed class Program : IDisposable
             if(key==0x70)
             {
                 if(playing)Play(false);
-                display.Message("1–3   Карта     4–5   Сторона     Enter   Начать\nWASD   Движение     M   Карта     H   Настройки\nF4   Новый матч     Esc / F6   Пауза или продолжение\nF9   Обновления     F11   Полный экран     F12   Снимок     Alt+F4   Выход");
+                display.Message("1–3   Карта     4–5   Сторона     Enter   Начать\nWASD   Движение     M   Карта     I   Инвентарь     H   Настройки\nF4   Новый матч     Esc / F6   Пауза или продолжение\nF9   Обновления     F11   Полный экран     F12   Снимок     Alt+F4   Выход");
                 return;
             }
             if(menu!=null)
@@ -306,8 +306,27 @@ internal sealed class Program : IDisposable
                 Press(16); // M
                 Capture("command");
                 if(!game.MapOpen)throw new InvalidOperationException("Command map failed");
-                Press(16);
-                Step(.025);
+
+                // Use the host's relative SDL events and physical scan codes,
+                // including a real mouse release and Esc without pausing.
+                var pointer=game.ViewState().Front.Pointer;
+                Handle(new Event { Type=Motion,
+                    Dx=(int)Math.Round((-630-pointer.X)*Display.Scale),
+                    Dy=(int)Math.Round((pointer.Y-340)*Display.Scale) });
+                Handle(new Event{Type=ButtonDown,Button=1});Step(.025);
+                Handle(new Event{Type=ButtonUp,Button=1});Capture("command-expanded");
+                if(!game.ViewState().Field.View.Expanded)throw new InvalidOperationException("Expand map click");
+                Press(12);Step(.025); // I
+                Press(36);Capture("inventory"); // 7, preview a medical kit
+                if(game.ViewState().Field.Inventory is not {Tool:1,Row:PackView.Utility})
+                    throw new InvalidOperationException("Inventory preview");
+                Press(41);Step(.025); // Esc
+                var restored=game.ViewState().Field;
+                if(!playing||!restored.Open||restored.Inventory!=null||!restored.View.Expanded)
+                    throw new InvalidOperationException("Escape lost the expanded map");
+                Press(16);Step(.025);
+                if(game.MapOpen)throw new InvalidOperationException("M return to match");
+                Console.WriteLine("PASS SDL expanded map, inventory, medical kit, Escape and resume");
                 var previous=game;
                 Press(61); // F4: edit the draft without touching the running match.
                 Press(32);

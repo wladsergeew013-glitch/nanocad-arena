@@ -2,6 +2,7 @@ namespace CadDustLab;
 
 public readonly record struct Orders(bool Open,V Cursor,V? Rally,int Budget,bool Tree)
 {
+    internal PackView? Inventory {get;init;}=null;
     public TacticalView View {get;init;}=default;
     internal UnitPin[]? Pins {get;init;}=default;
     internal V UnitIcon(int id,V eye)=>UnitPin.Locate(Pins,id,View.Plot(eye));
@@ -44,17 +45,18 @@ public sealed partial class Combat
     private bool treeOpen,garageOpen,airdrop,armored;
     public bool MapOpen {get;private set;}
     private int Side=>PlayerTeam==Team.CT?-1:1;
-    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Pins=LandingPins(),Groups=direct?home.Groups.Select(group=>group.Word).ToArray():Array.Empty<int>(),
+    private Orders Field=>new(MapOpen,cursor,rally,TeamCredits,treeOpen){View=mapView,Inventory=InventoryState(),Pins=LandingPins(),Groups=direct?home.Groups.Select(group=>group.Word).ToArray():Array.Empty<int>(),
         Targeting=OrderPreview(),LocalGroups=direct&&LargeBattle?(Formation[])home.Groups.Clone():null,LocalUnits=LargeBattle?selectedMask:null,Page=direct?squadPage:0,
         Focus=focusSector,Priority=attackSector,Topic=topic,Moving=dragTask==null?0:dragTask.From+1,Build=buildMode,Signal=signal,Ping=Time<pingUntil?pingPoint:null,Direct=direct,Selection=selection,Selected=selectedMask.Word,BoxStart=dragOrigin,Hold=holdRally,Squad=Roster(),Garage=garageOpen,Airdrop=airdrop,Armored=armored};
     private void ResetCommander()
     {
+        pendingPack=null;ClearInventory();mapExpanded=false;
         ResetFieldCall();casualtyCamera=null;rallyUnits=0;topic=0;focusSector=attackSector=-1;assaultGroup=0;chooseAssaultAt=0;
     }
     private void ResetOrders(bool manual)
     {
         ResetCommander();
-        delegateWork=false;namedEngineer=0;mapView=default;mapPanning=miniHeld=false;
+        delegateWork=false;namedEngineer=0;mapView=default;mapPanning=false;
         scene.Shelters=Array.Empty<ShelterWall>();shelterMask=0;
         ResetBreaches();
         Array.Clear(endurance,0,endurance.Length);Array.Clear(damagedUntil,0,damagedUntil.Length);
@@ -81,6 +83,9 @@ public sealed partial class Combat
             if(key is 'N' or 'Y' or 'K' or 'J' or 'M' or 'R' or 'G' or 'V')DropTarget();
         }
         if(direct&&key=='P'){PointCommand(key);return;}
+        if(!fundOpen&&inventoryOpen){InventoryKey(key);return;}
+        if(!fundOpen&&key=='I'&&!garageOpen&&!treeOpen&&buildMode==0)
+        {OpenDesk(Desk.Inventory);return;}
         if(MapNavigation(key))return;
         if(fundOpen){FundKey(key,extendOrder);return;}
         if(key=='Y')

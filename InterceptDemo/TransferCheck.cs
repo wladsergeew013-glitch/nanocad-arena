@@ -42,7 +42,10 @@ public sealed partial class Combat
         Require(FrontView().Issue.Length>0&&(FrontView().Available&32)==0,"budget");
         TeamCredits=1800;
         Pointer(CommandScreen.MapPoint(new V(1300,620,64)));
-        Pointer(new V(205,-12,0),true);Pointer(new V(205,-12,0));
+        // The extra turret appears only after explicitly selecting the pod.
+        V toggle=new(123,-95,0);
+        Require(CommandScreen.OverSupport(toggle)&&deployIndex==5&&!armored,"pod turret toggle");
+        Pointer(toggle,true);Pointer(toggle);
         Require(armored&&FrontView().Issue==""&&(FrontView().Available&32)!=0,"support selection: "+FrontView().Issue);
         int start=TeamCredits;double power=home.Power;
         save("pinned");

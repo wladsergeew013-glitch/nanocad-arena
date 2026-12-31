@@ -76,12 +76,10 @@ public sealed partial class Combat
             Key(down);
             Require(mapView.Level==Math.Max(0,4-i)&&DeltaXY(cursor,pivot)<.001,"wheel pivot -");
         }
-        Tap(new(-608,340,0));Require(mapView.Level==1,"zoom button");
-        Tap(new(-655,340,0));Require(mapView.Level==0,"zoom out button");
-        Point(TacticalView.OverviewCenter,true);
-        var mini=TacticalView.OverviewCenter+new V(14,6,0);
-        Point(mini,true);Point(mini);
-        Require(!miniHeld&&mapView.Level==2&&DeltaXY(mapView.Center,TacticalView.MiniWorld(mini))<.01,"overview pan");
+        Tap(new(-608,340,0));Require(mapView.Expanded&&mapView.Level==0,"expand overview without zoom");
+        Point(mapView.Origin);Key(up);Key(up);
+        Require(mapView.Expanded&&mapView.Level==2&&DeltaXY(mapView.Center,TacticalView.WorldMid)<.01,"expanded wheel");
+        Tap(new(-655,340,0));Require(!mapView.Expanded&&mapView.Level==2,"return to regular viewport");
         Point(TacticalView.Mid);var initial=mapView;
         Step(new GameInput(Strafe:1,Forward:1));
         Require(mapView.Center.X>initial.Center.X&&mapView.Center.Y>initial.Center.Y&&pointer==TacticalView.Mid,"WASD pan");
@@ -95,7 +93,7 @@ public sealed partial class Combat
             var corner=bound.Center+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0)*(1/bound.Zoom);
             Require(DeltaXY(corner,TacticalView.WorldMid+new V(TacticalView.Width*.5*edge.X,TacticalView.Height*.5*edge.Y,0))<.01,"bounds");
         }
-        Tap(new(-538,340,0));Require(mapView==default,"overview button");
+        Key(8);Require(mapView==default,"reset by Backspace");
         for(int i=0;i<Sector.Count;i++)
         {
             Tap(new(127+96*i,203,0));
@@ -152,7 +150,7 @@ public sealed partial class Combat
             Require(a.Tasks.Count==1&&a.Tasks[0].Window>=0&&b.Tasks[0].Window>=0&&a.Tasks[0].Window!=b.Tasks[0].Window,"window defense");
             Require(Field.Signal==RadioCall.Guard,"guard ping");
             Shot("windows");
-            Point(TacticalView.Small(room),true);Point(TacticalView.Small(room));
+            Key(8);Point(mapView.Plot(room));Key(up);Key(up);
             Point(mapView.Plot(room));
             Shot("station");
         }
@@ -173,7 +171,7 @@ public sealed partial class Combat
         Require(faces.Count==2&&faces[1].Points.All(TacticalView.Contains)&&text.Count==1&&text[0].Text=="Inside","viewport clipping");
         Health=0;OpenCommand();
         Key(up);Key('F');
-        Require(Dead&&MapOpen&&!direct&&mapView.Level==2&&DeltaXY(cursor,Strongholds.Position(Side<0))<1,"deploy focus");
+        Require(Dead&&MapOpen&&!direct&&mapView.Level==2&&FrontView().Target==BaseSpawn&&DeltaXY(cursor,BaseSpawn)<1,"deploy focus on spawn behind HQ");
         // The eight-second ping expiry crossed the first economy tick.
         int beforePan=TeamCredits;
         Point(TacticalView.Mid);Step(new GameInput(Fire:true){SpaceHeld=true});
@@ -190,7 +188,7 @@ public sealed partial class Combat
             Shot("front");
             Key(up);Key(up);
             Shot("detail");
-            Point(TacticalView.OverviewCenter,true);Point(TacticalView.OverviewCenter);
+            Key(8);Point(mapView.Origin);Key(up);Key(up);
             Shot("center");
             Key(8);Point(mapView.Plot(Sector.Location(Side<0?1:2)));Key('P');Key('C');
             Shot("field");

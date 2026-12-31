@@ -19,8 +19,13 @@ public sealed partial class Combat
         foreach(double y in new[]{TacticalView.South,TacticalView.North})
         {
             var p=new V(x,y,0);
-            var icon=TacticalView.Small(p);
-            Require(TacticalView.OverMini(icon)&&(TacticalView.MiniWorld(icon)-p).Length<.01,"overview bounds and inverse");
+            foreach(bool expanded in new[]{false,true})
+            {
+                var chart=new TacticalView{Expanded=expanded};
+                var icon=chart.Plot(p);
+                Require(chart.Inside(icon)&&(chart.At(icon)-new V(Math.Clamp(x,TacticalView.West+38,TacticalView.East-38),
+                    Math.Clamp(y,TacticalView.South+38,TacticalView.North-38),64.03)).Length<.01,"overview bounds and playable inset");
+            }
         }
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {

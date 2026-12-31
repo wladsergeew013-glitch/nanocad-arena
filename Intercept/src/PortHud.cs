@@ -46,7 +46,7 @@ internal static class PortHud
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
         Text(-702,14,L("M  Карта    V на карте  Техника    Держите 5  Наборы","M  Map    V on map  Factory    Hold 5  Field kits"),21,Muted);
-        Text(-702,-27,L("E  Строить или лечить     6–9  Выбор набора","E  Build or heal     6–9  Select kit"),21,Muted);
+        Text(-702,-27,L("I  Инвентарь     E  Строить или лечить","I  Inventory     E  Build or heal"),21,Muted);
         }
         if(game.Bomb.Enabled)
         {

@@ -28,7 +28,7 @@ public sealed partial class Combat
     private V? factory;
     private double aid,playerWave=10;
     private int factoryHull,patient,rescuer;
-    private const int FactoryCost=1000;
+    internal const int FactoryCost=1000;
     private Reinforcements SupportView()
     {
         if(Demolition)return default;
@@ -131,6 +131,7 @@ public sealed partial class Combat
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         ClearPatient(0);ResetFieldCall();casualtyCamera=null;playerLoss=default;
         Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
+        string kitNote=CompleteInventory(help);
         if(help)RecoverCarriedKit();
         else
         {
@@ -152,6 +153,7 @@ public sealed partial class Combat
         veilEnd=0;Equip(Kits[equip],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);
+        if(kitNote.Length!=0){Show(kitNote,kitNote);return;}
         Show(help?"Союзник вернул вас в бой":"Вы снова в строю",help?"Ally revived you":"Reinforcements ready");
     }
     private void SupportTick(Player player,double dt,bool held)

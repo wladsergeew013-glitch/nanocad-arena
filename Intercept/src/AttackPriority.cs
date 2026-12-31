@@ -23,12 +23,23 @@ public sealed partial class Combat
         foreach(var s in sectors)
         {
             if((point-mapView.Plot(s.Center)).Length>17)continue;
-            focusSector=s.Id;
-            if(Dead&&Side>0&&s.Owner==Side&&Sector.IncomePoint(s.Id))deployIndex=Sector.SpawnKey(s.Id);
-            noticeUntil=0;
+            FocusSite(s.Id);
             return true;
         }
         return false;
+    }
+
+    // A locked site may still be inspected or made the priority. It must
+    // never replace a valid drop, nor should an order move the spawn.
+    private void FocusSite(int id)
+    {
+        focusSector=id;
+        noticeUntil=0;
+        if(!Dead||direct||!Sector.IncomePoint(id))return;
+        refusedDrop=Side<0||!SafeSector(id,false)||FreeExit(sectors[id].Center)==null;
+        if(!refusedDrop){deployIndex=Sector.SpawnKey(id);return;}
+        deployRequested=false;
+        if(Side>0)Show("Высадка здесь закрыта. Место высадки сохранено.","Site unavailable. Previous spawn kept.");
     }
 
     private void TogglePriority()

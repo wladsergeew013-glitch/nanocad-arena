@@ -13,10 +13,11 @@ public sealed partial class Combat
 
     // The full order and the single-gun shortcut use the same weapon and
     // attachment gates. A field pickup alone never counts as a purchase.
-    private IssueQuote QuoteGun(Fitting t,int row,int available)
+    private IssueQuote QuoteGun(Fitting t,int row,int available,bool deployment=false)
     {
         if(t.Id=="")return new(0,"");
-        bool owned=AlreadyIssued(t.Id);
+        // A fallen soldier dropped the physical weapon, not its issue record.
+        bool owned=deployment?issuedSidearm==t.Id||issue.Contains(t.Id):AlreadyIssued(t.Id);
         int fee=owned?0:Army.EquipmentCost(t.Id),gate=Tech.Unlock(t.Id);
         if(row is 1 or 2)gate=Math.Max(gate,3+row);
         if(gate>=0&&!Tech.Has(home.Mask,gate))
@@ -30,7 +31,7 @@ public sealed partial class Combat
     private string FeeHint(int price,int available)=>price<=available?"":
         Language.Pick("Не хватает "+(price-available)+" ВЛ","Short by "+(price-available)+" INF");
 
-    private InfantryOrder InspectOrder(InfantryPreset recipe,int row)
+    private InfantryOrder InspectOrder(InfantryPreset recipe,int row,bool deployment=false)
     {
         string L(string a,string b)=>Language.Pick(a,b);
         int available=Math.Max(0,TeamCredits-MaterialsHeld().Cash);
@@ -43,7 +44,7 @@ public sealed partial class Combat
         var rows=new IssueQuote[4];
         for(int i=0;i<4;i++)
         {
-            rows[i]=QuoteGun(recipe.Items[i],i,available);
+            rows[i]=QuoteGun(recipe.Items[i],i,available,deployment);
             total+=rows[i].Fee;
             if(lockout==""&&!rows[i].Ready)lockout=rows[i].Reason;
         }
@@ -59,8 +60,8 @@ public sealed partial class Combat
             if(!Owns(pick.Id))exchange=pick.Gun.Category==1?secondary:stored.Count+1>=Capacity?primary:"";
         }
         bool Replaced(string id)=>id!=""&&!recipe.Items.Any(t=>t.Id==id);
-        var returns=recipe.Prism?Array.Empty<string>():stored.Append(primary).Append(secondary)
-            .Where(Replaced).Select(id=>Armory.Name(Kits[id],Side<0)).ToArray();
+        var previous=deployment?issue.Append(issuedSidearm):stored.Append(primary).Append(secondary);
+        var returns=recipe.Prism?Array.Empty<string>():previous.Where(Replaced).Select(id=>Armory.Name(Kits[id],Side<0)).ToArray();
         return new(recipe,rows,new(total,lockout),single,available,returns,exchange);
     }
 

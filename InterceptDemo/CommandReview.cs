@@ -25,7 +25,8 @@ internal sealed partial class GameWindow
             sample.Resize(bitmap.Size);
             var scene=Scene.Load(map);
             var battle=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false));
-            battle.CheckCommand(new Player(scene),report,(name,frame)=>{
+            void Save(string name,Frame frame)
+            {
                 sample.Paint(graphics,frame,false,null);
                 // Both corners contain the command UI. A stale render size can
                 // otherwise leave empty borders on Full HD testing surfaces.
@@ -34,7 +35,10 @@ internal sealed partial class GameWindow
                     if((bitmap.GetPixel(width*19/20,y).ToArgb()&0xffffff)==0)
                         throw new InvalidOperationException($"Incomplete command frame {name} at {width}x{bitmap.Height}");
                 bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
-            });
+            }
+            battle.CheckCommand(new Player(scene),report,Save);
+            new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false),3493)
+                .ReviewInventory(new Player(scene),report,Save);
         }
     }
 }
@@ -59,8 +63,7 @@ public sealed partial class Combat
             Step(new GameInput(Dx:d.X,Dy:-d.Y,Fire:fire){PointerScale=1});
         }
         void Click(double x,double y){Point(x,y,true);Step();}
-        void Select(Desk desk)=>Click(desk switch
-        {Desk.Map=>-700,Desk.Orders=>-510,Desk.Garage=>-310,Desk.Research=>-74,Desk.Build=>205,Desk.HQ=>420,_=>641},400);
+        void Select(Desk desk)=>Click(CommandScreen.TabCenter(desk),400);
         Frame Snap(string key)
         {
             var frame=scene.Render(Time,RenderCamera(pilot),Snapshot());
@@ -81,14 +84,14 @@ public sealed partial class Combat
         }
         Point(-410,340);
         Require(Snap("map").Labels.Any(t=>t.Position.Y< -411&&t.Text.Contains(Resources.Name(Resources.Cash,Language))),"resource hover without a purchase");
-        Click(-609,332);Require(mapView.Level==1,"zoom from map header");
+        Point(-370,-18);Step(new GameInput(Actions:new[]{KeyActions.PreviousWeapon}));Require(mapView.Level==1,"wheel zoom over map");
         var view=mapView;
         Point(533,-132);Hint("vehicle-cost",Language.Pick("завод","Factory"));
         Point(195,15);Hint("shortcut-tech","5");
         Point(521,124);Hint("generator","4");
         Point(176,79);Hint("quick-cost",Resources.Name(Resources.Cash,Language));
         Point(-594,-273);Hint("spending","T");
-        Click(-590,-273);Require(!autoEconomy&&!fundOpen,"gap between automation and spending is inert");
+        Click(-590,-273);Require(!autoEconomy&&!fundOpen,"gap between automation and locate is inert");
         Click(-200,-313);Require(buildMode!=0,"builder shortcut");
         bool currentBuilder=delegateWork;
         Click(-659,-325);Require(currentBuilder==delegateWork,"footer cannot switch the assigned engineer");
@@ -133,7 +136,7 @@ public sealed partial class Combat
         Require(Income(Side)==rate+480&&Manpower(home)==slots,"influence II without new slots");Snap("income-ready");
         Select(Desk.Map);
         Require(mapView.Equals(view)&&!direct&&!garageOpen&&!treeOpen&&buildMode==0,"same camera on return");
-        Click(-656,335);
+        Step(new GameInput(Actions:new[]{KeyActions.NextWeapon}));
         Require(mapView.Level==0,"zoom back");
         var site=sectors[2];
         var flag=mapView.Plot(site.Center);
@@ -197,12 +200,16 @@ public sealed partial class Combat
         for(int i=0;i<100&&!MapOpen;i++)Step();
         Require(Dead&&MapOpen&&Snapshot().Support.Self.Open,"wounded deployment");
         Select(Desk.Research);Click(594,344);
-        Require(Snapshot().Rescue.Called,"call from research");
-        Select(Desk.Map);Click(339,-87);
-        Require(classId==1,"kit selection");Snap("wounded");
-        Point(145,96);Hint("base",Language.Pick("Тыл","HQ"));
+        Require(fundOpen&&!Snapshot().Rescue.Called,"budget stays a budget while wounded");
+        Select(Desk.Map);Click(582,-258);
+        Require(Snapshot().Rescue.Called,"call from dedicated medical card");
+        Select(Desk.Inventory);Click(472,66);
+        Require(packTool==1&&classId!=1&&TeamCredits==cash,"field kit preview does not spend");Snap("inventory");
+        Click(532,-355);
+        Require(!inventoryOpen&&classId==1,"kit selection");Snap("wounded");
+        Point(145,96);Hint("base",Language.Pick("Штаб","HQ"));
         Click(132,104);Require(deployIndex==0,"select base");
-        int selectedKit=classId;Click(247,-80);Require(classId==selectedKit,"kit gap is inert");
+        int selectedKit=classId;Click(247,-80);Require(classId==selectedKit,"old kit buttons are inert");
         Click(-505,58);
         var pin=dropPin;
         Require(deployIndex==5&&(Side<0?pin==null:pin==cursor),"select another landing site before issuing orders");

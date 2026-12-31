@@ -3,7 +3,7 @@ namespace CadDustLab;
 internal static partial class CommandScreen
 {
     internal static bool AutoZone(V p)=>p.X>=-746&&p.X< -592&&p.Y>=-290&&p.Y< -251;
-    internal static bool FundsZone(V p)=>p.X>=-588&&p.X< -261&&p.Y>=-290&&p.Y< -251;
+    internal static bool LocateZone(V p)=>p.X>=-588&&p.X< -261&&p.Y>=-290&&p.Y< -251;
     internal static bool SquadZone(V p)=>p.X>=-746&&p.X< -357&&p.Y>=-334&&p.Y< -295;
     internal static bool EngineerZone(V p)=>p.X>=-352&&p.X< -4&&p.Y>=-334&&p.Y< -295;
 
@@ -50,7 +50,9 @@ internal static partial class CommandScreen
         }
         Button(-746,-290,154,AutoZone(p),g.Automatic?DeskGlyph.Auto:DeskGlyph.Hand,
             g.Automatic?L("Авто","Auto"):L("Вручную","Manual"),"T",g.Automatic?cold:gold,g.Automatic);
-        Button(-588,-290,327,FundsZone(p),DeskGlyph.Budget,L("Резерв и расходы","Limits and spending"),"Y",cold);
+        string locate=f.Build!=0?L("Найти инженера","Find engineer"):g.Dead?L("К месту высадки","Locate spawn"):
+            g.Drive.Active?L("Найти свою машину","Locate my vehicle"):L("Найти себя","Locate me");
+        Button(-588,-290,327,LocateZone(p),DeskGlyph.Focus,locate,"F",cold);
         if(f.Build==Combat.OfficePage)
         {
             Button(-244,-290,240,OfficeHit(p)=='J',DeskGlyph.Back,L("К карте","Back to map"),"J",cold);
@@ -119,7 +121,8 @@ internal static partial class CommandScreen
         int place=SpawnHit(p,h.East);
         if(place>=0)
         {
-            string key=place+"    "+ExitLabel(g,place)+"    /    ";
+            if(h.East&&place is >=1 and <=4)return L("Выбрать цель для атаки. Коллектив высаживается у штаба и мини-завода.","Focus this site. The Collective deploys at HQ or at an assembly plant.");
+            string key=ExitLabel(g,place)+L("    /    Клавиша ","    /    Key ")+place+"    /    ";
             if((v.Available&(1<<place))!=0)return key+L("Выбрать место. Подтвердите высадку отдельно.","Select a location. Confirm deployment separately.");
             if(place==v.Selected&&v.Issue.Length>0)return key+v.Issue;
             if(place==5)return key+(h.East?L("Нужен безопасный мини-завод со свободным выходом.","Requires a safe assembly plant and a free exit."):
@@ -127,8 +130,7 @@ internal static partial class CommandScreen
             return key+(g.Sectors[Sector.SpawnSite(place)].Owner!=1?L("Нужна своя точка.","Capture this point first."):
                 L("Точка под атакой или выход занят.","Site under attack or exit occupied."));
         }
-        if(!h.East&&OverSupport(p))return L("X    Выбрать капсулу и переключить дополнительную защиту.","X    Select pod and toggle its additional protection.");
-        if(KitAt(p) is >=0 and var kit)return (kit+6)+"    "+Combat.ClassName(g.Language,kit,h.East)+L("    /    Выбрать набор для следующей высадки.","    /    Select kit for next deployment.");
+        if(!h.East&&v.Selected==5&&OverSupport(p))return L("X    Автотурель прикрывает место высадки, пока у капсулы есть прочность.","X    An automatic turret guards the landing site until the pod is destroyed.");
         if(LaunchAt(p,g.Support.Respawn>0))return g.BoardingUnit>0?L("Вы уже забронировали машину.","Your vehicle is already reserved."):
             g.Support.Respawn>0?L("Дождитесь окончания отсчёта.","Wait for the countdown."):
             v.Issue.Length>0?v.Issue:L("Enter    Высадиться у выбранной метки.","Enter    Deploy at the selected site.");

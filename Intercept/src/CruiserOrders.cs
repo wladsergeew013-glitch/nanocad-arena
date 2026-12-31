@@ -77,7 +77,7 @@ public sealed partial class Combat
         }
         // Keep the command map, selection and zoom underneath the chart.
         // The large chart initially fits the entire combat area.
-        dragOrigin=null;dragTask=null;mapPanning=miniHeld=false;
+        dragOrigin=null;dragTask=null;mapPanning=false;
         Scoped=false;callsOpen=true;callSlot=7;
         callPointer=StrikeSelection.FromChart(default(TacticalView).Plot(ship.Pose(Time).Center));
         strike=new(7,default,null,null,null,""){Redirect=ship.Id};

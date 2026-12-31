@@ -99,7 +99,9 @@ internal static class AidChecks
             p.Place(scene,origin,yaw);
             g.HurtPlayer(500,p);Step(56);
             Check(g.Dead&&g.MapOpen&&Self().Stage==CareStage.Waiting&&Self().Seconds>8,"fall opens deployment once");
-            Key('0');Key('7');Key('M');Step(68);
+            Key('0');Key('7');
+            Check(g.MapOpen&&g.Snapshot().Front.ClassId==0,"preview kit while waiting for aid");
+            Key(13);Key('M');Step(68);
             Check(!g.MapOpen&&g.Dead&&!g.DeathScene.Active&&g.Snapshot().DeathCamera&&
                 (g.RenderCamera(p).Eye-origin).Length<188,"M keeps the camera at the body");
             var after=g.RenderCamera(p);
@@ -129,7 +131,7 @@ internal static class AidChecks
             var a=Bot(2,184,true);var backup=Bot(3,169,true);
             Step(12);
             Check(Self().Stage==CareStage.Coming&&Self().Helper==2&&(int)Read(backup,"Helping")==-1,"one medic per patient");
-            Check(Shot("map").Labels.Any(l=>l.Text.Contains("В ПУТИ")),"dispatch shown on map");
+            Check(Shot("map").Labels.Count(l=>l.Text==(east?"Механик в пути":"Медик в пути"))==1,"one explicit responder on map");
             Key('M');Step(49);
             Check(Self().Stage==CareStage.Treating&&Self().Helper==a.Id&&Self().Progress>0&&
                   (a.Eye-origin).Length<85,$"medic walked to target, gap {(a.Eye-origin).Length:F1}, backup {(backup.Eye-origin).Length:F1}");

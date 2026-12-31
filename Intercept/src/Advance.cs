@@ -18,7 +18,7 @@ public sealed partial class Combat
         if(covered)
         {
             // A covered map cannot commit a held order, box selection or drag.
-            targetHeld=mapPanning=miniHeld=false;
+            targetHeld=mapPanning=false;
             dragTask=null;dragOrigin=null;pressedMember=null;
             int[]? pages=LargeBattle?keys.Actions?.Where(k=>k is KeyActions.NextWeapon or KeyActions.PreviousWeapon or 'Q' or 'Z').ToArray():null;
             keys=new GameInput(Score:true,Actions:pages);

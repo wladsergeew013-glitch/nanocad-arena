@@ -1,79 +1,23 @@
 namespace CadDustLab;
 internal static partial class CommandScreen
 {
-    private static void DrawNavigator(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels,bool showTip)
+    private static void DistanceScale(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
-        var field=g.Field;var view=field.View;var ptr=g.Front.Pointer;
-        string L(string a,string b)=>g.Language.Pick(a,b);
-        void R(double x,double y,double w,double h,int c)=>PortHud.Box(shapes,x,y,w,h,c);
-        void Text(double x,double y,string text,int size,int c)=>labels.Add(new(new V(x,y,90),text,size,c));
-        R(-772,310,84,54,bg);R(-770,312,80,50,0x203D4E);
-        if(g.Snow)R(-733,312,6,50,0x326884);
-        foreach(var f in g.Sectors)
-        {
-            V m=TacticalView.Small(f.Center);
-            R(m.X-3,m.Y-3,6,6,SectorColor(f,g));
-        }
-        foreach(var b in new[]{g.Economy.Home,g.Economy.Rival})
-        {
-            V m=TacticalView.Small(Strongholds.Position(b.East));
-            R(m.X-4,m.Y-4,8,8,Banner.Color(b.East));
-        }
-        foreach(var unit in g.Actors)
-        {
-            if(unit.Fall!=0||unit.IsCt!=g.Economy.Home.East)continue;
-            var p=TacticalView.Small(unit.Eye);
-            R(p.X-1,p.Y-1,2.5,2.5,field.Direct&&field.Chosen(unit.Id)?gold:Banner.Color(unit.IsCt));
-        }
-        if(!g.Dead)
-        {
-            V pos=TacticalView.Small(g.Drive.Active?g.Economy.Home.Position:g.PlayerEye);
-            R(pos.X-2.5,pos.Y-2.5,5,5,ink);
-        }
-        if(field.Ping is {} pin)
-        {
-            var dot=TacticalView.Small(pin);
-            MapIcons.Signal(shapes,dot,4,Waypoint.Color(field),g.Time);
-        }
-        V c=TacticalView.Small(view.Center);
-        double w=TacticalView.Width*TacticalView.SmallScale/view.Zoom,h=TacticalView.Height*TacticalView.SmallScale/view.Zoom;
-        int line=TacticalView.OverMini(ptr)?gold:view.Level>0?cold:0x537189;
-        R(c.X-w/2,c.Y-h/2,w,2,line);R(c.X-w/2,c.Y+h/2-2,w,2,line);
-        R(c.X-w/2,c.Y-h/2,2,h,line);R(c.X+w/2-2,c.Y-h/2,2,h,line);
-        for(int i=0;i<2;i++)
-        {
-            int x=-683+i*54;
-            bool enabled=i==0?view.Level>0:view.Level<TacticalView.MaxLevel;
-            bool over=TacticalView.Control(ptr)==(i==0?KeyActions.NextWeapon:KeyActions.PreviousWeapon);
-            int tone=enabled?over?bg:cold:0x52728A;
-            R(x,318,48,44,over&&enabled?cold:raised);
-            R(x+14,338,20,3,tone);
-            if(i==1)R(x+22,330,3,19,tone);
-        }
-        bool reset=TacticalView.Control(ptr)==8;
-        R(-574,318,82,44,reset?cold:raised);
-        string scale=reset?L("ОБЗОР","RESET"):"x"+view.Zoom.ToString("0.##");
-        Text(-533-5.8*scale.Length,332,scale,18,reset?bg:ink);
+        var view=g.Field.View;
         int meters=view.Level switch{0=>20,1=>10,2=>8,3=>5,_=>4};
         double length=meters*36*view.Scale;
-        R(-59-length,223,length,2,soft);
-        R(-59-length,223,2,6,soft);R(-61,223,2,6,soft);
-        Text(-50,218,meters+L(" м"," m"),14,soft);
-        if(showTip)
-            Text(-742,-435,TacticalView.OverMini(ptr)?L("ЛКМ   Перейти в район    /    Тяните для перемещения",
-                "LMB   Jump to area    /    Drag to pan"):
-                L("Колесо   Масштаб     WASD   Сдвиг     F   Найти     P   Сигнал",
-                  "Wheel   Zoom     WASD   Pan     F   Locate     P   Ping"),16,soft);
+        PortHud.Box(shapes,-59-length,223,length,2,soft);
+        PortHud.Box(shapes,-59-length,223,2,6,soft);
+        PortHud.Box(shapes,-61,223,2,6,soft);
+        labels.Add(new(new V(-50,218,90),meters+g.Language.Pick(" м"," m"),14,soft));
     }
-    private static int SectorColor(Sector f,CombatSnapshot game)=>f.Contested?gold:Banner.Owner(f.Owner);
-
     private static string OutputHint(CombatSnapshot g)
     {
         var p=g.Front.Pointer;
         int side=g.PlayerTeam==Team.CT?-1:1;
         string L(string a,string b)=>g.Language.Pick(a,b);
-        bool inMap=OnMap(p);
-        int hit=!inMap&&!g.Field.Direct&&!g.Dead&&g.Field.Build==0?PanelHit(p,side<0)-Region:-1;
+        bool inMap=g.Field.View.Inside(p);
+        int hit=!g.Field.View.Expanded&&!inMap&&!g.Field.Direct&&!g.Dead&&g.Field.Build==0?PanelHit(p,side<0)-Region:MarginFlag(g.Field.View,p);
         var view=g.Field.View;
         foreach(var s in g.Sectors)
         {
@@ -110,7 +54,7 @@ internal static partial class CommandScreen
         var field=g.Field;var home=g.Economy.Home;var view=field.View;
         var ptr=g.Front.Pointer;var spot=field.Cursor;
         color=soft;
-        if(!OnMap(ptr))return "";
+        if(!view.Inside(ptr))return "";
         double best=13;
         ActorView? hovered=null;
         foreach(var a in g.Actors)
@@ -118,7 +62,7 @@ internal static partial class CommandScreen
             if(a.Fall!=0||a.IsCt!=home.East&&(a.Veil>=.6||!g.Seen(a.Eye)))continue;
             var p=field.UnitIcon(a.Id,a.Eye);
             double distance=(p-ptr).Length;
-            if(OnMap(p)&&distance<best){best=distance;hovered=a;}
+            if(view.Inside(p)&&distance<best){best=distance;hovered=a;}
         }
         if(hovered is {} b)
         {
@@ -163,7 +107,7 @@ internal static partial class CommandScreen
         }
         foreach(var s in g.Sectors)if(s.Contains(spot))
         {
-            color=SectorColor(s,g);
+            color=PlanDrawing.SectorColor(s,home.East);
             string status=ControlText(s,g);
             var detail=s.Hull>0&&g.Seen(s.Center)?L("   /   Редут ","   /   Post ")+s.Hull+" HP":"";
             return L("Точка ","Point ")+s.Name+"   /   "+status+detail;

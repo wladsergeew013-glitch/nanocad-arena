@@ -26,8 +26,8 @@ internal static partial class MapIcons
             labels.Add(new(new V(tag.X-name.Length*5.2,tag.Y-6.5,90),name,17,hovered?Ink:tone));
         }
         var core=view.Plot(Strongholds.Core(east));
-        if(TacticalView.Contains(core))Crystal(list,core,view.Level==0?7:12,color);
-        if(TacticalView.Contains(p))
+        if(view.Inside(core))Crystal(list,core,view.Level==0?7:12,color);
+        if(view.Inside(p))
         {
             Box(p.X-15,p.Y-15,30,30,Ink);
             Box(p.X-12,p.Y-12,24,24,color);
@@ -79,10 +79,10 @@ internal static partial class MapIcons
     // A resupply box may be placed on the flag itself. Keep both symbols
     // readable. The leader ends on the true ground location at all scales.
     internal static V StockPosition(List<ScreenPolygon> list,V ground,bool medical,
-        Sector[] sectors,Func<V,V> plot,bool small)
+        Sector[] sectors,Func<V,V> plot,bool small,TacticalView view=default)
     {
         V anchor=plot(ground);
-        if(!small&&!TacticalView.Contains(anchor))return anchor;
+        if(!small&&!view.Inside(anchor))return anchor;
         double radius=small?19:31;
         foreach(var site in sectors)
         {
@@ -90,7 +90,7 @@ internal static partial class MapIcons
             if(Math.Abs(d.X)>=radius||Math.Abs(d.Y)>=radius)continue;
             double sign=medical?-1:1;
             var point=new V(center.X+sign*radius,anchor.Y,0);
-            if(!small&&(point.X<TacticalView.Left+13||point.X>TacticalView.Right-13))
+            if(!small&&(point.X<view.XMin+13||point.X>view.XMax-13))
                 point=new V(center.X-sign*radius,anchor.Y,0);
             DraftGeometry.AddLine(list,anchor,point,0x8097A9,1.3);
             return point;

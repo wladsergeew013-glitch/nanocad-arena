@@ -11,10 +11,25 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
     internal static readonly V Mid=new(-370,-18,0),WorldMid=new(864,672,0);
     private static readonly double[] Levels={1,1.5,2.25,3.5,5};
     internal double Zoom=>Levels[Math.Clamp(Level,0,MaxLevel)];
-    internal double Scale=>Sector.MapScale*Zoom;
-    internal V Center=>WorldMid+new V(OffsetX,OffsetY,0);
+    public bool Expanded {get;init;}=false;
+    // Fit the whole battlefield by height. The spare width becomes usable as
+    // soon as we zoom. There is no horizontal stretch or targetable gutter.
+    internal double Scale=>(Expanded?704/Height:Sector.MapScale)*Zoom;
+    internal double XMin=>Expanded?-Math.Min(772,Width*Scale/2):Left;
+    internal double XMax=>Expanded?-XMin:Right;
+    internal double YMin=>Expanded?-404:Bottom;
+    internal double YMax=>Expanded?300:Top;
+    internal V Origin=>Expanded?new V(0,-52,0):Mid;
+    private double LimitX=>Expanded?Math.Max(0,(Width-(XMax-XMin)/Scale)/2):Width*(1-1/Zoom)/2;
+    private double LimitY=>Height*(1-1/Zoom)/2;
+    internal V Center=>WorldMid+new V(Expanded?Math.Clamp(OffsetX,-LimitX,LimitX):OffsetX,OffsetY,0);
     internal static bool Contains(V p)=>p.X>=Left&&p.X<=Right&&p.Y>=Bottom&&p.Y<=Top;
-    public V Plot(V p)=>new(Mid.X+(p.X-Center.X)*Scale,Mid.Y+(p.Y-Center.Y)*Scale,0);
+    internal bool Inside(V p)=>p.X>=XMin&&p.X<=XMax&&p.Y>=YMin&&p.Y<=YMax;
+    public V Plot(V p)
+    {
+        var c=Center;var mid=Origin;double scale=Scale;
+        return new(mid.X+(p.X-c.X)*scale,mid.Y+(p.Y-c.Y)*scale,0);
+    }
     internal const double TagHalfWidth=31,TagHalfHeight=14;
     // Try the outside of the compound first. When a zoomed HQ is close to
     // the frame corner the inner two diagonals can be busy with the factory.
@@ -26,7 +41,7 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         // Labels used to land on the two starting generators. Keep the tag
         // clear of the separate landing site, depot, bay and gate as we pan.
         var anchor=Plot(Strongholds.Position(east));
-        if(!Contains(anchor))return null;
+        if(!Inside(anchor))return null;
         int side=east?1:-1;
         var depot=Plot(Combat.Depot(east));
         var bay=Plot(Strongholds.Bay(east));
@@ -41,8 +56,8 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
         for(int dir=-1;dir<=1;dir+=2)
         {
             var p=anchor+new V(side*x,side*y*dir,0);
-            if(p.X-TagHalfWidth<Left+2||p.X+TagHalfWidth>Right-2||
-               p.Y-TagHalfHeight<Bottom+2||p.Y+TagHalfHeight>Top-2)continue;
+            if(p.X-TagHalfWidth<XMin+2||p.X+TagHalfWidth>XMax-2||
+               p.Y-TagHalfHeight<YMin+2||p.Y+TagHalfHeight>YMax-2)continue;
             bool Over(V v,double r)=>Math.Abs(p.X-v.X)<TagHalfWidth+r&&Math.Abs(p.Y-v.Y)<TagHalfHeight+r;
             if(!Over(depot,13)&&!Over(bay,14)&&!Over(flag,26)&&!Over(rear,24)&&!Over(lab,12)&&!Over(factory,12)
                &&!Over(core,14)&&!Over(flight,13)&&!Over(grid,12))return p;
@@ -51,48 +66,87 @@ public readonly record struct TacticalView(int Level,double OffsetX,double Offse
     }
     internal bool OverBaseTag(V pointer,bool east)=>BaseTag(east) is {} tag&&
         Math.Abs(pointer.X-tag.X)<=TagHalfWidth&&Math.Abs(pointer.Y-tag.Y)<=TagHalfHeight;
-    public V Vehicle(BaseView b,Sector[] flags)=>Plot(b.Position)+MapIcons.Offset(b,flags)*(1/Zoom);
-    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Mid.X)/Scale,West+38,East-38),
-                              Math.Clamp(Center.Y+(p.Y-Mid.Y)/Scale,South+38,North-38),64.03);
+    public V Vehicle(BaseView b,Sector[] flags)
+    {
+        var anchor=Plot(b.Position);
+        if(!Inside(anchor))return anchor;
+        // A vehicle can be between the garage, the HQ and a gate. Solving
+        // these offsets consecutively pushed a parked buggy onto the HQ.
+        // Test candidates against all controls at once. Otherwise a parked
+        // vehicle may intercept clicks on a generator after moving off HQ.
+        var view=this;
+        var hq=Plot(Strongholds.Position(b.East));
+        var bay=Plot(Strongholds.Bay(b.East));
+        var rear=Plot(Strongholds.Rear(b.East));
+        var tag=(hq-anchor).Length<265?BaseTag(b.East):null;
+        static bool Near(V a,V b,double r)=>Math.Abs(a.X-b.X)<r&&Math.Abs(a.Y-b.Y)<r;
+        Span<V> fixedSites=stackalloc V[flags.Length+Combat.GridSize];
+        for(int i=0;i<flags.Length;i++)fixedSites[i]=Plot(flags[i].Center);
+        for(int i=0;i<Combat.GridSize;i++)fixedSites[flags.Length+i]=Plot(Combat.GeneratorSite(i));
+        bool Clear(V p,ReadOnlySpan<V> sites)
+        {
+            if(p.X<view.XMin+16||p.X>view.XMax-16||p.Y<view.YMin+16||p.Y>view.YMax-16)return false;
+            if(Near(p,hq,32)||Near(p,bay,30)||Near(p,rear,33))return false;
+            if(tag is {} label&&Math.Abs(label.X-p.X)<TagHalfWidth+17&&Math.Abs(label.Y-p.Y)<TagHalfHeight+17)return false;
+            for(int i=0;i<sites.Length;i++)if(Near(p,sites[i],i<flags.Length?35:30))return false;
+            return true;
+        }
+        if(Clear(anchor,fixedSites))return anchor;
+        int direction=b.East?-1:1;
+        V best=anchor;
+        double distance=double.MaxValue;
+        for(int r=36;r<=84;r+=12)
+        {
+            if(r*r>=distance)break;
+            for(int j=0;j<=6;j++)
+            for(int k=0;k<4;k++)
+            {
+                double offset=((j+1)/2)*(j%2==0?1:-1)*r/3.0;
+                V d=k switch{0=>new(r,offset,0),1=>new(offset,-r,0),2=>new(-r,offset,0),_=>new(offset,r,0)};
+                var trial=anchor+d*direction;
+                double cost=d.Dot(d);
+                if(cost>=distance||!Clear(trial,fixedSites))continue;
+                best=trial;distance=cost;
+            }
+        }
+        return best;
+    }
+    internal V At(V p)=>new(Math.Clamp(Center.X+(p.X-Origin.X)/Scale,West+38,East-38),
+                              Math.Clamp(Center.Y+(p.Y-Origin.Y)/Scale,South+38,North-38),64.03);
     internal TacticalView CenterAt(V point)
     {
-        double shift=(1-1/Zoom)*.5;
-        return new(Level,Math.Clamp(point.X-WorldMid.X,-Width*shift,Width*shift),
-                         Math.Clamp(point.Y-WorldMid.Y,-Height*shift,Height*shift));
+        return this with {OffsetX=Math.Clamp(point.X-WorldMid.X,-LimitX,LimitX),
+                          OffsetY=Math.Clamp(point.Y-WorldMid.Y,-LimitY,LimitY)};
     }
     internal TacticalView Resize(int step,V pivot)
     {
         int next=Math.Clamp(Level+step,0,MaxLevel);
         if(next==Level)return this;
-        if(next==0)return default;
-        var view=new TacticalView(next,0,0);
-        V anchor=Contains(pivot)?pivot:Mid;
+        if(next==0)return new(){Expanded=Expanded};
+        var view=new TacticalView(next,0,0){Expanded=Expanded};
+        V anchor=Inside(pivot)?pivot:Origin;
         // Don't use At here. Its small playable-area inset would cause drift on the outer border.
-        return view.CenterAt(Center+(anchor-Mid)*(1/Scale-1/view.Scale));
-    }
-    internal static readonly V OverviewCenter=new(-730,337,0);
-    internal const double SmallScale=50/Height;
-    internal static V Small(V point)=>OverviewCenter+((point-WorldMid) with {Z=0})*SmallScale;
-    internal static bool OverMini(V p)=>Math.Abs(p.X-OverviewCenter.X)<=40&&Math.Abs(p.Y-OverviewCenter.Y)<=25;
-    internal static V MiniWorld(V p)=>WorldMid+(p-OverviewCenter)*(1/SmallScale);
-    internal static int Control(V p)
-    {
-        if(p.Y<318||p.Y>=362)return 0;
-        if(p.X>=-574&&p.X< -492)return 8;
-        if(p.X>=-683&&p.X< -581)return p.X< -635?KeyActions.NextWeapon:p.X>=-629?KeyActions.PreviousWeapon:0;
-        return 0;
+        return view.CenterAt(Center+(anchor-Origin)*(1/Scale-1/view.Scale));
     }
 }
 
 public sealed partial class Combat
 {
-    private TacticalView mapView;
+    // Store zoom and focus independently of the visible panel. Construction,
+    // support strikes and the garage always use their own regular layouts.
+    private TacticalView mapState;
+    private bool mapExpanded;
+    private TacticalView mapView
+    {
+        get=>mapState with {Expanded=mapExpanded&&MapCanvas&&buildMode==0};
+        set=>mapState=value;
+    }
     internal int MapScaleLevel=>mapView.Level;
-    private bool miniHeld,mapPanning;
-    private bool MapCanvas=>MapOpen&&!fundOpen&&!garageOpen&&!treeOpen;
+    private bool mapPanning;
+    private bool MapCanvas=>MapOpen&&!fundOpen&&!garageOpen&&!treeOpen&&!inventoryOpen;
     private void LocatePointer()
     {
-        if(MapCanvas&&TacticalView.Contains(pointer))cursor=mapView.At(pointer);
+        if(MapCanvas&&mapView.Inside(pointer))cursor=mapView.At(pointer);
     }
     private void NavigateMap(GameInput input,double dt)
     {
@@ -124,7 +178,7 @@ public sealed partial class Combat
         }
         rotatingRig=false;
         bool zoom=MapCanvas&&mapView.Level>0;
-        bool newDrag=MapCanvas&&!mouseHeld&&input.Fire&&input.SpaceHeld&&TacticalView.Contains(pointer);
+        bool newDrag=MapCanvas&&!mouseHeld&&input.Fire&&input.SpaceHeld&&mapView.Inside(pointer);
         if(newDrag)mapPanning=true;
         if(mapPanning&&input.Fire&&MapCanvas)
         {
@@ -133,7 +187,7 @@ public sealed partial class Combat
         }
         var keys=new V(input.Strafe,input.Forward,0)*(dt*450);
         if(!zoom)move+=keys;
-        else if(dragOrigin==null&&dragTask==null&&!miniHeld)
+        else if(dragOrigin==null&&dragTask==null)
             mapView=mapView.CenterAt(mapView.Center+keys*(1/mapView.Scale));
         pointer=new(Math.Clamp(pointer.X+move.X,-775,775),Math.Clamp(pointer.Y+move.Y,-432,438),0);
         LocatePointer();
@@ -143,22 +197,22 @@ public sealed partial class Combat
         if(!MapCanvas)return false;
         if(key=='P')
         {
-            if(dragTask==null&&dragOrigin==null&&!mapPanning&&!miniHeld)Ping();
+            if(dragTask==null&&dragOrigin==null&&!mapPanning)Ping();
             return true;
         }
         if(key is not (KeyActions.NextWeapon or KeyActions.PreviousWeapon or 8 or 'F'))return false;
-        if(dragOrigin!=null||dragTask!=null||miniHeld||mapPanning)return true;
+        if(dragOrigin!=null||dragTask!=null||mapPanning)return true;
         if(key=='F'&&buildMode>0){LocateJob();return true;}
         if(key==8)mapView=default;
         else if(key=='F')
         {
-            V target=Driving?home.Position:Dead?Strongholds.Position(Side<0):lastEye;
+            V target=Driving?home.Position:Dead?FrontView().Target??BaseSpawn:lastEye;
             if(direct&&selection!=0&&Squad().FirstOrDefault(b=>b.Id==selection) is {} ally)
             {
                 if(!ally.Alive&&!ally.Pilot){Show("Боец ждёт высадки","Unit awaiting deployment");return true;}
                 target=RideOf(ally)?.Position??ally.Eye;
             }
-            mapView=new TacticalView(Math.Max(2,mapView.Level),0,0).CenterAt(target);
+            mapView=(mapView with {Level=Math.Max(2,mapView.Level)}).CenterAt(target);
             pointer=mapView.Plot(target);
         }
         else mapView=mapView.Resize(key==KeyActions.PreviousWeapon?1:-1,pointer);
@@ -167,20 +221,8 @@ public sealed partial class Combat
     }
     private bool NavigationClick(GameInput input)
     {
-        if(!MapCanvas){mapPanning=miniHeld=false;return false;}
+        if(!MapCanvas){mapPanning=false;return false;}
         if(mapPanning){mapPanning=input.Fire;return true;}
-        if(miniHeld)
-        {
-            miniHeld=input.Fire;
-            if(miniHeld)mapView=mapView.CenterAt(TacticalView.MiniWorld(pointer));
-            return true;
-        }
-        if(!input.Fire||mouseHeld||dragOrigin!=null||dragTask!=null)return false;
-        int key=TacticalView.Control(pointer);
-        if(key!=0)return MapNavigation(key);
-        if(!TacticalView.OverMini(pointer))return false;
-        miniHeld=true;
-        mapView=new TacticalView(Math.Max(2,mapView.Level),0,0).CenterAt(TacticalView.MiniWorld(pointer));
-        return true;
+        return false;
     }
 }

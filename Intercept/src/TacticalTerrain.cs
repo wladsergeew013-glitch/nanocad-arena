@@ -96,26 +96,27 @@ internal sealed class TacticalTerrain
         V P(double x,double y)=>view.Plot(new(x,y,0));
         void Box(double x,double y,double w,double h,int c)
         {
-            double l=Math.Max(TacticalView.Left,x),r=Math.Min(TacticalView.Right,x+w);
-            double b=Math.Max(TacticalView.Bottom,y),t=Math.Min(TacticalView.Top,y+h);
+            double l=Math.Max(view.XMin,x),r=Math.Min(view.XMax,x+w);
+            double b=Math.Max(view.YMin,y),t=Math.Min(view.YMax,y+h);
             PortHud.Box(list,l,b,r-l,t-b,c);
         }
         // Tile the area at powers of two so grid density stays readable.
-        Box(-733,-247,726,458,snow?0x274159:Coast==null?0x21404A:0x61463C);
+        double width=view.XMax-view.XMin,height=view.YMax-view.YMin;
+        Box(view.XMin,view.YMin,width,height,snow?0x274159:Coast==null?0x21404A:0x61463C);
         Func<V,V> plot=view.Plot;
         if(Coast!=null)
             foreach(ref readonly var p in Coast.Ground.AsSpan())list.Add(new(p.Plot(plot),p.Chart));
         if(snow)
         {
             var channel=P(721,0);
-            Box(channel.X,-247,286*view.Scale,458,0x286080);
-            for(int j=0;j<2;j++)Box(channel.X+j*286*view.Scale,-247,2,458,0x63ADCA);
+            Box(channel.X,view.YMin,286*view.Scale,height,0x286080);
+            for(int j=0;j<2;j++)Box(channel.X+j*286*view.Scale,view.YMin,2,height,0x63ADCA);
         }
         Recon.Shade(list,game.Sight,plot,(int)(96*view.Zoom),view,Coast);
         if(snow)
         {
-            Box(P(721,0).X,-247,1.3,458,0x436884);
-            Box(P(1007,0).X,-247,1.3,458,0x436884);
+            Box(P(721,0).X,view.YMin,1.3,height,0x436884);
+            Box(P(1007,0).X,view.YMin,1.3,height,0x436884);
         }
         Coast?.Outline(list,plot,1.35);
         var palette=snow?Frost:Coast==null?Hills:Port;
@@ -123,7 +124,7 @@ internal sealed class TacticalTerrain
         {
             var c=view.Plot(hill.Center);
             double r=hill.Radius*view.Scale;
-            if(c.X+r< -733||c.X-r> -7||c.Y+r< -247||c.Y-r>211)continue;
+            if(c.X+r<view.XMin||c.X-r>view.XMax||c.Y+r<view.YMin||c.Y-r>view.YMax)continue;
             bool lit=game.Seen(hill.Center);
             for(int k=0;k<hill.Rings.Length;k++)
             {
@@ -135,13 +136,13 @@ internal sealed class TacticalTerrain
         }
         int grid=view.Level>2?96:view.Level>0?192:384;
         var origin=P(TacticalView.West,TacticalView.South);
-        for(double x=origin.X;x< -7;x+=grid*view.Scale)Box(x,-247,1.25,458,0x192F3F);
-        for(double y=origin.Y;y<211;y+=grid*view.Scale)Box(-733,y,726,1.25,0x192F3F);
+        for(double x=origin.X;x<view.XMax;x+=grid*view.Scale)Box(x,view.YMin,1.25,height,0x192F3F);
+        for(double y=origin.Y;y<view.YMax;y+=grid*view.Scale)Box(view.XMin,y,width,1.25,0x192F3F);
         // Raised structures leave their ground route visible. Solid feet draw on top.
         foreach(var span in overhead)
         {
             V a=view.Plot(span.Low),b=view.Plot(span.High);
-            if(a.X>TacticalView.Right||a.Y>TacticalView.Top||b.X<TacticalView.Left||b.Y<TacticalView.Bottom)continue;
+            if(a.X>view.XMax||a.Y>view.YMax||b.X<view.XMin||b.Y<view.YMin)continue;
             int edge=game.Seen((span.Low+span.High)*.5)?0xFFCA7A:0x9E8767;
             for(double x=a.X;x<b.X;x+=10)
             {
@@ -157,7 +158,7 @@ internal sealed class TacticalTerrain
         foreach(var room in rooms)
         {
             V a=P(room.X,room.Y),b=P(room.Right,room.Top);
-            if(a.X> -7||a.Y>211||b.X< -733||b.Y< -247)continue;
+            if(a.X>view.XMax||a.Y>view.YMax||b.X<view.XMin||b.Y<view.YMin)continue;
             Box(a.X,a.Y,b.X-a.X,b.Y-a.Y,0x195256);
             Box(a.X+3,a.Y+3,b.X-a.X-6,b.Y-a.Y-6,0x183A48);
             double y=(a.Y+b.Y)/2;
@@ -179,7 +180,7 @@ internal sealed class TacticalTerrain
         foreach(var block in blocks)
         {
             V a=view.Plot(block.Low),b=view.Plot(block.High);
-            if(a.X> -7||a.Y>215||b.X< -737||b.Y< -247)continue;
+            if(a.X>view.XMax||a.Y>view.YMax+4||b.X<view.XMin-4||b.Y<view.YMin)continue;
             double w=b.X-a.X,h=b.Y-a.Y;
             if(w>=6&&h>=6)Box(a.X+2,a.Y-3,w,h,0x091521);
             bool seen=game.Seen((block.Low+block.High)*.5);
@@ -208,7 +209,7 @@ internal sealed class TacticalTerrain
         {
             var p=view.Plot(site.Center);
             double r=Sector.Radius*view.Scale;
-            if(p.X+r< -733||p.X-r> -7||p.Y+r< -247||p.Y-r>211)continue;
+            if(p.X+r<view.XMin||p.X-r>view.XMax||p.Y+r<view.YMin||p.Y-r>view.YMax)continue;
             int color=site.Contested?0xFFD055:site.Owner==0?0x587189:Banner.Owner(site.Owner);
             for(int sx=-1;sx<=1;sx+=2)for(int sy=-1;sy<=1;sy+=2)
             {
@@ -227,7 +228,7 @@ internal sealed class TacticalTerrain
         {
             var site=passages[i];
             V c=view.Plot(site.Center),size=view.Plot(site.To)-view.Plot(site.From);
-            if(!TacticalView.Contains(c))continue;
+            if(!view.Inside(c))continue;
             V u=size.X>size.Y?new(1,0,0):new(0,1,0),v=new(-u.Y,u.X,0);
             double r=size.Dot(u)*.5,h=Math.Max(4,Math.Abs(size.Dot(v)));
             bool seen=game.Seen(site.Center)&&i<game.Breaches.Length;
@@ -251,7 +252,7 @@ internal sealed class TacticalTerrain
         foreach(var stair in stairs)
         {
             V a=view.Plot(stair.From),b=view.Plot(stair.To),u=(b-a).Unit,v=new(-u.Y,u.X,0);
-            if(!TacticalView.Contains((a+b)*.5))continue;
+            if(!view.Inside((a+b)*.5))continue;
             double length=(b-a).Length;
             int color=game.Seen(stair.Center)?0xA9E9FF:0x83B1CC;
             Line(a,b,0x132638,10);
@@ -301,10 +302,10 @@ internal sealed class TacticalTerrain
             {
                 if(name.En=="SHIP")spot+=new V(0,90*view.Scale+11,0);
                 if(name.En=="WRECK")spot+=new V(half+4,0,0);
-                if(spot.X-half<TacticalView.Left||spot.X+half>TacticalView.Right||
-                   spot.Y-8<TacticalView.Bottom||spot.Y+8>TacticalView.Top)continue;
+                if(spot.X-half<view.XMin||spot.X+half>view.XMax||
+                   spot.Y-8<view.YMin||spot.Y+8>view.YMax)continue;
             }
-            if(!TacticalView.Contains(spot))continue;
+            if(!view.Inside(spot))continue;
             // Do not hide a caption for a concealed actor. That would give away its position.
             bool Near(V point)
             {

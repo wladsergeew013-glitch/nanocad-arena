@@ -5,13 +5,13 @@ internal static partial class CommandScreen
     internal static V MapPoint(V v)=>default(TacticalView).Plot(v);
     internal static V VehiclePoint(BaseView b,Sector[] flags)=>default(TacticalView).Vehicle(b,flags);
     internal static V WorldPoint(V p)=>default(TacticalView).At(p);
-    internal static bool OverSupport(V p)=>p.X>=85&&p.X<=745&&p.Y>=-35&&p.Y<12;
     internal static bool OnMap(V p)=>TacticalView.Contains(p);
     internal static bool CruiserButton(V p)=>p.X>=-268&&p.X<=-4&&p.Y>=238&&p.Y<274;
     internal static Frame Render(PlanDrawing plan,CombatSnapshot g,DisplayProjection? display=null)
     {
         if(g.Fund is {} fund)return FundScreen.Draw(g,fund);
         if(g.Field.Garage)return Hangar.Draw(g);
+        if(g.Field.Inventory is {} pack)return PackScreen.Draw(g,pack);
         var field=g.Field;var h=g.Economy.Home;var front=g.Front;
         // The coastal plan draws more geometry before cropping. Size for a
         // typical frame without sharing mutable lists between render workers.
@@ -56,10 +56,14 @@ internal static partial class CommandScreen
         }
         else
         {
-            Box(-774,-337,808,625,card);
             var view=field.View;
+            if(view.Expanded)MapMargins(g,shapes,labels);
+            else
+            {
+                Box(-774,-337,808,625,card);
+                DistanceScale(g,shapes,labels);
+            }
             V Project(V world)=>view.Plot(world);
-            DrawNavigator(g,shapes,labels,detail.Length==0&&g.Notice.Length==0);
             int start=shapes.Count,firstText=labels.Count;
             plan.Terrain.Paint(shapes,g);
             plan.Terrain.Labels(labels,g);
@@ -121,9 +125,6 @@ internal static partial class CommandScreen
             foreach(var s in g.Sectors)
             {
                 V p=Project(s.Center);
-                Mark(s.Center,PlanDrawing.SectorColor(s,h.East),15);
-                MapIcons.Capture(shapes,p,s,g,15);
-                T(p.X-6,p.Y-7,s.Name,18,bg);
                 if(g.Seen(s.Center)&&(g.Shelters&(1<<s.Id))!=0)
                 {
                     var pad=Project(Combat.Pad(s.Id));
@@ -175,7 +176,7 @@ internal static partial class CommandScreen
             foreach(var crate in g.Front.Crates??Array.Empty<CacheBox>())
                 if(crate.East==h.East)
                 {
-                    var supplyPos=MapIcons.StockPosition(shapes,crate.Ground,crate.Health,g.Sectors,Project,false);
+                    var supplyPos=MapIcons.StockPosition(shapes,crate.Ground,crate.Health,g.Sectors,Project,false,view);
                     MapIcons.Stock(shapes,supplyPos,crate,g.Time,8.5);
                     Box(supplyPos.X-12,supplyPos.Y-17,24,5,bg);
                     Box(supplyPos.X-11,supplyPos.Y-16,crate.Launcher?22:5.5*crate.Uses,3,crate.Launcher?0x7CE3FF:crate.Health?0xFF7667:gold);
@@ -193,8 +194,8 @@ internal static partial class CommandScreen
                 if(b.Unit==0||!ours&&!g.Seen(b.Position))return;
                 var p=view.Vehicle(b,g.Sectors);
                 var center=Project(b.Position);
-                if((center-p).Length>1)Box(Math.Min(p.X,center.X),p.Y-1,Math.Abs(p.X-center.X),2,soft);
-                bool hovered=OnMap(front.Pointer)&&OnMap(p)&&(front.Pointer-p).Length<=18;
+                if((center-p).Length>1)DraftGeometry.AddLine(shapes,center,p,soft,2);
+                bool hovered=view.Inside(front.Pointer)&&view.Inside(p)&&(front.Pointer-p).Length<=18;
                 MapIcons.Vehicle(shapes,p,14.4,b.Unit,Banner.Color(b.East),b.Vacant,
                     hovered||ours&&(b.VehicleId==h.VehicleId&&g.Drive.Active||field.Direct&&b.PilotId>0&&field.Chosen(b.PilotId)));
                 if(hovered)
@@ -223,6 +224,36 @@ internal static partial class CommandScreen
             foreach(var pod in g.Pods)if(!h.East||g.Seen(pod.Position))Mark(pod.Position,gold,7);
             foreach(var post in g.Posts)if(post.Hull>0&&(!h.East||g.Seen(post.Position)))Mark(post.Position,hot,8);
             bool deployment=g.Dead&&!field.Direct&&field.Build==0;
+            if(!deployment&&!view.Inside(front.Pointer))
+            {
+                var p=Project(field.Cursor);
+                Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
+            }
+            foreach(var actor in g.Actors)
+                if(actor.Aid.Open&&actor.IsCt==h.East)AidHud.OnMap(shapes,labels,actor,AidMarker(g,shapes,Project(actor.Eye)),false);
+            if(field.Build==Combat.OfficePage)
+            {
+                CampusOnMap(g,shapes,labels,h);
+                CampusOnMap(g,shapes,labels,g.Economy.Rival);
+            }
+            if(g.Rescue is {Medic:>0} link&&g.Dead)
+            {
+                foreach(var bot in g.Actors)if(bot.Id==link.Medic)
+                {
+                    var p=field.UnitIcon(bot.Id,bot.Eye);
+                    MapIcons.Signal(shapes,p,19,cold,g.Time);
+                    MapIcons.Care(shapes,p,11,h.East,cold);
+                    break;
+                }
+            }
+            // The site badge stays above small icons, but below the selection,
+            // order and deployment brackets.
+            foreach(var siteMark in g.Sectors)
+            {
+                var at=Project(siteMark.Center);
+                SitePin(shapes,labels,siteMark,at.X,at.Y,15,PlanDrawing.SectorColor(siteMark,h.East));
+                MapIcons.Capture(shapes,at,siteMark,g,15);
+            }
             if(deployment&&front.Target is {} destination)
             {
                 var point=Project(destination);
@@ -241,88 +272,82 @@ internal static partial class CommandScreen
                     Box(point.X-4,point.Y-4,8,8,paint);
                 }
             }
-            if(!deployment&&!OnMap(front.Pointer))
+            if(view.Expanded)
             {
-                var p=Project(field.Cursor);
-                Box(p.X-5,p.Y-5,10,10,gold);Box(p.X-3,p.Y-3,6,6,bg);
+                MapOrderMarks(g,shapes);
+                int hover=MarginFlag(view,front.Pointer);
+                if(hover>=0)Bracket(shapes,Project(g.Sectors[hover].Center),22,ink);
             }
-            foreach(var actor in g.Actors)
-                if(actor.Aid.Open&&actor.IsCt==h.East)AidHud.OnMap(shapes,labels,actor,Project(actor.Eye),false);
-            if(field.Build==Combat.OfficePage)
-            {
-                CampusOnMap(g,shapes,labels,h);
-                CampusOnMap(g,shapes,labels,g.Economy.Rival);
-            }
-            if(g.Rescue is {Medic:>0} link&&g.Dead)
-            {
-                foreach(var bot in g.Actors)if(bot.Id==link.Medic)
-                {
-                    var p=field.UnitIcon(bot.Id,bot.Eye);
-                    MapIcons.Signal(shapes,p,19,cold,g.Time);
-                    MapIcons.Care(shapes,p,11,h.East,cold);
-                    break;
-                }
-            }
+            else if(deployment&&SpawnHit(front.Pointer,h.East) is >=1 and <=4 and var overPoint)
+                Bracket(shapes,Project(g.Sectors[Sector.SpawnSite(overPoint)].Center),22,ink);
             MarkPriority(g,shapes);
             StrikeScreen.Incoming(shapes,g,view);
-            MapCrop.Apply(shapes,start,labels,firstText);
-            Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
-            Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
-            string status=Inspect(plan.Terrain,g,out int statusColor);
-            if(field.Build==0&&g.Cruiser is {} ship&&ship.Commandable(h.East?-1:1,g.Time))
+            MapCrop.Apply(shapes,start,labels,firstText,view);
+            if(view.Expanded)
             {
-                string legend=vehicleInfo??status;
-                if(legend.Length is >0 and <=27)T(-503,248,legend,14,vehicleInfo==null?statusColor:ink);
-                else T(-503,248,ship.Hull+" HP   /   "+Math.Ceiling(ship.Remaining(g.Time))+L(" с"," s"),16,cold);
-                Box(-268,238,264,36,CruiserButton(front.Pointer)?0x33716B:0x1B474D);
-                MapIcons.Cruiser(shapes,new(-247,256,0),11,h.East,cold);
-                T(-226,248,L("K    Курс крейсера","K    Set cruiser course"),16,cold);
+                string hover=vehicleInfo??Inspect(plan.Terrain,g,out _);
+                if(detail.Length==0&&g.Notice.Length==0)detail=hover.Length>0?hover:ExpandedHint(g);
             }
-            else if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);
-            else if(status.Length>0)T(-503,248,status,15,statusColor);
             else
             {
-                MapIcons.Infantry(shapes,new V(-505,255,0),7,ink);
-                T(-488,248,L("Пехота","Infantry"),16,soft);
-                MapIcons.Vehicle(shapes,new V(-385,255,0),11,2,ink);
-                T(-364,248,L("Техника","Ground"),16,soft);
-                MapIcons.Vehicle(shapes,new V(-254,255,0),11,3,ink);
-                T(-233,248,L("Авиация","Air"),16,soft);
-                Box(-127,253,13,4,gold);
-                T(-106,248,L("Без пилота","Empty"),16,soft);
+                Box(-742,248,13,13,hot);T(-720,248,L("Доминион","Dominion"),15,hot);
+                Box(-641,248,13,13,cold);T(-619,248,L("Коллектив","Collective"),15,cold);
+                string status=Inspect(plan.Terrain,g,out int statusColor);
+                if(field.Build==0&&g.Cruiser is {} ship&&ship.Commandable(h.East?-1:1,g.Time))
+                {
+                    string legend=vehicleInfo??status;
+                    if(legend.Length is >0 and <=27)T(-503,248,legend,14,vehicleInfo==null?statusColor:ink);
+                    else T(-503,248,ship.Hull+" HP   /   "+Math.Ceiling(ship.Remaining(g.Time))+L(" с"," s"),16,cold);
+                    Box(-268,238,264,36,CruiserButton(front.Pointer)?0x33716B:0x1B474D);
+                    MapIcons.Cruiser(shapes,new(-247,256,0),11,h.East,cold);
+                    T(-226,248,L("K    Курс крейсера","K    Set cruiser course"),16,cold);
+                }
+                else if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);
+                else if(status.Length>0)T(-503,248,status,15,statusColor);
+                else
+                {
+                    MapIcons.Infantry(shapes,new V(-505,255,0),7,ink);
+                    T(-488,248,L("Пехота","Infantry"),16,soft);
+                    MapIcons.Vehicle(shapes,new V(-385,255,0),11,2,ink);
+                    T(-364,248,L("Техника","Ground"),16,soft);
+                    MapIcons.Vehicle(shapes,new V(-254,255,0),11,3,ink);
+                    T(-233,248,L("Авиация","Air"),16,soft);
+                    Box(-127,253,13,4,gold);
+                    T(-106,248,L("Без пилота","Empty"),16,soft);
+                }
+                if(!field.Direct)
+                {
+                    string hint=field.Targeting.Action=='0'?L("ЛКМ  Подтвердить    ПКМ  Отмена","LMB  Confirm    RMB  Cancel"):
+                        field.Build==Combat.OfficePage?L("Л   Лаборатория     З   Завод","L   Laboratory     F   Factory"):
+                        field.Build==9?L("Укажите М, остов или постройку","Pick a yard, wreck or wall"):
+                        field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
+                        field.Build==6?L("Башня на своей базе","Tower at allied base"):
+                        field.Build==3?L("Выберите энергоузел E","Select an E node"):L("Выберите свой флаг","Select an allied flag"):deployment?
+                        !h.East&&front.Selected==5?L("ЛКМ  Метка   ПКМ  Снять","LMB  Pin   RMB  Unpin"):L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
+                    T(-740,218,hint,15,cold);
+                    if(view.Level>0)T(-353,218,L("Пробел + ЛКМ  Сдвиг","Space + LMB  Pan"),15,soft);
+                }
+                if(!field.Direct&&field.Targeting.Action=='0')TargetStrip(g,shapes,labels);
+                else if(!field.Direct)ActionRow(g,shapes,labels);
+                Box(58,-337,716,625,card);
+                if(field.Build==Combat.OfficePage)DrawOffice(g,shapes,labels);
+                else if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
+                else if(field.Direct)DrawSquad(g,shapes,labels);
+                else if(g.Dead)
+                {
+                    DrawDeployment(g,shapes,labels);
+                }
+                else DrawCommandPanel(g,shapes,labels);
             }
-            if(!field.Direct)
-            {
-                string hint=field.Targeting.Action=='0'?L("ЛКМ  Подтвердить    ПКМ  Отмена","LMB  Confirm    RMB  Cancel"):
-                    field.Build==Combat.OfficePage?L("Л   Лаборатория     З   Завод","L   Laboratory     F   Factory"):
-                    field.Build==9?L("Укажите М, остов или постройку","Pick a yard, wreck or wall"):
-                    field.Build>0?g.Blueprint.CanCancel?L("Заказ принят. Пунктир ведёт к стройке","Ordered. Dashes mark the work site"):
-                    field.Build==6?L("Башня на своей базе","Tower at allied base"):
-                    field.Build==3?L("Выберите энергоузел E","Select an E node"):L("Выберите свой флаг","Select an allied flag"):deployment?
-                    !h.East&&front.Selected==5?L("ЛКМ  Метка   ПКМ  Снять","LMB  Pin   RMB  Unpin"):L("Место высадки","Deployment area"):L("ЛКМ  Выбор    /    ПКМ  Приказ","LMB  Select    /    RMB  Order");
-                T(-740,218,hint,15,cold);
-                T(-353,218,view.Level==0?L("Колесо  Приблизить","Wheel  Zoom in"):L("Пробел + ЛКМ  Сдвиг","Space + LMB  Pan"),15,soft);
-            }
-            if(!field.Direct&&field.Targeting.Action=='0')TargetStrip(g,shapes,labels);
-            else if(!field.Direct)ActionRow(g,shapes,labels);
-            Box(58,-337,716,625,card);
-            if(field.Build==Combat.OfficePage)DrawOffice(g,shapes,labels);
-            else if(field.Build>0)BuildPanel.Draw(g,shapes,labels);
-            else if(field.Direct)DrawSquad(g,shapes,labels);
-            else if(g.Dead)
-            {
-                DrawDeployment(g,shapes,labels);
-            }
-            else DrawCommandPanel(g,shapes,labels);
         }
-        StrengthBar(g,shapes,labels);
+        if(!field.View.Expanded)StrengthBar(g,shapes,labels);
         string note=detail.Length>0?detail:g.Notice;
         if(note.Length>0)T(-742,-435,note,Math.Min(17,1820d/note.Length),gold);
         T(483,-435,field.Targeting.Active?L("Esc   Отмена","Esc   Cancel"):field.Tree?L("0 / Esc   Назад","0 / Esc   Back"):g.Dead?field.Direct||field.Build!=0?L("M   Высадка","M   Deploy"):L("M   Место падения","M   Back to field"):L("M / Esc   Назад","M / Esc   Back"),17);
         Header(g,shapes,labels);
         V tip=front.Pointer;
-        if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip);
-        if(field.Targeting.Action!=0&&OnMap(tip))TargetCross(g,shapes);
+        if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip,field.View);
+        if(field.Targeting.Action!=0&&field.View.Inside(tip))TargetCross(g,shapes);
         else shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
         return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=lines,CaptionPage=(CurrentDesk(g),g.Language)};
     }

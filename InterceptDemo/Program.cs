@@ -20,7 +20,7 @@ internal static class Program
         bool crews=args.Length==2&&args[0]=="--crews-test";
         bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take";
         bool prism=args.Length==2&&args[0]=="--prism-test";
-        bool probe=args.Length==2&&(args[0] is "--render-test" or "--wall-test" or "--map-render-test");
+        bool probe=args.Length==2&&(args[0] is "--render-test" or "--wall-test" or "--map-render-test" or "--front-map-test");
         bool aurora=args.Length==2&&args[0]=="--aurora-test";
         bool moss=args.Length==2&&args[0]=="--moss-test";
         bool endurance=args.Length==2&&args[0]=="--endurance-test";
@@ -51,6 +51,7 @@ internal static class Program
             if(crews){Combat.PlatoonCheck(args[1],(_,_)=>{});return 0;}
             if(prism){Combat.PrismFilm(args[1]);return 0;}
             if(probe&&args[0]=="--wall-test"){WallReview.Run(args[1]);return 0;}
+            if(probe&&args[0]=="--front-map-test"){FrontMapReview.Run(args[1]);return 0;}
             if(probe&&args[0]=="--map-render-test"){MapFrameProbe.Run(args[1]);return 0;}
             if(probe){RenderProbe.Run(args[1]);return 0;}
             if(endurance){Endurance.Run(args[1]);return 0;}

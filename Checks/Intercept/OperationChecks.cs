@@ -18,8 +18,13 @@ internal static class OperationChecks
         Check(State().Field.Open,"M opens command");
         save?.Invoke("command",Current());
         // The apron icon is displaced from the V door. Both are tappable.
-        V marker=new V(-370+(Strongholds.Bay(false).X-864)*Sector.MapScale+31,-18+(Strongholds.Bay(false).Y-672)*Sector.MapScale,0);
-        V delta=marker-State().Front.Pointer;
+        var apron=State();
+        var apronView=apron.Field.View;
+        V marker=apronView.Vehicle(apron.Economy.Home,apron.Sectors);
+        Check((marker-apronView.Plot(Strongholds.Bay(false))).Length>=30&&
+            (marker-apronView.Plot(Strongholds.Position(false))).Length>=32&&
+            apron.Grid.All(c=>(marker-apronView.Plot(c.Point)).Length>=30),"parking, HQ and generator remain distinct");
+        V delta=marker-apron.Front.Pointer;
         g.Advance(p,new GameInput(Dx:delta.X,Dy:-delta.Y,Fire:true){PointerScale=1},.025);
         Check(!State().Field.Garage,"mouse down may still begin a selection rectangle");
         Keys(); // A click ends on release.
@@ -74,7 +79,7 @@ internal static class OperationChecks
                 Check(outpost.PilotId>0&&outpost.Travel>=260,"HQ assigns allied driver "+outpost);
                 Keys('M','R');
                 var atPress=State();
-                var cursor=default(TacticalView).Vehicle(atPress.Economy.Home,atPress.Sectors)-atPress.Front.Pointer;
+                var cursor=atPress.Field.View.Vehicle(atPress.Economy.Home,atPress.Sectors)-atPress.Front.Pointer;
                 g.Advance(p,new GameInput(Dx:cursor.X,Dy:-cursor.Y,Fire:true){PointerScale=1},.025);
                 Keys();
                 Check(State().Field.Selection==outpost.PilotId,"select the driver on the map");

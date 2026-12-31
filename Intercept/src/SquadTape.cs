@@ -41,7 +41,7 @@ public sealed partial class Combat
             if(input.Fire)return true;
             dragTask=null;
             int to=CommandScreen.TaskAt(pointer);
-            bool redirect=CommandScreen.OnMap(pointer);
+            bool redirect=mapView.Inside(pointer);
             if(redirect||to>=0&&to!=held.From)EditQueue(held,to,redirect);
             return true;
         }

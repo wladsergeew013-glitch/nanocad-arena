@@ -238,7 +238,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){LeaveFieldBuild();CancelFieldKit();mapPanning=miniHeld=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -313,6 +313,7 @@ public sealed partial class Combat
         if(!Demolition&&Rounds&&RoundResult.Length==0)
         {
             if((key=='M'||key=='C')&&!MenuOpen){OpenCommand();return;}
+            if(key=='I'&&!MenuOpen&&Progression&&!IsGuest){OpenCommand();OpenDesk(Desk.Inventory);return;}
             if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen&&!lockerOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
             if(key=='E'&&!MenuOpen&&!Dead&&!Driving&&AtGarage&&NearbyBox()<0&&NearbyPatient()==null){OpenCommand();garageOpen=true;return;}
         }
@@ -500,6 +501,7 @@ public sealed partial class Combat
             if(!CanFight||!PortPowered(mannedPort)||!AtControls(mannedPort,player.Eye))LeaveGunport();
             else if(!inMenu&&!choosingLanguage)AimGunport(input);
         }
+        refusedDrop=false;
         if(callsOpen)SupportPointer(input);
         else if(MapOpen&&!Demolition)NavigateMap(input,dt);
         else if(Menu is >=0 and <6)

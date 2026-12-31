@@ -55,10 +55,10 @@ public sealed partial class Combat
         UnitPin.Locate(pins,b.Id,mapView.Plot(b.Eye));
     private void MapButtons(GameInput input)
     {
-        bool canSelect=MapOpen&&!garageOpen&&!treeOpen&&buildMode==0;
+        bool canSelect=MapOpen&&!inventoryOpen&&!garageOpen&&!treeOpen&&buildMode==0;
         if(!canSelect)dragOrigin=null;
         if(!MapOpen||input.Score)return;
-        if(!fundOpen&&!garageOpen&&dragOrigin==null&&dragTask==null&&input.Fire&&!mouseHeld&&CommandScreen.RosterAt(pointer,treeOpen))
+        if(!fundOpen&&!inventoryOpen&&!mapView.Expanded&&!garageOpen&&dragOrigin==null&&dragTask==null&&input.Fire&&!mouseHeld&&CommandScreen.RosterAt(pointer,treeOpen))
         {
             targetHeld=false;rosterHeld=score=true;return;
         }
@@ -75,17 +75,22 @@ public sealed partial class Combat
             }
             return;
         }
+        if(inventoryOpen)
+        {
+            if(input.Fire&&!mouseHeld)InventoryClick(pointer);
+            return;
+        }
         if(canSelect&&input.Fire&&!mouseHeld&&dragOrigin==null&&dragTask==null&&cruiser is {} ship&&ship.Commandable(Side,Time)&&
-            (CommandScreen.CruiserButton(pointer)||TacticalView.Contains(pointer)&&
+            (!mapView.Expanded&&CommandScreen.CruiserButton(pointer)||mapView.Inside(pointer)&&
                 (mapView.Plot(ship.Pose(Time).Center)-pointer).Length<=16))
         {
             latchFire=true;
             BeginCruiserOrder();return;
         }
-        if(direct&&EditButtons(input))return;
+        if(direct&&!mapView.Expanded&&EditButtons(input))return;
         if(input.Fire&&!mouseHeld)
         {
-            if(canSelect&&CommandScreen.OnMap(pointer))
+            if(canSelect&&mapView.Inside(pointer))
             {
                 dragOrigin=pointer;dragAdd=modifyGroup;
                 pressedMember=direct||!Dead?MemberAtPointer():null;
@@ -93,14 +98,14 @@ public sealed partial class Combat
             else MapClick();
         }
         if(!canSelect)return;
-        if(!direct&&Dead&&Side>0&&input.Aim&&CommandScreen.OnMap(pointer))
+        if(!direct&&Dead&&Side>0&&input.Aim&&mapView.Inside(pointer))
         {dragOrigin=null;dropPin=null;deployIndex=5;return;}
-        if((direct||!Dead)&&input.Aim&&CommandScreen.OnMap(pointer)){dragOrigin=null;GiveOrder('E');return;}
+        if((direct||!Dead)&&input.Aim&&mapView.Inside(pointer)){dragOrigin=null;GiveOrder('E');return;}
         if(input.Fire||dragOrigin is not {} start)return;
         dragOrigin=null;
         if((start-pointer).Length<7)
         {
-            if(CommandScreen.OnMap(pointer))
+            if(mapView.Inside(pointer))
             {
                 // Capture the badge at mouse-down. A vehicle can cross a flag's
                 // label and change its offset before the button is released.
@@ -116,7 +121,7 @@ public sealed partial class Combat
         {
             if(!b.Alive&&!b.Pilot)continue;
             var point=Badge(b,pins);
-            if(TacticalView.Contains(point)&&point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
+            if(mapView.Inside(point)&&point.X>=Math.Min(start.X,pointer.X)&&point.X<=Math.Max(start.X,pointer.X)&&
                 point.Y>=Math.Min(start.Y,pointer.Y)&&point.Y<=Math.Max(start.Y,pointer.Y))mask|=Bit(b);
         }
         // An empty box should never turn the next order into a squad-wide order.
@@ -158,7 +163,7 @@ public sealed partial class Combat
             if(b.Pilot?!direct:!b.Alive)continue;
             var mark=Badge(b,pins);
             double separation=(mark-pointer).Length;
-            if(!TacticalView.Contains(mark)||separation>(b.Pilot?18:12)||separation>=distance)continue;
+            if(!mapView.Inside(mark)||separation>(b.Pilot?18:12)||separation>=distance)continue;
             nearest=b;distance=separation;
         }
         return nearest;
@@ -170,7 +175,7 @@ public sealed partial class Combat
     }
     private void DispatchClick()
     {
-        if(CommandScreen.OnMap(pointer))
+        if(mapView.Inside(pointer))
         {
             if(!PickAtPointer()&&!FocusAt(pointer))Show("ПКМ   Приказ    /    B   Оборона","RMB   Order    /    B   Defend");
         }

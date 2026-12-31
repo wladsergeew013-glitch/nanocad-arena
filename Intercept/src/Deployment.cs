@@ -22,6 +22,9 @@ public sealed partial record CombatSnapshot { public FieldView Front {get;init;}
 public sealed partial class Combat
 {
     private bool awaitDeployment,deployRequested,landingPlayer,mouseHeld;
+    // A site key and Enter can arrive in one host input batch. Never apply
+    // that Enter to the *previous* selection (possibly a paid capsule).
+    private bool refusedDrop;
     private V pointer;
     // A squad order, a trip to the garage or crossing the map on the way to
     // the confirmation button must not silently move a player's drop.
@@ -75,18 +78,26 @@ public sealed partial class Combat
     }
     private void OpenCommand()
     {
+        ClearInventory();
+        if(!MapOpen)mapExpanded=false;
         if(!MapOpen&&(!Dead||awaitDeployment))mapView=default;
-        miniHeld=mapPanning=false;
+        mapPanning=false;
         delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=mapView.Plot(cursor);
-        if(!TacticalView.Contains(pointer))pointer=TacticalView.Mid;
+        if(!mapView.Inside(pointer))pointer=mapView.Origin;
         awaitDeployment=false;
     }
     private void MapClick()
     {
-        if(!direct&&!treeOpen&&!garageOpen)
+        if(mapView.Expanded&&!mapView.Inside(pointer))
         {
-            if(CommandScreen.FundsZone(pointer)){Command('Y');return;}
+            int id=CommandScreen.MarginFlag(mapView,pointer);
+            if(id>=0&&!ChoosingOrder)FocusAt(mapView.Plot(sectors[id].Center));
+            return;
+        }
+        if(!direct&&!treeOpen&&!garageOpen&&!mapView.Expanded)
+        {
+            if(CommandScreen.LocateZone(pointer)){MapNavigation('F');return;}
             if(CommandScreen.AutoZone(pointer)){ToggleEconomy();return;}
             if(buildMode==OfficePage)
             {
@@ -103,7 +114,7 @@ public sealed partial class Combat
         }
         if(buildMode>0)
         {
-            if(CommandScreen.OnMap(pointer))BuildAtMark();
+            if(mapView.Inside(pointer))BuildAtMark();
             else if(BuildPanel.Hit(pointer) is int action&&action!=0)
             {
                 if(action==BuildPanel.Direct||action==BuildPanel.Crew)
@@ -151,7 +162,7 @@ public sealed partial class Combat
             else if(CommandScreen.LabButton(pointer))OpenDesk(Desk.HQ);
             return;
         }
-        if(CommandScreen.OnMap(pointer))
+        if(mapView.Inside(pointer))
         {
             // Hit the same projected symbols the map draws, including their
             // screen-space offsets. A click on a vehicle never places an order.
@@ -166,7 +177,7 @@ public sealed partial class Combat
                 if(chassis.Unit==0)continue;
                 V icon=mapView.Vehicle(chassis.View(Side<0,Time),sectors);
                 double gap=(pointer-icon).Length;
-                if(TacticalView.Contains(icon)&&gap<=distance){closest=chassis;distance=gap;}
+                if(mapView.Inside(icon)&&gap<=distance){closest=chassis;distance=gap;}
             }
             if(closest!=null)
             {garageOpen=true;ViewVehicle(closest.Unit,closest);return;}
@@ -184,14 +195,8 @@ public sealed partial class Combat
                 }
                 Show("ПКМ   Отправить свободных бойцов","RMB   Send free units");return;
             }
-            deployIndex=5;
-            if(Across(Strongholds.Position(Side<0),cursor)<162)deployIndex=0;
-            if(Across(BaseSpawn,cursor)<162)deployIndex=0;
-            if(Side>0)foreach(var s in sectors)if(s.Contains(cursor))
-            {
-                if(!Sector.IncomePoint(s.Id)){deployIndex=0;Show("Высадка у флагов B, C, F, G","Deploy at B, C, F, G");return;}
-                deployIndex=Sector.SpawnKey(s.Id);
-            }
+            foreach(var s in sectors)if(s.Contains(cursor)){FocusSite(s.Id);return;}
+            deployIndex=Across(Strongholds.Position(Side<0),cursor)<162||Across(BaseSpawn,cursor)<162?0:5;
             if(deployIndex==5&&Side>0)dropPin=cursor;
             return;
         }
@@ -200,10 +205,17 @@ public sealed partial class Combat
             bool waiting=Time<deadAt+playerWave;
             if(waiting&&CommandScreen.RescueAt(pointer)){CallMedic();return;}
             if(CommandScreen.LaunchAt(pointer,waiting)){DeployKey(13);return;}
-            if(Side>0&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}
-            if(CommandScreen.KitAt(pointer) is >=0 and var kit){SelectClass(kit);return;}
+            if(Side>0&&deployIndex==5&&CommandScreen.OverSupport(pointer)){DeployKey('X');return;}
             int choice=CommandScreen.SpawnHit(pointer,Side<0);
-            if(choice>=0)deployIndex=choice;
+            if(choice>=0)
+            {
+                if(choice is >=1 and <=4)
+                {
+                    FocusSite(Sector.SpawnSite(choice));return;
+                }
+                deployIndex=choice;noticeUntil=0;
+                if(choice==5&&Side>0&&!dropPin.HasValue)dropPin=cursor;
+            }
         }
         else
         {
@@ -244,11 +256,12 @@ public sealed partial class Combat
     private void DeployKey(int key)
     {
         if(key==27||key=='C'){OpenCommand();return;}
-        if(key>='6'&&key<='9'){SelectClass(key-'6');return;}
-        if(key>='1'&&key<='5'){if(Side>0||key=='5')deployIndex=key-'0';return;}
-        if(key=='0'){deployIndex=0;return;}
-        if(key=='X'&&Side>0){armored=!armored;deployIndex=5;return;}
-        if(key==13)deployRequested=true;
+        if(key>='6'&&key<='9'){OpenDesk(Desk.Inventory);InventoryKey(key);return;}
+        if(key>='1'&&key<='4'){FocusSite(Sector.SpawnSite(key-'0'));return;}
+        if(key=='5'){refusedDrop=false;deployIndex=5;return;}
+        if(key=='0'){refusedDrop=false;deployIndex=0;return;}
+        if(key=='X'&&Side>0&&deployIndex==5){armored=!armored;return;}
+        if(key==13&&!refusedDrop)deployRequested=true;
     }
     private void DeployPlayer(Player player)
     {
@@ -276,9 +289,10 @@ public sealed partial class Combat
     }
     private void FieldAbility()
     {
-        if(!CanFight||Time<supplyAt||Dead)return;
-        if(classId==2&&Side<0)
+        if(!CanFight||Time<supplyAt||Dead||Driving||InSupport||DroppingTube)return;
+        if(classId==2)
         {
+            if(Side>0){OpenFieldBuild();return;}
             V next=lastEye+new V(Math.Sin(lastYaw),Math.Cos(lastYaw),0)*44;
             Deploy(true,next,true);return;
         }

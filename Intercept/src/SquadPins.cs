@@ -16,21 +16,81 @@ public sealed partial class Combat
 {
     private UnitPin[]? LandingPins()
     {
-        if(!MapCanvas||mapView.Level>1||LargeBattle&&!direct)return null;
+        if(!MapCanvas||Demolition||mapView.Level>1)return null;
+        var view=mapView;
+        var pins=LargeBattle&&!direct?null:StagingPins(view);
+        // Keep site letters and the current spawn clickable even as a column
+        // arrives. Only friendly marks participate, never hidden enemies.
+        Span<V> flags=stackalloc V[Sector.Count];
+        for(int i=0;i<flags.Length;i++)flags[i]=view.Plot(sectors[i].Center);
+        Span<V> points=stackalloc V[Bots.Count+home.Vehicles.Count];
+        int used=0;
+        foreach(var v in home.Vehicles)
+            if(v.Unit>0)points[used++]=view.Vehicle(v.View(Side<0,Time),sectors);
+        int start=used,n=pins==null?0:Array.FindIndex(pins,p=>p.Id==0);
+        if(n<0)n=pins!.Length;
+        foreach(var bot in Bots)
+        {
+            if(bot.Enemy||!bot.Alive||bot==seat||bot.Pilot)continue;
+            var anchor=view.Plot(bot.Eye);
+            if(!view.Inside(anchor))continue;
+            var at=UnitPin.Locate(pins,bot.Id,anchor);
+            if(at!=anchor){points[used++]=at;continue;}
+            int gap=LargeBattle&&!direct?11:24;
+            bool small=gap==11;
+            double radius=small?25:32;
+            foreach(var flag in flags)
+            {
+                var d=at-flag;
+                if(Math.Abs(d.X)>=radius||Math.Abs(d.Y)>=radius)continue;
+                // Find the closest free slot on a square ring. Reject outer
+                // slots that would be clipped or overlap a pilot.
+                double best=double.MaxValue;
+                int steps=small?4:2;
+                for(int side=0;side<4;side++)
+                for(int j=0;j<steps;j++)
+                {
+                    double w=radius*(2.0*j/steps-1);
+                    var p=flag+(side switch{0=>new V(w,radius,0),1=>new V(radius,-w,0),
+                        2=>new V(-w,-radius,0),_=>new V(-radius,w,0)});
+                    if(p.X<view.XMin+8||p.X>view.XMax-8||p.Y<view.YMin+8||p.Y>view.YMax-8)continue;
+                    double cost=(p-anchor).Dot(p-anchor);
+                    if(cost>=best)continue;
+                    for(int k=0;k<used;k++)
+                    {
+                        var delta=p-points[k];double margin=k<start?24:gap;
+                        if(delta.Dot(delta)<margin*margin)cost+=10000;
+                    }
+                    if(cost>=best)continue;
+                    at=p;best=cost;
+                }
+                if(at==anchor)break;
+                if(pins==null)pins=new UnitPin[8];
+                else if(n==pins.Length)Array.Resize(ref pins,n*2);
+                pins[n++]=new(bot.Id,anchor,at);
+                break;
+            }
+            points[used++]=at;
+        }
+        return pins;
+    }
+
+    private UnitPin[]? StagingPins(TacticalView view)
+    {
         bool east=Side<0;
         var headquarters=Strongholds.Position(east);
-        var focus=mapView.Plot(headquarters);
-        var bay=mapView.Plot(Strongholds.Bay(east));
-        var core=mapView.Plot(Strongholds.Core(east));
-        var air=mapView.Plot(Strongholds.FlightPad(east));
-        var depot=mapView.Plot(Depot(east));
+        var focus=view.Plot(headquarters);
+        var bay=view.Plot(Strongholds.Bay(east));
+        var core=view.Plot(Strongholds.Core(east));
+        var air=view.Plot(Strongholds.FlightPad(east));
+        var depot=view.Plot(Depot(east));
         var staging=Strongholds.Rear(east);
-        var rear=mapView.Plot(staging);
-        var gate=mapView.Plot(Sector.Location(Strongholds.Gate(east)));
-        var tag=mapView.BaseTag(east);
-        var self=mapView.Plot(lastEye);
+        var rear=view.Plot(staging);
+        var gate=view.Plot(Sector.Location(Strongholds.Gate(east)));
+        var tag=view.BaseTag(east);
+        var self=view.Plot(lastEye);
         int direction=east?-1:1;
-        Span<V> occupied=stackalloc V[BattleSize.TeamLimit+8];
+        Span<V> occupied=stackalloc V[Bots.Count+home.Vehicles.Count];
         int used=0;
         var visible=Squad().Skip(squadPage*9).Take(9).ToArray();
         bool AtRear(Bot b)=>LargeBattle&&Across(b.Eye,staging)<=480;
@@ -39,21 +99,21 @@ public sealed partial class Combat
              Across(b.Eye,b.Home)<155&&Across(b.Home,headquarters)<1750)&&
             (!LargeBattle||visible.Contains(b));
         foreach(var b in Bots)
-            if(!b.Enemy&&b.Alive&&b!=seat&&!CanPlace(b))occupied[used++]=mapView.Plot(b.Eye);
+            if(!b.Enemy&&b.Alive&&b!=seat&&!CanPlace(b))occupied[used++]=view.Plot(b.Eye);
         foreach(var v in home.Vehicles)
-            if(v.Unit>0)occupied[used++]=mapView.Vehicle(v.View(east,Time),sectors);
+            if(v.Unit>0)occupied[used++]=view.Vehicle(v.View(east,Time),sectors);
 
         static bool Near(V a,V b,double r)=>Math.Abs(a.Y-b.Y)<r&&Math.Abs(a.X-b.X)<r;
         bool Free(V icon,ReadOnlySpan<V> others)
         {
-            if(icon.X<TacticalView.Left+13||icon.X>TacticalView.Right-13||
-               icon.Y<TacticalView.Bottom+13||icon.Y>TacticalView.Top-13)return false;
+            if(icon.X<view.XMin+13||icon.X>view.XMax-13||
+               icon.Y<view.YMin+13||icon.Y>view.YMax-13)return false;
             if(Near(icon,focus,29)||Near(icon,bay,24)||Near(icon,core,24)||Near(icon,air,23)||Near(icon,gate,30)||Near(icon,depot,23)||
                Near(icon,rear,32)||(!Dead&&!Driving&&Near(icon,self,23)))return false;
             if(tag is {} t&&Math.Abs(t.X-icon.X)<TacticalView.TagHalfWidth+13&&
                Math.Abs(t.Y-icon.Y)<TacticalView.TagHalfHeight+13)return false;
             foreach(var pos in others)if(Near(icon,pos,26))return false;
-            foreach(var cell in grid)if(Near(icon,mapView.Plot(cell.Point),23))return false;
+            foreach(var cell in grid)if(Near(icon,view.Plot(cell.Point),23))return false;
             return true;
         }
 
@@ -62,8 +122,8 @@ public sealed partial class Combat
         foreach(var b in visible)
         {
             if(!CanPlace(b))continue;
-            var anchor=mapView.Plot(b.Eye);
-            if(!TacticalView.Contains(anchor))continue;
+            var anchor=view.Plot(b.Eye);
+            if(!view.Inside(anchor))continue;
             var point=anchor;
             if(!Free(anchor,occupied[..used]))
             {

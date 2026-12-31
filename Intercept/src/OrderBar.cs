@@ -96,7 +96,7 @@ internal static partial class CommandScreen
         var t=g.Field.Targeting;
         string L(string a,string b)=>g.Language.Pick(a,b);
         int color=TargetTint(t);
-        bool over=OnMap(g.Front.Pointer);
+        bool over=g.Field.View.Inside(g.Front.Pointer);
         string title=t.Action switch
         {
             'E'=>L("АТАКА","ATTACK"),'B'=>L("ОБОРОНА","DEFEND"),'P'=>L("СИГНАЛ","PING"),
@@ -128,6 +128,6 @@ internal static partial class CommandScreen
         Bracket(shapes,p,18,tint);
         PortHud.Box(shapes,p.X-5,p.Y-5,10,10,bg);
         PortHud.Box(shapes,p.X-3,p.Y-3,6,6,tint);
-        MapCrop.Apply(shapes,start,new(),0);
+        MapCrop.Apply(shapes,start,new(),0,g.Field.View);
     }
 }

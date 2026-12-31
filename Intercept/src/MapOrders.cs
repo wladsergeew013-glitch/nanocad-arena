@@ -184,7 +184,7 @@ internal static partial class CommandScreen
         if(field.Targeting.Active)
         {
             TargetStrip(g,shapes,labels);
-            if(field.Targeting.Action is 'E' or 'B'&&OnMap(pointer)&&chosen.Length>0)
+            if(field.Targeting.Action is 'E' or 'B'&&field.View.Inside(pointer)&&chosen.Length>0)
             {
                 V origin=field.Targeting.Queue&&lead.Route.Length>0?field.View.Plot(lead.Route[^1].Point):
                     lead.Pilot?field.View.Vehicle(h,g.Sectors):field.UnitIcon(lead.Id,lead.Eye);
@@ -210,7 +210,7 @@ internal static partial class CommandScreen
                     if(over)Box(x,-290,114,3,cold); Box(x,-290,4,37,tone);
                     T(x+11,-278,(i+1).ToString(),16,tone);T(x+36,-278,Goal(step),16);
                     Bracket(marks,target,13,tone);
-                    if(!OnMap(target))continue;
+                    if(!field.View.Inside(target))continue;
                     double l=Math.Clamp(target.X+11,-730,-25),b=Math.Clamp(target.Y+11,-243,181);
                     PortHud.Box(marks,l,b,19,19,tone);names.Add(new(new V(l+5,b+4,90),(i+1).ToString(),13,bg));
                 }
@@ -218,7 +218,7 @@ internal static partial class CommandScreen
             else T(-742,-277,L("Укажите флаг, окно или узел E. ПКМ отдаёт приказ.","Choose a flag, bay or E node. RMB assigns the task."),17,gold);
             if(field.Moving>0)
             {
-                if(OnMap(pointer))Bracket(marks,pointer,18,cold);
+                if(field.View.Inside(pointer))Bracket(marks,pointer,18,cold);
                 T(-742,-308,L("Перетащите на другую задачу или укажите новую цель на карте",
                     "Drop on another task to reorder or on the map to retarget"),16,cold);
                 T(-742,-334,L("ПКМ   Отменить перенос","RMB   Cancel drag"),16,soft);
@@ -252,7 +252,7 @@ internal static partial class CommandScreen
                 T(x+140,-176,count.ToString(),17,tone);
             }
         }
-        MapCrop.Apply(marks,0,names,0);
+        MapCrop.Apply(marks,0,names,0,field.View);
         shapes.AddRange(marks);labels.AddRange(names);
         DrawOrderBar(g,shapes,labels,chosen.Length);
     }
@@ -276,9 +276,9 @@ internal static partial class CommandScreen
             PortHud.Box(p,v.X,v.Y-(y==1?6:0),2,7,color);
         }
     }
-    private static void SelectionBox(List<ScreenPolygon> p,V a,V b)
+    private static void SelectionBox(List<ScreenPolygon> p,V a,V b,TacticalView view)
     {
-        b=new(Math.Clamp(b.X,-733,-7),Math.Clamp(b.Y,-247,211),0);
+        b=new(Math.Clamp(b.X,view.XMin,view.XMax),Math.Clamp(b.Y,view.YMin,view.YMax),0);
         double x=Math.Min(a.X,b.X),y=Math.Min(a.Y,b.Y),w=Math.Abs(a.X-b.X),h=Math.Abs(a.Y-b.Y);
         if(w+h<7)return;
         PortHud.Box(p,x,y,w,2,cold);PortHud.Box(p,x,y+h,w,2,cold);

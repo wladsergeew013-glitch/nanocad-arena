@@ -9,7 +9,8 @@ public sealed partial record CombatSnapshot
 }
 public sealed partial class Combat
 {
-    private readonly EnergyNode[] grid=new EnergyNode[6];
+    internal const int GridSize=6;
+    private readonly EnergyNode[] grid=new EnergyNode[GridSize];
     private readonly double[] postAction=new double[Sector.GridStart];
     private V[] sentryTips=Array.Empty<V>();
     internal static V SentryPivot(int id)=>Pad(id)+new V(0,0,112);
@@ -33,18 +34,25 @@ public sealed partial class Combat
     private static readonly V WestGenerator=new(-3238,98,64.03);
     internal static V BaseGenerator(bool east)=>east?MirrorNode(WestGenerator):WestGenerator;
     private static V MirrorNode(V pos)=>new(1728-pos.X,1344-pos.Y,pos.Z);
+    // Map hit testing and the economy share the same six fixed sockets.
+    internal static V GeneratorSite(int i)
+    {
+        bool mirrored=i>=GridSize/2;
+        V pos=(mirrored?GridSize-1-i:i) switch
+        {
+            0=>WestGenerator,
+            1=>new(-2070,2478,64.03),
+            _=>new(-96,-1474,64.03)
+        };
+        return mirrored?MirrorNode(pos):pos;
+    }
     private void ResetGrid()
     {
         improved=0;sentryTips=Array.Empty<V>();Array.Clear(postAction,0,postAction.Length);
         Array.Clear(gateHold,0,gateHold.Length);Array.Clear(checkPort,0,checkPort.Length);
         ResetSalvage();
-        for(int i=0;i<3;i++)
-        {
-            // Both outdoor arenas reserve flat approaches on the 54 and
-            // 110 unit rings. Construction and service use different radii.
-            V pos=i switch{0=>BaseGenerator(false),1=>new(-2070,2478,64.03),_=>new(-96,-1474,64.03)};
-            grid[i]=new(pos,0,0);grid[5-i]=new(MirrorNode(pos),0,0);
-        }
+        // Both arenas reserve flat approaches on the 54 and 110 unit rings.
+        for(int i=0;i<grid.Length;i++)grid[i]=new(GeneratorSite(i),0,0);
     }
     private double Generation(int side)
     {

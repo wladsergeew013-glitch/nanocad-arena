@@ -196,7 +196,11 @@ internal static class FieldChecks
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
         Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&!g.Snapshot().Field.Rally.HasValue,"No rally for an empty squad");
-        Keys('X','R','1',13);Assert(g.Dead,"Cannot confirm a contested point");
+        Keys('X','R','1',13);
+        Assert(g.Dead&&g.Snapshot().Front.Selected==0,"A closed point must not confirm the prior HQ selection");
+        Keys('5','1',13);
+        Assert(g.Dead&&g.Snapshot().Front.Selected==5&&g.Snapshot().Support.Capsule==null,
+            "A closed point must not launch the previously selected capsule");
         Park(far,3);Keys('1',13);
         Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<Sector.Radius&&scene.CanOccupy(p.Eye)&&!scene.CanOccupy(center),"Teleport inside the sector and outside its solid tower");
         var nodeZero=g.Snapshot().Grid[0].Point;

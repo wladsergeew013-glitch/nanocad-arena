@@ -257,9 +257,22 @@ public sealed partial class Combat
                 Tap(g.mapView.Plot(center)+new V(12,12,0));
                 Test(g.deployIndex==0&&!g.garageOpen&&g.FrontView().Target==g.BaseSpawn,"HQ click at zoom "+zoom);
             }
-            g.mapView=default;
-            Tap(g.mapView.Vehicle(g.home.View(east,g.Time),g.sectors));
-            Test(g.Dead&&g.bench==1&&g.WorkshopState()!.Offer.Action==WorkshopAction.Claim,"deploy map selects starter at apron");
+            foreach(bool expanded in new[]{true,false})
+            for(int zoom=TacticalView.MaxLevel;zoom>=0;zoom--)
+            {
+                g.OpenCommand();
+                g.mapExpanded=expanded;
+                g.mapView=new TacticalView(zoom,0,0){Expanded=expanded}.CenterAt(Strongholds.Position(east));
+                var view=g.mapView;
+                V icon=view.Vehicle(g.home.View(east,g.Time),g.sectors);
+                Test((icon-view.Plot(Strongholds.Position(east))).Length>=32&&!view.OverBaseTag(icon,east)&&
+                     (icon-view.Plot(Strongholds.Bay(east))).Length>=30&&
+                     g.grid.All(c=>(icon-view.Plot(c.Point)).Length>=30)&&
+                     g.sectors.All(s=>(icon-view.Plot(s.Center)).Length>=35),"starter clear of map controls");
+                Tap(icon);
+                Test(g.Dead&&g.garageOpen&&g.bench==1&&g.WorkshopState()!.Offer.Action==WorkshopAction.Claim,
+                    "deploy map selects starter at apron "+zoom+" / "+expanded);
+            }
             Build();var booked=g.awaitingSeat!;
             Test(g.Dead&&booked==g.home&&booked.Unit==1&&!g.Driving,"starter waits for deployment");
             Keys('M');Picture("seat-deploy");

@@ -50,14 +50,20 @@ internal static class AidHud
         int accent=Color(a);
         void R(double x,double y,double w,double h,int color)=>PortHud.Box(list,x,y,w,h,color);
         void T(double x,double y,string str,double size,int color)=>labels.Add(new(new(x,y,90),str,size,color));
-        string state=game.Rescue.Called&&a.Stage==CareStage.Coming?L("ИДУ К ТЕБЕ","ON MY WAY"):Status(a,east,game.Language);
+        string state=Status(a,east,game.Language);
         if(map)
         {
-            R(386,-296,351,65,Ink);
-            if(a.Open)MapIcons.Care(list,new(414,-262,0),16,east,accent);
+            bool canAsk=a.Open&&!game.Rescue.Called&&a.Stage==CareStage.Waiting;
+            bool hover=canAsk&&CommandScreen.RescueAt(game.Front.Pointer);
+            R(386,-296,351,65,hover?0x2F5167:Ink);
+            if(a.Open)MapIcons.Care(list,new(414,-262,0),16,east,canAsk?Mint:accent);
             int x=a.Open?443:404;
-            T(x,-256,state,17,accent);
-            T(x,-281,Hint(game),16,White);
+            if(canAsk)state=east?L("Позвать механика","Call mechanic"):L("Позвать медика","Call medic");
+            else if(a.Stage==CareStage.Coming)state=east?L("Механик в пути","Mechanic en route"):L("Медик в пути","Medic en route");
+            else if(a.Open&&game.Rescue.Called&&a.Stage==CareStage.Waiting)
+                state=east?L("Ищем механика","Finding a mechanic"):L("Ищем медика","Finding a medic");
+            T(x,-256,state,17,canAsk?Mint:accent);
+            T(x,-281,canAsk?L("Помощь на месте","Revive in the field"):Hint(game),16,White);
             if(a.Progress>0)R(386,-296,351*a.Progress,4,accent);
             return;
         }

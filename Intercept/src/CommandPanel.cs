@@ -37,11 +37,10 @@ internal static partial class CommandScreen
         T(545,250,L("J   База и войска","J   Base and troops"),16,cold);
         for(int i=0;i<g.Sectors.Length;i++)
         {
-            var f=g.Sectors[i];int tone=SectorColor(f,g);
+            var f=g.Sectors[i];int tone=PlanDrawing.SectorColor(f,east);
             int x=82+i*96;
             R(x,176,90,52,Face(Region+i));
-            R(x+6,186,30,32,tone);
-            T(x+14,194,f.Name,20,bg);
+            SitePin(shapes,labels,f,x+20,202,13,tone);
             bool visible=g.Seen(f.Center)||f.Capturing==(east?-1:1);
             double fill=visible?Math.Abs(f.Lift):f.Owner!=0?1:0;
             string detail=visible&&f.West+f.East>0?f.Numbers:f.Contested?L("БОЙ","HOT"):
@@ -63,7 +62,7 @@ internal static partial class CommandScreen
             R(x,y,329,72,Face('0'+key));
             if(key==5)TabIcon(shapes,x+31,y+36,Desk.Research,tone);
             else TechIcon(shapes,new V(x-4,y-6,0),icon,tone);
-            T(x+73,y+41,name,18);
+            T(x+73,y+41,name,Math.Min(18,325/name.Length));
             T(x+299,y+42,key.ToString(),17,tone);
             if(detail.Length!=0)T(x+73,y+14,detail,15,soft);
             else Resources.Price(g,shapes,labels,x+73,y+14,cash,energy,metal);
@@ -76,7 +75,7 @@ internal static partial class CommandScreen
             gold,WorkSpecs.Price(Purchase.Grid,1).Cash);
         Facility(5,6,L("Исследования","Tech tree"),blue,detail:h.Campus.Lab==0?
             L("Нужна лаборатория   J","Build a lab   J"):L("Открыть дерево","Browse tree"));
-        Facility(6,18+Math.Clamp(h.Gear-1,0,2),L("Снаряжение","Squad gear")+"  "+h.Gear+"/3",cold,
+        Facility(6,18+Math.Clamp(h.Gear-1,0,2),L("Снабжение отряда","Squad gear")+"  "+h.Gear+"/3",cold,
             Combat.Prices[6],5,detail:h.Gear>=3?L("Уровень III","Level III"):"");
         T(84,-54,L("ТЕХНИКА","VEHICLES"),18);
         T(288,-54,h.Campus.Works==0?L("Постройте завод   /   J","Build a factory   /   J"):

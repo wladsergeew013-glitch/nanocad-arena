@@ -9,6 +9,8 @@ internal static partial class CommandScreen
         string L(string a,string b)=>g.Language.Pick(a,b);
         var p=g.Front.Pointer;var f=g.Field;var h=g.Economy.Home;
         if(g.Fund!=null)return "";
+        if(f.Inventory!=null)return "";
+        if(f.View.Expanded)return "";
         if(!f.Garage&&RosterAt(p,f.Tree))return L("Удерживайте ЛКМ или Tab для просмотра состава. Колесо листает страницы.",
             "Hold LMB or Tab to view the roster. Scroll to turn pages.");
         if(f.Tree)return ResearchHelp(g);
@@ -27,7 +29,9 @@ internal static partial class CommandScreen
         }
         if(f.Direct)return OrderHelp(g);
         if(AutoZone(p))return EconomyHelp(g);
-        if(FundsZone(p))return L("Y    Резерв, автоматические расходы и история покупок.","Y    View your reserve, automatic spending and transaction history.");
+        if(LocateZone(p))return f.Build!=0?L("F    Найти инженера или его стройку.","F    Locate the engineer or work site."):
+            g.Dead?L("F    Показать выбранное место высадки на карте.","F    Find the selected spawn on the map."):
+            L("F    Показать своё положение на карте.","F    Locate your position on the map.");
         if(f.Build==Combat.OfficePage)return OfficeHelp(g);
         if(f.Build>0)
         {

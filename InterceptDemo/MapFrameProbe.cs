@@ -70,17 +70,29 @@ internal static class MapFrameProbe
             // Visit the actual tabs, then hold each scene still while changing
             // language, detail, the cursor over text and the viewport size.
             if(!game.MapOpen)game.Advance(player,new GameInput(Actions:new[]{(int)'M'}),FrameTrial.Step);
-            var tabs=new[]{(Desk.Map,-700),(Desk.Orders,-510),(Desk.Research,-74),(Desk.Build,205),(Desk.HQ,420)};
+            var tabs=new[]{Desk.Map,Desk.Orders,Desk.Research,Desk.Build,Desk.HQ,Desk.Inventory};
             var snapshots=new List<CombatSnapshot>();
-            foreach(var (tab,x) in tabs)
+            foreach(var tab in tabs)
             {
-                var d=new V(x,400,0)-game.ViewState().Front.Pointer;
+                var d=new V(CommandScreen.TabCenter(tab),400,0)-game.ViewState().Front.Pointer;
                 game.Advance(player,new GameInput(Dx:d.X,Dy:-d.Y,Fire:true){PointerScale=1},FrameTrial.Step);
                 game.Advance(player,default,FrameTrial.Step);
                 var state=game.ViewState();
                 if(display.Draw(scene,game.Time,player.Camera,state).CaptionPage?.Tab!=tab)
                     throw new InvalidOperationException($"Missing {tab} tab in {tag}");
                 snapshots.Add(state);
+                if(tab==Desk.Map)
+                {
+                    for(int i=0;i<2;i++)
+                    {
+                        var toggle=new V(-615,337,0)-game.ViewState().Front.Pointer;
+                        game.Advance(player,new GameInput(Dx:toggle.X,Dy:-toggle.Y,Fire:true){PointerScale=1},FrameTrial.Step);
+                        game.Advance(player,default,FrameTrial.Step);
+                        var wide=game.ViewState();
+                        if(wide.Field.View.Expanded!=(i==0))throw new InvalidOperationException("Panel toggle "+tag);
+                        if(i==0)snapshots.Add(wide);
+                    }
+                }
             }
             foreach(var size in new Size[]{new(1365,768),new(1366,768),new(1920,1080),new(992,812),
                                           new(2048,1024),new(2560,1440),new(1600,900),new(1280,720)})

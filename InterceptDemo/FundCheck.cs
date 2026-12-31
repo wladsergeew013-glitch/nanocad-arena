@@ -23,7 +23,7 @@ public sealed partial class Combat
         // This fixture isolates reserves and permissions after the base is operational.
         home.HQ.Lab=rival.HQ.Lab=3;home.HQ.Works=rival.HQ.Works=2;
         var f=home.Funds;
-        Key('M');Tap(-512,-266);
+        Key('M');Tap(544,340);
         Check(Snapshot().Fund?.Total==0&&MapOpen,"click budget");
         for(int i=0;i<8;i++)Key('8');
         for(int i=0;i<5;i++)Key('9');
