@@ -8,7 +8,7 @@ internal static class Mounts
     internal const Module Magnifiers=Module.Scope2|Module.Scope3|Module.Scope4;
     internal const Module Optics=Module.Focus|Magnifiers;
     internal const Module Barrels=Module.Brake|Module.Precision;
-    internal const Module Lower=Module.Arc|Module.SupportGrip;
+    internal const Module Lower=Module.Arc|Module.SupportGrip|Module.VerticalGrip;
     internal const Module Perks=Module.Bounty|Module.Medic|Module.Recycle;
     internal const Module Feed=Module.Tempo|Module.Extended|Module.Drum;
     internal const Module Visible=Optics|Barrels|Lower|Feed;
@@ -20,7 +20,8 @@ internal static class Mounts
     private static readonly Module[] extended={Module.None,Module.Tempo,Module.Extended};
     private static readonly Module[] drums={Module.None,Module.Tempo,Module.Extended,Module.Drum};
     private static readonly Module[] muzzles={Module.None,Module.Brake,Module.Precision};
-    private static readonly Module[] mounts={Module.None,Module.SupportGrip,Module.Arc};
+    private static readonly Module[] mounts={Module.None,Module.SupportGrip,Module.Arc,Module.VerticalGrip};
+    private static readonly Module[] handles={Module.None,Module.SupportGrip,Module.VerticalGrip};
     private static readonly Module[] grips={Module.None,Module.SupportGrip};
     private static readonly Module[] perks={Module.Bounty,Module.Medic,Module.Recycle};
     internal static Module[] Options(WeaponSpec gun,Socket socket)
@@ -46,7 +47,8 @@ internal static class Mounts
             Socket.Muzzle when gun.Shape is "pistol" or "shotgun" or "rifle" or "smg"
                 or "sniper" or "machinegun" or "vapor"=>muzzles,
             Socket.Lower when gun.Shape is "rifle" or "smg"=>mounts,
-            Socket.Lower when gun.Shape is "shotgun" or "machinegun" or "sniper"=>grips,
+            Socket.Lower when gun.Shape=="machinegun"=>handles,
+            Socket.Lower when gun.Shape is "shotgun" or "sniper"=>grips,
             Socket.Perks=>perks,
             _=>empty
         };
@@ -64,12 +66,12 @@ internal static class Mounts
     {
         Module.Extended=>650,Module.Drum=>1250,
         Module.Scope2=>900,Module.Scope3=>1050,Module.Scope4=>1250,
-        Module.Brake=>450,Module.Precision=>550,Module.SupportGrip=>400,
+        Module.Brake=>450,Module.Precision=>550,Module.SupportGrip=>400,Module.VerticalGrip=>550,
         Module.None=>0,_=>Combat.Costs[System.Numerics.BitOperations.TrailingZeroCount((uint)m)]
     };
     internal static int XP(Module m)=>m switch
     {
-        Module.Extended or Module.Scope2 or Module.Brake=>35,Module.Scope3 or Module.Precision=>70,
+        Module.Extended or Module.Scope2 or Module.Brake=>35,Module.VerticalGrip or Module.Scope3 or Module.Precision=>70,
         Module.Drum or Module.Scope4=>100,Module.SupportGrip or Module.None=>0,
         _=>Combat.ModuleXP(System.Numerics.BitOperations.TrailingZeroCount((uint)m))
     };
@@ -90,7 +92,7 @@ internal static class Mounts
         int n=Zoom(w,installed);
         return n>0?Math.Atan(1d/n)*360/Math.PI:w.Shape=="pistol"?71:65;
     }
-    internal static double Impulse(Module m)=>(m&Module.Brake)!=0?.75:1;
+    internal static double Impulse(Module m)=>((m&Module.Brake)!=0?.75:1)*((m&Module.VerticalGrip)!=0?.80:1);
     internal static double Scatter(Module m)=>((m&Module.Precision)!=0?.82:1)*((m&Module.SupportGrip)!=0?.88:1);
     internal static int Capacity(WeaponSpec w,Module m)=>w.Magazine+((m&Feed) switch
     {

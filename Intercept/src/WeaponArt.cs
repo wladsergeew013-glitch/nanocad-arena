@@ -109,10 +109,27 @@ internal static partial class WorldArt
                     mesh.Round(m+along*(.6+j*1.5),m+along*(1.32+j*1.5),right,1.76,1.76,
                         WeaponMesh.Iron);
                 mesh.Round(m-along*.41,m-along*.35,right,1.06,1.06,WeaponMesh.Iron);
-                var strip=m-right*1.66+up*.16;
                 int accent=plan.Collective?0x50F4EC:0xFF8A41;
-                mesh.Bevel(strip+along*4.77,strip+along*7.14,up,.83,.33,WeaponMesh.Seal);
-                mesh.Part(strip+along*5.2-right*.35,strip+along*6.86-right*.35,up,.24,.09,launcher?WeaponMesh.Lamp:accent);
+                for(int side=-1;side<=1;side+=2)
+                {
+                    var outwards=right*side;
+                    var strip=m+outwards*1.66+up*.16;
+                    if(plan.Collective)
+                    {
+                        mesh.Bevel(strip+along*.34,strip+along*6.24,up,.94,.46,WeaponMesh.Plate,.78);
+                        mesh.Bevel(strip+along*.82+outwards*.44,strip+along*5.97+outwards*.44,up,.54,.2,WeaponMesh.Seal);
+                        for(int j=0;j<4;j++)
+                        {
+                            V glow=strip+along*(1.12+j*1.24)+outwards*.66;
+                            mesh.Part(glow,glow+along*.76,up,.29,.08,launcher?WeaponMesh.Lamp:accent);
+                        }
+                    }
+                    else
+                    {
+                        mesh.Bevel(strip+along*4.77,strip+along*6.72,up,.83,.33,WeaponMesh.Seal);
+                        mesh.Part(strip+along*5.2+outwards*.35,strip+along*6.47+outwards*.35,up,.24,.09,launcher?WeaponMesh.Lamp:accent);
+                    }
+                }
                 mesh.Round(m+along*6.76,m+along*7.03,right,1.83,1.83,accent);
             }
         }
@@ -242,15 +259,21 @@ internal static partial class WorldArt
         m.Round(wrist-across*1.64+Z,thumb,Z,1.22,1.31,glove,.68,true);
         m.Round(thumb-forward*.35,thumb+forward*1.54+Z*.24,across,.8,.82,cap,.77,true);
         if(gun.Pistol||gun.Blade)return;
-        // The support glove releases the handguard, clears the module
-        // on its outer side and closes on the ridged sleeve under the barrel.
-        var normal=(parts&Module.Arc)!=0?gun.Rest+new V(-.82,1.8,-.4):
-            (parts&Module.SupportGrip)!=0?gun.Rest+new V(-.34,-.6,-1.56):gun.Rest;
-        V saddle=gun.LauncherGrip;
-        double open=4*transfer*(1-transfer);
-        var edgeL=normal+(saddle-normal)*transfer+new V(-2.2,-1.35,-1.93)*open;
+        if((parts&Mounts.Lower)!=0)
+        {
+            var hold=Foregrip(gun,default,forward,across,parts&Mounts.Lower,transfer);
+            V start=hold.Wrist+new V(-9.9,-12.1,-7.4);
+            V arm=hold.Wrist-start;
+            void Sleeve(double a,double b,double r,int c)=>m.Round(start+arm*a,start+arm*b,across,r,r*.93,c,.96,true);
+            Sleeve(0,.63,4.32,0x243E58);Sleeve(.62,.71,4.15,cap);
+            Sleeve(.71,.74,3.98,light);Sleeve(.74,.82,3.93,recess);
+            Sleeve(.82,.88,3.89,0xDC7835);Sleeve(.88,1.05,3.74,glove);
+            Fist(m,hold,true);
+            return;
+        }
+        V edgeL=gun.Rest;
         V l=edgeL+new V(-gun.Radius*.85,-1.24,-3.44);
-        V bend=l+new V(-8.1-transfer*2.91,-13.1,-6.7+transfer*1.53);
+        V bend=l+new V(-8.1,-13.1,-6.7);
         V Band(double t)=>bend+(l-bend)*t;
         void Cuff(double a,double b,double r,int c)=>m.Round(Band(a),Band(b),across,r,r*.995,c,.945,true);
         Cuff(.02,.58,4.6,0x224265);

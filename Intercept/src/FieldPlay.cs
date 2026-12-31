@@ -3,7 +3,7 @@ namespace CadDustLab;
 [Flags] public enum Module
 {
     None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32,
-    Scope2=64, Scope3=128, Scope4=256, Brake=512, Precision=1024, SupportGrip=2048, Extended=4096, Drum=8192
+    Scope2=64, Scope3=128, Scope4=256, Brake=512, Precision=1024, SupportGrip=2048, Extended=4096, Drum=8192, VerticalGrip=16384
 }
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,

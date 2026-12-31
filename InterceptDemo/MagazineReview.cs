@@ -3,11 +3,17 @@ namespace CadDustLab;
 
 internal sealed partial class GameWindow
 {
-    internal void MagazineReview(string folder)
+    internal void MagazineReview(string folder)=>ReviewAttachments(folder,"magazine-check",
+        (game,player,profile,report,snap)=>game.ReviewMagazine(player,profile,report,snap));
+    internal void GripReview(string folder)=>ReviewAttachments(folder,"grip-check",
+        (game,player,profile,report,snap)=>game.ReviewGrip(player,profile,report,snap));
+
+    private delegate void AttachmentScenario(Combat game,Player player,string profile,TextWriter report,Action<string,Frame> snap);
+    private void ReviewAttachments(string folder,string test,AttachmentScenario scenario)
     {
         Directory.CreateDirectory(folder);
         using var sample=new Canvas();
-        using var report=new StreamWriter(Path.Combine(folder,"magazine-check.txt"),false){AutoFlush=true};
+        using var report=new StreamWriter(Path.Combine(folder,test+".txt"),false){AutoFlush=true};
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier,ArenaDefinition.Foundry})
         {
             var scene=Scene.Load(map);
@@ -19,8 +25,8 @@ internal sealed partial class GameWindow
                 using var surface=Graphics.FromImage(page);
                 sample.Resize(page.Size);
                 var game=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,lang,false),3493);
-                string profile=Path.Combine(folder,"magazine-check",Guid.NewGuid().ToString("N"));
-                game.ReviewMagazine(new Player(scene),profile,report,(name,frame)=>{
+                string profile=Path.Combine(folder,test,Guid.NewGuid().ToString("N"));
+                scenario(game,new Player(scene),profile,report,(name,frame)=>{
                     sample.Paint(surface,frame,false,null);
                     page.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
                 });
@@ -140,7 +146,7 @@ public sealed partial class Combat
         foreach(var variant in Mounts.Options(gun,Socket.Feed))
         {
             if(!Demolition&&!scene.Arena.Snow&&variant is Module.Drum or Module.Extended)
-                Require(Workbench.FeedFramed(gun,Side<0,variant),"full preview "+gun.Id+" "+variant);
+                Require(Workbench.AttachmentFramed(gun,Side<0,variant),"full preview "+gun.Id+" "+variant);
             var fit=new Fitting(gun.Id,variant,0);
             if(gun.Category>0)Require(fit.Allowed(gun.Category==1)&&Mounts.Capacity(gun,variant)>=gun.Magazine&&
                 Mounts.Reload(variant)>0,"legal feed "+gun.Id+" "+variant);
@@ -150,9 +156,9 @@ public sealed partial class Combat
 
 internal static partial class Workbench
 {
-    internal static bool FeedFramed(WeaponSpec gun,bool east,Module part)
+    internal static bool AttachmentFramed(WeaponSpec gun,bool east,Module part)
     {
-        var camera=new Camera(gun,east,new BenchView(Socket.Feed,0,.32,.16,1,false));
+        var camera=new Camera(gun,east,new BenchView(Mounts.Slot(part),0,.32,.16,1,false));
         var points=WorldArt.DisplayWeapon(gun,camera.Eye,0,east,0,part).SelectMany(q=>q.Points).Select(camera.Project).ToArray();
         return points.Length>0&&points.All(p=>InModel(p));
     }

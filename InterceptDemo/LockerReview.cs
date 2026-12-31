@@ -174,7 +174,7 @@ public sealed partial class Combat
             Reject(With(0,new("galil",Module.Focus|Module.Scope2,0)),"two optics");
             Reject(With(0,new("aug",Module.Scope3,0)),"integral optic replacement");
             Reject(With(0,new("ak47",Module.Arc|Module.SupportGrip,0)),"duplicate lower rail");
-            Reject(With(0,new("ak47",(Module)0x4000,0)),"unknown module");
+            Reject(With(0,new("ak47",(Module)0x8000,0)),"unknown module");
             Reject(With(0,new("ak47",0,9)),"bad paint");
             File.WriteAllText(file,new string('X',4097));
             Test(InfantryPreset.Read(profile,east,1)==null,"reject oversized profile");

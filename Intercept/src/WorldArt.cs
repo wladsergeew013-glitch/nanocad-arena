@@ -287,14 +287,16 @@ internal static partial class WorldArt
             V shoulder=chest+ax*s*(heavy?13.5:scout?10:12);
             V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
             V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(s<0&&!plan.Pistol?51+plan.Rest.Z-bob:48-bob);
-            if(s<0&&(actor.Attachments&Module.Arc)!=0)
+            var lower=actor.Attachments&Mounts.Lower;
+            bool gripping=s<0&&!actor.Working&&!actor.Throw.Active&&actor.CareGoal==null&&lower!=Module.None;
+            GripFrame holdFrame=default;
+            if(gripping)
             {
                 double u=actor.HandTransfer;
                 u=u*u*(3-2*u);
-                double hold=actor.Launcher?u:1-u;
-                var at=plan.LauncherGrip;
-                var under=mount+f*(at.Y-2.6)+r*(at.X-.64)+Z*(at.Z-1.83);
-                wrist+=(under-wrist)*hold-r*(5*hold*(1-hold));
+                holdFrame=Foregrip(plan,mount,f,r,lower,actor.Launcher?u:1-u);
+                wrist=holdFrame.Wrist;
+                elbow-=r*2.9+Z*2.51;
             }
             if(s<0&&(plan.Pistol||plan.Blade))
             {
@@ -369,6 +371,7 @@ internal static partial class WorldArt
                 FieldGuard(mesh,actor,knee,ankle,f,ax,heavy?8:scout?4.7:6.1,detail);
             }
             if(actor.Throw.Active)continue;
+            if(gripping){Fist(mesh,holdFrame,detail);continue;}
             if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
             {
                 if(s>0)Fist(mesh,knife.Frame,detail);

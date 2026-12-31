@@ -70,12 +70,23 @@ internal static partial class Workbench
             s.Box(Right,y,481,63,current?0x1B4248:hit==Option+i?0x20384B:Panel);
             if(current)s.Box(Right,y,4,63,Mint);
             PartIcon(s,slot,m,i,tone,y+31,g);
-            s.T(346,y+(slot==Socket.Feed?33:23),Name(w,slot,m,i,east,g.Language),18,current?Mint:Ink);
+            s.T(346,y+(slot==Socket.Feed||slot==Socket.Lower&&n>1?33:23),Name(w,slot,m,i,east,g.Language),18,current?Mint:Ink);
             if(slot==Socket.Feed)
             {
                 double time=ReloadSeconds(g,m);
                 string unitName=east?L(" ед."," units"):L(" патр."," rounds");
                 s.T(346,y+10,Mounts.Capacity(w,m)+unitName+"    /    "+time.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+L(" с"," s"),15,Muted);
+            }
+            if(slot==Socket.Lower&&n>1)
+            {
+                string detail=m switch
+                {
+                    Module.VerticalGrip=>L("Отдача  −20%","Kick  −20%"),
+                    Module.SupportGrip=>L("Разброс  −12%","Spread  −12%"),
+                    Module.Arc=>L("СКМ  /  граната каждые 8 с","MMB  /  grenade every 8 s"),
+                    _=>L("Штатные характеристики","Base handling")
+                };
+                s.T(346,y+10,detail,15,Muted);
             }
             if(n==1&&!fixedOptic)continue;
             if(live)s.Tick(716,y+31,Mint);

@@ -36,7 +36,7 @@ internal static class Program
         bool arrivals=args.Length==2&&args[0] is "--arrival-test" or "--arrival-take";
         bool sightsTest=args.Length==2&&args[0]=="--sights-test";
         bool grenadeTest=args.Length==2&&args[0] is "--grenade-test" or "--grenade-take" or "--grenade-side";
-        bool commandTest=args.Length==2&&(args[0] is "--command-test" or "--career-test" or "--magazine-test");
+        bool commandTest=args.Length==2&&(args[0] is "--command-test" or "--career-test" or "--magazine-test" or "--grip-test");
         bool careTest=args.Length==2&&args[0]=="--care-test";
         bool soundTest=args.Length==2&&args[0]=="--sound-test";
         bool structures=args.Length==2&&args[0] is "--structures-test" or "--structures-take";
@@ -65,6 +65,7 @@ internal static class Program
             else if(sightsTest)window.SightsReview(args[1]);
             else if(strikeTest)window.StrikeReview(args[1]);
             else if(grenadeTest)window.GrenadeReview(args[1],args[0]!="--grenade-test",args[0]=="--grenade-side");
+            else if(commandTest&&args[0]=="--grip-test")window.GripReview(args[1]);
             else if(commandTest&&args[0]=="--magazine-test")window.MagazineReview(args[1]);
             else if(commandTest&&args[0]=="--career-test")window.CareerReview(args[1]);
             else if(commandTest)window.CommandReview(args[1]);

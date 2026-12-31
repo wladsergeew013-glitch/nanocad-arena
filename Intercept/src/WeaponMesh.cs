@@ -62,8 +62,10 @@ internal sealed partial class WeaponMesh
     internal readonly double GroundClearance;
     internal double Length {get;private set;}
     internal bool Collective {get;}
+    // Anchor in weapon coordinates for both cameras. Keep fingers ahead of the magazine.
+    internal V VerticalRoot=>new(0,Math.Max(Rest.Y+.85,FeedRoot.Y+5.25),Rest.Z+.24);
+    internal V AngledHold=>Rest+new V(-.34,-.6,-1.56);
     internal V LauncherRoot=>new(0,Math.Max(13,Math.Min(Rest.Y-.89,Mouth.Y-9.67)),-Radius-1.42);
-    internal V LauncherGrip=>LauncherRoot+new V(-1.28,.85,1.14);
     internal bool IntegralScope=>gun.Id=="aug";
     internal const double IlosAxis=4.56;
     internal double LensLine=>IntegralScope?(Collective?4.33:IlosAxis):Sight+2.35;

@@ -20,6 +20,23 @@ internal static partial class WorldArt
         V back=index.Cross(forward).Unit;
         return new(center,index*(left?1:-1),back.Cross(index),back);
     }
+    private static GripFrame Foregrip(WeaponMesh gun,V origin,V along,V right,Module lower,double transfer)
+    {
+        V up=right.Cross(along);
+        V Place(V v)=>origin+right*v.X+along*v.Y+up*v.Z;
+        if(lower==Module.VerticalGrip)
+            return new(Place(gun.VerticalRoot)-up*4.9,up,along,right*(-1));
+
+        // Keep the receiver still. The palm rotates out, clears the sleeve,
+        // then closes around its rear ribs. Both cameras use the same path.
+        bool tube=lower==Module.Arc;
+        double t=tube?transfer:0,open=4*t*(1-t);
+        V seat=tube?Place(gun.LauncherRoot)+along*(5.32-3.93*t)-up*(.44+2.6*open)-right*(2.37*open):
+            Place(gun.AngledHold)-up*.76;
+        double tilt=.45+.21*t+.3*open;
+        V knuckles=right*Math.Cos(tilt)+up*Math.Sin(tilt);
+        return new(seat,along,knuckles,along.Cross(knuckles));
+    }
     private static void Carry(Mesh m,WeaponMesh plan)
     {
         V f=new(0,1,0),x=new(1,0,0);

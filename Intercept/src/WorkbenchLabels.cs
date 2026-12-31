@@ -28,6 +28,7 @@ internal static partial class Workbench
             Module.Extended=>east?L("Усиленная ячейка","High-capacity cell"):L("Увеличенный","Extended"),
             Module.Drum=>east?L("Плазменный ротор","Plasma rotor"):L("Барабан","Drum"),
             Module.Tempo=>east?L("Быстрая ячейка","Rapid cell"):L("Быстрый съём","Fast mag"),
+            Module.VerticalGrip=>east?L("Сервопривод","Servo damper"):L("Вертикальная рукоять","Vertical grip"),
             Module.SupportGrip=>east?L("Опора","Brace"):L("Упор","Angled grip"),
             Module.Arc=>east?L("Ионная дуга","Ion launcher"):L("Гранатомёт","Launcher"),
             Module.Bounty=>L("Контракт","Bounty"),
@@ -62,6 +63,7 @@ internal static partial class Workbench
             Module.Tempo=>L("Время перезарядки −26%","Reload time −26%"),
             Module.Extended=>L("Перезарядка на 15% дольше штатной","15% longer reload than standard"),
             Module.Drum=>L("Перезарядка на 32% дольше штатной","32% longer reload than standard"),
+            Module.VerticalGrip=>L("Снижает отдачу каждого выстрела на 20%","20% less kick per shot"),
             Module.SupportGrip=>L("На 12% меньше разброс","12% tighter spread"),
             Module.Arc=>L("СКМ меняет режим. Перезарядка 8 с","MMB switches fire modes. 8 s cooldown"),
             Module.Bounty=>g.Bomb.Enabled?L("900 кредитов за устранение","900 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),
@@ -117,6 +119,20 @@ internal static partial class Workbench
             s.Box(x-17,y-5,34,10,tone);s.Box(x-17,y-10,5,20,tone);
             if(m==Module.Brake)for(int j=0;j<3;j++)s.Box(x-6+j*7,y-1,4,7,Bg);
             else s.Box(x+11,y-7,3,14,tone);
+        }
+        else if(m==Module.VerticalGrip)
+        {
+            s.Box(x-15,y+9,30,5,tone);
+            s.Box(x-6,y-12,12,22,tone);
+            for(int j=0;j<3;j++)s.Box(x-6,y+3-5*j,9,2,Bg);
+            s.Box(x-9,y-15,18,4,tone);
+        }
+        else if(m==Module.Arc)
+        {
+            s.Box(x-14,y+7,23,4,tone);
+            s.Box(x-17,y-8,31,13,tone);
+            for(int j=0;j<3;j++)s.Box(x-14+5*j,y-6,2,9,Bg);
+            s.Box(x+13,y-10,5,17,tone);
         }
         else if(m==Module.SupportGrip)
         {

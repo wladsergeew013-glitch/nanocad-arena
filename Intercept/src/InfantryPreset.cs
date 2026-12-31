@@ -28,10 +28,10 @@ internal readonly record struct Fitting(string Id,Module Parts,int Finish)
     {
         int need=(book?.Score??default).WeaponNeed(Id);
         int mastery=book?.Mastery(Id)??0;
-        for(int bit=1;bit<=(int)Module.Drum;bit<<=1)
+        // Visit the fitted flags themselves so a new socket option cannot skip its XP gate.
+        for(int bits=(int)(Parts&(Mounts.Visible|Mounts.Perks));bits!=0;bits&=bits-1)
         {
-            if(((int)Parts&bit)==0)continue;
-            var part=(Module)bit;
+            var part=(Module)(bits&-bits);
             int gate=Mounts.XP(part);
             if((part&Mounts.Perks)!=0||mastery<gate)need=Math.Max(need,gate);
         }

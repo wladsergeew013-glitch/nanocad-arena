@@ -67,6 +67,47 @@ internal static partial class WorldArt
             }
             mesh.Round(At(end),At(end+.03),right,radius*.64,radius*.64,carbon,1,true);
         }
+        if((parts&Module.VerticalGrip)!=0)
+        {
+            V root=origin+along*plan.VerticalRoot.Y+up*plan.VerticalRoot.Z;
+            V Drop(double d)=>root-up*d;
+            mesh.Bevel(root-along*2.59,root+along*2.63,right,1.67,.88,iron);
+            mesh.Bevel(Drop(.3),Drop(1.47),right,1.66,1.69,seal,.83);
+            if(plan.Collective)
+            {
+                // A servo couples to the weapon directly, with two outer return struts.
+                mesh.Bevel(Drop(1.21),Drop(5.43),right,1.05,1.06,carbon,.81);
+                mesh.Round(Drop(1.32),Drop(4.64),right,1.56,1.46,accent,.89,true);
+                for(int j=0;j<3;j++)
+                    mesh.Round(Drop(1.55+j*1.14),Drop(1.78+j*1.14),right,1.66,1.53,seal,.98,true);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V arm=along*s;
+                    mesh.Bevel(Drop(.63)+arm*1.93,Drop(4.93)+arm*1.39,right,1.78,.69,silver,.65);
+                    mesh.Bevel(Drop(4.91)+arm*1.39,Drop(5.84)+arm*.35,right,1.18,.5,rim,.8);
+                    V bearing=Drop(.52)+right*(s*1.72);
+                    mesh.Round(bearing,bearing+right*(s*.28),up,.62,.62,rim);
+                }
+                mesh.Round(Drop(4.52),Drop(5.22),right,1.53,1.53,seal,.89);
+                mesh.Bevel(Drop(5.52),Drop(5.99),right,1.11,1.11,iron,.84);
+            }
+            else
+            {
+                mesh.Round(Drop(1.17),Drop(8.46),right,1.38,1.53,seal,1,true);
+                mesh.Bevel(Drop(1.38),Drop(2.07),right,1.55,1.69,accent,.88);
+                for(int j=0;j<5;j++)
+                    mesh.Round(Drop(2.48+j*1.09),Drop(3.19+j*1.09),right,1.52,1.62,iron,.96);
+                mesh.Round(Drop(7.98),Drop(8.81),right,1.53,1.69,iron,1.19,true);
+                mesh.Round(Drop(8.79),Drop(9.14),right,1.81,1.96,seal,.85,true);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    var bolt=root+right*(s*1.67)-along*1.12;
+                    mesh.Round(bolt,bolt+right*(s*.19),up,.5,.5,rim);
+                    mesh.Bevel(Drop(2.04)+right*(s*1.46),Drop(7.98)+right*(s*1.46),along,.63,.24,seal);
+                    mesh.Part(Drop(2.52)+right*(s*1.73),Drop(3.83)+right*(s*1.73),along,.29,.08,accent);
+                }
+            }
+        }
         if((parts&Module.SupportGrip)!=0)
         {
             V saddle=origin+along*plan.Rest.Y+up*(plan.Rest.Z+.29);
