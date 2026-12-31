@@ -86,30 +86,56 @@ internal static class Updates
         return Task.Run(()=>Install(true,limit.Token,Access.Http,Dir)).GetAwaiter().GetResult();
     }
 
+    // GitHub switches the stable release aliases one at a time. A transient
+    // missing alias or broken connection is retryable. Invalid data never is.
+    private static async Task<T> ReadChannel<T>(Func<Task<T>> read,CancellationToken stop)
+    {
+        for(int attempt=0;;attempt++)
+        {
+            stop.ThrowIfCancellationRequested();
+            try{return await read();}
+            catch(HttpRequestException ex) when(attempt<2&&
+                (ex.StatusCode==null||(int)ex.StatusCode is 404 or 408 or 500 or 502 or 503 or 504)){}
+            catch(HttpIOException) when(attempt<2){}
+            catch(OperationCanceledException) when(attempt<2&&!stop.IsCancellationRequested){}
+            await Task.Delay(attempt==0?600:1800,stop);
+        }
+    }
+
     internal static async Task<Release> Probe(HttpClient client,CancellationToken stop)
     {
         using var deadline=CancellationTokenSource.CreateLinkedTokenSource(stop);
         deadline.CancelAfter(TimeSpan.FromSeconds(15));
-        string text=await client.GetStringAsync(Channel+"desktop.txt",deadline.Token);
+        string text=await ReadChannel(()=>client.GetStringAsync(Channel+"desktop.txt",deadline.Token),deadline.Token);
         return Parse(text.Trim())??throw new InvalidDataException("Неверная подпись выпуска.");
     }
 
     private static async Task Fetch(HttpClient client,string name,string path,string hash,CancellationToken stop,Action<long,long>? progress)
     {
-        progress?.Invoke(0,0);
-        using var response=await client.GetAsync(Channel+name,System.Net.Http.HttpCompletionOption.ResponseHeadersRead,stop);
-        response.EnsureSuccessStatusCode();
-        await using var source=await response.Content.ReadAsStreamAsync(stop);
+        // Only the private staging file is writable. A retry restarts at zero,
+        // never appends to a truncated download or touches the running version.
         await using(var target=new FileStream(path,FileMode.CreateNew,FileAccess.Write,FileShare.None))
         {
             byte[] buf=new byte[81920];
-            int n;
-            while((n=await source.ReadAsync(buf,stop))>0)
+            await ReadChannel(async ()=>
             {
-                if(target.Length+n>150_000_000)throw new InvalidDataException("Слишком большой файл.");
-                await target.WriteAsync(buf.AsMemory(0,n),stop);
-                progress?.Invoke(target.Length,response.Content.Headers.ContentLength??0);
-            }
+                target.SetLength(0);target.Position=0;
+                progress?.Invoke(0,0);
+                using var response=await client.GetAsync(Channel+name+"?sha256="+hash,
+                    HttpCompletionOption.ResponseHeadersRead,stop);
+                response.EnsureSuccessStatusCode();
+                long? total=response.Content.Headers.ContentLength;
+                await using var source=await response.Content.ReadAsStreamAsync(stop);
+                for(int n;(n=await source.ReadAsync(buf,stop))>0;)
+                {
+                    if(target.Length+n>150_000_000)throw new InvalidDataException("Слишком большой файл.");
+                    await target.WriteAsync(buf.AsMemory(0,n),stop);
+                    progress?.Invoke(target.Length,total??0);
+                }
+                if(total!=null&&target.Length<total)
+                    throw new HttpRequestException("Загрузка прервалась.");
+                return target.Length;
+            },stop);
         }
         if(!Matches(path,hash))throw new InvalidDataException("Не совпадает SHA-256. Повторите проверку позже.");
     }

@@ -7,7 +7,7 @@ namespace CadDustLab;
 
 // Project a CAD frame onto a letterboxed 1600 x 900 canvas. Reuse GDI objects,
 // including the point buffers for the many short polygons in each frame.
-internal sealed class Canvas : IDisposable
+internal sealed partial class Canvas : IDisposable
 {
     private readonly Dictionary<int, PointF[]> buffers = new();
     private readonly Dictionary<float, Font> fonts = new();
@@ -18,6 +18,9 @@ internal sealed class Canvas : IDisposable
     private Size surface;
     private Bitmap? layer;
     private Graphics? inkSurface;
+    internal ReadOnlySpan<int> ComposedPixels=>pixels;
+    // The test surface always draws scanlines and fresh text for comparison.
+    internal bool SerialReference {get;init;}
     public bool CanCompose=>surface.Width>0&&surface.Height>0&&(long)surface.Width*surface.Height<=9000000;
     private int[] pixels=Array.Empty<int>();
 
@@ -27,7 +30,7 @@ internal sealed class Canvas : IDisposable
         {
             inkSurface?.Dispose();inkSurface=null;
             layer?.Dispose();layer=null;
-            surface=size;pixels=Array.Empty<int>();
+            surface=size;pixels=Array.Empty<int>();captions?.Clear();
         }
         float next = Math.Max(.01f, Math.Min(size.Width / 1600f, size.Height / 900f));
         left = (size.Width - 1600 * next) / 2;
@@ -58,11 +61,12 @@ internal sealed class Canvas : IDisposable
 
     private static Color Ink(int rgb) => Color.FromArgb(unchecked((int)0xff000000) | rgb);
 
-    private void Text(Graphics g, string text, PointF p, double height, int color)
+    private void Text(Graphics g, string text, PointF p, double height, int color, Captions? cache=null)
     {
         float pixels = Math.Max(1f, MathF.Round((float)height * scale * 2) / 2);
         if (!fonts.TryGetValue(pixels, out var font))
             fonts[pixels] = font = new Font("Consolas", pixels, FontStyle.Regular, GraphicsUnit.Pixel);
+        if(cache!=null&&Stamp(cache,g,text,p,font,pixels,color))return;
         brush.Color = Ink(color);
         g.DrawString(text, font, brush, p.X, p.Y - pixels, format);
     }
@@ -80,7 +84,7 @@ internal sealed class Canvas : IDisposable
             layer=new Bitmap(width,height,width*4,PixelFormat.Format32bppPArgb,
                 Marshal.UnsafeAddrOfPinnedArrayElement(pixels,0));
         }
-        raster.Draw(frame,pixels,width,height,left,top,scale,fine);
+        raster.Draw(frame,pixels,width,height,left,top,scale,fine,SerialReference);
         RasterEnd=System.Diagnostics.Stopwatch.GetTimestamp();
     }
 
@@ -133,8 +137,15 @@ internal sealed class Canvas : IDisposable
             else g.DrawLines(pen, points);
         }
         g.TextRenderingHint = TextRenderingHint.AntiAliasGridFit;
+        // Only the surrounding panels have stable labels. The moving map
+        // itself, screenshots and unpinned graphics take the normal GDI path.
+        var cache=!SerialReference&&frame.CaptionPage is {} page&&ReferenceEquals(g,inkSurface)
+            ?(captions??=new()).For(page):null;
         foreach (var label in frame.Labels)
-            Text(g, label.Text, Project(label.Position), label.Height, label.Color);
+        {
+            var a=label.Position;
+            Text(g,label.Text,Project(a),label.Height,label.Color,a.X>=35||a.Y>210||a.Y< -248?cache:null);
+        }
         if (fps != null)
         {
             brush.Color = Ink(0x101C2B);

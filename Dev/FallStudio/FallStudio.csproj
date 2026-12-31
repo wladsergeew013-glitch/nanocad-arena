@@ -14,6 +14,6 @@
   </PropertyGroup>
   <Import Project="../../Intercept/Gameplay.props" />
   <ItemGroup>
-    <Compile Include="../../InterceptDemo/Canvas.cs;../../InterceptDemo/BandRaster.cs" />
+    <Compile Include="../../InterceptDemo/Canvas.cs;../../InterceptDemo/Canvas.Captions.cs;../../InterceptDemo/BandRaster.cs" />
   </ItemGroup>
 </Project>

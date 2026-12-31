@@ -8,12 +8,15 @@ internal static partial class CommandScreen
     internal static bool OverSupport(V p)=>p.X>=85&&p.X<=745&&p.Y>=-35&&p.Y<12;
     internal static bool OnMap(V p)=>TacticalView.Contains(p);
     internal static bool CruiserButton(V p)=>p.X>=-268&&p.X<=-4&&p.Y>=238&&p.Y<274;
-    internal static Frame Render(PlanDrawing plan,CombatSnapshot g)
+    internal static Frame Render(PlanDrawing plan,CombatSnapshot g,DisplayProjection? display=null)
     {
         if(g.Fund is {} fund)return FundScreen.Draw(g,fund);
         if(g.Field.Garage)return Hangar.Draw(g);
-        var shapes=new List<ScreenPolygon>();var labels=new List<ScreenLabel>();var lines=new List<ScreenStroke>();
         var field=g.Field;var h=g.Economy.Home;var front=g.Front;
+        // The coastal plan draws more geometry before cropping. Size for a
+        // typical frame without sharing mutable lists between render workers.
+        var shapes=display?.Faces??new List<ScreenPolygon>(field.Tree?1152:plan.Terrain.Coast==null?1728:2304);
+        var labels=new List<ScreenLabel>(144);var lines=new List<ScreenStroke>();
         string L(string ru,string en)=>g.Language.Pick(ru,en);
         void Box(double x,double y,double w,double height,int c)=>PortHud.Box(shapes,x,y,w,height,c);
         void T(double x,double y,string text,double size=19,int c=ink)=>labels.Add(new(new(x,y,90),text,size,c));
@@ -321,6 +324,6 @@ internal static partial class CommandScreen
         if(field.BoxStart is {} startPoint)SelectionBox(shapes,startPoint,tip);
         if(field.Targeting.Action!=0&&OnMap(tip))TargetCross(g,shapes);
         else shapes.Add(new(new[]{tip,tip+new V(7,-24,0),tip+new V(12,-13,0),tip+new V(23,-11,0)},ink));
-        return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=lines};
+        return new(shapes,g.PlayerEye,0,0){Labels=labels,Strokes=lines,CaptionPage=(CurrentDesk(g),g.Language)};
     }
 }

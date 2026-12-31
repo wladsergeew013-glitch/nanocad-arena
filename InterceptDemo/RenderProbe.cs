@@ -96,7 +96,7 @@ internal static class RenderProbe
         static double Ms(long v)=>v*1000d/Stopwatch.Frequency;
         if(faults.BaseStream.Length!=0)throw new InvalidOperationException("Failed CAD frames. See faults.txt");
     }
-    private static string Raw(Frame frame)
+    internal static string Raw(Frame frame)
     {
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         Span<int> item=stackalloc int[3];
@@ -108,7 +108,7 @@ internal static class RenderProbe
         }
         return Convert.ToHexString(hash.GetHashAndReset());
     }
-    private static string Signature(VectorBatch batch)
+    internal static string Signature(VectorBatch batch)
     {
         using var hash=IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach(var chunk in batch.Chunks)

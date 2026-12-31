@@ -54,7 +54,7 @@ $exe = Join-Path $demo 'InterceptDemo.exe'
 if ($Verify) {
     $run = Join-Path $proof ([Guid]::NewGuid().ToString('N'))
     $visual = New-Item -Path (Join-Path $run 'windows') -ItemType Directory -Force
-    foreach ($test in '--verify','--garage-test','--crews-test','--supply-test','--cabin-test','--tactics-test','--engineer-test','--sights-test','--command-test') {
+    foreach ($test in '--verify','--garage-test','--crews-test','--supply-test','--cabin-test','--tactics-test','--engineer-test','--sights-test','--command-test','--map-render-test') {
         $child = Start-Process -FilePath $exe -WorkingDirectory $demo -WindowStyle Hidden -PassThru -Wait -ArgumentList $test, ('"' + $visual.FullName + '"')
         if ($child.ExitCode -ne 0) { throw "EXE $test failed. See $($visual.FullName)\error.txt" }
     }

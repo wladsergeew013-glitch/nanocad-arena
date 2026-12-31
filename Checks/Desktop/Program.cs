@@ -92,11 +92,57 @@ try
     await manual.Pending;
     Require(manual.State.Phase==UpdatePhase.Failed&&mock.Requests.Count(x=>x==binary)==fetched,"release changed before confirmation");
     mock.Files["desktop.txt"]=Encoding.UTF8.GetBytes(token);
+    // A public alias can briefly disappear while the next release is staged.
+    var flaky=new FakeHandler();
+    using var interrupted=new HttpClient(flaky);
+    flaky.Files[binary]=bytes;
+    flaky.Files["desktop.txt"]=Encoding.UTF8.GetBytes(token);
+    string recover=Path.Combine(test.FullName,"retry");
+    string selected=Path.Combine(recover,"active.txt");
+    var previous=Sign("update",row.Replace(".42.",".41."));
+    Access.Save(selected,previous);
+    flaky.Next.Enqueue(new(System.Net.HttpStatusCode.NotFound));
+    flaky.Next.Enqueue(new(){Content=new ByteArrayContent(flaky.Files["desktop.txt"])});
+    flaky.Next.Enqueue(new(System.Net.HttpStatusCode.ServiceUnavailable));
+    var part=new ByteArrayContent(bytes[..7]);
+    part.Headers.ContentLength=bytes.Length;
+    flaky.Next.Enqueue(new(){Content=part});
+    int starts=0;
+    await Updates.Install(false,default,interrupted,recover,progress:(n,_)=>
+    {
+        Require(Access.Read(selected)==previous,"premature release switch");
+        if(n==0)starts++;
+    });
+    Require(starts==3&&flaky.Requests.SequenceEqual(["desktop.txt","desktop.txt",binary,binary,binary]),"bounded retries");
+    Require(Access.Read(selected)==token&&Updates.Matches(Path.Combine(recover,sha,binary),sha),"retry after short read");
+    flaky.Requests.Clear();
+    flaky.Next.Enqueue(new(System.Net.HttpStatusCode.Forbidden));
+    try{await Updates.Probe(interrupted,default);throw new Exception("accepted HTTP 403");}
+    catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.Forbidden){}
+    Require(flaky.Requests.Count==1,"permanent errors are not retried");
+    flaky.Requests.Clear();
+    using(var cancelled=new CancellationTokenSource())
+    {
+        cancelled.Cancel();
+        try{await Updates.Probe(interrupted,cancelled.Token);throw new Exception("ignored cancellation");}
+        catch(OperationCanceledException){}
+    }
+    Require(flaky.Requests.Count==0,"cancelled probe did not access the network");
+    flaky.Requests.Clear();
+    flaky.Files["desktop.txt"]=Encoding.UTF8.GetBytes(Sign("update",row.Replace(".42.",".43.")));
+    flaky.Next.Enqueue(new(){Content=new ByteArrayContent(flaky.Files["desktop.txt"])});
+    for(int i=0;i<3;i++)flaky.Next.Enqueue(new(System.Net.HttpStatusCode.BadGateway));
+    try{await Updates.Install(false,default,interrupted,recover);throw new Exception("unbounded retry");}
+    catch(HttpRequestException ex) when(ex.StatusCode==System.Net.HttpStatusCode.BadGateway){}
+    Require(flaky.Requests.Count(x=>x==binary)==3&&Access.Read(selected)==token,"retry budget preserves old build");
+    Require(!Directory.EnumerateFiles(recover,"*.tmp",SearchOption.AllDirectories).Any(),"abandoned staging file");
     mock.Files[binary]="damaged"u8.ToArray();
+    fetched=mock.Requests.Count(x=>x==binary);
     string active=Path.Combine(test.FullName,"active.txt");
     try{await Updates.Install(false,default,client,test.FullName);throw new Exception("accepted corrupt file");}
     catch(InvalidDataException){}
     Require(!File.Exists(active),"failed update was activated");
+    Require(mock.Requests.Count(x=>x==binary)==fetched+1,"corrupt file is not a transient failure");
     mock.Files[binary]=bytes;
     await Updates.Install(false,default,client,test.FullName);
     Require(Access.Read(active)==token,"installed");
@@ -108,7 +154,7 @@ try
     try{await Updates.Install(false,default,client,test.FullName);throw new Exception("accepted corrupt metadata");}
     catch(InvalidDataException){}
     Require(Access.Read(active)==token,"damaged manifest replaced active version");
-    Console.WriteLine("PASS offline license, device binding, GitHub reply, signed update, corruption and downgrade checks");
+    Console.WriteLine("PASS offline license, device binding, GitHub reply, signed update, retry, cancellation, corruption and downgrade checks");
 }
 finally{test.Delete(true);}
 
@@ -116,12 +162,14 @@ sealed class FakeHandler:HttpMessageHandler
 {
     internal readonly Dictionary<string,byte[]> Files=new();
     internal readonly List<string> Requests=new();
+    internal readonly Queue<HttpResponseMessage> Next=new();
     internal bool Offline;
     protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage req,CancellationToken cancel)
     {
         if(Offline)throw new HttpRequestException("offline");
         string file=req.RequestUri!.Segments.Last();
         Requests.Add(file);
+        if(Next.TryDequeue(out var result))return Task.FromResult(result);
         return Task.FromResult(new HttpResponseMessage{Content=new ByteArrayContent(Files[file])});
     }
 }

@@ -59,6 +59,7 @@ public sealed record Frame(List<ScreenPolygon> Polygons,V Camera,int VisibleFace
     public List<ScreenLabel> Labels {get;init;}=new();
     public List<ScreenStroke> Strokes {get;init;}=new();
     internal List<HeatSpot>? Flames {get;init;}
+    internal (Desk Tab,UiLanguage Language)? CaptionPage {get;init;}
 }
 
 public sealed partial class Scene
@@ -644,7 +645,7 @@ public sealed partial class Scene
         if(combat is {Calls.Open:true,Calls.Strike.Slot:>0,Paused:false,Score:false})
             return StrikeScreen.Render(plan.Value,combat);
         if(combat is {Field.Open:true,Paused:false,Score:false})
-            return combat.Bomb.Enabled?plan.Value.Workshops(combat):CommandScreen.Render(plan.Value,combat);
+            return combat.Bomb.Enabled?plan.Value.Workshops(combat):CommandScreen.Render(plan.Value,combat,display);
         if(combat is {Dead:true,Rounds:true,SpectatorMode:2,DeathCamera:false,Paused:false})return RenderPlan(combat);
         double progress=Compat.Clamp(seconds/Duration,0,1),distance=progress*RouteLength;
         var eye=Position(distance);var forward=(Position(Math.Min(RouteLength,distance+110))-Position(Math.Max(0,distance-25))).Unit;

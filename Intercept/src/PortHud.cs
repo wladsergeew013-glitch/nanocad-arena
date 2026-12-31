@@ -8,7 +8,9 @@ internal static class PortHud
     internal static void Box(List<ScreenPolygon> shapes, double x, double y, double w, double h, int color)
     {
         if (w <= 0 || h <= 0) return;
-        shapes.Add(new(new V[] { new(x,y,0), new(x+w,y,0), new(x+w,y+h,0), new(x,y+h,0) }, color));
+        var p=DisplayProjection.Outline(shapes,4);
+        p[0]=new(x,y,0);p[1]=new(x+w,y,0);p[2]=new(x+w,y+h,0);p[3]=new(x,y+h,0);
+        shapes.Add(new(p,color));
     }
 
     public static void Pause(List<ScreenPolygon> shapes, List<ScreenLabel> labels, CombatSnapshot game)

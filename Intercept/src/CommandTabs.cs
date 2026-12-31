@@ -88,14 +88,20 @@ internal static partial class CommandScreen
         }
     }
 
+    private static Desk CurrentDesk(CombatSnapshot g)
+    {
+        var f=g.Field;
+        return f.Tree?Desk.Research:f.Garage?Desk.Garage:f.Build==Combat.OfficePage?Desk.HQ:
+            f.Build>0?Desk.Build:f.Direct?Desk.Orders:Desk.Map;
+    }
+
     internal static void Header(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
         var f=g.Field;var h=g.Economy.Home;var front=g.Front;var p=front.Pointer;
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double height,int c)=>PortHud.Box(shapes,x,y,w,height,c);
         void T(double x,double y,string value,double size,int c)=>labels.Add(new(new(x,y,90),value,size,c));
-        var active=f.Tree?Desk.Research:f.Garage?Desk.Garage:f.Build==Combat.OfficePage?Desk.HQ:
-            f.Build>0?Desk.Build:f.Direct?Desk.Orders:Desk.Map;
+        var active=CurrentDesk(g);
         var over=TabAt(p);
         bool inQueue=g.BoardingUnit>0;
         bool available=(front.Available&(1<<front.Selected))!=0;

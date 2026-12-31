@@ -102,21 +102,22 @@ internal sealed class TacticalTerrain
         }
         // Tile the area at powers of two so grid density stays readable.
         Box(-733,-247,726,458,snow?0x274159:Coast==null?0x21404A:0x61463C);
+        Func<V,V> plot=view.Plot;
         if(Coast!=null)
-            foreach(ref readonly var p in Coast.Ground.AsSpan())list.Add(new(p.Plot(view.Plot),p.Chart));
+            foreach(ref readonly var p in Coast.Ground.AsSpan())list.Add(new(p.Plot(plot),p.Chart));
         if(snow)
         {
             var channel=P(721,0);
             Box(channel.X,-247,286*view.Scale,458,0x286080);
             for(int j=0;j<2;j++)Box(channel.X+j*286*view.Scale,-247,2,458,0x63ADCA);
         }
-        Recon.Shade(list,game.Sight,view.Plot,(int)(96*view.Zoom),view,Coast);
+        Recon.Shade(list,game.Sight,plot,(int)(96*view.Zoom),view,Coast);
         if(snow)
         {
             Box(P(721,0).X,-247,1.3,458,0x436884);
             Box(P(1007,0).X,-247,1.3,458,0x436884);
         }
-        Coast?.Outline(list,view.Plot,1.35);
+        Coast?.Outline(list,plot,1.35);
         var palette=snow?Frost:Coast==null?Hills:Port;
         foreach(var hill in ridges)
         {
@@ -127,7 +128,7 @@ internal sealed class TacticalTerrain
             for(int k=0;k<hill.Rings.Length;k++)
             {
                 var ring=hill.Rings[k];
-                var outline=new V[ring.Length];
+                var outline=DisplayProjection.Outline(list,ring.Length);
                 for(int j=0;j<ring.Length;j++)outline[j]=view.Plot(ring[j]);
                 list.Add(new(outline,palette[k]+(lit?0x0B2220:0)));
             }

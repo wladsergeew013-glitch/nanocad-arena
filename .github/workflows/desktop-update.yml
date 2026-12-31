@@ -43,6 +43,7 @@ jobs:
           SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy upload/Intercept --verify checks
           dotnet run --project Checks/Desktop -c Release
           python3 tools/test_approval.py
+          python3 tools/test_publish_desktop.py
       - name: Sign release metadata
         env:
           INTERCEPT_UPDATE_KEY: ${{ secrets.INTERCEPT_UPDATE_KEY }}
@@ -56,6 +57,4 @@ jobs:
           if ! gh release view desktop-current >/dev/null 2>&1; then
             gh release create desktop-current --target "$GITHUB_SHA" --prerelease --title "Перехват • Desktop" --notes "Windows x64 и Linux x64. Инструкции по активации и обновлению в Desktop/README.md в ветке main."
           fi
-          gh release upload desktop-current upload/InterceptDemo.exe upload/Intercept upload/source.zip --clobber
-          gh release upload desktop-current upload/desktop.txt --clobber
-          gh release edit desktop-current --title "Перехват • Desktop №$NUMBER" --notes "Сборка $NUMBER из $GITHUB_SHA. Для Linux выполните chmod +x Intercept. [Активация и обновления](https://github.com/$GITHUB_REPOSITORY/blob/$GITHUB_SHA/Desktop/README.md). Исходники этой сборки в source.zip."
+          python3 tools/publish_desktop.py

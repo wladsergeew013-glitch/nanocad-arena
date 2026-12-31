@@ -7,6 +7,8 @@ internal sealed class BandRaster
     private const int Rows=48;
     private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,7)};
     private PointF[] vertices=new PointF[16384];
+    // A solid rectangle needs no vertex reads. Use its left edge and negated
+    // span in the same two fields, keeping the 3D job array its original size.
     private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire,ushort Mirage);
     private sealed class Band
     {
@@ -19,9 +21,16 @@ internal sealed class BandRaster
             bool refracting=false;
             foreach(var job in Jobs)
             {
+                int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
+                if(job.Size<0)
+                {
+                    int span=-job.Size;
+                    if(span==width)pixels.AsSpan(first*width,(end-first)*width).Fill(job.Ink);
+                    else for(int y=first;y<end;y++)pixels.AsSpan(y*width+job.Offset,span).Fill(job.Ink);
+                    continue;
+                }
                 var pts=data.AsSpan(job.Offset,job.Size);
                 if(intersections.Length<pts.Length)Array.Resize(ref intersections,pts.Length);
-                int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
                 if(job.Mirage!=0)
                 {
                     if(!refracting)
@@ -237,14 +246,22 @@ internal sealed class BandRaster
             int first=Math.Max(0,(int)(fine?MathF.Floor(min):MathF.Ceiling(min-.5f)));
             int end=Math.Min(height,(int)MathF.Ceiling(fine?max:max-.5f));
             if(end<=first)continue;
-            var job=new Job(at-n,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer,poly.Mirage);
-            // Opaque sky and full-width panel rectangles can replace the clear
-            // color on complete bands. Preserve partial bands, fractional coverage
-            // in fine mode and the serial reference used by the pixel tests.
-            bool full=poly.Opacity==255&&!fine&&!serial&&n==4&&end-first>=Rows&&
-                vertices[at-4].X<=0&&vertices[at-3].X>=width&&
+            // Project opaque UI rectangles once. The general rasterizer would
+            // intersect the same vertical edges on every scanline of every band.
+            // Keep the serial reference, translucency and effects on the original path.
+            int offset=at-n;
+            if(n==4&&!fine&&!serial&&poly.Opacity==255&&poly.FireLayer==0&&poly.Mirage==0&&
                 vertices[at-4].X==vertices[at-1].X&&vertices[at-3].X==vertices[at-2].X&&
-                vertices[at-4].Y==vertices[at-3].Y&&vertices[at-2].Y==vertices[at-1].Y;
+                vertices[at-4].Y==vertices[at-3].Y&&vertices[at-2].Y==vertices[at-1].Y)
+            {
+                float a=vertices[at-4].X,b=vertices[at-3].X;
+                offset=Math.Max(0,(int)MathF.Ceiling(Math.Min(a,b)-.5f));
+                int right=Math.Min(width,(int)MathF.Ceiling(Math.Max(a,b)-.5f));
+                if(offset>=right)continue;
+                n=offset-right;
+            }
+            var job=new Job(offset,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer,poly.Mirage);
+            bool full=n==-width&&end-first>=Rows;
             for(int i=first/Rows;i<=(end-1)/Rows;i++)
             {
                 var band=bands[i];
