@@ -147,7 +147,7 @@ public sealed partial class Combat
                     needed=true;break;
                 }
             if(!needed&&Side>0&&!Dead&&!Driving&&(lastEye-b.Eye).Length<95&&scene.Trace(b.Eye,lastEye)>.999)
-                needed=med?Health<=65:Weapon.Shape!="knife"&&Reserve<=Weapon.Magazine;
+                needed=med?Health<=65:Weapon.Shape!="knife"&&Reserve<=MagazineCapacity;
             if(!needed||crates.Any(c=>c.Airlift&&!c.Launcher&&c.Health==med&&Across(c.Ground,b.Eye)<190))continue;
             for(int j=0;j<4;j++)
             {

@@ -13,7 +13,7 @@ internal static partial class Workbench
     private readonly struct Camera
     {
         private readonly V across,up;
-        private readonly double scale;
+        private readonly double scale,lift;
         private readonly WeaponMesh plan;
         internal readonly V Eye;
         internal Camera(WeaponSpec gun,bool east,BenchView state)
@@ -24,10 +24,20 @@ internal static partial class Workbench
             Eye=towards*296;
             across=new V(0,0,1).Cross(towards).Unit;up=towards.Cross(across);
             scale=Math.Min(838/plan.Length,18.3)*Math.Clamp(state.Size,.68,1.56);
+            lift=17;
             if(plan.Pistol)scale*=1.13;
+            if(Mounts.Allows(gun,Module.Extended))
+            {
+                // Use one framing for all compatible magazines, so the model
+                // stays still on preview and its lowest attachment remains visible.
+                double drop=east?7.75:plan.Pistol?3.5:4.65;
+                lift=east?48:plan.Pistol?38:54;
+                double bottom=-plan.FeedPoint.Z+drop;
+                scale=Math.Min(scale,(lift+188)/bottom*state.Size);
+            }
             if(plan.Blade&&east)scale=7.6*state.Size;
         }
-        internal V Project(V world)=>new(-256+world.Dot(across)*scale,17+world.Dot(up)*scale,0);
+        internal V Project(V world)=>new(-256+world.Dot(across)*scale,lift+world.Dot(up)*scale,0);
         internal V Pin(int i)
         {
             var p=i switch
@@ -43,7 +53,7 @@ internal static partial class Workbench
     }
 
     private static int Row(int i)=>137-i*67;
-    private static V Label(int i)=>i switch{0=>new(-448,201,0),1=>new(-567,-164,0),2=>new(68,201,0),_=>new(-73,-164,0)};
+    private static V Label(int i)=>i switch{0=>new(-448,201,0),1=>new(-641,-164,0),2=>new(68,201,0),_=>new(-73,-164,0)};
     internal static int At(V p,WeaponSpec gun,bool east,BenchView state)
     {
         if(In(p,Back,-417,177,57))return '0';

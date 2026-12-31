@@ -162,7 +162,7 @@ internal static partial class Shop
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
         T(335,129,Armory.Name(w,east),32);
         KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east,w.Id==game.Weapon.Id?game.Modules:Module.None);
-        T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+w.Magazine,18,soft);
+        T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+Mounts.Capacity(w,w.Id==game.Weapon.Id?game.Modules:Module.None),18,soft);
         T(532,-54,w.Shape=="flare"?L("4–20 М","4–20 M"):L("ДО  ","MAX  ")+(Discharge.Reach(w)/36).ToString("0.#")+L(" М"," M"),17,mint);
         if(preview!=null)
         {

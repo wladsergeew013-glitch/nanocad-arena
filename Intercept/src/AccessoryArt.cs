@@ -75,7 +75,62 @@ internal static partial class WorldArt
             mesh.Part(saddle+along*3,saddle-along*1.49-up*4.18,right,1.14,.55,rim);
             mesh.Bevel(saddle-along*1.4-up*3.96,saddle-along*1.49-up*4.62,right,1.12,1,accent);
         }
-        if((parts&Module.Tempo)!=0)
+        if((parts&Module.Drum)!=0)
+        {
+            // The drum replaces the original box and attaches at its receiver.
+            // Machine weapons seat a plasma rotor under their arm connector.
+            bool cell=plan.Collective;
+            V root=origin+along*plan.FeedRoot.Y+up*plan.FeedRoot.Z;
+            V hub=root-up*(cell?3.62:6.25)+along*(cell?.31:1.04);
+            double r=cell?3.47:4.63;
+            mesh.Bevel(root+up*.76,hub,right,1.54,2.02,iron,1.12);
+            mesh.Bevel(root,root-up*1.52,right,1.79,2.18,cell?silver:seal);
+            mesh.Round(hub-right*2.85,hub+right*2.85,up,r,r,carbon,1,true);
+            for(int i=-1;i<=1;i+=2)
+            {
+                V P(double d)=>hub+right*(d*i);
+                void Band(double from,double to,double size,int color)=>
+                    mesh.Round(P(from),P(to),up,r*size,r*size,color,1,true);
+                Band(1.62,2.31,1.035,cell?0x129EAB:iron);
+                Band(2.31,2.65,1.045,cell?accent:rim);
+                Band(2.65,3.01,1.01,cell?0xC6E0E6:seal);
+                Band(3.01,3.10,.83,cell?0x10556A:iron);
+                Band(3.10,3.16,.60,carbon);
+                Band(3.16,3.33,.39,cell?accent:rim);
+                Band(3.33,3.40,.23,cell?0xE2FFFF:seal);
+                for(int k=0;k<8;k++)
+                {
+                    double a=k*Math.PI/4;
+                    V axis=along*Math.Cos(a)+up*Math.Sin(a);
+                    mesh.Part(P(3.14)+axis*r*.65,P(3.14)+axis*r*.89,right,.078,.27,cell||k<3?accent:rim);
+                }
+            }
+        }
+        else if((parts&Module.Extended)!=0)
+        {
+            V foot=origin+along*plan.FeedPoint.Y+up*plan.FeedPoint.Z;
+            bool cell=plan.Collective;
+            V axis=up*(-1)+along*(cell?0:Math.Clamp((plan.FeedPoint.Y-plan.FeedRoot.Y)*.08,-.29,.43));
+            double reach=plan.Pistol?2.36:cell?4.7:3.34;
+            V End(double d)=>foot+axis*d;
+            double width=cell?Math.Clamp(plan.FeedWidth,1.7,2.5):1.47;
+            double depth=plan.Pistol?1.49:2.08;
+            mesh.Bevel(End(-1.26),End(reach),right,width,depth,cell?0xC0DDE4:iron,.94);
+            mesh.Bevel(End(-.91),End(-.31),right,width+.15,depth+.13,seal);
+            mesh.Bevel(End(reach-.59),End(reach-.27),right,width+.08,depth+.12,accent);
+            mesh.Bevel(End(reach-.27),End(reach+.42),right,width+.2,depth+.21,carbon,.94);
+            for(int i=-1;i<=1;i+=2)
+            {
+                V side=right*(i*width);
+                mesh.Part(End(-.22)+side,End(reach-.67)+side,right,.08,depth*.72,seal);
+                for(int k=-1;k<=1;k++)
+                {
+                    V inset=side*1.08+along*(k*depth*.4);
+                    mesh.Part(End(.02)+inset,End(reach-.91)+inset,right,.06,.17,cell?accent:k==1?WeaponMesh.Brass:rim);
+                }
+            }
+        }
+        else if((parts&Module.Tempo)!=0)
         {
             V seat=origin+along*plan.FeedPoint.Y+up*plan.FeedPoint.Z;
             mesh.Bevel(seat+up*1.56,seat-up*.15,right,plan.FeedWidth,1.61,iron,.83);

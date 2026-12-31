@@ -56,7 +56,7 @@ public sealed partial class Combat
                 Weapon.Shape=="sniper"||Weapon.Id is "salvo" or "cyclone"?Sound.Breech:Sound.Chamber);
         }
         if(Time<reloadEnds)return;
-        int amount=Math.Min(Weapon.Magazine-Ammo,Reserve);
+        int amount=Math.Clamp(MagazineCapacity-Ammo,0,Reserve);
         magazines[Weapon.Id]+=amount;
         reserves[Weapon.Rule.Ammo.Id]-=amount;
         reloadEnds=0;

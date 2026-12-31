@@ -15,7 +15,7 @@ public sealed partial class Combat
         foreach(var id in stored.Concat(new[]{primary,secondary}))
         {
             if(id.Length==0)continue;
-            var w=Kits[id];magazines[id]=w.Magazine;reserves[w.Rule.Ammo.Id]=w.Rule.Ammo.Limit;
+            var w=Kits[id];magazines[id]=CapacityFor(w);reserves[w.Rule.Ammo.Id]=w.Rule.Ammo.Limit;
         }
         stockedAt=Time+12;Cue(Sound.Buy);Show("Запас, здоровье и щит восстановлены","Resupplied, health and shield restored");
     }

@@ -45,6 +45,7 @@ internal static partial class WorldArt
         {
             if(p.Detail>lod)break;
             if(p.Stock==(arm?Stock.Shoulder:Stock.Link))continue;
+            if(p.Stock==Stock.Magazine&&(attachments&Module.Drum)!=0)continue;
             var a=At(motion.Apply(p.A,p.Motion));var b=At(motion.Apply(p.B,p.Motion));
             var x=Axis(p.Across);
             if(p.Corners==10)mesh.Round(a,b,x,p.Width,p.Depth,p.Color,p.Tip,lod==2&&p.Width>.95);

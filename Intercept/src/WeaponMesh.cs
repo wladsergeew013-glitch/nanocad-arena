@@ -3,7 +3,7 @@ namespace CadDustLab;
 // Coordinates in the operator's frame. Y points at the target, X to the right,
 // Z upwards. The same parts feed all cameras. Lod removes detail, never a socket.
 internal enum Mechanism : byte { Fixed, Rotor, Slide, Pump, Bolt, Cell, Jet, Knife }
-internal enum Stock : byte { Both, Shoulder, Link, FactorySight }
+internal enum Stock : byte { Both, Shoulder, Link, FactorySight, Magazine }
 
 public readonly record struct WeaponMotion(double Rotor,double Kick,double Cycle)
 {
@@ -48,6 +48,12 @@ internal sealed partial class WeaponMesh
     internal V Mouth {get;private set;}
     internal V Rest {get;private set;} // contact under the handguard
     internal double Radius {get;private set;}
+    internal V FeedRoot {get;private set;}
+    private void MagazineParts(int start,V root)
+    {
+        FeedRoot=root;
+        for(int i=start;i<pieces.Count;i++)pieces[i]=pieces[i] with{Stock=Stock.Magazine};
+    }
     internal V FeedPoint {get;private set;}
     internal double FeedWidth {get;private set;}
     internal Module ValidSights(Module m)=>Mounts.Allows(gun,m&Mounts.Optics)?m:m&~Mounts.Optics;
@@ -131,6 +137,7 @@ internal sealed partial class WeaponMesh
         {
             FeedPoint=Collective?P(10,-1.47-(Pistol?2.45:Heavy?4.7:3.35)):
                 Pistol?P(10.9,-7.42):P(15,-Math.Max(2.6,Radius));
+            FeedRoot=FeedPoint;
             FeedWidth=Collective||Heavy?Radius*.94:Pistol?1.55:1.88;
         }
         Parts=pieces.OrderBy(p=>p.Detail).ToArray();

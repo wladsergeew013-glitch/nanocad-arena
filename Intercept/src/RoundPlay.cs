@@ -36,6 +36,13 @@ public sealed partial class Combat
         else b.Wallet+=change;
         if(Demolition&&reviewHost!=null)JournalEvent($"#{b?.Id??0}   {reason}   {change:+0;-0;0}   /   {b?.Wallet??Money}");
     }
+    private static void TakeDroppedAmmo(Bot b,DropView pack)
+    {
+        // A dropped weapon does not transfer the previous owner's fitted magazine.
+        var spec=Kits[pack.Weapon];
+        b.Magazine=Math.Min(spec.Magazine,pack.Magazine);
+        b.ReserveAmmo=Math.Min(spec.Rule.Ammo.Limit,pack.Reserve+pack.Magazine-b.Magazine);
+    }
     private static int Stock(WeaponSpec item)=>Math.Min(item.Rule.Ammo.Limit,item.Magazine*2);
     private void Supply(WeaponSpec item)
     {
@@ -193,7 +200,7 @@ public sealed partial class Combat
             primary="";secondary=PlayerTeam==Team.CT?"usp":"glock";Weapon=Catalog.First(w=>w.Id==secondary);Armor=0;
             foreach(var key in magazines.Keys.ToArray())magazines[key]=0;
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
-            magazines[secondary]=Weapon.Magazine;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
+            magazines[secondary]=MagazineCapacity;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
         }
         if(fresh)
         {
@@ -203,7 +210,7 @@ public sealed partial class Combat
         if(Progression&&!survived)
         {
             primary="galil";Weapon=Kits[primary];StartKit();suit=1;licenses=3;Armor=SuitArmor(suit);
-            magazines[primary]=Weapon.Magazine;reserves[Weapon.Rule.Ammo.Id]=70;
+            magazines[primary]=MagazineCapacity;reserves[Weapon.Rule.Ammo.Id]=70;
         }
         squadPage=scorePage=0;ClearMarch();
         if(Bots.Count>BotCount)BalanceBots();
@@ -377,7 +384,7 @@ public sealed partial class Combat
         JournalEvent($"#{b.Id}   Подбор   /   {Kits[pick.Weapon].Name}");
         drops.Remove(pick);ownDropsUnderfoot.Remove(pick.Id);
         if(Demolition&&b.WeaponId!=pick.Weapon)AddDrop(b.WeaponId,b.Eye,b.Heading,b.Magazine,b.ReserveAmmo,.6);
-        b.WeaponId=pick.Weapon;b.Magazine=pick.Magazine;b.ReserveAmmo=pick.Reserve;
+        b.WeaponId=pick.Weapon;TakeDroppedAmmo(b,pick);
         b.ReloadUntil=0;b.NextShot=Math.Max(Time+(Demolition?SwitchDelay:.4),b.NextShot);
     }
     public bool PickupNearby(bool replace,bool autoEquip=true,DropView? focused=null)
@@ -394,7 +401,7 @@ public sealed partial class Combat
             if(occupied.Length>0&&!replace)continue;
             if(Owns(drop.Weapon)){Show("Эта модель уже у вас","Already equipped");continue;}
             if(occupied.Length>0)StowOrDrop(spec);
-            magazines[spec.Id]=drop.Magazine;reserves[spec.Rule.Ammo.Id]=Math.Min(spec.Rule.Ammo.Limit,ReserveFor(spec)+drop.Reserve);
+            Repack(spec,drop.Magazine);reserves[spec.Rule.Ammo.Id]=Math.Min(spec.Rule.Ammo.Limit,ReserveFor(spec)+drop.Reserve);
             Acquire(spec);if(autoEquip)Equip(spec,false);drops.Remove(drop);ownDropsUnderfoot.Remove(drop.Id);Show("Подобрано: "+spec.Name,"Picked up "+spec.Name);return true;
         }
         return false;

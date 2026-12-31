@@ -65,24 +65,23 @@ public sealed partial class Combat
         return new(recipe,rows,new(total,lockout),single,available,returns,exchange);
     }
 
-    private void FitParts(Fitting item)
+    private void FitParts(Fitting item,bool fresh)
     {
         string id=item.Id;
         Module all=upgrades.GetValueOrDefault(id)|item.Parts;
         upgrades[id]=all;disabledMods[id]=all&~item.Parts;
         finishes[id]=item.Finish;
+        if(fresh){magazines[id]=CapacityFor(item.Gun);Supply(item.Gun);}
+        else Repack(item.Gun,magazines[id]);
     }
 
     private void IssueSingle(Fitting t)
     {
         var spec=t.Gun;
-        if(!Owns(t.Id))
-        {
-            StowOrDrop(spec);Acquire(spec);
-            magazines[t.Id]=spec.Magazine;Supply(spec);
-        }
+        bool fresh=!Owns(t.Id);
+        if(fresh){StowOrDrop(spec);Acquire(spec);}
         else ActivatePrimary(t.Id);
-        RecordIssue(spec);FitParts(t);
+        RecordIssue(spec);FitParts(t,fresh);
         Equip(spec,false);
     }
 
@@ -125,8 +124,7 @@ public sealed partial class Combat
                 if(primary=="")primary=t.Id;
                 else stored.Add(t.Id);
             }
-            if(!kept.Contains(t.Id)){magazines[t.Id]=t.Gun.Magazine;Supply(t.Gun);}
-            FitParts(t);
+            FitParts(t,!kept.Contains(t.Id));
         }
         nextWeapon=saved.Items[saved.Start].Id;
         ActivatePrimary(nextWeapon);

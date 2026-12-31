@@ -3,7 +3,7 @@ namespace CadDustLab;
 [Flags] public enum Module
 {
     None=0, Focus=1, Tempo=2, Bounty=4, Medic=8, Recycle=16, Arc=32,
-    Scope2=64, Scope3=128, Scope4=256, Brake=512, Precision=1024, SupportGrip=2048
+    Scope2=64, Scope3=128, Scope4=256, Brake=512, Precision=1024, SupportGrip=2048, Extended=4096, Drum=8192
 }
 public enum Sound { Shot, Sidearm, Heavy, Remote, Hit, Down, Hurt, Reload, Buy, Zone, Win, End, Throw, Pulse, Order, Warp, Arc, Shift, Motor, Hover, Turbine, Brake, Drop, Distant, Cannon, Beam, Torch, Fizz, Ice, Furnace, BootA, BootB, GrateA, GrateB, ServoA, ServoB, CrunchA, CrunchB, Land,
     Optic, Acquired, Ignition, Rift, Detonate, Whine, ServoLoad, Lance, Cleaver,
@@ -89,7 +89,21 @@ public sealed partial class Combat
     internal void EnableSound(bool on)=>SoundOn=on;
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife"&&!arcMode;
-    public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
+    private Module Fitted(string id)=>upgrades.GetValueOrDefault(id)&~disabledMods.GetValueOrDefault(id);
+    public Module Installed=>Fitted(Weapon.Id);
+    public int MagazineCapacity=>CapacityFor(Weapon);
+    private int CapacityFor(WeaponSpec gun)=>Mounts.Capacity(gun,Fitted(gun.Id));
+
+    // A replacement is not a reload. Only the excess from a smaller housing
+    // returns to the shared cartridge pool. Refills use the original supply budget.
+    private void Repack(WeaponSpec gun,int loaded)
+    {
+        int kept=Math.Min(loaded,CapacityFor(gun));
+        magazines[gun.Id]=kept;
+        if(kept==loaded)return;
+        var pool=gun.Rule.Ammo;
+        reserves[pool.Id]=Math.Min(pool.Limit,ReserveFor(gun)+loaded-kept);
+    }
     public double ReloadTime=>Weapon.Reload*Mounts.Reload(Installed)*(Progression?Tech.ReloadScale(home.Mask)/RoleRate(CareerRole.Assault):1);
     public event Action<Sound>? Played;
     private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
@@ -108,7 +122,7 @@ public sealed partial class Combat
         foreach(var item in Catalog)
         {
             if(!Owns(item.Id)||item.Shape=="knife")continue;
-            magazines[item.Id]=item.Magazine;
+            magazines[item.Id]=CapacityFor(item);
             Supply(item);
         }
         arcMode=Sprinting=WeaponHidden=modulesOpen=false;shiftStart=-100;arcReady=0;
@@ -142,7 +156,7 @@ public sealed partial class Combat
             else if(!Owns(item.Id))StowOrDrop(item);
         }
         Acquire(item);Equip(item,false);
-        magazines[item.Id]=ally.Magazine;reserves[item.Rule.Ammo.Id]=ally.ReserveAmmo;
+        reserves[item.Rule.Ammo.Id]=ally.ReserveAmmo;Repack(item,ally.Magazine);
         if(Ammo==0)Reload();
         DeathScene.Reset();Observer.Reset();damageUntil=0;hitUntil=killUntil=0;
         walkPhase=moveSpeed=0;lastShot=-100;

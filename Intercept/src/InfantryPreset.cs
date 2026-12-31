@@ -28,7 +28,7 @@ internal readonly record struct Fitting(string Id,Module Parts,int Finish)
     {
         int need=(book?.Score??default).WeaponNeed(Id);
         int mastery=book?.Mastery(Id)??0;
-        for(int bit=1;bit<=(int)Module.SupportGrip;bit<<=1)
+        for(int bit=1;bit<=(int)Module.Drum;bit<<=1)
         {
             if(((int)Parts&bit)==0)continue;
             var part=(Module)bit;

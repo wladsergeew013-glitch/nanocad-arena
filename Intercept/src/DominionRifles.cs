@@ -35,6 +35,7 @@ internal sealed partial class WeaponMesh
         Catch(18.47,.36,1,1.89,.83);
         Window(13,17.34,-.02,-1.98,Alloy);
         // Curved stamped magazine and two inset ribs.
+        int first=pieces.Count;
         V Mag(double t)=>P(19.04+t*t*4.48,-1.74-10.87*t);
         for(int j=0;j<4;j++)
         {
@@ -47,6 +48,7 @@ internal sealed partial class WeaponMesh
             }
         }
         Strut(Mag(.93),Mag(1.05),X,1.49,2.31,Seal);
+        FeedPoint=Mag(1.03);FeedWidth=1.86;MagazineParts(first,Mag(0));
         Tube(21.67,41.91,1.05,Iron,z:.08);
         Tube(20.76,33.74,.94,Seal,z:1.75);
         Strut(P(32.76,1.75),P(35.15,.08),X,.87,.83,Alloy);

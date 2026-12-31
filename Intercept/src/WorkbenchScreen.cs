@@ -70,7 +70,13 @@ internal static partial class Workbench
             s.Box(Right,y,481,63,current?0x1B4248:hit==Option+i?0x20384B:Panel);
             if(current)s.Box(Right,y,4,63,Mint);
             PartIcon(s,slot,m,i,tone,y+31,g);
-            s.T(346,y+23,Name(w,slot,m,i,east,g.Language),18,current?Mint:Ink);
+            s.T(346,y+(slot==Socket.Feed?33:23),Name(w,slot,m,i,east,g.Language),18,current?Mint:Ink);
+            if(slot==Socket.Feed)
+            {
+                double time=ReloadSeconds(g,m);
+                string unitName=east?L(" ед."," units"):L(" патр."," rounds");
+                s.T(346,y+10,Mounts.Capacity(w,m)+unitName+"    /    "+time.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture)+L(" с"," s"),15,Muted);
+            }
             if(n==1&&!fixedOptic)continue;
             if(live)s.Tick(716,y+31,Mint);
             else if(g.Career.Enabled&&slot!=Socket.Perks&&Price(m)>0&&g.Career.Mastery>=Price(m))
@@ -89,6 +95,17 @@ internal static partial class Workbench
         s.T(296,-244,Description(g,part),16);
         if(n>1&&g.Career.Enabled&&!enough&&slot!=Socket.Perks)
             s.T(296,-296,L("Подойдёт опыт оружия или матча","Weapon XP or match XP"),16,Gold);
+        else if(slot==Socket.Feed&&n>1)
+        {
+            int cap=Mounts.Capacity(w,preview);
+            int overflow=Math.Max(0,g.Ammo-cap);
+            bool full=overflow+g.Reserve>w.Rule.Ammo.Limit;
+            string detail=full?L("Излишек сверх лимита будет потерян","Ammo over the reserve limit is lost"):
+                overflow>0?L("В запас вернётся ","Returned to reserve    ")+overflow:
+                g.Ammo<cap?L("R    Дозарядить из запаса в бою","R    Top up from reserve in battle"):
+                L("Ёмкость   ","Capacity    ")+cap;
+            s.T(296,-296,detail,16,full?Hot:Muted);
+        }
         else if(n>1)
             s.T(296,-296,L("↑ ↓  Выбор      Enter  Применить","↑ ↓  Select      Enter  Apply"),16,Muted);
         else if(fixedOptic)
@@ -104,6 +121,9 @@ internal static partial class Workbench
         else if(n==1&&fixedOptic||n>1&&!changed)s.Tick(715,-376,Mint);
         Shop.Pointer(shapes,g.ShopPointer);
     }
+
+    private static double ReloadSeconds(CombatSnapshot g,Module parts)=>
+        g.Weapon.Reload*Mounts.Reload(parts)*(g.Bomb.Enabled?1:Tech.ReloadScale(g.Economy.Home.Mask)/g.Career.Rate(CareerRole.Assault));
 
     private static void Stats(Surface s,CombatSnapshot g,Module preview)
     {
@@ -126,9 +146,11 @@ internal static partial class Workbench
             if(changed)s.Box(x+Math.Clamp(before/max,0,1)*208,-322,2,10,Ink);
         }
         double Optic(Module parts)=>w.Shape=="sniper"?1/Math.Tan(Mounts.AimFov(w,parts,2)*Math.PI/360):Math.Max(1,Mounts.Zoom(w,parts));
-        Metric(0,w.Shape=="sniper"?L("Макс. кратность","Max zoom"):L("Оптика","Magnification"),Optic(g.Modules),Optic(preview),"×",w.Shape=="sniper"?7:4,true);
-        double reload=w.Reload*(g.Bomb.Enabled?1:Tech.ReloadScale(g.Economy.Home.Mask)/g.Career.Rate(CareerRole.Assault));
-        Metric(1,L("Перезарядка","Reload"),reload*Mounts.Reload(g.Modules),reload*Mounts.Reload(preview),L(" с"," s"),4);
+        if(g.Tuning.Slot==Socket.Feed)
+            Metric(0,L("Ёмкость","Capacity"),Mounts.Capacity(w,g.Modules),Mounts.Capacity(w,preview),"",
+                Mounts.Options(w,Socket.Feed).Max(m=>Mounts.Capacity(w,m)),true);
+        else Metric(0,w.Shape=="sniper"?L("Макс. кратность","Max zoom"):L("Оптика","Magnification"),Optic(g.Modules),Optic(preview),"×",w.Shape=="sniper"?7:4,true);
+        Metric(1,L("Перезарядка","Reload"),ReloadSeconds(g,g.Modules),ReloadSeconds(g,preview),L(" с"," s"),Math.Max(4,w.Reload*1.32));
         Metric(2,L("Отдача","Kick"),h.Kick*Mounts.Impulse(g.Modules),h.Kick*Mounts.Impulse(preview),"°",2.6);
         Metric(3,L("Разброс","Base spread"),h.BaseSpread*1000*Mounts.Scatter(g.Modules),h.BaseSpread*1000*Mounts.Scatter(preview),L(" мрад"," mrad"),Math.Max(10,h.BaseSpread*1300));
     }

@@ -229,7 +229,9 @@ internal static partial class PackScreen
             var gun=set.Items[row].Gun;
             T(-350,-108,L("Урон","Damage"),16,Quiet);T(-158,-108,L("Магазин","Magazine"),16,Quiet);T(34,-108,L("Перезарядка","Reload"),16,Quiet);
             T(-350,-150,gun.Damage.ToString("0.#")+(gun.Pellets>1?" × "+gun.Pellets:""),23);
-            T(-158,-150,gun.Magazine.ToString(),23);T(34,-150,gun.Reload.ToString("0.##")+L(" с"," s"),23);
+            var parts=set.Items[row].Parts;
+            double seconds=gun.Reload*Mounts.Reload(parts)*Tech.ReloadScale(g.Economy.Home.Mask)/g.Career.Rate(CareerRole.Assault);
+            T(-158,-150,Mounts.Capacity(gun,parts).ToString(),23);T(34,-150,seconds.ToString("0.##")+L(" с"," s"),23);
             T(-350,-195,L("Клавиша   ","Key   ")+InfantryPreset.Key(row),16,Quiet);
             R(-352,-280,330,56,hit=='F'?Hover:Well);
             T(-333,-260,set.Start==row?L("В руках при высадке","Equipped at deployment"):L("F   В руки при высадке","F   Equip at deployment"),18,Accent);

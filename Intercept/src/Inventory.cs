@@ -158,7 +158,7 @@ public sealed partial class Combat
             if(block.Length==0)block=gun.Category==5&&set.Suit!=2?L("Нужна тяжёлая броня","Requires heavy armor"):q.Reason;
             int k=Array.FindIndex(set.Items,t=>t.Id==gun.Id);
             string detail=k>=0&&k!=packRow?L("Обмен со слотом ","Swap with slot ")+InfantryPreset.Key(k):
-                L("Магазин   ","Magazine   ")+gun.Magazine;
+                L("Магазин   ","Magazine   ")+Mounts.Capacity(gun,fit.Parts);
             options.Add(new(Array.IndexOf(Catalog,gun),Armory.Name(gun,east),detail,k==packRow,q.Fee,block));
         }
         return options.ToArray();

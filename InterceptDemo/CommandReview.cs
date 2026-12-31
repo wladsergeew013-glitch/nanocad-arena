@@ -7,6 +7,7 @@ internal sealed partial class GameWindow
     {
         Directory.CreateDirectory(folder);
         CareerReview(folder);
+        MagazineReview(folder);
         using var sample=new Canvas();
         DeskChecks.Run(folder,(name,frame)=>{
             using var page=new Bitmap(1280,720);

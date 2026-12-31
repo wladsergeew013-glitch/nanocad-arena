@@ -22,6 +22,7 @@ internal sealed partial class WeaponMesh
     private void BoxMag(double y,double length,double slant,int skin=Iron,double breadth=2)
     {
         V A(double t)=>P(y+t*slant,-1-length*t);
+        int first=pieces.Count;
         FeedPoint=A(1.11);FeedWidth=1.77;
         Strut(A(0),A(.97),X,1.26,breadth,skin,.96,sides:8);
         Strut(A(.91),A(1.04),X,1.44,breadth+.2,Seal);
@@ -31,6 +32,7 @@ internal sealed partial class WeaponMesh
             Strut(A(.19)+X*(1.24*s),A(.74)+X*(1.21*s),X,.1,breadth*.62,Seal,level:1);
             Strut(A(.27)+X*(1.35*s),A(.54)+X*(1.32*s),X,.07,.29,Brass,level:2);
         }
+        MagazineParts(first,A(0));
     }
     private void Rib(double a,double b,double h,double width,int count,int tone=Alloy)
     {

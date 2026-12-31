@@ -129,7 +129,8 @@ internal static class FieldMeters
         bool blade=game.Weapon.Shape=="knife",prism=game.Pilot.Suit==3,machine=Armory.Machine(game);
         int side=machine?Banner.Machine:Banner.Human;
         int shots=game.Ammo;
-        int lit=game.Reload>0?Gold:shots<=Math.Max(1,game.Weapon.Magazine*.18)?Red:Ink;
+        int capacity=Mounts.Capacity(game.Weapon,game.Modules);
+        int lit=game.Reload>0?Gold:shots<=Math.Max(1,capacity*.18)?Red:Ink;
         string model=prism?Combat.EdgeName(game.EdgeKit,game.Language):
             game.Hidden?L("Убрано","Holstered"):blade?machine?L("Клинки","Blades"):L("Нож","Knife"):Armory.Name(game.Weapon,machine);
         g.Shape(Night,422,-390,438,-406,766,-406,766,-315,438,-315,422,-331);
@@ -171,7 +172,7 @@ internal static class FieldMeters
             g.Box(x,-377,7,11,side);g.Box(x,-380,7,2,side);
             g.Shape(side,x,-365,x+3.5,-359,x+7,-365);
         }
-        double level=game.Reload>0?game.Reload:shots/(double)Math.Max(1,game.Weapon.Magazine);
-        g.Bar(left,-397,220,level,game.Reload>0?1:Math.Clamp(game.Weapon.Magazine,1,15),game.Reload>0?Gold:lit==Red?Red:side);
+        double level=game.Reload>0?game.Reload:shots/(double)Math.Max(1,capacity);
+        g.Bar(left,-397,220,level,game.Reload>0?1:Math.Clamp(capacity,1,15),game.Reload>0?Gold:lit==Red?Red:side);
     }
 }

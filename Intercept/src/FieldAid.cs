@@ -87,7 +87,7 @@ public sealed partial class Combat
             if(spec.Category==1)secondary=spec.Id;
             else if(primary.Length==0)primary=spec.Id;
             else stored.Add(spec.Id);
-            magazines[spec.Id]=pack.Magazine;
+            Repack(spec,pack.Magazine);
             var ammo=spec.Rule.Ammo;
             reserves[ammo.Id]=Math.Min(ammo.Limit,reserves[ammo.Id]+pack.Reserve);
         }

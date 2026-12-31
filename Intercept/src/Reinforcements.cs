@@ -113,7 +113,7 @@ public sealed partial class Combat
             if(b.IsCt){b.ReloadUntil=0;}
             else if(pack!=null)
             {
-                drops.Remove(pack);b.Magazine=pack.Magazine;b.ReserveAmmo=pack.Reserve;b.ReloadUntil=0;
+                drops.Remove(pack);TakeDroppedAmmo(b,pack);b.ReloadUntil=0;
             }
             else {b.WeaponId="arc";Restock(b);}
         }
@@ -142,7 +142,7 @@ public sealed partial class Combat
             foreach(string id in stored.Concat(new[]{primary,secondary}))
             {
                 if(id.Length==0)continue;
-                var kit=Kits[id];magazines[id]=kit.Magazine;
+                var kit=Kits[id];magazines[id]=CapacityFor(kit);
                 var ammo=kit.Rule.Ammo;
                 reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
             }

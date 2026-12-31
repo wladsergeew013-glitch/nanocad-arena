@@ -40,6 +40,7 @@ public sealed partial class Combat
         if(part!=Module.None&&!Mounts.Allows(Weapon,part))return;
         Module next=workbench.Proposed(Weapon,Installed);
         if(next==Installed)return;
+        bool feedChanged=((Installed^next)&Mounts.Feed)!=0;
         if(part!=Module.None&&(Purchased&part)==0)
         {
             bool mastered=(part&Mounts.Perks)==0&&(CareerBook?.Mastery(Weapon.Id)??0)>=Mounts.XP(part);
@@ -49,6 +50,11 @@ public sealed partial class Combat
         }
         else Cue(Sound.Order);
         disabledMods[Weapon.Id]=Purchased&~next;
+        if(feedChanged)
+        {
+            reloadEnds=boltAt=0;
+            Repack(Weapon,Ammo);
+        }
         if((next&Module.Arc)==0){arcMode=false;shiftStart=-100;}
         Scoped=false;RememberInfantry();
         Show((next&part)!=0?"Модуль установлен":"Модуль снят",(next&part)!=0?"Module fitted":"Module removed");

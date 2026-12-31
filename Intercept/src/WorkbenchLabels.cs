@@ -4,7 +4,7 @@ internal static partial class Workbench
     private static string SlotName(Socket slot,UiLanguage lang)=>slot switch
     {
         Socket.Optic=>lang.Pick("Оптика","Optics"),
-        Socket.Feed=>lang.Pick("Подача","Feed"),
+        Socket.Feed=>lang.Pick("Магазин","Magazine"),
         Socket.Muzzle=>lang.Pick("Ствол","Muzzle"),
         Socket.Lower=>lang.Pick("Цевьё","Underbarrel"),
         Socket.Perks=>lang.Pick("Бонусы","Perks"),
@@ -25,6 +25,8 @@ internal static partial class Workbench
             Module.Scope4=>L("Дозор ×4","Sentry ×4"),
             Module.Brake=>east?L("Стабилизатор","Stabilizer"):L("Компенсатор","Brake"),
             Module.Precision=>east?L("Концентратор","Concentrator"):L("Насадка","Tight bore"),
+            Module.Extended=>east?L("Усиленная ячейка","High-capacity cell"):L("Увеличенный","Extended"),
+            Module.Drum=>east?L("Плазменный ротор","Plasma rotor"):L("Барабан","Drum"),
             Module.Tempo=>east?L("Быстрая ячейка","Rapid cell"):L("Быстрый съём","Fast mag"),
             Module.SupportGrip=>east?L("Опора","Brace"):L("Упор","Angled grip"),
             Module.Arc=>east?L("Ионная дуга","Ion launcher"):L("Гранатомёт","Launcher"),
@@ -34,7 +36,7 @@ internal static partial class Workbench
             _=>slot switch
             {
                 Socket.Optic=>east?L("Сенсор","Sensor"):L("Механический","Iron sights"),
-                Socket.Feed=>east?L("Базовая ячейка","Stock cell"):L("Штатная подача","Stock feed"),
+                Socket.Feed=>east?L("Базовая ячейка","Stock cell"):L("Штатный","Standard"),
                 Socket.Muzzle=>L("Без насадки","Bare muzzle"),
                 _=>L("Без модуля","No module")
             }
@@ -57,7 +59,9 @@ internal static partial class Workbench
             Module.Scope4=>L("Для дальней стрельбы, узкий обзор","Long range, narrow field of view"),
             Module.Brake=>L("На 25% меньше отдача каждого выстрела","25% less kick with each shot"),
             Module.Precision=>L("На 18% меньше разброс","18% tighter spread"),
-            Module.Tempo=>L("Перезарядка на 26% быстрее","26% less time to reload"),
+            Module.Tempo=>L("Время перезарядки −26%","Reload time −26%"),
+            Module.Extended=>L("Перезарядка на 15% дольше штатной","15% longer reload than standard"),
+            Module.Drum=>L("Перезарядка на 32% дольше штатной","32% longer reload than standard"),
             Module.SupportGrip=>L("На 12% меньше разброс","12% tighter spread"),
             Module.Arc=>L("СКМ меняет режим. Перезарядка 8 с","MMB switches fire modes. 8 s cooldown"),
             Module.Bounty=>g.Bomb.Enabled?L("900 кредитов за устранение","900 CR per elimination"):L("+15 XP за устранение","+15 XP per elimination"),
@@ -88,6 +92,23 @@ internal static partial class Workbench
                     s.Box(x+(sign>0?6:-18),y-1,12,2,tone);
                 s.Box(x-1,y-18,2,11,tone);
             }
+            return;
+        }
+        if(slot==Socket.Feed)
+        {
+            if(m==Module.Drum)
+            {
+                s.Box(x-7,y+6,14,12,tone);
+                s.Ring(new(x,y-2,0),14,tone,Bg);
+                s.Disk(new(x,y-2,0),5,tone);
+                return;
+            }
+            int h=m==Module.Extended?31:22;
+            s.Box(x-9,y+13-h,18,h,tone);
+            s.Box(x-11,y+10-h,22,4,tone);
+            s.Box(x-5,y+16-h,3,h-6,Bg);
+            s.Box(x+2,y+16-h,3,h-6,Bg);
+            if(m==Module.Tempo)s.Box(x-13,y-17,26,4,tone);
             return;
         }
         if(m==Module.None){s.Box(x-13,y-1,26,2,tone);return;}

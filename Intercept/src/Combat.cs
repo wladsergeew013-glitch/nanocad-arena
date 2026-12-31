@@ -462,7 +462,7 @@ public sealed partial class Combat
     private void Equip(WeaponSpec weapon,bool buy)
     {
         bladeAt=null;distanceUntil=0;arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;lastShot=-100;spentCases.Clear();handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+(Demolition?SwitchDelay:.12);
-        if(buy){Acquire(weapon);RecordIssue(weapon);magazines[weapon.Id]=weapon.Magazine;
+        if(buy){Acquire(weapon);RecordIssue(weapon);magazines[weapon.Id]=CapacityFor(weapon);
             if(Progression||Demolition&&Rounds)Supply(weapon);
             var title=Infiltrator&&weapon.Id=="knife"?EdgeName(edgeKit,Language):Armory.Name(weapon,!Demolition&&Side<0);
             if(Progression){RememberInfantry();Show("Выбрано   "+title,"Equipped   "+title);}
@@ -471,7 +471,7 @@ public sealed partial class Combat
     private void Show(string russian,string english){if(planning)return;notice=new(russian,english);noticeUntil=Time+3;}
     public void Reload()
     {
-        if(Dead||arcMode||reloadEnds>Time||Ammo==Weapon.Magazine||Weapon.Shape=="knife")return;
+        if(Dead||arcMode||reloadEnds>Time||Ammo>=MagazineCapacity||Weapon.Shape=="knife")return;
         if(Reserve==0){Show("Нет запасных патронов. B–6 / B–7 — купить","No spare ammo. B–6 / B–7 — buy");return;}
         Cue(!Demolition&&Side<0?Sound.ServoLoad:Sound.Reload);reloadStart=Time;reloadEnds=Time+ReloadTime;boltAt=Time+ReloadTime*.66;Scoped=false;handling.ClearAccuracy();
     }
@@ -743,7 +743,7 @@ public sealed partial class Combat
             Kills++;Train(mods.HasFlag(Module.Bounty)?50:35);Award(mods.HasFlag(Module.Bounty)?900:EliminationPay,mods.HasFlag(Module.Bounty)?"награда с модулем":"устранение");
             if(!Dead&&(mods.HasFlag(Module.Medic)||(skills&2)!=0))Health=Math.Min(100,Health+(mods.HasFlag(Module.Medic)?15:0)+((skills&2)!=0?10:0));
             if(mods.HasFlag(Module.Recycle)&&kit.Shape!="knife")
-                reserves[kit.Rule.Ammo.Id]=Math.Min(kit.Rule.Ammo.Limit,ReserveFor(kit)+kit.Magazine);
+                reserves[kit.Rule.Ammo.Id]=Math.Min(kit.Rule.Ammo.Limit,ReserveFor(kit)+Mounts.Capacity(kit,mods));
         }
         Record(player?0:attacker?.Id??-1,bot.Id,!bot.IsCt,item??(model==null?"AUTO":Armory.Name(model,!Demolition&&!bot.IsCt)));
     }
@@ -1160,7 +1160,7 @@ public sealed partial class Combat
         if(Dead&&DeathScene.HasBody)yield return DeathScene.Body with
         {Aid=PlayerAid(),FallAge=DeathScene.Elapsed,Variant=Deaths%4,End=playerEnd,Fragment=playerEnd==EndEffect.Burst,Kit=lastKit,Suit=suit};
     }
-    public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/ReloadTime:0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
+    public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Math.Max(.001,reloadEnds-reloadStart):0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
         Career=CareerBook?.View(careerOpen,focusRole,Weapon.Id)??default,
         BeltGrenades=ThrowSnapshot(localThrow,new(lastEye,lastYaw,lastPitch),Side,grenadeCount,selectedGrenade),
