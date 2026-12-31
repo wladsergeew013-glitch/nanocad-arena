@@ -156,7 +156,7 @@ public sealed partial class FolderMatch : IDisposable
                            f.Notice!=null&&f.RoundResult!=null&&f.SpectatorName!=null&&f.InterfaceSize is >=1 and <=4&&
                            f.Actors is {Length:<=19}&&f.Actors.All(a=>a!=null&&a.Kit!=null&&Combat.Kits.ContainsKey(a.Kit)&&a.WalkPhase>=0&&a.WalkPhase<1e6)&&
                            f.Effects is {Length:<=48}&&f.Effects.All(a=>a!=null)&&
-                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1&&(!c.Launcher||c.Airlift&&!c.Health&&c.Uses==1&&double.IsFinite(c.Bearing)))&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
+                           f.Debris is {Length:<=32}&&f.Calls.Pads is {Length:<=8}&&f.Sectors is {Length:Sector.Count}&&f.Sectors.All(s=>s.Id>=0&&s.Id<Sector.Count)&&f.Front.Crates is {Length:<=Combat.CrateLimit}&&f.Front.Crates.All(c=>c.Uses is >=1 and <=4&&c.Source>=-1&&double.IsFinite(c.Bearing)&&(!c.Launcher||c.Airlift&&!c.Health&&c.Uses==1))&&f.Drops is {Length:<=80}&&f.Drops.All(d=>d!=null&&Combat.Catalog.Any(w=>w.Id==d.Weapon))&&
                            f.Scores is {Length:<=20}&&f.Scores.All(a=>a!=null)&&
                            f.Wrecks is {Length:<=Combat.MaxWrecks}&&f.Yards is {Length:<=3}&&f.Yards.All(y=>y.Valid)&&
                            f.OrdersForHQ is {Length:<=3}&&f.OrdersForHQ.All(k=>k>=Troop.Line&&k<=Troop.Prism)&&

@@ -152,6 +152,7 @@ public sealed partial class Combat
     {
         double scale=input.PointerScale>0?input.PointerScale:1;
         V move=new(input.Dx*scale,-input.Dy*scale,0);
+        if(DragTool(input,move))return;
         if(garageOpen&&bench!=0&&!fundOpen)
         {
             if(input.Aim){rotatingRig=false;ClearFittings();}

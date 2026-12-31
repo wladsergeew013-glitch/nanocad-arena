@@ -47,6 +47,33 @@ public sealed partial class Combat
             if(index<0)throw new InvalidOperationException("Gun missing "+id);
             PickOption(index);
         }
+        // The same mesh must stay inside the preview and retain its colour
+        // and volume even at extreme tilt. Render sample views as a contact sheet.
+        if(!scene.Arena.Snow&&Language==UiLanguage.Russian)
+        {
+            var grid=new List<ScreenPolygon>();
+            PortHud.Box(grid,-800,-450,1600,900,0x08131E);
+            for(int item=0;item<4;item++)
+            {
+                int fewest=int.MaxValue,most=0;
+                for(int frame=0;frame<24;frame++)
+                foreach(double tilt in new[]{0,-.64,.78})
+                {
+                    var shapes=WorldArt.FieldGearProfile(item,Side<0,492,256,2,frame*Math.Tau/24,tilt);
+                    if(shapes.Any(s=>s.Points.Length<3||s.Points.Any(p=>
+                       !double.IsFinite(p.X)||!double.IsFinite(p.Y)||Math.Abs(p.X)>246.001||Math.Abs(p.Y)>128.001)))
+                        throw new InvalidOperationException($"{tag} clipped kit {item} at {frame} / {tilt}");
+                    fewest=Math.Min(fewest,shapes.Length);most=Math.Max(most,shapes.Length);
+                    if(tilt!=0||frame%4!=0)continue;
+                    var center=new V((frame/4-2.5)*266,337.5-item*225,0);
+                    PortHud.Box(grid,center.X-131,center.Y-110,262,220,0x102536);
+                    foreach(var part in shapes)
+                        grid.Add(new(Array.ConvertAll(part.Points,p=>center+p*.64),part.Color));
+                }
+                Require(fewest>45&&most<1024,$"kit {item} 72 poses in bounds, {fewest} to {most} faces");
+            }
+            save("desk-"+tag+"-angles",new Frame(grid,default,0,0){Labels=new(),Strokes=new()});
+        }
         int funds=TeamCredits,energy=(int)home.Power;
         Key('I');Require(MapOpen&&inventoryOpen,"direct inventory from gameplay");
         Key(27);Key('M');Require(!MapOpen&&!inventoryOpen,"return to combat without applying");
@@ -57,6 +84,17 @@ public sealed partial class Combat
         int tool=classId;
         Key('7');Require(View().Tool==1&&tool==classId,"draft field kit");
         int before=crates.Count;
+        Point(-52,75,true);
+        Step(new GameInput(Dx:274,Dy:49,Fire:true){PointerScale=1});
+        var inspected=View();
+        Require(inspected.Rotating&&inspected.Orbit>2&&inspected.Tilt>0&&inspected.Tool==1,"rotate and tilt medical case");
+        Step();Capture("inspect");
+        Require(!View().Rotating&&View().Orbit==inspected.Orbit&&tool==classId&&crates.Count==before
+            &&TeamCredits==funds&&home.Power==energy,"inspection releases without deploying, paying or equipping");
+        Point(-21,40,aim:true);Step();
+        Require(View() is {Orbit:0,Tilt:0,Rotating:false,Tool:1},"reset kit camera only");
+        Point(0,50,true);Step(new GameInput(Dx:-284,Fire:true){PointerScale=1});Step();
+        PickOption(0);Require(View() is {Tool:0,Orbit:0,Tilt:0},"new tool starts in its authored pose");Capture("ammo");
         PickOption(2);Capture("tools");
         Require(View().Tool==2&&buildMode==0&&before==crates.Count,"preview engineering without placement");
         PickOption(3);Capture("reserve");

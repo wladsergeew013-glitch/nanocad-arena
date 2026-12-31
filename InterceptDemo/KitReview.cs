@@ -88,8 +88,20 @@ public sealed partial class Combat
         require(placingKit&&kitIssue.Length>0&&TeamCredits==cash&&crates.Count==0,"kit energy checked on commit");
         home.Power=(int)power;Tick(new GameInput(Fire:true));Tick(new GameInput(Fire:true));Tick();
         require(!placingKit&&crates.Count==1&&crates[0] is {Health:true,Uses:4}&&
-            crates[0].Ground==spot&&crates[0].East==(Side<0)&&Ammo==ammo&&
+            crates[0].Ground==spot&&crates[0].Bearing==lastYaw&&crates[0].East==(Side<0)&&Ammo==ammo&&
             TeamCredits==cash-CachePrice&&home.Power==power-CacheEnergy,"kit exactly one medical crate at preview");
+        void InspectKit(string name,V lens)
+        {
+            V target=spot+new V(0,0,12);
+            var yaw=crates[0].Bearing;
+            lens=new V(lens.X*Math.Cos(yaw)+lens.Y*Math.Sin(yaw),lens.Y*Math.Cos(yaw)-lens.X*Math.Sin(yaw),lens.Z);
+            var view=new CameraPose(target+lens,Math.Atan2(-lens.X,-lens.Y),
+                Math.Atan2(-lens.Z,Math.Sqrt(lens.X*lens.X+lens.Y*lens.Y)));
+            var frame=scene.Render(Time,view,Snapshot());
+            save(tag+"kit-"+name,frame);
+        }
+        V threeQuarter=new(-67,-119,53);
+        InspectKit("full",threeQuarter);
         Wheel();Hover(1);Photo("cooldown");
         require(KitSnapshot().Issue.Length>0&&toolReady[1]>Time&&toolReady[0]<=Time,"kit separate cooldown");
         Hover(0);Tick();Tick(new GameInput(Fire:true));Tick();
@@ -101,6 +113,8 @@ public sealed partial class Combat
         require(NearbyBox()==0,"kit box reachable");
         Key('E');Tick();
         require(Health==92&&crates[0].Uses==3,"kit use friendly medical cache");
+        InspectKit("used",threeQuarter);
+        InspectKit("rear",new V(58,116,43));
         Key('6');Start();Tick();
         require(crates.Count==1&&TeamCredits==cash-CachePrice,"kit tap also avoids occupied pad");
         HasOrb=false;
@@ -166,5 +180,27 @@ public sealed partial class Combat
         CloseMenu();
         Wheel();Hover(1);Tick(new GameInput(Score:true));Tick();
         require(!ChoosingKit&&!placingKit&&!MapOpen&&!MenuOpen,"kit scoreboard cancels wheel");
+
+        // Issue the other model at the same spot. Check every charge and
+        // the projected counter against the actual, paid-for item.
+        require(crates.Count==1&&crates[0] is {Health:true,Uses:3},"kit unused charges persist");
+        for(int charge=3;charge>0;charge--)
+        {
+            Health=40;
+            UseBox(0);
+            require(Health==90&&(charge==1?crates.Count==0:crates.Count==1&&crates[0].Uses==charge-1),
+                "kit medical charge "+charge);
+            if(charge==2)InspectKit("medical-last",threeQuarter);
+        }
+        TeamCredits=2400;home.Power=100;
+        require(DeployCache(spot,false)&&crates[0].Uses==4&&!crates[0].Health&&crates[0].East==(Side<0),"kit ammo case");
+        InspectKit("ammo",threeQuarter);
+        for(int charge=4;charge>0;charge--)
+        {
+            reserves[Kits[secondary].Rule.Ammo.Id]=0;
+            UseBox(0);
+            require(charge==1?crates.Count==0:crates.Count==1&&crates[0].Uses==charge-1,"kit ammo charge "+charge);
+            if(charge==2)InspectKit("last",threeQuarter);
+        }
     }
 }

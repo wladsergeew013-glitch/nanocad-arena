@@ -315,8 +315,9 @@ public sealed partial class Combat
         if(!Pay(home,Purchase.Supply,CachePrice,CacheEnergy))return false;
         if(crates.Count(b=>!b.Airlift&&b.East==(Side<0))>=ManualLimit)
             crates.RemoveAt(crates.FindIndex(b=>!b.Airlift&&b.East==(Side<0)));
-        crates.Add(new(p,health,4){East=Side<0});supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
-        Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
+        crates.Add(new(p,health,4){East=Side<0,Bearing=lastYaw});supplyAt=Time+((skills&4)==0?15:10.5);Cue(Sound.Order);
+        if(Side<0)Show(health?"Ремкомплект установлен":"Блок питания установлен",health?"Repair kit deployed":"Power cells deployed");
+        else Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
         return true;
     }
     private int NearbyBox()

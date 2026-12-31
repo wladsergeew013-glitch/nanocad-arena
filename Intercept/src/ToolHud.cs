@@ -7,11 +7,11 @@ internal static class ToolHud
     private const int Ink=0xF5FAFC,Soft=0xB5CBDA,Panel=0x0B1927,Rail=0x294153,
         Mint=0x68F0D8,Gold=0xFFD375,Red=0xFF886B;
 
-    private static string Name(int slot,UiLanguage lang,bool east)=>slot switch
+    internal static string Name(int slot,UiLanguage lang,bool east)=>slot switch
     {
-        0=>lang.Pick("БОЕЗАПАС","AMMO"),
+        0=>east?lang.Pick("БЛОК ПИТАНИЯ","POWER CELLS"):lang.Pick("БОЕЗАПАС","AMMO"),
         1=>lang.Pick(east?"РЕМКОМПЛЕКТ":"АПТЕЧКА",east?"REPAIR KIT":"MEDKIT"),
-        2=>lang.Pick("ИНЖЕНЕР","ENGINEER"),
+        2=>east?lang.Pick("СБОРЩИК","ASSEMBLER"):lang.Pick("МОНТАЖ","BUILDER"),
         _=>lang.Pick("ГРАНАТА","GRENADE")
     };
     private static void Center(List<ScreenLabel> labels,double x,double y,string caption,double height,int c=Ink)
@@ -118,6 +118,22 @@ internal static class ToolHud
         Center(labels,0,230,hint,Math.Min(17,650d/Math.Max(1,hint.Length)),c);
     }
 
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Tool,bool East,bool Dim),ScreenPolygon[]> WheelItems=new();
+    private static void WheelModel(List<ScreenPolygon> list,int tool,bool east,bool dim)
+    {
+        list.AddRange(WheelItems.GetOrAdd((tool,east,dim),static key=>
+        {
+            var card=WorldArt.FieldGearProfile(key.Tool,key.East,83,56,1);
+            V anchor=Combat.KitDirection(key.Tool)*193+new V(0,20,0);
+            for(int i=0;i<card.Length;i++)
+            {
+                var poly=card[i];
+                for(int j=0;j<poly.Points.Length;j++)poly.Points[j]+=anchor;
+                if(key.Dim)card[i]=poly with{Color=((poly.Color&0xFEFEFE)>>1)+0x0B1520};
+            }
+            return card;
+        }));
+    }
     internal static void DrawWheel(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game)
     {
         var tool=game.Tools;
@@ -163,7 +179,7 @@ internal static class ToolHud
             Arc(start,end,269,selected?273+5*bloom:273,selected?hot:Rail);
             if(i==game.Front.ClassId)Arc(angle-.137,angle+.137,263,267,accent);
             var p=d*193;
-            Icon(list,i,p.X,p.Y+17,26,edge,fill,east);
+            WheelModel(list,i,east,blocked&&!selected);
             string caption=Name(i,lang,east);
             double size=caption.Length>9?15:17;
             T(p.X,p.Y-27,caption,size,selected?Ink:edge);

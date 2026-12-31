@@ -157,7 +157,7 @@ public sealed partial class Combat
             hold=0;
             var box=crates[crate];
             hint=box.Launcher?Language.Pick("E   ПОДОБРАТЬ   ","E   PICK UP   ")+CallRules.Name(1,box.East,Language):
-                (box.Health?Language.Pick("E   АПТЕЧКА","E   MEDKIT"):Language.Pick("E   БОЕЗАПАС","E   AMMO"))+"   /   "+box.Uses;
+                "E   "+ToolHud.Name(box.Health?1:0,Language,box.East)+"   "+box.Uses+" / 4";
             if(tap)UseBox(crate);
             return;
         }

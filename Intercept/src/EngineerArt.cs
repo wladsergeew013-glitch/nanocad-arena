@@ -32,14 +32,11 @@ internal static partial class WorldArt
             m.Part(label+r*6-Z*3,label+Z*3,f,.45,1.3,slate);
         }
         if(!actor.Working)return;
-        // Two folding struts carry the construction head just in front of the hands.
         V grip=foot+f*20+Z*(actor.IsCt?20:29);
-        V head=grip+f*10+Z*(Math.Sin(actor.WorkPhase)*2);
-        m.Part(grip-f*5,grip+f*6,r,4.5,4,slate,.88);
-        m.Part(grip-f,grip+f*5,r,4.8,4.2,amber);
-        for(int i=-1;i<=1;i+=2)
-            m.Part(grip+r*(i*4.5),head+r*(i*2.7),r,1,1.5,0x9CC1CC);
-        m.Round(grip+f*5,head+f*3,r,2.7,2.7,light,.62);
+        V along=(f+Z*(Math.Sin(actor.WorkPhase)*.17)).Unit;
+        V lift=(Z-along*Z.Dot(along)).Unit;
+        var tool=new Gear(m,grip,along*(-1),lift,.57,fine?1:0);
+        V head=tool.Builder(actor.IsCt);
         if(actor.RepairPoint is not {} weld)return;
         // The arc ends on this particular hull. Sparks fan out from the
         // contact, following a short falling path away from the plates.

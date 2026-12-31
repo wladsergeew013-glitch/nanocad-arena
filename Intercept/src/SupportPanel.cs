@@ -7,6 +7,7 @@ internal static partial class WorldArt
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<(int Slot,bool East),ScreenPolygon[]> CargoCards=new();
     private static ScreenPolygon[] CargoProfile((int Slot,bool East) key)
     {
+        if(key.Slot is 3 or 4)return FieldGearProfile(key.Slot==3?1:0,key.East,132,72,1);
         var sight=new V(-.91,.54,.43).Unit;
         var model=new Mesh(sight*470,-5840);
         if(key.Slot==7)
@@ -14,8 +15,7 @@ internal static partial class WorldArt
             DrawCruiser(model,AirFrame.At(default,0,0,0),key.East,0,false,false,null,true);
             return KitArt.Profile(model.Sorted(true),sight,150,62);
         }
-        if(key.Slot==2)DrawEmplacement(model,default,key.East,0,1,Banner.Color(key.East),false,true);
-        else DrawKit(model,default,key.Slot==3,4,key.Slot==3?0xFF695E:0xFFD055,true,false);
+        DrawEmplacement(model,default,key.East,0,1,Banner.Color(key.East),false,true);
         return KitArt.Profile(model.Sorted(),sight,132,72);
     }
     internal static void CargoCard(List<ScreenPolygon> list,int slot,bool east,double x,double y,double scale)

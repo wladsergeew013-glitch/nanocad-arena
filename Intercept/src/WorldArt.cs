@@ -478,46 +478,6 @@ internal static partial class WorldArt
             }
         }
     }
-    private static void DrawKit(Mesh m,V p,bool med,int uses,int glow,bool near,bool preview)
-    {
-        V x=new(1,0,0),y=new(0,1,0);
-        int shell=preview?0x284C59:med?0xC8D9DF:0x566776;
-        int inset=preview?0x133543:0x172636;
-        int w=med?17:21,h=med?23:17;
-        m.Part(p,p+Z*4,x,w,15,inset);
-        m.Part(p+Z*4,p+Z*h,x,w-1,14,shell);
-        m.Part(p+Z*h,p+Z*(h+3),x,w,15,glow);
-        if(!near)return;
-        m.Part(p+Z*(h+3),p+Z*(h+5),x,w-1,14,inset,.88);
-        void Insignia(V a,V up,V side,double size)
-        {
-            if(med)
-            {
-                m.Part(a-up*size,a+up*size,side,2.4,.85,glow);
-                m.Part(a-side*size,a+side*size,up,2.4,.85,glow);
-            }
-            else for(int j=-1;j<=1;j++)
-                m.Part(a+side*(j*5)-up*size,a+side*(j*5)+up*size,side,1.5,.9,glow);
-        }
-        foreach(int j in new[]{-1,1})
-        {
-            V face=p+y*j*14+Z*((h+4)*.5);
-            m.Part(face-Z*(h*.40),face+Z*(h*.40),x,10,1,inset);
-            Insignia(face+y*j*1.25,Z,x,med?7:4);
-            for(int k=-1;k<=1;k+=2)
-            {
-                V stud=p+x*(w-2)*j+y*12*k;
-                m.Part(stud+Z*2,stud+Z*(h+4),x,2.6,3,inset);
-            }
-            for(int k=0;k<4;k++)
-            {
-                V gauge=p+x*j*(w-1)+y*(k*5-7.5)+Z*6;
-                m.Part(gauge,gauge+Z*(h-9),y,1.6,1.2,k<uses?glow:inset);
-            }
-        }
-        Insignia(p+Z*(h+5.4),y,x,med?9:7);
-    }
-
     public static IEnumerable<Patch> Field(Scene scene,CombatSnapshot g,V eye,V right,V up,double focal,List<HeatSpot>? flames,GeometryScratch? scratch=null)
     {
         V forward=up.Cross(right);
@@ -631,24 +591,26 @@ internal static partial class WorldArt
         V x=new(1,0,0),y=new(0,1,0);
         if(g.Tools.Ground is {} kitBase)
         {
-            var kit=new Mesh(eye,-5841);
+            var kit=new Mesh(eye,-5841,pivot:kitBase+Z*11,scratch:scratch);
             int glow=g.Tools.Issue.Length>0?0xFF6047:0x65FADD;
-            DrawKit(kit,kitBase,g.Tools.Choice==1,4,glow,true,true);
+            DrawKit(kit,kitBase,g.Tools.Choice==1,4,g.PlayerTeam==Team.CT,1,glow,g.PlayerYaw);
+            V along=new(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
+            V side=along.Cross(Z);
             for(int i=0;i<4;i++)
             {
-                V dx=x*(i<2?1:-1),dy=y*(i%2==0?1:-1);
+                V dx=side*(i<2?1:-1),dy=along*(i%2==0?1:-1);
                 V corner=kitBase+dx*25+dy*20+Z*2;
                 kit.Part(corner,corner-dx*10,Z,1,1,glow);
                 kit.Part(corner,corner-dy*10,Z,1,1,glow);
                 kit.Part(corner,corner+Z*7,dx,1,1,glow);
             }
             V scan=kitBase+Z*(3+g.Time*29%20);
-            kit.Part(scan-x*22,scan+x*22,y,16,1,glow);
-            foreach(var part in kit.Sorted())yield return part;
+            kit.Part(scan-side*24,scan+side*24,along,15,.35,glow);
+            foreach(var part in kit.Sorted(true))yield return part;
         }
         if(g.Projection is {} proj)
         {
-            var ghost=new Mesh(eye,-5841);
+            var ghost=new Mesh(eye,-5841,pivot:proj,scratch:scratch);
             var ground=proj-Z*63;
             int c=g.ClearPad?0x65FADD:0xFF6047;
             V d=new(Math.Sin(g.PlayerYaw),Math.Cos(g.PlayerYaw),0);
@@ -661,7 +623,7 @@ internal static partial class WorldArt
                 LauncherPod(ghost,ground,g.PlayerTeam==Team.CT,g.PlayerYaw,-1,c);
             else if(g.Calls.Selection>=3)
             {
-                DrawKit(ghost,ground+Z*(5+Math.Sin(g.Time*4)*1.6),g.Calls.Selection==3,4,c,true,true);
+                DrawKit(ghost,ground+Z*(5+Math.Sin(g.Time*4)*1.6),g.Calls.Selection==3,4,g.PlayerTeam==Team.CT,1,c);
                 for(int j=-1;j<=1;j+=2)
                 {
                     V rib=ground+x*(j*30);
@@ -682,7 +644,7 @@ internal static partial class WorldArt
             else if(g.Calls.Selection>=3)
                 ghost.Part(ground+Z*scan-d*22,ground+Z*(scan+.65)-d*22,new V(d.Y,-d.X,0),26,.55,c);
             else ghost.Round(ground+Z*scan,ground+Z*(scan+1.6),x,20,20,c);
-            foreach(var part in ghost.Sorted())yield return part;
+            foreach(var part in ghost.Sorted(g.Calls.Selection is 3 or 4))yield return part;
         }
         foreach(var p in g.Calls.Pads??Array.Empty<Emplacement>())
         {
@@ -801,12 +763,14 @@ internal static partial class WorldArt
             double age=box.Airlift?g.Time-box.Ready:10;
             V pos=a+Z*CargoHeight(age,a.Z);
             if(Outside(pos,box.Launcher?90:46)&&(age>1||Outside(a,68)))continue;
-            var crate=new Mesh(eye,-5121){VapourView=vapour,VapourAge=age+1.6};
+            double pixels=ScaleAt(pos);
+            int detail=pixels>4?2:pixels>1.15?1:0;
+            var crate=new Mesh(eye,-5121,pivot:pos+Z*11,scratch:scratch){VapourView=vapour,VapourAge=age+1.6};
             int c=box.Launcher?0x7CE3FF:box.Health?0xFF695E:0xFFD055;
             if(box.Airlift)CargoRig(crate,a,pos,age,vapour,scene.Arena.Snow,c);
             if(box.Launcher)LauncherPod(crate,pos,box.East,box.Bearing,age);
-            else DrawKit(crate,pos,box.Health,box.Uses,c,(pos-eye).Length<430,false);
-            foreach(var p in crate.Sorted())yield return p;
+            else DrawKit(crate,pos,box.Health,box.Uses,box.East,detail,bearing:box.Bearing);
+            foreach(var p in crate.Sorted(!box.Launcher&&detail>0))yield return p;
         }
         if(g.Support.Factory is {} plant)
         {

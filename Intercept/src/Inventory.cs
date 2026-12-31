@@ -4,16 +4,16 @@ namespace CadDustLab;
 // Rows 0..3 follow InfantryPreset, not the order of the number keys.
 internal readonly record struct PackChoice(int Value,string Name,string Detail,bool On,int Fee=0,string Block="");
 internal sealed record PackView(InfantryPreset Loadout,int Tool,int Row,int Page,PackChoice[] Options,
-    IssueQuote Quote,string[] Returns,bool Changed,bool Confirming,bool Pending,bool Cancelling,string Notice)
+    IssueQuote Quote,string[] Returns,bool Changed,bool Confirming,bool Pending,bool Cancelling,string Notice,double Orbit,double Tilt,bool Rotating)
 {
     internal const int Blade=4,Suit=5,Utility=6,PageSize=6;
     internal int Pages=>Math.Max(1,(Options.Length+PageSize-1)/PageSize);
     internal static string ToolName(int i,bool east,UiLanguage lang)=>i switch
     {
-        0=>lang.Pick("Ящик патронов","Ammo crate"),
+        0=>east?lang.Pick("Блок питания","Power cells"):lang.Pick("Ящик патронов","Ammo crate"),
         1=>east?lang.Pick("Ремкомплект","Repair kit"):lang.Pick("Аптечка","Medkit"),
-        2=>lang.Pick("Инструменты","Builder kit"),
-        _=>lang.Pick("Запасная граната","Spare grenade")
+        2=>east?lang.Pick("Сборщик","Assembler"):lang.Pick("Монтажный пистолет","Construction gun"),
+        _=>east?lang.Pick("Ионная граната","Ion grenade"):lang.Pick("Запасная граната","Spare grenade")
     };
     internal static string ArmorName(int index,UiLanguage lang)=>index switch
     {
@@ -29,10 +29,30 @@ public sealed partial class Combat
     private InfantryPreset? packDraft,packOriginal,packRanged;
     private int packTool,packRow,packPage,packConfirmation=-1;
     private string packNote="";
+    private double packOrbit,packTilt;
+    private bool rotatingTool;
+    private void ResetToolCamera()
+    {
+        rotatingTool=false;
+        packOrbit=packTilt=0;
+    }
+    private bool DragTool(GameInput input,V move)
+    {
+        if(!inventoryOpen||packRow!=PackView.Utility||fundOpen||input.Score)
+        {rotatingTool=false;return false;}
+        if(input.Aim&&(rotatingTool||PackScreen.OnPreview(pointer)))
+        {ResetToolCamera();return true;}
+        if(!rotatingTool)return false;
+        if(!input.Fire||!mouseHeld){rotatingTool=false;return false;}
+        packOrbit=Math.IEEERemainder(packOrbit+move.X*.009,Math.Tau);
+        packTilt=Math.Clamp(packTilt-move.Y*.006,-.64,.78);
+        return true;
+    }
     private bool inventoryOpen=>packDraft!=null;
     private bool PackChanged=>packDraft!=null&&(packTool!=classId||!packDraft.Same(pendingPack?.Set??packOriginal!));
     private void ClearInventory()
     {
+        ResetToolCamera();
         packDraft=packOriginal=packRanged=null;
         ResetPackApproval();
     }
@@ -58,6 +78,7 @@ public sealed partial class Combat
     private void BeginInventory()
     {
         ResetPackApproval();
+        ResetToolCamera();
         packOriginal=IssuedPreset()??RangedPack(suit);
         packDraft=Dead&&pendingPack!=null?pendingPack.Set:packOriginal;
         packRanged=packDraft.Prism?RangedPack(1):packDraft;
@@ -134,12 +155,14 @@ public sealed partial class Combat
         var quote=order?.Whole??new IssueQuote(0,"");
         if(IsGuest||!Progression)quote=new(0,Language.Pick("Доступно командиру","Commander only"));
         return new(set,packTool,packRow,packPage,PackOptions(),quote,order?.Returns??Array.Empty<string>(),
-            PackChanged,packConfirmation>=0&&quote.Fee==packConfirmation,pendingPack!=null,pendingPack!=null&&!weapons,packNote);
+            PackChanged,packConfirmation>=0&&quote.Fee==packConfirmation,pendingPack!=null,pendingPack!=null&&!weapons,packNote,
+            packOrbit,packTilt,rotatingTool);
     }
 
     private void FocusPack(int row)
     {
         ResetPackApproval();
+        ResetToolCamera();
         packRow=row;
         int i=Array.FindIndex(PackOptions(),o=>o.On);
         packPage=Math.Max(0,i/PackView.PageSize);
@@ -150,7 +173,7 @@ public sealed partial class Combat
         if(option.Block.Length>0){packNote=option.Block;return;}
         var current=packDraft!;
         int n=option.Value;
-        if(packRow==PackView.Utility){packTool=n;return;}
+        if(packRow==PackView.Utility){ResetToolCamera();packTool=n;return;}
         if(packRow==PackView.Suit)
         {
             if(n==3)
@@ -189,6 +212,7 @@ public sealed partial class Combat
     }
     private void InventoryClick(V pointer)
     {
+        if(packRow==PackView.Utility&&PackScreen.OnPreview(pointer)){rotatingTool=true;return;}
         if(InventoryState() is {} state)InventoryKey(PackScreen.Hit(pointer,state));
     }
     private void InventoryKey(int key)

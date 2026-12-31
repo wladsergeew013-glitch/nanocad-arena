@@ -1,7 +1,7 @@
 namespace CadDustLab;
 
 // Draw simple filled strokes. The nanoCAD and desktop font sets differ.
-internal enum DeskGlyph { Attack, Defend, Cancel, Kit, Pilot, Ping, Queue, Pod, Plant, Budget, Timer, Locked, Ready, Back, Team, Infantry, Roster, Hand, Auto, Gear, Focus }
+internal enum DeskGlyph { Attack, Defend, Cancel, Kit, Pilot, Ping, Queue, Pod, Plant, Budget, Timer, Locked, Ready, Back, Team, Infantry, Roster, Hand, Auto, Gear, Focus, Orbit }
 
 internal static partial class CommandScreen
 {
@@ -71,6 +71,13 @@ internal static partial class CommandScreen
                 R(-10,6,19,3);R(-10,-9,19,3);L(4,12,10,7);L(10,9,4,2);L(-4,-12,-10,-7);L(-10,-9,-4,-2);break;
             case DeskGlyph.Gear:
                 R(-3,-9,6,18);R(-9,-3,18,6);L(-9,-7,-5,-12);L(9,-7,5,-12);L(-9,7,-5,12);L(9,7,5,12);break;
+            case DeskGlyph.Orbit:
+                for(int i=0;i<15;i++)
+                {
+                    double a=i*Math.PI/9,b=(i+1)*Math.PI/9;
+                    L(13*Math.Cos(a),7*Math.Sin(a),13*Math.Cos(b),7*Math.Sin(b),2.6);
+                }
+                L(1,-12,8,-6,2.4);L(8,-7,1,-1,2.4);break;
             case DeskGlyph.Focus:
                 for(int j=-1;j<2;j+=2){R(j*10-1.5,-5,3,10);R(-5,j*10-1.5,10,3);}R(-2,-2,4,4);break;
         }

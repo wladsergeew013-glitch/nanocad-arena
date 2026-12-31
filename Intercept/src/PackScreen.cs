@@ -8,6 +8,7 @@ internal static partial class PackScreen
     private static readonly int[] Rows={PackView.Suit,0,1,2,3,PackView.Blade,PackView.Utility};
     internal static int RowY(int i)=>154-i*75;
     internal static int OptionY(int i,bool tools)=>tools?125-i*105:154-i*75;
+    internal static bool OnPreview(V p)=>p.X is >=-366 and <234&&p.Y is >=-63 and <223;
     internal static int Hit(V p,PackView view)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.X<x+w&&p.Y>=y&&p.Y<y+h;
@@ -113,7 +114,7 @@ internal static partial class PackScreen
             int x=tools?367:297;
             if(tools)
             {
-                ToolHud.Icon(list,i,319,y+49,22,o.On?Accent:Ink,face,set.East);
+                FieldThumbnail(list,i,set.East);
                 T(690,y+40,(6+i).ToString(),17,Quiet);
             }
             T(x,y+(tools?55:39),o.Name,tools?21:19,o.On?Accent:locked?Quiet:Ink,305);
@@ -122,7 +123,15 @@ internal static partial class PackScreen
             if(o.On||locked)CommandScreen.Glyph(list,o.On?DeskGlyph.Ready:DeskGlyph.Locked,732,y+ht*.5,o.On?Accent:Quiet,10);
         }
 
-        T(-351,249,Name(row),24,Ink,536);
+        T(-351,249,Name(row),24,Ink,tools?327:536);
+        if(tools)
+        {
+            bool over=v.Rotating||OnPreview(p);
+            int tint=over?Accent:Quiet;
+            CommandScreen.Glyph(list,DeskGlyph.Orbit,19,259,tint);
+            T(43,252,over&&(v.Orbit!=0||v.Tilt!=0)?L("ПКМ   Сброс вида","RMB   Reset view"):
+                L("ЛКМ   Вращать","LMB   Rotate"),16,tint,183);
+        }
         R(-366,-63,600,286,Well);
         for(int j=1;j<=14;j++)R(-366+j*40,-63,1,286,0x112A3A);
         for(int j=1;j<=6;j++)R(-366,-60+j*40,600,1,0x112A3A);
@@ -131,15 +140,15 @@ internal static partial class PackScreen
         {
             string effect=v.Tool switch
             {
-                0=>L("E у ящика    До двух магазинов на оружие.","E at the crate    Up to two magazines per weapon."),
-                1=>L("E у ящика    +50 здоровья, максимум 100.","E at the crate    +50 health, up to 100."),
+                0=>L("E    Пополнить до двух магазинов на оружие.","E    Refill up to two magazines per weapon."),
+                1=>L("E    Восстановить 50 здоровья, максимум 100.","E    Restore 50 health, up to 100."),
                 2=>set.East?L("Ставит мини-завод для высадки союзников.","Builds a forward spawn plant for allies."):
                     L("Открывает строительство рядом с бойцом.","Opens construction near your position."),
                 _=>L("Восполняет гранату, если вы уже бросили её.","Replaces one grenade after you throw it.")
             };
             string detail=v.Tool switch
             {
-                0 or 1=>L("В ящике 4 заряда. Цена за установку","Four charges per crate. Placement cost"),
+                0 or 1=>L("4 заряда. Установка","4 charges. Placement cost"),
                 2=>set.East?L("Стойте рядом 8 с. Цена за завод","Stay for 8 s. Plant cost"):
                     L("Цена зависит от выбранной постройки.","Cost depends on the selected structure."),
                 _=>L("Одна граната в запасе. Бросок на G.","One grenade at a time. Press G to throw.")
@@ -149,8 +158,19 @@ internal static partial class PackScreen
             if(v.Tool<2)Resources.Price(g,list,text,70,-151,Combat.CachePrice,Combat.CacheEnergy,size:17);
             else if(v.Tool==2&&set.East)Resources.Price(g,list,text,70,-151,Combat.FactoryCost,20,size:17);
             R(-350,-196,568,2,Hover);
-            T(-349,-240,"5",21,Accent);T(-305,-239,L("Использовать в бою","Use in combat"),18);
-            T(-349,-272,L("Удерживайте 5, чтобы открыть меню инструментов.","Hold 5 to open the field kit wheel."),16,Quiet,560);
+            T(-349,-240,"5",21,Accent);
+            T(-305,-239,v.Tool switch
+            {
+                0 or 1=>L("Поставить перед собой","Deploy in front of you"),
+                2=>set.East?L("Развернуть мини-завод","Deploy a forward plant"):L("Выбрать постройку","Select a structure"),
+                _=>L("Взять гранату из резерва","Equip the spare grenade")
+            },18);
+            T(-349,-272,v.Tool switch
+            {
+                0 or 1=>L("Удерживайте 5, чтобы выбрать место установки.","Hold 5 to preview placement on the ground."),
+                2=>L("Удерживайте 5 для выбора чертежа. Строить — E.","Hold 5 for blueprints. Hold E to build."),
+                _=>L("Удерживайте 5, чтобы открыть полевой комплект.","Hold 5 to open the field kit wheel.")
+            },16,Quiet,560);
         }
         else if(row==PackView.Suit)
         {
