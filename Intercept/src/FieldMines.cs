@@ -55,7 +55,7 @@ public sealed partial class Combat
             hint=c.Side==Side?Language.Pick("E   Снять свою мину","E   Remove friendly mine"):
                 Language.Pick("E   Обезвредить мину","E   Disarm mine");
             hold=0;
-            if(tap){laidMines.RemoveAt(i);Cue(Sound.Seal);hint="";}
+            if(tap){if(c.Side!=Side)CreditService(CareerRole.Engineer,40);laidMines.RemoveAt(i);Cue(Sound.Seal);hint="";}
             return true;
         }
         return false;

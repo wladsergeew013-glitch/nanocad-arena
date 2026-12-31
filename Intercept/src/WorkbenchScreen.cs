@@ -15,8 +15,19 @@ internal static partial class Workbench
         for(int i=0;i<3;i++)s.Stroke(new(Back+7+16*i,362,0),new(Back+21+16*i,397,0),i==2?Hot:Mint,11);
         s.T(Back+74,366,L("МАСТЕРСКАЯ","WORKBENCH"),33);
         s.T(-428,370,"/",22,Muted);s.T(-384,365,Armory.Name(w,east),34,Mint);
-        s.T(447,375,g.Bomb.Enabled?L("БАЛАНС","BALANCE"):L("ОПЫТ","EXPERIENCE"),16,Muted);
+        s.T(447,375,g.Bomb.Enabled?L("БАЛАНС","BALANCE"):L("БОЙ","MATCH"),16,Muted);
         s.T(576,369,g.Bomb.Enabled?g.Money+L(" КР"," CR"):g.Pilot.XP+" XP",25,Gold);
+        if(g.Career.Enabled&&w.Category>0)
+        {
+            int mastery=g.Career.Mastery;
+            s.T(50,378,L("ОПЫТ ОРУЖИЯ","WEAPON XP"),15,Muted);
+            s.T(206,376,mastery+" XP",18,Mint);
+            if(g.Career.GunGain>0)s.T(330,376,"+"+g.Career.GunGain,16,Gold);
+            s.Box(50,355,310,6,Line);
+            double fill=Math.Min(100,mastery)*3.1;
+            if(fill>0)s.Box(50,355,fill,6,Mint);
+            foreach(int step in new[]{35,70,100})s.Box(49+3.1*step,352,3,12,mastery>=step?Gold:Muted);
+        }
         s.Box(Back,341,1507,1,Line);
         for(int i=0;i<6;i++)
         {
@@ -38,7 +49,7 @@ internal static partial class Workbench
         s.T(100,-393,L("R  Сброс вида","R  Reset view"),16);
         string unit=g.Bomb.Enabled?L(" КР"," CR"):" XP";
         int Price(Module m)=>g.Bomb.Enabled?Mounts.Cost(m):Mounts.XP(m);
-        int available=g.Bomb.Enabled?g.Money:g.Pilot.XP;
+        int available=g.Bomb.Enabled?g.Money:slot==Socket.Perks?g.Pilot.XP:Math.Max(g.Pilot.XP,g.Career.Mastery);
         int n=Mounts.Count(w,slot);
         bool fixedOptic=slot==Socket.Optic&&(w.Id=="aug"||w.Shape=="sniper");
         bool IsInstalled(int i,Module m)=>slot==Socket.Finish?i==g.Front.Paint:
@@ -62,6 +73,8 @@ internal static partial class Workbench
             s.T(346,y+23,Name(w,slot,m,i,east,g.Language),18,current?Mint:Ink);
             if(n==1&&!fixedOptic)continue;
             if(live)s.Tick(716,y+31,Mint);
+            else if(g.Career.Enabled&&slot!=Socket.Perks&&Price(m)>0&&g.Career.Mastery>=Price(m))
+                s.T(626,y+24,L("Освоено","Mastered"),16,Mint);
             else if(paid||!g.Bomb.Enabled&&Price(m)<=available)
                 s.T(626,y+24,L("Доступно","Ready"),16,Muted);
             else s.T(624,y+24,Price(m)+unit,16,Price(m)>available?Hot:Gold);
@@ -74,7 +87,9 @@ internal static partial class Workbench
         s.Box(293,-169,438,1,Line);
         s.T(296,-205,heading,15,changed?Gold:Mint);
         s.T(296,-244,Description(g,part),16);
-        if(n>1)
+        if(n>1&&g.Career.Enabled&&!enough&&slot!=Socket.Perks)
+            s.T(296,-296,L("Подойдёт опыт оружия или матча","Weapon XP or match XP"),16,Gold);
+        else if(n>1)
             s.T(296,-296,L("↑ ↓  Выбор      Enter  Применить","↑ ↓  Select      Enter  Apply"),16,Muted);
         else if(fixedOptic)
             s.T(296,-296,L("ПКМ   Смотреть в прицел","RMB   Aim down sights"),16,Mint);
@@ -112,7 +127,7 @@ internal static partial class Workbench
         }
         double Optic(Module parts)=>w.Shape=="sniper"?1/Math.Tan(Mounts.AimFov(w,parts,2)*Math.PI/360):Math.Max(1,Mounts.Zoom(w,parts));
         Metric(0,w.Shape=="sniper"?L("Макс. кратность","Max zoom"):L("Оптика","Magnification"),Optic(g.Modules),Optic(preview),"×",w.Shape=="sniper"?7:4,true);
-        double reload=w.Reload*(g.Bomb.Enabled?1:Tech.ReloadScale(g.Economy.Home.Mask));
+        double reload=w.Reload*(g.Bomb.Enabled?1:Tech.ReloadScale(g.Economy.Home.Mask)/g.Career.Rate(CareerRole.Assault));
         Metric(1,L("Перезарядка","Reload"),reload*Mounts.Reload(g.Modules),reload*Mounts.Reload(preview),L(" с"," s"),4);
         Metric(2,L("Отдача","Kick"),h.Kick*Mounts.Impulse(g.Modules),h.Kick*Mounts.Impulse(preview),"°",2.6);
         Metric(3,L("Разброс","Base spread"),h.BaseSpread*1000*Mounts.Scatter(g.Modules),h.BaseSpread*1000*Mounts.Scatter(preview),L(" мрад"," mrad"),Math.Max(10,h.BaseSpread*1300));

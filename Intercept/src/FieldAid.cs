@@ -130,7 +130,7 @@ public sealed partial class Combat
         var nearby=!enabled?null:Dead?NearbyHelper():NearbyPatient();
         int id=nearby?.Id??0;
         if(patient!=id||!held)aid=0;
-        double rate=!Dead&&classId==1?2:1;
+        double rate=Dead?1:(classId==1?2:1)*RoleRate(CareerRole.Medic);
         var casualty=Dead?null:nearby;
         if(nearby==null||HelpWindow(casualty)+1e-6<(AidSeconds-aid)/rate-dt)
         {patient=rescuer=0;aid=0;return;}
@@ -146,6 +146,7 @@ public sealed partial class Combat
             Show("Нет места для подъёма","Not enough room to revive");
         else if(casualty!=null)
         {
+            CreditService(CareerRole.Medic,50);
             Cue(Sound.Order);
             Show(Side>0?"Боец поднят":"Машина восстановлена",Side>0?"Ally revived":"Machine repaired");
         }

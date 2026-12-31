@@ -42,7 +42,8 @@ public sealed partial class Combat
         if(next==Installed)return;
         if(part!=Module.None&&(Purchased&part)==0)
         {
-            if(Progression&&!Attained(Mounts.XP(part)))return;
+            bool mastered=(part&Mounts.Perks)==0&&(CareerBook?.Mastery(Weapon.Id)??0)>=Mounts.XP(part);
+            if(Progression&&!mastered&&!Attained(Mounts.XP(part)))return;
             if(!Spend(Mounts.Cost(part),"модуль "+part))return;
             upgrades[Weapon.Id]=Purchased|part;
         }

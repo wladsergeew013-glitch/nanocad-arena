@@ -75,7 +75,7 @@ public sealed partial class Combat
                     {
                         control=side;Cue(Sound.Zone);
                         foreach(var b in Bots)if(b.Alive&&(b.IsCt?-1:1)==side&&s.Contains(b.Eye))PayBot(b,225);
-                        if(side==Side&&!Dead&&!Driving&&s.Contains(player.Eye)){Award(400);Train(50);}
+                        if(side==Side&&!Dead&&!Driving&&s.Contains(player.Eye)){Award(400);Train(50);CreditService(CareerRole.Assault,40);}
                     }
                 }
             }

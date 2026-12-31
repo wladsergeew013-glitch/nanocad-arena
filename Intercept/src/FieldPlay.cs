@@ -90,7 +90,7 @@ public sealed partial class Combat
     public Orb? Pulse {get;private set;}
     public bool CanAim=>Weapon.Shape!="knife"&&!arcMode;
     public Module Installed=>Purchased&~disabledMods.GetValueOrDefault(Weapon.Id);
-    public double ReloadTime=>Weapon.Reload*Mounts.Reload(Installed)*(Progression?Tech.ReloadScale(home.Mask):1);
+    public double ReloadTime=>Weapon.Reload*Mounts.Reload(Installed)*(Progression?Tech.ReloadScale(home.Mask)/RoleRate(CareerRole.Assault):1);
     public event Action<Sound>? Played;
     private void Cue(Sound sound){if(SoundOn&&!planning)Played?.Invoke(sound);}
     public static readonly int[] Costs={750,650,450,900,800,1100};

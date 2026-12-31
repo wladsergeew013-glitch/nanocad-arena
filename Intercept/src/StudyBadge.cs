@@ -4,7 +4,7 @@ internal static partial class CommandScreen
 {
     // One silhouette per study. Keep tier/name/price readable independently
     // of colour and avoid building 25 detailed vehicle meshes in the list.
-    private static void StudyBadge(List<ScreenPolygon> list,int id,V p,int color,int paper)
+    internal static void StudyBadge(List<ScreenPolygon> list,int id,V p,int color,int paper)
     {
         const int recess=0x10212F;
         void Box(double x,double y,double w,double h,int c)=>PortHud.Box(list,p.X+x,p.Y+y,w,h,c);

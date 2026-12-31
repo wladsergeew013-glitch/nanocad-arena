@@ -826,7 +826,9 @@ public sealed partial class Scene
             Winter.Snowfall(polygons,combat.Time,eye,right,up,forward,focal,display);
         if(camera is not null&&!HideInterface)
         {
-            if(combat is {Tools.Open:true,Paused:false,Score:false,Dead:false})
+            bool results=combat is {Career.Enabled:true,RoundResult.Length:>0,Menu:<0,Paused:false,Score:false};
+            if(results)Suits.DrawService(polygons,labels,combat!);
+            else if(combat is {Tools.Open:true,Paused:false,Score:false,Dead:false})
             {
                 if(!combat.ShoulderView)ViewModels.Draw(polygons,combat);
                 ToolHud.DrawWheel(polygons,labels,combat);
@@ -873,7 +875,7 @@ public sealed partial class Scene
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0||combat.Cruiser?.Mark!=null))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
-            if(combat is null||(!combat.Tools.Open&&!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
+            if(combat is null||(!results&&!combat.Tools.Open&&!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

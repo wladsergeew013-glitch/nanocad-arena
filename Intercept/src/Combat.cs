@@ -245,7 +245,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -448,7 +448,7 @@ public sealed partial class Combat
         if(!Demolition&&gate>=0&&!Tech.Has(home.Mask,gate))
         {Show($"Сначала исследуйте модель   M / 5 / {gate+1}",$"Research this model first   M / 5 / {gate+1}");return false;}
         if(Owns(weapon.Id)){Show("Это оружие уже есть","You already own this weapon");return false;}
-        if(Progression&&!Attained(UnlockXP(weapon.Id)))return false;
+        if(Progression&&!Attained((CareerBook?.Score??default).WeaponNeed(weapon.Id)))return false;
         int fee=Army.EquipmentCost(weapon.Id);
         if(Progression&&fee>0)
         {
@@ -532,7 +532,7 @@ public sealed partial class Combat
             else if(input.Fire&&!mouseHeld)
             {
                 latchFire=true;
-                int hit=Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu,CanRecall);
+                int hit=suitOpen&&careerOpen?Suits.CareerHit(shopPointer):Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu,CanRecall);
                 if(hit>=Shop.Tab&&hit<Shop.Tab+6)
                 {
                     int tab=hit-Shop.Tab;
@@ -735,7 +735,7 @@ public sealed partial class Combat
         if(bot.End!=EndEffect.Mist)MarkGround(bot.Eye,bot.IsCt);
         else WorldSound(Sound.Evaporate,bot.Eye);
         if(attacker!=null&&attacker.IsCt!=bot.IsCt)Earn(attacker);
-        if(player&&bot.Enemy)Earn(null);
+        if(player&&bot.Enemy){Earn(null);CreditDefeat(item,model);}
         if(player)
         {
             var mods=shotModules??Installed;
@@ -1162,6 +1162,7 @@ public sealed partial class Combat
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/ReloadTime:0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
+        Career=CareerBook?.View(careerOpen,focusRole,Weapon.Id)??default,
         BeltGrenades=ThrowSnapshot(localThrow,new(lastEye,lastYaw,lastPitch),Side,grenadeCount,selectedGrenade),
         Thrown=FlyingView(),Mines=MineSnapshot(),ShopGrenade=grenadeShop?browseGrenade:null,ShopUnits=grenadeUnits,
         Streams=streams.ToArray(),HeatResult=heatResult,FlameMetres=flameMetres,

@@ -148,10 +148,11 @@ public sealed partial class Combat
         if(use)
         {
             toolTick=Time;Scoped=false;
-            if(AssembleSite(Side<0,w,dt)>=w.Duration)
+            if(AssembleSite(Side<0,w,dt*RoleRate(CareerRole.Engineer))>=w.Duration)
             {
                 if(CompleteProject(w,null))
                 {
+                    CreditService(CareerRole.Engineer,35);
                     toolSite=null;releaseTool=true;Cue(Sound.Buy);hint="";
                     Show("Готово   /   "+name,"Completed   /   "+name);
                 }

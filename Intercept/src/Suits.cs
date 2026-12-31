@@ -1,9 +1,10 @@
 namespace CadDustLab;
-internal static class Suits
+internal static partial class Suits
 {
     internal static void Draw(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game)
     {
         const int bg=0x091522,card=0x152B3D,soft=0x9BB5CB,mint=0x5CFFDB,gold=0xFFD66F,ink=0xEFF8FF;
+        if(game.Career.Open){DrawCareer(list,labels,game);return;}
         var p=game.Pilot;
         string L(string a,string b)=>game.Language.Pick(a,b);
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
@@ -49,6 +50,12 @@ internal static class Suits
         }
         else T(-740,-275,L("Слоты   ","Slots   ")+p.Capacity+" / 3     "+L("Открыть в штабе   C / 5 / 5 и 6      Выбор   1","Unlock in HQ   C / 5 / 5 and 6      Switch   1"),18);
         T(-740,-331,game.Notice,17,gold);
+        if(game.Career.Enabled)
+        {
+            R(267,-420,472,67,0x1C474D);
+            T(288,-394,L("9    Специализации","9    Specializations"),21,mint);
+            T(577,-394,game.Career.Score.Total+" XP",19,gold);
+        }
         T(-740,-394,L("0  Назад      B  В бой","0  Back      B  Close"),19,soft);
     }
 }

@@ -19,6 +19,7 @@ internal static partial class Shop
         if(In(-561,-423,181,80))return suit?'B':'0';
         if(suit)
         {
+            if(In(267,-420,472,67))return '9';
             if(In(-740,-304,1470,62))return '7';
             for(int i=0;i<3;i++)
             {
@@ -197,7 +198,7 @@ internal static partial class Shop
             var reason=!game.Bomb.Enabled&&w.Category==5&&game.Pilot.Suit!=2?L("Тяжёлый костюм    B / 8 / 3","Heavy suit    B / 8 / 3"):
                 !game.Bomb.Enabled&&gate>=0&&!Tech.Has(game.Economy.Home.Mask,gate)?L("Изучить    M / 5 / ","Research    M / 5 / ")+(gate+1):
                 game.Owned.Contains(w.Id)?L("Уже в комплекте","Owned"):
-                !game.Bomb.Enabled&&game.Pilot.XP<Combat.UnlockXP(w.Id)?L("Нужно ","Requires ")+Combat.UnlockXP(w.Id)+" XP":
+                !game.Bomb.Enabled&&game.Pilot.XP<game.Career.Score.WeaponNeed(w.Id)?L("Нужно ","Requires ")+game.Career.Score.WeaponNeed(w.Id)+" XP":
                 game.Bomb.Enabled&&game.Money<w.Price?L("Нужно ","Requires ")+w.Price+L(" КР"," CR"):"";
             int fee=game.Bomb.Enabled?0:Army.EquipmentCost(w.Id);
             if(reason==""&&fee>game.Field.Budget)reason=L("Не хватает влияния","Insufficient influence");
@@ -230,7 +231,7 @@ internal static partial class Shop
             bool owned=!root&&game.Owned.Contains(model!.Id);
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
-            int price=!game.Bomb.Enabled?root?0:Combat.UnlockXP(model!.Id):root?i==8&&game.Bomb.Enabled?Combat.VestPrice:i==9?Combat.KitPrice:0:model!.Price;
+            int price=!game.Bomb.Enabled?root?0:game.Career.Score.WeaponNeed(model!.Id):root?i==8&&game.Bomb.Enabled?Combat.VestPrice:i==9?Combat.KitPrice:0:model!.Price;
             bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
             int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             bool over=hover=='0'+i;

@@ -214,7 +214,7 @@ public sealed partial class Combat
         bool brake=braking||!air&&(input.SpaceHeld||input.Jump);
         double throttle=brake?0:Math.Clamp(input.Forward,-1,1);
         bool boosting=throttle>0&&input.Walk&&driveCharge>.005;
-        driveCharge=Math.Clamp(driveCharge+dt*(boosting?-.32:input.Walk?0:.145),0,1);
+        driveCharge=Math.Clamp(driveCharge+dt*(boosting?-.32:input.Walk?0:.145*RoleRate(CareerRole.Pilot)),0,1);
         double top=MaxVelocity(home.Unit)*home.GearSet.Speed;
         // Taxi at half speed between the hangars. The full thrust curve
         // opens gradually as the wings clear the roofs.

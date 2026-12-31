@@ -88,7 +88,8 @@ public sealed partial class Combat
         if(builder==0){builder=-1;buildSite=null;building=0;}
         foreach(var engineer in Bots)if(engineer.Project?.Directed==true)StopWork(engineer,"смена команды");
         ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
-        EndRun();FlushInfantry();infantryDirty=infantrySaveFailed=false;
+        EndRun();
+        FlushInfantry();infantryDirty=infantrySaveFailed=false;
         veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         ReadInfantryPages();
         (home,rival)=(rival,home);
@@ -160,6 +161,7 @@ public sealed partial class Combat
         if(manual&&journal!=null)EndRecording();
         if(Progression&&(manual||RoundNumber==0))
         {
+            CareerBook?.Begin();
             FlushInfantry();infantryDirty=infantrySaveFailed=false;
             Array.Clear(infantryLoaded,0,2);ReadInfantryPages();
             finishes.Clear();edgeKit=0;

@@ -24,7 +24,7 @@ public sealed partial class Combat
             return new(fee,(row is 1 or 2&&Tech.Unlock(t.Id)!=gate?
                 Language.Pick("Слот","Slot")+" "+InfantryPreset.Key(row)+"  /  ":Language.Pick("Изучить ","Research "))+
                 Tech.Topic(gate,Side<0,Language));
-        int need=t.RequiredXP;
+        int need=t.RequiredXP(CareerBook);
         if(xp<need)return new(fee,Language.Pick("Нужно ","Requires ")+need+" XP");
         return new(fee,FeeHint(fee,available));
     }

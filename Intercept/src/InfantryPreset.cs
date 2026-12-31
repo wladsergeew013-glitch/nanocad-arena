@@ -24,15 +24,18 @@ internal readonly record struct Fitting(string Id,Module Parts,int Finish)
         }
         return left==Module.None;
     }
-    internal int RequiredXP
+    internal int RequiredXP(ServiceBook? book)
     {
-        get
+        int need=(book?.Score??default).WeaponNeed(Id);
+        int mastery=book?.Mastery(Id)??0;
+        for(int bit=1;bit<=(int)Module.SupportGrip;bit<<=1)
         {
-            int need=Combat.UnlockXP(Id);
-            for(int bit=1;bit<=(int)Module.SupportGrip;bit<<=1)
-                if(((int)Parts&bit)!=0)need=Math.Max(need,Mounts.XP((Module)bit));
-            return need;
+            if(((int)Parts&bit)==0)continue;
+            var part=(Module)bit;
+            int gate=Mounts.XP(part);
+            if((part&Mounts.Perks)!=0||mastery<gate)need=Math.Max(need,gate);
         }
+        return need;
     }
 }
 
@@ -85,6 +88,7 @@ public sealed partial class Combat
     {
         if(!Progression||IsGuest)return;
         infantryFolder=folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Intercept","Armory");
+        if(folder==null)UseCareer(infantryFolder);
         Array.Clear(infantryLoaded,0,2);
         if(RoundNumber>0)ReadInfantryPages();
     }

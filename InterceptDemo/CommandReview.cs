@@ -6,6 +6,7 @@ internal sealed partial class GameWindow
     internal void CommandReview(string folder)
     {
         Directory.CreateDirectory(folder);
+        CareerReview(folder);
         using var sample=new Canvas();
         DeskChecks.Run(folder,(name,frame)=>{
             using var page=new Bitmap(1280,720);
