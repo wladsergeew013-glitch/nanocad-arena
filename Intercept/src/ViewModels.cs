@@ -22,7 +22,7 @@ public static partial class ViewModels
     {
         for(int i=first;i<shapes.Count;i++)shapes[i]=Mirror(shapes[i]);
     }
-    private readonly record struct Pose(string Id,int Paint,bool Machine,bool Ads,Module AddOns,bool Launcher,WeaponMotion Motion,int Lift=0,int Grip=0);
+    private readonly record struct Pose(string Id,int Paint,bool Machine,bool Ads,Module AddOns,bool Launcher,WeaponMotion Motion,int Lift=0,int Grip=0,bool Powered=false,ArmyPaint? Scheme=null);
     private static readonly System.Collections.Concurrent.ConcurrentDictionary<Pose,Model> Models=new();
     private static readonly System.Collections.Concurrent.ConcurrentQueue<Pose> Order=new();
 
@@ -30,7 +30,7 @@ public static partial class ViewModels
     {
         if(Models.TryGetValue(pose,out var cached))return cached;
         var panels=WorldArt.FirstPerson(WeaponMesh.Resolve(pose.Id),pose.Paint,pose.Machine,pose.Ads,pose.AddOns,
-            pose.Launcher,pose.Motion,out var tip,pose.Lift,pose.Grip);
+            pose.Launcher,pose.Motion,out var tip,pose.Lift,pose.Grip,pose.Powered,pose.Scheme);
         var fresh=new Model(panels,tip);
         if(Models.TryAdd(pose,fresh))
         {
@@ -46,7 +46,8 @@ public static partial class ViewModels
         int grip=(g.Modules&Module.Arc)==0?0:(int)Math.Round((g.ArcMode?u:1-u)*16);
         return Render(new(g.Weapon.Id,Math.Clamp(g.Front.Paint,0,3),!g.Bomb.Enabled&&g.PlayerTeam==Team.CT,g.Scoped,
             g.Modules&Mounts.Visible,g.ArcMode,WeaponMotion.At(g.Weapon,g.Time,g.Recoil),
-            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip));
+            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip,g.Arm.Active&&g.Weapon.Category==5,
+            g.Bomb.Enabled?null:ArmyPaint.Active.For(g.PlayerTeam==Team.CT)));
     }
     public static void WarmUp()
     {
@@ -78,6 +79,11 @@ public static partial class ViewModels
         if(!game.Dead&&game.BeltGrenades.Active){WorldArt.PalmGrenade(shapes,game);return;}
         if(!game.Dead&&game.Tools.InHand){DrawDevice(shapes,game);return;}
         if(game.Dead || game.Hidden || (game.Scoped && Optics.FullScreen(game.Weapon,game.Modules)))return;
+        OffHand(shapes,game);
+        DrawGun(shapes,game);
+    }
+    private static void DrawGun(List<ScreenPolygon> shapes,CombatSnapshot game)
+    {
         int start=shapes.Count;
         if(game.Pilot.Suit==3||game.Weapon.Id=="knife"&&Armory.Machine(game))
         {

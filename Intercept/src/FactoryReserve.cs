@@ -108,6 +108,7 @@ public sealed partial class Combat
             if(!local&&!line.Manual)line.Unit=ReserveChoice(team,east,i);
             if(team.Research<MinimumTech(line.Unit)||!FindPad(line.Unit,east,out var pad))continue;
             var vehicle=RollOut(team,line.Unit,east,pad,false,line.Manual?line.Spec:null,false,!line.Manual,i+1);
+            team.HQ.GridAccount.ReserveBuilt++;
             line.Issued=vehicle;line.Serial=vehicle.Serial;line.ReadyAt=0;
             vehicle.FactoryWaiting=local;
             vehicle.CallCrew=!local;

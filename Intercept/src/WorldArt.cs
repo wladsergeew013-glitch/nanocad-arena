@@ -14,8 +14,25 @@ internal static partial class WorldArt
         public int SurfaceId;
         private readonly GeometryScratch? scratch;
         private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
+        internal bool Gear;
+        internal ArmyPaint? Dye;
+        private V halfLight;
+        internal void Uniform(ArmyPaint? dye)
+        {
+            Dye=dye;
+            if(dye!=null)halfLight=((eye-pivot).Unit+new V(-.44,-.34,.83)).Unit;
+        }
+        private int Coated(int raw,int plain,V normal)=>Dye?.Shade(raw,plain,normal,halfLight)??plain;
         private void Add(V[] vertices,int color)
-            =>surfaces.Add(scratch?.Facet(vertices,color,SurfaceId)??new(vertices,color,FaceId:SurfaceId));
+        {
+            var surface=scratch?.Facet(vertices,color,SurfaceId)??new(vertices,color,FaceId:SurfaceId);
+            if(Gear)
+            {
+                surface.Finish=SuitFabric.Sample(color);
+                if(Dye!=null&&surface.Finish==Finish.Optic)surface.Finish=Finish.Enamel;
+            }
+            surfaces.Add(surface);
+        }
         public void Quad(V a,V b,V c,V d,int color)
         {
             var points=Vertices(4);
@@ -42,6 +59,11 @@ internal static partial class WorldArt
                     double light=Math.Clamp(.92+.26*normal.Z-.08*normal.Y-.12*normal.X,.6,1.2);
                     int C(int x)=>Math.Min(255,(int)((x&255)*light));
                     color=hit?0xFFCE94:(C(color>>16)<<16)|(C(color>>8)<<8)|C(color);
+                    if(!hit&&Dye!=null)
+                    {
+                        int slot=(face.Tint>>16&255)>120?1:(face.Tint>>8&255)>98?0:(face.Tint&255)>89?2:3;
+                        color=Dye.Shade(face.Tint,color,normal,halfLight,slot);
+                    }
                 }
                 var triangle=Vertices(3);
                 triangle[0]=a;triangle[1]=points[face.B];triangle[2]=points[face.C];
@@ -106,7 +128,7 @@ internal static partial class WorldArt
             {
                 double light=.86+.28*normal.Z-.14*normal.Y-.09*normal.X;
                 int Shade(int v)=>Math.Clamp((int)((v&255)*light),0,255);
-                return Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color);
+                return Coated(color,Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color),normal);
             }
             for(int i=0;i<ring.Length;i++)
             {
@@ -134,7 +156,7 @@ internal static partial class WorldArt
                 if(normal.Dot(eye-i)<=0)return;
                 double light=.81+.24*normal.Z-.12*normal.Y-.075*normal.X;
                 int Shade(int v)=>Math.Clamp((int)((v&255)*light),0,255);
-                Quad(i,j,k,l,Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color));
+                Quad(i,j,k,l,Coated(color,Shade(color>>16)<<16|Shade(color>>8)<<8|Shade(color),normal));
             }
             V u=x*width,v=y*depth,m=u*tip,n=v*tip;
             Face(axis,b-m-n,b+m-n,b+m+n,b-m+n);
@@ -166,11 +188,13 @@ internal static partial class WorldArt
         }
         double bend=actor.CareGoal!=null?Math.Min(1,actor.CareProgress*6):0;
         double bob=actor.CareGoal!=null?bend*13:actor.Working?7:Math.Abs(stride)*2;
+        mesh.Gear=!demolition&&!machine;
         if(actor.CareGoal is {} target)AidDevice(mesh,actor,target,foot,f,r,detail);
         else if(actor.DressingPoint is {} wound)DressAlly(mesh,actor,wound,foot,f,r,detail);
         else if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
         bool specialist=!demolition&&(actor.Medic||actor.Engineer);
         if(actor.Medic&&!demolition)MedicCase(mesh,actor,foot+Z*(35-bob),f,r,detail);
+        if(!demolition&&!actor.Hit)mesh.Uniform((actor.PreviewPaint??ArmyPaint.Active).For(machine));
         if(machine)return Machine(actor,eye,mesh,f,r,foot,shell,glow,stride,detail);
         // A relaxed stance, slight forward lean and separate pelvis, ribs,
         // shoulders and neck keep the outline readable when the actor turns.
@@ -194,8 +218,8 @@ internal static partial class WorldArt
         bool heavy=!demolition&&actor.Suit==2;
         bool scout=!demolition&&actor.Suit==0;
         int paint=actor.Hit?0xFFCE94:Orange;
-        if(specialist)FieldHelmet(mesh,actor,head,face,ax,up,detail);
-        if(heavy)Mantle(mesh,hip,chest,ax,face,up,paint,detail);
+        if(heavy)Mantle(mesh,hip,chest,ax,face,up,paint,detail,actor.Id);
+        else if(!demolition)DominionTorso(mesh,actor,hip,chest,neck,head,ax,face,up,paint,scout,detail);
         else
         {
             mesh.Round(hip-spine*.16,hip+spine*.22,ax,6.6,4.7,cloth,1.08);
@@ -257,13 +281,35 @@ internal static partial class WorldArt
         double reach=plan.Pistol?16:plan.Rest.Y;
         var knife=plan.Blade?DirectGrip(actor.GunMotion,foot-Z*bob,r,f,false):default;
         bool braced=!actor.Throw.Active&&plan.Hip&&!actor.Working&&actor.CareGoal==null;
-        V mount=braced?foot+Z*((plan.SideGrip?38:29)-bob)+r*(plan.SideGrip?8.7:11.2)+f*(4.4-actor.GunMotion.Kick*.53):
-            foot+Z*(52-bob)+r*2;
+        bool powered=heavy&&kit.Category==5&&!actor.Throw.Active&&!actor.Working&&actor.CareGoal==null;
+        double low=demolition||powered||plan.Pistol||plan.Blade||braced||actor.Throw.Active||actor.Working||
+            actor.CareGoal!=null?0:actor.Carry;
+        V barrel=powered?(f+r*.17-Z*(.051+.16*actor.Carry)).Unit:
+            (f*Math.Cos(.96*low)-r*Math.Sin(.96*low)-Z*(.54*low)).Unit;
+        V gripAxis=barrel.Cross(Z).Unit,gripUp=gripAxis.Cross(barrel);
+        WeaponMesh? pair=powered&&actor.Arm.Left is {} id&&!actor.Arm.Precision?
+            WeaponMesh.Get(WeaponMesh.Resolve(id),actor.Arm.Paint):null;
+        double punch=powered?Extension(actor.Arm.Punch):0;
+        V second=default,axis=default,rail=default;
+        if(pair!=null)
+        {
+            second=foot-r*19.42+f*(6.12-actor.Arm.Kick*.53)+Z*((pair.SideGrip?35.6:28.2)-bob);
+            axis=(f-r*.17-Z*(.051+.16*actor.Carry+Math.Sin(actor.Arm.Load*Math.PI)*.34)).Unit;
+            rail=axis.Cross(Z).Unit;
+        }
+        V mount=powered?foot+r*19.42+f*(6.12-actor.GunMotion.Kick*.53)+Z*((plan.SideGrip?35.6:28.2)-bob):
+            braced?foot+Z*((plan.SideGrip?38:29)-bob)+r*(plan.SideGrip?8.7:11.2)+f*(4.4-actor.GunMotion.Kick*.53):
+            foot+Z*(52-bob-4*low)+r*(2+9.9*low)+f*(11.69*low);
         for(int s=-1;s<=1;s+=2)
         {
             double lift=Math.Max(0,s*Math.Cos(phase))*Math.Min(1,actor.Speed/85)*6;
             V knee=foot+r*s*4.7+Z*(18+lift)+f*(3.4+stride*7*s+1.9*s);
             V ankle=foot+r*s*5.7+Z*(4.4+lift)+f*(stride*12*s-1+3*s);
+            if(!heavy&&!demolition)
+            {
+                knee+=r*s*1.61-f*(s*1.81);
+                ankle+=r*s*3.39-f*(s*4.37);
+            }
             if(actor.Throw.Active)CastStep(actor.Throw,s,f,r,actor.Speed,ref knee,ref ankle);
             if(braced)
             {
@@ -276,8 +322,8 @@ internal static partial class WorldArt
                 ankle+=f*((s<0?11:-17)*bend);
             }
             var thigh=hip+ax*s*(heavy?6.1:3.8);
-            if(heavy){knee+=r*s*3.8;ankle+=r*s*4.52;}
-            else
+            if(heavy){knee+=r*s*(braced?3.8:5.54);ankle+=r*s*(braced?4.52:7.32);}
+            else if(demolition)
             {
                 mesh.Round(thigh,knee+(knee-thigh)*.08,ax,4.55,5,cloth,.75);
                 mesh.Round(knee+(knee-ankle)*.08,ankle,ax,3.55,3.82,cloth,.68);
@@ -288,14 +334,20 @@ internal static partial class WorldArt
             V shoulder=chest+ax*s*(heavy?13.5:scout?10:12);
             V elbow=foot+r*s*(s<0?9:13)+f*(s<0?11:4)+Z*(s<0?41:42)-Z*bob;
             V wrist=foot+f*(s<0?reach:13)+r*(s<0?-.2:3)+Z*(s<0&&!plan.Pistol?51+plan.Rest.Z-bob:48-bob);
+            if(low>0)
+            {
+                V touch=s<0?mount+barrel*(reach+1.9)+gripUp*(plan.Rest.Z-1.42):mount+barrel*8.92-gripUp*4.22;
+                wrist=touch-barrel*2.15+gripAxis*(s*1.95);
+                elbow=foot+r*s*(s<0?13.6:16.5)+f*(s<0?8.21:1.04)+Z*(38.1-bob);
+            }
             var lower=actor.Attachments&Mounts.Lower;
-            bool gripping=s<0&&!actor.Working&&!actor.Throw.Active&&actor.CareGoal==null&&lower!=Module.None;
+            bool gripping=s<0&&!powered&&!actor.Working&&!actor.Throw.Active&&actor.CareGoal==null&&lower!=Module.None;
             GripFrame holdFrame=default;
             if(gripping)
             {
                 double u=actor.HandTransfer;
                 u=u*u*(3-2*u);
-                holdFrame=Foregrip(plan,mount,f,r,lower,actor.Launcher?u:1-u);
+                holdFrame=Foregrip(plan,mount,barrel,gripAxis,lower,actor.Launcher?u:1-u);
                 wrist=holdFrame.Wrist;
                 elbow-=r*2.9+Z*2.51;
             }
@@ -319,8 +371,19 @@ internal static partial class WorldArt
                 elbow=foot+r*s*14+f*10+Z*(38-9*bend);
                 wrist=DeviceAnchor(actor,foot,f)+r*(s*5.2);
             }
-            var hand=braced?Brace(plan,s<0,mount,f,r):default;
-            if(braced)
+            var hand=braced?Brace(plan,s<0,mount,barrel,gripAxis):default;
+            if(powered)
+            {
+                elbow=foot+r*s*18.34+f*(s<0?4.97:1.93)+Z*(38.31-bob);
+                if(s>0)wrist=Socket(plan,mount,barrel,gripAxis);
+                else if(pair!=null)wrist=Socket(pair,second,axis,rail);
+                else
+                {
+                    elbow+=f*(punch*7.92)+Z*(punch*10.21);
+                    wrist=foot-r*(19.87-punch*10.42)+f*(10.48+punch*17.6)+Z*(29.26-bob+punch*20.17);
+                }
+            }
+            else if(braced)
             {
                 wrist=hand.Wrist;
                 elbow=foot+r*(s<0?-13.9:17.2)+f*(s<0?8.75:-3.67)+Z*((s<0?37.46:35.65)-bob);
@@ -332,6 +395,7 @@ internal static partial class WorldArt
                 elbow+=r*s*(braced?1.52:2.73);
                 FrameLimb(mesh,shoulder,elbow,wrist,thigh,knee,ankle,ax,f,up,s,paint,detail);
             }
+            else if(!demolition)PatrolLimb(mesh,actor,shoulder,elbow,wrist,thigh,knee,ankle,ax,f,up,s,paint,scout,detail);
             else
             {
                 V arm=elbow-shoulder;
@@ -339,39 +403,38 @@ internal static partial class WorldArt
                 mesh.Round(shoulder-arm*.23,shoulder+arm*.18,ax,2.98,3.27,shell,1.38,detail);
                 mesh.Round(shoulder+arm*.18,shoulder+arm*.38,ax,4.15,4.51,shell,.88);
                 mesh.Round(shoulder+arm*.39,shoulder+arm*.50,ax,3.71,3.99,outline??glow,.96);
-                if(scout)
+                var pad=shoulder+ax*(s*1.6);
+                mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
+                mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
+                mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
+                mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
+                mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
+                mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
+                mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
+                mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
+                mesh.Round(thigh,knee,ax,5.4,5.6,0x566C80,.9);
+                mesh.Round(ankle,knee,ax,4.1,4.55,0x52667C,1.2);
+                mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
+                mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
+                mesh.Round(elbow,wrist,ax,4.9,5.3,0x61778B,.75);
+            }
+            if(actor.Throw.Active)continue;
+            if(powered)
+            {
+                if(s>0)ArmMount(mesh,plan,mount,barrel,gripAxis,detail);
+                else if(pair!=null)
                 {
-                    mesh.Bevel(shoulder-up*4,shoulder+up*4.3,ax,5.64,6.45,shell,.74);
-                    mesh.Part(shoulder+up,shoulder+up*1.65,ax,5.17,5.9,glow);
-                    mesh.Round(knee-up*2.9+f*2,knee+up*3.8+f*2,ax,3.54,2.4,0x243849,.81);
+                    ArmMount(mesh,pair,second,axis,rail,detail);
                 }
                 else
                 {
-                    if(!specialist)
-                    {
-                        var pad=shoulder+ax*(s*1.6);
-                        mesh.Round(pad-up*4,pad+up*4,ax,7.7,9,0x2F4863,.97,detail);
-                        mesh.Round(pad+up*4,pad+up*9,ax,7.4,8.7,0x53749A,.51,detail);
-                        mesh.Round(pad-up*4,pad-up*2.1,ax,8.1,9.5,0xF6AF52,1,detail);
-                        mesh.Round(pad+ax*(s*7),pad+ax*(s*8.2),face,4.4,4.1,shell,.74);
-                        mesh.Part(chest-face*11+ax*(s*7)-up*9,chest-face*11+ax*(s*7)+up*11,face,4.8,3.8,0x334964,.91);
-                    }
-                    mesh.Round(shoulder-arm*.42,shoulder-arm*.12,ax,4.3,5.3,0xD6DED4,1.52,detail);
-                    mesh.Round(shoulder-arm*.12,shoulder+arm*.46,ax,6.7,7.8,shell,.97,detail);
-                    mesh.Round(shoulder+arm*.46,shoulder+arm*.57,ax,6.55,7.68,matte,.91);
-                    mesh.Round(thigh,knee,ax,5.4,5.6,0x566C80,.9);
-                    mesh.Round(ankle,knee,ax,4.1,4.55,0x52667C,1.2);
-                    mesh.Round(knee-up*4+face*3,knee+up*4+face*3,ax,4.5,3.5,shell,.84);
-                    mesh.Round(ankle-f*3-Z,ankle+f*8-Z,ax,4.6,3.9,matte,.92);
+                    double turn=punch*1.52;
+                    V aim=(f+r*(.29*punch)).Unit,across=aim.Cross(Z).Unit;
+                    Gauntlet(mesh,wrist,aim*Math.Cos(turn)+up*Math.Sin(turn),across,
+                        up*Math.Cos(turn)-aim*Math.Sin(turn),paint);
                 }
-                mesh.Round(elbow,wrist,ax,scout?3.44:4.9,scout?3.81:5.3,scout?cloth:0x61778B,.75);
+                continue;
             }
-            if(specialist)
-            {
-                RolePlate(mesh,actor,shoulder,face,ax,s,detail);
-                FieldGuard(mesh,actor,knee,ankle,f,ax,heavy?8:scout?4.7:6.1,detail);
-            }
-            if(actor.Throw.Active)continue;
             if(gripping){Fist(mesh,holdFrame,detail);continue;}
             if(plan.Blade&&!actor.Working&&actor.CareGoal==null)
             {
@@ -384,6 +447,18 @@ internal static partial class WorldArt
                 Fist(mesh,hand,detail);
                 continue;
             }
+            if(low>0)
+            {
+                V palm=wrist+barrel*2.15-gripAxis*(s*1.95);
+                mesh.Bevel(wrist-barrel,palm+barrel*2.2,gripAxis,3.05,2.91,Boot);
+                for(int n=0;n<4;n++)
+                {
+                    var q=palm+(s<0?barrel:gripUp)*((n-1.42)*1.06);
+                    var around=s<0?gripUp:barrel;
+                    mesh.Round(q-gripAxis*2.9+around*1.43,q+gripAxis*2.87+around*1.6,around,1.25,1.02,Strap,.91);
+                }
+                continue;
+            }
             mesh.Round(wrist-face,wrist+face*4.5,ax,2.8,2.6,matte,.87);
             if(detail)
             {
@@ -391,14 +466,20 @@ internal static partial class WorldArt
                 mesh.Round(wrist+f*2,wrist+f*3+Z*4,ax,1.6,2.1,matte,.68);
             }
         }
+        mesh.Gear=false;mesh.Dye=null;
         if(actor.Throw.Active)SlingDuringCast(mesh,actor,mount,chest,f,r,false,detail);
         if(actor.Working||actor.Throw.Active)return mesh.Sorted(specialist||actor.Throw.Active);
         int lod=detail?2:0;
+        if(pair!=null)
+        {
+            var recoil=WeaponMotion.At(WeaponMesh.Resolve(actor.Arm.Left!),actor.EdgeTime,actor.Arm.Kick);
+            FitWeapon(mesh,pair,second,axis,rail,recoil,lod,false,actor.Arm.Parts,powered:true);
+        }
         if(plan.Blade)
         {
             FitWeapon(mesh,plan,knife.Hand-knife.Forward*14.77,knife.Forward,knife.Lateral,actor.GunMotion,lod,false);
         }
-        else FitWeapon(mesh,plan,mount,f,r,actor.GunMotion,lod,false,actor.Attachments,actor.Launcher);
+        else FitWeapon(mesh,plan,mount,barrel,gripAxis,actor.GunMotion,lod,false,actor.Attachments,actor.Launcher,powered);
         return mesh.Sorted(specialist||(eye-mount).Length<250);
     }
 

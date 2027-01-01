@@ -346,7 +346,7 @@ public sealed partial class Combat
         }
         if(!b.Enemy&&b.Priority.HasValue)
         {
-            if(n>=0)postsInPlay[n]=postsInPlay[n] with{Driver=-1};
+            if(n>=0){postsInPlay[n]=postsInPlay[n] with{Driver=-1};AbandonSeat(b);}
             return false;
         }
         // Never order a second emplacement or launch from the operator seat.

@@ -58,10 +58,8 @@ internal sealed partial class ModelMenu
             g.Poly(i==2?Heat:Sea,u,82,u+15,82,u+36,33,u+21,33);
         }
         g.Text(161,82,L("ПЕРЕХВАТ","INTERCEPT"),52);
-#if LINUX
-        if(!Draft.Map.Demolition)
-#endif
-        g.Text(502,74,L("/   НОВЫЙ МАТЧ","/   NEW MATCH"),23,Dim);
+        g.Box(469,29,216,58,0x1C3344);
+        g.Text(482,67,L("C  Расцветка","C  Colors"),21,Sea);
         if(Draft.Map.Demolition)
         {
             for(int id=14;id<=15;id++)

@@ -164,7 +164,9 @@ public sealed partial class Combat
             }
             Reject(before with{Version=3},"bad version");
             Reject(before with{East=!east},"wrong side");
-            Reject(before with{Suit=1},"heavy gun in medium");
+            Reject(before with{Suit=0},"heavy gun in light suit");
+            if(east)Reject(before with{Suit=1},"heavy Collective gun in medium");
+            else if(!(before with{Suit=1}).Valid(false))throw new InvalidOperationException("Dominion medium two-hand kit");
             Reject(before with{Items=null!},"missing slots");
             Reject(before with{Start=8},"bogus active slot");
             Reject(With(0,new(null!,0,0)),"null key");

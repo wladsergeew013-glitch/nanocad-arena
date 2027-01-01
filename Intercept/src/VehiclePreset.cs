@@ -17,20 +17,25 @@ internal sealed record VehiclePreset(int Version,int Unit,bool East,int[] Kinds)
             var file=new FileInfo(FileName(folder,unit,east));
             if(!file.Exists||file.Length is <2 or >1024)return null;
             var data=JsonSerializer.Deserialize<VehiclePreset>(File.ReadAllText(file.FullName));
-            var slots=Rig.Sockets(unit,east);
-            if(data is not {Version:1,Kinds:not null}||data.Unit!=unit||data.East!=east||
-                data.Kinds.Length!=slots.Length)return null;
-            Rig recipe=default;
-            for(int i=0;i<slots.Length;i++)
-            {
-                int slot=slots[i],kind=data.Kinds[i];
-                if((uint)kind>=Rig.Count(slot))return null;
-                recipe=recipe.With(slot,new(kind,1));
-            }
-            return recipe;
+            return data?.Build(unit,east);
         }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException or JsonException or System.Security.SecurityException)
         {return null;}
+    }
+
+    internal Rig? Build(int unit,bool east)
+    {
+        if(unit is <1 or >4||Version!=1||Unit!=unit||East!=east||Kinds==null)return null;
+        var slots=Rig.Sockets(unit,east);
+        if(Kinds.Length!=slots.Length)return null;
+        Rig recipe=default;
+        for(int i=0;i<slots.Length;i++)
+        {
+            int slot=slots[i],kind=Kinds[i];
+            if((uint)kind>=Rig.Count(slot))return null;
+            recipe=recipe.With(slot,new(kind,1));
+        }
+        return recipe;
     }
 
     internal static bool Save(string folder,int unit,bool east,Rig rig)=>

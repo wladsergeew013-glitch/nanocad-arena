@@ -5,6 +5,7 @@ internal sealed partial class GameWindow
     internal void InfantryReview(string folder,bool take)
     {
         Directory.CreateDirectory(folder);
+        if(!take)DominionReview(folder);
         using var bitmap=new Bitmap(1280,720);
         using var painter=Graphics.FromImage(bitmap);
         using var report=File.CreateText(Path.Combine(folder,"infantry-check.txt"));

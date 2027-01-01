@@ -25,8 +25,9 @@ public sealed partial class Combat
         Check(Drops.Count==1,"Human loot");
         foreach(var b in Bots.Where(b=>b.Enemy&&b.Alive).ToArray())Damage(b,999,true,b.Eye);
         Check(run==5&&tickets==CallRules.StrikePass&&Radar(false).Scanning,"Streak thresholds");
-        Check(!Buy(Kits["m249"]),"Suit required");
+        Check(suit==1&&SupportsHeavy(false,suit),"Assault can carry a two-handed weapon");
         SuitAction('1');
+        Check(suit==0&&!Buy(Kits["m249"]),"Light suit rejects heavy gun");
         Key('Q');Check(callsOpen,"Q key");save("calls");
         int free=TeamCredits;
         body.Place(scene,new V(852,116,64.03),0);body.Look(0,164);
@@ -42,7 +43,7 @@ public sealed partial class Combat
         Key('Q');Check(!singleReady&&tubeCarried&&tickets==CallRules.StrikePass,"Stow the paid weapon");
         body.Place(scene,new V(852,328,64.03),0);
         Key('B');Key('8');Key('3');Key('B');
-        Check(suit==2&&Mobility==.45&&Buy(Kits["m249"]),"Suit and weapon");
+        Check(suit==2&&Mobility==.82&&Buy(Kits["m249"]),"Suit and weapon");
         SuitAction('1');Check(suit==2,"Cannot carry a heavy item in light armor");
         Advance(body,new GameInput(Forward:1,Walk:true),.02);
         Check(!Sprinting,"No sprint");

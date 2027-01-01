@@ -78,7 +78,7 @@ public sealed partial class Combat
         for(int i=0;i<4;i++)
         {
             string id=i==3?issuedSidearm:issue[i];
-            if(i<3&&(i>=Capacity||id!=""&&Kits[id].Category==5&&armor!=2))id="";
+            if(i<3&&(i>=Capacity||id!=""&&Kits[id].Category==5&&!SupportsHeavy(Side<0,armor)))id="";
             items[i]=id==""?new("",0,0):FitForPack(id);
         }
         if(!items.Any(x=>x.Id!=""))items[0]=FitForPack("galil");
@@ -155,7 +155,7 @@ public sealed partial class Combat
             Fitting fit=FitForPack(gun.Id);
             var q=QuoteGun(fit,packRow,available,Dead);
             string block=SlotLock(packRow);
-            if(block.Length==0)block=gun.Category==5&&set.Suit!=2?L("Нужна тяжёлая броня","Requires heavy armor"):q.Reason;
+            if(block.Length==0)block=gun.Category==5&&!SupportsHeavy(east,set.Suit)?!east?L("Нужна средняя броня","Requires medium armor"):L("Нужна тяжёлая броня","Requires heavy armor"):q.Reason;
             int k=Array.FindIndex(set.Items,t=>t.Id==gun.Id);
             string detail=k>=0&&k!=packRow?L("Обмен со слотом ","Swap with slot ")+InfantryPreset.Key(k):
                 L("Магазин   ","Magazine   ")+Mounts.Capacity(gun,fit.Parts);
@@ -210,7 +210,7 @@ public sealed partial class Combat
             var items=(Fitting[])basis.Items.Clone();
             for(int j=0;j<3;j++)
             {
-                if(items[j].Id==""||n==2||items[j].Gun.Category!=5)continue;
+                if(items[j].Id==""||SupportsHeavy(Side<0,n)||items[j].Gun.Category!=5)continue;
                 items[j]=new("",0,0);
                 packNote=Language.Pick("Тяжёлое оружие уйдёт на склад","Heavy weapons will return to HQ");
             }

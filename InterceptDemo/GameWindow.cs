@@ -26,6 +26,7 @@ internal sealed partial class GameWindow : Form
         if(gallery==null)
         {
             gallery=new(plan.TeamSettings.Language,scene,plan.TeamSettings.LeftHanded);galleryTimer.Start();
+            if(key=='C')gallery.Customize(plan.TeamSettings.Side==Team.CT,true);
         }
         else if(!gallery.Press(key))
         {
@@ -56,7 +57,7 @@ internal sealed partial class GameWindow : Form
         shotNotice.Tick+=(_,_)=>{shotNotice.Stop();shotMessage=null;Invalidate();};
         player = new Player(scene);
         game = new Combat(scene, rounds: true);
-        if(!verify){game.SetLevels(MixLevels.Read());audio.Levels=game.Levels;game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.UseGaragePresets();game.UseInfantryPresets();game.RecordMatches("EXE");}
+        if(!verify){ArmyPaint.Load();game.SetLevels(MixLevels.Read());audio.Levels=game.Levels;game.MixChanged+=audio.UpdateLevels;game.Played+=audio.Play;game.Stepped+=audio.Enqueue;game.ReadCameraChoice();game.UseGaragePresets();game.UseInfantryPresets();game.RecordMatches("EXE");}
         game.RestartRound(player);
         Text = "Перехват   /   Порт 17     •     Demo " + Application.ProductVersion.Split('+')[0];
         Icon=System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
@@ -262,7 +263,7 @@ internal sealed partial class GameWindow : Form
             else updates.Key((int)e.KeyCode);
             Invalidate();return;
         }
-        if((gallery!=null||briefing&&e.KeyCode==Keys.G)&&e.KeyCode is not(Keys.F11 or Keys.PrintScreen or Keys.F12))
+        if((gallery!=null||briefing&&e.KeyCode is (Keys.G or Keys.C))&&e.KeyCode is not(Keys.F11 or Keys.PrintScreen or Keys.F12))
         {
             if(down.Add(e.KeyCode)||e.KeyCode is Keys.Left or Keys.Right or Keys.Up or Keys.Down)
                 GalleryKey((int)e.KeyCode);
@@ -358,6 +359,7 @@ internal sealed partial class GameWindow : Form
                 if(k!=0)GalleryKey(k);else orbitFrom=e.Location;
                 return;
             }
+            if(briefing&&volumeEdit==null&&p.X>=470&&p.X<676&&p.Y>=44&&p.Y<100){GalleryKey('C');return;}
             if(briefing&&volumeEdit==null&&p.X>=736&&p.X<=943&&p.Y>=814&&p.Y<878){GalleryKey('G');return;}
             if(volumeEdit==null&&updates.BadgeHit(p.X,p.Y,briefing)){updates.Toggle();Invalidate();return;}
             if(volumeEdit!=null){ClickVolume(e.Location);return;}

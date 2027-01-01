@@ -73,6 +73,7 @@ public sealed partial class Combat
         }
         if(args.Length!=0){Console.Error.WriteLine("Strategy [--route-audit DIRECTORY port|snow SIZE SECONDS [SEED] | --breach-check | --stationary-traffic | --factory-reserve | --field-repair | --twin-targets | --module-tech | --series-check | --extractor-check | --extractor-traffic | --production-ai | --port-layout-check | --winter-layout-check | --ruin-traffic | --flight-check | --visibility-check | --wall-check DIRECTORY | --cruiser-check | --support-check | --field-check | --placement-check DIRECTORY | --armor-check | --support-fire | --grenade-tactics | --room-fire-check | --controls-check | --direct-fire-check | --trajectory-check | --arsenal-check | --formation-check | --support-sample | NEW_DIRECTORY SEED [--collective-flanks|--gate-relief|--keep-gunner]]");return 2;}
         CheckMatchPresets();
+        CheckReliefSurvey();
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         {
             var scene=Scene.Load(map);
@@ -92,6 +93,7 @@ public sealed partial class Combat
                 CheckFieldWorks(scene,east);
                 CheckSalvage(scene,east);
                 CheckCampus(scene,east);
+                CheckSmallOpening(scene,east);
                 CheckCampaign(scene,east);
                 CheckCommander(scene,east);
                 CheckOutpost(scene,east,true);

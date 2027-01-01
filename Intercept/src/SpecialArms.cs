@@ -31,8 +31,8 @@ internal sealed partial class WeaponMesh
         Shell(40.91,42.19,-.71,1.98,2.79,Iron);
         Post(41.55,4.23,Brass);
         Muzzle(45.33,49.02,1.82,true);
-        Strut(P(30.17,1.77,1.59),P(29.89,5,3.03),X,.69,.8,Iron);
-        Strut(P(29.89,5,3.03),P(24.05,5,3.03),X,.86,.83,Seal,sides:10);
+        Strut(P(30.17,1.77,1.59),P(29.89,5,3.03),X,.69,.8,Iron,mount:Stock.Shoulder);
+        Strut(P(29.89,5,3.03),P(24.05,5,3.03),X,.86,.83,Seal,mount:Stock.Shoulder,sides:10);
     }
 
     private void Comet()

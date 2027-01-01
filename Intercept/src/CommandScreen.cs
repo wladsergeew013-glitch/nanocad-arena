@@ -254,24 +254,6 @@ internal static partial class CommandScreen
                 SitePin(shapes,labels,siteMark,at.X,at.Y,15,PlanDrawing.SectorColor(siteMark,h.East));
                 MapIcons.Capture(shapes,at,siteMark,g,15);
             }
-            if(deployment&&front.Target is {} destination)
-            {
-                var point=Project(destination);
-                int paint=(front.Available&(1<<front.Selected))==0?hot:gold;
-                double r=17+1.6*Math.Cos(g.Time*4);
-                for(int i=0;i<4;i++)
-                {
-                    int dx=i%2==0?1:-1,dy=i<2?1:-1;
-                    double x=point.X+r*dx,y=point.Y+r*dy;
-                    Box(x-(dx>0?10:2),y-1,12,3,paint);
-                    Box(x-1,y-(dy>0?10:2),3,12,paint);
-                }
-                if(front.Selected==5&&!h.East)
-                {
-                    Box(point.X-6,point.Y-6,12,12,bg);
-                    Box(point.X-4,point.Y-4,8,8,paint);
-                }
-            }
             if(view.Expanded)
             {
                 MapOrderMarks(g,shapes);
@@ -280,8 +262,10 @@ internal static partial class CommandScreen
             }
             else if(deployment&&SpawnHit(front.Pointer,h.East) is >=1 and <=4 and var overPoint)
                 Bracket(shapes,Project(g.Sectors[Sector.SpawnSite(overPoint)].Center),22,ink);
-            MarkPriority(g,shapes);
+            if(!deployment)MarkPriority(g,shapes);
             StrikeScreen.Incoming(shapes,g,view);
+            if(deployment&&front.Target is V destination&&g.BoardingUnit==0)
+                SpawnBeacon(g,shapes,labels,firstText,Project(destination));
             MapCrop.Apply(shapes,start,labels,firstText,view);
             if(view.Expanded)
             {
@@ -297,9 +281,9 @@ internal static partial class CommandScreen
                 {
                     string legend=vehicleInfo??status;
                     if(legend.Length is >0 and <=27)T(-503,248,legend,14,vehicleInfo==null?statusColor:ink);
-                    else T(-503,248,ship.Hull+" HP   /   "+Math.Ceiling(ship.Remaining(g.Time))+L(" с"," s"),16,cold);
+                    else T(-503,248,ship.Hull+" HP   /   "+Math.Ceiling(ship.Remaining(g.Time))+L(" с"," s"),16,Banner.Owner(ship.Side));
                     Box(-268,238,264,36,CruiserButton(front.Pointer)?0x33716B:0x1B474D);
-                    MapIcons.Cruiser(shapes,new(-247,256,0),11,h.East,cold);
+                    MapIcons.Cruiser(shapes,new(-247,256,0),11,h.East);
                     T(-226,248,L("K    Курс крейсера","K    Set cruiser course"),16,cold);
                 }
                 else if(vehicleInfo!=null)T(-503,248,vehicleInfo,Math.Min(15,740d/vehicleInfo.Length),ink);

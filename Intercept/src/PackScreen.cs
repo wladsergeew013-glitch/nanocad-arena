@@ -213,8 +213,8 @@ internal static partial class PackScreen
             string mode=set.Suit switch
             {
                 0=>L("Максимальная скорость без щита","Maximum speed, no shield"),
-                1=>L("Подвижность и защита","Mobility and protection"),
-                2=>L("Разрешает тяжёлое оружие. Снижает скорость.","Enables heavy guns and reduces speed."),
+                1=>set.East?L("Подвижность и защита","Mobility and protection"):L("Тяжёлое оружие в обеих руках. Скорость 66%.","Two-handed heavy guns. Speed 66%."),
+                2=>!set.East?L("Кулак или второе тяжёлое оружие. Скорость 82%.","Fist or second heavy gun. Speed 82%."):L("Разрешает тяжёлое оружие. Снижает скорость.","Enables heavy guns and reduces speed."),
                 _=>L("Маскировка и клинки. Без огнестрельного оружия.","Cloak and blades. No ranged weapons.")
             };
             T(-350,-166,mode,18,Quiet,564);

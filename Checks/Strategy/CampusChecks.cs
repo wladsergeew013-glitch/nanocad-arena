@@ -134,12 +134,17 @@ public sealed partial class Combat
         Check(g.TeamCredits==0&&steel==h.Metal&&g.home.Power==power&&h.Training.Count==0&&g.InfantryUse(g.home)==starting+2,"one influence payment; heavy costs three slots");
         g.Command('3');Fall();g.Time+=9;g.TeamCredits=500;g.RefillSlot(unit);
         Check(!unit.Alive&&!h.ReplaceLosses&&g.TeamCredits==500,"manual-only mode respected");
-        g.Command('3');g.Time+=1;g.TeamCredits=80;
+        g.Command('3');g.Time+=1;
+        int lineCost=Army.Cost(Troop.Line,g.home.Mask);
+        Check(lineCost==80+25*Army.Charges(Troop.Line,g.home.Mask),"rifleman includes grenade supplies");
+        g.TeamCredits=lineCost;
         Check(h.ReplacementAt<g.Time,"previous call cleared during casualty recovery");
         h.ReplacementAt=g.Time+.95;
         g.RefillSlot(unit);
-        Check(!unit.Alive&&g.TeamCredits==80,"shared replacement delay");
-        g.Time+=1;g.RefillSlot(unit);
+        Check(!unit.Alive&&g.TeamCredits==lineCost,"shared replacement delay");
+        g.Time+=1;g.TeamCredits=lineCost-1;g.RefillSlot(unit);
+        Check(!unit.Alive&&g.TeamCredits==lineCost-1,"automatic fallback waits for grenade funding");
+        g.Time+=1;g.TeamCredits=lineCost;g.RefillSlot(unit);
         Check(unit.Alive&&Deployed(unit)==Troop.Line&&g.TeamCredits==0,"automatic HQ may replace lost heavy with cheaper rifleman");
         Check(Math.Abs(h.ReplacementAt-g.Time-2.5)<.001,"two and a half seconds between replacements without flags");
         int cap=g.InfantryCap(g.home);g.home.Mask|=1<<3;
@@ -149,5 +154,21 @@ public sealed partial class Combat
         g.Command('N');g.Command('9');Check(g.buildMode==9,"salvage remains accessible");
         g.ResetSectors();
         Console.WriteLine($"PASS {run}, {count} base / army / capacity checks");
+    }
+    private static void CheckSmallOpening(Scene scene,bool east)
+    {
+        var g=new Combat(scene,true,new CombatPreferences(5,1,4,10,east?Team.CT:Team.T,UiLanguage.English,false),16044);
+        var p=new Player(scene);
+        g.RestartRound(p);
+        var pair=g.Bots.Where(b=>b.IsCt==east).ToArray();
+        var trio=g.Bots.Where(b=>b.IsCt!=east).ToArray();
+        if(pair.Length!=2||pair.Count(b=>b.Role==3)!=1||pair.Count(b=>b.Role==0)!=1||
+           trio.Length!=3||trio.Count(b=>b.Role==2)!=1||trio.Count(b=>b.Role==3)!=1||
+           g.InfantryUse(g.home)!=3||g.InfantryUse(g.rival)!=5)
+            throw new InvalidOperationException("Two-bot opening must keep its weight and the opposing medic");
+        for(int i=0;i<550&&g.home.HQ.Lab==0;i++)g.Advance(p,default,.08);
+        if(g.home.HQ.Lab==0||g.Remaining>35)
+            throw new InvalidOperationException("Small squad has no active lab on "+scene.Arena.Snow+" / "+east);
+        Console.WriteLine($"PASS opening engineer / {scene.Arena.Snow} / {east} / lab {g.Remaining:F2}s");
     }
 }

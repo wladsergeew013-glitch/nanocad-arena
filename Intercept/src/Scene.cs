@@ -27,6 +27,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     // Atmosphere travels with its world polygon when a BSP plane splits it.
     internal byte Opacity {get;set;}=255;
     internal ushort Mirage {get;set;}
+    internal Finish Finish {get;set;}
     // One-based index into this frame's projected particles. Negative means vector fallback.
     internal int FireLayer {get;set;}
     public DraftMark[]? Marks {get;init;}
@@ -37,7 +38,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal void Reuse(V[] points,int color,int face)
     {
         System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
-        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Mirage=0;Center=CenterOf(points);SortKey=0;
+        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Mirage=0;Finish=0;Center=CenterOf(points);SortKey=0;
     }
 }
 // Thousands of faces per view. Store their immutable descriptors in the list
@@ -46,6 +47,7 @@ public readonly record struct ScreenPolygon(V[] Points,int Color,int FaceId=-1)
 {
     // Optional atmospheric pass. Solid geometry always carries the silhouette.
     public byte Opacity {get;init;}=255;
+    internal Finish Finish {get;init;}=0;
     internal ushort Mirage {get;init;}=0;
     internal int FireLayer {get;init;}=0;
 }
@@ -577,7 +579,7 @@ public sealed partial class Scene
         var points=ClipPlane(source.Points,plane,sign);
         Patch part=scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
             :new(points,source.Color,source.Normal,source.FaceId);
-        part.Opacity=source.Opacity;part.Mirage=source.Mirage;part.FireLayer=source.FireLayer;
+        part.Opacity=source.Opacity;part.Mirage=source.Mirage;part.FireLayer=source.FireLayer;part.Finish=source.Finish;
         return part;
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
@@ -680,7 +682,7 @@ public sealed partial class Scene
             if(p.Length<3)return;
             double range=delta.Length;
             int tint=outdoor&&patch.FaceId<0?Mist(patch.Color,range,Arena.Snow,true):Tint(patch.Color,range);
-            polygons.Add(new(p,tint,patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer});visiblePatches++;
+            polygons.Add(new(p,tint,patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer,Finish=patch.Finish});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
@@ -719,7 +721,7 @@ public sealed partial class Scene
                     DressingPoint=combat.Tools.Choice==1?combat.Tools.Care?.Contact:null,
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
-                    GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
+                    Arm=combat.Arm,GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
                     Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,LeftEdge=combat.LeftEdge,EdgeTime=combat.Time,Life=combat.Health
                 };
                 foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled,scratch:renderScratch),self,combat.Time,eye))

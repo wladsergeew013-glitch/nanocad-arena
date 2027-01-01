@@ -88,7 +88,12 @@ internal static class AuroraChecks
         Check(g.Snapshot().FlameMetres==12,"return to nominal width");
         Reset();
         Check(scene.Trace(origin,origin+new V(item.Range,0,0))==1,"clear test lane");
-        var one=Actor(1,182,0);var two=Actor(2,360,40);var ally=Actor(3,211,0,false);
+        var assault=Actor(1,182,0);
+        Check(g.Fire(camera)&&assault.Health==90,"medium assault plating / heat 14 x .68");
+        Reset();
+        var one=Actor(1,182,0);var two=Actor(2,360,40);
+        one.Role=two.Role=2; // original two light targets
+        var ally=Actor(3,211,0,false);
         var far=Actor(4,470);var wide=Actor(5,310,-108);
         Check(g.Fire(camera),"immediate response");
         var hot=g.Snapshot();
@@ -159,7 +164,7 @@ internal static class AuroraChecks
             // Use the practice scene to exclude autonomous defenses from the damage total.
             Reset(false);
             var audio=new List<Sound>();g.Played+=audio.Add;
-            var target=Actor(1,240);target.Health=2000;
+            var target=Actor(1,240);target.Role=2;target.Health=2000;
             Put(g,"rescuer",target.Id);
             var fixedEye=target.Eye;
             bool continuous=true;

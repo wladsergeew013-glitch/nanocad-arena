@@ -23,8 +23,15 @@ internal sealed partial class WeaponMesh
         }
     }
 
+    // The hand-held assembly is removed as a whole on a powered coupler.
+    // These tags are set before parts are sorted by geometric detail.
+    private void ManualGrip(int first)
+    {
+        for(int i=first;i<pieces.Count;i++)pieces[i]=pieces[i] with{Stock=Stock.Shoulder};
+    }
     private void HipFrame()
     {
+        int handles=pieces.Count;
         var g=FrontGrip;
         // Flat bridge and outriggers clear the spinning barrel cluster.
         GripRod(g,X,4.87);
@@ -56,6 +63,7 @@ internal sealed partial class WeaponMesh
             Strut(end,P(12.81,5.28,end.X*.6),X,.85,.66,Alloy,level:1);
         }
         Strut(P(11,5.06,-.7),P(16,6.17,-.7),X,1.87,.46,Seal,level:1);
+        ManualGrip(handles);
         Disc(18.6,-.46,4.11,4.19,3.54,Iron,level:0);
         Disc(18.6,-.46,7.53,1.4,3.65,Seal);
         Disc(18.6,-.46,8.84,.49,2.88,c);
@@ -112,6 +120,7 @@ internal sealed partial class WeaponMesh
             V p=new(Math.Cos(a),0,Math.Sin(a));
             Strut(P(42)+p*3.15,P(46.3)+p*3.89,p,.44,.77,Seal,.73,1);
         }
+        int handles=pieces.Count;
         V handle=FrontGrip;
         Strut(P(24,2.29,-4),handle+FrontAxis*4.4,Y,1.87,1.63,Iron,.89,sides:8);
         Strut(P(22.91,1.72,-4),handle+FrontAxis*4.41,Y,.87,1.42,Black,level:1);
@@ -123,5 +132,6 @@ internal sealed partial class WeaponMesh
         Shell(8.77,13.1,-3.72,2.47,1.05,Iron,x:1.2);
         Shell(8.83,16.76,-8.6,2.49,.86,Seal,x:1.2);
         Strut(P(16,-8.65,1.2),P(18,-3.8,1.2),X,1.21,.95,Iron);
+        ManualGrip(handles);
     }
 }

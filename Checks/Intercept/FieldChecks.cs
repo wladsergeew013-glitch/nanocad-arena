@@ -339,7 +339,8 @@ internal static class FieldChecks
         LocalJob('1',Combat.Facility(0,0),402);
         Keys('C');LocalJob('2',Combat.Facility(0,1),162);
         p.Place(scene,g.Snapshot().Grid[0].Point+new V(106,0,0));Keys('C','4','C');Build(242);
-        Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==17&&
+        Assert(g.Snapshot().Grid.Count(m=>m.Owner==1&&m.Tier==1)==1&&g.Snapshot().Walls.Count(w=>w.Side==1)==20&&
+            g.Snapshot().Walls.Count(w=>w.Side==1&&w.Slot==Sector.GridStart)==7&&
             MetalSpent()==72,
             $"Flag structures {g.Snapshot().Walls.Length}, metal spent {MetalSpent()}, gen {g.Snapshot().Economy.Home.Generator} {g.Snapshot().Notice}");
         int start=g.TeamCredits;

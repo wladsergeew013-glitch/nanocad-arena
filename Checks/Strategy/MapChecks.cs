@@ -16,6 +16,22 @@ public sealed partial class Combat
         {
             g.pointer=point;g.LocatePointer();g.MapButtons(new GameInput(Fire:true));
         }
+        var radar=new PlanDrawing(scene.Arena);
+        foreach(int owner in new[]{1,-1})
+        foreach(bool shotDown in new[]{false,true})
+        {
+            var ship=new CruiserView(1,owner,0,Sector.Location(Sector.Control),g.Time-6,shotDown?0:450);
+            var view=g.Snapshot() with{Cruiser=ship};
+            int tint=Banner.Owner(owner);
+            var pins=new List<ScreenPolygon>();
+            var labels=new List<ScreenLabel>();
+            radar.Radar(pins,view,labels);
+            Check(labels.Any(l=>l.Text==ChassisName(5,owner<0,view.Language)&&l.Color==tint),"radar cruiser faction");
+            pins.Clear();
+            StrikeScreen.Incoming(pins,view,default);
+            Check(pins.Count>=7&&pins.TakeLast(4).Take(3).All(p=>p.Color==tint),"map cruiser faction");
+            Check(pins.Take(pins.Count-7).All(p=>p.Color==tint),"cruiser patrol faction");
+        }
         g.Health=0;g.OpenCommand();
         for(int level=0;level<=TacticalView.MaxLevel;level++)
         foreach(int x in new[]{-350,0,350})

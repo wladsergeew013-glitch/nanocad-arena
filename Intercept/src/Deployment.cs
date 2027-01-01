@@ -66,7 +66,7 @@ public sealed partial class Combat
                 }
             }
             else if(factory is {} p&&!Threat(p,true,190)&&FreeExit(p)!=null)available|=32;
-            target=deployIndex switch{0=>BaseSpawn,5=>Side>0?DropMark:factory,_=>sectors[Sector.SpawnSite(deployIndex)].Center};
+            target=DeploymentAnchor;
             if(deployIndex==5&&Side<0&&(available&32)==0)issue=factory==null?
                 Language.Pick("Постройте мини-завод","Build an assembly plant"):Language.Pick("Завод под атакой или выход занят","Plant under attack or exit occupied");
             if(deployIndex is >=1 and <=4&&(available&(1<<deployIndex))==0)
@@ -214,8 +214,9 @@ public sealed partial class Combat
                 {
                     FocusSite(Sector.SpawnSite(choice));return;
                 }
-                deployIndex=choice;noticeUntil=0;
+                deployIndex=choice;noticeUntil=0;refusedDrop=false;
                 if(choice==5&&Side>0&&!dropPin.HasValue)dropPin=cursor;
+                RevealDeployment();
             }
         }
         else
@@ -254,13 +255,25 @@ public sealed partial class Combat
             if(s.Contains(spot)&&(s.Contested||s.Owner==1&&!SafeSector(s.Id,false)))return true;
         return false;
     }
+    private V? DeploymentAnchor=>deployIndex switch
+    {
+        0=>BaseSpawn,5=>Side>0?DropMark:factory,
+        _=>sectors[Sector.SpawnSite(deployIndex)].Center
+    };
+    private void RevealDeployment()
+    {
+        if(DeploymentAnchor is not V spot)return;
+        var point=mapView.Plot(spot);
+        V inset=new(35,35,0);
+        if(!mapView.Inside(point-inset)||!mapView.Inside(point+inset))mapView=mapView.CenterAt(spot);
+    }
     private void DeployKey(int key)
     {
         if(key==27||key=='C'){OpenCommand();return;}
         if(key>='6'&&key<='9'){OpenDesk(Desk.Inventory);InventoryKey(key);return;}
         if(key>='1'&&key<='4'){FocusSite(Sector.SpawnSite(key-'0'));return;}
-        if(key=='5'){refusedDrop=false;deployIndex=5;return;}
-        if(key=='0'){refusedDrop=false;deployIndex=0;return;}
+        if(key=='5'){refusedDrop=false;deployIndex=5;RevealDeployment();return;}
+        if(key=='0'){refusedDrop=false;deployIndex=0;RevealDeployment();return;}
         if(key=='X'&&Side>0&&deployIndex==5){armored=!armored;return;}
         if(key==13&&!refusedDrop)deployRequested=true;
     }

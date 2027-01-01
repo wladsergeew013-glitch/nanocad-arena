@@ -3,7 +3,10 @@ namespace CadDustLab;
 public sealed partial class Combat
 {
     internal enum Refuge { None, Depot, Station, Ward, Relay, Flag, Drop }
-    private bool CriticalHealth(Bot b)=>Progression&&b.Alive&&b.Health<=.35*(100+BaseFor(b.IsCt).Gear*10);
+    // A fresh hit opens a short window to break contact. Once the trip has
+    // started, the existing 70% return threshold prevents oscillation.
+    private bool CriticalHealth(Bot b)=>Progression&&b.Alive&&
+        b.Health<=(b.HitUntil>Time ? .45 : .35)*(100+BaseFor(b.IsCt).Gear*10);
     private bool NeedsRecovery(Bot b)=>b.FallingBack||CriticalHealth(b);
 
     // Keep an ordinary grunt in the fight until badly hurt, then commit to the

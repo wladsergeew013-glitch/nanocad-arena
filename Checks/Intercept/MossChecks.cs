@@ -71,7 +71,8 @@ internal static class MossChecks
         foreach(double dt in new[]{1.0/120,1.0/30,.08})
         {
             Reset();
-            var actor=Actor(1,385);var behind=Actor(2,450);
+            var actor=Actor(1,385);actor.Role=2; // explicit light kit
+            var behind=Actor(2,450);
             if(dt==.08)game.RecordMatches("Benchmark",Path.Combine(folder,"moss-review"));
             game.Step(.01,player,new GameInput(Fire:true));
             Check(game.Shots==1&&game.Ammo==moss.Magazine-1&&game.Snapshot().MossFlights.Length==1&&game.Hits==0,"launch counted exactly once");
@@ -110,6 +111,13 @@ internal static class MossChecks
             for(int i=0;i<7;i++)FrameStep(.08);
             Check(game.Hits==1&&game.Snapshot().MossSplashes.Length==0&&game.Snapshot().MossNotice==null,"no second hit or stale feedback");
         }
+        Reset();
+        var assault=Actor(1,385);
+        game.Step(.01,player,new GameInput(Fire:true));
+        assault.Eye=origin+new V(385,0,20);
+        Finish();
+        Check(game.Snapshot().MossNotice is {Target:1,Loss:42}&&assault.Health==58,
+            "medium assault plating / acid 47 x .90");
         // The target traverses the line between sampled frames. End poses
         // alone cannot decide whether a contact happened.
         foreach(double dt in new[]{1.0/120,1.0/30,.08})

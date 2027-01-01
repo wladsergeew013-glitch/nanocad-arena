@@ -19,7 +19,7 @@ public sealed partial class Combat
             var player=new Player(scene);
             g.RestartRound(player);
             g.Health=0;g.deadAt=-100;g.OpenCommand();
-            var before=new V?[32];
+            var before=new V?[BattleSize.Max+1];
             var last=new Dictionary<Base,double>();
             var owners=new int[Sector.Count];
             int flag=0,active=0,cross=0,unsafeEntry=0,shots=0,flips=0;

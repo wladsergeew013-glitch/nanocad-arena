@@ -128,6 +128,23 @@ internal static class FieldMeters
         string L(string a,string b)=>game.Language.Pick(a,b);
         bool blade=game.Weapon.Shape=="knife",prism=game.Pilot.Suit==3,machine=Armory.Machine(game);
         int side=machine?Banner.Machine:Banner.Human;
+        if(game.Arm is { Active:true } arm)
+        {
+            string armLabel=arm.Precision?L("Прицел","Sight"):arm.Left==null?L("Силовой кулак","Power fist"):
+                Armory.Name(WeaponMesh.Resolve(arm.Left),false);
+            int tone=arm.Load>0?Gold:arm.Ammo==0&&arm.Left!=null?Red:side;
+            g.Shape(Night,110,-391,126,-406,412,-406,412,-315,126,-315,110,-331);
+            g.Box(127,-347,47,22,tone);
+            g.Say(133,-344,L("ПКМ","RMB"),16,Night);
+            g.Say(187,-344,armLabel,17,Ink);
+            g.Say(127,-378,"Z",18,Mint);
+            g.Say(150,-378,L("Сменить","Cycle"),15,Ash);
+            if(arm.Left!=null)g.Say(252,-378,arm.Ammo.ToString("00")+" / "+arm.Supply,21,Ink);
+            else if(!arm.Precision)g.Say(267,-378,arm.Wait>0?arm.Wait.ToString("0.0")+L(" с"," s"):L("Готов","Ready"),18,arm.Wait>0?Gold:Mint);
+            double fill=arm.Load>0?arm.Load:arm.Left==null?1-arm.Wait/.84:
+                arm.Ammo/(double)Math.Max(1,Mounts.Capacity(WeaponMesh.Resolve(arm.Left),arm.Parts));
+            g.Bar(127,-397,266,fill,arm.Left!=null&&arm.Load<=0?9:1,tone);
+        }
         int shots=game.Ammo;
         int capacity=Mounts.Capacity(game.Weapon,game.Modules);
         int lit=game.Reload>0?Gold:shots<=Math.Max(1,capacity*.18)?Red:Ink;

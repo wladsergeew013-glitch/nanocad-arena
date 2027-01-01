@@ -73,6 +73,8 @@ public sealed partial class Combat
             scene.Trace(g.PortCamera.Eye,g.sentryTips[slot])>.999,"lower traverse clears own wall");
         g.Advance(player,new(Dx:PortTraverse/.0024/g.MouseScale,Dy:-PortElevation/.0024/g.MouseScale),0);
         enemy.Health=100;enemy.Vest=0;
+        int shield=0,net=Balance.InfantryHit(PortDamage(east),DamageType.Standard,g.BotArmor(enemy),ref shield);
+        Check(net>0,"gunport penetrates target suit");
         enemy.Eye=pivot+new V(154*side,0,6);
         g.OutpostTick(player);
         Check(enemy.Health==100&&g.postAction[slot]==0,"no automatic shot with operator");
@@ -85,7 +87,7 @@ public sealed partial class Combat
         Check(enemy.Health==100&&g.Shots==shots+1,"cadence");
         g.Time+=g.PortCycle;
         g.Advance(player,new(Fire:true),0);
-        Check(enemy.Health==100-PortDamage(east)&&g.Shots==shots+2&&g.Hits==hits+1&&g.Ammo==ammo&&
+        Check(enemy.Health==100-net&&g.Shots==shots+2&&g.Hits==hits+1&&g.Ammo==ammo&&
             g.trails[^1].MountedGun&&g.trails[^1].Machine==east,"manual hit and independent ammunition");
         g.Advance(player,new(Actions:new int[]{'Q','F','G','M'}),0);
         Check(g.mannedPort==id&&!g.MenuOpen&&!g.Driving&&g.Pulse==null,"exclusive controls");
@@ -96,7 +98,7 @@ public sealed partial class Combat
         guard.Eye=Strongholds.Rear(east);enemy.Eye=pivot+new V(154*side,0,6);
         Check(g.Advance(player,use,0)&&!g.AtGun&&g.CanMove&&player.Camera==body,"exit to original position");
         g.Time+=1;g.OutpostTick(player);
-        Check(enemy.Health==100-2*PortDamage(east),"automatic control resumes");
+        Check(enemy.Health==100-2*net,"automatic control resumes");
         g.Advance(player,use,0);g.Advance(player,new(Actions:new int[]{27}),0);
         Check(!g.AtGun&&!g.MenuOpen,"escape releases");
         g.Advance(player,use,0);

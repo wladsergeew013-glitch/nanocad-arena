@@ -103,7 +103,7 @@ public sealed partial class Combat
                 if(!live)streams.RemoveAt(i);
                 continue;
             }
-            if(!held||Dead||Driving||MenuOpen||WeaponHidden||Weapon.Shape!="flare"||reloadEnds>Time||arcMode)
+            if(!held||Dead||Driving||MenuOpen||WeaponHidden||(Weapon.Shape=="flare"?reloadEnds>Time:LeftGun?.Shape!="flare"||leftDone>Time)||arcMode)
             {streams.RemoveAt(i);continue;}
             // Follow camera movement on intermediate frames without another charge.
             if(stream.At<Time&&((stream.Origin+stream.Axis-player.Eye-HeatDirection(player.Camera)*(flameMetres*36)).Length>.02))

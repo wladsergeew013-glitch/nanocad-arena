@@ -1,5 +1,26 @@
 namespace CadDustLab;
-public sealed partial record CombatSnapshot { public V ShopPointer {get;init;} public bool PrecisionMenu {get;init;} }
+public sealed partial record CombatSnapshot
+{
+    public V ShopPointer {get;init;}
+    public bool PrecisionMenu {get;init;}
+    internal Fitting[] DisplayGuns {get;init;}=Array.Empty<Fitting>();
+    internal Fitting DisplayGun(string id)
+    {
+        if(id==Weapon.Id)return new(id,Modules,Front.Paint);
+        foreach(var fit in DisplayGuns)if(fit.Id==id)return fit;
+        return new(id,Module.None,0);
+    }
+}
+public sealed partial class Combat
+{
+    // One immutable list per open catalogue frame. Pointer motion can only
+    // change the detail pane, never the build of a neighbouring gun.
+    private Fitting[] ShopModels()
+    {
+        if(Menu is <0 or >5||modulesOpen||lockerOpen||suitOpen||grenadeShop)return Array.Empty<Fitting>();
+        return Catalog.Where(w=>Menu==0||w.Category==Menu).Select(w=>FitForPack(w.Id)).ToArray();
+    }
+}
 internal static partial class Shop
 {
     internal const int Tab=9051;
@@ -161,8 +182,9 @@ internal static partial class Shop
         Box(313,-300,435,532,card);
         Box(313,226,435,6,mint);T(337,181,preview==null?L("В РУКАХ","EQUIPPED"):L("ОБЗОР","PREVIEW"),16,mint);
         T(335,129,Armory.Name(w,east),32);
-        KitArt.Model(shapes,w,530,42,1.93,w.Id==game.Weapon.Id?game.Front.Paint:0,east,w.Id==game.Weapon.Id?game.Modules:Module.None);
-        T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+Mounts.Capacity(w,w.Id==game.Weapon.Id?game.Modules:Module.None),18,soft);
+        var focused=game.DisplayGun(w.Id);
+        KitArt.Model(shapes,w,530,42,1.93,focused.Finish,east,focused.Parts);
+        T(337,-54,(east?L("ЗАРЯД","CHARGE"):L("МАГАЗИН","CAPACITY"))+"   "+Mounts.Capacity(w,focused.Parts),18,soft);
         T(532,-54,w.Shape=="flare"?L("4–20 М","4–20 M"):L("ДО  ","MAX  ")+(Discharge.Reach(w)/36).ToString("0.#")+L(" М"," M"),17,mint);
         if(preview!=null)
         {
@@ -195,7 +217,7 @@ internal static partial class Shop
                 w.Shape=="flare"?L("Ширина 6–2 м","Width 6–2 m"):L("Без спада урона","No damage falloff");
             T(337,-136,fall,15,mint);
             int gate=Tech.Unlock(w.Id);
-            var reason=!game.Bomb.Enabled&&w.Category==5&&game.Pilot.Suit!=2?L("Тяжёлый костюм    B / 8 / 3","Heavy suit    B / 8 / 3"):
+            var reason=!game.Bomb.Enabled&&w.Category==5&&!Combat.SupportsHeavy(east,game.Pilot.Suit)?!east?L("Средняя броня   B / 8 / 2","Medium suit   B / 8 / 2"):L("Тяжёлый костюм    B / 8 / 3","Heavy suit    B / 8 / 3"):
                 !game.Bomb.Enabled&&gate>=0&&!Tech.Has(game.Economy.Home.Mask,gate)?L("Изучить    M / 5 / ","Research    M / 5 / ")+(gate+1):
                 game.Owned.Contains(w.Id)?L("Уже в комплекте","Owned"):
                 !game.Bomb.Enabled&&game.Pilot.XP<game.Career.Score.WeaponNeed(w.Id)?L("Нужно ","Requires ")+game.Career.Score.WeaponNeed(w.Id)+" XP":
@@ -232,7 +254,7 @@ internal static partial class Shop
             int unlock=root?-1:Tech.Unlock(model!.Id);
             bool locked=!game.Bomb.Enabled&&unlock>=0&&!Tech.Has(game.Economy.Home.Mask,unlock);
             int price=!game.Bomb.Enabled?root?0:game.Career.Score.WeaponNeed(model!.Id):root?i==8&&game.Bomb.Enabled?Combat.VestPrice:i==9?Combat.KitPrice:0:model!.Price;
-            bool needsSuit=!game.Bomb.Enabled&&game.Pilot.Suit!=2&&(root?i==5:model!.Category==5);
+            bool needsSuit=!game.Bomb.Enabled&&!Combat.SupportsHeavy(east,game.Pilot.Suit)&&(root?i==5:model!.Category==5);
             int color=needsSuit?orange:locked?soft:owned||price==0?mint:price>(game.Bomb.Enabled?game.Money:game.Pilot.XP)?orange:gold;
             bool over=hover=='0'+i;
             int fee=root||game.Bomb.Enabled||owned?0:Army.EquipmentCost(model!.Id);
@@ -240,7 +262,11 @@ internal static partial class Shop
             Box(x,y,335,167,over?0x28485D:unavailable?0x16232F:owned?shade:card);
             if(over)Box(x,y,335,4,mint);Box(x,y+128,41,39,color);
             T(x+13,y+139,i.ToString(),20,bg);
-            if(model!=null)KitArt.Model(shapes,model,x+168,y+86,1.18,game.Weapon.Id==model.Id?game.Front.Paint:0,east,w.Id==game.Weapon.Id?game.Modules:Module.None);
+            if(model!=null)
+            {
+                var fit=game.DisplayGun(model.Id);
+                KitArt.Model(shapes,model,x+168,y+86,1.18,fit.Finish,east,fit.Parts);
+            }
             else KitArt.Symbol(shapes,i,x+168,y+84,color);
             T(x+15,y+17,root?groups[i]:Armory.Name(model!,east),19);
             string tag=locked?L("НАУКА ","TECH ")+(unlock+1):owned?L("ЕСТЬ","OWNED"):!root&&!game.Bomb.Enabled?(price>game.Pilot.XP?price+" XP":L("ОТКРЫТО","READY")):price>0?price+L(" КР"," CR"):root&&i<=5?Combat.Catalog.Count(t=>t.Category==i)+L(" МОД."," ITEMS"):"";

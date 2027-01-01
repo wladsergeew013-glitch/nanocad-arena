@@ -111,13 +111,16 @@ public sealed partial class Combat
             var frameArm=g.FrameFor(b,false);
             var elbow=frameArm.World(Hardpoint.Center(4,false,1));
             V axis=frameArm.Vector(Hardpoint.Direction(b.Course+b.Servos[0].Yaw,b.Servos[0].Pitch));
-            var foe=new Bot{Id=91,IsCt=true,Enemy=true,Eye=elbow+axis*110+new V(0,0,21),Health=100};
+            var foe=new Bot{Id=91,Role=2,IsCt=true,Enemy=true,Eye=elbow+axis*110+new V(0,0,21),Health=100};
             var safe=new Bot{Id=92,IsCt=false,Enemy=false,Eye=foe.Eye+new V(0,15,0),Health=100};
-            g.Bots.Add(foe);g.Bots.Add(safe);
+            var line=new Bot{Id=93,IsCt=true,Enemy=true,Eye=foe.Eye+new V(0,-18,0),Health=100};
+            g.Bots.Add(foe);g.Bots.Add(safe);g.Bots.Add(line);
             Step(new GameInput{RightHeld=true});
             Test(b.Servos[0].Punch&&foe.Health==100&&g.trails.Count==1,"left wind-up does not deal early damage");
             for(int i=0;i<9;i++){Step();g.PodTick(b,false,p,.025);}
             Test(!foe.Alive&&safe.Health==100&&!b.Servos[0].Punch,"fist contact and friendly protection");
+            Test(g.BotArmor(line)==Plating.Medium&&line.Health==100-Math.Round(Rig.ArmDamage(b.GearSet.At(1))*.50,MidpointRounding.AwayFromZero),
+                "line infantry resists half the same hit");
             Shot("punch");
             g.Bots.Clear();
             b.GearSet=b.GearSet with{Left=new(2,2)};

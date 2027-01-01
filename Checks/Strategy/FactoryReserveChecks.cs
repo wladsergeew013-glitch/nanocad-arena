@@ -62,6 +62,7 @@ public sealed partial class Combat
                 Wait(23);
                 var plane=second.Active!;
                 Check(plane!=null&&plane.Unit==3&&plane!=tank&&plane.Position!=tank!.Position,"simultaneous independent models");
+                Check(hq.GridAccount.ReserveBuilt==2&&hq.GridAccount.Built==0,"two free vehicles and no paid orders");
                 int size=hq.Vehicles.Count;
                 Wait(240);
                 foreach(var vehicle in hq.Vehicles)g.CrewTick(vehicle,.025);
@@ -87,6 +88,8 @@ public sealed partial class Combat
                 Wait(89.98);Check(first.Active==null,"almost ready");
                 Wait(.02);
                 Check(first.Active is {Unit:1}&&g.TeamCredits==cash&&g.home.Power==power&&second.Active==plane,"replacement uses selected class");
+                Check(hq.GridAccount.Built==1&&hq.GridAccount.ReserveBuilt==3&&hq.GridAccount.Destroyed==2,
+                    "one paid and three reserve chassis share losses");
                 g.HitUnit(plane!,10000,false);Wait(20);
                 hq.Works=0;Wait(160);
                 Check(second.Active==null&&g.FactoryView(1).Seconds==70&&first.Active!=null,"destroyed plant suspends countdown only");

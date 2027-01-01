@@ -19,6 +19,7 @@ internal sealed partial class GameWindow
                 bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
             });
         }
+        GeneratorReview(folder);
         log.WriteLine("ENGINEER CHECKS PASSED");
     }
 }

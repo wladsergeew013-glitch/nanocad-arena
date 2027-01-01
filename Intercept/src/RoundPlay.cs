@@ -219,6 +219,14 @@ public sealed partial class Combat
         {
             foreach(var b in Bots){b.SquadSlot=-1;b.Commission=Troop.Line;b.RequisitionAt=0;b.Rank=b.Template=0;}
             foreach(var b in Bots)JoinSquad(b);
+            // A two-bot squad used to wait for a casualty to get its first
+            // engineer. Use the same two supply slots as the starting medic.
+            if(link==null)
+            {
+                foreach(bool east in new[]{false,true})
+                    if(Bots.Count(b=>b.IsCt==east)==2)
+                        Bots.First(b=>b.IsCt==east&&b.SquadSlot==1).Role=3;
+            }
         }
         int kept=Demolition&&survived?grenadeCount:0;
         ResetEquipment(manual||swap);
@@ -247,7 +255,7 @@ public sealed partial class Combat
             bot.WeaponId=choice;
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
-            bot.JoinedUntil=0;bot.Streak=0;bot.Stock=default;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=false;
+            bot.JoinedUntil=0;bot.Streak=0;bot.Stock=default;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=bot.CrewKit=false;
             bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
@@ -375,7 +383,7 @@ public sealed partial class Combat
         foreach(var item in drops)
         {
             if(item.PickupAt>Time||item.Expires<=Time||item.Magazine+item.Reserve==0||
-                (item.Position-foot).Length>78||!Demolition&&Kits[item.Weapon].Category==5&&BotArmor(b)!=Plating.Heavy)continue;
+                (item.Position-foot).Length>78||!Demolition&&Kits[item.Weapon].Category==5&&!(BotArmor(b)==Plating.Heavy||!b.IsCt&&BotArmor(b)==Plating.Medium))continue;
             if(Kits[item.Weapon].Shape=="sniper"&&!WantsPrecision(b))continue;
             int value=Worth(item.Weapon);
             if(value<=score||scene.Trace(b.Eye,item.Position+new V(0,0,8))<.999)continue;

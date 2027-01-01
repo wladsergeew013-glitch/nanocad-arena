@@ -36,8 +36,9 @@ internal static partial class MapIcons
             Box(p.X-2,p.Y+2,4,3,color);
         }
     }
-    internal static void Cruiser(List<ScreenPolygon> list,V p,double size,bool east,int color)
+    internal static void Cruiser(List<ScreenPolygon> list,V p,double size,bool east)
     {
+        int color=Banner.Color(east);
         void Hull(double r,int c)
         {
             V Point(double x,double y)=>p+new V((east?-1:1)*x*r,y*r,0);

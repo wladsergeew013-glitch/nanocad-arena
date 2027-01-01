@@ -32,7 +32,9 @@ def verify_returns(front, returns, experiment=False):
 def verify_support(front, support):
     require(len(support) == len(front), "support phase count")
     base = front[0][:6] + "treated_ticks ward_hp flag_hp crate_hp relay_hp revives service_hull relay_hull".split()
-    require(support[0] in (base, base + ["station_hp", "depot_hp"]), "support header")
+    # Keep archived reports readable while accounting for direct medic care.
+    facility = base + ["station_hp", "depot_hp"]
+    require(support[0] in (base, facility, facility + ["medic_hp"]), "support header")
     for line, (a, b) in enumerate(zip(front[1:], support[1:]), 2):
         require(len(b) == len(support[0]) and b[:6] == a[:6], f"support phase {line}")
         treated = int(b[6])
@@ -58,8 +60,64 @@ def verify_construction(games, events, seed):
         match = tuple(event[:3])
         time, kind, slot = float(event[5]), event[6], int(event[7])
         require(match in duration and previous.get(match, 0) <= time <= duration[match] + .06, f"build time {line}")
-        require(0 <= slot < bounds.get(kind, 0), f"build slot {line}")
+        if kind in ("Lab", "Works"):
+            # Sector.CampusStart = 2*7 sectors + 6 grids + 7 stations.
+            expected = 27 + (2 if event[4] == "E" else 0) + (kind == "Works")
+            require(slot == expected, f"campus slot {line}")
+        else:
+            require(0 <= slot < bounds.get(kind, 0), f"build slot {line}")
         previous[match] = time
+
+
+def verify_economy(games, report, seed):
+    header = report[0]
+    extra = ["reserve_built", "live_end"]
+    # Reports before factory reserves only carried the paid build count.
+    detailed = header[-2:] == extra
+    require(detailed or header[-1] == "first_heavy_s", "economy header")
+    expected = {tuple(g[:3]) + (seed, side, "end") for g in games for side in ("W", "E")}
+    keys = set()
+    for line, row in enumerate(report[1:], 2):
+        require(len(row) == len(header), f"economy width {line}")
+        key = tuple(row[:6])
+        require(key not in keys and key[:5] + ("end",) in expected and row[5] in ("180", "end"),
+                f"economy key {line}")
+        keys.add(key)
+        data = dict(zip(header, row))
+        produced, battery, spent, refund, balance = (
+            float(data[k]) for k in ("produced", "battery", "spent", "refund", "balance"))
+        # Three values can be rounded independently to hundredths in the TSV.
+        require(abs(30 + produced + battery + refund - spent - balance) <= .016, f"power balance {line}")
+        if detailed:
+            paid, lost, free, live = (int(data[k]) for k in ("built", "lost", *extra))
+            require(min(paid, lost, free, live) >= 0 and 1 + paid + free == lost + live,
+                    f"vehicle balance {line}")
+    require(expected <= keys, "missing final economy rows")
+
+
+def verify_relief(economy, relief):
+    require(len(economy) == len(relief), "relief phase count")
+    names = ("retreats reached station_target station_reached station_recovered station_attacked "
+             "recovered attacked down other ongoing builder_orders builder_cash builder_energy builder_metal "
+             "infantry_orders infantry_cash paid_hulls hull_cash hull_energy "
+             "before_station_early_down before_station_late_down before_station_other before_station_active retargeted").split()
+    require(relief[0] == economy[0][:6] + names, "relief header")
+    for line, (ledger, row) in enumerate(zip(economy[1:], relief[1:]), 2):
+        require(row[:6] == ledger[:6] and len(row) == len(relief[0]), f"relief key {line}")
+        data = {n: (float(s) if n.endswith("_energy") else int(s)) for n, s in zip(names, row[6:])}
+        require(all(math.isfinite(v) and v >= 0 for v in data.values()), f"relief counters {line}")
+        starts, visits, target, station, well, shots, recovered, attacked, down, other, ongoing = (
+            data[n] for n in names[:11])
+        require(starts == recovered + down + other + ongoing and shots <= well <= station <= target <= starts
+                and station <= visits <= starts and shots <= attacked <= recovered and well <= recovered,
+                f"retreat outcomes {line}")
+        require(target == station + sum(data[k] for k in names[-5:-1]) and data["retargeted"] <= target
+                and data["before_station_active"] <= ongoing, f"station outcomes {line}")
+        summary = dict(zip(economy[0], ledger))
+        require(data["paid_hulls"] == int(summary["built"])
+                and abs(data["hull_energy"] - float(summary["vehicles"])) <= .0051
+                and data["builder_energy"] + data["hull_energy"] <= float(summary["spent"]) + .0051,
+                f"purchase totals {line}")
 
 
 def verify_gates(front, gates):
@@ -83,7 +141,7 @@ def verify_gates(front, gates):
 def verify(before, after, experiment=False):
     names = ["strategy", "front", "economy", "fleets"]
     # Keep support for comparing a pre-Q01 baseline with Q01.
-    for extra in ("flanks", "returns", "support", "construction", "gates"):
+    for extra in ("flanks", "returns", "support", "construction", "gates", "relief"):
         if (before / (extra + ".tsv")).exists():
             names.append(extra)
     for name in names:
@@ -130,6 +188,10 @@ def validate(after, experiment=False, *, needs_returns=True, needs_support=True,
     require({k[:3]+(k[4],) for k in keys if k[5]=="0"} ==
             {g+(s,) for g in expected for s in totals}, "missing faction")
     seed = next(iter(keys))[3]
+    if (after / "economy.tsv").exists():
+        verify_economy(games, rows(after, "economy"), seed)
+    if (after / "relief.tsv").exists():
+        verify_relief(rows(after, "economy"), rows(after, "relief"))
     if (after / "construction.tsv").exists():
         verify_construction(games, rows(after, "construction"), seed)
     if not verbose:

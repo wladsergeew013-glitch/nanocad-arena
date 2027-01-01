@@ -8,7 +8,7 @@ internal static class Program
     private static int Main(string[] args)
     {
         bool scale=args.Length>=2&&args[0]=="--scale-test";
-        bool engineers=args.Length==2&&args[0]=="--engineer-test";
+        bool engineers=args.Length==2&&args[0] is "--engineer-test" or "--generator-test";
         bool tactics=args.Length==2&&args[0]=="--tactics-test";
         bool cabin=args.Length==2&&args[0]=="--cabin-test";
         bool supplies=args.Length==2&&args[0]=="--supply-test";
@@ -18,7 +18,7 @@ internal static class Program
         bool harbor=args.Length==2&&args[0]=="--port-test";
         bool field=args.Length==2&&args[0]=="--field-test";
         bool crews=args.Length==2&&args[0]=="--crews-test";
-        bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take";
+        bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take" or "--dominion-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
         bool probe=args.Length==2&&(args[0] is "--render-test" or "--wall-test" or "--map-render-test" or "--front-map-test");
         bool aurora=args.Length==2&&args[0]=="--aurora-test";
@@ -36,7 +36,7 @@ internal static class Program
         bool arrivals=args.Length==2&&args[0] is "--arrival-test" or "--arrival-take";
         bool sightsTest=args.Length==2&&(args[0] is "--sights-test" or "--compare-test");
         bool grenadeTest=args.Length==2&&args[0] is "--grenade-test" or "--grenade-take" or "--grenade-side";
-        bool commandTest=args.Length==2&&(args[0] is "--command-test" or "--career-test" or "--magazine-test" or "--grip-test");
+        bool commandTest=args.Length==2&&(args[0] is "--command-test" or "--career-test" or "--profile-test" or "--magazine-test" or "--grip-test");
         bool careTest=args.Length==2&&args[0]=="--care-test";
         bool soundTest=args.Length==2&&args[0]=="--sound-test";
         bool structures=args.Length==2&&args[0] is "--structures-test" or "--structures-take";
@@ -60,6 +60,7 @@ internal static class Program
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test",seed);return 0;}
             using var window = new GameWindow(verify);
             if(structures)window.WorksReview(args[1],args[0]=="--structures-take");
+            else if(infantry&&args[0]=="--dominion-test")window.DominionReview(args[1]);
             else if(infantry)window.InfantryReview(args[1],args[0]=="--infantry-take");
             else if(arrivals)window.ArrivalReview(args[1],args[0]=="--arrival-take");
             else if(sightsTest)window.SightsReview(args[1],args[0]=="--compare-test");
@@ -67,7 +68,7 @@ internal static class Program
             else if(grenadeTest)window.GrenadeReview(args[1],args[0]!="--grenade-test",args[0]=="--grenade-side");
             else if(commandTest&&args[0]=="--grip-test")window.GripReview(args[1]);
             else if(commandTest&&args[0]=="--magazine-test")window.MagazineReview(args[1]);
-            else if(commandTest&&args[0]=="--career-test")window.CareerReview(args[1]);
+            else if(commandTest&&(args[0] is "--career-test" or "--profile-test"))window.CareerReview(args[1],args[0]=="--profile-test");
             else if(commandTest)window.CommandReview(args[1]);
             else if(careTest)window.CareReview(args[1]);
             else if(scale)
@@ -77,6 +78,7 @@ internal static class Program
             }
             else if(aurora)window.AuroraReview(args[1]);
             else if(moss)window.MossReview(args[1]);
+            else if(engineers&&args[0]=="--generator-test")window.GeneratorReview(args[1]);
             else if(engineers)window.EngineerReview(args[1]);
             else if(tactics)window.TacticsReview(args[1]);
             else if(cabin)window.CockpitReview(args[1]);

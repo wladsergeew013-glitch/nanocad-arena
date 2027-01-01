@@ -48,7 +48,7 @@ public sealed partial class Combat
         if(!Dead&&!Driving&&!landingPlayer&&box.Overlaps(player.Eye,player.Crouched)||
             HelpWindow(null)>0&&box.Overlaps(CarePoint(null),false))return true;
         foreach(var b in Bots)
-            if((b.Alive||HelpWindow(b)>0)&&box.Overlaps(b.Eye,b==seat&&peerBody?.Crouched==true))return true;
+            if(OccupiesSite(b)&&box.Overlaps(b.Eye,b==seat&&peerBody?.Crouched==true))return true;
         for(int i=0;i<2;i++)foreach(var v in (i==0?home:rival).Vehicles)
             if(v.Unit!=0&&new Bounds3(v.Unit,v.Position,v.Course).Overlaps(box))return true;
         foreach(var pod in pods)if(CapsuleHull.Intersects(pod.Position,box))return true;

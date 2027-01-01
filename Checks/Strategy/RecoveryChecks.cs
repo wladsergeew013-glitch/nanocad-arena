@@ -88,5 +88,15 @@ public sealed partial class Combat
         g.FacilitiesTick();
         survey.Step(g);
         Flush(690,none);
+
+        // Synthetic simultaneous care across both 64-bit halves. More than
+        // one source contributes HP, but never a second patient in this tick.
+        for(int id=1;id<=BattleSize.Max;id++)survey.Received(AidSource.Flag,id,1);
+        survey.Received(AidSource.Crate,BattleSize.Max,2);
+        survey.Step(g);
+        Flush(690,$"{BattleSize.Max}\t0\t{BattleSize.Max}\t2\t0\t0\t0\t0");
+        survey.Received(AidSource.Flag,64,1);
+        survey.Step(g);
+        Flush(690,"1\t0\t1\t0\t0\t0\t0\t0");
     }
 }

@@ -12,12 +12,13 @@ internal static partial class MapIcons
         Specialty.Prism=>lang.Pick("Призма","Prism"),
         Specialty.Sniper=>lang.Pick("Снайпер","Sniper"),
         Specialty.Heavy=>lang.Pick("Тяжёлый","Heavy"),
+        Specialty.Pilot=>lang.Pick("Пилот","Pilot"),
         Specialty.Partner=>lang.Pick("Напарник","Partner"),
         _=>lang.Pick("Штурмовик","Assault")};
     internal static int Tint(Specialty role)=>role switch{
         Specialty.Medic=>0x87F2AE,Specialty.Mechanic=>0x66F4DF,
         Specialty.Engineer=>0xFFCE65,Specialty.Guard=>0x83C5FF,
-        Specialty.Sniper=>0x7DEDDB,Specialty.Heavy=>0xFF9372,
+        Specialty.Pilot=>0x91CEFF,Specialty.Sniper=>0x7DEDDB,Specialty.Heavy=>0xFF9372,
         Specialty.Prism=>0xD5A5FF,Specialty.Commander or Specialty.Partner=>White,_=>0xBAD3E8};
     internal static void Badge(List<ScreenPolygon> list,V center,double r,Specialty role,bool selected=false)
     {
@@ -46,6 +47,9 @@ internal static partial class MapIcons
                 Stroke(0,-.8,0,.8,.17);Stroke(-.8,0,.8,0,.17);break;
             case Specialty.Heavy:
                 for(int j=-1;j<=1;j++)Stroke(j*.42,-.45,j*.42,.45,.26);break;
+            case Specialty.Pilot:
+                Stroke(0,-.7,0,.68,.26);Stroke(-.78,-.2,0,.32,.28);Stroke(.78,-.2,0,.32,.28);
+                Stroke(-.35,-.65,.35,-.65,.19);break;
             case Specialty.Partner:
                 Disc(list,P(-.33,.23),r*.29,c);Disc(list,P(.33,.23),r*.29,c);
                 Stroke(-.68,-.44,.68,-.44,.4);break;

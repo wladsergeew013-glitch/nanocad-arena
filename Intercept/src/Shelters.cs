@@ -297,6 +297,12 @@ internal static partial class WorldArt
             if(lens.Outside(center,radius)||scene.Occluded(center,radius))continue;
             double distance=(eye-center).Length*(720/focal);
             var mesh=new Mesh(eye,-5800-slot,pivot:center);
+            if(Sector.IsGrid(slot)&&slot-Sector.GridStart<g.Grid.Length&&g.Grid[slot-Sector.GridStart] is {Tier:>0} node)
+            {
+                GeneratorModel(mesh,node.Point-Z*64.03,node.Tier,node.Owner<0,g.Time+slot,distance<825);
+                foreach(var patch in mesh.Sorted(distance<1040))yield return patch;
+                continue;
+            }
             for(int j=i;j<g.Walls.Length;j++)
             {
                 var wall=g.Walls[j];

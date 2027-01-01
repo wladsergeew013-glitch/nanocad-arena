@@ -9,7 +9,7 @@ internal sealed class BandRaster
     private PointF[] vertices=new PointF[16384];
     // A solid rectangle needs no vertex reads. Use its left edge and negated
     // span in the same two fields, keeping the 3D job array its original size.
-    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire,ushort Mirage);
+    private readonly record struct Job(int Offset,int Size,int Start,int Stop,int Ink,int Fire,ushort Mirage,Finish Finish);
     private sealed class Band
     {
         internal readonly List<Job> Jobs=new(384);
@@ -61,6 +61,17 @@ internal sealed class BandRaster
                 if((uint)job.Ink<0xff000000U)
                 {
                     BlendSpan(pts,first,end,width,job.Ink,pixels);
+                    continue;
+                }
+                if(job.Finish!=0&&job.Stop-job.Start>=5&&PanelGrain.TryMap(pts,job.Finish,job.Ink,out var grain))
+                {
+                    for(int y=first;y<end;y++)
+                    {
+                        if(fine)Smooth(pts,y,width,job.Ink,pixels);
+                        int count=Crossings(pts,y+.5f);
+                        for(int j=1;j<count;j+=2)
+                            grain.Span(pixels,width,y,intersections[j-1],intersections[j],fine);
+                    }
                     continue;
                 }
                 if(fine)
@@ -250,7 +261,7 @@ internal sealed class BandRaster
             // intersect the same vertical edges on every scanline of every band.
             // Keep the serial reference, translucency and effects on the original path.
             int offset=at-n;
-            if(n==4&&!fine&&!serial&&poly.Opacity==255&&poly.FireLayer==0&&poly.Mirage==0&&
+            if(n==4&&!fine&&!serial&&poly.Finish==0&&poly.Opacity==255&&poly.FireLayer==0&&poly.Mirage==0&&
                 vertices[at-4].X==vertices[at-1].X&&vertices[at-3].X==vertices[at-2].X&&
                 vertices[at-4].Y==vertices[at-3].Y&&vertices[at-2].Y==vertices[at-1].Y)
             {
@@ -260,7 +271,7 @@ internal sealed class BandRaster
                 if(offset>=right)continue;
                 n=offset-right;
             }
-            var job=new Job(offset,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer,poly.Mirage);
+            var job=new Job(offset,n,first,end,(poly.Opacity<<24)|(poly.Color&0xffffff),poly.FireLayer,poly.Mirage,poly.Finish);
             bool full=n==-width&&end-first>=Rows;
             for(int i=first/Rows;i<=(end-1)/Rows;i++)
             {

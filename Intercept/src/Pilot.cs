@@ -77,7 +77,13 @@ public sealed partial class Combat
     private int Capacity=>Demolition?1:Tech.Has(home.Mask,5)?3:Tech.Has(home.Mask,4)?2:1;
     private Pilot PilotView()=>new(suit,licenses,points,skills,xp,Capacity,stored.ToArray(),suitOpen);
     internal static int SuitArmor(int level)=>level==2?160:level==1?100:level==3?50:0;
-    private double Mobility=>Demolition?1:Infiltrator?1.32:(suit==2?.45:suit==1?.9:1)*((skills&1)!=0?1.09:1);
+    internal static bool SupportsHeavy(bool east,int armor)=>armor==2||!east&&armor==1;
+    private double Mobility=>Demolition?1:Infiltrator?1.32:Stride*((skills&1)!=0?1.09:1);
+    // Powered armour has one rated speed, independent of either arm's mass.
+    private double Stride=>Progression&&Side>0&&suit==2?.82:
+        Progression&&Side>0&&suit==1&&Weapon.Category==5?.66:suit==2?.45:suit==1?.9:1;
+    private double WalkSpeed=>Progression&&Side>0&&(suit==2||suit==1&&Weapon.Category==5)?240:
+        Scoped&&Weapon.Rule.ZoomSpeed>0?Weapon.Rule.ZoomSpeed:Weapon.Rule.Speed;
     private void Train(int amount)
     {
         if(!Progression)return;
@@ -111,7 +117,7 @@ public sealed partial class Combat
             if((skills&bit)!=0||points==0){Show("Нужен свободный навык","Need a skill point");return;}
             points--;skills|=bit;Cue(Sound.Buy);return;
         }
-        if(Progression&&n!=2&&HeavyEquipped)
+        if(Progression&&!SupportsHeavy(Side<0,n)&&HeavyEquipped)
         {Show("Сначала снимите тяжёлое снаряжение   /   Backspace","Remove heavy gear first   /   Backspace");return;}
         if(!Attained(SuitXP(n)))return;
         bool restore=Infiltrator,changed=suit!=n;
@@ -126,11 +132,12 @@ public sealed partial class Combat
         if((licenses&(1<<n))==0)Armor=SuitArmor(n);
         else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
         licenses|=1<<n;
+        if(suit!=n){HideLeft();exoHand=PortHand.Pair;Scoped=false;}
         veilEnd=0;suit=n;
     }
     private void ResetPilot()
     {
-        veilEnd=veilReady=0;suit=points=skills=xp=0;licenses=1;stored.Clear();
+        ResetArms();veilEnd=veilReady=0;suit=points=skills=xp=0;licenses=1;stored.Clear();
     }
     private void StowOrDrop(WeaponSpec next)
     {
@@ -148,15 +155,34 @@ public sealed partial class Combat
             if(warn)Show("Доступна в «Завоевании»","Conquest only");
             return false;
         }
-        if(!Progression||model.Category!=5||suit==2)return true;
-        if(warn)Show("Нужен тяжёлый костюм    B / 8 / 3","Heavy suit required    B / 8 / 3");
+        if(!Progression||model.Category!=5||SupportsHeavy(Side<0,suit))return true;
+        if(warn)
+        {
+            if(Side>0)Show("Средняя или тяжёлая броня    B / 8","Medium or heavy suit    B / 8");
+            else Show("Нужен тяжёлый костюм    B / 8 / 3","Heavy suit required    B / 8 / 3");
+        }
         return false;
     }
-    private double BotPace(Bot bot)=>Scout(bot)?1.32:Progression&&BotArmor(bot)==Plating.Heavy?.45:1;
+    private double BotPace(Bot bot)
+    {
+        if(Scout(bot))return 1.32;
+        if(!Progression)return 1;
+        var plate=BotArmor(bot);
+        if(plate==Plating.Heavy)return bot.IsCt?.45:.82;
+        return !bot.IsCt&&plate==Plating.Medium&&Kits.TryGetValue(bot.WeaponId,out var gun)&&gun.Category==5?.66:1;
+    }
     private Plating BotArmor(Bot b)
     {
-        if(Scout(b))return Plating.Light;
-        if(Progression&&b!=seat&&Deployed(b)==Troop.Heavy)return Plating.Heavy;
+        if(Scout(b)||Progression&&b!=seat&&(b.Pilot||b.CrewKit))return Plating.Light;
+        if(Progression&&b!=seat)
+        {
+            switch(Deployed(b))
+            {
+                case Troop.Engineer:case Troop.Medic:return Plating.Light;
+                case Troop.Line:return Plating.Medium;
+                case Troop.Heavy:return Plating.Heavy;
+            }
+        }
         if(Progression&&b==seat&&Kits.TryGetValue(b.WeaponId,out var w)&&w.Category==5)return Plating.Heavy;
         var gear=Math.Max(BaseFor(b.IsCt).Gear,b.Rank);
         return gear>=3&&b.Role==0&&(!Progression||b==seat)?Plating.Heavy:gear>=2?Plating.Medium:Plating.Light;

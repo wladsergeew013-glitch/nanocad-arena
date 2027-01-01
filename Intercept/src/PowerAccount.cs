@@ -6,7 +6,7 @@ public sealed partial class Combat
     private sealed class PowerAccount
     {
         public double Produced,Battery,Spent,Factory,Modules,Refunded;
-        public int Built,Destroyed;
+        public int Built,ReserveBuilt,Destroyed;
         public void Record(Purchase kind,double energy)
         {
             if(kind==Purchase.Refund){Refunded-=energy;return;}

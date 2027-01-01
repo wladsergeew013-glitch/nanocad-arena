@@ -165,9 +165,13 @@ internal static class SquadChecks
             for(int i=0;i<56;i++)Tick();
             Check(g.Dead&&g.MapOpen&&g.Snapshot().Strength(east).Wounded>0,"commander is counted on fall");
             var deploy=Shot("deploy",g.Snapshot());
-            var tagLabel=deploy.Labels.Single(l=>l.Text=="ШТАБ"&&(l.Position.X>-370)==east&&
+            Check(deploy.Labels.Count(l=>l.Text=="ВЫСАДКА   Штаб")==1,"one foreground marker for selected rear spawn");
+            // Resolve the actual HQ callout on the frame where another site
+            // is selected. Its own gold beacon then replaces the small tag.
+            typeof(Combat).GetField("deployIndex",Flags)!.SetValue(g,1);
+            var unselected=Shot("deploy-other",g.Snapshot());
+            var tagLabel=unselected.Labels.Single(l=>l.Text=="ШТАБ"&&(l.Position.X>-370)==east&&
                 l.Position.X<0&&l.Position.Y>=-247&&l.Position.Y<=211);
-            typeof(Combat).GetField("deployIndex",Flags)!.SetValue(g,5);
             var aim=tagLabel.Position+new V(tagLabel.Text.Length*5.2,6.5,-90)-g.Snapshot().Front.Pointer;
             g.Advance(p,new GameInput(Dx:aim.X,Dy:-aim.Y,Fire:true),.025);
             Tick();

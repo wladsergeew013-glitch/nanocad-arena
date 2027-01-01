@@ -54,7 +54,7 @@ internal sealed record InfantryPreset(int Version,bool East,int Suit,int Blade,i
         {
             var t=Items[i];
             if(!t.Allowed(i==3))return false;
-            if(t.Id!=""&&(!ids.Add(t.Id)||Suit!=2&&t.Gun.Category==5))return false;
+            if(t.Id!=""&&(!ids.Add(t.Id)||!Combat.SupportsHeavy(east,Suit)&&t.Gun.Category==5))return false;
         }
         return true;
     }
@@ -88,7 +88,13 @@ public sealed partial class Combat
     {
         if(!Progression||IsGuest)return;
         infantryFolder=folder??Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"Intercept","Armory");
-        if(folder==null)UseCareer(infantryFolder);
+        transferFolder=null;
+        if(folder==null)
+        {
+            UseCareer(infantryFolder);
+            var user=Environment.GetFolderPath(Environment.SpecialFolder.UserProfile);
+            if(Path.IsPathFullyQualified(user))transferFolder=Path.Combine(user,"Intercept","Profiles");
+        }
         Array.Clear(infantryLoaded,0,2);
         if(RoundNumber>0)ReadInfantryPages();
     }

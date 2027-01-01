@@ -94,6 +94,14 @@ internal static partial class WorldArt
         }
         double baseHeight=Math.Max(.7,Math.Min(16,h*.16)*Phase(.09,.25));
         double top=baseHeight+(h-baseHeight)*Phase(.25,.52);
+        // Open the panels before the handoff so the installed device and
+        // the hoist occupy the same space. During retrofits the old core stays live.
+        double fold=type==Purchase.Grid&&!recovery?Phase(.82,1):0;
+        if(fold>0)
+        {
+            top=baseHeight+(top-baseHeight)*(1-fold);
+            if(!extension)GeneratorModel(m,floor,job.Level,job.East,time,close);
+        }
         if(scale<.43)
         {
             // Keep the construction phase and open frame visible to pilots.
@@ -151,8 +159,9 @@ internal static partial class WorldArt
             {
                 double q=Phase(.52+.3*j/bands,.52+.3*(j+1)/bands);
                 if(q<.015)continue;
-                double z=baseHeight+(h-baseHeight)*j/bands;
-                double lift=(h-baseHeight)/bands*q;
+                double z=baseHeight+(top-baseHeight)*j/bands;
+                double lift=(top-baseHeight)/bands*q;
+                if(lift<.1)continue;
                 double faceWidth=length*.47;
                 V centre=(a+b)*.5+Z*z;
                 if(opening&&j<bands-1)
@@ -178,7 +187,7 @@ internal static partial class WorldArt
             }
         }
         double fit=Phase(.82,.96);
-        if(fit>.01&&!recovery)
+        if(fit>.01&&!recovery&&type!=Purchase.Grid)
         {
             V cap=floor+Z*(h+15*(1-fit));
             if(round||type is Purchase.Lab or Purchase.Station)

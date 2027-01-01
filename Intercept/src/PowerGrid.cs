@@ -185,21 +185,18 @@ public sealed partial class Combat
         if(cell.Tier>=3||cell.Tier>0&&team.Research<=cell.Tier)
         {Note("Нужен следующий уровень техники","Research next vehicle tier");return;}
         if((local?TeamCredits:enemyCredits)<600){Note("Нужно 600 ВЛ","Need 600 influence");return;}
-        if(cell.Tier==0&&(!Dead&&(lastEye-cell.Point).Length<65||Bots.Any(b=>b.Alive&&(b.Eye-cell.Point).Length<65)))
+        if(cell.Tier==0&&(!Dead&&(lastEye-cell.Point).Length<65||Bots.Any(b=>OccupiesSite(b)&&(b.Eye-cell.Point).Length<65)))
         {Note("Освободите площадку","Clear the pad");return;}
+        int level=cell.Tier+1,slot=n+Sector.GridStart;
+        var housing=GeneratorHousing.Pieces(cell.Point-SocketHeight,slot,level,side);
+        if(!housing.All(FreeBuildSpace)){Note("Освободите площадку","Clear the pad");return;}
         if(!Pay(team,Purchase.Grid,600,item:n,worker:worker))return;
         if(cell.Tier==0)team.Generator++;
-        int level=cell.Tier+1,slot=n+Sector.GridStart;
         grid[n]=cell with{Owner=side,Tier=level};
         endurance[slot]=160+80*level;
         shelterMask|=1<<slot;
         var pieces=scene.Shelters.Where(w=>w.Slot!=slot).ToList();
-        V p=cell.Point-new V(0,0,64.03);
-        void Slab(int z,int width,int h,int color)=>pieces.Add(new(p+new V(-width,-width,z),p+new V(width,width,z+h),color){Slot=slot,Side=side});
-        Slab(0,26,12,0x354A59);
-        int c1=side==1?0xFFA359:0x55FFD6;
-        for(int j=0;j<level;j++){Slab(12+j*23,15,16,c1);Slab(28+j*23,21,7,0x527080);}
-        Slab(12+23*level,11,7,0xD4FFEA);
+        pieces.AddRange(housing);
         scene.Shelters=pieces.ToArray();
         Note($"Генератор {level}   +{GeneratorRate(level,team.Mask):0.##} Э/с",$"Generator {level}   +{GeneratorRate(level,team.Mask):0.##} E/s");Cue(Sound.Order);
     }

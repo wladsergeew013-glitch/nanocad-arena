@@ -90,7 +90,7 @@ internal static class StrikeScreen
     {
         if(game.Cruiser is {} ship)
         {
-            int color=ship.Side==(game.PlayerTeam==Team.T?1:-1)?mint:red;
+            int color=Banner.Owner(ship.Side);
             V center=view.Plot(ship.Patrol);
             if(ship.Hull>0)
             {
@@ -98,7 +98,7 @@ internal static class StrikeScreen
                 Arc(list,center,view.Scale*CruiserView.Radius,color,dash:true);
                 if(ship.Mark is {} pin)Arc(list,view.Plot(pin),view.Scale*CruiserView.Blast,color);
             }
-            MapIcons.Cruiser(list,view.Plot(ship.Pose(game.Time).Center),13,ship.Side<0,color);
+            MapIcons.Cruiser(list,view.Plot(ship.Pose(game.Time).Center),13,ship.Side<0);
         }
         foreach(var wave in game.Incoming)
         {

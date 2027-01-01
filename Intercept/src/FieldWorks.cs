@@ -16,7 +16,7 @@ public sealed partial class Combat
         if(!Dead&&!Driving&&piece.Overlaps(lastEye,false)||
            HelpWindow(null)>0&&piece.Overlaps(CarePoint(null),false))return false;
         foreach(var b in Bots)
-            if(!b.Taken&&!b.Pilot&&(b.Alive||HelpWindow(b)>0)&&piece.Overlaps(b.Eye,false))return false;
+            if(OccupiesSite(b)&&piece.Overlaps(b.Eye,false))return false;
         for(int i=0;i<2;i++)
         foreach(var unit in (i==0?home:rival).Vehicles)
         {

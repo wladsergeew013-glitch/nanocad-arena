@@ -38,6 +38,15 @@ internal sealed partial class ModelGallery
     private int RigId=>(east?4:0)+selection[1];
     private Rig Gear=>rigs[RigId];
     private string Side=>east?L("Коллектив","Collective"):L("Доминион","Dominion");
+    private Specialty lightRole;
+    private Specialty GalleryRole=>east||selection[0]!=0?Specialty.None:lightRole;
+    private int ArmorRow=>GalleryRole switch{Specialty.Medic=>3,Specialty.Engineer=>4,Specialty.Pilot=>5,_=>selection[0]};
+    private string ArmorTitle(int row)=>!east&&row>=3?row switch
+    {
+        3=>L("Лёгкая · Медик","Light · Medic"),
+        4=>L("Лёгкая · Инженер","Light · Engineer"),
+        _=>L("Лёгкая · Пилот","Light · Pilot")
+    }:Suit(row);
     private string Suit(int i)=>i switch{0=>L("Лёгкая","Light"),1=>L("Средняя","Medium"),2=>L("Тяжёлая","Heavy"),_=>L("Призма","Prism")};
     private string Fall(int i)=>i switch{0=>L("Падение","Fall"),1=>L("Критическое","Critical"),2=>L("Взрыв","Blast"),3=>L("Огонь","Heat"),4=>L("Кислота","Acid"),_=>L("Распад","Dissolve")};
     private string Sample(int i)=>i switch{
@@ -64,11 +73,11 @@ internal sealed partial class ModelGallery
         Row Open(Page child,string value="")=>new(Category(child),value,child);
         switch(page)
         {
-            case Page.Infantry:return new[]{Open(Page.Faction,Side),Open(Page.Armor,Suit(selection[0])),Blade?Open(Page.Edges,BladeName):Open(Page.Families,Armory.Name(Kit,east)),Open(Page.Animation,ClipName)};
+            case Page.Infantry:return new[]{Open(Page.Faction,Side),Open(Page.Armor,ArmorTitle(ArmorRow)),Blade?Open(Page.Edges,BladeName):Open(Page.Families,Armory.Name(Kit,east)),Open(Page.Animation,ClipName)};
             case Page.Fleet:return new[]{Open(Page.Faction,Side),Open(Page.Chassis,Combat.ChassisName(Unit,east,language)),
                 Open(Page.Slots,MainName(Gear.Main.Kind)),Open(Page.Samples,east?"K2   K4   K7   K8":"D12   C9   P8")};
             case Page.Faction:return new Row[]{new(L("Доминион","Dominion"),Chosen:!east),new(L("Коллектив","Collective"),Id:1,Chosen:east)};
-            case Page.Armor:return Enumerable.Range(0,east?4:3).Select(i=>new Row(Suit(i),Id:i,Chosen:i==selection[0])).ToArray();
+            case Page.Armor:return Enumerable.Range(0,east?4:6).Select(i=>new Row(ArmorTitle(i),Id:i,Chosen:i==ArmorRow)).ToArray();
             case Page.Edges:return Enumerable.Range(0,3).Select(i=>new Row(Combat.EdgeName(i,language),
                 i switch{0=>L("Быстрая серия","Quick strikes"),1=>L("Дальний выпад","Long reach"),_=>L("Удар по группе","Area sweep")},Id:i,Chosen:i==edge)).ToArray();
             case Page.Animation:if(CloseWeapon)return new Row[]{new(L("Стойка","Idle"),Id:0,Chosen:tab!=3&&!swinging&&!walking),
@@ -115,7 +124,7 @@ internal sealed partial class ModelGallery
             (selection[4],PreviousSample)=(PreviousSample,selection[4]);
             if(tab==4)focus=selection[4];
         }
-        east=collective;
+        east=collective;if(east){lightRole=Specialty.None;if(selection[0]==1&&Kit.Category==5)selection[0]=2;}
         if(!east&&selection[0]==3)selection[0]=Combat.Catalog[weapon].Category==5?2:1;
         if(!Blade&&page==Page.Edges)Back();
         focus=Math.Min(focus,Options().Length-1);
@@ -148,8 +157,9 @@ internal sealed partial class ModelGallery
         {
             case Page.Faction:SetFaction(id==1);break;
             case Page.Armor:
-                selection[0]=id;
-                if(id<2&&Combat.Catalog[weapon].Category==5)weapon=Array.FindIndex(Combat.Catalog,w=>w.Id=="aug");
+                lightRole=east?Specialty.None:id switch{3=>Specialty.Medic,4=>Specialty.Engineer,5=>Specialty.Pilot,_=>Specialty.None};
+                selection[0]=lightRole==Specialty.None?id:0;
+                if(!Combat.SupportsHeavy(east,selection[0])&&Combat.Catalog[weapon].Category==5)weapon=Array.FindIndex(Combat.Catalog,w=>w.Id=="aug");
                 break;
             case Page.Edges:edge=id;swinging=true;walking=false;break;
             case Page.Animation:
@@ -163,7 +173,7 @@ internal sealed partial class ModelGallery
                 weapon=id;
                 swinging=CloseWeapon;
                 if(swinging)walking=false;
-                if(Combat.Catalog[id].Category==5)selection[0]=2;
+                if(Combat.Catalog[id].Category==5&&!Combat.SupportsHeavy(east,selection[0]))selection[0]=2;
                 if(tab==3)View(0);
                 break;
         }
@@ -172,8 +182,10 @@ internal sealed partial class ModelGallery
     private const int SelectRow=0x2000,SelectView=0x2100;
     internal int Hit(double x,double y)
     {
+        if(studio!=null)return studio.Hit(x,y);
         if(y>=26&&y<108)
         {
+            if(x>=1169&&x<1334)return 'C';
             if(x>=1334&&x<1554)return 'G';
             if(x>=419&&x<1169)return '1'+(int)((x-419)/250);
         }
@@ -209,11 +221,23 @@ internal sealed partial class ModelGallery
     private int[] ViewModes=>root switch{Page.Infantry=>SoldierViews,Page.Arms=>WeaponViews,Page.Fleet when tab==4=>ModuleViews,_=>Array.Empty<int>()};
     internal void Drag(double dx,double dy)
     {
+        if(studio!=null){studio.Drag(dx,dy);changed=true;return;}
         if(tab==2||dx==0&&dy==0)return;
         angle=Math.IEEERemainder(angle+dx*.009,Math.Tau);tilt=Math.Clamp(tilt+dy*.006,-.08,1.26);changed=true;
     }
     internal bool Press(int key)
     {
+        if(studio!=null)
+        {
+            changed=true;
+            if(key is 27 or 8 or 'G')
+            {
+                bool close=studio.FromLobby;
+                studio=null;last=Now;return !close;
+            }
+            studio.Press(key);return true;
+        }
+        if(key=='C'){Customize(east);return true;}
         if(key=='G')return false;
         int n=Options().Length;
         if(key>=0x3000&&key<0x3000+514)
@@ -259,7 +283,7 @@ internal sealed partial class ModelGallery
                 {
                     weapon=(weapon+1)%Combat.Catalog.Length;
                     swinging=CloseWeapon;if(swinging)walking=false;
-                    if(Kit.Category==5)selection[0]=2;
+                    if(Kit.Category==5&&!Combat.SupportsHeavy(east,selection[0]))selection[0]=2;
                     else if(selection[0]==3&&Kit.Category!=0)selection[0]=1;
                 }
                 break;
@@ -271,6 +295,7 @@ internal sealed partial class ModelGallery
     }
     internal Frame Draw(double? exact=null,V? pointer=null)
     {
+        if(studio!=null){changed=false;next=Now+.04;return studio.Draw(pointer??Hover);}
         double now=Now;
         if(!paused)elapsed+=Math.Clamp(now-last,0,.12)*(slow?.25:1);
         last=now;next=now+1.0/30;changed=false;
@@ -298,6 +323,8 @@ internal sealed partial class ModelGallery
             T(x+50,78,Category((Page)i),26,active?mint:hover=='1'+i?white:soft);
             if(active)R(x,105,207,4,mint);
         }
+        R(1172,36,157,60,hover=='C'?0x255762:0x173142);
+        T(1184,75,L("C  Цвета","C  Colors"),20,mint);
         T(1361,76,L("G   В меню","G   Exit"),23,hover=='G'?white:mint);
         if(path.Count!=0)
         {
@@ -352,7 +379,7 @@ internal sealed partial class ModelGallery
         DrawSubject(f,t);
         R(426,139,1122,73,0x0F1D2B);
         string title=tab switch{1=>Combat.ChassisName(Unit,east,language),4=>Sample(SampleId),5=>Armory.Name(Kit,east),
-            _=>root==Page.Arms?Armory.Name(Kit,east):Side+"   /   "+Suit(selection[0])};
+            _=>root==Page.Arms?Armory.Name(Kit,east):Side+"   /   "+ArmorTitle(ArmorRow)};
         T(453,186,title,25);
         var modes=ViewModes;
         for(int i=0;i<modes.Length;i++)
@@ -455,6 +482,7 @@ internal sealed partial class ModelGallery
                 !melee&&tick>1.3?(tick-1.3)/1.2:0,hit,!melee&&Discharge.Visible(kit,age),false,100,100,0,-1,false,false,"",Array.Empty<string>())
                 {LeftHanded=leftHand,ShotAge=age,ShotIndex=(int)(t/kit.Interval),SpentBrass=!melee&&!east&&age<.52?new[]{age}:Array.Empty<double>(),
                  PlayerTeam=east?Team.CT:Team.T,MoveSpeed=melee&&!walking?0:60,WalkPhase=t*.9,
+                 Arm=!east&&selection[0]==2&&kit.Category==5?new(true,null,0,0,0,0,0,false):default,
                  Pilot=new Pilot(Blade?3:selection[0],0,0,0,0,1,Array.Empty<string>(),false),EdgeKit=Blade?edge:0,EdgeMotion=motion,LeftEdge=left};
             var parts=new List<ScreenPolygon>();ViewModels.Draw(parts,snap);
             foreach(var part in parts)
@@ -525,6 +553,7 @@ internal sealed partial class ModelGallery
             {
                 var actor=new ActorView(1,tab==3?target+new V(0,0,40):new V(0,0,64),east,t*.85,tab==3?Math.Clamp((tick-.45)/.6,0,1):0,false)
                 {
+                    Carry=hit>0?0:1,Class=GalleryRole,Medic=GalleryRole==Specialty.Medic,Engineer=GalleryRole==Specialty.Engineer,
                     Kit=kit.Id,Heading=0,Speed=tab==0&&walking?130:0,Suit=selection[0],EdgeKit=Blade?edge:0,EdgeMotion=motion,EdgeTime=t,LeftEdge=left,End=fall,
                     GunMotion=WeaponMotion.At(kit,t,tab==3?0:hit),
                     FallAge=Math.Max(0,tick-.45),Variant=2,Fragment=fall==EndEffect.Burst
@@ -539,7 +568,7 @@ internal sealed partial class ModelGallery
                     pts=WorldArt.Clip(pts,p=>p.X+369);pts=WorldArt.Clip(pts,p=>743-p.X);
                     pts=WorldArt.Clip(pts,p=>p.Y+245);pts=WorldArt.Clip(pts,p=>304-p.Y);
                 }
-                if(pts.Length>=3)f.Polygons.Add(new(pts,part.Color){Opacity=part.Opacity});
+                if(pts.Length>=3)f.Polygons.Add(new(pts,part.Color){Opacity=part.Opacity,Finish=part.Finish});
             }
         }
     }

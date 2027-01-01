@@ -37,7 +37,7 @@ public sealed partial class Combat
         noticeUntil=0;
         if(!Dead||direct||!Sector.IncomePoint(id))return;
         refusedDrop=Side<0||!SafeSector(id,false)||FreeExit(sectors[id].Center)==null;
-        if(!refusedDrop){deployIndex=Sector.SpawnKey(id);return;}
+        if(!refusedDrop){deployIndex=Sector.SpawnKey(id);RevealDeployment();return;}
         deployRequested=false;
         if(Side>0)Show("Высадка здесь закрыта. Место высадки сохранено.","Site unavailable. Previous spawn kept.");
     }

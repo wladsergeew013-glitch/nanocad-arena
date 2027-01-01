@@ -9,8 +9,8 @@ public sealed partial class Combat
         public const string Header="map\tstart\tfaction\tseed\tside\tfrom_s\tempty\topen_empty\tno_guard\tdown\tcrew\treturning\telsewhere\tclosing\tmedic\tother\tno_goal\tno_foot\tidle_reserve";
         private int steps,empty,open,absent,down,crew,returning,elsewhere,closing,medic,other,noGoal,noFoot,reserve;
         private bool east;
-        private readonly double[] previous=new double[32];
-        private uint previousLive;
+        private readonly double[] previous=new double[BattleSize.Max+1];
+        private Formation previousLive;
 
         public void Sample(Combat sim,bool isEast,Sector gate,bool uncovered)
         {
@@ -18,7 +18,7 @@ public sealed partial class Combat
             steps++;
             bool roster=false,pilot=false,walking=false,aimed=false,closer=false;
             bool infantry=false,aid=false,reinforcements=false,available=false;
-            uint live=0;
+            Formation live=default;
             foreach(var b in sim.Bots)
             {
                 if(b.IsCt!=east)continue;
@@ -29,12 +29,12 @@ public sealed partial class Combat
                 bool directed=gate.Contains(b.Goal)||b.Covering==gate.Id;
                 if(guard)
                 {
-                    if(b.Id is <1 or >31)throw new InvalidOperationException("Unexpected guard slot");
-                    uint bit=1u<<b.Id;
+                    if(b.Id is <1 or >BattleSize.Max)throw new InvalidOperationException("Unexpected guard slot");
+                    var bit=Bit(b);
                     double range=Across(b.Eye,gate.Center);
                     walking=true;
                     aimed|=directed;
-                    closer|=directed&&(previousLive&bit)!=0&&previous[b.Id]-range>.1;
+                    closer|=directed&&previousLive.Contains(b.Id)&&previous[b.Id]-range>.1;
                     previous[b.Id]=range;
                     live|=bit;
                 }
@@ -87,7 +87,7 @@ public sealed partial class Combat
         var log=new FrontSurvey(east);
         int id=Strongholds.Gate(east),sign=east?-1:1;
         V at=Sector.Location(id),far=at+new V(800,0,0);
-        var guard=new Bot{Role=1,Id=2,IsCt=east,Health=0,Eye=far,Goal=far};
+        var guard=new Bot{Role=1,Id=BattleSize.Max,IsCt=east,Health=0,Eye=far,Goal=far};
         var backup=new Bot{Role=2,Id=1,IsCt=east,Eye=far,Goal=far};
         var enemy=new Bot{Role=1,Id=3,IsCt=!east,Eye=at,Goal=at};
         const string prefix="test\t4\tT\t16044";
@@ -130,5 +130,21 @@ public sealed partial class Combat
         log.Step(g); // Exact boundary is protected.
         Verify(690,"1\t1\t0\t0\t0\t1\t0\t1\t0\t0\t0\t0\t0");
         Verify(690,"");
+
+        // A low-slot guard cannot make the returning high-slot guard look
+        // continuously present. Both slots would share a single-word bit.
+        backup.Health=0;
+        extra.Pilot=false;
+        extra.Id=guard.Id-64;
+        extra.Goal=at;
+        guard.Health=0;
+        log.Step(g);
+        guard.Health=100;
+        guard.Eye=at+new V(700,0,0);
+        log.Step(g);
+        Verify(690,"2\t2\t0\t0\t0\t2\t0\t0\t0\t0\t0\t0\t0");
+        guard.Eye=at+new V(640,0,0);
+        log.Step(g);
+        Verify(690,"1\t1\t0\t0\t0\t1\t0\t1\t0\t0\t0\t0\t0");
     }
 }

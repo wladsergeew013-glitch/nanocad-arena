@@ -33,7 +33,7 @@ internal static partial class PackScreen
                 sight=new V(.52,-1,.16).Unit;
                 var actor=new ActorView(31,new V(0,0,64),east,0,0,false)
                 {
-                    Heading=-2.89,Kit=item.Id,Suit=set.Suit,Life=100,EdgeKit=set.Blade,Attachments=item.Parts,
+                    Heading=-2.89,Carry=1,Kit=item.Id,Suit=set.Suit,Life=100,EdgeKit=set.Blade,Attachments=item.Parts,
                     Paint=item.Finish
                 };
                 art=KitArt.Profile(WorldArt.Soldier(actor,actor.Eye+sight*218,null),sight,464,268);

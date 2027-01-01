@@ -21,6 +21,11 @@ public sealed partial class Scene
 
 public sealed partial class Combat
 {
+    // A fatal injury ends the medic's window immediately, but the actor
+    // stays in this slot until its next wave. Keep the site clear until
+    // that same deadline. Vacant slots cannot block construction forever.
+    private bool OccupiesSite(Bot b)=>b.Alive||!b.Pilot&&!b.Taken&&!b.LostInCabin&&
+        b.DeadAt>=0&&Time<b.DeadAt+b.WaveDelay;
     private bool FoundationClear(int id)
     {
         V c=Sector.Location(id);
@@ -29,7 +34,7 @@ public sealed partial class Combat
         if(!Dead&&!Driving&&Scene.OverTower(lastEye,c))return false;
         // A downed unit still owns its revive location until it redeploys.
         if(HelpWindow(null)>0&&Scene.OverTower(DeathScene.Body.Eye,c))return false;
-        foreach(var b in Bots)if((b.Alive||HelpWindow(b)>0)&&Scene.OverTower(b.Eye,c))return false;
+        foreach(var b in Bots)if(OccupiesSite(b)&&Scene.OverTower(b.Eye,c))return false;
         for(int side=0;side<2;side++)
         foreach(var v in (side==0?home:rival).Vehicles)
             if(v.Unit>0&&v.AirUntil<=Time&&CrewPosition(v.Unit,v.Position).Z<c.Z+123&&Across(v.Position,c)<Clearance(v.Unit)+63)return false;

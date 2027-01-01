@@ -2,8 +2,18 @@ namespace CadDustLab;
 
 internal static partial class Suits
 {
+    internal static string SkillTitle(CareerRole role,bool alternate,UiLanguage lang)=>role switch
+    {
+        CareerRole.Assault=>alternate?lang.Pick("Радар гранат","Alert range"):lang.Pick("Перезарядка","Reload speed"),
+        CareerRole.Medic=>alternate?lang.Pick("Перевязка","Treatment speed"):lang.Pick("Подъём бойца","Revive speed"),
+        CareerRole.Engineer=>alternate?lang.Pick("Ремонт техники","Repair speed"):lang.Pick("Строительство","Build speed"),
+        CareerRole.Pilot=>alternate?lang.Pick("Манёвренность","Turning speed"):lang.Pick("Заряд форсажа","Boost recovery"),
+        _=>"—"
+    };
+
     internal static int CareerHit(V p)
     {
+        if(p.X>=-222&&p.X<134&&p.Y>=336&&p.Y<404)return 'P';
         if(p.Y>=-103&&p.Y<246)
             for(int i=0;i<4;i++)if(p.X>=-740+i*374&&p.X<-386+i*374)return (p.Y<-47?'5':'1')+i;
         if(p.Y>=-419&&p.Y<-350)
@@ -48,7 +58,7 @@ internal static partial class Suits
             int y=106-58*i,n=v.Score.Get(role),rank=ServiceXP.Rank(n);
             int gain=v.Gained.Get(role);
             int tone=role==v.Active?accent:soft;
-            CommandScreen.StudyBadge(list,art[i],new(-407,y+10,0),tone,baseColor);
+            CommandScreen.StudyBadge(list,art[i],new(-407,y+10,0),tone,ink);
             T(-370,y,names[i],20,role==v.Active?accent:ink);
             T(-193,y,events[i],17,soft);
             T(58,y,rank==3?"MAX":(ServiceXP.Target(rank)-n)+" XP",17);
@@ -79,13 +89,10 @@ internal static partial class Suits
         void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
         void T(double x,double y,string text,int height=19,int c=ink)=>labels.Add(new(new(x,y,90),text,height,c));
         var v=g.Career;var score=v.Score;
+        if(g.Transfer is {} page){Workbench.DrawTransfer(list,labels,g,page);return;}
         int hover=CareerHit(g.ShopPointer);
         bool east=g.PlayerTeam==Team.CT;
         string[] names={L("Штурмовик","Assault"),L("Медик","Medic"),L("Инженер","Engineer"),L("Пилот","Pilot")};
-        string[] effects={L("Перезарядка","Reload speed"),L("Подъём бойца","Revive speed"),
-            L("Строительство","Build speed"),L("Заряд форсажа","Boost recovery")};
-        string[] alternatives={L("Радар гранат","Alert range"),L("Перевязка","Treatment speed"),
-            L("Ремонт техники","Repair speed"),L("Манёвренность","Turning speed")};
         string[] sources={L("Устранение +25   •   Захват точки +40","Elimination +25   •   Capture +40"),
             L("Подъём бойца +50   •   Лично восстановить 24 HP +15","Revive +50   •   Restore 24 HP by hand +15"),
             L("Стройка +35   •   Разминирование +40   •   Починить 40 HP +15","Build +35   •   Disarm +40   •   Repair 40 HP +15"),
@@ -105,6 +112,12 @@ internal static partial class Suits
         T(-710,353,L("Специализации","Specializations"),39);
         T(-737,284,L("Один активный навык. Усиление на 5 / 10 / 15% при 100 / 250 / 500 XP ветки.",
             "One active skill. Gain 5 / 10 / 15% at 100 / 250 / 500 role XP."),19,soft);
+        if(g.CanTransfer)
+        {
+            R(-222,336,356,68,hover=='P'?line:slate);
+            T(-197,360,"P",19,mint);
+            T(-152,360,L("Перенос профиля","Move profile"),19);
+        }
         T(217,384,L("ЛИЧНЫЙ ОПЫТ","CAREER XP"),15,soft);
         T(217,337,score.Total+" XP",30,gold);
         T(503,384,L("ЗА ЭТОТ БОЙ","THIS MATCH"),15,soft);
@@ -142,7 +155,7 @@ internal static partial class Suits
                     new(mx+size,my,0),new(mx,my-size,0)},color));
                 Diamond(10,tone);Diamond(7,slate);
                 if(chosen)Diamond(5,mint);
-                T(x+62,y+15,alt?alternatives[i]:effects[i],18,chosen||preview||over?ink:soft);
+                T(x+62,y+15,SkillTitle((CareerRole)(i+1),alt,g.Language),18,chosen||preview||over?ink:soft);
                 if(rank==0)
                 {
                     R(x+294,y+16,16,12,soft);R(x+297,y+27,10,8,soft);R(x+300,y+27,4,5,slate);

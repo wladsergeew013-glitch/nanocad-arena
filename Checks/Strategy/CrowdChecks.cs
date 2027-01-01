@@ -112,6 +112,56 @@ public sealed partial class Combat
         for(int i=0;i<36;i++){peerBody.Move(scene,1,0,false,.04,225,false,false,this);crew.Eye=peerBody.Eye;}
         check(crew.Eye.X<=friend.Eye.X-31.95&&crew.Eye.X>Spot(-80).X+5,"room guest respects bodies without colliding with self");
         seat=null;peerBody=null;
+        // A gun already occupied by the commander must be passed on foot.
+        // Test a straight crossing, an idle ally in front of the shield, a
+        // new landing on a soldier, an obstructed shoulder and an empty seat.
+        Bots.Clear();Bots.Add(friend);
+        friend.Enemy=false;friend.IsCt=ct;friend.Priority=friend.Goal=Spot(185);
+        var gun=new Emplacement(Spot(0),ct,Time-2,Time+90,ct?-1:0,Math.PI/2,80){Landed=true};
+        postsInPlay.Add(gun);
+        Set(ct?-400:0);
+        friend.Eye=Spot(-175);
+        double minimum=500;
+        for(int i=0;i<180&&friend.Eye.X<Spot(166).X;i++)
+        {
+            Time+=.04;
+            if(!ClearGun(friend,.04))WalkBot(friend,me,.04,(friend.Goal-friend.Eye).Unit,179);
+            minimum=Math.Min(minimum,Across(friend.Eye,gun.Eye));
+        }
+        check(friend.Eye.X>=Spot(166).X&&minimum>=37.99,$"walk past gun gap={minimum:F2}, end={friend.Eye}");
+        friend.Eye=gun.Eye;
+        for(int i=0;i<24;i++)ClearGun(friend,.04);
+        check(Across(friend.Eye,gun.Eye)>=ShoulderGap,"leave the base after landing");
+        if(!ct)
+        {
+            foreach(int sign in new[]{-1,1})
+            {
+                friend.Eye=Spot(42);
+                crew.Eye=Spot(42,sign*34);Bots.Add(crew);
+                var hold=friend.Priority;
+                bool safe=true;
+                for(int i=0;i<24;i++)
+                {
+                    var previous=friend.Eye;
+                    ClearGun(friend,.04);
+                    safe&=Across(friend.Eye,crew.Eye)>=31.99&&Across(friend.Eye,previous)<13;
+                }
+                check(safe&&(friend.Eye.Y-clear.Y)*sign<=-ShoulderGap&&friend.Priority==hold,"leave player muzzle past unblocked shoulder "+sign);
+                Bots.Remove(crew);
+            }
+            friend.Eye=Spot(46);friend.IsCt=true;
+            check(!ClearGun(friend,.04),"enemy does not give the gunner a free lane");
+            friend.IsCt=false;friend.Eye=Spot(80);
+            postsInPlay[0]=gun with{Heading=0};
+            check(!ClearGun(friend,.04),"changed yaw releases former lane");
+            postsInPlay[0]=gun with{Driver=friend.Id};friend.Eye=gun.Eye;
+            check(!ClearGun(friend,.04),"operator keeps the seat");
+            postsInPlay[0]=gun with{Driver=-1,Claimant=friend.Id};
+            check(!ClearGun(friend,.04),"claimant can mount");
+            postsInPlay[0]=gun with{Fold=Time,Driver=-1};
+            check(!ClearGun(friend,.04),"folding station no longer pushes");
+        }
+        postsInPlay.Clear();
         foreach(int count in new[]{12,60})
         {
             Bots.Clear();

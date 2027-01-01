@@ -3,11 +3,12 @@ namespace CadDustLab;
 
 internal sealed partial class GameWindow
 {
-    internal void CareerReview(string folder)
+    internal void CareerReview(string folder,bool profileOnly=false)
     {
         Directory.CreateDirectory(folder);
         using var sample=new Canvas();
-        using var report=new StreamWriter(Path.Combine(folder,"career-check.txt"),false){AutoFlush=true};
+        using var moves=new StreamWriter(Path.Combine(folder,"profile-check.txt"),false){AutoFlush=true};
+        using var report=profileOnly?null:new StreamWriter(Path.Combine(folder,"career-check.txt"),false){AutoFlush=true};
         foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
         foreach(var side in new[]{Team.T,Team.CT})
         {
@@ -24,6 +25,8 @@ internal sealed partial class GameWindow
                 sample.Paint(graphics,frame,false,null);
                 bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
             }
+            Combat.CheckTransfer(scene,side,language,Path.Combine(profile,"transfer"),moves,Save);
+            if(report==null)continue;
             game.ReviewCareer(new Player(scene),profile,report,Save);
             var practice=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false),3493);
             practice.ReviewSpecialties(new Player(scene),Path.Combine(profile,"field"),report,Save);

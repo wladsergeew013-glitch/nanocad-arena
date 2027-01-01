@@ -78,6 +78,7 @@ public sealed partial class Combat
             (energy==0||team.Power-energy-held.Energy>=f.Energy)&&(research==0||team.Science-research>=f.Research);
     }
     partial void ObserveEnlistment(bool east,int cash);
+    partial void ObserveReceipt(bool east,Payment item);
     private void EnterPayment(Base team,Purchase kind,int cash,double energy,int research,bool staff,int item,int worker=0,int reclaimed=0)
     {
         team.HQ.GridAccount.Record(kind,energy);
@@ -87,6 +88,7 @@ public sealed partial class Combat
         if(rows.Count>=80)rows.RemoveAt(rows.Count-1);
         rows.Insert(0,line);
         bool east=team.HQ==BaseFor(true).HQ;
+        ObserveReceipt(east,line);
         if(kind==Purchase.Infantry)ObserveEnlistment(east,cash);
         string title=line.Title(Language,east);
         team.Expense=title+"  "+(kind is Purchase.Refund or Purchase.Reclaim?"+":"−")+

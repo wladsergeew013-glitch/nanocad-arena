@@ -55,7 +55,7 @@ public sealed partial class Combat
         {
             single=QuoteGun(pick,-1,available);
             string block=busy!=""?busy:Infiltrator?L("Смените «Призму»   •   B 8","Change Prism suit   •   B 8"):
-                pick.Gun.Category==5&&suit!=2?L("Нужна тяжёлая броня   •   B 8 3","Heavy suit required   •   B 8 3"):single.Reason;
+                pick.Gun.Category==5&&!SupportsHeavy(Side<0,suit)?Side>0?L("Нужна средняя броня   •   B 8 2","Medium suit required   •   B 8 2"):L("Нужна тяжёлая броня   •   B 8 3","Heavy suit required   •   B 8 3"):single.Reason;
             single=single with{Reason=block};
             if(!Owns(pick.Id))exchange=pick.Gun.Category==1?secondary:stored.Count+1>=Capacity?primary:"";
         }

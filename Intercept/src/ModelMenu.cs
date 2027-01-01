@@ -97,6 +97,11 @@ internal sealed partial class ModelMenu
             if(click&&!gallery.Press(gallery.Hit(x,y))){gallery=null;Dirty=true;}
             return MenuChoice.Edit;
         }
+        if(input.Actions?.Contains((int)'C')==true||click&&x>=469&&x<685&&y>=29&&y<87)
+        {
+            gallery=new(Draft.TeamSettings.Language,null,Draft.TeamSettings.LeftHanded);
+            gallery.Customize(Draft.TeamSettings.Side==Team.CT,true);Dirty=true;return MenuChoice.Edit;
+        }
         if(input.Actions?.Contains((int)'G')==true||click&&x>=675&&x<951&&y>=812&&y<=875)
         {
             gallery=new(Draft.TeamSettings.Language,null,Draft.TeamSettings.LeftHanded);Dirty=true;return MenuChoice.Edit;

@@ -50,7 +50,7 @@ public sealed partial class Combat
     {
         if(string.IsNullOrEmpty(id)||!Kits.TryGetValue(id,out var spec))return false;
         int gate=Tech.Unlock(id);
-        return (spec.Category!=5||suit==2)&&(gate<0||Tech.Has(home.Mask,gate));
+        return (spec.Category!=5||SupportsHeavy(Side<0,suit))&&(gate<0||Tech.Has(home.Mask,gate));
     }
     private void SupplyKit()
     {

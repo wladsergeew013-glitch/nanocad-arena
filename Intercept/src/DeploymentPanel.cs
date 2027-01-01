@@ -90,7 +90,8 @@ internal static partial class CommandScreen
             R(x,y,w,ht,face);
             if(on)
             {
-                R(x,y,w,3,cold);R(x,y,3,ht,cold);R(x+w-3,y,3,ht,cold);R(x,y+ht-3,w,3,cold);
+                int edge=ok?gold:0xFF695E;
+                R(x,y,w,3,edge);R(x,y,3,ht,edge);R(x+w-3,y,3,ht,edge);R(x,y+ht-3,w,3,edge);
             }
             if(i==0||i==5)
             {
@@ -133,20 +134,27 @@ internal static partial class CommandScreen
         }
         else
         {
-            int goal=g.Field.Priority>=0?g.Field.Priority:g.Field.Focus>=0?g.Field.Focus:Sector.Control;
-            var target=g.Sectors[goal];
-            bool inspect=g.Field.Priority<0&&g.Field.Focus>=0;
-            string title=g.Field.Priority>=0?L("Приоритет атаки","Attack priority"):
-                inspect?L("В фокусе","In focus"):L("Центр карты","Central sector");
-            SitePin(shapes,labels,target,112,-96,19,PlanDrawing.SectorColor(target,h.East));
-            T(150,-91,title+"    "+PlaceName(g,goal),19,ink);
-            T(150,-118,SiteState(target,h.East,g.Language),16,soft);
-            if(front.Target is {} exit)
+            // Orders and inspected flags have a separate focus. The deployment
+            // panel always describes the same destination Enter will use.
+            int selected=front.Selected;
+            int accent=queued?soft:legal?gold:0xFF695E;
+            R(85,-131,660,72,0x0C1E2D);R(85,-131,4,72,accent);
+            if(selected is >=1 and <=4)
             {
-                var delta=exit-target.Center;
+                var spawn=g.Sectors[Sector.SpawnSite(selected)];
+                SitePin(shapes,labels,spawn,123,-94,19,PlanDrawing.SectorColor(spawn,h.East));
+            }
+            else if(selected==0)TabIcon(shapes,124,-94,Desk.HQ,accent);
+            else Glyph(shapes,DeskGlyph.Focus,124,-94,accent,16);
+            T(158,-87,queued?L("Ожидание техники","Reserved vehicle"):ExitLabel(g,selected),21,ink);
+            T(158,-115,queued?Combat.ChassisName(g.BoardingUnit,h.East,g.Language):legal?
+                L("Выбрано для высадки","Selected for deployment"):L("Высадка закрыта","Deployment unavailable"),16,accent);
+            if(!queued&&front.Target is {} exit)
+            {
+                var delta=exit-g.PlayerEye;
                 int distance=(int)Math.Round(Math.Sqrt(delta.X*delta.X+delta.Y*delta.Y)/36);
-                T(543,-91,distance+L(" м"," m"),20,legal?cold:soft);
-                T(543,-118,L("от места высадки","from your spawn"),16,soft);
+                T(535,-87,distance+L(" м"," m"),19,ink);
+                T(535,-115,L("от места падения","from last position"),15,soft);
             }
         }
         R(85,-150,660,2,raised);
@@ -166,6 +174,6 @@ internal static partial class CommandScreen
         }
         Glyph(shapes,showAid?DeskGlyph.Timer:ready?DeskGlyph.Ready:DeskGlyph.Locked,112,-264,ready?bg:soft);
         T(141,-271,showAid?L("Высадка через ","Deploy in ")+Math.Ceiling(g.Support.Respawn)+L(" с"," s"):
-            queued?L("Место зарезервировано","Seat reserved"):ready?L("ENTER    Высадиться","ENTER    Deploy"):L("Выберите доступную точку","Select an available site"),20,ready?bg:soft);
+            queued?L("Место зарезервировано","Seat reserved"):ready?L("ENTER    Высадиться   ·   ","ENTER    Deploy   ·   ")+ExitLabel(g,front.Selected):L("Выберите доступную точку","Select an available site"),20,ready?bg:soft);
     }
 }

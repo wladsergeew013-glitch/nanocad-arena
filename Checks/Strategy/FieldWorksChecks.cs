@@ -22,6 +22,14 @@ public sealed partial class Combat
         var guard=g.Squad().First(b=>b.Role==1);
         var enemy=g.Bots.First(b=>b.IsCt!=east);
         int side=g.Side;
+        var body=new Bot{Id=88,IsCt=east,Health=-100,Loss=LossKind.Blast,Eye=Sector.Location(Sector.Control)+new V(39,57,0),DeadAt=g.Time-4,WaveDelay=8};
+        g.Bots.Add(body);
+        Require(g.HelpWindow(body)==0&&!g.FoundationClear(Sector.Control),"fatal casualty still visible under a new tower");
+        body.Loss=LossKind.Ordinary;
+        Require(g.HelpWindow(body)>0&&!g.FoundationClear(Sector.Control),"medic can still restore this soldier");
+        body.DeadAt=g.Time-8;
+        Require(g.HelpWindow(body)==0&&g.FoundationClear(Sector.Control),"release site after wave even with no money for a replacement");
+        g.Bots.Remove(body);
         int id=Strongholds.Gate(east),rack=id+Sector.StationStart,wall=id+Sector.Count;
         g.ResetSectors();
         g.sectors[id]=new(id,side,side,false);
@@ -81,7 +89,16 @@ public sealed partial class Combat
         // supply radius, not just point at it.
         g.CloseMenu();g.Health=0;
         g.Bots.RemoveAll(b=>b!=guard);
-        guard.Health=35;guard.HitUntil=g.Time+.18;guard.ReserveAmmo=0;
+        guard.HitUntil=g.Time;guard.Health=36;
+        Require(!g.CriticalHealth(guard),"only a recent hit raises the threshold");
+        guard.Health=35;Require(g.CriticalHealth(guard),"ordinary retreat boundary");
+        guard.HitUntil=g.Time+.18;guard.Health=46;
+        Require(!g.CriticalHealth(guard),"no premature retreat");
+        guard.Health=45;Require(g.CriticalHealth(guard),"retreat under fire");
+        int gear=g.home.Gear;g.home.Gear=2;
+        guard.Health=54;Require(g.CriticalHealth(guard),"retreat scales with maximum HP");
+        guard.Health=55;Require(!g.CriticalHealth(guard),"upgraded soldier stays in action");
+        g.home.Gear=gear;guard.Health=35;guard.ReserveAmmo=0;
         V start=default;
         for(int k=0;k<16;k++)
         {
@@ -152,10 +169,12 @@ public sealed partial class Combat
         enemy.Eye=pivot-new V(85*side,0,0);g.OutpostTick(player);
         Require(enemy.Health==100,"rear blind spot");
         enemy.Eye=pivot+new V(95*side,0,0);
+        int shield=enemy.Vest;
+        int net=Balance.InfantryHit(PortDamage(east),DamageType.Standard,g.BotArmor(enemy),ref shield);
         g.Time+=1;g.OutpostTick(player);
-        Require(enemy.Health==(east?94:88),$"frontal damage {enemy.Health}");
+        Require(net>0&&enemy.Health==100-net&&enemy.Vest==shield,$"frontal damage {enemy.Health}");
         g.Time+=.15;g.OutpostTick(player);
-        Require(enemy.Health==(east?94:88),"cadence");
+        Require(net>0&&enemy.Health==100-net&&enemy.Vest==shield,"cadence");
         var snap=g.Snapshot();
         Require(g.DamageFacility(wall,-side,500)&&g.sentryTips[wall]==default&&
             snap.SentryTips[wall]!=default&&!scene.Shelters.Any(w=>w.Slot==wall)&&

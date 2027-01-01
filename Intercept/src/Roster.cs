@@ -108,7 +108,7 @@ public sealed partial class Combat
         if(b.Pickup is {} bot)
         {
             bot.DecideAt=0;bot.Path.Clear();bot.Waypoint=0;
-            b.Pickup=null;
+            bot.CrewKit=false;b.Pickup=null;
         }
         b.PickupLimit=0;b.ReassignAt=Time+(b.AutomaticCrew?1:6);b.AutomaticCrew=false;
     }
@@ -170,6 +170,13 @@ public sealed partial class Combat
         LeaveRecovery(bot);ReleaseCare(bot);bot.Goal=b.Position;bot.Avoid.Clear();Plan(bot);
         if(bot.Path.Count==0&&(bot.Eye-b.Position).Length>Clearance(b.Unit)+37){bot.DecideAt=0;return false;}
         b.Pickup=bot;b.AutomaticCrew=automatic;b.CrewCheck=Time+1;
+        // A crew assignment never grants a free shield recharge. Do not
+        // change a human operator or a specialist diverted by a direct order.
+        if(Progression&&bot!=seat&&Deployed(bot) is Troop.Line or Troop.Guard)
+        {
+            bot.CrewKit=true;
+            bot.Vest=Math.Min(bot.Vest,SuitArmor((int)Plating.Light));
+        }
         b.PickupLimit=Math.Max(freezeEnds,Time)+42;
         bot.TargetId=0;bot.StuckTime=0;
         return true;
@@ -236,7 +243,9 @@ public sealed partial class Combat
            new Bounds3(vehicle.Unit,vehicle.Position,vehicle.Course).Depth(bot.Eye)>=-12&&
            FireTrace(bot.Eye,vehicle.Position,target:vehicle)>.999)
         {
+            bool crew=bot.CrewKit;
             CancelPickup(vehicle);
+            bot.CrewKit=crew;
             vehicle.CallCrew=false;bot.Pilot=true;bot.Eye=CrewPosition(vehicle.Unit,vehicle.Position);bot.Speed=0;vehicle.Driver=bot;
             vehicle.Assignment=-1;vehicle.Consider=0;
             bot.Goal=vehicle.Destination;

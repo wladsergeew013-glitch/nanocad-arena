@@ -53,10 +53,13 @@ public sealed partial class Combat
         {
             var b=g.BaseFor(east);
             var f=b.HQ.GridAccount;
-            if(Math.Abs(30+f.Produced+f.Battery+f.Refunded-f.Spent-b.Power)>.001||
-                f.Built+1-f.Destroyed!=previous)throw new InvalidOperationException("Faction ledger imbalance");
+            if(Math.Abs(30+f.Produced+f.Battery+f.Refunded-f.Spent-b.Power)>.001)
+                throw new InvalidOperationException($"Power imbalance at {period} east={east}");
+            // Initial buggy, paid production and free reserve lines share losses.
+            if(1+f.Built+f.ReserveBuilt-f.Destroyed!=previous)
+                throw new InvalidOperationException($"Fleet imbalance at {period} east={east}: 1+{f.Built}+{f.ReserveBuilt}-{f.Destroyed} != {previous}");
             double Mean(int n)=>n/(double)Math.Max(steps,1);
-            return FormattableString.Invariant($"{(east?"E":"W")}\t{period}\t{g.Remaining:F2}\t{f.Produced:F2}\t{f.Battery:F2}\t{f.Spent:F2}\t{f.Factory:F2}\t{f.Modules:F2}\t{f.Refunded:F2}\t{b.Power:F2}\t{f.Built}\t{f.Destroyed}\t{Mean(live):F3}\t{Mean(foot):F3}\t{Mean(held):F3}\t{Mean(pilots):F3}\t{Mean(near):F3}\t{Mean(stations):F3}\t{starved*.08:F2}\t{delay:F2}\t{gaps}\t{quick}\t{auto:F2}\t{heavy:F2}");
+            return FormattableString.Invariant($"{(east?"E":"W")}\t{period}\t{g.Remaining:F2}\t{f.Produced:F2}\t{f.Battery:F2}\t{f.Spent:F2}\t{f.Factory:F2}\t{f.Modules:F2}\t{f.Refunded:F2}\t{b.Power:F2}\t{f.Built}\t{f.Destroyed}\t{Mean(live):F3}\t{Mean(foot):F3}\t{Mean(held):F3}\t{Mean(pilots):F3}\t{Mean(near):F3}\t{Mean(stations):F3}\t{starved*.08:F2}\t{delay:F2}\t{gaps}\t{quick}\t{auto:F2}\t{heavy:F2}\t{f.ReserveBuilt}\t{previous}");
         }
     }
     // Observational counters only. Don't sample the random stream, change
@@ -87,7 +90,7 @@ public sealed partial class Combat
         private readonly double[] care=new double[(int)AidSource.Medic+1];
         private readonly double[] careTick=new double[(int)AidSource.Medic+1];
         private bool hasEvents;
-        private uint patients;
+        private Formation patients;
         private int treatedTicks;
         public void Wave(WaveExit via){waveTick[(int)via]++;hasEvents=true;}
         public void Received(AidSource source,int id,double amount)
@@ -96,8 +99,8 @@ public sealed partial class Combat
             hasEvents=true;
             if(source is AidSource.Ward or AidSource.Flag or AidSource.Crate or AidSource.Relay or AidSource.Station or AidSource.Depot or AidSource.Medic)
             {
-                if(id is <1 or >31)throw new InvalidOperationException("Unexpected patient slot");
-                patients|=1u<<id; // Same roster limit as the duel runner's death counter.
+                if(id is <1 or >BattleSize.Max)throw new InvalidOperationException("Unexpected patient slot");
+                patients|=Formation.Member(id);
             }
         }
         private int steps,open,contested,exposed,guardDown,guardCrew,guardNear,reinforcing,inZone,
@@ -111,7 +114,7 @@ public sealed partial class Combat
             {
                 for(int i=0;i<waves.Length;i++){waves[i]+=waveTick[i];waveTick[i]=0;}
                 for(int i=0;i<care.Length;i++){care[i]+=careTick[i];careTick[i]=0;}
-                treatedTicks+=System.Numerics.BitOperations.PopCount(patients);
+                treatedTicks+=System.Numerics.BitOperations.PopCount(patients.Low)+System.Numerics.BitOperations.PopCount(patients.High);
                 patients=0;hasEvents=false;
             }
             steps++;
@@ -183,11 +186,13 @@ public sealed partial class Combat
         using var report=new StreamWriter(Path.Combine(folder,"strategy.tsv"),false);
         report.AutoFlush=true;
         using var power=new StreamWriter(Path.Combine(folder,"economy.tsv"),false){AutoFlush=true};
-        power.WriteLine("map\tstart\tfaction\tseed\tside\tperiod\tseconds\tproduced\tbattery\tspent\tvehicles\tmodules\trefund\tbalance\tbuilt\tlost\tlive_avg\tfoot_avg\tflag_avg\tpilot_avg\tinfantry_at_flags\tgrid_avg\tpower_starved_s\tproduction_gap_s\tgaps\tquick_refits\tautopilot_at_s\tfirst_heavy_s");
+        power.WriteLine("map\tstart\tfaction\tseed\tside\tperiod\tseconds\tproduced\tbattery\tspent\tvehicles\tmodules\trefund\tbalance\tbuilt\tlost\tlive_avg\tfoot_avg\tflag_avg\tpilot_avg\tinfantry_at_flags\tgrid_avg\tpower_starved_s\tproduction_gap_s\tgaps\tquick_refits\tautopilot_at_s\tfirst_heavy_s\treserve_built\tlive_end");
         using var front=new StreamWriter(Path.Combine(folder,"front.tsv"),false){AutoFlush=true};
 #if STRATEGY_LAB
         using var gates=new StreamWriter(Path.Combine(folder,"gates.tsv"),false);
         gates.WriteLine(GateStudy.Header);
+        using var relief=new StreamWriter(Path.Combine(folder,"relief.tsv"),false){AutoFlush=true};
+        relief.WriteLine(ReliefSurvey.Header);
 #endif
         front.WriteLine("map\tstart\tfaction\tseed\tside\tfrom_s\tsteps\topen\tunsafe\tno_response\tguard_down\tguard_crew\tguard_near\tresponding\tinside\tattacking\tat_enemy\theld\troster\tfoot\tdead\tkills\tlosses\tprism_kills\tscouts");
         using var flanks=new StreamWriter(Path.Combine(folder,"flanks.tsv"),false){AutoFlush=true};
@@ -225,12 +230,18 @@ public sealed partial class Combat
                 var timer=Stopwatch.StartNew();
                 var recent=new List<(double time,V p,bool ct)>();
                 int captures=0,dead=0,repeat=0,move=0,samples=0,site=0,inside=0,watch=0;
-                var deaths=new int[32];
+                var deaths=new int[BattleSize.Max+1];
                 var previous=new int[Sector.Count];
                 var west=new ArmySurvey(false);
                 var eastArmy=new ArmySurvey(true);
+#if STRATEGY_LAB
+                var journeys=sim.reliefSurveys=new[]{new ReliefSurvey(false),new ReliefSurvey(true)};
+#endif
                 void Summary(string period)
                 {
+#if STRATEGY_LAB
+                    foreach(var watchTeam in journeys)relief.WriteLine(watchTeam.Row(sim.matchKey,period));
+#endif
                     foreach(var army in new[]{west,eastArmy})
                         power.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{side}\t{seed}\t"+army.Row(sim,period));
                 }
@@ -256,6 +267,9 @@ public sealed partial class Combat
                     int window=sim.Remaining>=690?690:sim.Remaining>=180?180:0;
                     if(window!=phase){FlushFront();phase=window;}
                     foreach(var army in sentries)army.Step(sim);
+#if STRATEGY_LAB
+                    foreach(var watchTeam in journeys)watchTeam.Step(sim);
+#endif
                     west.Step(sim);eastArmy.Step(sim);
                     if(!sampled&&sim.Remaining>=180){Summary("180");sampled=true;}
                     foreach(var s in sim.sectors)

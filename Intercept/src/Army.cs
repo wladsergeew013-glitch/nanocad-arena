@@ -67,6 +67,7 @@ public sealed partial class Combat
     };
     private static void FitTroop(Bot member,Troop kind,int mask=0)
     {
+        member.CrewKit=false;
         member.Role=kind switch{Troop.Engineer=>3,Troop.Medic=>2,Troop.Guard=>1,_=>0};
         member.ScoutFrame=kind==Troop.Prism;
         member.Commission=kind;

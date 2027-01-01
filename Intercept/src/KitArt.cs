@@ -23,7 +23,7 @@ internal static class KitArt
         V across=sight.Cross(new(0,0,1)).Unit;
         V up=across.Cross(sight);
         V Project(V p)=>new(across.Dot(p),up.Dot(p),0);
-        var items=mesh.Select(q=>new ScreenPolygon(Array.ConvertAll(q.Points,Project),q.Color)).ToArray();
+        var items=mesh.Select(q=>new ScreenPolygon(Array.ConvertAll(q.Points,Project),q.Color){Finish=q.Finish}).ToArray();
         var verts=items.SelectMany(q=>q.Points).ToArray();
         double l=verts.Min(p=>p.X),r=verts.Max(p=>p.X),b=verts.Min(p=>p.Y),t=verts.Max(p=>p.Y);
         var center=new V((l+r)*.5,(t+b)*.5,0);
@@ -32,16 +32,18 @@ internal static class KitArt
             for(int j=0;j<q.Points.Length;j++)q.Points[j]=(q.Points[j]-center)*k;
         return items;
     }
-    [ThreadStatic] private static (string Id,int Paint,bool East,Module Mods) last;
-    [ThreadStatic] private static ScreenPolygon[]? fitted;
+    // Bound the cache to one fitted profile per base model and faction.
+    [ThreadStatic] private static Dictionary<(string,bool),(int Paint,Module Mods,ScreenPolygon[] Art)>? fitted;
     internal static void Model(List<ScreenPolygon> list,WeaponSpec w,double x,double y,double k,int paint=0,bool east=false,Module parts=Module.None)
     {
         parts&=Mounts.Visible;
         var id=(w.Id,Math.Clamp(paint,0,3),east);
         if(parts==Module.None){Place(list,Cards.GetOrAdd(id,Profile),x,y,k);return;}
-        var key=(w.Id,paint,east,parts);
-        if(last!=key||fitted==null){last=key;fitted=Profile(id,parts);}
-        Place(list,fitted,x,y,k);
+        fitted??=new();
+        var key=(w.Id,east);
+        if(!fitted.TryGetValue(key,out var entry)||entry.Paint!=paint||entry.Mods!=parts)
+            fitted[key]=entry=(paint,parts,Profile(id,parts));
+        Place(list,entry.Art,x,y,k);
     }
     internal static void Place(List<ScreenPolygon> list,ScreenPolygon[] art,double x,double y,double k)
     {
@@ -50,7 +52,7 @@ internal static class KitArt
         {
             V[] row=new V[q.Points.Length];
             for(int i=0;i<row.Length;i++)row[i]=p+q.Points[i]*k;
-            list.Add(new(row,q.Color));
+            list.Add(q with{Points=row});
         }
     }
     internal static void Symbol(List<ScreenPolygon> list,int n,double x,double y,int c)

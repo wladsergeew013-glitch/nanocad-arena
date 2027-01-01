@@ -39,6 +39,6 @@ internal static class StructureSite
         Purchase.Station=>(34,34,72),Purchase.Transit=>(28,34,81),
         Purchase.Flag=>(46,46,99),Purchase.Tower=>(34,34,52),
         Purchase.Upgrade=>(46,42,38),Purchase.Embrasure=>(16,43,33),
-        Purchase.Grid=>(38,38,64+17*level),_=>(34,34,74)
+        Purchase.Grid=>(39,39,GeneratorHousing.Height(level)-14-(level>1?14:0)),_=>(34,34,74)
     };
 }

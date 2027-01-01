@@ -92,8 +92,10 @@ public sealed partial class Combat
         Bots.Add(soldier);Bots.Add(friend);Bots.Add(far);
         current=dummy.Health;
         var salvo=new CannonRound(b,++flightSerial,Side,trails[0].Start,(contact-trails[0].Start).Unit,true,Time){Point=contact};
+        var protection=dummy.Vest;
+        var directLoss=Balance.InfantryHit(Math.Max(b.GearSet.Impact(b.Unit),b.GearSet.Splash(b.Unit)),DamageType.Standard,BotArmor(dummy),ref protection);
         CannonImpact(salvo,new(.7,MossTarget.Actor,dummy.Id,null,dummy,dummy.Eye),player,Time);
-        check(soldier.Health<100&&friend.Health==100&&far.Health==100&&dummy.Health==current-b.GearSet.Impact(b.Unit),
+        check(soldier.Health<100&&friend.Health==100&&far.Health==100&&dummy.Health==current-directLoss&&dummy.Vest==protection&&directLoss>0,
             "splash radius, friendly and direct victim exclusions");
         check(back,"chase view has a clear direction");
         Stepped-=audio.Add;

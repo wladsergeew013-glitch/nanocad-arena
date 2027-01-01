@@ -52,6 +52,8 @@ internal sealed record ServiceFile(int Version,CareerRole Active,ServiceXP Score
 {
     // Existing v1 profiles without a selection use the original skill.
     public bool Alternative {get;init;}
+    internal bool Valid=>Version==1&&Score.Valid&&(uint)Active<=4&&Weapons!=null&&
+        Weapons.All(p=>p.Value is >=0 and <=ServiceXP.Limit&&Combat.Kits.ContainsKey(p.Key));
 }
 
 // Mutations are small deltas, applied to the latest file while holding a
@@ -108,6 +110,7 @@ internal sealed class ServiceBook
         data=data with{Score=data.Score.Add(role,value)};
         if(gun!=null)data.Weapons[gun]=Math.Min(ServiceXP.Limit,Mastery(gun)+35);
     }
+    internal bool Refresh(){Sync();return !Failed;}
     private void Sync()
     {
         Failed=true;
@@ -121,8 +124,7 @@ internal sealed class ServiceBook
             {
                 if(file.Length is <2 or >65536)return;
                 disk=JsonSerializer.Deserialize<ServiceFile>(File.ReadAllText(path));
-                if(disk==null||disk.Version!=1||!disk.Score.Valid||(uint)disk.Active>4||disk.Weapons==null||
-                    disk.Weapons.Any(p=>p.Value is <0 or >ServiceXP.Limit||!Combat.Kits.ContainsKey(p.Key)))return;
+                if(disk?.Valid!=true)return;
             }
             data=disk;
             foreach(var p in pending)Apply(p.Role,p.Amount,p.Gun,p.Alternative);
@@ -158,6 +160,7 @@ public sealed partial class Combat
     }
     private void CareerRoleKey(int key)
     {
+        if(transfer!=null||key=='P'){TransferKey(key);return;}
         if(key is '0' or 27 or '9'||CareerBook==null){careerOpen=false;return;}
         if(key is >= '1' and <= '8')
         {

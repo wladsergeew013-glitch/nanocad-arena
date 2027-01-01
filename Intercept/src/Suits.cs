@@ -14,7 +14,7 @@ internal static partial class Suits
         T(450,347,game.Pilot.XP+" XP",32,gold);
         T(-737,294,L("Выбранная броня и навыки сохраняются до конца матча","Armour and skills last for the match"),19,soft);
         string[] names={L("ЛЁГКИЙ","LIGHT"),L("СРЕДНИЙ","MEDIUM"),L("ТЯЖЁЛЫЙ","HEAVY")};
-        string[] notes={L("Скорость 100%","Speed 100%"),L("Скорость 90%","Speed 90%"),L("45% • без рывка","45% • no sprint")};
+        string[] notes={L("Скорость 100%","Speed 100%"),game.PlayerTeam==Team.T?L("90% • с тяжёлым 66%","90% • heavy gun 66%"):L("Скорость 90%","Speed 90%"),game.PlayerTeam==Team.T?L("82% • экзопривод","82% • powered"):L("45% • без рывка","45% • no sprint")};
         string[] skills={L("Приводы","Boost"),L("Регенерация","Recovery"),L("Батарея","Battery")};
         string[] effects={L("+9% к скорости","+9% speed"),L("+10 HP за устранение","+10 HP per elimination"),L("Способность на 30% чаще","Ability cooldown -30%")};
         for(int i=0;i<3;i++)
@@ -28,7 +28,7 @@ internal static partial class Suits
             var torso=new ActorView(31,new V(0,0,64),game.PlayerTeam==Team.CT,0,0,false){Heading=-2.87,Kit="usp",Suit=i};
             double scale=2.15+i*.16;
             foreach(var part in WorldArt.Soldier(torso,new V(50,-180,58),null))
-                list.Add(new(part.Points.Select(t=>new V(x+97+scale*(t.X+t.Y*.24),13+t.Z*scale,0)).ToArray(),part.Color));
+                list.Add(new(part.Points.Select(t=>new V(x+97+scale*(t.X+t.Y*.24),13+t.Z*scale,0)).ToArray(),part.Color){Finish=part.Finish});
             T(x+180,136,notes[i],20);
             T(x+180,91,L("Броня  ","Armor  ")+(i==0?0:i==1?100:160),19,soft);
             T(x+180,42,L("Входящий  ","Incoming  ")+(i==0?"100%":i==1?"50%":"32%"),19,color);
@@ -41,7 +41,7 @@ internal static partial class Suits
         T(-738,-59,L("НАВЫКИ    ","SKILLS    ")+p.Points,22,mint);
         T(-426,-58,p.XP>=300?"MAX":p.XP%100+" / 100 XP",19);
         R(-247,-55,183,7,card);R(-247,-55,(p.XP>=300?100:p.XP%100)*1.83,7,mint);
-        T(13,-57,L("Тяжёлое снаряжение требует костюм 3","Heavy gear requires suit 3"),18,gold);
+        T(13,-57,game.PlayerTeam==Team.T?L("2   Обе руки    3   ПКМ  Кулак или пушка    Z  Смена","2  Two hands    3  RMB  Fist or gun    Z  Cycle"):L("Тяжёлое снаряжение требует костюм 3","Heavy gear requires suit 3"),18,gold);
         if(game.PlayerTeam==Team.CT)
         {
             R(-740,-304,1470,62,p.Suit==3?0x245E66:card);

@@ -235,12 +235,11 @@ public sealed partial class PlanDrawing
             Icon(game.Economy.Home,true);
             if(game.Cruiser is {} ship)
             {
-                bool ally=ship.Side==(game.PlayerTeam==Team.T?1:-1);
-                int color=ally?0x66F4D6:0xFF8869;
+                int color=Banner.Owner(ship.Side);
                 var bottom=Map(new V(TacticalView.West,TacticalView.South,0));
                 double left=bottom.X,y=bottom.Y-(game.Calls.Radar.Online?28:0)-46;
                 double width=Map(new V(TacticalView.East,TacticalView.South,0)).X-left;
-                MapIcons.Cruiser(output,Map(ship.Pose(game.Time).Center),9,ship.Side<0,color);
+                MapIcons.Cruiser(output,Map(ship.Pose(game.Time).Center),9,ship.Side<0);
                 PortHud.Box(output,left,y,width,46,0x0C1B29);
                 PortHud.Box(output,left+10,y+6,width-20,5,0x284458);
                 if(ship.Hull>0)PortHud.Box(output,left+10,y+6,(width-20)*ship.Hull/CruiserView.Armor,5,color);

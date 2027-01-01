@@ -18,7 +18,7 @@ internal static partial class WorldArt
             {
                 double lit=.84+.26*n.Z-.11*n.Y-.12*n.X;
                 int C(int v)=>Math.Clamp((int)((v&255)*lit),0,255);
-                return C(color>>16)<<16|C(color>>8)<<8|C(color);
+                return Coated(color,C(color>>16)<<16|C(color>>8)<<8|C(color),n);
             }
             for(int i=0;i<8;i++)
             {
@@ -35,7 +35,7 @@ internal static partial class WorldArt
     }
 
     private static void FitWeapon(Mesh mesh,WeaponMesh plan,V origin,V along,V right,
-        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false)
+        WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false,bool powered=false)
     {
         attachments=plan.ValidSights(attachments);
         V up=right.Cross(along);
@@ -44,7 +44,7 @@ internal static partial class WorldArt
         foreach(ref readonly var p in plan.Parts.AsSpan())
         {
             if(p.Detail>lod)break;
-            if(p.Stock==(arm?Stock.Shoulder:Stock.Link))continue;
+            if(p.Stock==(arm?Stock.Shoulder:Stock.Link)||powered&&p.Stock==Stock.Shoulder)continue;
             if(p.Stock==Stock.Magazine&&(attachments&Module.Drum)!=0)continue;
             var a=At(motion.Apply(p.A,p.Motion));var b=At(motion.Apply(p.B,p.Motion));
             var x=Axis(p.Across);
@@ -156,7 +156,7 @@ internal static partial class WorldArt
     }
 
     internal static ScreenPolygon[] FirstPerson(WeaponSpec kit,int paint,bool machine,bool ads,
-        Module attachments,bool launcher,WeaponMotion motion,out V tip,int lift=0,int gripStep=0)
+        Module attachments,bool launcher,WeaponMotion motion,out V tip,int lift=0,int gripStep=0,bool powered=false,ArmyPaint? scheme=null)
     {
         var plan=WeaponMesh.Get(kit,paint,machine);
         attachments=plan.ValidSights(attachments);
@@ -171,6 +171,7 @@ internal static partial class WorldArt
         V eye=rocket?new(-17.4,-3,11.8):plan.Blade?new(-13.68,-2,6.27):drum?new(-16.6,-4.88,27.56):plan.SideGrip?new(-9.85,-6.8,17.42):plan.Pistol?new(-10.52,-.65,6.72):plan.Heavy?new(-15,-4,14.4):
             shortArm?new(-11,-1,8.35):new(-12.2,-1,9.3);
         double focal=rocket?470:plan.Blade?514:drum?548:plan.SideGrip?565:plan.Pistol?490:plan.Heavy?545:585;
+        if(powered&&!ads)eye=drum?new(-16.42,-11.08,24.26):new(-17.6,-11.2,17.22);
         if(!ads&&gripStep>0)
         {
             // The operator brings the forward sleeve into view. Keep the
@@ -197,8 +198,15 @@ internal static partial class WorldArt
         var center=new V(0,plan.Center,0);
         var mesh=new Mesh(eye,-6105,pivot:center);
         V forward=new(0,1,0),right=new(1,0,0);
-        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher);
-        if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,attachments);
+        FitWeapon(mesh,plan,default,forward,right,motion,2,machine,attachments,launcher,powered);
+        mesh.Uniform(scheme);
+        if(!ads&&powered)
+        {
+            V anchor=Socket(plan,default,forward,right);
+            Ram(mesh,anchor+new V(6,-15,-11),anchor,right,Z,0xCC532D);
+            ArmMount(mesh,plan,default,forward,right,true);
+        }
+        else if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,attachments);
         tip=project(launcher?plan.LauncherRoot+forward*8.64:plan.Mouth+forward*Mounts.Extension(attachments));
         var output=new List<ScreenPolygon>(240);
         foreach(var face in mesh.Sorted(true))

@@ -204,6 +204,7 @@ public sealed partial class Combat
         if(scene.Arena.Demolition||scene.Arena.Snow!=session.Snow)
             throw new InvalidOperationException("Карта комнаты не совпадает с текущей картой.");
         Disconnect();
+        if(careerOpen)CloseMenu();
         localTime=Time;lastSent=-1;link=session;
     }
     public void Disconnect()
@@ -352,7 +353,7 @@ public sealed partial class Combat
         var source=Snapshot();
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
         if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Class=Infiltrator?Specialty.Prism:Specialty.Commander,Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Throw=source.BeltGrenades.Hand,Paint=source.Front.Paint,Attachments=source.Modules,Launcher=source.ArcMode,HandTransfer=source.Shift,
-            GunMotion=WeaponMotion.At(Weapon,Time,source.Recoil),Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,LeftEdge=source.LeftEdge,EdgeTime=Time,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
+            Arm=source.Arm,GunMotion=WeaponMotion.At(Weapon,Time,source.Recoil),Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,LeftEdge=source.LeftEdge,EdgeTime=Time,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
         // The guest can see active construction, but has no orders panel and
         // does not receive enemy plans, budgets, or ownership of an order.
@@ -369,13 +370,13 @@ public sealed partial class Combat
             ShotMeters=direct.Any?direct.Distance/36:0,Contact=direct.Kind,GuardHit=direct.Guard,
             OutOfReach=direct.Any&&direct.Kind==MossTarget.Range,Deflected=direct.Stopped,
             StructureLeft=direct.Any?direct.Remaining:-1,Dealt=marked?direct.Loss:0,Elimination=marked&&direct.Destroyed,
-            YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Strikes=0,Cruisers=0,Carried=false,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+            Arm=default,YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Strikes=0,Cruisers=0,Carried=false,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?Mounts.AimFov(kit,Module.None,1):90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),
             Viewer=b.Id,HeatResult=peerHeatResult,FlameMetres=Nozzle.Clamp(lastPeer?.NozzleMetres??Nozzle.Default),
             WalkPhase=b.WalkPhase,MoveSpeed=b.Speed,HitMarker=marked||peerMossNotice is {Loss:>0}||peerHeatResult is {Loss:>0},MossNotice=peerMossNotice,DamagePulse=Math.Max(0,(b.HitUntil-Time)/.18),
-            Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
+            Lost=BotSkills[Difficulty].Damage,DamageFrom=null,Score=false,Menu=-1,DisplayGuns=Array.Empty<Fitting>(),Field=source.Field with{Open=false,Selected=0,Selection=0,BoxStart=null,Squad=Array.Empty<SquadMember>()},Dead=!b.Alive,
             Hidden=false,Sprint=false,HasOrb=b.Charges>0,ShopGrenade=null,
             BeltGrenades=ThrowSnapshot(remoteThrow,peerBody.Camera,b.IsCt?-1:1,b.Charges,b.Loaded),Tools=default,DeathCamera=false,SpectatorMode=0,SpectatorName="P2",
             Front=source.Front with{Flight=null,Target=null,Pinned=false,Issue="",Hint="",Hold=0,Paint=0},ArcMode=false,Shift=1,ArcWait=0,ModulesOpen=false,

@@ -44,7 +44,7 @@ internal sealed class Program : IDisposable
         game=new Combat(scene,true);
         if(!testing)
         {
-            game.SetLevels(MixLevels.Read());
+            ArmyPaint.Load();game.SetLevels(MixLevels.Read());
             lastChoice=MatchPreset.Read(game.Levels);
         }
         menu=new ModelMenu(lastChoice??MatchPlan.From(scene,game,showFps),game.MaxBots,false,lastChoice);
@@ -356,9 +356,37 @@ internal sealed class Program : IDisposable
             display.Save(Path.Combine(folder,name+".png"));
         });
         Console.WriteLine("PASS 4 grenade paths, hand fuse, throw and recovery");
+        VerifyProfiles(folder);
         string digest=Replay.Digest();
         File.WriteAllText(Path.Combine(folder,"replay.txt"),digest);
         Console.WriteLine("Linux "+digest);
+    }
+
+    private void VerifyProfiles(string folder)
+    {
+        var keyboard=new Input();
+        foreach(int scan in new[]{5,37,38,19,21,27,40,28,12,41,6,9,13,23})
+        {
+            keyboard.Read(new Event{Type=KeyDown,ScanCode=scan});
+            keyboard.Read(new Event{Type=KeyUp,ScanCode=scan});
+        }
+        if(keyboard.Take().Actions is not {} keys||!keys.SequenceEqual(new int[]{'B','8','9','P','R','X',13,'Y','I',27,'C','F','J','T'}))
+            throw new InvalidOperationException("SDL profile and comparison keys");
+
+        void Save(string name,Frame frame)
+        {
+            Paint(frame);
+            display.Save(Path.Combine(folder,name+".png"));
+        }
+        using var report=File.CreateText(Path.Combine(folder,"profiles.txt"));
+        var field=Scene.Load(ArenaDefinition.Port);
+        foreach(var side in new[]{Team.T,Team.CT})
+        {
+            var root=Path.Combine(folder,"profile-check",Guid.NewGuid().ToString("N"));
+            Combat.CheckTransfer(field,side,side==Team.T?UiLanguage.Russian:UiLanguage.English,root,report,Save);
+            Combat.CheckComparison(folder,field,side,report,Save);
+        }
+        Console.WriteLine("PASS SDL loadout comparison, profile transfer and merge for both factions");
     }
 
     public void Dispose()

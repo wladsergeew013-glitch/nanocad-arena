@@ -205,6 +205,24 @@ public sealed partial class Combat
         sectors[1]=new(1,Side,Side,false);
         PickSite(1);Require(focusSector==1&&deployIndex==(Side>0?1:0),"free friendly flag respects faction rules");
         PickSite(2);Require(focusSector==2&&deployIndex==(Side>0?1:0),"neutral flag leaves friendly spawn intact");
+        if(Side>0)
+        {
+            var oldF=sectors[5];
+            sectors[5]=new(5,Side,Side,false);
+            mapView=new TacticalView(4,0,0).CenterAt(sectors[6].Center);
+            PickSite(3);
+            var active=FrontView();
+            Require(active.Selected==3&&active.Target==sectors[5].Center&&mapView.Inside(mapView.Plot(sectors[5].Center)),
+                "button F reveals Foxtrot even when zoomed on G");
+            Key(8);FocusSite(Sector.Control);
+            Require(deployIndex==3&&focusSector==Sector.Control,"inspect Echo independently");
+            var marked=Capture("foxtrot");
+            string actual=CommandScreen.ExitLabel(Snapshot(),3);
+            Require(marked.Labels.Any(t=>t.Text==actual)&&marked.Labels.Any(t=>t.Text==Language.Pick("ВЫСАДКА   F","DEPLOY   F"))&&
+                !marked.Labels.Any(t=>t.Text.StartsWith(Language.Pick("В фокусе","In focus"))),"map and spawn panel both report Foxtrot");
+            sectors[5]=oldF;
+            Require(Capture("lost-foxtrot").Labels.Any(t=>t.Text==Language.Pick("ЗАКРЫТО   F","BLOCKED   F")),"show loss of selected flag");
+        }
         sectors[1]=oldB;
         PickSite(0);Point(52,195);
         // Controlled occupancy states for the screenshot only. Never feed this

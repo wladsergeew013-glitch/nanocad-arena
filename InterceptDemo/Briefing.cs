@@ -202,7 +202,8 @@ internal sealed partial class GameWindow
             g.FillPolygon(b,new Point[]{new(x,93),new(x+15,93),new(x+35,47),new(x+20,47)});
         }
         T(163,66,"ПЕРЕХВАТ",49,white,true);
-        T(491,73,"/   НОВЫЙ МАТЧ",21,dim,true,true);
+        R(470,44,206,56,0x1C3344);
+        T(483,71,"C   Расцветка",21,mint,true);
         R(68,119,1464,1,0x263947);
         if(stagedBomb)
         {

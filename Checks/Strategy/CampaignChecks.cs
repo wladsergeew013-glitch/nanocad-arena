@@ -70,10 +70,19 @@ public sealed partial class Combat
         Check(g.Income(held)==545&&Held(g.sectors,held)==1,"secure flags support replacements");
         g.sectors[1]=new(1,0,0,false);
         var peer=g.Bots.First(b=>!b.Enemy);
+        foreach(int rank in new[]{0,2,3})
+        {
+            g.home.Gear=rank;
+            FitTroop(peer,Troop.Medic);Check(g.BotArmor(peer)==Plating.Light,"medic stays mobile");
+            FitTroop(peer,Troop.Engineer);Check(g.BotArmor(peer)==Plating.Light,"engineer stays mobile");
+            FitTroop(peer,Troop.Line);Check(g.BotArmor(peer)==Plating.Medium,"assault has medium armor");
+            peer.CrewKit=true;Check(g.BotArmor(peer)==Plating.Light&&g.SpecialtyOf(peer)==Specialty.Pilot,"pilot flight suit");
+            FitTroop(peer,Troop.Heavy);Check(g.BotArmor(peer)==Plating.Heavy&&!peer.CrewKit,"new commission replaces flight suit");
+        }
         foreach(var grade in new[]{Plating.Light,Plating.Medium,Plating.Heavy})
         {
             g.home.Gear=grade==Plating.Medium?2:0;
-            FitTroop(peer,grade==Plating.Heavy?Troop.Heavy:Troop.Line);
+            FitTroop(peer,grade==Plating.Heavy?Troop.Heavy:grade==Plating.Light?Troop.Medic:Troop.Line);
             g.suit=(int)grade;
             Check(g.BotArmor(peer)==grade,"same class");
             foreach(DamageType kind in Enum.GetValues<DamageType>())
