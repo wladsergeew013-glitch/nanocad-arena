@@ -3,7 +3,7 @@ namespace CadDustLab;
 internal static partial class CommandScreen
 {
     // One silhouette per study. Keep tier/name/price readable independently
-    // of colour and avoid building 25 detailed vehicle meshes in the list.
+    // of colour and avoid building detailed vehicle meshes in the list.
     internal static void StudyBadge(List<ScreenPolygon> list,int id,V p,int color,int paper)
     {
         const int recess=0x10212F;
@@ -108,6 +108,13 @@ internal static partial class CommandScreen
                 for(int j=-1;j<=1;j++)for(int s=-1;s<=1;s+=2)
                 {Box(s*14-3,j*7-1,6,2,color);Box(j*7-1,s*14-3,2,6,color);}
                 Box(-12,-12,24,24,paper);Box(-9,-9,18,18,recess);Cog(0,0,6,color);break;
+            case Tech.Guidance:
+                for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)
+                {
+                    Box(s<0?-15:6,j<0?-15:12,9,3,color);
+                    Box(s<0?-15:12,j<0?-15:6,3,9,color);
+                }
+                Cog(0,0,9,paper);Cog(0,0,6,recess);Cog(0,0,3,color);break;
             case Tech.FactoryReserve:
                 Facet(color,-17,-14,-17,14,-11,14,-11,3,0,9,0,3,12,9,12,2,17,2,17,-14);
                 Box(-11,-9,9,7,recess);Plus(9,-5,paper);break;

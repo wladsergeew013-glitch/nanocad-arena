@@ -188,10 +188,10 @@ internal static class PortHud
             else if(!duel&&game.Tools.Available)ToolHud.Status(shapes,labels,game);
             if(!duel&&game.Rescue is {Restored:>0} link)
             {
-                Rect(-766,-438,304,27,Panel);
-                Rect(-766,-438,4,27,Mint);
-                Text(-751,-433,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),16,Ink);
-                Text(-576,-433,"+"+link.Restored+" HP",17,Mint);
+                int y=game.Turbines.Fitted?-199:-259;
+                Rect(-780,y,186,25,Panel);
+                Text(-771,y+6,game.Language.BotName(game.PlayerTeam==Team.CT,link.Medic),13,Ink);
+                Text(-664,y+6,"+"+link.Restored+" HP",14,Mint);
             }
             if(!game.Tools.InHand&&!game.BeltGrenades.Active&&!game.Calls.Seated&&!game.Calls.Single)
                 FieldMeters.Supply(shapes,labels,game);
@@ -207,36 +207,36 @@ internal static class PortHud
         {
         if(game.AtBase&&!game.Network.StartsWith("P2"))
         {
-            Rect(-766,-298,304,45,Panel);Rect(-766,-298,4,45,Yellow);
-            Text(-743,-286,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",23,Yellow);
-            Text(-594,-284,duel?L("B  Купить","B  Shop"):L("B  Набор","B  Gear"),17,Ink);
+            int y=game.Turbines.Fitted?-236:duel?-320:-296;
+            Rect(-780,y,186,32,Panel);Rect(-780,y,3,32,Yellow);
+            Text(-771,y+9,duel?game.Money+L(" КР"," CR"):game.Pilot.XP+" XP",15,Yellow);
+            Text(-670,y+9,duel?L("B Купить","B  Shop"):L("B Набор","B  Gear"),14,Ink);
         }
         if(!game.Tools.InHand&&!game.BeltGrenades.Active&&!game.Hidden&&!game.Calls.Seated&&!game.Calls.Single&&game.Weapon.Shape=="flare")
         {
             int reach=Nozzle.Clamp(game.FlameMetres);
             double width=Nozzle.Width(reach);
             string unit=L(" м"," m");
-            Rect(488,-308,278,48,Panel);
-            Rect(500,-290,9,10,Yellow);
-            double r=width*2.35,end=522+reach*2.25;
-            shapes.Add(new(new V[]{new(511,-287,0),new(end,-285-r,0),new(end,-285+r,0),new(511,-283,0)},Coral));
-            Rect(end,-285-r,2,r*2,Yellow);
-            string diameter=width.ToString("0.##",System.Globalization.CultureInfo.InvariantCulture);
-            Text(580,-277,L("ДЛИНА","REACH"),13,Muted);
-            Text(677,-277,L("ШИРИНА","WIDTH"),13,Muted);
-            Text(580,-299,reach+unit,18,Ink);
-            Text(677,-299,(game.Language==UiLanguage.Russian?diameter.Replace('.',','):diameter)+unit,18,Ink);
-            for(int i=0;i<=Nozzle.Max-Nozzle.Min;i++)Rect(489+i*16.3,-309,14,3,i==reach-Nozzle.Min?Yellow:Raised);
+            int y=FieldMeters.SupportRow(game)-45;
+            Rect(579,y,201,41,Panel);
+            Rect(588,y+13,7,9,Yellow);
+            double r=width*1.93,end=601+reach*2.35;
+            shapes.Add(new(new V[]{new(596,y+16,0),new(end,y+18-r,0),new(end,y+18+r,0),new(596,y+20,0)},Coral));
+            Rect(end,y+18-r,2,r*2,Yellow);
+            string diameter=width.ToString("0.#",System.Globalization.CultureInfo.InvariantCulture);
+            Text(665,y+14,reach+unit+" × "+(game.Language==UiLanguage.Russian?diameter.Replace('.',','):diameter)+unit,14,Ink);
+            double step=193d/(Nozzle.Max-Nozzle.Min+1);
+            for(int i=0;i<=Nozzle.Max-Nozzle.Min;i++)Rect(583+i*step,y+1,step-1,3,i==reach-Nozzle.Min?Yellow:Raised);
         }
         else if(!game.Tools.InHand&&!game.BeltGrenades.Active&&!game.Calls.Seated&&!game.Calls.Single&&(game.Modules&Module.Arc)!=0)
         {
             bool active=game.ArcMode;
-            Rect(488,-309,278,active?61:41,Panel);
-            Rect(488,-309,4,active?61:41,active?Yellow:Mint);
-            Text(503,active?-273:-294,active?L("СКМ  ГРАНАТОМЁТ","MMB  LAUNCHER"):L("СКМ   ПОДСТВОЛЬНИК","MMB   LAUNCHER"),16,active?Yellow:Mint);
-            if(active)Text(503,-296,game.ArcWait>0?L("ЗАРЯДКА   ","CYCLING   ")+game.ArcWait.ToString("0.0")+L(" с"," s"):
-                 L("ГОТОВ   /   20 м","READY   /   20 m"),15,game.ArcWait>0?Muted:Mint);
-            Rect(494,-309,272*(1-game.ArcWait/Combat.ArcDelay),3,game.ArcWait>0?Yellow:Mint);
+            int y=FieldMeters.SupportRow(game)-(active?48:30);
+            Rect(579,y,201,active?44:26,Panel);
+            Text(592,active?y+26:y+6,active?L("СКМ  ГРАНАТОМЁТ","MMB  LAUNCHER"):L("СКМ   ПОДСТВОЛЬНИК","MMB   LAUNCHER"),14,active?Yellow:Mint);
+            if(active)Text(592,y+8,game.ArcWait>0?L("ЗАРЯДКА   ","CYCLING   ")+game.ArcWait.ToString("0.0")+L(" с"," s"):
+                 L("ГОТОВ   /   20 м","READY   /   20 m"),14,game.ArcWait>0?Muted:Mint);
+            Rect(579,y,201*(1-game.ArcWait/Combat.ArcDelay),3,game.ArcWait>0?Yellow:Mint);
         }
         bool available=!game.Calls.Seated&&!game.Calls.Single;
         bool inYard=available&&game.YardNumber>0&&game.YardNumber<=game.Yards.Length;

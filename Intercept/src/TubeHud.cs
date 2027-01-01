@@ -143,7 +143,8 @@ internal static class TubeHud
                 Line(new(rgt-22,high+10,0),new(rgt-6,high+28,0),3,state);
             }
         }
-        string mode=scope.Watching?scope.Result switch
+        bool direct=!Tech.Has(game.Economy.Home.Mask,Tech.Guidance)&&!scope.Watching;
+        string mode=direct?L("ПРЯМОЙ ВЫСТРЕЛ","DIRECT FIRE"):scope.Watching?scope.Result switch
         {
             LaunchResult.Destroyed=>L("ЦЕЛЬ УНИЧТОЖЕНА","TARGET DESTROYED"),
             LaunchResult.Hit=>L("ПОПАДАНИЕ","HIT"),
@@ -156,7 +157,8 @@ internal static class TubeHud
         R(-208,-351,5,58,state);
         T(-185,-326,mode,19,state);
         T(97,-326,hit?"OK":scope.Watching?"→":locked?"100%":tracking?(int)(scope.Lock*100)+"%":"—",19,state);
-        for(int i=0;i<24;i++)R(-184+i*15.3,-341,13,5,hit||24*scope.Lock>i?state:edge);
+        if(direct)T(-185,-346,L("M → 5 → U   Изучить захват цели","M → 5 → U   Research target lock"),14,muted);
+        else for(int i=0;i<24;i++)R(-184+i*15.3,-341,13,5,hit||24*scope.Lock>i?state:edge);
         T(-735,-421,L("ПКМ    Выйти","RMB    Exit"),18,white);
         if(!scope.Watching)
         {

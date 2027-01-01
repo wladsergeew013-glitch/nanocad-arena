@@ -18,6 +18,8 @@ public readonly record struct Trail(V Start,V End,double Time,int Color)
     public bool Secondary {get;init;}=default;
     public bool Miss {get;init;}=default;
     public bool MountedGun {get;init;}=default;
+    public bool Aerial {get;init;}=default;
+    public int PortSlot {get;init;}=default;
     public double Bearing {get;init;}=default;
     public int Source {get;init;}=default;
     public bool Machine {get;init;}=default;
@@ -189,7 +191,8 @@ public sealed partial class Combat
     private void VehicleTrail(Base b,V origin,V end,int color,bool contact=true)
     {
         bool heavy=b.Unit==2||b.Unit==4&&b.Module!=1||b.Module==2;
-        if(heavy)
+        if(b.Unit==3)RapidTrace(origin,end,Machine(b),contact,true);
+        else if(heavy)
         {
             if(trails.Count>=32)trails.RemoveAt(0);
             trails.Add(new(origin,end,Time,color){Size=8,Kind=TrailKind.Shell,Life=.135,Machine=Machine(b)});
@@ -200,11 +203,11 @@ public sealed partial class Combat
             Machine(b)?Sound.Lattice:Sound.Coax,origin,personal,heavy);
         if(!heavy&&!personal)FlyBy(origin,end);
     }
-    private void RapidTrace(V origin,V end,bool machine,bool contact=true)
+    private void RapidTrace(V origin,V end,bool machine,bool contact=true,bool aircraft=false)
     {
         if(trails.Count>=32)trails.RemoveAt(0);
         trails.Add(new(origin,end,Time,machine?0x52EDE3:0xFFBB55)
-            {Kind=TrailKind.Bullet,Miss=!contact,Life=machine?.105:.084,Machine=machine});
+            {Kind=TrailKind.Bullet,Miss=!contact,Aerial=aircraft,Life=aircraft?.214:machine?.105:.084,Machine=machine});
     }
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {

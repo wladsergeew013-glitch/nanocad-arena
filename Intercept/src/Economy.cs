@@ -3,6 +3,9 @@ namespace CadDustLab;
 public readonly record struct BaseView(bool East,int Research,int Generator,int Gear,int Power,int Unit,V Position,int Hull)
 {
     public int VehicleId {get;init;}=default;
+    public double GlideCooldown {get;init;}=default;
+    public bool Gliding {get;init;}=default;
+    public double SlamCooldown {get;init;}=default;
     public int RepairEngineer {get;init;}=default;
     public Rig Fitted {get;init;}=default;
     public Pods Pods {get;init;}=default;
@@ -96,7 +99,9 @@ public sealed partial class Combat
         }
         public readonly int VehicleId;
         public RepairVisit? Service;
-        public double RepairAfter;
+        public double RepairAfter,SlamReady;
+        public GlidePath? Glide;
+        public double GlideReady,GlideRetry;
         public List<Base> Vehicles=>HQ.Vehicles;
         public Formation[] Groups=>HQ.Groups;
         public Treasury Funds=>HQ.Funds;
@@ -173,6 +178,8 @@ public sealed partial class Combat
             GivePass=null;LookForGap=0;YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
+            Gliding=Glide!=null,GlideCooldown=Math.Max(0,GlideReady-time),
+            SlamCooldown=Rig.Bastion(Unit,east)?Math.Max(0,SlamReady-time):0,
             RepairEngineer=Service is {Point:not null} s&&s.Tick==time&&s.Serial==Serial&&s.Worker.Alive?s.Worker.Id:0,
             VehicleId=VehicleId,Air=Unit==3?Air:default,Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
                 GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
@@ -281,7 +288,8 @@ public sealed partial class Combat
         b.DamageRemainder=0;b.LockedPlane=null;b.LockedSerial=b.LockedShip=0;b.Encounter=false;b.BumperUntil=b.RunUp=0;
         for(int i=0;i<3;i++)b.Servos[i].Reset(Time+.7+i*.15);
         b.ReservedUntil=0;b.FactoryWaiting=b.CallCrew=b.Autonomous=false;
-        b.Service=null;b.RepairAfter=0;
+        b.Glide=null;b.GlideReady=b.GlideRetry=0;
+        b.Service=null;b.RepairAfter=b.SlamReady=0;
         b.SetTrip(Strongholds.Approach(!east));
         b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
         b.ReassignAt=Time+1;
@@ -367,6 +375,7 @@ public sealed partial class Combat
             }
             return;
         }
+        if(FlyGlider(b))return;
         var pilot=b.Driver;
         if(!b.Autonomous&&pilot is not {Pilot:true,Health:>0})
         {
@@ -480,7 +489,7 @@ public sealed partial class Combat
             CancelPickup(b);
             if(b==awaitingSeat)CancelSeat(lost:true);
             b.CallCrew=false;b.ReservedUntil=0;if(b==home)DriverLost();
-            LeaveVehicle(b,true);b.Unit=0;b.Lock=0;b.Seeker=null;WorldSound(Sound.Detonate,b.Wreck,true);
+            LeaveVehicle(b,true);b.Glide=null;b.Unit=0;b.Lock=0;b.Seeker=null;WorldSound(Sound.Detonate,b.Wreck,true);
             if(garageOpen&&bench!=0&&workshopVehicle==b&&workshopSerial==b.Serial)
             {
                 // Invalidate only the wreck's unfinished changes. A fresh

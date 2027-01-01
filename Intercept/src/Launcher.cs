@@ -2,6 +2,10 @@ namespace CadDustLab;
 
 internal sealed partial class WeaponMesh
 {
+    internal const double RocketSpeed=1070,InterceptorSpeed=2304;
+    // A lock can be acquired out to 90 m. Reserve enough flight distance
+    // to intercept a boosted aircraft departing at that boundary.
+    internal const double PursuitRange=AirLock*1.65,AirLock=FlightRules.AirDefence;
     internal static readonly WeaponSpec Icebreaker=new("icebreaker","ICEBREAKER",5,0,1,145,.65,0,"rocket",0xFFA14E,1,FlightRules.AirDefence);
     // A broad refillable pack with a triangular cassette and three
     // individual exhaust collars. The bridge and rear stops stay fixed.

@@ -60,6 +60,7 @@ public sealed partial class Combat
                 first.Unit=second.Unit=2;first.Hull=second.Hull=HullCapacity(2);
                 Sense(true);
                 observer.NextCallAt=observer.NextShot=0;
+                g.rival.Mask|=1<<Tech.Guidance;
                 int funds=g.enemyCredits;
                 Check(g.BotCall(observer,p)&&g.crates.Count==1&&g.roundsInFlight.Count==0&&
                     g.enemyCredits==funds-CallRules.Price(1),"pay once for a pod, no immediate projectile");
@@ -100,6 +101,7 @@ public sealed partial class Combat
                 Check(hit.Kind==ContactKind.Unit&&hit.Vehicle==plane&&hit.Index==plane.VehicleId,"pilot reticle");
                 var solid=h.FirstSolid(origin,UnitCenter(plane),h.Side);
                 Check(solid.Vehicle==plane&&solid.Id==plane.VehicleId,"physical contact");
+                h.home.Mask|=1<<Tech.Guidance;
                 void Acquire()
                 {
                     h.ClearSight();

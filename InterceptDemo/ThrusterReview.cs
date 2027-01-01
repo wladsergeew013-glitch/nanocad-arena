@@ -106,6 +106,7 @@ public sealed partial class Combat
         Check(ArmView().Left=="m249","second ranged arm after research");
         Step(19);
         FrameAt("flight-weapons");
+        save("flight-mirror",scene.Render(Time,RenderCamera(p),Snapshot() with{Notice="",LeftHanded=true}));
         var hold=new GameInput(Fire:true){RightHeld=true};
         Step(3,hold);
         Check(ArmView().Ammo<60&&Ammo<120,"independent guns");

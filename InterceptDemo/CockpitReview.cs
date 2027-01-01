@@ -226,6 +226,28 @@ public sealed partial class Combat
             g.SkyTick(b,enemy,.025);g.TrackAuto();
             Test(g.sight.State==DriveTracking.Scan&&b.Seeker==null,"auto loses old contact");
         }
+        if(east&&type is 1 or 2 or 4&&!scene.Arena.Snow)
+        {
+            // Validate actual gun geometry, including the two new hovercraft
+            // and the wide walker arms, independently of the atelier samples.
+            for(int kind=0;kind<4;kind++)
+            for(int turn=0;turn<12;turn++)
+            {
+                double yaw=turn*Math.PI/6, pitch=-.16+.085*turn;
+                var mount=new Mount(type,true,kind,.31,yaw,pitch);
+                var mesh=WorldArt.Vehicle(mount.Pivot+mount.Along*400,true,type,default,.31,0,0,
+                    yaw:yaw,elevation:pitch,equipment:default(Rig) with{Main=new(kind,1)}).ToArray();
+                var rims=mesh.Where(q=>q.Points.Length>=6&&q.Points.All(p=>
+                    Math.Abs((p-mount.Pivot).Dot(mount.Along)-mount.Span*mount.Width)<.001)).ToArray();
+                foreach(int h in new[]{-1,1})
+                {
+                    var eye=mount.Tip(kind,h);
+                    var rim=rims.Where(q=>(q.Points[0]-mount.Pivot).Dot(mount.Side)*h>0).ToArray();
+                    Test(rim.Length==1&&(rim[0].Points.Aggregate(default(V),(a,q)=>a+q)*
+                        (1.0/rim[0].Points.Length)-eye).Length<.01,"paired muzzle "+kind+" / "+turn+" / "+h);
+                }
+            }
+        }
         if(type!=2)return;
         g.shells.Clear();g.SideChecks(p,east,Test,Shot);
         if(!scene.Arena.Snow)
@@ -249,7 +271,10 @@ public sealed partial class Combat
                     {
                         var pts=rim.Where(q=>kind is 1 or 2||(q-mount.Pivot).Dot(mount.Side)*h>0).ToArray();
                         var centroid=pts.Aggregate(default(V),(a,q)=>a+q)*(1.0/pts.Length);
-                        Test(pts.Length>=6&&(centroid-mount.Tip(kind,h)).Length<.01,
+                        // "Sota" now has a wider cradle than the original
+                        // K-series sample. Keep the sample contract as well.
+                        var tip=east?mount.Local(mount.Span,h*GalleryMesh.Offset(sample)*GalleryMesh.Size):mount.Tip(kind,h);
+                        Test(pts.Length>=6&&(centroid-tip).Length<.01,
                             GalleryMesh.Name(sample)+" muzzle "+turn+" / "+h);
                     }
                 }

@@ -6,15 +6,19 @@ internal readonly struct Mount
     internal readonly V Pivot,Along,Side,Up;
     internal readonly double Width,Span;
     private readonly int sample;
+    internal const double HivePort=29;
+    internal readonly double Port;
+    internal static bool Hovercraft(int unit,bool east)=>east&&unit is 1 or 4;
+    internal static double Hover(int unit,bool east)=>!east?0:unit==1?1.9:unit==4?1.19:0;
     internal Mount(int unit,bool east,int module,double course,double yaw,double pitch)
     {
         V z=new(0,0,1),forward=new(Math.Cos(course),Math.Sin(course),0);
         Pivot=unit switch
         {
-            1=>forward*(east?-11:-5)+z*(east?20:22),
-            2=>east?forward*-4+z*28:forward*-6+z*11,
+            1=>forward*(east?-14:-5)+z*(east?14.8:22),
+            2=>east?forward*-4+z*28:forward*-6+z*16.1,
             3=>forward*6-z*12,
-            _=>forward*(east?-5:0)+z*(east?30:33)
+            _=>forward*(east?-18.4:0)+z*(east?21.8:33)
         };
         Width=unit switch{1=>.76,3=>.7,4=>east?.97:.72,_=>east?.9:1};
         var flat=new V(Math.Cos(yaw),Math.Sin(yaw),0);
@@ -23,12 +27,13 @@ internal readonly struct Mount
         Up=Along.Cross(Side);
         Span=module switch{2=>74,3=>28,1=>40,_=>54};
         sample=GalleryMesh.Sample(unit,east,module);
+        Port=!east?0:unit switch{2=>HivePort,1=>18,4=>20,_=>0};
         if(sample>=0)
             Pivot+=z*(.594*GalleryMesh.Size*Width+.06);
         else Pivot+=z*(unit==3?-8:11)*Width;
     }
     internal V Local(double a,double b=0,double h=0)=>Pivot+(Along*a+Side*b+Up*h)*Width;
-    internal V Tip(int module,int hand)=>Local(Span,sample>=0?hand*GalleryMesh.Offset(sample)*GalleryMesh.Size:
+    internal V Tip(int module,int hand)=>Local(Span,Port!=0?hand*Port:sample>=0?hand*GalleryMesh.Offset(sample)*GalleryMesh.Size:
         module switch{0=>hand*6,1=>0,3=>hand*13,_=>0});
 }
 // Same support plane, bob and scale as the vehicle mesh. Convert in both
@@ -37,14 +42,14 @@ internal readonly struct VehicleFrame
 {
     private readonly V origin,x,y,z;
     private readonly double scale;
-    internal VehicleFrame(Scene scene,int unit,bool east,V position,double course,double time,FlightPose air=default)
+    internal VehicleFrame(Scene scene,int unit,bool east,V position,double course,double time,FlightPose air=default,bool gliding=false)
     {
         scale=Strongholds.Scale(unit);
         V center=position+new V(0,0,Strongholds.HullOffset(unit));
-        V up=unit==3?air.Up(course):WorldArt.GroundFrame(scene,unit,course,ref center);
+        V up=unit==3?air.Up(course):gliding?new V(0,0,1):WorldArt.GroundFrame(scene,unit,course,ref center);
         z=up.Z>0&&up.Z<=.99995?up:new V(0,0,1);
         x=new V(z.Z,0,-z.X).Unit;y=z.Cross(x);
-        double wave=unit==3?2.5:unit==1&&east?1.9:0;
+        double wave=unit==3?2.5:Mount.Hover(unit,east);
         origin=center+z*(scale*wave*Math.Sin(time*2.7));
     }
     internal V Vector(V p)=>x*p.X+y*p.Y+z*p.Z;
@@ -55,7 +60,7 @@ internal readonly struct VehicleFrame
 public sealed partial class Combat
 {
     private static double AngleTo(double from,double to)=>Math.IEEERemainder(to-from,Math.Tau);
-    private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time,b.Air);
+    private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time,b.Air,b.Glide!=null);
     private bool Machine(Base b)=>Allied(b)?Side<0:Side>0;
     private static Mount Model(Base b,bool east)=>new(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation);
     private static double LowerLimit(int unit)=>unit==3?-Math.PI/2:-.56;

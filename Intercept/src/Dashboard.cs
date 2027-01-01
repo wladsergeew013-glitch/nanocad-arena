@@ -3,7 +3,7 @@ public sealed partial class Combat
 {
     internal static string ChassisName(int type,bool east,UiLanguage lang)=>type switch
     {
-        1=>east?lang.Pick("БЛИК","GLINT"):lang.Pick("БАГГИ","BUGGY"),
+        1=>east?lang.Pick("ПРИЗМА","PRISM"):lang.Pick("БАГГИ","BUGGY"),
         2=>east?lang.Pick("СОТА","HIVE"):lang.Pick("ТАНК","TANK"),
         4=>east?lang.Pick("МОНОЛИТ","MONOLITH"):lang.Pick("БАСТИОН","BASTION"),
         5=>east?lang.Pick("ВЕНЕЦ","CORONA"):lang.Pick("РУБЕЖ","RAMPART"),
@@ -130,7 +130,8 @@ internal static class Dashboard
         T(671,-332,d.Boost.ToString("0%"),17,Ink);
         R(452,-357,282,10,Track);R(452,-357,282*d.Boost,10,Blue);
         T(452,-390,b.Unit==3?L("Пробел / Ctrl   Высота ","Space / Ctrl   Height ")+(d.Altitude/36).ToString("0.#")+L(" м"," m"):
-            arms&&(b.Fitted.Left.Kind==0||b.Fitted.Right.Kind==0)?L("G   Удар","G   Slam"):L("Пробел   Тормоз","Space   Brake"),16);
+            Mount.Hovercraft(b.Unit,b.East)?(b.Gliding?L("ПЕРЕЛЁТ","GLIDING"):L("G   Перелёт","G   Glide")+(b.GlideCooldown>0?$"   {b.GlideCooldown:0.0}":"")):
+            arms&&(b.Fitted.Left.Kind==0||b.Fitted.Right.Kind==0)?L("G   Удар по земле","G   Ground slam")+(b.SlamCooldown>0?$"   {b.SlamCooldown:0.0}":""):L("Пробел   Тормоз","Space   Brake"),16);
 
         string status=state switch
         {

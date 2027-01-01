@@ -34,6 +34,41 @@ internal static partial class WorldArt
         }
     }
 
+    // The top edge of the front blade, the ears of the rear notch and
+    // the ADS eye share the same plane. Recoil moves the complete assembly.
+    private static void OpenSight(Mesh m,WeaponMesh plan,V origin,V along,V right,
+        V up,WeaponMotion motion)
+    {
+        const int carbon=0x101822,edge=0x33465A,metal=0x5E7285;
+        int inlay=plan.Collective?0x9FEFE1:0xFFE4A2;
+        double rear=plan.Pistol?12.4:14.1;
+        double front=plan.FrontPost;
+        if(front<=rear+2)front=plan.Collective?19.37:Math.Min(33,plan.Mouth.Y-4.1);
+        // Keep the apparent tip small and the gap visible on short receivers.
+        double half=Math.Clamp((front-1)*.0085,.164,.34);
+        V At(double d)=>origin+along*d+up*plan.Sight;
+        V a=At(rear),b=At(front);
+        if(plan.Pistol&&!plan.Collective)
+        {
+            V slide=along*motion.Apply(default,Mechanism.Slide).Y;
+            a+=slide;b+=slide;
+        }
+        m.Bevel(b-up*(plan.Pistol?2.36:plan.Sight-.54),b-up*.81,right,.55,.72,edge,.73);
+        m.Part(b-up*1.14,b,right,half,.41,carbon);
+        V stripe=b-along*.415;
+        m.Part(stripe-up*.71,stripe-up*.15,right,half*.48,.018,inlay);
+        m.Bevel(a-up*(plan.Pistol?2.09:plan.Sight*.68),a-up*.76,right,1.53,.81,edge,.89);
+        m.Part(a-up*1.02,a-up*.71,right,1.37,.78,carbon);
+        for(int s=-1;s<=1;s+=2)
+        {
+            V ear=a+right*(s*.775);
+            m.Bevel(ear-up*.89,ear,right,.48,.72,carbon);
+            V notch=ear-along*.735;
+            m.Part(notch-up*.32,notch-up*.23,right,.258,.025,inlay);
+            m.Part(notch-up*.87,notch-up*.74,right,.31,.024,metal);
+        }
+    }
+
     private static void FitWeapon(Mesh mesh,WeaponMesh plan,V origin,V along,V right,
         WeaponMotion motion,int lod,bool arm,Module attachments=Module.None,bool launcher=false,bool powered=false)
     {
@@ -54,6 +89,8 @@ internal static partial class WorldArt
         }
         if(plan.Blade)return;
         Hardware(mesh,plan,origin,along,right,attachments);
+        if(lod>0&&plan.OpenSights&&(attachments&Mounts.Optics)==0)
+            OpenSight(mesh,plan,origin,along,right,up,motion);
         if((attachments&Module.Focus)!=0)
         {
             // The lens axis is shared with the ADS camera. The open centre
@@ -165,8 +202,7 @@ internal static partial class WorldArt
         if(ads&&Optics.FullScreen(kit,attachments)){tip=default;return Array.Empty<ScreenPolygon>();}
         bool shortArm=kit.Category==3;
         if(plan.Blade&&!plan.Collective)return KnifeView(plan,motion,out tip);
-        bool drum=plan.Hip&&!plan.SideGrip;
-        if(plan.Hip&&(attachments&Module.Focus)==0)ads=false;
+        bool drum=plan.Hip&&(!plan.SideGrip||powered);
         bool rocket=kit.Shape=="rocket";
         V eye=rocket?new(-17.4,-3,11.8):plan.Blade?new(-13.68,-2,6.27):drum?new(-16.6,-4.88,27.56):plan.SideGrip?new(-9.85,-6.8,17.42):plan.Pistol?new(-10.52,-.65,6.72):plan.Heavy?new(-15,-4,14.4):
             shortArm?new(-11,-1,8.35):new(-12.2,-1,9.3);
@@ -203,7 +239,7 @@ internal static partial class WorldArt
         if(!ads&&powered)
         {
             V anchor=Socket(plan,default,forward,right);
-            Ram(mesh,anchor+new V(6,-15,-11),anchor,right,Z,0xCC532D);
+            Ram(mesh,anchor+(drum?new V(5,-16,-1):new V(6,-15,-11)),anchor,right,Z,0xCC532D);
             ArmMount(mesh,plan,default,forward,right,true);
         }
         else if(!ads)GunHands(mesh,plan,machine,motion,gripStep/16d,attachments);

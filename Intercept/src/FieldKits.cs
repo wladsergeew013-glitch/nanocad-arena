@@ -37,7 +37,7 @@ public sealed partial class Combat
 
     internal void CancelFieldKit()
     {
-        ChoosingKit=placingKit=false;toolHoldTime=0;toolPointer=default;kitIssue="";
+        CloseRing();ChoosingKit=placingKit=false;toolHoldTime=0;toolPointer=default;kitIssue="";
     }
 
     private string KitProblem(int slot)

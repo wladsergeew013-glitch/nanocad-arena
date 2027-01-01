@@ -47,18 +47,20 @@ public sealed partial class Combat
         public readonly Module Mods;
         public V Center,Axis;
         public double Travel;
+        public readonly double FlightLimit;
         public Base? Tracking;
         public int Ship;
         public bool Guided=>Tracking!=null||Ship!=0;
         public bool Rocket=>Model.Shape=="rocket";
         public bool Grenade=>Model.Id=="arc-shell";
         public int AntiArmor=>Grenade?140:Model.Id=="salvo"?180:270;
-        public double Speed=>Grenade?720/OrbLife:Rocket?1070:1680;
+        public double Speed=>Grenade?720/OrbLife:Model.Id=="icebreaker"?WeaponMesh.InterceptorSpeed:Rocket?WeaponMesh.RocketSpeed:1680;
         public RoundFlight(int id,int side,Bot? owner,V origin,V axis,Base? target,WeaponSpec model,
             double power,Module mods,double time)
         {
             Id=id;Side=side;Owner=owner;Center=Origin=origin;Axis=axis.Unit;Tracking=target;Life=new(target);
             Model=model;Power=power;Mods=mods;Launched=time;
+            FlightLimit=model.Id=="icebreaker"&&target?.Unit==3?WeaponMesh.PursuitRange:model.Range;
         }
     }
     private int flightSerial;
@@ -84,11 +86,15 @@ public sealed partial class Combat
     }
     private void ClearOrdnance()
     {
-        rocketHit=default;distanceUntil=0;roundsInFlight.Clear();shells.Clear();bursts.Clear();ClearSight();
+        rocketHit=default;distanceUntil=0;roundsInFlight.Clear();shells.Clear();bursts.Clear();tremors.Clear();ClearSight();
     }
     private int LaunchRound(Bot? owner,V origin,V axis,Base? track,WeaponSpec kit,double damage,int ship=0)
     {
         int team=owner==null?Side:owner.IsCt?-1:1;
+        if(kit.Id=="icebreaker"&&!Tech.Has(BaseFor(team<0).Mask,Tech.Guidance))
+        {
+            track=null;ship=0;
+        }
         var round=new RoundFlight(++flightSerial,team,owner,origin,axis,track,kit,damage,
             owner==null&&kit.Shape!="rocket"?Installed:Module.None,Time);
         round.Ship=ship;
@@ -130,7 +136,7 @@ public sealed partial class Combat
             bool done=false;
             while(t<Time-1e-10)
             {
-                double step=Math.Min(.02,Math.Min(Time-t,(r.Model.Range-r.Travel)/r.Speed));
+                double step=Math.Min(.02,Math.Min(Time-t,(r.FlightLimit-r.Travel)/r.Speed));
                 double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Clamp(u+step/dt,0,1);
                 var a=r.Center;
                 if(r.Guided)
@@ -141,7 +147,14 @@ public sealed partial class Combat
                         var c=UnitCenter(target);
                         var moved=c-mossCenters.GetValueOrDefault(target,c);
                         if(target.Unit>0&&r.Life.Matches(target)&&target.AirUntil<=Time&&moved.Length<=110&&InSight(target,a,r.Side))
-                            towards=(c-moved*(1-v)-a).Unit;
+                        {
+                            var delta=c-moved*(1-v)-a;
+                            // Lead the observed velocity on crossing runs. Never
+                            // predict across a teleport or reacquire a lost lock.
+                            var drift=moved*(1/Math.Max(dt,1e-5));
+                            double lead=Math.Min(.44,delta.Length/r.Speed);
+                            towards=(delta+(drift.Length<=900?drift*lead:default)).Unit;
+                        }
                     }
                     else if(cruiser is {} ship&&ship.Id==r.Ship&&SeeCruiser(ship,a,r.Side))
                         towards=(ship.Pose(Time-dt*(1-v)).Center-a).Unit;
@@ -149,13 +162,13 @@ public sealed partial class Combat
                     if(dot<.23){r.Tracking=null;r.Ship=0;}
                     else
                     {
-                        double arc=Math.Acos(Math.Min(dot,1)),turn=step*2.9;
+                        double arc=Math.Acos(Math.Min(dot,1)),turn=step*(r.Model.Id=="icebreaker"?5.1:2.9);
                         r.Axis=arc<=turn?towards:(r.Axis*Math.Sin(arc-turn)+towards*Math.Sin(turn)).Unit;
                     }
                 }
                 V b=a+r.Axis*(step*r.Speed);
                 if(r.Grenade)b=ArcPath(r.Origin,r.Axis,(r.Travel+step*r.Speed)/720);
-                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.Model.Range-1e-7,
+                var hit=FirstContact(a,b,r.Side,r.Owner,r.Origin,player,u,v,r.Travel+step*r.Speed>=r.FlightLimit-1e-7,
                     r.Model.Id=="icebreaker"?2.88:0);
                 if(r.Owner!=null&&r.Rocket&&!r.Grenade&&r.Travel>=65)
                     PassingRocket(a,a+(b-a)*hit.Fraction,HearingEye,HearingYaw);
@@ -166,7 +179,7 @@ public sealed partial class Combat
                     done=true;break;
                 }
                 r.Travel+=step*r.Speed;r.Center=b;t+=step;
-                if(r.Travel>=r.Model.Range-1e-7)
+                if(r.Travel>=r.FlightLimit-1e-7)
                 {
                     if(r.Owner==null)RangeReport(r.Travel,MossTarget.Range);
                     if(r.Rocket)ReportRocket(r,MossTarget.Range,-1,0,0,false,0,0);

@@ -23,6 +23,7 @@ internal static class RadioBank
             faction.TryAdd("tech"+Tech.InfluenceI,cue);
             faction.TryAdd("tech"+Tech.InfluenceII,cue);
             faction.TryAdd("tech"+Tech.FactoryReserve,cue);
+            faction.TryAdd("tech"+Tech.Guidance,cue);
         }
         return bank;
     }

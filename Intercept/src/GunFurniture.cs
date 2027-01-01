@@ -60,8 +60,9 @@ internal sealed partial class WeaponMesh
     }
     private void Post(double at,double high,int tone=Brass)
     {
+        FrontPost=at;
         Shell(at-.72,at+.68,high*.54,.64,high*.46,Seal,tip:.68,level:1);
-        Box(at-.35,at+.11,high,.29,.26,tone,level:1);
+        Box(at-.35,at+.11,high-.35,.29,.075,tone,level:1);
     }
     private void Catch(double at,double h,int side,double offset,double radius=.74)
     {

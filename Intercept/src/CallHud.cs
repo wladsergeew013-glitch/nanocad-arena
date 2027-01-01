@@ -24,19 +24,19 @@ internal static class CallHud
         if(!p.Seated&&!p.Single)
         {
             if(g.Scoped||g.Freeze>0||g.MatchComplete)return;
-            int supportY=g.Weapon.Shape=="flare"?-254:(g.Modules&Module.Arc)!=0?g.ArcMode?-241:-261:-308;
+            int supportY=FieldMeters.SupportRow(g);
             int progress=CallRules.Progress(p.Run);
             int goal=progress<CallRules.ScanAt?CallRules.ScanAt:progress<CallRules.StrikeAt?CallRules.StrikeAt:CallRules.CruiserAt;
             int color=p.Tickets!=0?mint:0xA6BED0;
-            R(438,supportY,328,40,navy);
-            R(444,supportY+6,30,28,color);T(454,supportY+12,"Q",17,navy);
-            T(483,supportY+13,g.Field.Budget+L(" ВЛ"," INF"),16,gold);
-            for(int i=0;i<7;i++)R(588+13*i,supportY+15,9,10,i<progress?mint:steel);
-            T(688,supportY+13,progress+" / "+goal,16,color);
+            R(579,supportY,201,29,navy);
+            R(592,supportY+5,20,19,color);T(597,supportY+8,"Q",15,navy);
+            T(619,supportY+8,g.Field.Budget.ToString(),15,gold);
+            for(int i=0;i<7;i++)R(682+7*i,supportY+11,5,8,i<progress?mint:steel);
+            T(738,supportY+8,progress+"/"+goal,14,color);
             if(p.Strikes+p.Cruisers>0)
             {
-                R(709,supportY+40,57,24,mint);
-                T(719,supportY+44,"× "+(p.Strikes+p.Cruisers),15,navy);
+                R(718,supportY+29,62,21,mint);
+                T(730,supportY+33,"× "+(p.Strikes+p.Cruisers),14,navy);
             }
             return;
         }

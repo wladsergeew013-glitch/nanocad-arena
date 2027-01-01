@@ -213,10 +213,14 @@ public sealed partial class Combat
         classId=0;toolReady[0]=0;
         var ammoSpot=street+direction*65-BoxHeight;
         Require(DeployCache(ammoSpot,false)&&NearbyBox()>=0,"place supply");
-        selectedGrenade=Payload.Skip;grenadeCount=2;Key('X');Step();
+        selectedGrenade=Payload.Skip;grenadeCount=2;
+        bool carried=tubeCarried;tubeCarried=true;
+        Key('X');Step();
+        Require(tubeCarried&&!singleReady,"grenade shortcut preserves stowed tube");
         Require(crates[0].Uses==3&&selectedGrenade==Payload.Skip&&grenadeCount==3,"one supply charge for one selected grenade");
         Key('X');Step();
-        Require(crates[0].Uses==3&&grenadeCount==3,"no charge at cap");
+        Require(crates[0].Uses==3&&grenadeCount==3&&!singleReady,"no charge at cap");
+        tubeCarried=carried;
         reserves[Weapon.Rule.Ammo.Id]=0;grenadeCount=1;Key('E');Step();
         Require(crates[0].Uses==2&&grenadeCount==1&&reserves[Weapon.Rule.Ammo.Id]>0,"E reloads ammo only");
         crates.Clear();

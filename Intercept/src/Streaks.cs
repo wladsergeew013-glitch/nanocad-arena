@@ -49,7 +49,7 @@ public sealed partial class Combat
     private int tickets=>stock.Mask;
     // Escape lowers an active optic. At the hip it pauses the game,
     // leaving the unspent one-shot weapon in the operator's hands.
-    internal bool EscapeHandledBySupport=>Throwing||IsGuest&&link!.Latest?.Frame.BeltGrenades.Active==true||placingKit||projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
+    internal bool EscapeHandledBySupport=>holdingBelt||Throwing||IsGuest&&link!.Latest?.Frame.BeltGrenades.Active==true||placingKit||projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
     internal bool InSupport=>projecting||singleReady||WatchingShot||AtGun;
     private V callPointer;
     private int callSlot;
@@ -167,7 +167,7 @@ public sealed partial class Combat
         }
         ClearSight();strike=default;spentLauncher=-5;run=0;stock=default;projecting=singleReady=tubeCarried=callsOpen=false;chair=null;mannedPort=-1;
     }
-    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();deckRounds.Clear();gunRounds=0;cruiser=null;cruiserCaller=null;}
+    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();departing.Clear();deckRounds.Clear();gunRounds=0;cruiser=null;cruiserCaller=null;}
     private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
     private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,AtGun,chair?.Charge??0,postsInPlay.ToArray())
     {Carried=tubeCarried,Strikes=stock.Strikes,Cruisers=stock.Cruisers,Budget=callsOpen||projecting||singleReady?BudgetView():default,Radar=Progression?Radar(Side<0):default,
@@ -274,13 +274,24 @@ public sealed partial class Combat
         if(singleReady&&key=='Q')
         {
             singleReady=false;ClearSight();
-            Show(Side>0?"Ледокол   ·   Вернуть Q 1":"RIFT   ·   Вернуть Q 1",Side>0?"Icebreaker   ·   Equip Q 1":"RIFT   ·   Equip Q 1");
+            Show(Side>0?"Ледокол   ·   Вернуть X":"RIFT   ·   Вернуть X",Side>0?"Icebreaker   ·   Equip X":"RIFT   ·   Equip X");
             return true;
         }
-        if(singleReady&&key is '1' or '2' or '3' or '4' or '0')
+        if(key==WeaponRing.Tube&&RingAvailable)
         {
-            singleReady=false;ClearSight();
-            SelectSlot(key-'0');return true;
+            // The contextual grenade action shown on a supply case takes
+            // priority over the shortcut. The wheel still selects the tube.
+            int box=NearbyBox();
+            if(!singleReady&&box>=0&&OffersGrenade(crates[box]))return false;
+            SwitchHand(key);
+            return true;
+        }
+        if(singleReady&&key is '1' or '2' or '3' or '4' or '0'){SwitchHand(key);return true;}
+        if(singleReady&&key is KeyActions.NextWeapon or KeyActions.PreviousWeapon)
+        {
+            var next=WeaponRing.Key(MoveRing(key==KeyActions.NextWeapon?1:-1));
+            if(next>=0)SwitchHand(next);
+            return true;
         }
         if(singleReady)return true;
         if(key=='Q'&&(!MenuOpen||callsOpen)){callsOpen=!callsOpen;callPointer=default;Scoped=false;return true;}

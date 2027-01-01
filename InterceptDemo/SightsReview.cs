@@ -147,8 +147,28 @@ public sealed partial class Combat
                 Require(panels.Length==0,"optical channel without receiver "+kit.Id+" "+attachment);
                 continue;
             }
-            if(attachment==Module.Focus)Require(panels.Length>0,"visible sight housing "+kit.Id);
-            int radius=attachment==Module.Focus?53:8;
+            bool Covers(double x,double y)=>panels.Any(p=>Crosses(p.Points,x,y));
+            if(!scene.Arena.Snow)
+            {
+                var aim=Snapshot() with{Weapon=kit,Modules=attachment,Scoped=true,Ammo=kit.Magazine,
+                    Fov=65,ZoomLevel=1,Reload=0,Recoil=0,Menu=-1,Notice=""};
+                var screen=new List<ScreenPolygon>();
+                GameDrawing.Draw(screen,aim,new(),new());
+                bool dot=screen.Any(p=>p.Color==0xFFF6A7&&Crosses(p.Points,0,.4));
+                Require(dot==(attachment==Module.Focus),"reticle follows fitted optic "+kit.Id+" "+attachment);
+                if(kit.Id is "usp" or "glock" or "ak47" or "m4a1" or "cyclone" or "aurora" or "m249" or "salvo")
+                    save(tag+(dot?"dot-":"iron-")+kit.Id,scene.Render(Time,RenderCamera(body),aim));
+            }
+            if(attachment==Module.None)
+            {
+                Require(Covers(0,-.25)&&!Covers(0,.25)&&!Covers(-12,-1)&&!Covers(12,-1),
+                    "front blade touches line of fire "+kit.Id);
+                Require(Covers(-34,-2)&&Covers(34,-2)&&!Covers(-34,1)&&!Covers(34,1),
+                    "rear notch aligned "+kit.Id);
+                continue;
+            }
+            Require(attachment==Module.Focus&&panels.Length>0,"visible sight housing "+kit.Id);
+            const int radius=53;
             bool clear=true;
             for(int j=0;j<=16;j++)
             {
@@ -353,6 +373,42 @@ public sealed partial class Combat
             Require(EscapeHandledBySupport&&sightUp&&TubeZoom>.8,"optic");
             Key(27);Require(singleReady&&!sightUp&&!EscapeHandledBySupport,"escape lowers sight without loss");
             Key('Q');Key('Q');Key('1');Require(singleReady,"stowed and recalled");
+            void OpenRing()
+            {
+                Step(new(Actions:new[]{(int)'1'}){WeaponHeld=true});
+                for(int i=0;i<9;i++)Step(new(){WeaponHeld=true});
+                Require(RingOpen&&MenuOpen&&Snapshot().Wheel.Open,"ring opens by hold");
+            }
+            int amount=TeamCredits;
+            Key('1');Require(!singleReady&&tubeCarried&&Weapon.Id=="galil","aux holsters");
+            Picture("carried");
+            Key('X');Require(singleReady&&tubeCarried&&TeamCredits==amount,"X restores free");
+            Key('0');Require(singleReady&&tubeCarried,"empty slot retains active launcher");
+            Step(new(Actions:new[]{(int)'1'}){WeaponHeld=true});Step();
+            Require(!singleReady&&Weapon.Id=="galil"&&tubeCarried,"tap draws primary");
+            double heading=body.Yaw;
+            OpenRing();
+            Step(new(Dx:188,Dy:111){WeaponHeld=true});Picture("weapon-wheel");
+            Require(WeaponRing.Key(RingView.Hover)=='X'&&body.Yaw==heading,"ring points to launcher");
+            Step();Require(singleReady&&!MenuOpen&&TeamCredits==amount,"release on tube");
+            OpenRing();Key(27);Require(singleReady&&!RingOpen,"ring escape");
+            OpenRing();Key('3');Require(!singleReady&&tubeCarried&&Weapon.Category==1,"ring direct sidearm");
+            OpenRing();Key(KeyActions.PreviousWeapon);
+            Require(singleReady&&tubeCarried,"wheel scroll navigates");
+            OpenRing();Step(new(Aim:true));Require(singleReady&&!sightUp&&!MenuOpen,"ring RMB");
+            OpenRing();CancelFieldKit();Step();Require(singleReady&&!RingOpen,"lost focus cancels");
+            int pre=Shots;
+            OpenRing();Step(new(Dy:-155,Fire:true){WeaponHeld=true});Step(new(Fire:true));
+            Require(!singleReady&&Shots==pre&&tubeCarried&&Weapon.Id=="galil","click suppressed until release");
+            Step();
+            home.HQ.Lab=1;home.Science=18;
+            Key('M');Key('5');Key('U');Require(treeOpen&&topic==Tech.Guidance,"M 5 U guidance");
+            Picture("guidance");
+            home.Science=18;
+            Advance(body,new(Actions:new[]{13}),0);
+            Require(Tech.Has(home.Mask,Tech.Guidance)&&Math.Abs(home.Science)<.001,"real guidance study");
+            Key(27);Key(27);Require(!MenuOpen,"return to battle");
+            Key('X');Require(singleReady,"aux after tech");
             for(int i=0;i<18;i++)Step();
             var target=new Bot{Id=6,Health=120,Vest=100,IsCt=Side>0,Enemy=true,Rank=2,WeaponId="glock"};
             target.Eye=body.Eye+new V(Math.Sin(facing),Math.Cos(facing),0)*354;
@@ -360,6 +416,7 @@ public sealed partial class Combat
             int oldShots=Shots;
             Require(Fire(body.Camera),"real launcher action");
             for(int i=0;i<100&&roundsInFlight.Count!=0;i++){BeginMossFrame();Time+=.025;TickRounds(body,.025);}
+            Require(!tubeCarried&&!singleReady,"spent tube removed from wheel");
             Require(Shots==oldShots+1&&Snapshot().RocketHit is {Health:120,Shield:72,Destroyed:true,Target:6},"direct rocket "+rocketHit);
             Time+=.124;Picture("rocket-hit");Time+=1.55;
             Require(Snapshot().RocketHit==default,"hit fades");

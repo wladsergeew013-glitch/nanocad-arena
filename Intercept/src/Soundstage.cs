@@ -78,7 +78,7 @@ public sealed partial class Combat
         {
             bool near=wave.Distance(now.PlayerEye)<wave.Radius+340;
             if(near&&!old.Incoming.Any(x=>x.Id==wave.Id&&x.Distance(old.PlayerEye)<x.Radius+340))Cue(Sound.AirAlert);
-            if(Fresh(wave.At-.89))Listen(Sound.Flyby,wave.Nearest(now.PlayerEye)+new V(0,0,67),true);
+            if(Fresh(wave.Rush))WorldSound(Sound.Flyby,wave.Jet(wave.Rush+.42).Center,true,1.42f,now.PlayerEye,now.PlayerYaw);
         }
         if(dt<=.24)foreach(var missile in now.Flights)
         {

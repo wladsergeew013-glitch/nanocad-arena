@@ -32,6 +32,7 @@ public sealed partial class Combat
         if(v.Unit==0||v.Hull<=0||v.Hull>=HullCapacity(v.Unit)||v.AirUntil>Time||
            Time<v.RepairAfter||Time-v.Burst<.8||Across(eye,v.Position)>420||
            Math.Abs(eye.Z-v.Position.Z)>58)return false;
+        if(v.Glide!=null)return false;
         if(v.Unit==3&&(InFlight(v)||Math.Abs(v.Position.Z-scene.RoadLevel(v.Position))>5))return false;
         // Intersect the actual oriented vehicle at tool height. Both the
         // engineer's eyes and the welding head must have a clear line. A

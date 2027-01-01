@@ -17,6 +17,11 @@ public sealed partial class Combat
     // change the detail pane, never the build of a neighbouring gun.
     private Fitting[] ShopModels()
     {
+        if(RingOpen)
+        {
+            var belt=BeltView();
+            return Enumerable.Range(0,5).Select(belt.At).Where(id=>id.Length>0).Select(FitForPack).ToArray();
+        }
         if(Menu is <0 or >5||modulesOpen||lockerOpen||suitOpen||grenadeShop)return Array.Empty<Fitting>();
         return Catalog.Where(w=>Menu==0||w.Category==Menu).Select(w=>FitForPack(w.Id)).ToArray();
     }

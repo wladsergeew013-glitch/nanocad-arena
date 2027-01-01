@@ -107,7 +107,25 @@ internal static partial class WorldArt
     {
         int band=east?0x42F5C4:0xF47E38;
         int sample=GalleryMesh.Sample(unit,east,type);
-        if(sample>=0)m.Turret(center,rig,type,sample,flash,hand);
+        if(east&&unit==2)
+        {
+            m.Gear=true;
+            HiveHead(m,center,rig,type);
+            m.Gear=false;
+        }
+        else if(east&&unit is 1 or 4)
+        {
+            m.Gear=true;
+            GravHead(m,center,rig,type,unit==4);
+            m.Gear=false;
+        }
+        else if(sample>=0)
+        {
+            m.Turret(center,rig,type,sample,flash,hand);
+            m.Gear=true;
+            CarrierMantlet(m,center,rig,type,flash,hand);
+            m.Gear=false;
+        }
         else StandardHead(m,type,unit,east,center,rig,near);
         if(flash>0)
         {

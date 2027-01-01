@@ -388,6 +388,7 @@ internal sealed partial class GameWindow : Form
         var input = new GameInput(Axis(Keys.W, Keys.S), Axis(Keys.D, Keys.A), Held(Keys.ShiftKey),
             dx, dy, fire || fireTap, aimTap, actions.Drain(), Held(Keys.Space) || jumpTap,
             Held(Keys.ControlKey), Held(Keys.Tab)) { UseHeld = Held(Keys.E), SpaceHeld = Held(Keys.Space),
+            WeaponHeld = Held(Keys.D1) || Held(Keys.NumPad1),
             ToolHeld = Held(Keys.D5) || Held(Keys.NumPad5),
             RightHeld = rightHeld, Middle = middleHeld || middleTap,
             PointerScale = Math.Max(1600d/Math.Max(1,ClientSize.Width),900d/Math.Max(1,ClientSize.Height)) };

@@ -664,9 +664,12 @@ public sealed partial class Scene
         var labels=new List<ScreenLabel>();var strokes=new List<ScreenStroke>();
         double focal=combat is {Drive.Active:true,Drive.Zoom:>1}?720*combat.Drive.Zoom:
             combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
+        if(camera!=null&&combat is {ShakePercent:>0} impact&&
+            (impact.Bursts.Length!=0||impact.Effects.Any(e=>e.Pulse)||impact.Slams.Length!=0||impact.Landing!=null||impact.Wrecks.Length!=0))
+            CameraImpact.Sample(impact,eye,right).Apply(ref right,ref up,ref focal);
         var allowed=VisibleFaces(eye,out var pvs);
         static bool Burning(BaseView vehicle)=>vehicle.Unit!=0&&vehicle.Hull*3<=Combat.HullCapacity(vehicle.Unit);
-        List<HeatSpot>? flames=combat is {Cruiser:not null} or {Streams.Length:>0} or {Bursts.Length:>0}||
+        List<HeatSpot>? flames=combat is {Cruiser:not null} or {Streams.Length:>0} or {Bursts.Length:>0} or {Slams.Length:>0}||
             combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat)||
             Burning(combat.Economy.Home)||Burning(combat.Economy.Rival)||combat.OtherVehicles.Any(Burning))?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
@@ -776,7 +779,12 @@ public sealed partial class Scene
             {
                 var effect=combat.Effects[i];
                 double age=combat.Time-effect.Time;
-                if(effect.Blood)
+                if(effect.Pulse)
+                {
+                    if(age<.19&&(effect.Position-eye).Length<890)
+                        foreach(var p in WorldArt.Capacitor(effect,age,eye))Insert(root,p,actors);
+                }
+                else if(effect.Blood)
                 {
                     if(age>.43||visibleSprays>=10||(effect.Position-eye).Length>950)continue;
                     foreach(var p in WorldArt.Spray(effect,age,eye,visibleSprays++))Insert(root,p,actors);
@@ -853,10 +861,11 @@ public sealed partial class Scene
         {
             bool results=combat is {Career.Enabled:true,RoundResult.Length:>0,Menu:<0,Paused:false,Score:false};
             if(results)Suits.DrawService(polygons,labels,combat!);
-            else if(combat is {Tools.Open:true,Paused:false,Score:false,Dead:false})
+            else if(combat is {Paused:false,Score:false,Dead:false}&&(combat.Tools.Open||combat.Wheel.Open))
             {
                 if(!combat.ShoulderView)ViewModels.Draw(polygons,combat);
-                ToolHud.DrawWheel(polygons,labels,combat);
+                if(combat.Wheel.Open)ToolHud.DrawWeapons(polygons,labels,combat);
+                else ToolHud.DrawWheel(polygons,labels,combat);
                 FieldMeters.Defense(polygons,labels,combat);
                 SectorHud.Draw(polygons,labels,combat);
             }
@@ -900,7 +909,7 @@ public sealed partial class Scene
                 if(combat is {Paused:false,Score:false,Menu:<0,Dead:false,Calls.Open:false}&&(combat.Incoming.Length!=0||combat.Pods.Length!=0||combat.Cruiser?.Mark!=null))
                     StrikeScreen.Warning(polygons,labels,combat);
             }
-            if(combat is null||(!results&&!combat.Tools.Open&&!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
+            if(combat is null||(!results&&!combat.Tools.Open&&!combat.Wheel.Open&&!combat.Tools.InHand&&!combat.BeltGrenades.Active&&!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&!combat.Hidden&&!combat.Drive.Active&&!combat.Calls.Open))
             {
                 double gap=4+Math.Min(16,(combat?.Spread??0)*540),outer=gap+8;
                 void Reticle(int color,double w,double a,double b)

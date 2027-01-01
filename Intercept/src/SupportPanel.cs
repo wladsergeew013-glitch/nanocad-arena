@@ -113,8 +113,8 @@ internal static class SupportPanel
                         L("E   Занять   /   90 зарядов","E   Operate   /   90 shots"),
                 3=>L("4 заряда по 50 здоровья","4 uses of 50 health"),
                 4=>L("4 заряда по 2 магазина","4 uses of 2 magazines"),
-                5=>L("Круг радиусом 7 м   /   7 зарядов","7 m radius   /   7 charges"),
-                6=>L("Полоса 7 м   /   длина 8–36 м","7 m lane   /   8–36 m long"),
+                5=>L("Радиус 10 м   /   до 9 бомб","10 m radius   /   up to 9 bombs"),
+                6=>L("Полоса 10 м   /   длина 8–36 м","10 m lane   /   8–36 m long"),
                 _=>command?L("Указать новый район патруля","Choose a new patrol area"):
                     L("Патруль 36 с   /   приоритет 25 м","36 s patrol   /   25 m priority")
             };

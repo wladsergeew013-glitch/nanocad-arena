@@ -132,7 +132,7 @@ public sealed partial class Combat
     // or an infantryman there with fragments from the same blast.
     private readonly record struct CoverImpact(MossTarget Kind,int Id,V Point,double Force,int Side);
     private List<CoverImpact>? ExposedCover(V point,int side,double radius,double power,
-        MossTarget direct=MossTarget.Range,int id=-1)
+        MossTarget direct=MossTarget.Range,int id=-1,Base? ignore=null)
     {
         List<CoverImpact>? impacts=null;
         void Expose(ShelterWall wall,MossTarget kind,int index)
@@ -141,7 +141,7 @@ public sealed partial class Combat
             V target=NearestFace(wall,point),delta=target-point;
             double distance2=delta.Dot(delta);
             if(distance2>=radius*radius)return;
-            var hit=FirstSolid(point,target,side);
+            var hit=FirstSolid(point,target,side,ignore:ignore);
             if(hit.Fraction<.99999&&(hit.Kind!=kind||hit.Id!=index))return;
             (impacts??=new()).Add(new(kind,index,target,power*(1-distance2/(radius*radius)),side));
         }

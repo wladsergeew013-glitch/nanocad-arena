@@ -76,7 +76,7 @@ public sealed partial class Combat
         var point=a+dir*distance;
         // Never start the tracer beyond a nearby obstruction or infantryman.
         var muzzle=a+dir*Math.Min(37,distance*.9);
-        EmplacedTrace(muzzle,point,Side<0,true);
+        EmplacedTrace(muzzle,point,Side<0,true,mannedPort+1,hit.Fraction<1);
         postAction[slot]=Time+PortCycle;
         Shots++;lastShot=Time;LastShotDirection=dir;
         int damage=PortDamage(Side<0);

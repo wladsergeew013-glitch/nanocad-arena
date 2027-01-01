@@ -85,7 +85,7 @@ internal static class AidChecks
             void Key(int key)=>g.Advance(p,new GameInput(Actions:new[]{key}),.025);
             void Down(Combat.Bot b,bool critical=false)
             {
-                typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null});
+                typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null,null});
             }
             Frame Shot(string key)
             {

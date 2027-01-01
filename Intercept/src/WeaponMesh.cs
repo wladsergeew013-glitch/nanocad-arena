@@ -57,6 +57,8 @@ internal sealed partial class WeaponMesh
     internal V FeedPoint {get;private set;}
     internal double FeedWidth {get;private set;}
     internal Module ValidSights(Module m)=>Mounts.Allows(gun,m&Mounts.Optics)?m:m&~Mounts.Optics;
+    internal double FrontPost {get;private set;}
+    internal bool OpenSights=>!Blade&&!IntegralScope&&gun.Id!=Icebreaker.Id&&gun.Shape!="sniper";
     internal double Sight {get;private set;}
     internal double Height {get;private set;}
     internal readonly double GroundClearance;

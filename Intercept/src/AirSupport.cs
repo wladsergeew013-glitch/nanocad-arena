@@ -2,9 +2,9 @@ namespace CadDustLab;
 
 // The ground footprint used in the map, warning and hit test is identical.
 // Positions are world units (36 per metre) at the surface, not eye height.
-public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,double At,V[] Impacts,int Done)
+public readonly partial record struct AirPass(int Id,int Side,V From,V To,bool Line,double At,V[] Impacts,int Done)
 {
-    internal const double AreaRadius=252,HalfWidth=126,Minimum=288,Maximum=1296;
+    internal const double AreaRadius=360,HalfWidth=180,Minimum=288,Maximum=1296;
     internal const double Warning=3.6;
     internal static double Span(V a,V b)
     {
@@ -12,7 +12,6 @@ public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,doub
         return Math.Sqrt(x*x+y*y);
     }
     internal double Radius=>Line?HalfWidth:AreaRadius;
-    internal double When(int i)=>At+i*(Line?.222:.118);
     internal V Nearest(V p)
     {
         var path=(To-From) with{Z=0};
@@ -20,8 +19,8 @@ public readonly record struct AirPass(int Id,int Side,V From,V To,bool Line,doub
         return length==0?From:From+path*Math.Clamp((p-From).Dot(path)/length,0,1);
     }
     internal double Distance(V p)=>Span(p,Nearest(p));
-    internal bool Valid()=>Side is -1 or 1&&Impacts is {Length:>=1 and <=12}&&
-        Done>=0&&Done<Impacts.Length&&double.IsFinite(At)&&double.IsFinite(From.Length)&&
+    internal bool Valid(bool finished=false)=>Side is -1 or 1&&Impacts is {Length:>=1 and <=12}&&
+        (finished?Done==Impacts.Length:Done>=0&&Done<Impacts.Length)&&double.IsFinite(At)&&double.IsFinite(From.Length)&&
         double.IsFinite(To.Length)&&Impacts.All(v=>double.IsFinite(v.Length));
 }
 
@@ -84,7 +83,7 @@ public sealed partial class Combat
             // Keep the aim fixed in the world. The falling charge meets the
             // roof of the current hull rather than vanishing into the ground.
             V[]? points=null;
-            for(int j=p.Done;j<p.Impacts.Length&&p.When(j)-Time<.86;j++)
+            for(int j=p.Done;j<p.Impacts.Length&&p.When(j)-Time<=AirPass.Fall;j++)
             {
                 V mark=p.Impacts[j],contact=StrikeContact(mark,p.Side);
                 if(contact==mark)continue;
@@ -207,12 +206,24 @@ public sealed partial class Combat
         bool line=slot==6;
         if(!line)b=a;
         var hits=new List<V>(12);
-        int n=line?1+(int)Math.Ceiling(AirPass.Span(a,b)/126):7;
-        for(int i=0;i<n;i++)
+        void Mark(V p){if(OpenAirSite(p,out var hit))hits.Add(hit);}
+        if(line)
         {
-            double angle=(i-1)*Math.PI/3;
-            var mark=line?a+(b-a)*((double)i/(n-1)):i==0?a:a+new V(Math.Sin(angle),Math.Cos(angle),0)*136;
-            if(OpenAirSite(mark,out var impact))hits.Add(impact);
+            int steps=(int)Math.Ceiling(AirPass.Span(a,b)/126);
+            for(int i=0;i<=steps;i++)Mark(a+(b-a)*((double)i/steps));
+        }
+        else
+        {
+            var axis=new AirPass(0,team,a,a,false,0,Array.Empty<V>(),0);
+            for(int row=0;row<4;row++)
+            {
+                if(row==2)Mark(a);
+                double angle=(7-2*row)*Math.PI/8;
+                var mid=a+axis.Heading*(Math.Cos(angle)*AirPass.ClusterRing);
+                var wing=axis.Wing*(Math.Sin(angle)*AirPass.ClusterRing);
+                int sign=hits.Count%2==0?1:-1;
+                Mark(mid+wing*sign);Mark(mid-wing*sign);
+            }
         }
         if(hits.Count==0)return false;
         var path=new AirPass(++strikeSerial,team,a,b,line,Time+AirPass.Warning,hits.ToArray(),0);
@@ -223,8 +234,9 @@ public sealed partial class Combat
 
     private void StrikeTick(Player player)
     {
+        if(!CanFight||!Progression){attacks.Clear();departing.Clear();return;}
+        ExpireFlyovers();
         if(attacks.Count==0)return;
-        if(!CanFight||!Progression){attacks.Clear();return;}
         for(int i=attacks.Count-1;i>=0;i--)
         {
             var wave=attacks[i];
@@ -235,10 +247,10 @@ public sealed partial class Combat
                 wave.Warned=true;
                 Cue(Sound.AirAlert);
             }
-            if(!wave.Heard&&Time>=pass.At-.89)
+            if(!wave.Heard&&Time>=pass.Rush)
             {
                 wave.Heard=true;
-                WorldSound(Sound.Flyby,pass.Nearest(HearingEye)+new V(0,0,67),true);
+                WorldSound(Sound.Flyby,pass.Jet(pass.Rush+.42).Center,true,1.42f);
             }
             while(pass.Done<pass.Impacts.Length&&pass.When(pass.Done)<=Time)
             {
@@ -250,7 +262,7 @@ public sealed partial class Combat
                 try { StrikeDamage(wave,impact,player); }
                 finally { resolvingStrike=false; }
             }
-            if(pass.Done==pass.Impacts.Length)attacks.RemoveAt(i);
+            if(pass.Done==pass.Impacts.Length){LeaveAirspace(pass);attacks.RemoveAt(i);}
         }
     }
 
@@ -269,11 +281,11 @@ public sealed partial class Combat
             return Math.Min(1,1.27*(1-u*u));
         }
         const int cap=235;
-        var cover=ExposedCover(hit,pass.Side,158,cap);
+        var cover=ExposedCover(hit,pass.Side,AirPass.ChargeRadius,cap);
         foreach(var b in Bots)
         {
             if(!b.Alive||b.Enemy!=local||b.Pilot)continue;
-            double raw=Force(b.Eye-new V(0,0,24),158);
+            double raw=Force(b.Eye-new V(0,0,24),AirPass.ChargeRadius);
             if(raw==0)continue;
             double amount=wave.Take(b,raw*cap,cap);
             if(amount==0)continue;
@@ -282,7 +294,7 @@ public sealed partial class Combat
         }
         if(!local&&!Dead&&!Driving&&!landingPlayer)
         {
-            double amount=wave.Take(player,Force(player.Eye-new V(0,0,24),158)*cap,cap);
+            double amount=wave.Take(player,Force(player.Eye-new V(0,0,24),AirPass.ChargeRadius)*cap,cap);
             if(amount>0)
             {
                 HurtPlayer(amount,player,hit,DamageType.Siege,EndEffect.Burst);
@@ -293,7 +305,7 @@ public sealed partial class Combat
         foreach(var unit in (local?rival:home).Vehicles)
         {
             if(unit.Unit==0||unit.Unit==3||unit.AirUntil>Time)continue;
-            double amount=wave.Take(unit,Force(UnitCenter(unit),191,unit)*170,205);
+            double amount=wave.Take(unit,Force(UnitCenter(unit),AirPass.VehicleRadius,unit)*170,205);
             if(amount>0)HitUnit(unit,amount,personal);
         }
         BlastCover(cover);

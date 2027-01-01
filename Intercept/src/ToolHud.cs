@@ -86,12 +86,12 @@ internal static class ToolHud
         double wait=game.Front.Ability;
         bool ready=wait<=0&&(id!=3||!tools.Blocked);
         int color=ready?Banner.Color(east):Soft;
-        PortHud.Box(list,-414,-406,63,79,Panel);
-        Icon(list,id==3?4:id,-382,-348,14,color,Panel,east);
-        PortHud.Box(list,-406,-399,47,19,ready?color:Rail);
-        Center(labels,-382,-390,"5",16,ready?Panel:Ink);
-        if(wait>0)Center(labels,-382,-370,(int)Math.Ceiling(wait)+game.Language.Pick(" с"," s"),14,Gold);
-        else for(int i=0;i<4;i++)PortHud.Box(list,-406+i*12,-372,10,4,i==id?color:Rail);
+        PortHud.Box(list,-687,-332,93,32,Panel);
+        PortHud.Box(list,-681,-326,20,20,ready?color:Rail);
+        Center(labels,-671,-316,"5",15,ready?Panel:Ink);
+        Icon(list,id==3?4:id,-641,-315,10,color,Panel,east);
+        if(wait>0)Center(labels,-612,-316,Math.Ceiling(wait).ToString(),14,Gold);
+        else for(int i=0;i<4;i++)PortHud.Box(list,-622+i*6,-318,4,5,i==id?color:Rail);
         string L(string a,string b)=>game.Language.Pick(a,b);
         if(tools.Care is {} act)
         {
@@ -151,24 +151,18 @@ internal static class ToolHud
             return card;
         }));
     }
-    internal static void DrawWheel(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game)
+    private readonly struct Rim
     {
-        var tool=game.Tools;
-        var lang=game.Language;
-        bool east=game.Economy.Home.East;
-        int hover=tool.Choice,accent=Banner.Color(east);
-        int hot=tool.Issue.Length>0?Red:accent;
-        string L(string a,string b)=>lang.Pick(a,b);
-        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
-        void T(double x,double y,string s,double h,int c=Ink)=>Center(labels,x,y,s,h,c);
-        V At(double angle,double r)=>new(Math.Cos(angle)*r,Math.Sin(angle)*r,0);
-        void Disc(double r,int c)
+        private readonly List<ScreenPolygon> list;
+        internal Rim(List<ScreenPolygon> shapes){list=shapes;}
+        private static V At(double angle,double r)=>new(Math.Cos(angle)*r,Math.Sin(angle)*r,0);
+        internal void Disc(double r,int c)
         {
             var points=new V[64];
             for(int i=0;i<points.Length;i++)points[i]=At(Math.Tau*i/points.Length,r);
             list.Add(new(points,c));
         }
-        void Arc(double start,double end,double a,double b,int c)
+        internal void Arc(double start,double end,double a,double b,int c)
         {
             int n=(int)Math.Ceiling((end-start)*14);
             V lo=At(start,a),hi=At(start,b);
@@ -180,9 +174,92 @@ internal static class ToolHud
                 lo=next;hi=edge;
             }
         }
+    }
+
+    internal static void DrawWeapons(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game)
+    {
+        string L(string a,string b)=>game.Language.Pick(a,b);
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
+        void T(double x,double y,string s,double h,int c=Ink)=>Center(labels,x,y,s,h,c);
+        var wheel=game.Wheel;
+        bool east=Armory.Machine(game);
+        int accent=Banner.Color(east);
+        var rim=new Rim(list);
+        list.Add(new(new V[]{new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0)},0x040B14){Opacity=135});
+        double bloom=1-Math.Pow(1-Math.Clamp(wheel.Age/.11,0,1),3);
+        rim.Disc(302,0x08131E);
+        for(int i=0;i<WeaponRing.Count;i++)
+        {
+            int key=WeaponRing.Key(i);
+            bool tube=key==WeaponRing.Tube;
+            var id=tube?WeaponMesh.Icebreaker.Id:game.Belt.At(key-'0');
+            bool available=tube?game.Calls.Carried:id.Length>0;
+            bool active=tube?game.Calls.Single:!game.Calls.Single&&game.Weapon.Id==id;
+            bool selected=i==wheel.Hover;
+            int edge=selected?(available?accent:Gold):active?accent:available?Soft:0x829CAA;
+            double angle=WeaponRing.Angle(i),a=angle-.509,b=angle+.509;
+            rim.Arc(a,b,116,290,selected?(available?east?0x154A48:0x51332E:0x303A3C):available?0x152B3D:0x101F2C);
+            rim.Arc(a,b,290,selected?294+5*bloom:294,selected?edge:Rail);
+            if(active)rim.Arc(angle-.16,angle+.16,283,288,accent);
+            var point=WeaponRing.Direction(i)*210;
+            double x=point.X,y=point.Y;
+            string slot=key switch{
+                '1'=>L("Основное","Primary"),'2'=>L("Второе","Second"),
+                '0'=>L("Запасное","Reserve"),'3'=>L("Пистолет","Sidearm"),
+                '4'=>L("Ближний бой","Melee"),_=>L("Поддержка","Support")};
+            string name=slot;
+            if(available)
+            {
+                var fit=game.DisplayGun(id);
+                var w=WeaponMesh.Resolve(id);
+                name=tube?(east?"RIFT":L("Ледокол","Icebreaker")):Armory.Name(w,east);
+                KitArt.Model(list,w,x,y+11,selected?.76:.68,fit.Finish,east,fit.Parts);
+            }
+            else
+            {
+                R(x-19,y+8,38,3,Rail);
+                if(!tube)R(x-1,y-9,3,37,Rail);
+            }
+            R(x-62,y-40,21,21,available||selected?edge:Rail);
+            T(x-51,y-29,((char)key).ToString(),16,available||selected?Panel:Ink);
+            T(x+11,y-29,name,Math.Min(16,162d/Math.Max(1,name.Length)),available?Ink:edge);
+            if(!selected)continue;
+            var d=wheel.Pointer.Unit;V n=new(-d.Y,d.X,0);
+            list.Add(new(new[]{d*(123+6*bloom),d*103+n*9,d*103-n*9},edge));
+            T(0,47,slot,17,Soft);
+            T(0,8,available?name:L("Слот пуст","Empty slot"),Math.Min(22,270d/name.Length),Ink);
+            T(0,-38,available?(active?L("В руках","In hand"):L("Взять","Equip")):
+                tube?L("Q 1  Капсула","Q 1  Drop"):key=='4'&&game.Belt.NoBlade?L("Без клинка","No blade"):L("B  Арсенал","B  Arsenal"),17,edge);
+        }
+        rim.Disc(103,Panel);
+        if(wheel.Hover<0)
+        {
+            T(0,40,L("ОРУЖИЕ","WEAPONS"),20,accent);
+            T(0,0,L("Мышь  /  колесо","Mouse  /  wheel"),16);
+            T(0,-33,L("или клавиша","or hotkey"),15,Soft);
+        }
+        R(-266,-372,532,46,Panel);
+        R(-266,-372,4,46,accent);
+        T(-85,-349,L("Отпустите 1 или нажмите ЛКМ","Release 1 or click LMB"),17);
+        R(77,-360,2,22,Rail);
+        T(172,-349,L("ПКМ  Отмена","RMB  Cancel"),17,Soft);
+        Shop.Pointer(list,wheel.Pointer);
+    }
+
+    internal static void DrawWheel(List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game)
+    {
+        var tool=game.Tools;
+        var lang=game.Language;
+        bool east=game.Economy.Home.East;
+        int hover=tool.Choice,accent=Banner.Color(east);
+        int hot=tool.Issue.Length>0?Red:accent;
+        string L(string a,string b)=>lang.Pick(a,b);
+        void R(double x,double y,double w,double h,int c)=>PortHud.Box(list,x,y,w,h,c);
+        void T(double x,double y,string s,double h,int c=Ink)=>Center(labels,x,y,s,h,c);
+        var rim=new Rim(list);
         list.Add(new(new V[]{new(-800,-450,0),new(800,-450,0),new(800,450,0),new(-800,450,0)},0x040B14){Opacity=119});
         double bloom=1-Math.Pow(1-Math.Clamp(tool.OpenTime/.115,0,1),3);
-        Disc(280,0x08131E);
+        rim.Disc(280,0x08131E);
         for(int i=0;i<4;i++)
         {
             var d=Combat.KitDirection(i);
@@ -192,9 +269,9 @@ internal static class ToolHud
             int edge=selected?hot:blocked?0x7C91A0:i==game.Front.ClassId?accent:Soft;
             int fill=!selected?0x152B3D:tool.Issue.Length>0?0x482733:east?0x164945:0x49332C;
             double angle=i*Math.PI*.5,start=angle-.765,end=angle+.765;
-            Arc(start,end,119,269,fill);
-            Arc(start,end,269,selected?273+5*bloom:273,selected?hot:Rail);
-            if(i==game.Front.ClassId)Arc(angle-.137,angle+.137,263,267,accent);
+            rim.Arc(start,end,119,269,fill);
+            rim.Arc(start,end,269,selected?273+5*bloom:273,selected?hot:Rail);
+            if(i==game.Front.ClassId)rim.Arc(angle-.137,angle+.137,263,267,accent);
             var p=d*193;
             WheelModel(list,i,east,blocked&&!selected);
             string caption=Name(i,lang,east);
@@ -207,8 +284,8 @@ internal static class ToolHud
                 T(p.X,p.Y-50,(i+6).ToString(),15,selected?Panel:Ink);
             }
         }
-        Disc(113,0x233E51);
-        Disc(111,Panel);
+        rim.Disc(113,0x233E51);
+        rim.Disc(111,Panel);
         if(hover<0)
         {
             T(0,51,L("ПОЛЕВОЙ НАБОР","FIELD KIT"),18,accent);

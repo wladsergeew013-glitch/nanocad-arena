@@ -51,7 +51,7 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     {
         string L(string a,string b)=>lang.Pick(a,b);
         if(Bastion(unit,east)&&slot is 1 or 2)return kind switch{
-            0=>L("Силовой кулак","Power fist"),1=>L("Пулемёт","Heavy MG"),
+            0=>L("Силовая клешня","Power claw"),1=>L("Пулемёт","Heavy MG"),
             2=>L("Ударная пушка","Siege gun"),_=>L("Зенит","Zenith")};
         if(slot==0&&unit==4&&east&&kind==1)return L("Осколочный","Fragmentation");
         if(slot==0)return Combat.Loadout(kind,unit,lang);
@@ -87,7 +87,11 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     }
     internal static string Roman(int grade)=>grade switch{3=>"III",2=>"II",_=>"I"};
 }
-public readonly record struct ServoPose(double Yaw,double Pitch,double Pulse);
+public readonly record struct ServoPose(double Yaw,double Pitch,double Pulse)
+{
+    public double Slam {get;init;}=default;
+    public double Seize {get;init;}=default;
+}
 public readonly record struct Pods(ServoPose Left,ServoPose Right,ServoPose Crown)
 {
     internal ServoPose At(int slot)=>slot==1?Left:slot==2?Right:Crown;

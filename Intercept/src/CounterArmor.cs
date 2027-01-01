@@ -52,13 +52,14 @@ public sealed partial class Combat
         V eye=b.Eye-new V(0,0,4);
         V delta=ship.Pose(Time).Center-eye;
         if(delta.Length>1450||!SeeCruiser(ship,eye,team))return false;
-        // A cassette is unguided. Lead by observed velocity; a turning
+        bool guidance=!carried&&Tech.Has(BaseFor(b.IsCt).Mask,Tech.Guidance);
+        // Unguided rounds lead by observed velocity. A turning
         // target may still get out of the way.
         const double sample=.18;
-        if(carried)
+        if(!guidance)
         {
             V drift=(ship.Pose(Time).Center-ship.Pose(Time-sample).Center)*(1/sample);
-            delta+=drift*(delta.Length/1070);
+            delta+=drift*(delta.Length/(carried?WeaponMesh.RocketSpeed:WeaponMesh.InterceptorSpeed));
         }
         V axis=delta.Unit;
         if(FirstContact(eye,eye+axis*110,team,b,eye,player,1,1).Fraction<1)return false;
@@ -68,7 +69,7 @@ public sealed partial class Combat
         else b.HasTube=false;
         b.Heading=Math.Atan2(axis.X,axis.Y);
         b.FiredAt=Time;b.NextShot=Time+weapon.Interval;b.VeilEnd=0;
-        LaunchRound(b,eye,axis,null,weapon,weapon.Damage,carried?0:ship.Id);
+        LaunchRound(b,eye,axis,null,weapon,weapon.Damage,guidance?ship.Id:0);
         interceptAt=Time+5.25;
         JournalEvent($"#{b.Id}   /   "+Armory.Name(weapon,b.IsCt)+"   →   "+ChassisName(5,ship.Side<0,Language));
         return true;

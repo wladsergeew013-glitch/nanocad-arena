@@ -117,12 +117,12 @@ internal static partial class WorldArt
     }
 
     private static void FrameLimb(Mesh m,V shoulder,V elbow,V wrist,V thigh,V knee,V ankle,V x,V f,V up,
-        int side,int paint,bool fine)
+        int side,int paint,bool fine,V shoulderAxis,V front)
     {
         V axis=x*side;
-        V pad=shoulder+axis*3.43+up*2.9;
+        V pad=shoulder+shoulderAxis*(side*3.43)+up*2.9;
         m.Bevel(shoulder+up*6,elbow,x,7.64,8.65,Joint,.68);
-        Pauldron(m,pad+up*2.09,x,f,up,side,paint,true);
+        Pauldron(m,pad+up*2.09,shoulderAxis,front,up,side,paint,true);
         // Elbow, forearm, thigh, telescoping shin and sole.
         var lower=wrist-elbow;
         m.Round(elbow-axis*5.91,elbow+axis*5.91,f,4.63,4.69,Joint);

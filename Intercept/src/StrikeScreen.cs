@@ -265,7 +265,7 @@ internal static class StrikeScreen
             L("Укажите конец","Choose an end point"):line?L("Укажите начало","Choose a start point"):L("Укажите центр","Choose a center");
         T(242,177,title,28);
         T(243,135,redirect?L("Приоритет целей в радиусе 25 м","Priority within a 25 m radius"):
-            ship?L("Приоритет 25 м    ·    патруль 36 с","25 m priority    ·    36 s patrol"):line?L("Длина 8–36 м    ·    ширина 7 м","Length 8–36 m    ·    Width 7 m"):L("Радиус 7 м    ·    7 зарядов","7 m radius    ·    7 charges"),19);
+            ship?L("Приоритет 25 м    ·    патруль 36 с","25 m priority    ·    36 s patrol"):line?L("Длина 8–36 м    ·    ширина 10 м","Length 8–36 m    ·    Width 10 m"):L("Радиус 10 м    ·    до 9 бомб","10 m radius    ·    up to 9 bombs"),19);
         T(243,100,redirect?(target.Course is {} flight?L("До нового района    ","Flight time    ")+flight.Duration.ToString("0.0")+L(" с"," s"):
             L("Выберите район на карте","Pick a sector on the map")):ship?L("Подлёт 4 с    ·    броня ","Inbound in 4 s    ·    hull ")+CruiserView.Armor:L("До первого взрыва    3,6 с","First impact after 3.6 s"),18,muted);
         R(242,74,490,1,blue);

@@ -52,10 +52,15 @@ public sealed partial class Combat
         heard.Clear();
         var radio=new List<Sound>();
         g.Played+=radio.Add;
-        var path=new AirPass(77,1,left,left,false,g.Time+.94,new[]{left},0);
+        var path=new AirPass(77,1,left,left,false,g.Time+AirPass.Warning,new[]{left},0);
         g.Time+=.1;
         var warning=next with{Time=g.Time,Trails=Array.Empty<Trail>(),Incoming=new[]{path}};
         g.HearRoom(warning);g.HearRoom(warning);
+        Check(radio.Count(x=>x==Sound.AirAlert)==1&&!heard.Any(v=>v.Kind==Sound.Flyby),
+            "air warning precedes engine arrival");
+        g.Time=path.Rush-.03;g.HearRoom(warning with{Time=g.Time});
+        Check(!heard.Any(v=>v.Kind==Sound.Flyby),"no engine before the release run");
+        g.Time+=.04;g.HearRoom(warning with{Time=g.Time});g.HearRoom(warning with{Time=g.Time});
         g.Time+=.04;g.HearRoom(warning with{Time=g.Time});
         Check(radio.Count(x=>x==Sound.AirAlert)==1&&heard.Count(v=>v.Kind==Sound.Flyby&&v.Pan>.5)==1,
             "guest receives air warning and directional flyby once");

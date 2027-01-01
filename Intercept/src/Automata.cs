@@ -55,7 +55,9 @@ internal static partial class WorldArt
                 knee=hip+(side*.17+f*(.19+.44*step)-Z).Unit*15.8;
                 toe=knee+(side*.08-f*(.27+.25*step)-Z).Unit*18.8;
             }
+            if(actor.Knock is {Caught:true})m.SurfaceId=GripPiece-(s<0?3:4);
             Strut(m,hip,knee,toe,side,f,r,actor.Suit,paint,light,fine,air);
+            if(actor.Knock is {Caught:true})m.SurfaceId=GripPiece-(s<0?1:2);
             var pivot=cage+rail*s*(actor.Suit==0?10:actor.Suit==2?18.52:13)+Z*2;
             ShoulderPlate(m,pivot,f,side,r,actor.Suit,paint,light,fine);
             if(specialist)

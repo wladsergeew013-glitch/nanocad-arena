@@ -1,16 +1,6 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
-    // One phase for the view model and the shoulder camera. Knuckles arrive at
-    // the hit plane after 180 ms, then the actuator draws back more slowly.
-    private static double Extension(double phase)
-    {
-        if(phase<=0||phase>=1)return 0;
-        const double hit=.18/.57;
-        double t=phase<hit?phase/hit:(1-phase)/(1-hit);
-        return t*t*(3-2*t);
-    }
-
     private static void Ram(Mesh m,V elbow,V wrist,V x,V up,int paint)
     {
         V shaft=wrist-elbow;
@@ -26,10 +16,20 @@ internal static partial class WorldArt
         }
     }
 
-    private static V Socket(WeaponMesh plan,V mount,V barrel,V across)=>
-        mount+barrel*(plan.Hip?3.5:7.33)-across.Cross(barrel)*(plan.Hip?.4:3.84);
+    private static V Socket(WeaponMesh plan,V mount,V barrel,V across,int hand=1)=>
+        plan.Hip?Yoke.Hold(mount,barrel,across,hand).Wrist:
+        plan.Collective?mount+barrel*7.33-across.Cross(barrel)*3.84:
+        TriggerGrip(mount,barrel,across,hand).Wrist;
 
-    private static void ArmMount(Mesh mesh,WeaponMesh plan,V mount,V barrel,V across,bool detail)
+    private static GripFrame TriggerGrip(V mount,V barrel,V across,int hand)
+    {
+        V up=across.Cross(barrel);
+        // Keep the index at the trigger. Knuckles wrap forward, thumb inboard.
+        return new(mount+barrel*11.37-up*6.8+across*(hand*.83),
+            (up+barrel*.16).Unit,(barrel-up*.16).Unit,across*hand);
+    }
+
+    private static void ArmMount(Mesh mesh,WeaponMesh plan,V mount,V barrel,V across,bool detail,int hand=1)
     {
         V up=across.Cross(barrel);
         V anchor=mount+barrel*7.33-up*3.84;
@@ -41,27 +41,21 @@ internal static partial class WorldArt
             mesh.Bevel(At(.64,-.42),At(6.7),across,5.74,5.32,Ballast,1.09);
             mesh.Bevel(At(2.92,-.28),At(5),across,6.41,5.87,ShellPlate,.97);
             mesh.Bevel(At(5),At(10.3),across,6.01,5.58,0xCC532D,.93);
-            if(!plan.SideGrip)
+            PowerGrip(mesh,Yoke.Hold(mount,barrel,across,hand),detail);
+            return;
+        }
+        if(!plan.Collective)
+        {
+            var palm=TriggerGrip(mount,barrel,across,hand);
+            mesh.Bevel(palm.At(4.14,.42,0),palm.At(-3.52,-.13,0),across,1.52,1.37,Joint,.83);
+            mesh.Bevel(palm.At(-3.31,-.13,0),palm.At(-4.4,-.14,0),across,1.73,1.47,AlloyEdge,.96);
+            mesh.Bevel(palm.Wrist-barrel*3,palm.Wrist+barrel*.25,across,4.82,4.18,Joint,.97);
+            mesh.Bevel(palm.Wrist-barrel*1.67,palm.Wrist-barrel*.22,across,4.87,4.31,Orange,.95);
+            Fist(mesh,palm,detail);
+            if(detail)
             {
-                mesh.Bevel(At(8,3.35),At(19.05,4.38),across,5.34,2.88,0xE15E2D,.84);
-                mesh.Bevel(At(18.9,4.55),At(23.12,4.17),across,4.6,2.4,0xCF532D,.75);
-                mesh.Bevel(At(10.85,6.7),At(18.41,7.36),across,3.17,.45,Ballast,.91);
-                if(detail)
-                {
-                    for(int i=0;i<5;i++)
-                    {
-                        V fin=At(11.63+1.35*i,7.2+.122*i);
-                        mesh.Bevel(fin-across*2.35,fin+across*2.35,barrel,.34,.19,0x839BB1);
-                    }
-                    for(int s=-1;s<=1;s+=2)
-                    {
-                        mesh.Bevel(At(9,4.88,s*4.29),At(19,5.94,s*3.86),across,.47,.65,ShellPlate);
-                        mesh.Round(At(5.1,2.23,s*5.36),At(13.71,2.3,s*5.15),up,.84,.91,Joint);
-                        mesh.Round(At(6.12,2.23,s*5.37),At(9.71,2.26,s*5.3),up,1.03,1.06,0x506178);
-                    }
-                    mesh.Bevel(At(19.45,6.81),At(20.32,6.61),across,2.19,.28,Ballast);
-                    mesh.Bevel(At(19.54,7.12),At(20.22,6.95),across,1.72,.094,0xFFCD68);
-                }
+                mesh.Bevel(palm.At(-2.87,-1.29,4.52),palm.At(2.26,-1.18,4.57),barrel,1.76,.56,Bone,.87);
+                mesh.Bevel(palm.At(-1.48,-1.25,5.08),palm.At(-.59,-1.24,5.08),barrel,1.5,.19,Orange);
             }
             return;
         }
@@ -71,16 +65,18 @@ internal static partial class WorldArt
 
     internal static ScreenPolygon[] LeftFist(double phase,ArmyPaint? color=null)
     {
-        double advance=Extension(phase);
+        var arm=new DriveFist(phase);
+        double advance=arm.Extend,wind=arm.Coil,pass=arm.Through;
         V eye=default,x=new(1,0,0),front=new(0,1,0);
-        V wrist=new(-20.2+16.58*advance,27.7+17*advance,-18.48+13.54*advance);
-        V elbow=new(-33.8+9*advance,1.5+9.3*advance,-32.2+13.4*advance);
-        V along=(front+x*(.17+.12*advance)+Z*(.07+.07*advance)).Unit;
+        V wrist=new(-20.2-4.9*wind+16*advance+6.34*pass,27.7-5.8*wind+17*advance-7.5*pass,-18.48+11.6*advance+5.9*wind+3.16*pass);
+        V elbow=new(-33.8-7*wind+18.7*advance+4*pass,1.5+14.3*advance,-32.2+14.7*advance+14.6*wind+5*pass);
+        V along=(front+x*(.17+.23*advance+.31*pass)+Z*(.07+.14*advance+.24*wind)).Unit;
         V across=along.Cross(Z).Unit;
         var mesh=new Mesh(eye,-6179,pivot:wrist){Gear=true};
         mesh.Uniform(color);
         Ram(mesh,elbow,wrist,across,across.Cross(along),0xCF532D);
         Gauntlet(mesh,wrist,across.Cross(along),across,along*(-1),0xF57C32);
+        LiveKnuckles(mesh,wrist,across.Cross(along),across,along*(-1),arm.Charge);
         var panels=new List<ScreenPolygon>(140);
         foreach(var face in mesh.Sorted(true))
         {
@@ -104,11 +100,11 @@ public static partial class ViewModels
         if(!arm.Active||game.Scoped||arm.Precision)return;
         if(arm.Left is not {} id)
         {
-            int k=(int)Math.Clamp(Math.Round(arm.Punch*38),0,38);
+            int k=(int)Math.Clamp(Math.Round(arm.Punch*64),0,64);
             var style=ArmyPaint.Active;
             var cache=Fists.GetOrCreateValue(style);
             if(!cache.TryGetValue(k,out var fist))
-                fist=cache.GetOrAdd(k,new Model(WorldArt.LeftFist(k/38d,style.For(false)),default));
+                fist=cache.GetOrAdd(k,new Model(WorldArt.LeftFist(k/64d,style.For(false)),default));
             shapes.AddRange(game.LeftHanded?fist.Left:fist.Panels);
             return;
         }

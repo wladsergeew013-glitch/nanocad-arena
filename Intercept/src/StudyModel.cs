@@ -22,12 +22,13 @@ internal static partial class WorldArt
         V x=new(1,0,0),y=new(0,1,0);
         int tint=east?0x25E7CF:0xFF8335,glow=east?0x93FFF2:0xFFE09A;
         V eye=(id switch{
-            4 or 5=>new V(-1,-.28,.19),
+            4 or 5 or Tech.Guidance=>new V(-1,-.28,.19),
             7 or 8 or Tech.Autopilot=>new V(.81,-.74,.47),
             13 or Tech.FactoryReserve=>new V(east?-1:1,-.48,.46),
             18=>new V(.35,-1,.16),
             _=>new V(.62,-1,.35)}).Unit;
         ScreenPolygon[] Profile(IEnumerable<Patch> parts)=>KitArt.Profile(parts,eye,380,123);
+        if(id==Tech.Guidance)return Profile(DisplayWeapon(WeaponMesh.Icebreaker,eye*480,.23,east));
         if(id is 4 or 5)
             return Profile(DisplayWeapon(Combat.Kits[id==4?"kite":"orion"],eye*480,.23,east));
         if(id is 7 or 8 or Tech.Autopilot)

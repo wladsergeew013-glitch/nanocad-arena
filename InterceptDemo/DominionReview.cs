@@ -63,6 +63,43 @@ internal sealed partial class GameWindow
             if(distinct.Count<2)throw new InvalidOperationException("Indistinguishable suit meshes");
             Save((support?"duty-":"armor-")+name,frame);
         }
+        Save("wrist",WorldArt.GripReview(report));
+        Save("wrist-cutaway",WorldArt.GripReview(report,true));
+        foreach(var (suffix,kit) in new[]{("rotor","cyclone"),("weld","m249"),("torch","aurora")})
+        {
+            var f=new Frame(new(),default,0,0);
+            PortHud.Box(f.Polygons,-800,-450,1600,900,0x0C1928);
+            for(int j=0;j<2;j++)
+            {
+                double x=(j-.5)*786;
+                PortHud.Box(f.Polygons,x-383,-322,766,680,0xC2CECD);
+                var actor=Subject(j+1) with{Kit=kit,Carry=0};
+                V sight=new V(.88,.54,.24).Unit;
+                V right=new V(0,0,1).Cross(sight).Unit;
+                V up=sight.Cross(right);
+                V centre=new(j==1?21:8,20,j==1?38:40);
+                double magnification=12.9;
+                V Project(V q)=>new V((q-centre).Dot(right)*magnification,(q-centre).Dot(up)*magnification,0);
+                int count=0;
+                foreach(var part in WorldArt.Soldier(actor,centre+sight*158,null))
+                {
+                    var row=Array.ConvertAll(part.Points,Project);
+                    row=WorldArt.Clip(row,q=>q.X+383);row=WorldArt.Clip(row,q=>383-q.X);
+                    row=WorldArt.Clip(row,q=>q.Y+322);row=WorldArt.Clip(row,q=>358-q.Y);
+                    if(row.Length>=3)
+                    {
+                        count++;
+                        f.Polygons.Add(new(Array.ConvertAll(row,q=>q+new V(x,0,0)),part.Color){Finish=part.Finish});
+                    }
+                }
+                if(count<100)throw new InvalidOperationException("Incomplete weapon pose "+kit);
+                report.WriteLine($"Hold {kit} / {j} / {count}");
+                f.Labels.Add(new(new V(x-366,-386,90),j==0?"ШТУРМОВИК   /   ДВЕ РУКИ":"ЭКЗОСКЕЛЕТ   /   ОДНА РУКА",25,0xFFF8DE));
+            }
+            f.Labels.Add(new(new V(-761,390,90),"ДОМИНИОН",27,0xFFA060));
+            f.Labels.Add(new(new V(-515,390,90),kit=="cyclone"?"CYCLONE 120":kit=="m249"?"WELD M60":"AURORA",26,0xDCE9EE));
+            Save("hold-"+suffix,f);
+        }
         foreach(bool light in new[]{false,true})
         foreach(var (suffix,turn) in new[]{("front",.0),("quarter",.49),("profile",1.24)})
         {
@@ -103,6 +140,10 @@ internal sealed partial class GameWindow
         new Combat(port,true,new CombatPreferences(9,1,4,10,Team.T,UiLanguage.Russian,false)).ReviewPower(new Player(port),Save,report);
         ColorReview(folder,Save,report);
         ChassisReview(Save,report);
+        ArmorReview(Save,report);
+        var range=Scene.Load(ArenaDefinition.Port);
+        new Combat(range,true,new CombatPreferences(9,1,4,10,Team.T,UiLanguage.Russian,false)).ReviewSiege(new Player(range),Save,report);
+        new Combat(range,true,new CombatPreferences(9,1,4,10,Team.CT,UiLanguage.Russian,false)).ReviewGlide(new Player(range),Save,report);
         new Combat(port,true,new CombatPreferences(9,1,4,10,Team.CT,UiLanguage.Russian,false)).ReviewThrusters(new Player(port),Save,report);
         byte[] Pixels(string key)=>File.ReadAllBytes(Path.Combine(folder,"dominion-wall-"+key+".png"));
         if(!Pixels("on").AsSpan().SequenceEqual(Pixels("off")))

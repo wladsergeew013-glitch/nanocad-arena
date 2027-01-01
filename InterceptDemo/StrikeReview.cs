@@ -59,6 +59,40 @@ public sealed partial class Combat
         {
             if(Language==UiLanguage.Russian||name=="line")AirFrame(pilot,f=>save(tag+name,f));
         }
+        void Watch(AirPass pass,double at,V eye,V target,string name)
+        {
+            if(Language!=UiLanguage.Russian)return;
+            var delta=target-eye;
+            var camera=new CameraPose(eye,Math.Atan2(delta.X,delta.Y),Math.Asin(delta.Z/delta.Length));
+            var watch=Snapshot() with{Time=at,ShoulderView=true,Hidden=false,Notice=""};
+            bool hidden=scene.HideInterface;
+            try
+            {
+                scene.HideInterface=true;
+                save(tag+name,scene.Render(at,camera,watch));
+            }
+            finally{scene.HideInterface=hidden;}
+        }
+        void Ordnance(AirPass pass)
+        {
+            Require(pass.Side==Side&&pass.Valid()&&pass.When(0)==pass.At&&pass.Last>=pass.At&&
+                pass.Radius==(pass.Line?180:360)&&pass.Impacts.Length<=(pass.Line?12:9),"flyover footprint");
+            var inbound=pass.Jet(pass.Rush-.83);
+            var exit=pass.Jet(pass.Last+.73);
+            Require(pass.Jet(pass.At-.5).Center.Z>760&&inbound.Forward.Z<-.05&&exit.Forward.Z>.1&&Math.Abs(exit.Across.Z)>.15,"dive and climb");
+            for(int i=0;i<pass.Impacts.Length;i++)
+            {
+                var t0=pass.Released(i);var t1=pass.When(i);var f=pass.Jet(t0);
+                var p0=pass.Bomb(i,t0);var p=pass.Bomb(i,(t0+t1)*.5);
+                Require((p0-AirPass.Rack(f,i)).Length<.001&&p0.Z<f.Center.Z&&p.Z<p0.Z&&p.Z>pass.Impacts[i].Z&&
+                    (p-p0).Dot(pass.Heading)>90&&(pass.Bomb(i,t1)-pass.Impacts[i]).Length<.001&&
+                    (i==0||pass.When(i)>=pass.When(i-1)-.0001),"from rail to contact "+i);
+            }
+            var drop=pass.Released(0)+.20;
+            var pose=pass.Jet(drop);
+            Watch(pass,drop,pose.Point(225,-343,-138),pose.Point(-19,0,-13),"release-"+(pass.Line?"line":"area"));
+            Watch(pass,pass.At-.29,pass.Jet(pass.At-.29).Point(-275,244,131),pass.Jet(pass.At-.29).Point(85,0,-69),"bank-"+(pass.Line?"line":"area"));
+        }
         // A straight, open run within one observer's reconnaissance circle.
         V center=default;
         bool Found()
@@ -132,6 +166,7 @@ public sealed partial class Combat
         Click(new(461,-180,0));
         Require(!callsOpen&&attacks.Count==1&&tickets==CallRules.CruiserPass&&Shots==0,"confirm once and suppress primary");
         var route=attacks.Single().Path;
+        Ordnance(route);
         Require(route.Valid()&&route.Line&&route.Impacts.Length>=4&&route.Impacts.Zip(route.Impacts.Skip(1)).All(p=>p.First.Y<p.Second.Y),"ordered pass");
         Require(StrikeProblem(5,Strongholds.Position(true),null,Side)!=""&&StrikeProblem(5,Strongholds.Position(false),null,Side)!="","both HQ zones");
         Require(StrikeProblem(6,new(TacticalView.East-33,110,64),new(TacticalView.East-33,442,64),Side)!="","map border");
@@ -186,11 +221,17 @@ public sealed partial class Combat
         var ally=soldiers.First(x=>!x.Enemy);
         ally.Eye=center;ally.Health=100;Bots.Add(ally);
         var order=attacks.Single().Path;int before=Kills;
-        Time=order.At+.05;StrikeTick(pilot);
+        Ordnance(order);
+        var middle=Array.FindIndex(order.Impacts,v=>AirPass.Span(v,center)<4);
+        Require(middle>=0,"center charge retained");
+        Time=order.When(middle)+.05;StrikeTick(pilot);
         Require(cluster.Length>=3&&cluster.All(x=>!x.Alive)&&Kills==before+cluster.Length,"open cluster");
         Time=order.At+2;StrikeTick(pilot);
         Require(run==5&&tickets==0&&ally.Health==100&&Health==100,"no cascading streak or team damage");
         Require(attacks.Count==0&&bursts.Count==order.Impacts.Length,"area resolves");
+        Require(Snapshot().Incoming.Length==0&&Snapshot().Departing.Any(x=>x.Id==order.Id&&x.Valid(true)),"egress has no hit or warning");
+        Time=order.Last+AirPass.PullAway+.01;StrikeTick(pilot);
+        Require(departing.Count==0&&bursts.Count==order.Impacts.Length,"egress cleanup");
         // A real wall must intercept blast pressure even when the target is
         // inside the circle. Search the loaded collision map for a street edge.
         var victim=cluster[0];victim.Health=100;victim.Vest=0;
@@ -236,9 +277,70 @@ public sealed partial class Combat
         var elapsed=ally.Travel;
         var here=ally.Eye;
         Require(EvadeStrike(ally,pilot,.04)&&((ally.Eye-here).Length>.01||ally.Travel>elapsed),"AI leaves threatened area");
-        caller.Streak=9;Time=hostile.At+.07;StrikeTick(pilot);
+        caller.Streak=9;Time=hostile.Last+.07;StrikeTick(pilot);
         Require(Health<previous&&caller.Streak==9,"hostile strike damages player without streak");
         ResetCalls();Bots.Clear();
-        Require(!callsOpen&&strike.Slot==0&&attacks.Count==0,"round cleanup");
+        Require(!callsOpen&&strike.Slot==0&&attacks.Count==0&&departing.Count==0,"round cleanup");
+        Bots.AddRange(soldiers);RestartRound(pilot,true);Time=freezeEnds+30;
+        TeamCredits=12500;home.Power=240;home.HQ.Metal=1500;
+        bool east=Side<0;
+        int gate=Strongholds.Gate(east);
+        foreach(var unit in Bots)unit.Eye=Strongholds.Rear(unit.IsCt);
+        lastEye=Strongholds.Rear(east);
+        var engineer=Squad().First(b=>b.Role==3);
+        sectors[gate]=new(gate,Side,Side,false);cursor=sectors[gate].Center;
+        BuildShelter(1,true,engineer.Id);MountGunport(gate,engineer);
+        var post=PortPivot(gate);var target=post+new V(236*Side,0,6);
+        pilot.Place(scene,post+new V(-76*Side,0,6),Side*Math.PI/2);
+        Advance(pilot,default,0);Advance(pilot,new(Actions:new int[]{'E'}),0);
+        Require(mannedPort==gate,"manned controls");
+        var defender=Bots.First(x=>x.Enemy);
+        defender.Eye=target;defender.Health=100;
+        int originalHits=Hits;
+        Advance(pilot,new(Fire:true),0);
+        var tracer=trails[^1];
+        Require(tracer.PortSlot==gate+1&&tracer.MountedGun&&tracer.Machine==east&&!tracer.Miss&&
+            Hits==originalHits+1&&(tracer.End-target).Length<32,"manned contact and exact endpoint");
+        Time+=.043;
+        var view=scene.Render(Time,RenderCamera(pilot),Snapshot());
+        Require(view.Polygons.Any(p=>p.FaceId==-5967),"gunport streak visible at sight");
+        if(Language==UiLanguage.Russian)save(tag+"gunport",view);
+        LeaveGunport();trails.Clear();
+        var fighter=new Base(home.HQ){Unit=3,Hull=412,Position=center+new V(0,0,450)};
+        var muzzle=fighter.Position+new V(0,51,0);var goal=center+new V(0,488,-39);
+        VehicleTrail(fighter,muzzle,goal,0xF5C974,true);
+        Require(trails is [{Aerial:true,Miss:false}]&&trails[0].Start==muzzle&&trails[0].End==goal,"air gun uses exact ray");
+        Time+=.089;
+        var viewer=center+new V(536,-367,138);var look=(muzzle+goal)*.5-viewer;
+        var passCamera=new CameraPose(viewer,Math.Atan2(look.X,look.Y),Math.Asin(look.Z/look.Length));
+        var shot=scene.Render(Time,passCamera,Snapshot() with{ShoulderView=true});
+        Require(shot.Polygons.Any(p=>p.FaceId==-5967),"air streak visible to infantry");
+        if(Language==UiLanguage.Russian)save(tag+"aerial",shot);
+        Time+=.23;
+        Require(!scene.Render(Time,passCamera,Snapshot() with{ShoulderView=true}).Polygons.Any(p=>p.FaceId==-5967),"aerial streak expires");
+        Key('H');Key('V');Require(Menu==SettingsMenu&&ShakePercent==100,"camera shake maximum");
+        Picture("camera");Key('V');Require(ShakePercent==0&&Preferences.Impact==0,"camera shake off saved");
+        Key('V');Require(ShakePercent==35,"light option");Key('V');Key('H');
+        Require(ShakePercent==70&&Preferences.Impact==null&&!MenuOpen,"camera defaults");
+        var impactBase=Snapshot() with{Wrecks=Array.Empty<ScrapHull>(),Landing=null,Bursts=Array.Empty<BlastView>()};
+        V eye=pilot.Eye,right=new V(1,0,0);
+        var close=new BlastView(39,eye+right*92,Time-.046,-Side,true){Radius=214};
+        var quake=impactBase with{Bursts=new[]{close}};
+        var shake=CameraImpact.Sample(quake,eye,right);
+        Require(Math.Abs(shake.Roll)>.003&&Math.Abs(shake.Magnification)>.004&&
+            Math.Abs(shake.Roll)>Math.Abs(CameraImpact.Sample(quake,eye-right*279,right).Roll),"near burst stronger");
+        Require(CameraImpact.Sample(quake,eye-right*650,right)==default&&CameraImpact.Sample(quake with{ShakePercent=0},eye,right)==default&&
+            CameraImpact.Sample(quake with{Time=Time+.66},eye,right)==default&&CameraImpact.Sample(quake with{Menu=6},eye,right)==default,"far off expired paused");
+        Require(CameraImpact.Sample(impactBase with{Landing=new(eye-new V(0,0,64),.05,1)},eye,right)!=default,"landing impact");
+        var stress=CameraImpact.Sample(quake with{Bursts=Enumerable.Repeat(close,32).ToArray()},eye,right);
+        Require(Math.Abs(stress.Roll)<=.037&&Math.Abs(stress.Magnification)<=.052,"bounded volley");
+        V up=new(0,0,1),axis=new(0,1,0);double focal=720;
+        shake.Apply(ref right,ref up,ref focal);
+        Require(Math.Abs(right.Dot(up))<1e-10&&Math.Abs(right.Dot(axis))+Math.Abs(up.Dot(axis))<1e-10&&focal>710,"optical axis unchanged");
+        if(Language==UiLanguage.Russian)
+        {
+            save(tag+"tremor",scene.Render(Time,RenderCamera(pilot),quake));
+            save(tag+"steady",scene.Render(Time,RenderCamera(pilot),quake with{ShakePercent=0}));
+        }
     }
 }

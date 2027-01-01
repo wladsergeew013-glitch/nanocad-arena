@@ -45,6 +45,13 @@ public static partial class ViewModels
         bool dropping=game.Weapon.Id=="icebreaker"&&game.Calls.Discard>0;
         double dx=Math.Sin(phase)*6*speed+kick*(game.Scoped?2:9)+reload*(dropping?224:-96);
         double dy=Math.Abs(Math.Cos(phase))*6*speed+kick*(game.Scoped?7:16)-reload*(dropping?523:120)-(game.Sprint?58:0);
+        if(game.Arm is {Active:true,Punch:>0,Left:null})
+        {
+            var a=new DriveFist(game.Arm.Punch);
+            tilt+=a.Coil*.063-.162*a.Extend;
+            dx+=a.Extend*125-a.Coil*37;
+            dy-=a.Extend*114+a.Coil*23;
+        }
         return new(Math.Cos(tilt),Math.Sin(tilt),dx,dy);
     }
     internal static V Muzzle(CombatSnapshot game)

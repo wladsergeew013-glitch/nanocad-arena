@@ -41,7 +41,7 @@ internal sealed record MatchPreset(int Version,string Map,CombatPreferences Team
         {
             var match=Read(game.Levels,path)??initial;
             var revised=match with{TeamSettings=match.TeamSettings with{
-                MouseSensitivity=game.MouseSensitivity,LeftHanded=game.LeftHanded}};
+                MouseSensitivity=game.MouseSensitivity,LeftHanded=game.LeftHanded,Impact=game.Preferences.Impact}};
             Save(revised,path);
             remember?.Invoke(revised);
         };

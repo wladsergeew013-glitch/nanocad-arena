@@ -20,7 +20,7 @@ public sealed partial class Combat
     private bool punchPending,armSafety;
     private string? loadingLeft;
     private readonly Dictionary<string,double> armDelays=new();
-    private const double ImpactAt=.18,RecoverAt=.57,StrikeReach=92;
+    private const double ImpactAt=DriveFist.Contact,RecoverAt=DriveFist.Duration,StrikeReach=92;
     private bool GunFrame=>Progression&&suit==2&&Weapon.Category==5&&!Infiltrator;
     private bool ExoWeapon=>GunFrame&&(Side>0||PairedGun()!=null);
     private bool ExoReady=>ExoWeapon&&!WeaponHidden&&!Dead&&!Driving&&!InSupport&&!DroppingTube&&
@@ -110,7 +110,8 @@ public sealed partial class Combat
         if(hit.Kind==MossTarget.Actor&&hit.Victim is {} victim)
         {
             Hits++;
-            Damage(victim,185,true,point,item:"POWER FIST",source:start,impact:DamageType.Blade);
+            Damage(victim,185,true,point,item:"POWER FIST",source:start,impact:DamageType.Blade,shotModules:Module.None,
+                knock:victim.IsCt?new BreakPose(punchDirection,point,0):null);
         }
         else if(hit.Kind==MossTarget.Hull&&hit.Vehicle is {} target)
             HitUnit(target,108,true);
@@ -119,8 +120,8 @@ public sealed partial class Combat
             var change=StrikeSolid(hit.Kind,hit.Id,hit.Vehicle,Side,Kits["knife"],138,true);
             if(change.Before>change.After)Confirm(change.Before-change.After,change.After==0);
         }
-        AddImpact(new(point,Time,false){Spark=true,Normal=punchDirection*(-1)});
-        CloseSound(Sound.EdgeHit,point,true);
+        AddImpact(new(point,Time,false){Pulse=true,Spark=true,Normal=punchDirection*(-1)});
+        CloseSound(Sound.PowerFist,point,true);
     }
     private void ArmTrigger(CameraPose camera)
     {

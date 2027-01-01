@@ -38,6 +38,40 @@ public sealed partial class Combat
             return false;
         }
         Test(Lane(),"empty lane");
+        int flights=0;
+        foreach(bool east in new[]{false,true})
+        foreach(double dt in new[]{.08,.025,1d/120})
+        foreach(bool crossing in new[]{false,true})
+        foreach(bool guidance in new[]{false,true})
+        {
+            var g=Range(scene,east,out var p);
+            var jet=g.rival;
+            jet.Unit=3;jet.AirUntil=0;jet.Hull=HullCapacity(3);
+            // Fastest light-alloy engine on boost. Start just inside the
+            // nominal lock radius so a straight chase needs more than 90 m.
+            var velocity=(crossing?new V(0,1,0):axis)*(MaxVelocity(3)*1.25*1.38);
+            jet.Position=new V(2050,550,1100);
+            var eye=g.lastEye=UnitCenter(jet)-axis*3190;
+            g.lastYaw=Math.PI/2;g.lastPitch=0;g.singleReady=true;
+            var pose=new CameraPose(eye,g.lastYaw,0);
+            g.home.HQ.Lab=1;g.home.Science=18;
+            if(guidance)g.Study(g.home,Tech.Guidance,true);
+            string label=$"fast aircraft {east} / {dt} / cross {crossing} / lock {guidance}";
+            for(int i=0;i<55;i++){g.Time+=.025;g.AimTube(pose,.025,i==0);}
+            Test(g.sightUp&&g.liftTime==1&&g.ScopeView().Lock==(guidance?1:0)&&g.home.Science==(guidance?0:18),label+" research");
+            g.ShootTube(eye,axis);
+            Test(g.roundsInFlight.Single().Guided==guidance&&g.roundsInFlight.Single().Speed>velocity.Length*3,label+" release");
+            double at=g.Time;
+            while(g.roundsInFlight.Count!=0&&g.Time<at+3)
+            {
+                g.mossCenters[jet]=UnitCenter(jet);jet.Position+=velocity*dt;
+                g.previousFrame=g.Time;g.Time+=dt;g.TickRounds(p,dt);
+            }
+            Test(!g.roundsInFlight.Any()&&g.Hits==(guidance?1:0)&&
+                (guidance?g.rocketHit.Kind==MossTarget.Hull:g.rocketHit.Kind==MossTarget.Range),label+" "+g.rocketHit);
+            flights++;
+        }
+        Console.WriteLine($"PASS {flights} max-boost aircraft, pursuit and crossing, lab gate, 12.5/40/120 Hz");
         Console.WriteLine($"Lane at {origin.X:F0}, {origin.Y:F0}, {origin.Z:F0}");
         foreach(bool east in new[]{false,true})
         foreach(double dt in new[]{.08,.025,1d/120})
@@ -52,7 +86,7 @@ public sealed partial class Combat
             // Hand impacts have no artificial range cutoff. Use a short safety
             // fuse here to exercise exact terminal contact and splash beyond it.
             double max=orb?hand?200:720:kit.Range;
-            double seconds=hand?.4:orb?OrbLife:weapon=="moss"?MossDuration:max/(weapon=="salvo"?1070:1680);
+            double seconds=hand?.4:orb?OrbLife:weapon=="moss"?MossDuration:max/(weapon=="salvo"?WeaponMesh.RocketSpeed:1680);
             string info=$"{weapon} CT={east} dt={dt:F4} moving={moves} limit +{over}";
             battle.Equip(kit,true);
             var bot=new Bot{IsCt=!east,Enemy=true,Id=2,Health=800};
@@ -137,7 +171,7 @@ public sealed partial class Combat
             g.Bots.Add(bot);
             // Cross the lane at constant speed. For grazing shots keep
             // lateral offset fixed through the entire frame.
-            V Target(double t)=>origin+new V(distance,offset==0?(t-(distance-13)/1070)*260:offset,16);
+            V Target(double t)=>origin+new V(distance,offset==0?(t-(distance-13)/WeaponMesh.InterceptorSpeed)*260:offset,16);
             bot.Eye=Target(0);
             g.lastEye=origin;g.singleReady=true;
             if(zoom){g.sightUp=true;g.liftTime=1;}

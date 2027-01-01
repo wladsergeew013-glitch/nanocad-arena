@@ -7,7 +7,7 @@ internal static partial class CommandScreen
     private const int StudyWidth=267,StudyHeight=57;
     private static int Row(int i)=>i switch
     {
-        <6=>i/3,18 or 19 or 20=>2,6 or 7 or 8=>3,Tech.FactoryReserve or Tech.Autopilot=>4,
+        <6=>i/3,18 or 19 or 20=>2,6 or 7 or 8=>3,Tech.FactoryReserve or Tech.Autopilot or Tech.Guidance=>4,
         9 or 10 or 11=>5,12 or 13 or 14=>6,15 or 16 or 17=>7,_=>8
     };
     private static V Node(int i)=>new(-628+298*(Tech.LabTier(i)-1),198-69*Row(i),0);
@@ -44,7 +44,7 @@ internal static partial class CommandScreen
         void T(double x,double y,string text,double size,int c)=>labels.Add(new(new(x,y,90),text,size,c));
         string Topic(int id)=>Tech.Topic(id,h.East,g.Language);
         string[] group={L("Защита","Defense"),L("Арсенал","Arsenal"),L("Пехота","Infantry"),
-            L("Техника","Vehicles"),L("Завод","Factory"),L("Редуты","Outposts"),
+            L("Техника","Vehicles"),L("Системы","Systems"),L("Редуты","Outposts"),
             L("Энергия","Power"),L("Ремонт","Repair"),L("Влияние","Influence")};
         int[] tint={0x75B8FF,0xF9A56F,0x79D6E4,0xFBC46A,0xFBC46A,0xFF917E,0x81C8FA,0x72DFB6,0xFFDB71};
         int Prev(int i)=>i==Tech.Autopilot&&h.East?-1:Tech.Previous(i);
@@ -123,12 +123,12 @@ internal static partial class CommandScreen
             StudyBadge(shapes,i,p+new V(28,29,0),glyph,opened||owned||chosen?ink:0x92A9B8);
             string title=Topic(i);
             T(p.X+57,p.Y+31,title,Math.Min(18.5,265d/title.Length),text);
-            if(i<9||i==Tech.FactoryReserve)
+            if(i<9||i is Tech.FactoryReserve or Tech.Guidance)
             {
                 R(p.X+58,p.Y+7,21,18,0x253C4C);
-                T(p.X+64,p.Y+9,i==Tech.FactoryReserve?"R":(i+1).ToString(),14,soft);
+                T(p.X+64,p.Y+9,i==Tech.FactoryReserve?"R":i==Tech.Guidance?"U":(i+1).ToString(),14,soft);
             }
-            int x=i<9||i==Tech.FactoryReserve?88:57;
+            int x=i<9||i is Tech.FactoryReserve or Tech.Guidance?88:57;
             string state=owned?i==Tech.Autopilot&&h.East?L("Встроен","Native"):L("Изучено","Researched"):
                 !Lab(i)?L("Нужна лаб. ","Need lab ")+Rig.Roman(Tech.LabTier(i)):
                 !opened?L("Закрыто","Locked"):h.Science<Tech.Price(i)?L("Копим ОИ","Need RP"):L("Доступно","Available");
@@ -166,6 +166,7 @@ internal static partial class CommandScreen
         }
         shapes.AddRange(WorldArt.Specimen(active,h.East));
         string effect=active switch{
+            Tech.Guidance=>h.East?L("Наведение ракет RIFT","RIFT missile guidance"):L("Наведение ракет «Ледокола»","ICEBREAKER missile guidance"),
             Tech.FactoryReserve=>L("Машина бесплатно через 90 с","One free vehicle after 90 s"),
             Tech.Autopilot=>h.East?L("Машины автономны изначально","Vehicles are autonomous by default"):
                 L("Машинам больше не нужен пилот","Vehicles no longer need pilots"),
@@ -197,6 +198,7 @@ internal static partial class CommandScreen
             19 or 20=>L("Новые места пополняются за влияние","New units still cost influence"),
             Tech.Autopilot=>h.East?L("Уже действует для Коллектива","Native to the Collective"):
                 L("Пилоты вернутся в отряд","Pilots return to the squad"),
+            Tech.Guidance=>L("ПКМ   Держите цель в прицеле 0,68 с","RMB   Keep target in sight for 0.68 s"),
             Tech.FactoryReserve=>L("Повтор через 90 с   ·   M → V → U / O","Replacement in 90 s   ·   M → V → U / O"),
             _=>L("Штаб  ","HQ  ")+amount+(done?"":" → "+(amount+Tech.IncomeStep))+L(" ВЛ / 5 с"," INF / 5 s")};
         T(311,35,effect,Math.Min(20,674d/effect.Length),ink);
@@ -242,7 +244,7 @@ internal static partial class CommandScreen
         if(!done)T(533,-355,(h.Science<cost?L("Не хватает  ","Missing  "):L("Останется  ","Remaining  "))+
             Math.Abs(h.Science-cost)+L(" ОИ"," RP"),15,h.Science<cost?gold:cold);
         if(g.Notice.Length==0)
-            T(-742,-435,L("ЛКМ    Подробнее      1–9    Выбор      R    Заводской резерв      Enter    Изучить",
-                "LMB    Inspect      1–9    Select      R    Factory reserve      Enter    Research"),16,soft);
+            T(-742,-435,L("ЛКМ    Подробнее      1–9    Выбор      R    Заводской резерв      U    Захват цели      Enter    Изучить",
+                "LMB    Inspect      1–9    Select      R    Factory reserve      U    Target lock      Enter    Research"),16,soft);
     }
 }

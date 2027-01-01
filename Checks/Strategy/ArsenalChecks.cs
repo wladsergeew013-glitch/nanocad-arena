@@ -122,7 +122,14 @@ public sealed partial class Combat
         var g=Range(scene,east,out var player);
         var kit=Kits["salvo"];
         g.xp=260;g.TeamCredits=1250;g.licenses|=7;
-        foreach(int suit in new[]{0,1})
+        if(!east)
+        {
+            var assault=Range(scene,false,out _);
+            assault.suit=1;assault.xp=260;assault.TeamCredits=1250;assault.licenses|=7;
+            ExpectArms(assault.Buy(kit)&&assault.TeamCredits==1250-Army.EquipmentCost(kit.Id)&&
+                assault.Owns(kit.Id)&&assault.MaxSpeed<170,"two-handed medium launcher at full cost");
+        }
+        foreach(int suit in east?new[]{0,1}:new[]{0})
         {
             g.suit=suit;
             ExpectArms(!g.Buy(kit)&&g.TeamCredits==1250&&!g.Owns(kit.Id),"no free launcher");
@@ -170,11 +177,13 @@ public sealed partial class Combat
         // This straight stretch of frozen canal is long enough for an
         // unassisted round to miss a laterally moving vehicle.
         for(int armor=0;armor<=2;armor++)
-        foreach(var mode in new[]{"direct","lock","air","lost","armour","rift"})
+        foreach(var mode in new[]{"direct","optic","lock","air","lost","armour","rift"})
         {
             bool east=mode=="rift",direct=mode=="direct";
             var g=Range(scene,east,out var player);
             g.suit=armor;
+            bool assisted=!direct&&mode!="optic";
+            if(assisted)g.home.Mask|=1<<Tech.Guidance;
             g.SendTube(g.lastEye,east,0,0);
             g.Time+=FallTime+.1;g.UseBox(0);
             ExpectArms(g.tubeCarried&&g.singleReady,"pickup before launcher trial");
@@ -191,6 +200,10 @@ public sealed partial class Combat
                 if(enemy.Unit!=0)
                 {
                     double distance=(frame-62)*(frame<62?2.36:5.72);
+                    // The replacement leaves by a different lane. A fast rocket
+                    // already leading the first hull may hit a replacement
+                    // that stays on the exact same course even with no lock.
+                    if(mode=="lost"&&frame>=80)distance+=240;
                     enemy.Position=point+across*distance;
                     enemy.Travel+=frame<62?2.36:5.72;
                 }
@@ -205,9 +218,9 @@ public sealed partial class Combat
                 }
             }
             string report=$"{mode} / armor {armor} / {g.Shots} shot / {g.Hits} hits / {enemy.Hull} HP / {g.salvage.Count} wrecks";
-            ExpectArms(g.Shots==1&&!g.singleReady&&raised!=direct&&locked!=direct&&tracking!=direct,report+" scope");
+            ExpectArms(g.Shots==1&&!g.singleReady&&raised!=direct&&locked==assisted&&tracking==assisted,report+" scope");
             if(mode=="lost")ExpectArms(dropped&&g.Hits==0,report+" no reacquire on replacement");
-            else if(direct)ExpectArms(g.Hits==0&&enemy.Hull==255,report+" evasion");
+            else if(!assisted)ExpectArms(g.Hits==0&&enemy.Hull==255,report+" evasion");
             else if(mode=="armour")ExpectArms(g.Hits==1&&enemy.Hull==280&&g.salvage.Count==0,report);
             else ExpectArms(g.Hits==1&&enemy.Unit==0&&g.salvage.Count==1&&g.salvage[0].Value>0&&g.salvage[0].Paths is {Length:>2},report);
             Console.WriteLine("PASS "+report);

@@ -43,11 +43,11 @@ public sealed partial class Combat
             At(Sound.Retro,p.Position+new V(0,0,p.Height(now.Time)));
         foreach(var p in now.Posts)if(Fresh(p.Landed))At(Sound.Footing,p.Position,true);
     }
-    private void EmplacedTrace(V a,V b,bool ion,bool personal=false)
+    private void EmplacedTrace(V a,V b,bool ion,bool personal=false,int portSlot=0,bool contact=true)
     {
         if(trails.Count>=32)trails.RemoveAt(0);
         trails.Add(new(a,b,Time,ion?0x68FFE0:0xFFCC6C)
-            {Kind=ion?TrailKind.Plasma:TrailKind.Bullet,MountedGun=true,Machine=ion,Size=ion?4:1.55,Life=ion?.16:.106});
+            {Kind=ion?TrailKind.Plasma:TrailKind.Bullet,MountedGun=true,Machine=ion,Size=ion?4:1.55,PortSlot=portSlot,Miss=!contact,Life=portSlot>0?.179:ion?.16:.106});
         if(personal)Cue(ion?Sound.Sentry:Sound.Rotary);
         else
         {

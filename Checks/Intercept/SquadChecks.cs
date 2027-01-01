@@ -151,7 +151,7 @@ internal static class SquadChecks
             at.Eye=previous;
             var infantry=g.Bots.Where(b=>!b.Enemy&&b.Alive&&b.Role!=2).Take(2).ToArray();
             void Down(Combat.Bot b,bool critical)=>typeof(Combat).GetMethod("Damage",Flags)!.Invoke(g,
-                new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null});
+                new object?[]{b,500d,false,b.Eye,null,null,critical,null,null,null,null,null});
             Down(infantry[0],false);Down(infantry[1],true);Down(g.Bots.First(b=>b.Enemy),false);
             var board=g.Snapshot() with{Score=true};
             Check(board.Strength(east) is {Count:10,Foot:7,Pilots:1,Wounded:1,Returning:1},"exclusive duty buckets");

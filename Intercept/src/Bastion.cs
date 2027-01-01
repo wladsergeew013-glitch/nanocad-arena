@@ -2,20 +2,6 @@ namespace CadDustLab;
 
 public sealed partial class Combat
 {
-    // Both triggers carry their own aim, fire clock and wind-up. The G
-    // shortcut is simply another request to the first installed gauntlet.
-    private void BastionPulse()
-    {
-        if(!WalkingRig||!CanFight)return;
-        for(int i=1;i<=2;i++)
-        {
-            var s=home.Servos[i-1];
-            if(home.GearSet.At(i).Kind!=0||s.Next>Time)continue;
-            StartFist(s,home.GearSet.At(i),true);
-            return;
-        }
-    }
-
     private static double ArmElevation(Part part)=>part.Kind==3?Math.PI/2:1.2;
 
     private void TrackArms(double dt)
@@ -45,14 +31,36 @@ public sealed partial class Combat
         {
             var part=b.GearSet.At(slot);
             var servo=b.Servos[slot-1];
-            if(servo.Punch&&Time>=servo.Burst+.21)
+            if(servo.Gripped!=null)GripTick(b,slot);
+            if(Time-servo.GripAt<BreakPose.Release)continue;
+            if(servo.SlamPending)QuakeTick(b,slot,player);
+            if(Time-servo.SlamStart<RamStroke.Duration)continue;
+            if(servo.Punch&&Time>=servo.Burst+RamStroke.Jab)
             {
                 servo.Punch=false;
                 if(part.Kind==0)StrikeFist(b,slot,player);
             }
-            if(driven||!b.Autonomous&&b.Driver is not {Pilot:true,Health:>0}||servo.Punch)continue;
+            if(servo.Gripped!=null||driven||!b.Autonomous&&b.Driver is not {Pilot:true,Health:>0}||servo.Punch)continue;
             if(Time<servo.Scan){servo.Turn(dt);continue;}
             servo.Scan=Time+.11;
+            if(part.Kind==0&&b.SlamReady<=Time&&servo.Next<=Time)
+            {
+                V hull=UnitCenter(b);
+                bool breach=false;
+                foreach(var wall in scene.Shelters)
+                {
+                    if(wall.Side>=0||endurance[wall.Slot]<=0)continue;
+                    V face=NearestFace(wall,hull);
+                    if((face-hull).Length>230)continue;
+                    var contact=FirstSolid(hull,face,1,ignore:b);
+                    if(contact.Fraction>=.999||contact.Kind==MossTarget.Facility){breach=true;break;}
+                }
+                int close=0;
+                foreach(var target in Bots)
+                    if(target.IsCt&&target.Alive&&!target.Pilot&&Across(target.Eye,hull)<195&&
+                        FireTrace(hull,target.Eye,b)>.999&&++close>=2)break;
+                if((breach||close>=2)&&BeginSlam(b,false))continue;
+            }
             var frame=FrameFor(b,false);
             var origin=frame.World(Hardpoint.Turn(Hardpoint.Center(4,false,slot),b.Course));
             double best=Rig.ArmRange(part.Kind);
@@ -98,7 +106,7 @@ public sealed partial class Combat
     private void AimArm(Base b,int slot,V target,Player player,double dt,bool fire,bool personal,bool airborne,bool world)
     {
         var arm=b.Servos[slot-1];
-        if(arm.Punch)return;
+        if(arm.Punch||Time-arm.GripAt<BreakPose.Release||Time-arm.SlamStart<RamStroke.Duration)return;
         Part part=b.GearSet.At(slot);
         var frame=FrameFor(b,false);
         V socket=Hardpoint.Turn(Hardpoint.Center(4,false,slot),b.Course);
@@ -192,12 +200,29 @@ public sealed partial class Combat
         }
         bool personal=arm.Personal;
         double amount=Rig.ArmDamage(b.GearSet.At(slot));
+        Bot? aligned=null;
+        V jaw=GripHub(b,slot,frame,0);
+        double best=48;
+        foreach(var bot in Bots)
+        {
+            if(!bot.Alive||bot.Pilot||!bot.IsCt||bot==seat)continue;
+            var chest=bot.Eye-new V(0,0,21);
+            double distance=(jaw-chest).Length;
+            if(distance>=best||!Within(chest)||FireTrace(chest,jaw,b,null)<.998)continue;
+            aligned=bot;best=distance;
+        }
         foreach(var bot in Bots)
         {
             var chest=bot.Eye-new V(0,0,21);
             if(!bot.Alive||bot.Pilot||!bot.IsCt||!Within(chest))continue;
             if(personal)Hits++;
-            Damage(bot,amount,personal,chest,item:"BASTION",source:start,impact:DamageType.Standard,shotModules:Module.None);
+            Damage(bot,amount,personal,chest,item:"BASTION",source:start,impact:DamageType.Standard,shotModules:Module.None,
+                knock:bot==aligned?new BreakPose(axis,jaw,slot==1?1:-1):null);
+            if(bot==aligned&&!bot.Alive&&bot.Knock is {Caught:true})
+            {
+                arm.Gripped=bot;arm.GripAt=Time;
+                arm.Next=Math.Max(arm.Next,Time+BreakPose.Release);
+            }
         }
         if(Side<0&&!Driving&&!Dead&&Within(player.Eye-new V(0,0,21)))HurtPlayer(amount,player,start);
         foreach(var unit in BaseFor(true).Vehicles)

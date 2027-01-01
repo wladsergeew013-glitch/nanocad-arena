@@ -157,7 +157,7 @@ public sealed partial class Combat
         {
             hold=0;
             var box=crates[crate];
-            bool ordnance=!box.Launcher&&!box.Health&&!Infiltrator;
+            bool ordnance=OffersGrenade(box);
             hint=ordnance?Language.Pick("E   Патроны    X   +1 граната    ","E   Ammo    X   +1 grenade    ")+box.Uses+" / 4":
                 box.Launcher?Language.Pick("E   ПОДОБРАТЬ   ","E   PICK UP   ")+CallRules.Name(1,box.East,Language):
                 "E   "+ToolHud.Name(box.Health?1:0,Language,box.East)+"   "+box.Uses+" / 4";

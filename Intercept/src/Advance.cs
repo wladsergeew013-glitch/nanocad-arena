@@ -27,18 +27,18 @@ public sealed partial class Combat
         if(Throwing)
         {
             if(localThrow.Pressed>=0)
-                keys=keys with{Actions=null,Aim=false,Middle=false,UseHeld=false,ToolHeld=false,Walk=false};
+                keys=keys with{Actions=null,Aim=false,Middle=false,UseHeld=false,ToolHeld=false,WeaponHeld=false,Walk=false};
             else if(keys.Aim||keys.Actions?.Any(k=>k is 27 or 'G')==true)
             {
                 localThrow.Lifted=false;
                 latchFire|=keys.Fire;
-                keys=keys with{Actions=null,Fire=false,Aim=false,Middle=false,UseHeld=false,ToolHeld=false};
+                keys=keys with{Actions=null,Fire=false,Aim=false,Middle=false,UseHeld=false,ToolHeld=false,WeaponHeld=false};
                 mouseHeld=true;
             }
             else if(keys.Actions?.Any(k=>k!='J')==true)localThrow.Lifted=false;
         }
         var raw=keys;
-        bool kitInput=ReadFieldKit(ref keys,dt);
+        bool kitInput=ReadWeaponRing(ref keys,dt)||ReadFieldKit(ref keys,dt);
         int aimPort=mannedPort;
         bool entered=Driving,hadMap=MapOpen,inFlight=landingPlayer;var previousSide=PlayerTeam;
         bool language = LanguageMenuInput(keys);

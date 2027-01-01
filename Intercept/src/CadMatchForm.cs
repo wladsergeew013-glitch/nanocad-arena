@@ -233,6 +233,7 @@ internal sealed class CadMatchForm:Form
         var value=new GameInput(Axis(Keys.W,Keys.S),Axis(Keys.D,Keys.A),Key(Keys.ShiftKey),
             pos.X-middlePoint.X,pos.Y-middlePoint.Y,fire||tap,aim,actions.Drain(),Key(Keys.Space)||jump,
             Key(Keys.ControlKey),Key(Keys.Tab)){UseHeld=Key(Keys.E),SpaceHeld=Key(Keys.Space),
+            WeaponHeld=Key(Keys.D1)||Key(Keys.NumPad1),
             ToolHeld=Key(Keys.D5)||Key(Keys.NumPad5),RightHeld=right,Middle=middle||midTap,
             PointerScale=Math.Max(1600d/Math.Max(1,ClientSize.Width),900d/Math.Max(1,ClientSize.Height))};
         tap=aim=jump=midTap=false;

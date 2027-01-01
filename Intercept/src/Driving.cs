@@ -40,6 +40,7 @@ public sealed partial class Combat
     private double EntryLeft=>Driving?Math.Clamp((entryEnds-Time)/EntryDuration,0,1):0;
     private double waitUntil {get=>home.ReservedUntil;set=>home.ReservedUntil=value;}
     private const double GroundCabinRise=.12;
+    private double glideSpeed;
     private double driveSpeed,driveCharge=1,orbit,drivePitch,stuckUntil;
     private bool braking,cockpit,preferCabin=true;
     private V lastLanding;
@@ -77,7 +78,7 @@ public sealed partial class Combat
     }
     private DriverView DriverState()=>Demolition||home.Unit==0?default:
         new(Driving,NearbyChassis(lastEye) is not null,
-            Math.Max(0,waitUntil-Time),approaching?.Id??0,driveSpeed,driveCharge,stuckUntil>Time,
+            Math.Max(0,waitUntil-Time),approaching?.Id??0,home.Glide!=null?glideSpeed:driveSpeed,driveCharge,stuckUntil>Time,
             Math.Max(0,home.NextAttack-Time),home.Course,home.Unit==3?Math.Max(0,home.Position.Z-FlightRules.Deck):0,braking,cockpit)
         {
             Landing=landingPad.HasValue,Zoom=Magnification,CameraObstructed=cockpit&&!preferCabin,Entry=EntryLeft,Progress=TravelStatus(),Sight=Driving?sight:default,
@@ -116,6 +117,7 @@ public sealed partial class Combat
         if(Demolition||!Rounds||Dead||RoundResult.Length>0)return;
         if(Driving)
         {
+            if(home.Glide!=null){Show("Дождитесь посадки","Wait for touchdown");return;}
             V deck=home.Position;
             if(home.Unit==3)
             {
@@ -211,7 +213,15 @@ public sealed partial class Combat
         if(!CanFight){BlockPilotButtons(input);SyncCamera();return;}
         if(landingPad.HasValue&&(input.Jump||input.SpaceHeld||input.Duck||input.Strafe!=0||input.Forward!=0))
             CancelLanding();
-        bool brake=braking||!air&&(input.SpaceHeld||input.Jump);
+        var prior=home.Position;
+        if(FlyGlider(home))
+        {
+            glideSpeed=dt>0?Across(prior,home.Position)/dt:0;
+            driveCharge=Math.Min(1,driveCharge+dt*.145*RoleRate(CareerRole.Pilot));
+            SyncCamera();TrackView(input,dt);return;
+        }
+        bool braced=WalkingRig&&Time<home.SlamReady-RamStroke.Reset+RamStroke.Hold;
+        bool brake=braced||braking||!air&&(input.SpaceHeld||input.Jump);
         double throttle=brake?0:Math.Clamp(input.Forward,-1,1);
         bool boosting=throttle>0&&input.Walk&&driveCharge>.005;
         driveCharge=Math.Clamp(driveCharge+dt*(boosting?-.32:input.Walk?0:.145*RoleRate(CareerRole.Pilot)),0,1);
@@ -222,7 +232,7 @@ public sealed partial class Combat
         double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
         driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
         if(braking&&driveSpeed==0)braking=false;
-        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16)*RoleRate(CareerRole.Pilot,true);
+        double turn=braced?0:-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16)*RoleRate(CareerRole.Pilot,true);
         double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
         if(turn!=0)
         {
@@ -316,7 +326,7 @@ public sealed partial class Combat
         if(home.GearSet.Cannon(home.Unit,Side<0)&&kick>=0&&kick<.34)
         {
             double shake=Math.Sin(17*kick)*Math.Exp(-9*kick)*(.34-kick)/.34;
-            chase=chase with{Pitch=chase.Pitch+shake*(cockpit?.043:.023)};
+            chase=chase with{Pitch=chase.Pitch+shake*(cockpit?.043:.023)*ShakePercent/100d};
         }
         chase=chase with{Pitch=Math.Clamp(chase.Pitch,-FlightRules.PitchLimit,FlightRules.PitchLimit)};
         lastEye=home.Unit==3?center:home.Position;lastYaw=yaw;

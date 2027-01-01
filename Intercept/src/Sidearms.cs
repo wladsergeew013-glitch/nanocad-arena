@@ -116,14 +116,6 @@ internal sealed partial class WeaponMesh
                 Tube(tail-.62,tail-.55,.66,signal,z:dz,level:1);
                 break;
         }
-        double crown=Sight-1.42;
-        for(int s=-1;s<=1;s+=2)
-        {
-            Box(12,13.27,crown+.04,.41,.58,Seal,.81*s,level:1);
-            Box(11.9,11.99,crown+.26,.215,.23,signal,.81*s,level:2);
-        }
-        double fore=gun.Id=="usp"?21.65:gun.Id=="arc"?16.4:Mouth.Y-2.95;
-        Box(fore,fore+1,crown,.38,.71,Seal,level:1);
-        Box(fore-.12,fore,crown+.39,.17,.22,signal,level:2);
+        FrontPost=gun.Id=="usp"?21.65:gun.Id=="arc"?19.85:Mouth.Y-2.95;
     }
 }

@@ -164,6 +164,7 @@ public sealed partial class FolderMatch : IDisposable
                            f.SpentBrass is {Length:<=10}&&f.SpentBrass.All(x=>x>=0&&x<.56)&&
                            f.Streams is {Length:<=20}&&f.Streams.All(j=>j.Valid())&&
                            f.Incoming is {Length:<=4}&&f.Incoming.All(x=>x.Valid())&&
+                           f.Departing is {Length:<=4}&&f.Departing.All(x=>x.Valid(true))&&
                            (f.Cruiser==null||f.Cruiser.Value.Valid())&&
                            f.Breaches is {Length:<=BreachView.Limit}&&f.Breaches.All(p=>p.Valid)&&
                            ValidFleet(f)&&
@@ -247,7 +248,7 @@ public sealed partial class Combat
     public CameraPose ViewPose(Player player)=>IsGuest&&link!.Latest is {} w?w.Camera:RenderCamera(player);
     public CombatSnapshot ViewState()
     {
-        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score,LeftHanded=LeftHanded,MouseSensitivity=MouseSensitivity};
+        if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score,LeftHanded=LeftHanded,ShakePercent=ShakePercent,MouseSensitivity=MouseSensitivity};
         return Snapshot() with{Network=NetworkLabel};
     }
     private void ReleasePeerHand()
@@ -372,7 +373,7 @@ public sealed partial class Combat
             ShotMeters=direct.Any?direct.Distance/36:0,Contact=direct.Kind,GuardHit=direct.Guard,
             OutOfReach=direct.Any&&direct.Kind==MossTarget.Range,Deflected=direct.Stopped,
             StructureLeft=direct.Any?direct.Remaining:-1,Dealt=marked?direct.Loss:0,Elimination=marked&&direct.Destroyed,
-            Arm=default,Turbines=default,Disrupted=Math.Max(0,b.DisruptedUntil-Time),YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Strikes=0,Cruisers=0,Carried=false,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
+            Arm=default,Wheel=default,Turbines=default,Disrupted=Math.Max(0,b.DisruptedUntil-Time),YardNumber=peerYard,ShoulderView=camera.HasValue,Projects=sites,Blueprint=default,Projection=null,Veil=0,VeilWait=0,VeilSeconds=0,EdgeKit=0,EdgeMotion=0,Pilot=source.Pilot with{Suit=(int)BotArmor(b),Open=false},Calls=source.Calls with{Strike=default,Run=b.Streak,Tickets=0,Strikes=0,Cruisers=0,Carried=false,Open=false,Single=false,Seated=false,Gunport=null,Budget=default,Integrity=0,Left=0,Discard=0,Optic=default,Pads=source.Calls.Pads.Select(x=>x.Driver==0?x with{Driver=-1}:x).ToArray()},Drive=default,Support=source.Support with{Patient=0,Progress=0,Respawn=0,Self=default},Actors=actors.ToArray(),PlayerEye=b.Eye,PlayerYaw=b.Heading,Weapon=kit,
             Ammo=b.Magazine,Reserve=b.ReserveAmmo,Health=Math.Clamp((int)b.Health,0,100),Armor=0,Kills=b.Kills,
             Scoped=peerAim,Fov=peerAim?Mounts.AimFov(kit,Module.None,1):90,Flash=Discharge.Visible(kit,Time-peerShot),Recoil=Math.Clamp(1-(Time-peerShot)/Discharge.RecoilTime(kit),0,1),
             ShotAge=Time-peerShot,ShotIndex=peerSequence,SpentBrass=peerCases.Select(at=>Time-at).ToArray(),

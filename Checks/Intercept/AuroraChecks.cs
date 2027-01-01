@@ -249,7 +249,7 @@ internal static class AuroraChecks
         {
             Reset();
             var b=Actor(27,100);b.IsCt=machine;b.Eye=scene.GroundNear(scene.TerroristSpawns[0]);
-            Invoke(g,"Damage",b,4000d,true,b.Eye,null!,null!,false,null!,phase,null!,null!);
+            Invoke(g,"Damage",b,4000d,true,b.Eye,null!,null!,false,null!,phase,null!,null!,null!);
             var shot=g.Snapshot();
             Check(b.End==EndEffect.Mist&&shot.Debris.Length==0&&!shot.Effects.Any(),
                 "PHASE no liquid or impact "+machine);

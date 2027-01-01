@@ -189,6 +189,10 @@ internal static partial class WorldArt
         }
         double bend=actor.CareGoal!=null?Math.Min(1,actor.CareProgress*6):0;
         double bob=actor.CareGoal!=null?bend*13:actor.Working?7:Math.Abs(stride)*2;
+        bool swinging=!demolition&&!machine&&actor.Suit==2&&actor.Arm is {Active:true,Left:null,Punch:>0}
+            &&!actor.Throw.Active&&!actor.Working&&actor.CareGoal==null;
+        var stroke=swinging?new DriveFist(actor.Arm.Punch):default;
+        bob+=stroke.Drop;
         mesh.Gear=!demolition&&!machine;
         if(actor.CareGoal is {} target)AidDevice(mesh,actor,target,foot,f,r,detail);
         else if(actor.DressingPoint is {} wound)DressAlly(mesh,actor,wound,foot,f,r,detail);
@@ -209,6 +213,7 @@ internal static partial class WorldArt
             head+=(f*8-Z*2)*bend;
         }
         V ax=r,face=f;
+        if(swinging)stroke.Stance(f,r,ref hip,ref chest,ref neck,ref head,ref face,ref ax);
         if(actor.Throw.Active)
         {
             var offset=CastTurn(actor.Throw,f,r,out face,out ax);
@@ -287,20 +292,24 @@ internal static partial class WorldArt
             actor.CareGoal!=null?0:actor.Carry;
         V barrel=powered?(f+r*.17-Z*(.051+.16*actor.Carry)).Unit:
             (f*Math.Cos(.96*low)-r*Math.Sin(.96*low)-Z*(.54*low)).Unit;
+        double punch=stroke.Extend;
+        if(swinging)barrel=(barrel+r*(.61*punch-.16*stroke.Coil)-Z*(.27*punch)).Unit;
         V gripAxis=barrel.Cross(Z).Unit,gripUp=gripAxis.Cross(barrel);
         WeaponMesh? pair=powered&&actor.Arm.Left is {} id&&!actor.Arm.Precision?
             WeaponMesh.Get(WeaponMesh.Resolve(id),actor.Arm.Paint):null;
-        double punch=powered?Extension(actor.Arm.Punch):0;
         V second=default,axis=default,rail=default;
         if(pair!=null)
         {
-            second=foot-r*19.42+f*(6.12-actor.Arm.Kick*.53)+Z*((pair.SideGrip?35.6:28.2)-bob);
+            second=foot-r*19.42+f*(6.12-actor.Arm.Kick*.53)+Z*(28.2-bob);
             axis=(f-r*.17-Z*(.051+.16*actor.Carry+Math.Sin(actor.Arm.Load*Math.PI)*.34)).Unit;
             rail=axis.Cross(Z).Unit;
         }
-        V mount=powered?foot+r*19.42+f*(6.12-actor.GunMotion.Kick*.53)+Z*((plan.SideGrip?35.6:28.2)-bob):
+        V mount=powered?foot+r*19.42+f*(6.12-actor.GunMotion.Kick*.53)+Z*(28.2-bob):
             braced?foot+Z*((plan.SideGrip?38:29)-bob)+r*(plan.SideGrip?8.7:11.2)+f*(4.4-actor.GunMotion.Kick*.53):
             foot+Z*(52-bob-4*low)+r*(2+9.9*low)+f*(11.69*low);
+        if(powered&&plan.Hip)mount+=f*4.82-Z*2.33;
+        if(pair is {Hip:true})second+=f*4.82-Z*2.33;
+        if(swinging)mount+=r*(5*punch)-f*(punch*7.9-3*stroke.Coil);
         for(int s=-1;s<=1;s+=2)
         {
             double lift=Math.Max(0,s*Math.Cos(phase))*Math.Min(1,actor.Speed/85)*6;
@@ -322,7 +331,16 @@ internal static partial class WorldArt
                 knee+=(s<0?f*9-Z*2:f*2-Z*12)*bend;
                 ankle+=f*((s<0?11:-17)*bend);
             }
-            var thigh=hip+ax*s*(heavy?6.1:3.8);
+            if(swinging)
+            {
+                if(s<0)
+                {
+                    knee+=f*(9.6*stroke.Step+1.6*stroke.Coil)+Z*(stroke.Lift*.84);
+                    ankle+=f*(11.91*stroke.Step)+Z*stroke.Lift;
+                }
+                else knee+=f*(2.76*stroke.Coil+3.82*stroke.Step);
+            }
+            var thigh=hip+(swinging?r:ax)*s*(heavy?6.1:3.8);
             if(heavy){knee+=r*s*(braced?3.8:5.54);ankle+=r*s*(braced?4.52:7.32);}
             else if(demolition)
             {
@@ -376,12 +394,12 @@ internal static partial class WorldArt
             if(powered)
             {
                 elbow=foot+r*s*18.34+f*(s<0?4.97:1.93)+Z*(38.31-bob);
+                if(s>0?plan.Hip:pair is {Hip:true})elbow-=f*(s>0?3.47:6.51);
                 if(s>0)wrist=Socket(plan,mount,barrel,gripAxis);
-                else if(pair!=null)wrist=Socket(pair,second,axis,rail);
+                else if(pair!=null)wrist=Socket(pair,second,axis,rail,-1);
                 else
                 {
-                    elbow+=f*(punch*7.92)+Z*(punch*10.21);
-                    wrist=foot-r*(19.87-punch*10.42)+f*(10.48+punch*17.6)+Z*(29.26-bob+punch*20.17);
+                    wrist=foot-r*19.87+f*10.48+Z*(29.26-bob);
                 }
             }
             else if(braced)
@@ -394,7 +412,14 @@ internal static partial class WorldArt
             if(heavy)
             {
                 elbow+=r*s*(braced?1.52:2.73);
-                FrameLimb(mesh,shoulder,elbow,wrist,thigh,knee,ankle,ax,f,up,s,paint,detail);
+                if(swinging&&s<0)
+                {
+                    stroke.Arm(foot,f,r,bob,shoulder,out var joint,out var handAt);
+                    elbow+= (joint-elbow)*(stroke.Load-stroke.Rest);
+                    wrist+= (handAt-wrist)*(stroke.Load-stroke.Rest);
+                }
+                FrameLimb(mesh,shoulder,elbow,wrist,thigh,knee,ankle,r,f,up,s,paint,detail,
+                    swinging?ax:r,swinging?face:f);
             }
             else if(!demolition)PatrolLimb(mesh,actor,shoulder,elbow,wrist,thigh,knee,ankle,ax,f,up,s,paint,scout,detail);
             else
@@ -425,14 +450,16 @@ internal static partial class WorldArt
                 if(s>0)ArmMount(mesh,plan,mount,barrel,gripAxis,detail);
                 else if(pair!=null)
                 {
-                    ArmMount(mesh,pair,second,axis,rail,detail);
+                    ArmMount(mesh,pair,second,axis,rail,detail,-1);
                 }
                 else
                 {
-                    double turn=punch*1.52;
-                    V aim=(f+r*(.29*punch)).Unit,across=aim.Cross(Z).Unit;
+                    double turn=punch*1.52+.67*stroke.Coil+.27*stroke.Through;
+                    V aim=(f+r*(.31*punch+.34*stroke.Through)).Unit,across=aim.Cross(Z).Unit;
                     Gauntlet(mesh,wrist,aim*Math.Cos(turn)+up*Math.Sin(turn),across,
                         up*Math.Cos(turn)-aim*Math.Sin(turn),paint);
+                    if(swinging)LiveKnuckles(mesh,wrist,aim*Math.Cos(turn)+up*Math.Sin(turn),across,
+                        up*Math.Cos(turn)-aim*Math.Sin(turn),stroke.Charge);
                 }
                 continue;
             }
@@ -581,6 +608,24 @@ internal static partial class WorldArt
         bool Outside(V center,double radius)=>lens.Outside(center,radius)||scene.Occluded(center,radius);
         double ScaleAt(V p)=>focal/Math.Max(1,(p-eye).Dot(forward));
         var vapour=new PlumeView(right,up,focal,flames);
+        foreach(var wave in g.Slams)
+            if(!Outside(wave.Origin,SiegeWave.Radius))
+            {
+                foreach(var part in SiegeRing(scene,wave))yield return part;
+                var cloud=new Mesh(eye,-5961,1,wave.Origin,scratch){VapourView=vapour,VapourAge=wave.Age};
+                double t=wave.Age/SiegeWave.Duration,u=1-t;
+                for(int j=0;j<20;j++)
+                {
+                    double a=Math.Tau*j/20;
+                    V ray=new(Math.Cos(a),Math.Sin(a),0);
+                    V point=wave.Origin+ray*((1-u*u)*(63+11*(j%7)))+Z*(7+t*(24+5*(j%6)));
+                    if(scene.Trace(wave.Origin+Z*6,point)<.999)continue;
+                    cloud.Haze(point,right,up,12+t*38,scene.Arena.Snow?0xC4D3E5:0xB09B82,164*u*(.57+j%4*.14),j*.17+t);
+                    if(t<.42&&j%2==0)cloud.Haze(point+Z*6,right,up,15*(1-t),0xFF9729,176*(1-t/.42),j+t);
+                }
+                if(t<.19)cloud.Haze(wave.Origin+Z*13,right,up,37,0xFFF4BD,203*(1-t/.19));
+                foreach(var part in cloud.Sorted())yield return part;
+            }
         if(g.Landing is {} ring&&!Outside(ring.Origin,LandingWave.Radius))
             foreach(var part in LandingRing(scene,ring))yield return part;
         for(int i=0;i<g.Yards.Length;i++)
@@ -616,18 +661,62 @@ internal static partial class WorldArt
             if(cruiser.Mark is {} pin&&!Outside(pin,CruiserView.Blast+45))
                 foreach(var facet in CruiserWarning(scene,cruiser,g.Time,eye,pin))yield return facet;
         }
-        foreach(var pass in g.Incoming)
-        for(int i=pass.Done;i<pass.Impacts.Length;i++)
+        IEnumerable<Patch> Flyover(AirPass pass)
         {
-            double left=pass.When(i)-g.Time;
-            if(left<0||left>.81)continue;
-            double distance=421*Math.Pow(left/.81,.84);
-            V axis=new V(.16*pass.Side,.058,-1).Unit;
-            V p=pass.Impacts[i]-axis*distance;
-            if(Outside(p,150))continue;
-            var shell=new MissileView(pass.Id*16+i,-1,p,axis,421-distance,pass.Side,true,false);
-            foreach(var fx in FlightArt(shell,g.Time,eye,right,up,false))yield return fx;
+            var frame=pass.Jet(g.Time);
+            if(!Outside(frame.Center,270))
+            {
+                var plane=new Mesh(eye,-5963,pivot:frame.Center,scratch:scratch)
+                    {VapourView=vapour,VapourAge=g.Time,LongRange=true,ColdPlasma=pass.Side<0};
+                AttackJet(plane,pass,g.Time,frame);
+                foreach(var facet in plane.Sorted(true))yield return facet;
+                // White wingtip condensation follows the actual turn, even
+                // during the climbing exit, instead of pointing at the floor.
+                for(int s=-1;s<=1;s+=2)
+                {
+                    bool east=pass.Side<0;
+                    V Tip(double age)=>pass.Jet(g.Time-age).Point(east?86:-61,s*(east?123:124),2);
+                    var a=Tip(0);
+                    var edge=right*.62;
+                    for(int k=1;k<=8;k++)
+                    {
+                        var b=Tip(k*.072);
+                        var n=(b-a).Cross(eye-b).Unit;
+                        if(n.Dot(edge)<0)n=n*(-1);
+                        var wing=n*(.67+.55*k);
+                        yield return new Patch(new[]{a-edge,b-wing,b+wing,a+edge},0xD6EEFF,FaceId:-5964)
+                            {Opacity=(byte)(116-14*k)};
+                        edge=wing;a=b;
+                    }
+                }
+            }
+            for(int i=pass.Done;i<pass.Impacts.Length;i++)
+            {
+                double age=g.Time-pass.Released(i);
+                if(age<=0||age>=AirPass.Fall)continue;
+                V p=pass.Bomb(i,g.Time);
+                if(Outside(p,130))continue;
+                var d=(pass.Bomb(i,g.Time+.007)-pass.Bomb(i,g.Time-.007)).Unit;
+                var model=new Mesh(eye,-5965,pivot:p,scratch:scratch){LongRange=true};
+                Charge(model,p,d,pass.Wing,pass.Side<0);
+                foreach(var facet in model.Sorted())yield return facet;
+                // A short, fading wake instead of a powered missile plume.
+                V tail=p-d*17;
+                for(int k=0;k<4&&age>.032*(k+1);k++)
+                {
+                    V back=pass.Bomb(i,g.Time-.032*(k+1))-d*17;
+                    var n=(back-tail).Cross(eye-tail).Unit;
+                    var w=n*(1.18+k*.56);
+                    yield return new Patch(new[]{tail-w,back-w,back+w,tail+w},pass.Side>0?0xFFEBCC:0x9DEFFF,FaceId:-5966)
+                        {Opacity=(byte)(162-39*k)};
+                    tail=back;
+                }
+            }
         }
+        foreach(var pass in g.Incoming)
+            foreach(var facet in Flyover(pass))yield return facet;
+        foreach(var pass in g.Departing)
+            foreach(var facet in Flyover(pass))yield return facet;
         foreach(var burst in g.Bursts)
             if(!Outside(burst.Center,Math.Max(175,burst.Radius)))
                 foreach(var fx in BlastArt(burst,g.Time,eye,vapour,scene.Arena.Snow))yield return fx;
@@ -639,10 +728,14 @@ internal static partial class WorldArt
                 foreach(var fx in MossSplash(mark,eye,right,up,g.Time))yield return fx;
         foreach(var trace in g.Trails)
         {
-            // The scope sits immediately behind this muzzle. A full-size
-            // world flare there would mask the target in the operator view.
-            if(trace.MountedGun&&g.Calls.Gunport is {} port&&(trace.Start-Combat.PortPivot(port.Sector)).Length<=42)continue;
             double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
+            if(trace.Aerial||trace.PortSlot>0)
+            {
+                bool atSight=trace.PortSlot>0&&g.Calls.Gunport is {} port&&trace.PortSlot==port.Sector+1;
+                if(atSight||!Outside((trace.Start+trace.End)*.5,(trace.End-trace.Start).Length*.51+20))
+                    foreach(var patch in MountedBurst(trace,eye,right,up,focal,u,atSight))yield return patch;
+                continue;
+            }
             if(trace.Gun!=null)
             {
                 var middle=(trace.Start+trace.End)*.5;
@@ -1177,13 +1270,19 @@ internal static partial class WorldArt
             if(!Outside(v,217))
             {
                 V roadNormal=b.Unit==3?b.Air.Up(b.Course):default;
-                if(b.Unit!=3&&b.AirTime<=0&&!scene.Arena.Demolition)
+                if(b.Unit!=3&&!b.Gliding&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
+                if(b.Unit!=3&&b.AirTime<=0&&(v-eye).Length<723)
+                {
+                    var shade=new Mesh(eye,-5219,1,v,scratch);
+                    shade.LandingShadow(v with{Z=scene.RoadLevel(v)-64},b.Unit==1?47:Rig.Bastion(b.Unit,b.East)?46:64,0);
+                    foreach(var part in shade.Sorted())yield return part;
+                }
                 // Keep the installed hardpoints, moving joints and faction armour
                 // for every visible chassis, including the far side of the harbour.
                 var model=Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),
                     roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods,scratch,
-                    engineOn:b.Unit==3&&b.AirTime<=0&&b.Position.Z>76);
+                    engineOn:b.Gliding||b.Unit==3&&b.AirTime<=0&&b.Position.Z>76);
                 foreach(var p in model)yield return p;
             }
         }

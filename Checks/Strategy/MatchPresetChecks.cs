@@ -44,6 +44,15 @@ public sealed partial class Combat
                 var revised=MatchPreset.Read(mix,path);
                 Expect(revised is {} actual&&actual.TeamSettings==prefs with{LeftHanded=true,MouseSensitivity=28}
                     &&actual.Map==map&&actual.RoundLimit==15,"live controls survive relaunch");
+                Expect(game.ShakePercent==StandardShake,"legacy shake setting");
+                foreach(int value in new[]{100,0,35,70})
+                {
+                    if(game.Menu!=SettingsMenu)game.Handle('H');
+                    game.Handle('V');
+                    var saved=MatchPreset.Read(mix,path)??throw new InvalidOperationException("impact preset");
+                    Expect(saved.TeamSettings==(revised!.Value.TeamSettings with{Impact=value==StandardShake?null:value})
+                        &&saved.Create().Item3.ShakePercent==value,"shake and handedness after restart "+value);
+                }
                 var settings=new ModelMenu(revised!.Value,game.MaxBots,false);
                 settings.Read(new(Actions:new[]{(int)'9'}));
                 Expect(!settings.Draft.TeamSettings.LeftHanded,"model menu toggle");

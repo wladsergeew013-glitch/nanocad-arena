@@ -14,6 +14,7 @@ public sealed partial class Combat
     private LaunchResult watchResult;
     private Base? focus;
     private const double RaiseTime=.38,FocusTime=.68;
+    private bool CanLock=>Tech.Has(home.Mask,Tech.Guidance);
     private double TubeZoom=>liftTime*liftTime*(3-2*liftTime);
     private bool WatchingShot=>watchId>0&&Time<watchEnd;
     private void ClearSight()
@@ -44,7 +45,7 @@ public sealed partial class Combat
         }
         double was=liftTime;
         liftTime=Math.Clamp(was+(sightUp?1:-1)*dt/RaiseTime,0,1);
-        if(!sightUp||liftTime<.84){focus=null;focusCruiser=0;focusTime=0;return;}
+        if(!CanLock||!sightUp||liftTime<.84){focus=null;focusCruiser=0;focusTime=0;return;}
         var direction=SightAxis(camera.Yaw,camera.Pitch);
         Base? best=null;
         bool held=false;
@@ -109,9 +110,9 @@ public sealed partial class Combat
     }
     private void ShootTube(V origin,V axis)
     {
-        Base? locked=sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife.Matches(focus)&&
+        Base? locked=CanLock&&sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife.Matches(focus)&&
             InSight(focus,origin,Side)&&axis.Dot((UnitCenter(focus)-origin).Unit)>=Math.Cos(.133)?focus:null;
-        int ship=sightUp&&focusTime>=FocusTime&&focusCruiser>0&&cruiser is {} c&&c.Id==focusCruiser&&
+        int ship=CanLock&&sightUp&&focusTime>=FocusTime&&focusCruiser>0&&cruiser is {} c&&c.Id==focusCruiser&&
             SeeCruiser(c,origin,Side)&&axis.Dot((c.Pose(Time).Center-origin).Unit)>=Math.Cos(.178)?c.Id:0;
         int id=LaunchRound(null,origin,axis,locked,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage,ship);
         LastShotDirection=axis;
@@ -121,7 +122,7 @@ public sealed partial class Combat
         if(TubeZoom>=.83&&sightUp)
         {
             liftTime=1;
-            watchId=id;watchEnd=Time+WeaponMesh.Icebreaker.Range/1070d+.32;
+            watchId=id;watchEnd=Time+(locked?.Unit==3?WeaponMesh.PursuitRange:WeaponMesh.Icebreaker.Range)/WeaponMesh.InterceptorSpeed+.32;
             focus=locked;focusCruiser=ship;
         }
         else LowerTube();

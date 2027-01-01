@@ -448,6 +448,7 @@ public sealed partial class Combat
             TickRounds(player,dt);
             CruiserTick(player);
         }
+        home.Mask|=1<<Tech.Guidance;
         for(int hit=1;hit<=3;hit++)
         {
             ClearSight();singleReady=true;

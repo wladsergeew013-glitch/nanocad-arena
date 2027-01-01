@@ -30,12 +30,16 @@ public sealed partial class Combat
         public double Yaw,Pitch,Next,Scan,Burst=-100,GoalYaw,GoalPitch;
         public readonly Gunner Tracker=new();
         public double TapUntil;
-        public bool Punch,Personal;
-        public ServoPose ArmPose(double time,Part part)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)/(part.Kind==0?.58:.1),0,1));
+        public bool Punch,Personal,SlamPending;
+        public double SlamStart=-100,GripAt=-100;
+        public Bot? Gripped;
+        public ServoPose ArmPose(double time,Part part)=>new(Yaw,Pitch,Math.Clamp(1-(time-Burst)/(part.Kind==0?RamStroke.Quick:.1),0,1))
+            {Seize=part.Kind==0?Math.Clamp(1-(time-GripAt)/BreakPose.Release,0,1):0,
+             Slam=part.Kind==0?Math.Clamp(1-(time-SlamStart)/RamStroke.Duration,0,1):0};
         public DriveTracking State;
         public void Reset(double time)
         {
-            Punch=Personal=false;Tracker.Clear();Yaw=Pitch=GoalYaw=GoalPitch=TapUntil=0;Scan=Next=time;Burst=-100;State=default;
+            Gripped=null;GripAt=SlamStart=-100;SlamPending=Punch=Personal=false;Tracker.Clear();Yaw=Pitch=GoalYaw=GoalPitch=TapUntil=0;Scan=Next=time;Burst=-100;State=default;
         }
         public void Turn(double dt)
         {
@@ -131,7 +135,7 @@ public sealed partial class Combat
         if(part.Kind==1)
         {
             amount*=Discharge.Mounted(distance);
-            RapidTrace(tip,target,east,contact.Fraction<1);
+            RapidTrace(tip,target,east,contact.Fraction<1,shooter.Unit==3);
         }
         else TraceLight(tip,target,color,false,part.Kind==2?"pulse":"vapor");
         int remaining=-1,shield=infantry?.Vest??0;

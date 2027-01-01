@@ -61,6 +61,15 @@ internal static partial class WorldArt
     {
         int id=-2000-actor.Id, seed=(actor.Id*3+actor.Variant)&15;
         int pose=seed%4, sign=(seed&1)==0?1:-1;
+        if(!demolition&&actor.IsCt&&actor.Knock is {} k)
+        {
+            if((eye-actor.Eye).Length<890&&actor.FallAge<4.2)
+            {
+                foreach(var part in Knocked(scene,actor,k,eye,crowded,scratch))yield return part;
+                yield break;
+            }
+            if(k.Caught)yield break;
+        }
         if(actor.End==EndEffect.Crushed)
         {
             // The plate has already reached the floor. A standing ragdoll

@@ -336,6 +336,7 @@ public sealed partial class Combat
         else Show(health?"Аптечка размещена":"Ящик снабжения размещён",health?"Medkit deployed":"Supply crate deployed");
         return true;
     }
+    private bool OffersGrenade(CacheBox box)=>!box.Launcher&&!box.Health&&!Infiltrator;
     private int NearbyBox()
     {
         int result=-1;double distance=116;
