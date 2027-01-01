@@ -64,6 +64,8 @@ internal static class OperationChecks
             swapped.Grid[0]==state.Grid[0]&&swapped.Economy.Rival.Mask==state.Economy.Home.Mask&&swapped.Pilot.XP==state.Pilot.XP,
             "team switch keeps clock, grid, tech, progress");
         g.HurtPlayer(10000,p);Wait(66);
+        Check(g.Dead&&!g.MapOpen,"field camera after death");
+        Keys('M');
         Check(g.Dead&&g.MapOpen,"deployment map");
         Keys('H','8','1');
         Check(g.PlayerTeam==Team.T&&g.Dead&&g.MapOpen&&State().Freeze==0,"switch from deployment without free respawn");

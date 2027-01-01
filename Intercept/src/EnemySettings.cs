@@ -15,7 +15,12 @@ public sealed partial class Combat
     internal bool LocalChallenge=>link==null;
     private int HealthScale=>LocalChallenge?enemyHealth:100;
     private int DamageScale=>LocalChallenge?enemyDamage:100;
-    private int RatedHealth(Bot b,int amount=100)=>!b.Enemy?amount:(amount*HealthScale+50)/100;
+    private int RatedHealth(Bot b,int amount=100)
+    {
+        if(Progression&&b.IsCt&&BotArmor(b)==Plating.Heavy)
+            amount=amount<=100?(amount*InterceptorLife+50)/100:InterceptorLife+amount-100;
+        return !b.Enemy?amount:(amount*HealthScale+50)/100;
+    }
     private int MaxLife(Bot b)=>RatedHealth(b,100+BaseFor(b.IsCt).Gear*10);
     private double FirePower(double raw,Bot? shooter)=>shooter is {Enemy:true}&&DamageScale!=100?raw*DamageScale/100:raw;
 

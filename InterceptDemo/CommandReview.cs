@@ -129,7 +129,7 @@ public sealed partial class Combat
         Click(456,-65);
         Require(topic==3&&home.Mask==0,"follow prerequisite with no debit");
         // Exercise every column and the native Collective autopilot exception.
-        int[,] ids={{0,1,2},{3,4,5},{18,19,20},{6,7,8},{Tech.Guidance,24,21},{9,10,11},{12,13,14},{15,16,17},{22,23,-1}};
+        int[,] ids={{0,1,2},{3,4,5},{18,19,20},{6,7,8},{Tech.Guidance,24,21},{9,10,11},{12,13,14},{15,16,17},{22,23,Tech.ContactFuse}};
         var visited=new HashSet<int>();
         for(int r=0;r<9;r++)for(int col=0;col<3;col++)
         {
@@ -141,14 +141,15 @@ public sealed partial class Combat
             var art=WorldArt.Specimen(topic,Side<0);
             Require(art.Length>0&&art.All(s=>s.Points.All(p=>p.X>=309&&p.X<=738&&p.Y>=68&&p.Y<=200)),
                 "illustration bounds "+id);
-            if(!scene.Arena.Snow&&Language==UiLanguage.Russian&&id is 1 or 4 or 7 or 8 or 13 or 18 or Tech.FactoryReserve or Tech.Guidance)
+            if(!scene.Arena.Snow&&Language==UiLanguage.Russian&&id is 1 or 4 or 7 or 8 or 13 or 18 or Tech.FactoryReserve or Tech.Guidance or Tech.ContactFuse)
                 save("study-"+tag+"-"+id,scene.Render(Time,RenderCamera(pilot),Snapshot()));
         }
         Require(visited.Count==Tech.Count,"all technologies reachable");
         Click(-515,157);
+        double beforeStudy=home.Science;
         Click(461,-293);
         double paid=home.Science;
-        Require(Tech.Has(home.Mask,3)&&Math.Abs(paid-108+Tech.Price(3))<1,"confirm logistics");
+        Require(Tech.Has(home.Mask,3)&&Math.Abs(paid-beforeStudy+Tech.Price(3))<.1,"confirm logistics");
         Click(461,-293);Require(home.Science>=paid,"duplicate confirm is free");
         Click(110,-49);Require(topic==Tech.Autopilot,"autopilot node");Snap("autopilot");
         Click(-198,-329);Click(461,-293);
@@ -222,7 +223,9 @@ public sealed partial class Combat
         Select(Desk.Deploy);Require(!MapOpen,"return to battle");
 
         HurtPlayer(500,pilot);
-        for(int i=0;i<100&&!MapOpen;i++)Step();
+        for(int i=0;i<100;i++)Step();
+        Require(Dead&&!MapOpen,"keep the body camera");
+        Handle('M');Step();
         Require(Dead&&MapOpen&&Snapshot().Support.Self.Open,"wounded deployment");
         Select(Desk.Research);Click(594,344);
         Require(fundOpen&&!Snapshot().Rescue.Called,"budget stays a budget while wounded");

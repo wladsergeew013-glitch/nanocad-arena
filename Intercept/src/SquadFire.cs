@@ -64,6 +64,7 @@ public sealed partial class Combat
         V unit=new(Math.Sin(b.Heading),Math.Cos(b.Heading),0);
         V error=new(unit.Y*delta,-unit.X*delta,(random.NextDouble()-.5)*deviation*.82+b.Burst*1.25);
         var aim=unit*gap+error+new V(0,0,d.Z-(occupied!=null?0:18));
+        b.FireAxis=aim.Unit;
         double power=(skill.Damage+BaseFor(b.IsCt).Gear*2+b.Rank*2)*gun.Damage/30;
         if(gun.Shape=="acid"){LaunchMoss(b,b.Eye,aim,power);return;}
         if(gun.Id is "comet" or "salvo"){LaunchRound(b,b.Eye,aim.Unit,null,gun,power);return;}
@@ -81,7 +82,7 @@ public sealed partial class Combat
             GunLight(b,b.Eye,shot,gun,pellet,contact:hit.Fraction<1);
             if(hit.Fraction>=1||hit.Kind is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Cruiser)continue;
             double amount=power*Discharge.Retained(gun,distance);
-            if(groups==null){Resolve(hit,shot,amount);return;}
+            if(groups==null){b.FireAxis=direction;Resolve(hit,shot,amount);return;}
             int index=0;
             while(index<groups.Count)
             {

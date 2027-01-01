@@ -143,7 +143,7 @@ internal static class FieldChecks
         Assert(g.Dead&&g.FreezeRemaining==0&&g.RoundNumber==1&&g.Money==purse&&
             g.Bots.All(b=>!b.Taken),"No automatic takeover on Space in conquest");
         Wait(40);
-        Keys('R','0','B');
+        Keys('M','R','0','B');
         Assert(g.Dead&&g.Snapshot().Field.Direct&&g.Snapshot().Field.Hold&&g.Snapshot().Field.Rally.HasValue,"Orders while waiting to deploy");
         Assert(tones.Contains(Sound.Buy)&&tones.Contains(Sound.Hurt)&&tones.Contains(Sound.Order),"Audio dispatch");
 
@@ -197,6 +197,8 @@ internal static class FieldChecks
         Assert(!g.Snapshot().Sectors[1].Contested,"Enemy outside the flag does not vote");
         rival.Health=10000;
         g.HurtPlayer(500,p);Park(center+new V(0,200,0),440);
+        Assert(g.Dead&&!g.MapOpen,"Stay on body until M");
+        Keys('M');
         Assert(g.Dead&&g.MapOpen&&(g.Snapshot().Front.Available&2)==0,$"No auto deployment or contested spawn {g.Dead} / {g.MapOpen} / {g.Snapshot().Front.Available} HP={rival.Health}");
         Keys('R','0','B');Assert(g.Dead&&g.Snapshot().Field.Direct&&!g.Snapshot().Field.Rally.HasValue,"No rally for an empty squad");
         Keys('X','R','1',13);
@@ -208,14 +210,14 @@ internal static class FieldChecks
         Assert(!g.Dead&&g.Snapshot().Arrivals.Any(w=>w.Local)&&(p.Eye-center).Length<Sector.Radius&&scene.CanOccupy(p.Eye)&&!scene.CanOccupy(center),"Teleport inside the sector and outside its solid tower");
         var nodeZero=g.Snapshot().Grid[0].Point;
         p.Place(scene,nodeZero+new V(106,0,0));Keys('C','4','C');Build(242);
-        g.HurtPlayer(500,p);Park(far,410);
+        g.HurtPlayer(500,p);Park(far,410);Keys('M');
         var destination=g.Snapshot().Field.Cursor;
         int fare=g.Money;
         Keys('5',13);
         Assert(g.Snapshot().Support.Capsule!=null&&g.Dead,$"Human drop ordered {g.Snapshot().Notice} at {destination.X:F1},{destination.Y:F1}");
         Park(far,124);
         Assert(!g.Dead&&g.RoundNumber==1&&(p.Eye-destination).Length<100&&g.Money==fare&&g.Snapshot().Posts.Any(post=>post.Hull==0)&&g.Snapshot().Support.Capsule==null,"Drop reached target");
-        g.HurtPlayer(500,p);Park(far,850);
+        g.HurtPlayer(500,p);Park(far,850);Keys('M');
         void Point(double dx)=>g.Advance(p,new GameInput(Dx:dx),.025);
         var visible=g.Snapshot().Field.Cursor;
         Point(363);
@@ -303,7 +305,7 @@ internal static class FieldChecks
         Park(bay+new V(175,0,0),342);
         Assert((g.Snapshot().Economy.Home.Position-bay).Length<.1,"No pilot, no movement");
         p.Place(scene,bay+new V(15,0,0));Keys('F');Assert(g.Driving,"Pilot present");
-        g.HurtPlayer(10000,p);Park(rival.Home,420);Keys('0',13);
+        g.HurtPlayer(10000,p);Park(rival.Home,420);Keys('M','0',13);
         for(int i=0;i<650&&g.Snapshot().Economy.Home.Unit!=0;i++)
             Park(g.Snapshot().Economy.Home.Position+new V(52,0,0),1);
         Assert(g.Snapshot().Economy.Home.Unit==0,"Vacant vehicle slot");
@@ -415,7 +417,8 @@ internal static class FieldChecks
             foreach(var helper in g.Bots)if(!helper.Enemy&&helper.Role==2)helper.Role=1;
             g.HurtPlayer(500,p);
             Wait(82);
-            Assert(g.Dead&&g.MapOpen,"A nearby ally does not override manual deployment");
+            Assert(g.Dead&&!g.MapOpen,"A nearby ally does not override manual deployment");
+            Keys('M');
             mate.Eye=p.Eye+new V(0,40,0);
             Help(32);
             Assert(g.Dead&&g.MapOpen&&g.Snapshot().Support.Progress>.38,$"Request aid on the deployment screen {side} {mate.Alive} at {mate.Eye} player {p.Eye} progress {g.Snapshot().Support.Progress}");

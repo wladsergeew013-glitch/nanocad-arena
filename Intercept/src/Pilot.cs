@@ -80,7 +80,10 @@ public sealed partial class Combat
     internal static bool SupportsHeavy(bool east,int armor)=>armor==2||!east&&armor==1;
     private double Mobility=>Demolition?1:Infiltrator?1.32:Stride*((skills&1)!=0?1.09:1);
     // Powered armour has one rated speed, independent of either arm's mass.
-    private double Stride=>Interceptor?.97:Progression&&Side>0&&suit==2?.82:
+    internal const int InterceptorLife=80;
+    internal const double InterceptorStride=.88,FrameStride=.82;
+    private int LifeLimit=>Interceptor?InterceptorLife:100;
+    private double Stride=>Interceptor?InterceptorStride:Progression&&Side>0&&suit==2?FrameStride:
         Progression&&Side>0&&suit==1&&Weapon.Category==5?.66:suit==2?.45:suit==1?.9:1;
     private double WalkSpeed=>Interceptor?240:Progression&&Side>0&&(suit==2||suit==1&&Weapon.Category==5)?240:
         Scoped&&Weapon.Rule.ZoomSpeed>0?Weapon.Rule.ZoomSpeed:Weapon.Rule.Speed;
@@ -142,7 +145,11 @@ public sealed partial class Combat
         licenses|=1<<n;
         if(suit!=n){HideLeft();exoHand=PortHand.Pair;Scoped=false;}
         if(suit!=n){paidBurn=0;highWater=double.NegativeInfinity;holdLift=0;thrusting=false;boosterAt=Time+5;}
+        int limit=LifeLimit;
         veilEnd=0;suit=n;
+        // Switching suits must not be a free heal. Preserve a full bar or
+        // the injured fraction, rounding down to prevent repeated increases.
+        if(Health>0&&limit!=LifeLimit)Health=Math.Max(1,Math.Min(Health,limit)*LifeLimit/limit);
         if(!Dead&&Interceptor&&Weapon.Shape=="knife")Equip(Kits[RangedKit()],false);
     }
     private void ResetPilot()
@@ -179,7 +186,7 @@ public sealed partial class Combat
         if(Scout(bot))return 1.32*stun;
         if(!Progression)return 1;
         var plate=BotArmor(bot);
-        if(plate==Plating.Heavy)return (bot.IsCt?.97:.82)*stun;
+        if(plate==Plating.Heavy)return (bot.IsCt?InterceptorStride:FrameStride)*stun;
         return (!bot.IsCt&&plate==Plating.Medium&&Kits.TryGetValue(bot.WeaponId,out var gun)&&gun.Category==5?.66:1)*stun;
     }
     private Plating BotArmor(Bot b)

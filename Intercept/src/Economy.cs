@@ -3,6 +3,7 @@ namespace CadDustLab;
 public readonly record struct BaseView(bool East,int Research,int Generator,int Gear,int Power,int Unit,V Position,int Hull)
 {
     public int VehicleId {get;init;}=default;
+    internal int Instance {get;init;}=default;
     public double GlideCooldown {get;init;}=default;
     public bool Gliding {get;init;}=default;
     public double SlamCooldown {get;init;}=default;
@@ -187,7 +188,7 @@ public sealed partial class Combat
             Gliding=Glide!=null,GlideCooldown=Math.Max(0,GlideReady-time),
             SlamCooldown=Rig.Bastion(Unit,east)?Math.Max(0,SlamReady-time):0,
             RepairEngineer=Service is {Point:not null} s&&s.Tick==time&&s.Serial==Serial&&s.Worker.Alive?s.Worker.Id:0,
-            VehicleId=VehicleId,Air=Unit==3?Air:default,Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
+            VehicleId=VehicleId,Instance=Serial,Air=Unit==3?Air:default,Fitted=GearSet,Pods=Rig.Bastion(Unit,east)?new(Servos[0].ArmPose(time,GearSet.Left),Servos[1].ArmPose(time,GearSet.Right),default):
                 GearSet.Armed?new(Servos[0].Pose(time),Servos[1].Pose(time),Servos[2].Pose(time)):default,
             Metal=HQ.Metal,Campus=new(HQ.Lab,HQ.Works,HQ.Expansion,HQ.Expansion==null?0:
                 Math.Clamp(HQ.Built/HQ.Duration,0,1)){Worker=HQ.Builder},

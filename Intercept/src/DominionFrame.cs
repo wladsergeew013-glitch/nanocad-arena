@@ -33,6 +33,7 @@ internal static partial class WorldArt
             m.Part(lastRim+span*.12+f*2.41,next-span*.12+f*2.41,f,.18,.51,0x151E28);
             lastRim=next;
         }
+        m.Section(1);
         V centre=C(0,8.07,0);
         var neck=new HeadRing(4.29,4.27,4.39,4.01);
         var cheeks=new HeadRing(9.63,6.32,6.1,6.41,-.38);
@@ -72,6 +73,7 @@ internal static partial class WorldArt
         m.Intake(grille,x,vents,outwards);
 
         // Power spine and independent turbine housings on the dorsal frame.
+        m.Section(0);
         m.Bevel(C(0,-11.6,-14),C(0,-12.1,10.25),x,11.74,4.89,Joint,1.06);
         m.Bevel(C(0,-15.7,-11),C(0,-16,10),x,5.43,2.28,ShellPlate,.82);
         if(fine)
@@ -125,23 +127,28 @@ internal static partial class WorldArt
         Pauldron(m,pad+up*2.09,shoulderAxis,front,up,side,paint,true);
         // Elbow, forearm, thigh, telescoping shin and sole.
         var lower=wrist-elbow;
+        m.Section(2);
         m.Round(elbow-axis*5.91,elbow+axis*5.91,f,4.63,4.69,Joint);
         m.Bevel(elbow+lower*.03,wrist,x,6.45,6.45,Ballast,.69);
         m.Bevel(elbow+lower*.18,elbow+lower*.83,x,6.72,6.78,paint,.86);
         m.Bevel(elbow+lower*.68,elbow+lower*.8,x,6.26,6.14,AlloyEdge,.97);
+        m.Section(0);
         m.Bevel(thigh+up*1.2,knee,x,6.61,7.56,Ballast,.85);
         m.Bevel(thigh+axis*3.14,thigh*.37+knee*.63+axis*2.92,x,4.72,7.4,ShellPlate,.83);
         m.Round(knee-axis*6.86,knee+axis*6.86,f,5.45,5.45,Joint,1,fine);
+        m.Section(3);
         m.Bevel(ankle,knee,x,6.38,6.34,Ballast,.87);
         m.Bevel(ankle+f*3.14,knee+f*3.41,x,6.31,4.31,ShellPlate,.83);
         m.Bevel(knee+f*4.77-up*4.5,knee+f*4.77+up*5,x,4.94,3.61,ShellPlate,1.18);
         m.Bevel(ankle-Z*3.33-f*2.64,ankle-Z*3.33+f*9.22,x,6.63,2.13,Joint,.98);
         m.Bevel(ankle-f*3.43,ankle+f*9.34-Z,x,6.86,4.21,Ballast,.83);
+        m.Section(0);
         m.Bevel(thigh+axis*4.95-up*.43,thigh+axis*7.61-up*8.15,f,6.76,2.43,paint,1.07);
         m.Bevel(thigh+axis*6.92-up*1.41,thigh+axis*8.77-up*6.78,f,5.37,1.61,ShellPlate,.93);
         m.Round(knee+f*7.37,knee+f*9.36,x,5.46,5.43,Joint,.95,true);
         m.Round(knee+f*9.15,knee+f*10.48,x,4.85,4.86,ShellPlate,.84,true);
         m.Round(knee+f*10.47,knee+f*10.66,x,2.18,2.18,Ballast,.83);
+        m.Section(3);
         m.Bevel(ankle+up*.13+f*1.14,knee-up*4.15+f*1.75,x,7.14,6.8,ShellPlate,.92);
         m.Part(ankle+f*4.71+axis*6.61+up*1.62,knee+axis*5.97+f*5.68-up*6.34,f,.98,.46,Hazard);
         if(!fine)return;

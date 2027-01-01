@@ -369,8 +369,8 @@ public sealed partial class Combat
         }
         else if(box.Health)
         {
-            if(Health>=100){Show("Здоровье полное","Health full");return;}
-            Health=Math.Min(100,Health+50);
+            if(Health>=LifeLimit){Show("Здоровье полное","Health full");return;}
+            Health=Math.Min(LifeLimit,Health+50);
         }
         else
         {

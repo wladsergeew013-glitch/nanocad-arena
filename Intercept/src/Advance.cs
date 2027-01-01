@@ -70,6 +70,7 @@ public sealed partial class Combat
 #endif
         bool hadShoulder=UseShoulder;
         Step(dt, player, keys);
+        if(Dead)FinishFilm();
         // A button pressed under Tab must be released before it can click a map.
         if(covered)mouseHeld=held;
         if(kitInput)

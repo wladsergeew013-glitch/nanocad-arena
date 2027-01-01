@@ -256,7 +256,11 @@ public sealed partial class Combat
     public CombatSnapshot ViewState()
     {
         if(IsGuest&&link!.Latest is {} view)return view.Frame with{Network=NetworkLabel,Score=score,LeftHanded=LeftHanded,ShakePercent=ShakePercent,MouseSensitivity=MouseSensitivity};
-        return Snapshot() with{Network=NetworkLabel};
+        if(Dead)FinishFilm();
+        if(PlayingFilm)return Playback();
+        var viewNow=Snapshot() with{Network=NetworkLabel};
+        RememberView(viewNow);
+        return viewNow;
     }
     private void ReleasePeerHand()
     {
@@ -363,7 +367,7 @@ public sealed partial class Combat
         var source=Snapshot();
         var actors=source.Actors.Where(a=>a.Id!=b.Id).ToList();
         if(!Dead&&!Driving)actors.Add(new(0,host.Eye,b.IsCt,host.WalkPhase,0,false){Class=Infiltrator?Specialty.Prism:Specialty.Commander,Heading=host.Yaw,Speed=host.Speed,Kit=Weapon.Id,Throw=source.BeltGrenades.Hand,Paint=source.Front.Paint,Attachments=source.Modules,Launcher=source.ArcMode,HandTransfer=source.Shift,
-            PodMask=source.Turbines.Modules,Thrust=source.Turbines.Burning,Arm=source.Arm,GunMotion=WeaponMotion.At(Weapon,Time,source.Recoil),Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,LeftEdge=source.LeftEdge,EdgeTime=Time,Life=Health,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
+            PodMask=source.Turbines.Modules,Thrust=source.Turbines.Burning,Arm=source.Arm,GunMotion=WeaponMotion.At(Weapon,Time,source.Recoil),Suit=suit,Veil=Veil,EdgeKit=edgeKit,EdgeMotion=source.EdgeMotion,LeftEdge=source.LeftEdge,EdgeTime=Time,Life=Health,LifeLimit=LifeLimit,Job=Infiltrator?Language.Pick("Призма","Prism"):Language.Pick("Командир","Commander")});
         var kit=Catalog.First(w=>w.Id==b.WeaponId);
         // The guest can see active construction, but has no orders panel and
         // does not receive enemy plans, budgets, or ownership of an order.

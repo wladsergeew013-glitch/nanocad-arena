@@ -97,7 +97,11 @@ public sealed partial class Combat
             else
             {
                 HurtPlayer(raw,player,center,DamageType.Standard,EndEffect.Burst);
-                if(Dead)Record(-1,0,s.Side<0,"SHELL");
+                if(Dead)
+                {
+                    if(s.Generation.Matches(s.Gun))FocusVehicle(s.Gun,Language.Pick("Снаряд","Shell"));
+                    Record(-1,0,s.Side<0,"SHELL");
+                }
             }
         }
         foreach(var b in Bots)

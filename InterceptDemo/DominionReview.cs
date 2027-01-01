@@ -2,7 +2,7 @@ using System.Drawing.Imaging;
 namespace CadDustLab;
 internal sealed partial class GameWindow
 {
-    internal void DominionReview(string folder,bool armorOnly=false)
+    internal void DominionReview(string folder,bool armorOnly=false,bool casualtyOnly=false)
     {
         Directory.CreateDirectory(folder);
         using var bitmap=new Bitmap(1600,900);
@@ -21,6 +21,7 @@ internal sealed partial class GameWindow
             canvas.Paint(painter,frame,false,null);
             bitmap.Save(Path.Combine(folder,"dominion-"+key+".png"),ImageFormat.Png);
         }
+        if(casualtyOnly){RestingReview(Save,report);return;}
         if(armorOnly){ArmorReview(Save,report);return;}
         string[] titles={"РАЗВЕДЧИК","ШТУРМОВИК","ЭКЗОСКЕЛЕТ","МЕДИК","ИНЖЕНЕР","ПИЛОТ"};
         foreach(bool support in new[]{false,true})

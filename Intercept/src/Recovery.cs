@@ -45,7 +45,7 @@ public sealed partial class Combat
             source=AidSource.Flag;
             return Tech.Has(BaseFor(side<0).Mask,15)&&NearFlag(p,side)&&StationAt(p,side)<0?3:0;
         }
-        if(!Dead&&!Driving&&Health<100)Health=Math.Min(100,Health+Aid(lastEye,Side,out _));
+        if(!Dead&&!Driving&&Health<LifeLimit)Health=Math.Min(LifeLimit,Health+Aid(lastEye,Side,out _));
         foreach(var b in Bots)
             if(b.Alive&&!b.Pilot&&b.Health<RatedHealth(b))
             {

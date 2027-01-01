@@ -25,7 +25,7 @@ internal static class AidChecks
             int samples=0;
             for(int i=0;i<4800&&!g.MatchComplete;i++)
             {
-                g.Advance(p,g.Dead&&g.MapOpen&&g.Snapshot().Support.Respawn<=0?key:default,.05);
+                g.Advance(p,g.Dead&&!g.MapOpen?new GameInput(Actions:new[]{(int)'M'}):g.Dead&&g.Snapshot().Support.Respawn<=0?key:default,.05);
                 if(i%20==0)
                 {
                     var snap=g.Snapshot();
@@ -98,7 +98,8 @@ internal static class AidChecks
 
             p.Place(scene,origin,yaw);
             g.HurtPlayer(500,p);Step(56);
-            Check(g.Dead&&g.MapOpen&&Self().Stage==CareStage.Waiting&&Self().Seconds>8,"fall opens deployment once");
+            Check(g.Dead&&!g.MapOpen&&Self().Stage==CareStage.Waiting&&Self().Seconds>8,"body view stays after fall");
+            Key('M');Check(g.MapOpen,"map on demand");
             Key('0');Key('7');
             Check(g.MapOpen&&g.Snapshot().Front.ClassId==0,"preview kit while waiting for aid");
             Key(13);Key('M');Step(68);
@@ -127,7 +128,7 @@ internal static class AidChecks
             ((Dictionary<string,int>)Read(g,"magazines"))[kit]=4;
             Put(g,"grenadeCount",0);
             if(map.Snow&&east)g.RecordMatches("Benchmark",Path.Combine(folder,"aid-demo"));
-            g.HurtPlayer(500,p);Step(54);
+            g.HurtPlayer(500,p);Step(54);Key('M');
             var a=Bot(2,184,true);var backup=Bot(3,169,true);
             Step(12);
             Check(Self().Stage==CareStage.Coming&&Self().Helper==2&&(int)Read(backup,"Helping")==-1,"one medic per patient");
@@ -180,7 +181,7 @@ internal static class AidChecks
             Step(82,true);
             Check(friend.Alive&&friend.Deaths==1&&friend.Health==50,"player returns ally once");
 
-            Start();g.HurtPlayer(500,p);Step(56);Key('M');
+            Start();g.HurtPlayer(500,p);Step(56);
             var nearby=Bot(2,45);
             Step(35,true);
             Check(!g.MapOpen&&g.Dead&&Self().Stage==CareStage.Treating&&Self().Helper==2,"E on field view");
@@ -200,7 +201,7 @@ internal static class AidChecks
             g.RestartRound(p,true);
             Check(!g.Dead&&Self()==default&&!g.Snapshot().Actors.Any(x=>x.Aid.Open),"restart clears aid");
 
-            Start();g.HurtPlayer(500,p);Step(56);Key('M');
+            Start();g.HurtPlayer(500,p);Step(56);
             var heard=new List<Sound>();
             g.Played+=heard.Add;
             Put(g,"SoundOn",true);

@@ -70,7 +70,7 @@ public sealed partial class Combat
         return new(true,open,choice,toolPointer,wait,placingKit?kitGround:null,problem,
             toolHoldTime-ToolHold,Infiltrator||classId==3&&MineIssue(Side)!="")
         {
-            Care=fieldCare?.View(home.Gear),
+            Care=fieldCare?.View(this),
             Construction=classId==2&&!ChoosingKit&&toolSite is {} job&&toolTick==Time?
                 ProgressAt(Side<0,job)/job.Duration:null
         };

@@ -45,7 +45,7 @@ internal static partial class CommandScreen
         string Topic(int id)=>Tech.Topic(id,h.East,g.Language);
         string[] group={L("Защита","Defense"),L("Арсенал","Arsenal"),L("Пехота","Infantry"),
             L("Техника","Vehicles"),L("Системы","Systems"),L("Редуты","Outposts"),
-            L("Энергия","Power"),L("Ремонт","Repair"),L("Влияние","Influence")};
+            L("Энергия","Power"),L("Ремонт","Repair"),L("Поддержка","Support")};
         int[] tint={0x75B8FF,0xF9A56F,0x79D6E4,0xFBC46A,0xFBC46A,0xFF917E,0x81C8FA,0x72DFB6,0xFFDB71};
         int Prev(int i)=>i==Tech.Autopilot&&h.East?-1:Tech.Previous(i);
         bool Known(int i)=>Tech.Has(h.Mask,i)||i==Tech.Autopilot&&h.East;
@@ -123,12 +123,12 @@ internal static partial class CommandScreen
             StudyBadge(shapes,i,p+new V(28,29,0),glyph,opened||owned||chosen?ink:0x92A9B8);
             string title=Topic(i);
             T(p.X+57,p.Y+31,title,Math.Min(18.5,265d/title.Length),text);
-            if(i<9||i is Tech.FactoryReserve or Tech.Guidance)
+            if(i<9||i is Tech.FactoryReserve or Tech.Guidance or Tech.ContactFuse)
             {
                 R(p.X+58,p.Y+7,21,18,0x253C4C);
-                T(p.X+64,p.Y+9,i==Tech.FactoryReserve?"R":i==Tech.Guidance?"U":(i+1).ToString(),14,soft);
+                T(p.X+64,p.Y+9,i==Tech.FactoryReserve?"R":i==Tech.Guidance?"U":i==Tech.ContactFuse?"G":(i+1).ToString(),14,soft);
             }
-            int x=i<9||i is Tech.FactoryReserve or Tech.Guidance?88:57;
+            int x=i<9||i is Tech.FactoryReserve or Tech.Guidance or Tech.ContactFuse?88:57;
             string state=owned?i==Tech.Autopilot&&h.East?L("Встроен","Native"):L("Изучено","Researched"):
                 !Lab(i)?L("Нужна лаб. ","Need lab ")+Rig.Roman(Tech.LabTier(i)):
                 !opened?L("Закрыто","Locked"):h.Science<Tech.Price(i)?L("Копим ОИ","Need RP"):L("Доступно","Available");
@@ -143,9 +143,6 @@ internal static partial class CommandScreen
                     {Tooltip=d.X>=197&&d.X<267&&d.Y>=0&&d.Y<29?Resources.CostDetail(g,Resources.Science,Tech.Price(i)):null});
             }
         }
-        // The two unoccupied cells are intentionally left out of the hit grid.
-        T(-14,-335,L("Цена в очках исследований","Research point cost"),14,soft);
-        Resources.Icon(shapes,Resources.Science,211,-327,10,blue);
         int cost=Tech.Price(active),tone=Tone(active),parent=Prev(active);
         bool done=Known(active),enabled=!done&&Open(active)&&h.Science>=cost;
         string headline=done?L("Изучено","Researched"):enabled?L("Доступно","Available"):
@@ -166,6 +163,7 @@ internal static partial class CommandScreen
         }
         shapes.AddRange(WorldArt.Specimen(active,h.East));
         string effect=active switch{
+            Tech.ContactFuse=>L("Осколочная граната взрывается","Frag detonates on contact"),
             Tech.Guidance=>h.East?L("Наведение ракет RIFT","RIFT missile guidance"):L("Наведение ракет «Ледокола»","ICEBREAKER missile guidance"),
             Tech.FactoryReserve=>L("Машина бесплатно через 90 с","One free vehicle after 90 s"),
             Tech.Autopilot=>h.East?L("Машины автономны изначально","Vehicles are autonomous by default"):
@@ -198,6 +196,7 @@ internal static partial class CommandScreen
             19 or 20=>L("Новые места пополняются за влияние","New units still cost influence"),
             Tech.Autopilot=>h.East?L("Уже действует для Коллектива","Native to the Collective"):
                 L("Пилоты вернутся в отряд","Pilots return to the squad"),
+            Tech.ContactFuse=>L("при попадании в бойца или технику врага","with enemy troops or vehicles"),
             Tech.Guidance=>L("ПКМ   Держите цель в прицеле 0,68 с","RMB   Keep target in sight for 0.68 s"),
             Tech.FactoryReserve=>L("Повтор через 90 с   ·   M → V → U / O","Replacement in 90 s   ·   M → V → U / O"),
             _=>L("Штаб  ","HQ  ")+amount+(done?"":" → "+(amount+Tech.IncomeStep))+L(" ВЛ / 5 с"," INF / 5 s")};

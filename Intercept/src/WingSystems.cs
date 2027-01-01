@@ -181,7 +181,15 @@ public sealed partial class Combat
             if(personal)Hits++;
             Damage(infantry,amount,personal,target,item:shooter.Unit==Titan.Colossus?"HEAT":"POD",source:tip,impact:type);
         }
-        else if(commander!=null)HurtPlayer(amount,commander,tip,type);
+        else if(commander!=null&&!Dead)
+        {
+            HurtPlayer(amount,commander,tip,type);
+            if(Dead)
+            {
+                FocusVehicle(shooter,shooter.Unit==Titan.Colossus?Language.Pick("Лазер","Laser"):Language.Pick("Турель","Turret"));
+                Record(-1,0,east,shooter.Unit==Titan.Colossus?"HEAT":"POD");
+            }
+        }
         else if(contact.Fraction<1&&part.Kind!=3)
         {
             if(contact.Kind is MossTarget.Facility or MossTarget.Post or MossTarget.Factory or MossTarget.Station or MossTarget.Extractor or MossTarget.Breach or MossTarget.Base or MossTarget.Flag or MossTarget.Shield)

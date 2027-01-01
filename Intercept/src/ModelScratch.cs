@@ -9,7 +9,7 @@ public sealed partial class Scene
     private readonly GeometryScratch[] poses=Enumerable.Range(0,Math.Clamp(Environment.ProcessorCount-1,1,7))
         .Select(_=>new GeometryScratch()).ToArray();
 
-    private void BuildFormation(CombatSnapshot combat,V eye,V forward,double focal)
+    private void BuildFormation(CombatSnapshot combat,V eye,V forward,double focal,bool crowded)
     {
         int count=visibleActors.Count;
         if(count==0)return;
@@ -22,7 +22,13 @@ public sealed partial class Scene
             for(int i=worker;i<count;i+=workers)
             {
                 var actor=visibleActors[i];
-                if(actor.Fall>0)continue;
+                if(actor.Fall>0)
+                {
+                    var fallen=arena.Model();
+                    fallen.AddRange(WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,crowded,scratch:arena,focal:focal));
+                    formation[i]=fallen;
+                    continue;
+                }
                 int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
                 // Screen size depends on the lens, including optics and vehicle zoom.
                 double depth=(actor.Eye-eye).Dot(forward);

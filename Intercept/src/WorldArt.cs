@@ -7,7 +7,7 @@ internal static partial class WorldArt
     // splits these facets where an object crosses an occluding world plane.
     private sealed partial class Mesh
     {
-        private readonly V eye;
+        private V eye;
         private readonly int id;
         // The garage tags selectable faces as they are built. The model id
         // still governs occlusion sorting, regardless of the active socket.
@@ -34,6 +34,7 @@ internal static partial class WorldArt
         private int Coated(int raw,int plain,V normal)=>Dye?.Shade(raw,plain,normal,halfLight)??plain;
         private void Add(V[] vertices,int color)
         {
+            if(grounded)SetDown(vertices);
             var surface=scratch?.Facet(vertices,color,SurfaceId)??new(vertices,color,FaceId:SurfaceId);
             if(Gear)
             {
@@ -1261,6 +1262,7 @@ internal static partial class WorldArt
                 foreach(var part in bolt.Sorted())yield return part;
             }
             if(index==-2&&g.Drive.Active&&g.Drive.Cockpit)continue;
+            if(g.Watch.Playing&&g.Watch.Vehicle>0&&b.East==g.Economy.Rival.East&&b.VehicleId==g.Watch.Vehicle)continue;
             foreach(var p in VehicleLight(scene,b,v,eye,g))yield return p;
             int maximum=Combat.HullCapacity(b.Unit);
             if(b.Hull<maximum&&(v-eye).Length<1350)

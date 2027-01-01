@@ -171,7 +171,11 @@ public sealed partial class Combat
                 if(personal)Hits++;
                 Damage(hit.Victim,amount,personal,point,item:"BASTION",source:tip,impact:DamageType.Rapid,shotModules:Module.None);
             }
-            else HurtPlayer(amount,player,tip,DamageType.Rapid);
+            else if(!Dead)
+            {
+                HurtPlayer(amount,player,tip,DamageType.Rapid);
+                if(Dead){FocusVehicle(b,Language.Pick("Пулемёт","Machine gun"));Record(-1,0,false,"BASTION");}
+            }
         }
         else if(hit.Kind is MossTarget.Surface or MossTarget.Breach)AddImpact(new(point,Time,false){Normal=hit.Normal});
         else if(part.Kind==1&&hit.Kind!=MossTarget.Ally)
@@ -224,7 +228,11 @@ public sealed partial class Combat
                 arm.Next=Math.Max(arm.Next,Time+BreakPose.Release);
             }
         }
-        if(Side<0&&!Driving&&!Dead&&Within(player.Eye-new V(0,0,21)))HurtPlayer(amount,player,start);
+        if(Side<0&&!Driving&&!Dead&&Within(player.Eye-new V(0,0,21)))
+        {
+            HurtPlayer(amount,player,start);
+            if(Dead){FocusVehicle(b,Language.Pick("Клешня","Claw"));Record(-1,0,false,"BASTION");}
+        }
         foreach(var unit in BaseFor(true).Vehicles)
             if(unit.Unit!=0&&unit.AirUntil<=Time&&!InFlight(unit)&&Within(UnitCenter(unit),unit))HitUnit(unit,Rig.FistHull(amount),personal);
         var hit=FirstSolid(start,start+axis*reach,1,ignore:b);

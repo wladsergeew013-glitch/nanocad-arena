@@ -63,7 +63,7 @@ public sealed partial class Combat
         if((shelterMask>>Sector.StationStart)==0)return;
         if(!Dead&&!Driving&&StationAt(lastEye,Side)>=0)
         {
-            if(Time>=damageUntil+2.16)Health=Math.Min(100,Health+StationRate);
+            if(Time>=damageUntil+2.16)Health=Math.Min(LifeLimit,Health+StationRate);
             if(!Infiltrator&&!singleReady&&!AtGun&&Weapon.Shape!="knife")
             {
                 var key=Weapon.Rule.Ammo.Id;

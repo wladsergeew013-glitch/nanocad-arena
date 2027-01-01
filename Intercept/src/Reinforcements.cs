@@ -105,7 +105,7 @@ public sealed partial class Combat
         if(!help)ClearTasks(b);
         if(Progression)b.Vest=help?0:SuitArmor((int)BotArmor(b));
         b.SlashTarget=0;b.SlashAt=-100;
-        b.DisruptedUntil=0;b.VeilEnd=0;b.LostInCabin=false;b.Health=help?RatedHealth(b,50):MaxLife(b);b.DeadAt=-1;b.Eye=spot;
+        b.Remains=null;b.DisruptedUntil=0;b.VeilEnd=0;b.LostInCabin=false;b.Health=help?RatedHealth(b,50):MaxLife(b);b.DeadAt=-1;b.Eye=spot;
         if(help)
         {
             // Recover only an unclaimed drop. A picked-up kit stays with its new owner.
@@ -129,9 +129,9 @@ public sealed partial class Combat
     private void ReturnPlayer(Player player,V spot,bool help,bool inCabin=false)
     {
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
-        dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
+        ClearLossView();dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         ClearPatient(0);ResetFieldCall();casualtyCamera=null;playerLoss=default;
-        ResetTurbines(!help);Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
+        ResetTurbines(!help);Health=help?LifeLimit/2:LifeLimit;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
         if(!help)grenadeCount=1;
         string kitNote=CompleteInventory(help);
         if(help)RecoverCarriedKit();
@@ -162,7 +162,6 @@ public sealed partial class Combat
     {
         arrivals.RemoveAll(w=>Time-w.Start>.84);
         PodTick(player);
-        if(Dead&&awaitDeployment&&!landingPlayer&&!MatchComplete&&Time-deadAt>1.3&&!MenuOpen)OpenCommand();
         if(Dead&&deployRequested)DeployPlayer(player);
         ManualCare(player,dt,held);
         if(Time>=scanCareAt)

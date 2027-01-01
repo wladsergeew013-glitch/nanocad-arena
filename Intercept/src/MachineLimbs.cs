@@ -21,12 +21,14 @@ internal static partial class WorldArt
             m.Bevel(hip-along*1.36,hip+along*6.42,x,5.02,4.8,HullShadow,1.12);
             m.Bevel(hip+along*1.13+f*2.27,knee-along*3.11+f*2.49,x,4.76,2.95,paint,.74);
             m.Bevel(hip+along*1.08+side*3.31,knee-along*5.14+side*3.95,x,2.49,4.81,paint,.63);
+            m.Section(3);
             var heel=toe-f*1.62+Z*2.9;
             m.Bevel(heel-Z*2.12,heel+Z*2.72,x,3.61,3.37,paint,.85);
             m.Bevel(heel+f*3.12-Z*2.01,heel+f*2.11+Z*3.11,x,2.46,1.42,HullTrim,.81);
             m.Bevel(toe+Z*1.01,toe-Z*1.67,x,4.05,3.58,Servo,1.09);
         }
         V shin=(hock-knee).Unit;
+        m.Section(0);
         m.Round(hip,hip+along*6,x,w*.59,w*.59,Servo,.9);
         m.Bevel(hip+along*2.35,knee-along*2.77,x,w,w*1.1,paint,.72);
         m.Bevel(hip+along*3.89+side*(w*.54),knee-along*5+side*(w*.72),x,w*.58,w*.96,tier==3?0x30435F:HullTrim,.81);
@@ -36,6 +38,7 @@ internal static partial class WorldArt
             var a=hip+along*6+side*(w*1.16);
             m.Part(a-f*1.5,a+f*1.65+along*1.21,along,.49,.28,HullShadow);
         }
+        m.Section(3);
         m.Round(knee,hock,x,w*.69,w*.73,SpindleInk,.77);
         MotionLink(m,knee,side,f,w*.91,w,light,fine);
         if(!thin)

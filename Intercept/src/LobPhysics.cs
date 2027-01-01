@@ -18,6 +18,7 @@ public sealed partial class Combat
         internal int Id,Side;
         internal Payload Kind;
         internal Bot? Owner;
+        internal bool Contact;
         internal LobMotion Motion;
         internal V Origin;
         internal double Start,Delay;
@@ -48,11 +49,13 @@ public sealed partial class Combat
         for(int pass=0;pass<3&&step>1e-7;pass++)
         {
             V a=m.P,move=m.Speed*step-new V(0,0,.5*GravityLob*step*step),b=a+move;
-            if(live!=null&&kind==Payload.Impact)
+            bool detonate=kind==Payload.Impact;
+            if(live!=null&&(detonate||live.Contact))
             {
                 double end=live.Start+m.Elapsed,frame=Math.Max(.000001,Time-previousFrame);
                 var contact=FirstContact(a,b,side,live.Owner,live.Origin,player,
-                    Math.Clamp((end-step-previousFrame)/frame,0,1),Math.Clamp((end-previousFrame)/frame,0,1),true,1.9);
+                    Math.Clamp((end-step-previousFrame)/frame,0,1),Math.Clamp((end-previousFrame)/frame,0,1),true,1.9,skipFriends:live.Contact);
+                if(live.Contact&&contact.Kind is MossTarget.Actor or MossTarget.Hull)detonate=true;
                 wall=new(contact.Fraction,contact.Kind,contact.Id,contact.Vehicle){Normal=contact.Normal};
             }
             else wall=FirstSolid(a,b,side);
@@ -65,7 +68,7 @@ public sealed partial class Combat
             if(n.Dot(move)>0)n*= -1;
             // Do not push a grazing throw through a thin wall.
             m.P+=n*.45;
-            if(kind==Payload.Impact)return true;
+            if(detonate)return true;
             double approach=m.Speed.Dot(n);
             double rebound=kind==Payload.Skip?.68:.405;
             var slide=m.Speed-n*approach;
@@ -107,6 +110,7 @@ public sealed partial class Combat
         int team=owner==null?Side:owner.IsCt?-1:1;
         var motion=new LobMotion(p,speed);
         flying.Add(new(){Id=++nextLob,Side=team,Kind=kind,Owner=owner,Motion=motion,
+            Contact=Progression&&kind==Payload.Fragment&&Tech.Has(BaseFor(team<0).Mask,Tech.ContactFuse),
             Origin=p,Start=Time,Delay=delay,Landing=EndOfPath(motion,team,kind,delay)});
     }
 

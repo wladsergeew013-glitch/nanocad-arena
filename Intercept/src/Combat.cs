@@ -46,6 +46,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public V? RepairPoint {get;init;}
  internal V? DressingPoint {get;init;}
  public int Life {get;init;}
+ public int LifeLimit {get;init;}=100;
  public string Job {get;init;}="";
  public int Suit {get;init;}
  public int Paint {get;init;}
@@ -154,6 +155,7 @@ public sealed partial class Combat
         internal double Treating,NextCare,BlockedCare,DressUntil,BandageAt,NextRepair;
         internal bool Dressing;
         public bool Pilot,CrewKit;
+        internal ActorView? Remains;
         public EndEffect End;
         internal BreakPose? Knock;
         public V? Priority;
@@ -181,6 +183,7 @@ public sealed partial class Combat
         internal bool HasArc;
         internal double NextArc;
         internal double DecideAt;public bool Enemy,IsCt;public V Eye,Home;public bool LostInCabin;public double Health=100,DeadAt=-1,HitUntil,WalkPhase,Heading,TurnAt,NextShot;public int Deaths,Kills;
+        internal V FireAxis;
         internal V AimPoint;internal double SampleAimAt;
         internal V Breakaway;
         internal double BreakawayAt;
@@ -320,6 +323,7 @@ public sealed partial class Combat
     public void Handle(int key)
     {
         if(landingPlayer)return;
+        if(LossKey(key))return;
         if(Progression&&Dead&&key=='Q'&&!MenuOpen){CallMedic();return;}
         if(Demolition&&Rounds)
         {
@@ -764,6 +768,12 @@ public sealed partial class Combat
         if(fired?.Shape is not ("acid" or "flare")&&(item!=null||model?.Shape!="vapor"))AddImpact(new(point,Time,true){Spark=!Demolition&&bot.IsCt});
         if(player&&fired?.Shape!="flare")Confirm(amount,!bot.Alive);
         if(bot.Alive)return;
+        bot.Remains=new ActorView(bot.Id,bot.Eye,bot.IsCt,bot.WalkPhase,.001,false)
+        {
+            Heading=bot.Heading,Class=SpecialtyOf(bot),Engineer=!Demolition&&bot.Role==3,
+            Medic=Progression&&bot.Role==2,Suit=Demolition?0:Scout(bot)?3:(int)BotArmor(bot),
+            Kit=Scout(bot)||bot.RunningBlade?"knife":VisibleKit(bot),PreviewPaint=ArmyPaint.Active
+        };
         LeaveRecovery(bot);ClearPatient(bot.Id);
         for(int i=0;i<postsInPlay.Count;i++)if(postsInPlay[i].Driver==bot.Id)
             postsInPlay[i]=postsInPlay[i] with{Driver=-1};
@@ -791,7 +801,7 @@ public sealed partial class Combat
             var mods=shotModules??Installed;
             var kit=model??Weapon;
             Kills++;Train(mods.HasFlag(Module.Bounty)?50:35);Award(mods.HasFlag(Module.Bounty)?900:EliminationPay,mods.HasFlag(Module.Bounty)?"награда с модулем":"устранение");
-            if(!Dead&&(mods.HasFlag(Module.Medic)||(skills&2)!=0))Health=Math.Min(100,Health+(mods.HasFlag(Module.Medic)?15:0)+((skills&2)!=0?10:0));
+            if(!Dead&&(mods.HasFlag(Module.Medic)||(skills&2)!=0))Health=Math.Min(LifeLimit,Health+(mods.HasFlag(Module.Medic)?15:0)+((skills&2)!=0?10:0));
             if(mods.HasFlag(Module.Recycle)&&kit.Shape!="knife")
                 reserves[kit.Rule.Ammo.Id]=Math.Min(kit.Rule.Ammo.Limit,ReserveFor(kit)+Mounts.Capacity(kit,mods));
         }
@@ -1200,6 +1210,12 @@ public sealed partial class Combat
             // reservation under a newly built wall or tower.
             if(Progression&&!b.Alive&&age>=b.WaveDelay&&
                (age>30||scene.ConstructionAt(b.Eye)))continue;
+            if(!b.Alive&&b.Remains is {} fallen)
+            {
+                yield return fallen with{Eye=b.Eye,Aid=BotAid(b),Fall=Math.Min(1,age/.6),FallAge=age,
+                    Fragment=b.Fragment,Knock=b.Knock,End=b.End,Variant=b.Deaths%4,Job=JobName(b)};
+                continue;
+            }
             V? careGoal=TreatingPoint(b);
             V? weld=RepairOf(b)?.Service?.Point;
             string shown=VisibleKit(b);
@@ -1215,13 +1231,14 @@ public sealed partial class Combat
                 GunMotion=b.Alive&&Time-b.FiredAt<=.53?WeaponMotion.At(Kits[shown],Time,
                     Math.Max(0,1-(Time-b.FiredAt)/Discharge.RecoilTime(Kits[shown]))):default,
                 LeftEdge=b.LeftEdge,EdgeTime=Time,EdgeMotion=Scout(b)&&b.Alive&&(b.SlashTarget!=0||Time>=b.SlashAt)?SweepPose(Time-b.SlashAt,0):0,
-                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||weld!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":shown,
+                Veil=Scout(b)&&b.Alive?Fade(b.VeilEnd-Time):0,Life=(int)Math.Ceiling(b.Health),LifeLimit=MaxLife(b),Job=JobName(b),Engineer=!Demolition&&b.Role==3,WorkPhase=Time*5+b.Id,Working=careGoal!=null||weld!=null||OnSite(b),ProjectPercent=WorkProgress(b),Heading=b.Heading,Speed=b.Speed,Fragment=!b.Alive&&b.Fragment,Kit=Scout(b)||b.RunningBlade?"knife":shown,
                 End=b.Alive?EndEffect.None:b.End,Knock=b.Alive?null:b.Knock,Suit=Demolition?0:Scout(b)?3:(int)BotArmor(b),
                 FallAge=age,Variant=b.Deaths%4
             };
         }
         if(Dead&&DeathScene.HasBody)yield return DeathScene.Body with
-        {Aid=PlayerAid(),FallAge=DeathScene.Elapsed,Variant=Deaths%4,End=playerEnd,Fragment=playerEnd==EndEffect.Burst,Kit=lastKit,Suit=suit};
+        {Aid=PlayerAid(),FallAge=DeathScene.Elapsed,Variant=Deaths%4,End=playerEnd,Fragment=playerEnd==EndEffect.Burst,
+         Kit=lastKit,Suit=lostPlate,Class=lostPlate==3?Specialty.Prism:Specialty.Commander,PodMask=lostPods,PreviewPaint=lostPalette};
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Math.Max(.001,reloadEnds-reloadStart):0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
@@ -1247,7 +1264,7 @@ public sealed partial class Combat
         MouseSensitivity=MouseSensitivity,LeftHanded=LeftHanded,ShakePercent=ShakePercent,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         FactoryPass=FactoryTicket(),Badge=medal,Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
-        NetworkMatch=!LocalChallenge,EnemyHealth=HealthScale,EnemyDamage=DamageScale,EnemyIncome=LocalChallenge?enemyIncome:null,
+        Watch=LossOverlay(),NetworkMatch=!LocalChallenge,EnemyHealth=HealthScale,EnemyDamage=DamageScale,EnemyIncome=LocalChallenge?enemyIncome:null,
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         Rescue=LinkView(),DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,

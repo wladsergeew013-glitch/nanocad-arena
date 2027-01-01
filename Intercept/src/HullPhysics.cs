@@ -144,7 +144,7 @@ public sealed partial class Combat
         if(victim==null)
         {
             HurtPlayer(raw,driver,source,DamageType.Collision);
-            if(Dead){if(v.Driver is {} bot){bot.Kills++;Earn(bot);}Record(v.Driver?.Id??-1,0,Side>0,label);}
+            if(Dead){FocusVehicle(v,Language.Pick("Таран","Ramming"));if(v.Driver is {} bot){bot.Kills++;Earn(bot);}Record(v.Driver?.Id??-1,0,Side>0,label);}
         }
         else
         {

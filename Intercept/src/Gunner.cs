@@ -100,7 +100,7 @@ public sealed partial class Combat
         if(hit.Commander!=null)
         {
             HurtPlayer(cost,player,tip,attack);
-            if(Dead)Record(-1,0,side<0,"AUTO");
+            if(Dead){FocusVehicle(b,Language.Pick("Орудие","Cannon"));Record(-1,0,side<0,"AUTO");}
         }
         else Damage(hit.Soldier!,cost,false,hit.Point,item:"AUTO",source:tip,impact:attack);
         if(b.Module!=1||b.Unit==2)return;

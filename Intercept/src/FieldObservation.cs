@@ -14,6 +14,7 @@ public sealed partial class Combat
 
     private void StartObservation(Player player)
     {
+        if(sealedFilm)ClearLossView();
         casualtyCamera=null;
         lostAnchor=player.Eye-new V(0,0,player.Crouched?6:38);
         fallAzimuth=player.Yaw;
@@ -23,6 +24,7 @@ public sealed partial class Combat
     private void ObserveFall(GameInput input,bool canLook)
     {
         if(!Progression||!Dead||landingPlayer){casualtyCamera=null;return;}
+        if(TrackAttacker(input,canLook))return;
         bool moved=canLook&&(input.Dx!=0||input.Dy!=0);
         if(casualtyCamera==null&&DeathScene.HasBody)
         {

@@ -25,7 +25,10 @@ public sealed partial class Combat
         Step(40);
         SelectSlot(4);Check(Weapon.Id=="knife","medium has blades");
         SuitAction('3');Step(3);
-        Check(Interceptor&&!Owns("knife")&&Weapon.Id!="knife"&&BeltView().At(4)==""&&MaxSpeed>230,"no melee on transition");
+        Check(Interceptor&&!Owns("knife")&&Weapon.Id!="knife"&&BeltView().At(4)==""&&Math.Abs(MaxSpeed-211.2)<.01&&Health==80&&Armor==160,"heavy jet frame, no melee");
+        Health=52;FitSuit(1);Check(Health==65,"switch retains damage");
+        FitSuit(2);Check(Health==52,"switch cannot recover health");
+        Health=LifeLimit;Armor=SuitArmor(suit);
         SelectSlot(4);for(int i=0;i<7;i++)CycleWeapon(1);
         Check(Weapon.Id!="knife"&&!BeltView().At(4).Any()&&!Snapshot().Owned.Contains("knife"),"wheel and key exclude knife");
         Key('I');Key('4');

@@ -11,7 +11,7 @@ public sealed partial class Combat
     private void Supply()
     {
         if(Time<stockedAt)return;
-        Health=100;Armor=SuitArmor(suit);reloadEnds=0;
+        Health=LifeLimit;Armor=SuitArmor(suit);reloadEnds=0;
         foreach(var id in stored.Concat(new[]{primary,secondary}))
         {
             if(id.Length==0)continue;
@@ -24,11 +24,11 @@ public sealed partial class Combat
         if(StationAt(lastEye,Side)>=0)
         {
             hint=Language.Pick("СНАБЖЕНИЕ   /   ПАТРОНЫ","FIELD STATION   /   AMMO")+
-                (Health>=100?"":Time<damageUntil+2.16?Language.Pick("   /   ВЫЙДИТЕ ИЗ БОЯ","   /   BREAK CONTACT"):
+                (Health>=LifeLimit?"":Time<damageUntil+2.16?Language.Pick("   /   ВЫЙДИТЕ ИЗ БОЯ","   /   BREAK CONTACT"):
                  Language.Pick("   +7 HP/с","   +7 HP/s"));
             return true;
         }
-        if(scene.Arena.Snow&&Ward(lastEye)&&Health<100)
+        if(scene.Arena.Snow&&Ward(lastEye)&&Health<LifeLimit)
         {
             hint=Language.Pick("МЕДПУНКТ   +10 HP/с","INFIRMARY   +10 HP/s");return true;
         }
@@ -233,7 +233,7 @@ internal static class InspectHud
             if(a.Fall>0||a.Life<=0||a.Veil>=.6&&a.IsCt!=g.Economy.Home.East)continue;
             var name=g.Language.BotName(a.IsCt,a.Id)+"   /   "+a.Job;
             double prior=best;
-            Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(100,a.Life),a.IsCt,name,name,
+            Pick(Box(a.Eye-new V(0,0,64),15,76),a.Life,Math.Max(a.LifeLimit,a.Life),a.IsCt,name,name,
                 a.IsCt==g.Economy.Home.East?(a.ProjectPercent>0?L("Строительство   ","Construction   ")+a.ProjectPercent+"%":a.ProjectPercent==0?L("Идёт к площадке","En route to site"):L("Союзник","Friendly")):"",
                 (Plating)Math.Clamp(a.Suit,0,2));
             if(best<prior)badge=a.IsCt==g.Economy.Home.East?a.Class:Specialty.None;

@@ -184,7 +184,8 @@ internal sealed partial class GameWindow
         medic.Path.Clear();medic.RepathAt=medic.DecideAt=0;medic.Waypoint=0;
         game.HurtPlayer(500,player);
         for(int i=0;i<65;i++)Step();
-        Check(game.MapOpen&&game.Dead,"Deployment screen");
+        Check(!game.MapOpen&&game.Dead,"Observer before map");
+        Tap(Keys.M);Step();Check(game.MapOpen&&game.Dead,"Deployment screen");
         Save("deploy");
         var aidStatus=game.Snapshot().Support.Self;
         Check(aidStatus.Helper==medic.Id&&aidStatus.Stage is CareStage.Coming or CareStage.Treating,
@@ -195,6 +196,8 @@ internal sealed partial class GameWindow
         Check(!game.Dead&&game.Health==50&&game.Armor==0&&!game.MapOpen,"Medic arrived in WinForms");
         game.HurtPlayer(500,player,ending:EndEffect.Helmet);
         for(int i=0;i<65;i++)Step();
+        Check(!game.MapOpen&&game.Dead,"Final casualty stays on the field");
+        Tap(Keys.M);Step();
         Check(game.MapOpen&&game.Dead&&game.Snapshot().Support.Self.Stage==CareStage.Deploy,"Final casualty cannot be revived");
         Save("deploy-final");
         for(int i=0;i<355;i++)Step();

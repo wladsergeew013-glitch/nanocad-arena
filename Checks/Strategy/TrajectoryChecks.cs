@@ -38,6 +38,55 @@ public sealed partial class Combat
             return false;
         }
         Test(Lane(),"empty lane");
+        foreach(bool east in new[]{false,true})
+        {
+            var g=Range(scene,east,out var p);
+            var team=g.Side;
+            var target=new Bot{Health=500,Id=2,Eye=origin+new V(106,0,20),IsCt=!east,Enemy=true};
+            var screenAlly=new Bot{Health=500,Id=1,Eye=origin+new V(55,0,20),IsCt=east};
+            g.Bots.Add(screenAlly);g.Bots.Add(target);
+            void Cast(Payload kind=Payload.Fragment,V? start=null,V? impulse=null,double delay=.86)
+            {
+                g.flying.Clear();
+                g.AddLob(kind,null,start??origin,impulse??axis*620,delay);
+            }
+            void Wait(double delay)
+            {
+                g.previousFrame=g.Time;g.Time+=delay;g.TickLobs(p);
+            }
+            Cast();Wait(.22);
+            Test(g.flying.Count==1&&!g.flying[0].Contact&&target.Health==500,"locked frag passes");
+            g.home.HQ.Lab=2;g.home.Science=24;
+            g.Handle('M');g.Handle('5');g.Handle('G');
+            Test(g.treeOpen&&g.topic==Tech.ContactFuse,"fuse selection");
+            g.Handle(13);
+            Test(g.home.Science==24&&!Tech.Has(g.home.Mask,Tech.ContactFuse),"lab requirement");
+            g.home.HQ.Lab=3;g.Handle(13);
+            Test(g.home.Science==0&&Tech.Has(g.home.Mask,Tech.ContactFuse)&&!g.flying[0].Contact,"fuse unlocked only for future launches");
+            g.CloseMenu();
+            Cast();Wait(.12);
+            Test(g.flying.Count==1&&screenAlly.Health==500,"allied actor does not trigger fuse");
+            Wait(.10);
+            Test(g.flying.Count==0&&target.Health<500&&screenAlly.Health==500,"hit on enemy behind ally");
+            g.Bots.Clear();
+            var tank=g.rival;
+            tank.Unit=2;tank.Hull=500;tank.AirUntil=0;tank.Position=origin;
+            var pos=UnitCenter(tank);
+            Cast(start:pos-axis*135);Wait(.22);
+            Test(g.flying.Count==0&&tank.Hull<500,"fuse vs enemy vehicle");
+            tank.Unit=0;
+            var roof=scene.GroundNear(new V(850,-256,64));
+            var down=new V(0,0,-410);
+            Cast(start:roof,impulse:down,delay:.55);Wait(.24);
+            Test(g.flying.Count==1&&g.flying[0].Motion.Bounces>0,"frag still bounces off terrain");
+            Wait(.34);
+            Test(g.flying.Count==0,"frag still has a timer");
+            Cast(Payload.Skip,roof,down);Wait(.24);
+            Test(g.flying.Count==1&&!g.flying[0].Contact,"skip grenade unchanged");
+            Cast(Payload.Impact,roof,down);Wait(.24);
+            Test(g.flying.Count==0,"impact grenade always triggers");
+        }
+        Console.WriteLine("PASS contact fuse, ally, vehicle, bounce, fuse timer, both teams");
         int flights=0;
         foreach(bool east in new[]{false,true})
         foreach(double dt in new[]{.08,.025,1d/120})

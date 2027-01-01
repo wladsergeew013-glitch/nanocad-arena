@@ -28,6 +28,7 @@ internal static partial class WorldArt
             18=>new V(.35,-1,.16),
             _=>new V(.62,-1,.35)}).Unit;
         ScreenPolygon[] Profile(IEnumerable<Patch> parts)=>KitArt.Profile(parts,eye,380,123);
+        if(id==Tech.ContactFuse)return FieldGearProfile(4,east,365,110,2);
         if(id==Tech.Guidance)return Profile(DisplayWeapon(WeaponMesh.Icebreaker,eye*480,.23,east));
         if(id is 4 or 5)
             return Profile(DisplayWeapon(Combat.Kits[id==4?"kite":"orion"],eye*480,.23,east));

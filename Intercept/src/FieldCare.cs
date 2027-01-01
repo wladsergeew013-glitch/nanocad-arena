@@ -19,8 +19,8 @@ public sealed partial class Combat
         {
             Ally=ally;Hull=hull;Serial=hull?.Serial??0;Origin=hull?.Position??default;
         }
-        public CareWork View(int gear)=>Ally is {} a?
-            new((int)Math.Ceiling(a.Health),100+gear*10,Math.Min(1,Work/DressingDuration),Contact):
+        public CareWork View(Combat owner)=>Ally is {} a?
+            new((int)Math.Ceiling(a.Health),owner.MaxLife(a),Math.Min(1,Work/DressingDuration),Contact):
             new(Hull!.Hull,HullCapacity(Hull.Unit),Math.Min(1,Work/DressingDuration),Contact,
                 Hull.Position+new V(0,0,Strongholds.HullOffset(Hull.Unit)+8));
     }
@@ -49,7 +49,7 @@ public sealed partial class Combat
         {
             foreach(var b in Bots)
             {
-                if(b.Enemy||!b.Alive||b.Health>=100+10*home.Gear)continue;
+                if(b.Enemy||!b.Alive||b.Health>=MaxLife(b))continue;
                 var delta=b.Eye-eye;
                 if(delta.Length>DressingRange||!CanDress(b))continue;
                 // Aim can fall anywhere from the helmet to the waist.
@@ -110,7 +110,7 @@ public sealed partial class Combat
                     CreditService(CareerRole.Medic,15);
                     Show("Лечение   +15 XP","Treatment   +15 XP");
                 }
-                if(ally.Health>=100+10*home.Gear)break;
+                if(ally.Health>=MaxLife(ally))break;
             }
             else if(hull!=null)
             {
@@ -126,7 +126,7 @@ public sealed partial class Combat
                 if(hull.Hull>=HullCapacity(hull.Unit))break;
             }
         }
-        if(op.Pulses>=8||ally!=null&&ally.Health>=100+10*home.Gear||
+        if(op.Pulses>=8||ally!=null&&ally.Health>=MaxLife(ally)||
            hull!=null&&hull.Hull>=HullCapacity(hull.Unit))
         {
             EndFieldCare();releaseTool=true;hint="";

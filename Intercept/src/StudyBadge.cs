@@ -108,6 +108,10 @@ internal static partial class CommandScreen
                 for(int j=-1;j<=1;j++)for(int s=-1;s<=1;s+=2)
                 {Box(s*14-3,j*7-1,6,2,color);Box(j*7-1,s*14-3,2,6,color);}
                 Box(-12,-12,24,24,paper);Box(-9,-9,18,18,recess);Cog(0,0,6,color);break;
+            case Tech.ContactFuse:
+                Cog(-2,-4,12,color);Box(-6,7,9,5,paper);Box(-5,12,15,3,paper);
+                Box(8,7,3,6,paper);Box(-4,-12,3,16,recess);Box(-10,-5,16,3,recess);
+                break;
             case Tech.Guidance:
                 for(int s=-1;s<=1;s+=2)for(int j=-1;j<=1;j+=2)
                 {

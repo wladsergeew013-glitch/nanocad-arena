@@ -163,7 +163,8 @@ internal static class SquadChecks
             driver.Pilot=false;
             g.HurtPlayer(500,p);
             for(int i=0;i<56;i++)Tick();
-            Check(g.Dead&&g.MapOpen&&g.Snapshot().Strength(east).Wounded>0,"commander is counted on fall");
+            Check(g.Dead&&!g.MapOpen&&g.Snapshot().Strength(east).Wounded>0,"commander is counted on fall");
+            Tick(false,'M');Check(g.MapOpen,"map on demand after fall");
             var deploy=Shot("deploy",g.Snapshot());
             Check(deploy.Labels.Count(l=>l.Text=="ВЫСАДКА   Штаб")==1,"one foreground marker for selected rear spawn");
             // Resolve the actual HQ callout on the frame where another site
@@ -188,7 +189,7 @@ internal static class SquadChecks
         bool seen=false;
         for(int i=0;i<5600&&!game.MatchComplete;i++)
         {
-            game.Advance(player,game.Dead&&game.MapOpen&&game.Snapshot().Support.Respawn<=0?
+            game.Advance(player,game.Dead&&!game.MapOpen?new GameInput(Actions:new[]{(int)'M'}):game.Dead&&game.Snapshot().Support.Respawn<=0?
                 new GameInput(Actions:new[]{13}):default,.05);
             if(i%20!=0)continue;
             var snap=game.Snapshot();

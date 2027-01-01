@@ -125,7 +125,7 @@ public sealed partial class Combat
         if(powerOnFoot>0)
         {
             HurtPlayer(245*powerOnFoot*boost,player,center,DamageType.Standard,EndEffect.Burst);
-            if(Dead)Record(-1,0,false,"BASTION");
+            if(Dead){FocusVehicle(b,Language.Pick("Ударная волна","Shock wave"));Record(-1,0,false,"BASTION");}
         }
         foreach(var (unit,loss) in vehicles)HitUnit(unit,loss,personal);
         int broken=0;

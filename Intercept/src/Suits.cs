@@ -14,7 +14,7 @@ internal static partial class Suits
         T(450,347,game.Pilot.XP+" XP",32,gold);
         T(-737,294,L("Выбранная броня и навыки сохраняются до конца матча","Armour and skills last for the match"),19,soft);
         string[] names={L("ЛЁГКИЙ","LIGHT"),L("СРЕДНИЙ","MEDIUM"),L("ТЯЖЁЛЫЙ","HEAVY")};
-        string[] notes={L("Скорость 100%","Speed 100%"),game.PlayerTeam==Team.T?L("90% • с тяжёлым 66%","90% • heavy gun 66%"):L("Скорость 90%","Speed 90%"),game.PlayerTeam==Team.T?L("82% • экзопривод","82% • powered"):L("97% • реактивный ранец","97% • jet pack")};
+        string[] notes={L("Скорость 100%","Speed 100%"),game.PlayerTeam==Team.T?L("90% • с тяжёлым 66%","90% • heavy gun 66%"):L("Скорость 90%","Speed 90%"),game.PlayerTeam==Team.T?L("82% • экзопривод","82% • powered"):L("88% • ранец","88% • jet pack")};
         string[] skills={L("Приводы","Boost"),L("Регенерация","Recovery"),L("Батарея","Battery")};
         string[] effects={L("+9% к скорости","+9% speed"),L("+10 HP за устранение","+10 HP per elimination"),L("Способность на 30% чаще","Ability cooldown -30%")};
         for(int i=0;i<3;i++)
@@ -30,7 +30,7 @@ internal static partial class Suits
             foreach(var part in WorldArt.Soldier(torso,new V(50,-180,58),null))
                 list.Add(new(part.Points.Select(t=>new V(x+97+scale*(t.X+t.Y*.24),13+t.Z*scale,0)).ToArray(),part.Color){Finish=part.Finish});
             T(x+180,136,notes[i],20);
-            T(x+180,91,L("Броня  ","Armor  ")+(i==0?0:i==1?100:160),19,soft);
+            T(x+180,91,(i==2&&game.PlayerTeam==Team.CT?Combat.InterceptorLife:100)+" HP   "+L("Щит ","Shield ")+Combat.SuitArmor(i),19,soft);
             T(x+180,42,L("Входящий  ","Incoming  ")+(i==0?"100%":i==1?"50%":"32%"),19,color);
             R(x,-226,476,128,card);
             KitArt.Symbol(list,i==0?1:i==1?3:4,x+50,-160,bought?mint:soft);

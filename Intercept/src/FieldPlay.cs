@@ -169,7 +169,7 @@ public sealed partial class Combat
         grenadeCount=ally.Charges;selectedGrenade=ally.Loaded;ally.Charges=0;
         player.Place(scene,ally.Eye,ally.Heading);
         lastEye=player.Eye;lastYaw=player.Yaw;lastPitch=player.Pitch;lastCrouched=false;
-        Health=Math.Min(100,(int)Math.Ceiling(ally.Health));Armor=Demolition?ally.Vest:0;
+        Health=Math.Min(LifeLimit,(int)Math.Ceiling(ally.Health));Armor=Demolition?ally.Vest:0;
         var item=Catalog.First(w=>w.Id==ally.WeaponId);
         if(!Demolition)
         {
@@ -187,6 +187,7 @@ public sealed partial class Combat
     }
     private void Record(int source,int victim,bool east,string item)
     {
+        if(victim==0)FocusAttacker(source,item);
         if(events.Count>=4)events.RemoveAt(0);
         events.Add(new(Time,source,victim,east,item));
         if(reviewHost!=null)JournalEvent($"#{source} → #{victim}  ·  {item}");

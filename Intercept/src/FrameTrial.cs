@@ -161,7 +161,7 @@ public sealed partial class Combat
         GameInput Click(double x,double y)=>new(Dx:x-pointer.X,Dy:pointer.Y-y,Fire:true){PointerScale=1};
         return step switch
         {
-            0=>new(Actions:new int[]{'V'}),
+            0=>new(Actions:new int[]{'M','V'}),
             38=>Click(Hangar.Column(Side>0?2:1),74),
             66=>Click(365,24),
             89=>Click(420,-380),

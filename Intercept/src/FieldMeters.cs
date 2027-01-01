@@ -74,7 +74,7 @@ internal static class FieldMeters
         g.Box(-780,-425,3,top+425,hp);
         int y=top-18;
         g.Box(-762,y-9,6,18,hp);g.Box(-768,y-3,18,6,hp);
-        g.Bar(-741,y-4,85,game.Health/100d,5,hp);
+        g.Bar(-741,y-4,85,game.Health/(double)(!duel&&game.PlayerTeam==Team.CT&&suit==2?Combat.InterceptorLife:100),5,hp);
         g.Value(-606,y,game.Health.ToString(),21,hp);
         y-=27;
         int charge=game.Armor>0?Blue:Ash;

@@ -111,7 +111,9 @@ internal static partial class WorldArt
             if(fine)for(int j=-1;j<=1;j++)
                 m.Part(C(j*3,-16.15,-1),C(j*3,-16.15,2.86),x,.78,.28,Hazard);
         }
+        m.Section(1);
         TacticalHelmet(m,actor,head,x,f,u,paint,light);
+        m.Section(0);
     }
     private static void PatrolLimb(Mesh m,ActorView actor,V join,V elbow,V wrist,V thigh,V knee,V ankle,V x,V f,
         V up,int side,int paint,bool light,bool fine)
@@ -120,11 +122,15 @@ internal static partial class WorldArt
         int patch=actor.Hit?paint:actor.Medic?Porcelain:actor.Engineer?SignalYellow:
             actor.Class==Specialty.Pilot?0x609BC1:paint;
         m.Round(join-arm*.16,elbow+arm*.14,x,4.52,4.63,FieldCloth,.82);
+        m.Section(2);
         m.Round(elbow-fore*.11,wrist,x,3.8,4.14,FieldCloth,.68);
         m.Round(wrist-fore*.2,wrist,x,3.2,3.22,Boot,.87);
+        m.Section(0);
         m.Round(thigh-leg*.12,knee+leg*.14,x,4.72,5.08,light?FieldCloth:ShellPlate,.78);
+        m.Section(3);
         m.Round(knee-shin*.12,ankle,x,3.95,4.26,FieldCloth,.71);
         LandingBoot(m,ankle,knee,x,f,side,light);
+        m.Section(0);
         V pouch=thigh+leg*.43+outward*4.12;
         m.Round(thigh+leg*.35,thigh+leg*.47,x,4.78,5.14,Boot);
         if(side>0)
@@ -160,27 +166,36 @@ internal static partial class WorldArt
             }
             m.Round(knee+f*2.51,knee+f*5.25,x,3.61,4.12,Boot,.89,true);
             m.Round(knee+f*5.06,knee+f*6.34,x,3.22,3.68,FieldCloth,.81,true);
+            m.Section(3);
             m.Round(ankle-shin*.46,ankle-shin*.37,x,3.51,4.28,Boot,.94);
             m.Part(ankle-shin*.54+outward*3.7,ankle-shin*.39+outward*3.65,f,1.13,.37,AlloyEdge);
+            m.Section(0);
             m.Round(thigh+leg*.14,thigh+leg*.26,x,5.15,5.31,FieldCloth,.95);
+            m.Section(2);
             m.Bevel(elbow+fore*.11,elbow+fore*.49,x,3.67,4.25,FieldCloth,1.05);
             m.Round(elbow+fore*.6,elbow+fore*.78,x,3.84,3.99,Strap,.91);
+            m.Section(3);
             m.Round(knee+shin*.51,knee+shin*.65,x,3.91,4.14,Boot);
             m.Part(ankle-shin*.32+f*3.87,ankle-shin*.22+f*3.87,x,1.18,.43,Hazard);
             return;
         }
         m.Bevel(pad+arm*.5,pad+arm*.24,x,5.26,5.77,paint,1.18);
         Pauldron(m,pad+up*.8,x,f,up,side,paint,false);
+        m.Section(2);
         m.Bevel(elbow+fore*.11,wrist-fore*.21,x,4.43,4.81,paint,.82);
         for(int j=0;j<2;j++)
             m.Round(elbow+fore*(.45+j*.17),elbow+fore*(.55+j*.17),x,4.32-j*.18,4.71-j*.18,CombatWhite,.98);
+        m.Section(0);
         m.Bevel(thigh+leg*.14,knee-leg*.19,x,5.27,5.76,ShellPlate,.92);
+        m.Section(3);
         m.Bevel(ankle-shin*.12,knee+shin*.13,x,3.89,4.46,ShellPlate,1.26);
         m.Bevel(knee+f*2.67+shin*.24,knee+f*2.92-shin*.17,x,3.88,2.21,Joint,1.08);
         m.Stamp(knee+f*6.92,x,Z,f,CombatWhite,0xAEA89D,stackalloc (double,double)[]{
             (-3.81,-.6),(-2.31,-4.21),(1.72,-4.56),(3.86,-1.61),(3.71,2.65),(1.54,4.76),(-2.44,4.39),(-3.87,2.26)},.19,1.2);
         for(int i=-1;i<=1;i+=2)m.Round(knee+f*6.77+x*(i*2.29),knee+f*7.16+x*(i*2.29),x,.32,.32,Fabric);
+        m.Section(0);
         m.Bevel(thigh+leg*.14+outward*3.36+f*1.17,thigh+leg*.52+outward*3.94+f*1.11,x,2.44,4.74,paint,.72);
+        m.Section(3);
         m.Part(ankle-shin*.73+f*3.36,ankle-shin*.21+f*4.46,x,1.84,.93,Ballast,.86);
         m.Part(ankle-shin*.54+f*4.91,ankle-shin*.32+f*4.63,x,.68,.38,Hazard);
     }

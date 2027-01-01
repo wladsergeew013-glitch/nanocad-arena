@@ -57,7 +57,7 @@ internal static partial class WorldArt
         }
     }
 
-    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded,FallProfile? preview=null,GeometryScratch? scratch=null)
+    internal static IEnumerable<Patch> Fallen(Scene scene,ActorView actor,V eye,bool demolition,bool crowded,FallProfile? preview=null,GeometryScratch? scratch=null,double focal=780)
     {
         int id=-2000-actor.Id, seed=(actor.Id*3+actor.Variant)&15;
         int pose=seed%4, sign=(seed&1)==0?1:-1;
@@ -113,6 +113,7 @@ internal static partial class WorldArt
         // Keep the nearest fallen characters fully detailed. For clustered
         // groups reduce ring tessellation and secondary trim first.
         bool fine=distance<(crowded?185:360), near=distance<740;
+        bool distant=distance>Math.Max(crowded?275:475,focal*(crowded?.45:.76));
         bool machine=!demolition&&actor.IsCt;
         bool burst=actor.End==EndEffect.Burst;
         bool split=burst||actor.End==EndEffect.Helmet;
@@ -145,6 +146,7 @@ internal static partial class WorldArt
         // Roll the trunk independently of the fall axis.
         var normal=spine.Cross(ax);
         double roll=sign*(pose is 0 or 3?.29:.77)*blend*profile.Roll/100;
+        if(!demolition)roll*=actor.Suit==2?.27:.51;
         ax=ax*Math.Cos(roll)+normal*Math.Sin(roll);
         V face=spine.Cross(ax);
         int color=actor.Suit==2?0x647D8D:armor;
@@ -166,128 +168,128 @@ internal static partial class WorldArt
             foreach(var patch in Pool(at,down,lateral,id,seed,r,machine,fine))yield return patch;
         }
         var mesh=new Mesh(eye,id,scratch:scratch);
-        void Bone(V a,V b,double w,double r,int c,double tip=1)
+        if(!demolition)
         {
-            if(near)mesh.Round(a,b,ax,w,r,c,tip,fine&&w>=6);
-            else mesh.Part(a,b,ax,w,r,c,tip);
-        }
-        if(machine&&!split)
-        {
-            Shell(mesh,chest,spine,face,ax,armor,age>.5?0x30515A:mark,actor.Suit,fine,false);
-            Bone(hip-spine*3,hip+spine*8,6,5,dark);
+            mesh.Coarseness=fine?0:crowded?2.45:1.55;
+            RestingPose(scene,actor,mesh,foot,n,hip,ax,face,spine,down,lateral,blend,age,pose,sign,fine&&!distant,distant);
         }
         else
         {
-        Bone(hip-spine*3,hip+spine*6,7,5,fabric);
-        Bone(hip+spine*4,chest,8,7.1,color,1.37);
-        Bone(chest,neck,10.8,7.6,armor,.62);
-        if(near)
-        {
-            Bone(hip+spine*3,hip+spine*6,8.5,6.6,dark);
-            mesh.Part(chest-face*6-spine*13,chest-face*6+spine,ax,8.8,4.1,fabric,.85);
-            mesh.Part(chest+face*6-spine*9,chest+face*6+spine,ax,8.65,3,armor,.92);
-            mesh.Part(chest+face*9-spine*5,chest+face*9-spine*3,ax,4,.65,machine?mark:0xFFEACB);
-            mesh.Round(neck-spine*2,neck+spine,ax,7.3,7.5,machine?dark:0x9CAFB6,.92);
-            if(split)mesh.Round(neck+spine,neck+spine*2,ax,4.7,4.7,joint);
-        }
-        var head=neck+spine*6;
-        V crown=spine, gaze=face;
-        if(split)
-        {
-            head=Toss(scene,foot+n*63,foot+down*44+lateral*(sign*39),age,.74,24,7,out var u);
-            double a=u*(5.3+.23*(seed%5));
-            crown=(n*Math.Cos(a)+down*Math.Sin(a)).Unit;
-            gaze=crown.Cross(lateral);
-        }
-        Bone(head-crown*6,head+crown*4,6.9,7.4,machine?armor:0xA1B6C7,.92);
-        if(near)
-        {
-            Bone(head+crown*4,head+crown*7,6.35,6.85,machine?armor:0xE2E5D6,.64);
-            mesh.Round(head-crown*3,head+crown*1,ax,7.3,7.9,dark);
-            mesh.Round(head-crown,head+crown*.45,ax,7.5,8,mark);
-            if(split&&age>.73)
-                yield return Shadow(head,down,8.2,10,machine?0x132730:0x6C162B);
-            if(fine)
-                mesh.Round(head+crown*6.8,head+crown*7.7,ax,3,3.8,machine?dark:fabric);
-            mesh.Part(head+gaze*5-crown*3,head+gaze*5+crown*2,ax,5.8,3.2,dark);
-            mesh.Part(head+gaze*8-crown,head+gaze*8+crown*.6,ax,4.1,.64,mark);
-        }
-        }
-        for(int s=-1;s<=1;s+=2)
-        {
-            bool raised=s==sign;
-            V Rest(double a,double b,double h)=>foot+down*a+lateral*(b*s)+n*h;
-            V Joint(double a,double b,double h,V target)=>
-                Blend(Rest(a,b,h),target,blend)+n*(Math.Sin(t*Math.PI)*(raised?4:1.75));
-            var leg=hip+lateral*(4*s);
-            var knee=Joint(1,5,18,Rest(raised?-8:-12,raised?14:7,raised?10:5));
-            var ankle=Joint(-2,6,4,Rest(raised?-22:-27,raised?13:10,4));
-            Bone(leg,knee,5.25,5.3,fabric,.81);
-            if(near)Bone(knee+n*2,knee-n*2,4.6,4.5,armor);
-            if(burst&&raised)
+            void Bone(V a,V b,double w,double r,int c,double tip=1)
             {
-                if(near)Bone(knee,knee-down*1.6,4.6,4.35,joint);
-                knee=Toss(scene,foot+n*16+lateral*(s*6),Rest(-25,40,0),age,.68,35,5,out var u);
-                var a=u*Math.Tau*1.65;
-                ankle=knee+(down*Math.Cos(a)+lateral*Math.Sin(a))*15+n*Math.Sin(u*Math.PI/1.16)*4;
+                if(near)mesh.Round(a,b,ax,w,r,c,tip,fine&&w>=6);
+                else mesh.Part(a,b,ax,w,r,c,tip);
             }
-            Bone(knee,ankle,4.75,4.45,machine?0x3D767A:0x566C80,.75);
-            if(fine)
+            Bone(hip-spine*3,hip+spine*6,7,5,fabric);
+            Bone(hip+spine*4,chest,8,7.1,color,1.37);
+            Bone(chest,neck,10.8,7.6,armor,.62);
+            if(near)
             {
-                Bone(leg+(knee-leg)*.59,leg+(knee-leg)*.81,5.25,4.9,dark,.95);
-                Bone(ankle+(knee-ankle)*.19,ankle+(knee-ankle)*.32,4.7,4.55,dark);
-                if(age>.63)yield return Shadow((knee+ankle)*.5,ankle-knee,5.35,14);
-                if(burst&&raised&&age>.7)
+                Bone(hip+spine*3,hip+spine*6,8.5,6.6,dark);
+                mesh.Part(chest-face*6-spine*13,chest-face*6+spine,ax,8.8,4.1,fabric,.85);
+                mesh.Part(chest+face*6-spine*9,chest+face*6+spine,ax,8.65,3,armor,.92);
+                mesh.Part(chest+face*9-spine*5,chest+face*9-spine*3,ax,4,.65,machine?mark:0xFFEACB);
+                mesh.Round(neck-spine*2,neck+spine,ax,7.3,7.5,machine?dark:0x9CAFB6,.92);
+                if(split)mesh.Round(neck+spine,neck+spine*2,ax,4.7,4.7,joint);
+            }
+            var head=neck+spine*6;
+            V crown=spine, gaze=face;
+            if(split)
+            {
+                head=Toss(scene,foot+n*63,foot+down*44+lateral*(sign*39),age,.74,24,7,out var u);
+                double a=u*(5.3+.23*(seed%5));
+                crown=(n*Math.Cos(a)+down*Math.Sin(a)).Unit;
+                gaze=crown.Cross(lateral);
+            }
+            Bone(head-crown*6,head+crown*4,6.9,7.4,machine?armor:0xA1B6C7,.92);
+            if(near)
+            {
+                Bone(head+crown*4,head+crown*7,6.35,6.85,machine?armor:0xE2E5D6,.64);
+                mesh.Round(head-crown*3,head+crown*1,ax,7.3,7.9,dark);
+                mesh.Round(head-crown,head+crown*.45,ax,7.5,8,mark);
+                if(split&&age>.73)
+                    yield return Shadow(head,down,8.2,10,machine?0x132730:0x6C162B);
+                if(fine)
+                    mesh.Round(head+crown*6.8,head+crown*7.7,ax,3,3.8,machine?dark:fabric);
+                mesh.Part(head+gaze*5-crown*3,head+gaze*5+crown*2,ax,5.8,3.2,dark);
+                mesh.Part(head+gaze*8-crown,head+gaze*8+crown*.6,ax,4.1,.64,mark);
+            }
+            for(int s=-1;s<=1;s+=2)
+            {
+                bool raised=s==sign;
+                V Rest(double a,double b,double h)=>foot+down*a+lateral*(b*s)+n*h;
+                V Joint(double a,double b,double h,V target)=>
+                    Blend(Rest(a,b,h),target,blend)+n*(Math.Sin(t*Math.PI)*(raised?4:1.75));
+                var leg=hip+lateral*(4*s);
+                var knee=Joint(1,5,18,Rest(raised?-8:-12,raised?14:7,raised?10:5));
+                var ankle=Joint(-2,6,4,Rest(raised?-22:-27,raised?13:10,4));
+                Bone(leg,knee,5.25,5.3,fabric,.81);
+                if(near)Bone(knee+n*2,knee-n*2,4.6,4.5,armor);
+                if(burst&&raised)
                 {
-                    Bone(knee,knee+(ankle-knee)*.085,4.9,4.9,joint);
-                    yield return Shadow(knee,down,4.4,6.3,machine?0x192832:0x911625);
+                    if(near)Bone(knee,knee-down*1.6,4.6,4.35,joint);
+                    knee=Toss(scene,foot+n*16+lateral*(s*6),Rest(-25,40,0),age,.68,35,5,out var u);
+                    var a=u*Math.Tau*1.65;
+                    ankle=knee+(down*Math.Cos(a)+lateral*Math.Sin(a))*15+n*Math.Sin(u*Math.PI/1.16)*4;
                 }
-            }
-            V sole=(ankle-knee).Unit;
-            mesh.Part(ankle-sole*3,ankle+sole*5,ax,4.5,4.2,dark,.91);
-            if(near)
-            {
-                V toe=(lateral*s+n*.26).Unit;
-                mesh.Part(ankle+sole*2,ankle+sole*3.5+toe*5,n,3.4,2.8,dark,.93);
-            }
-            var shoulder=chest+lateral*(s*10.8)+n*(s*sign*blend*1.8);
-            var elbow=Joint(4,14,42,Rest(raised?23:9,raised?23:20,5));
-            var wrist=Joint(14,7,48,Rest(raised?35:0,raised?(pose==0?18:28):(pose==2?10:29),4));
-            var arm=elbow-shoulder;
-            Bone(shoulder,elbow,4.45,4.8,fabric,.71);
-            Bone(shoulder-arm*.3,shoulder+arm*.44,6.65,7,armor,1.04);
-            if(near)
-            {
-                Bone(shoulder-arm*.41,shoulder-arm*.23,5.8,6.4,machine?0x8ECACB:0xE2E5D6,1.13);
-                Bone(shoulder+arm*.37,shoulder+arm*.52,6.9,7.15,dark,.96);
-            }
-            if(burst||actor.Fragment&&raised)
-            {
-                if(near)Bone(elbow,elbow+arm*.14,3.8,3.65,joint);
-                elbow=Toss(scene,foot+n*42+lateral*(s*13),Rest(raised?13:-9,raised?56:42,0),
-                    age,raised?.81:.59,raised?27:18,4.5,out var u);
-                double a=(raised?8:11)*u;
-                wrist=elbow+(lateral*(s*Math.Cos(a))+down*Math.Sin(a))*13+n*Math.Sin(u*Math.PI/1.16)*4;
-                if(near)Bone(elbow,elbow+(wrist-elbow)*.14,4.45,4.45,joint);
-            }
-            Bone(elbow+(wrist-elbow)*.1,wrist,4.4,4.1,fabric,.8);
-            Bone(wrist,wrist+(wrist-elbow)*.36,3.7,3.2,dark,.84);
-            if(fine)
-            {
-                var sleeve=wrist-elbow;
-                Bone(wrist-sleeve*.3,wrist-sleeve*.16,4.3,4.1,machine?armor:0xCDD7DC);
-                Bone(wrist-sleeve*.16,wrist-sleeve*.05,4.3,4.2,dark);
-                if(age>.78)yield return Shadow(elbow+sleeve*.65,sleeve,4.62,12.5);
+                Bone(knee,ankle,4.75,4.45,machine?0x3D767A:0x566C80,.75);
+                if(fine)
+                {
+                    Bone(leg+(knee-leg)*.59,leg+(knee-leg)*.81,5.25,4.9,dark,.95);
+                    Bone(ankle+(knee-ankle)*.19,ankle+(knee-ankle)*.32,4.7,4.55,dark);
+                    if(age>.63)yield return Shadow((knee+ankle)*.5,ankle-knee,5.35,14);
+                    if(burst&&raised&&age>.7)
+                    {
+                        Bone(knee,knee+(ankle-knee)*.085,4.9,4.9,joint);
+                        yield return Shadow(knee,down,4.4,6.3,machine?0x192832:0x911625);
+                    }
+                }
+                V sole=(ankle-knee).Unit;
+                mesh.Part(ankle-sole*3,ankle+sole*5,ax,4.5,4.2,dark,.91);
+                if(near)
+                {
+                    V toe=(lateral*s+n*.26).Unit;
+                    mesh.Part(ankle+sole*2,ankle+sole*3.5+toe*5,n,3.4,2.8,dark,.93);
+                }
+                var shoulder=chest+lateral*(s*10.8)+n*(s*sign*blend*1.8);
+                var elbow=Joint(4,14,42,Rest(raised?23:9,raised?23:20,5));
+                var wrist=Joint(14,7,48,Rest(raised?35:0,raised?(pose==0?18:28):(pose==2?10:29),4));
+                var arm=elbow-shoulder;
+                Bone(shoulder,elbow,4.45,4.8,fabric,.71);
+                Bone(shoulder-arm*.3,shoulder+arm*.44,6.65,7,armor,1.04);
+                if(near)
+                {
+                    Bone(shoulder-arm*.41,shoulder-arm*.23,5.8,6.4,machine?0x8ECACB:0xE2E5D6,1.13);
+                    Bone(shoulder+arm*.37,shoulder+arm*.52,6.9,7.15,dark,.96);
+                }
                 if(burst||actor.Fragment&&raised)
                 {
-                    if(age>.8)yield return Shadow(elbow,down,4.5,7,machine?0x192832:0x911625);
-                    mesh.Part(elbow+sleeve*.08,elbow-sleeve*.08+n*1.3,ax,1.9,1.8,machine?mark:0xE84039,.67);
+                    if(near)Bone(elbow,elbow+arm*.14,3.8,3.65,joint);
+                    elbow=Toss(scene,foot+n*42+lateral*(s*13),Rest(raised?13:-9,raised?56:42,0),
+                        age,raised?.81:.59,raised?27:18,4.5,out var u);
+                    double a=(raised?8:11)*u;
+                    wrist=elbow+(lateral*(s*Math.Cos(a))+down*Math.Sin(a))*13+n*Math.Sin(u*Math.PI/1.16)*4;
+                    if(near)Bone(elbow,elbow+(wrist-elbow)*.14,4.45,4.45,joint);
                 }
-                if(machine)
+                Bone(elbow+(wrist-elbow)*.1,wrist,4.4,4.1,fabric,.8);
+                Bone(wrist,wrist+(wrist-elbow)*.36,3.7,3.2,dark,.84);
+                if(fine)
                 {
-                    var hub=shoulder+n*5;
-                    mesh.Round(hub,hub+n*2.7,lateral,4.35,4.35,dark);
-                    mesh.Round(hub+n*2.7,hub+n*3,lateral,2.7,2.7,mark);
+                    var sleeve=wrist-elbow;
+                    Bone(wrist-sleeve*.3,wrist-sleeve*.16,4.3,4.1,machine?armor:0xCDD7DC);
+                    Bone(wrist-sleeve*.16,wrist-sleeve*.05,4.3,4.2,dark);
+                    if(age>.78)yield return Shadow(elbow+sleeve*.65,sleeve,4.62,12.5);
+                    if(burst||actor.Fragment&&raised)
+                    {
+                        if(age>.8)yield return Shadow(elbow,down,4.5,7,machine?0x192832:0x911625);
+                        mesh.Part(elbow+sleeve*.08,elbow-sleeve*.08+n*1.3,ax,1.9,1.8,machine?mark:0xE84039,.67);
+                    }
+                    if(machine)
+                    {
+                        var hub=shoulder+n*5;
+                        mesh.Round(hub,hub+n*2.7,lateral,4.35,4.35,dark);
+                        mesh.Round(hub+n*2.7,hub+n*3,lateral,2.7,2.7,mark);
+                    }
                 }
             }
         }

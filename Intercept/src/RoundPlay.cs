@@ -80,6 +80,8 @@ public sealed partial class Combat
     public bool CanFight=>!Rounds||(Time>=freezeEnds&&RoundResult.Length==0);
     public bool CanMove=>!AtGun&&!Dead&&!Driving&&!MenuOpen&&CanFight;
     public Spectator Observer {get;}=new();
+    private int lostPlate,lostPods;
+    private ArmyPaint.Rack? lostPalette;
     public PlayerDeathScene DeathScene {get;}=new();
     public Team PlayerTeam {get;private set;}
     private Team? requestedTeam;
@@ -97,7 +99,7 @@ public sealed partial class Combat
         EndFieldCare();ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
         EndRun();
         FlushInfantry();infantryDirty=infantrySaveFailed=false;
-        veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
+        ClearLossView();veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
         ReadInfantryPages();
         (home,rival)=(rival,home);
         RestoreVehiclePresets();
@@ -232,14 +234,14 @@ public sealed partial class Combat
         int kept=Demolition&&survived?grenadeCount:0;
         ResetEquipment(manual||swap);
         if(kept>1)grenadeCount=kept;
-        Health=100;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;spentCases.Clear();hitUntil=0;ResetMoss();ResetAurora();effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
+        Health=LifeLimit;Scoped=false;CloseMenu();reloadEnds=0;lastShot=-100;spentCases.Clear();hitUntil=0;ResetMoss();ResetAurora();effects.Clear();drops.Clear();ownDropsUnderfoot.Clear();
         freezeEnds=Time+WarmupDuration;roundEnds=freezeEnds+RoundDuration;resultEnds=0;roundResult=UiMessage.Empty;
         if(RoundNumber==0||!manual)RoundNumber++;
         Terminal=new((RoundNumber-1)%2,0,0,Occupancy.Empty);
         ResetBomb();ResetCalls();debris.Clear();
         damageUntil=0;
         aiAccumulator=0;handling.Reset();
-        nextShot=freezeEnds;Observer.Reset();DeathScene.Reset();requestedTeam=null;requestedBotCount=null;
+        nextShot=freezeEnds;ClearLossView();Observer.Reset();DeathScene.Reset();requestedTeam=null;requestedBotCount=null;
         var playerSpawns=PlayerTeam==Team.CT?scene.CounterSpawns:scene.TerroristSpawns;
         double yaw=PlayerTeam==Team.CT?scene.Arena.East.SpawnYaw:scene.Arena.West.SpawnYaw;
         player.Place(scene,playerSpawns[Math.Min(4,playerSpawns.Length-1)],yaw);
@@ -257,7 +259,7 @@ public sealed partial class Combat
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
             bot.JoinedUntil=0;bot.Streak=0;bot.Stock=default;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=bot.CrewKit=false;
-            bot.DisruptedUntil=0;bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=MaxLife(bot);bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.DisruptedUntil=0;bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.Remains=null;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=MaxLife(bot);bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
@@ -320,6 +322,7 @@ public sealed partial class Combat
         Health=Math.Max(0,Health-taken);damageTaken=previous-Health;
         if(!Dead)return;
         if(Throwing)WorkHand(localThrow,player,null,player,false,false);
+        lostPlate=suit;lostPods=Turbines.Modules;lostPalette=ArmyPaint.Active;
         ClearPatient(0);StartObservation(player);ResetFieldCall();playerLoss=Injury(ending);LogLoss(0,Side<0,playerLoss);lostKits.Clear();lastKit=Weapon.Id;
         thrusting=false;holdLift=0;veilEnd=0;playerEnd=ending;patient=rescuer=0;aid=0;
         NoteLoss(Side<0,player.Eye);
@@ -418,7 +421,7 @@ public sealed partial class Combat
         return false;
     }
     internal bool ShowingFall=>FieldCamera.HasValue||DeathScene.Active||Progression&&Dead&&DeathScene.HasBody&&!landingPlayer;
-    public CameraPose RenderCamera(Player player)=>Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?FieldCamera??DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):mannedPort>=0?PortCamera:UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
+    public CameraPose RenderCamera(Player player)=>PlayingFilm?FilmCamera():Inbound is {} pod?pod.Inside(Time):Driving?chase:Dead?(ShowingFall?FieldCamera??DeathScene.Camera:Rounds&&Demolition?Observer.Camera:player.Camera):mannedPort>=0?PortCamera:UseShoulder?shoulder!.Value:handling.Aim(player.Camera);
 }
 
 public enum SpectatorMode {Chase,Free,Plan}

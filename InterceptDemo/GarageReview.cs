@@ -248,7 +248,7 @@ public sealed partial class Combat
             Picture("free-seat");Build();
             Test(g.Driving&&g.home.Unit==2&&g.TeamCredits==afterReserve,"board factory reserve at no cost");
 
-            Start();Supply();Keys('P');g.HurtPlayer(10000,p);Wait(1.6);
+            Start();Supply();Keys('P');g.HurtPlayer(10000,p);Wait(1.6);Keys('M');
             for(int zoom=0;zoom<=TacticalView.MaxLevel;zoom++)
             {
                 V center=Strongholds.Position(east);
@@ -279,7 +279,7 @@ public sealed partial class Combat
             Wait(g.playerWave);
             Test(g.Driving&&g.home==booked&&!g.Dead,"starter enters on wave");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('V');Open(tankColumn);Build();
+            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
             var pending=g.home;
             Test(g.awaitingSeat==pending&&g.Dead&&g.WorkshopState()!.Offer.Action==WorkshopAction.Pending,"click during respawn reserves seat");
             Picture("seat-wait");
@@ -289,11 +289,11 @@ public sealed partial class Combat
             Test(g.Dead&&g.awaitingSeat==pending&&pending.Driver==null&&pending.Pickup==null,"personal booking outlives fleet hold");
             Cancel();Test(g.Dead&&g.awaitingSeat==null&&pending.Unit==2&&g.TeamCredits==5000-Prices[8],"cancel only releases paid seat");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('V');Open(tankColumn);Build();
+            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
             g.ReturnPlayer(p,g.BaseSpawn,help:true);Keys();
             Test(g.Driving&&g.home.Unit==2&&g.Health==50&&g.Armor==0,"revival keeps paid seat and actual health");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('V');Open(tankColumn);Build();
+            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
             g.HitUnit(g.home,10000,false);
             Test(!g.SeatPending&&g.Dead&&g.Snapshot().Notice.Contains("потеряна"),"loss explains cancellation");
             Start();
@@ -367,7 +367,7 @@ public sealed partial class Combat
 
             Start();
             // The test above covers a recovered pilot. Here the pilot must wait the full wave.
-            g.HurtPlayer(10000,p,ending:EndEffect.Helmet);Wait(1.6);Supply();Keys('V','Q','8');
+            g.HurtPlayer(10000,p,ending:EndEffect.Helmet);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');
             Test(g.Dead&&g.awaitingSeat!=null&&g.home.Unit==2&&!g.Driving,"dead player waits");
             Picture("await");
             Wait(g.playerWave-2);
@@ -377,10 +377,10 @@ public sealed partial class Combat
             Picture("cabin");
 
             Start();
-            g.HurtPlayer(10000,p);Wait(1.6);Supply();Keys('V','Q','8');Open(tankColumn);Keys('F');
+            g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');Open(tankColumn);Keys('F');
             Test(g.Dead&&g.awaitingSeat==null&&g.home.ReservedUntil==0&&g.home.Unit==2,"cancel boarding without deleting paid vehicle");
             Start();
-            g.HurtPlayer(10000,p);Wait(1.6);Supply();Keys('V','Q','8');
+            g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');
             g.HitUnit(g.home,10000,false);
             Test(g.awaitingSeat==null&&g.home.Unit==0&&g.Dead,"lost frame releases seat");
             Start();

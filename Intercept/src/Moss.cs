@@ -111,7 +111,7 @@ public sealed partial class Combat
     {
         public V Normal {get;init;}=default;
     }
-    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false,double radius=0,Base? vehicle=null,bool fromVehicle=false)
+    private ProjectileContact FirstContact(V a,V b,int ownerSide,Bot? owner,V origin,Player? player,double u,double v,bool includeEnd=false,double radius=0,Base? vehicle=null,bool fromVehicle=false,bool skipFriends=false)
     {
         // Trace uses 1 for an empty segment. Probe only the final boundary
         // by a millionth of a world unit, then clamp the contact to the real end.
@@ -126,6 +126,7 @@ public sealed partial class Combat
         V eye=default;
         void Actor(Bot? actor,V current,V previous,int side)
         {
+            if(skipFriends&&side==ownerSide)return;
             var move=current-previous;
             if(move.Length>90)move=default;
             V start=a+move*(1-u),finish=b+move*(1-v);

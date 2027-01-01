@@ -760,14 +760,13 @@ public sealed partial class Scene
                 if(actor.Fall==0&&actor.CareGoal==null&&actor.Veil<=0&&HiddenByPanel(center-eye))continue;
                 visibleActors.Add(actor);
             }
-            BuildFormation(combat,eye,forward,focal);
+            BuildFormation(combat,eye,forward,focal,downed>6);
             for(int i=0;i<visibleActors.Count;i++)
             {
                 var actor=visibleActors[i];
                 if(actor.Fall>0)
                 {
-                    foreach(var patch in WorldArt.Fallen(this,actor,eye,combat.Bomb.Enabled,downed>6,scratch:renderScratch))
-                        Insert(root,patch,actors);
+                    InsertModel((List<Patch>)formation[i],actors);
                     continue;
                 }
                 if(!combat.Bomb.Enabled&&actor.Veil<=0&&Math.Abs(actor.Eye.Z-RoadLevel(actor.Eye))<2.1&&
@@ -864,7 +863,12 @@ public sealed partial class Scene
         if(camera is not null&&!HideInterface)
         {
             bool results=combat is {Career.Enabled:true,RoundResult.Length:>0,Menu:<0,Paused:false,Score:false};
-            if(results)Suits.DrawService(polygons,labels,combat!);
+            if(combat is {Watch.Playing:true,Paused:false})
+            {
+                if(combat.Watch.Vehicle==0)ViewModels.Draw(polygons,combat);
+                LossHud.Draw(polygons,labels,combat);
+            }
+            else if(results)Suits.DrawService(polygons,labels,combat!);
             else if(combat is {Paused:false,Score:false,Dead:false}&&(combat.Tools.Open||combat.Wheel.Open))
             {
                 if(!combat.ShoulderView)ViewModels.Draw(polygons,combat);
@@ -889,6 +893,8 @@ public sealed partial class Scene
                     if(!combat.Scoped)ThrowHud.Danger(this,polygons,labels,combat,eye,right,forward);
                 }
                 if(!sight)GameDrawing.Draw(polygons,combat,labels,strokes,Arena,camera);
+                if(combat is {Dead:true,Menu:<0,Paused:false,Score:false,Watch.Id:>0})
+                    LossHud.Draw(polygons,labels,combat);
                 if(!combat.Paused&&!combat.Score&&combat.Menu<0&&!combat.Dead&&!combat.Scoped&&
                     !combat.Hidden&&!combat.Calls.Open&&!combat.Bomb.Enabled&&combat.Field.Ping is {} destination)
                     Waypoint.InWorld(polygons,labels,combat,destination,eye,forward,right,up,focal);

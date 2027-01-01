@@ -95,7 +95,7 @@ public sealed partial class Combat
     private const double DressingRange=100,DressingDuration=4;
     private bool CanDress(Bot? victim)
     {
-        if(victim==null)return !Dead&&Health<100&&!Driving&&!landingPlayer&&!AtGun&&
+        if(victim==null)return !Dead&&Health<LifeLimit&&!Driving&&!landingPlayer&&!AtGun&&
             Time>=damageUntil&&Time>=bandageAt;
         return victim.Alive&&victim!=seat&&!EnRoute(victim)&&victim.Health<MaxLife(victim)&&
             (victim.HitUntil==0||Time>=victim.HitUntil+.66)&&Time>=victim.BandageAt;
@@ -151,7 +151,7 @@ public sealed partial class Combat
             if(victim==null)
             {
                 int before=Health;
-                Health=Math.Min(100,Health+3);
+                Health=Math.Min(LifeLimit,Health+3);
                 if(previous==0){restored=0;Cue(Sound.HelpCare);}
                 restored+=Health-before;treatedBy=b.Id;reportUntil=Time+1.45;
                 ObserveAid(Side<0,AidSource.Medic,0,Health-before);

@@ -187,6 +187,7 @@ public sealed partial class Combat
             if(key>='1'&&key<='9'){topic=key-'1';noticeUntil=0;}
             if(key=='R'){topic=Tech.FactoryReserve;noticeUntil=0;}
             if(key=='U'){topic=Tech.Guidance;noticeUntil=0;}
+            if(key=='G'){topic=Tech.ContactFuse;noticeUntil=0;}
             if(key==13)Study(home,topic,true);
             return;
         }

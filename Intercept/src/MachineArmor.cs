@@ -156,7 +156,9 @@ internal static partial class WorldArt
             for(int j=0;j<4;j++)m.Part(c-look*2.18+up*(j*2-3.5)-across*3.7,
                 c-look*2.18+up*(j*2-3.5)+across*3.7,up,.46,.31,j==0?light:SpindleInk);
         }
+        m.Section(1);
         SensorHead(m,P(0,.84,heavy?17.22:tier==0?18.25:18.16),up,look,across,paint,light,tier,fine);
+        m.Section(0);
     }
 
     private static void Engine(Mesh m,V c,V z,V f,V x,int sign,int light,int paint,int pods,bool burning,bool fine,double time)
