@@ -129,7 +129,7 @@ public sealed partial class Combat
         for(int i=0;i<Sector.Count;i++)
         {
             var s=sectors[i];
-            if(s.Hull<=0||(s.Owner<0)==b.IsCt||(b.Eye-s.Center).Length>490||FireTrace(b.Eye,s.Center)<.999)continue;
+            if(s.Hull<=0||(s.Owner<0)==b.IsCt||(b.Eye-s.Center).Length>Math.Min(490,Discharge.Engage(Kits[b.WeaponId]))||FireTrace(b.Eye,s.Center)<.999)continue;
             b.Claim=i;
             b.Heading=Math.Atan2(s.Center.X-b.Eye.X,s.Center.Y-b.Eye.Y);
             if(Time>=b.NextShot)

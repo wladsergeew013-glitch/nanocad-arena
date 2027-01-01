@@ -9,6 +9,7 @@ public sealed partial class Combat
             var scene=Scene.Load(map);
             foreach(bool east in new[]{false,true})
             {
+                CheckEnemyTuning(scene,east);
                 int count=0;
                 void Check(bool success,string label)
                 {
@@ -29,6 +30,51 @@ public sealed partial class Combat
                         $"{kit.Id} at 142 m, {shot.Kind} / {shot.Distance}");
                     Check((g.trails[^1].End-(origin+axis*5100)).Length<.001,"real end of tracer "+kit.Id);
                     g.Bots.Clear();
+                }
+                // The instantaneous round samples the current posture. The prior
+                // step matters to travelling missiles only, even when tracking sideways.
+                foreach(double metres in new[]{14d,61d,142d,200d})
+                {
+                    var runner=Target(metres*36);
+                    g.Bots.Add(runner);
+                    V line=runner.Eye;
+                    foreach(int step in new[]{-4,-3,-2,-1,0,1,2,3,4})
+                    {
+                        V old=line+new V(0,(step-1)*43,0);
+                        g.mossEyes[runner]=old;
+                        runner.Eye=line+new V(0,step*43,0);
+                        double start=runner.Health;
+                        ShotReport moving=default;
+                        V aim=(runner.Eye-new V(0,0,22)-origin).Unit;
+                        V past=(old-new V(0,0,22)-origin).Unit;
+                        g.DirectRound(ref moving,null,null,origin,past,Kits["galil"],0);
+                        Check(moving.Kind!=MossTarget.Actor&&runner.Health==start,"no ghost hit at previous position");
+                        moving=default;
+                        g.DirectRound(ref moving,null,null,origin,aim,Kits["galil"],0);
+                        var expected=origin+aim*(metres*36/aim.X);
+                        Check(moving.Kind==MossTarget.Actor&&moving.Loss>0&&runner.Health==start-moving.Loss,
+                            $"crossing target {metres} m / {step}");
+                        Check((expected-g.trails[^1].End).Length<.001,"moving hit and tracer agree");
+                    }
+                    g.Bots.Clear();g.mossEyes.Clear();g.trails.Clear();
+                }
+                foreach(string id in new[]{"m3","xm1014","mp5","glock"})
+                {
+                    var model=Kits[id];
+                    double limit=Discharge.Engage(model);
+                    var worker=new Bot{Id=33,Role=3,Eye=origin,Heading=Math.PI/2,WeaponId=id,Magazine=model.Magazine,
+                        IsCt=east,Health=100,AimPoint=origin+axis*(limit+1)};
+                    int magazine=worker.Magazine;
+                    g.trails.Clear();
+                    g.BotBurst(worker,BotSkills[3],p,null,limit+1,0);
+                    Check(worker.Magazine==magazine&&worker.Burst==0&&g.trails.Count==0,"out of range / "+id);
+                    g.BotBurst(worker,BotSkills[3],p,null,limit-3,0);
+                    Check(g.trails.Count==0,"previous sample still out of range / "+id);
+                    worker.AimPoint=origin+axis*limit;
+                    g.BotBurst(worker,BotSkills[3],p,null,limit,0);
+                    Check(worker.Magazine==magazine-1&&g.trails.Count==model.Pellets,"fire at efficient boundary / "+id);
+                    Check(g.trails.Any(t=>(t.End-origin).Length>limit+1),"flight continues / "+id);
+                    g.trails.Clear();
                 }
                 g.home.Unit=1;g.home.Hull=HullCapacity(1);
                 g.home.Course=g.home.Azimuth=g.home.Elevation=0;

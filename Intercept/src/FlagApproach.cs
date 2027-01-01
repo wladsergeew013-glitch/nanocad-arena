@@ -66,7 +66,7 @@ public sealed partial class Combat
         }
         return motion;
     }
-    private bool FreeToAssault(Bot bot)=>Progression&&bot.Project==null&&bot.Id!=builder&&
+    private bool FreeToAssault(Bot bot)=>Progression&&!AutoSupport(bot)&&bot.Project==null&&bot.Id!=builder&&
         bot.Watch<0&&bot.Helping<0&&(bot.Enemy||!bot.Priority.HasValue&&RallyFor(bot)==null);
 
     // Share only short-lived sightings from nearby, living witnesses. A hidden

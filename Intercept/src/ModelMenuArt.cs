@@ -145,7 +145,7 @@ internal sealed partial class ModelMenu
         var skill=Combat.BotSkills[p.Difficulty];
         string[] values={L(skill.Name,skill.EnglishName),Tech.RosterSize(p.BotCount,Draft.Map.Demolition).Replace("→","/").Replace("×","x"),p.MouseSensitivity.ToString(),
             (Draft.Sound?Draft.Levels.Master:0)+"%",L("Русский","English"),Draft.Detail?L("Контуры","Detail"):L("Заливка","Fast"),Yes(Draft.Fps)};
-        for(int i=0;i<fields.Length;i++)
+        for(int i=0;difficultyEditor==null&&i<fields.Length;i++)
         {
             var r=Cards[i+5];
             bool hover=over==i+5;
@@ -161,14 +161,23 @@ internal sealed partial class ModelMenu
                 if(fill>0)g.Box(1304,k-3,fill,6,Sea);
                 g.Box(1300+fill,k-10,8,20,Sea);
             }
+            else if(i==0)
+            {
+                g.Box(r.X,r.Y,4,r.Height,Sea);
+                g.Text(r.X+22,r.Y+25,"H   "+fields[i]+"   ›",20,Ink);
+                g.Text(r.X+22,r.Y+49,L("Реакция  ","Reaction  ")+Challenge.Response(p.Difficulty,p.Language),16,Dim);
+                for(int j=0;j<4;j++)g.Box(1310+j*39,r.Y+47,34,5,j<=p.Difficulty?Sea:0x33536A);
+            }
             else g.Text(r.X+22,r.Y+40,fields[i],22,hover?Ink:Dim);
             for(int j=-1;j<=1;j+=2)
             {
                 int a=1386+j*116,c=hover&&mouse&&(x<1288)==(j<0)?Ink:Sea;
                 g.Line(a,k,a-j*9,k-10,4,c);g.Line(a,k,a-j*9,k+10,4,c);
             }
-            if(i!=2)g.Text(1386-values[i].Length*6,k+10,values[i],23,Ink);
+            if(i!=2)g.Text(1386-values[i].Length*6,k+(i==0?0:10),values[i],i==0?20:23,i==0?Sea:Ink);
         }
+        difficultyEditor?.Draw(980,154,mouse?difficultyEditor.Hit(x-980,y-154):-1,
+            (a,b,w,h,c)=>g.Box(a,b,w,h,c),(a,b,t,z,c)=>g.Text(a,b+z/2,t,z,c));
         g.Box(Hands.X,Hands.Y,Hands.Width,Hands.Height,mouse&&Hands.Has(x,y)?0x203D52:0x122437);
         g.Text(1002,644,L("9   Оружие","9   Weapon"),22,Dim);
         for(int j=0;j<2;j++)

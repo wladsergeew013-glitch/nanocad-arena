@@ -156,14 +156,20 @@ public sealed partial class Combat
         if(shooter.Unit==Titan.Colossus)
         {
             type=DamageType.Plasma;amount=23;
-            if(trails.Count>=32)trails.RemoveAt(0);
-            trails.Add(new(tip,target,Time,0x39FFCA){Kind=TrailKind.Laser,Size=4.2,Life=.145,Machine=true});
+
+            KeepTrail(new(tip,target,Time,0x39FFCA){Kind=TrailKind.Laser,Size=4.2,Life=.145,Machine=true,Human=personal});
+        }
+        else if(shooter.Unit==3)
+        {
+            if(part.Kind==1)amount*=Discharge.Mounted(distance);
+            AirTrace(tip,target,east,contact.Fraction<1,personal,
+                part.Kind switch{1=>TrailKind.Scatter,2=>TrailKind.Plasma,_=>TrailKind.Laser});
         }
         else if(part.Kind==1)
         {
             if(shooter.Unit==Titan.Rampart)amount=15.5;
             amount*=Discharge.Mounted(distance);
-            RapidTrace(tip,target,east,contact.Fraction<1,shooter.Unit==3);
+            RapidTrace(tip,target,east,contact.Fraction<1,personal);
         }
         else TraceLight(tip,target,color,false,part.Kind==2?"pulse":"vapor");
         int remaining=-1,shield=infantry?.Vest??0;

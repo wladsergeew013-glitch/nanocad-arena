@@ -7,7 +7,10 @@ public sealed partial class Combat
     private bool trialGateRelief;
     private bool RelieveGuard(Bot medic)
     {
-        if(medic.Role!=2||!Siege(medic)||!Strongholds.Open(sectors,medic.IsCt))return false;
+        // Compare to the historical siege rule in this opt-in experiment.
+        // Live medics are never assault troops.
+        if(medic.Role!=2||!Progression||Time-freezeEnds<=690||medic.FallingBack||
+            LargeBattle&&Column(medic.SquadSlot) is not (0 or 3 or 7)||!Strongholds.Open(sectors,medic.IsCt))return false;
         var gate=sectors[Strongholds.Gate(medic.IsCt)];
         bool Free(Bot b)=>b.Role==2&&b.Alive&&b.Id!=builder&&b.Id!=rescuer&&b!=seat&&
             b.Helping<0&&b.Project==null&&!EnRoute(b)&&(b.Enemy||b.Priority==null&&RallyFor(b)==null);

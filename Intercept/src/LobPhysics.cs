@@ -186,7 +186,7 @@ public sealed partial class Combat
             var power=inHand&&personal?1200:Effect(player.Eye+(player.Crouched?new V(0,0,17):default));
             if(power>0)
             {
-                HurtPlayer(power,player,center,DamageType.Siege,EndEffect.Burst);
+                HurtPlayer(power,player,center,DamageType.Siege,EndEffect.Burst,shooter:owner);
                 if(Dead&&owner!=null)
                 {Earn(owner);owner.Kills++;PayBot(owner,Demolition?EliminationPay:280);Record(owner.Id,0,owner.IsCt,"PULSE");}
             }

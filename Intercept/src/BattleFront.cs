@@ -23,26 +23,28 @@ public sealed partial class Combat
         // The relay is a tactical staging point, never a capture lock. Keep a rear
         // guard, flank screens and a small relay guard during a breach.
         bool alarm=sectors[gate].Attacked(side)||Strongholds.Open(sectors,b.IsCt)||BaseFor(b.IsCt).AlertUntil>Time;
-        if(column==2||b.SquadSlot==3&&b.Role==1||alarm&&(column==7||b.Role==1))return gate;
-        int file=FileInColumn(b.SquadSlot);
-        bool sentry=(file&3)==0;
-        if(column==1&&(!Held(near)||sentry))return near;
-        if(column is 1 or 5&&(!Held(lower)||column==5&&sentry))return lower;
-        if(column==4&&(!Held(upper)||sentry))return upper;
-        // One independent raiding party can get past a stalemate in the
-        // central district. If the upper post is already ours, leave a
-        // rear pair there while the other flank joins the raid.
-        if(column is 4 or 6&&(!Held(far)||column==6&&sentry))return far;
+        int guard=GuardSector(b,near,far,upper,lower,gate);
+        if(guard==gate||column==2&&!Held(gate)||alarm&&(column==2||column==7||b.Role==1))return gate;
+        if(guard>=0&&sectors[guard].Owner==side)return guard;
+        if(column==1&&!Held(near))return near;
+        if(column is 1 or 5&&!Held(lower))return lower;
+        if(column==4&&!Held(upper))return upper;
+        if(column is 4 or 6&&!Held(far))return far;
         if(column==6&&!Held(upper))return upper;
         if(column==7&&!Held(near))return near;
-        if(column==7||column==3&&sentry)return Sector.Control;
         if(Strongholds.Open(sectors,!b.IsCt))return enemy;
         if(!Held(Sector.Control))
         {
-            if(column==1&&Held(lower))return upper;
-            if(column==4&&Held(upper))return lower;
+            if(column==1&&!Held(upper))return upper;
+            if(column==4&&!Held(lower))return lower;
             return Sector.Control;
         }
+        // A flank that is already safe cannot be a fallback destination.
+        // Send its reserves to the other side of the district.
+        if(!Held(near)&&column is 2 or 5)return near;
+        if(!Held(far)&&column is 0 or 3)return far;
+        if(!Held(lower)&&column is 6 or 7)return lower;
+        if(!Held(upper)&&column is 1 or 2)return upper;
         return enemy;
     }
 

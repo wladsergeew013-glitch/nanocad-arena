@@ -203,7 +203,7 @@ public sealed partial class Combat
         for(int i=0;i<posts.Count;i++)
         {
             var p=posts[i];var d=p.Position-b.Eye;
-            if(p.Hull<=0||d.Length>460||FireTrace(b.Eye,p.Position)<.999)continue;
+            if(p.Hull<=0||d.Length>Math.Min(460,Discharge.Engage(Kits[b.WeaponId]))||FireTrace(b.Eye,p.Position)<.999)continue;
             b.Heading=Math.Atan2(d.X,d.Y);
             if(Time>=b.NextShot){b.NextShot=Time+.5;StructureShot(b,p.Position);HitPost(i,16);}
             return true;

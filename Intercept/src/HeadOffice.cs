@@ -27,7 +27,7 @@ public sealed partial class Combat
     {
         // Only a flanking infantryman with local or squad reconnaissance may
         // raid a workshop. Never peel everyone away from the flags.
-        if(!Progression||b.Role!=0||Scout(b)||b.Health<56||b.Lane!=2||b.Id==builder||
+        if(!Progression||b.Role!=0||Scout(b)||b.Health<RatedHealth(b,56)||b.Lane!=2||b.Id==builder||
            Strongholds.Open(sectors,!b.IsCt)||Strongholds.Open(sectors,b.IsCt))return null;
         for(int i=0;i<2;i++)
         {

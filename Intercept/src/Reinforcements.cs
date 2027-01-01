@@ -69,7 +69,7 @@ public sealed partial class Combat
     {
         if(b.IsCt||factory is not {} spot)return false;
         var center=spot-new V(0,0,30);
-        if((b.Eye-center).Length>390||FireTrace(b.Eye,center)<.999)return false;
+        if((b.Eye-center).Length>Math.Min(390,Discharge.Engage(Kits[b.WeaponId]))||FireTrace(b.Eye,center)<.999)return false;
         b.Heading=Math.Atan2(spot.X-b.Eye.X,spot.Y-b.Eye.Y);
         if(Time>=b.NextShot)
         {
@@ -105,7 +105,7 @@ public sealed partial class Combat
         if(!help)ClearTasks(b);
         if(Progression)b.Vest=help?0:SuitArmor((int)BotArmor(b));
         b.SlashTarget=0;b.SlashAt=-100;
-        b.DisruptedUntil=0;b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
+        b.DisruptedUntil=0;b.VeilEnd=0;b.LostInCabin=false;b.Health=help?RatedHealth(b,50):MaxLife(b);b.DeadAt=-1;b.Eye=spot;
         if(help)
         {
             // Recover only an unclaimed drop. A picked-up kit stays with its new owner.

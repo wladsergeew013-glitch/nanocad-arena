@@ -5,6 +5,9 @@ internal readonly record struct CombatPreferences(int BotCount,int Difficulty,in
 {
 #if INTERCEPT
     public bool LeftHanded {get;init;}=false;
+    public int? EnemyHealth {get;init;}=null;
+    public int? EnemyDamage {get;init;}=null;
+    public int? EnemyIncome {get;init;}=null;
     public int? Impact {get;init;}=null;
 #endif
 }
@@ -30,7 +33,8 @@ public sealed partial class Combat
 #endif
     internal CombatPreferences Preferences=>new(BotCount,Difficulty,InterfaceSize,MouseSensitivity,PlayerTeam,Language,TeamColorOutlines)
 #if INTERCEPT
-        {LeftHanded=LeftHanded,Impact=ShakePercent==StandardShake?null:ShakePercent}
+        {LeftHanded=LeftHanded,EnemyHealth=enemyHealth==100?null:enemyHealth,
+         EnemyDamage=enemyDamage==100?null:enemyDamage,EnemyIncome=enemyIncome,Impact=ShakePercent==StandardShake?null:ShakePercent}
 #endif
         ;
     private int? requestedBotCount;

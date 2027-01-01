@@ -342,5 +342,28 @@ public sealed partial class Combat
             save(tag+"tremor",scene.Render(Time,RenderCamera(pilot),quake));
             save(tag+"steady",scene.Render(Time,RenderCamera(pilot),quake with{ShakePercent=0}));
         }
+        void SettingsTap(int x,int y)
+        {
+            V m=new V(x,y,0)-shopPointer;
+            Step(new GameInput(Dx:m.X,Dy:-m.Y,Fire:true){PointerScale=1});Step();
+        }
+        Key('H');
+        int shotsBefore=Shots;
+        SettingsTap(250,214);Require(Menu==DifficultyMenu,"difficulty entry by mouse");
+        SettingsTap(456,Challenge.Adjustment(0)+18);
+        SettingsTap(180,Challenge.Adjustment(1)+18);
+        Require(HealthScale==110&&DamageScale==90&&Menu==DifficultyMenu,"enemy tuning by mouse");
+        if(BotCount>=3){Key('X');Require(OpponentBonus==0,"income setting");}
+        AirFrame(pilot,f=>save(tag+"-difficulty",f));
+        SettingsTap(250,-277);
+        Require(HealthScale==100&&DamageScale==100&&enemyIncome==null,"restore modifiers");
+        SettingsTap(-142,Challenge.Row(3)+18);
+        Require(Menu==SettingsMenu&&Difficulty==3&&Shots==shotsBefore,"select expert without firing");
+        Key('1');Key('2');Require(Menu==SettingsMenu&&Difficulty==1,"restore difficulty by key");Key('H');
+        var editor=new ModelMenu(MatchPlan.From(scene,this,false),MaxBots,false);
+        editor.Read(new(Actions:new int[]{'H'}));
+        editor.Read(new(Actions:new[]{40,39,39,40,37}));
+        save(tag+"-difficulty-lobby",editor.Draw(true));
+        CheckGunRun(pilot,Require,save);
     }
 }

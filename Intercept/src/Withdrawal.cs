@@ -6,7 +6,7 @@ public sealed partial class Combat
     // A fresh hit opens a short window to break contact. Once the trip has
     // started, the existing 70% return threshold prevents oscillation.
     private bool CriticalHealth(Bot b)=>Progression&&b.Alive&&
-        b.Health<=(b.HitUntil>Time ? .45 : .35)*(100+BaseFor(b.IsCt).Gear*10);
+        b.Health<=(b.HitUntil>Time ? .45 : .35)*MaxLife(b);
     private bool NeedsRecovery(Bot b)=>b.FallingBack||CriticalHealth(b);
 
     // Keep an ordinary grunt in the fight until badly hurt, then commit to the
@@ -50,7 +50,7 @@ public sealed partial class Combat
         // A named order overrides self-preservation. An area rally is remembered
         // and resumed after treatment. Don't cancel a paid human assignment.
         if(!b.Alive||!b.Enemy&&b.Priority.HasValue||b.Id==builder&&!autoPlant||
-           b.Project is {Directed:true}||b.Health>=.70*(100+BaseFor(b.IsCt).Gear*10))
+           b.Project is {Directed:true}||b.Health>=.70*MaxLife(b))
         {LeaveRecovery(b);return false;}
         if(!b.FallingBack)
         {
@@ -147,7 +147,7 @@ public sealed partial class Combat
                     Offer(Refuge.Flag,i,s.Center+u*112,205);
                 }
             }
-            if(!b.IsCt&&b.Health<=65&&b.SupplyAfter<=Time)
+            if(!b.IsCt&&b.Health<=RatedHealth(b,65)&&b.SupplyAfter<=Time)
                 foreach(var c in crates)
                 {
                     if(!c.Health||!c.Airlift||c.East||c.Uses<=0||Time<c.Ready||

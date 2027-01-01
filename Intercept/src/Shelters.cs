@@ -113,7 +113,7 @@ public sealed partial class Combat
             // Idle captured structures are material, not an active threat.
             if(!Sector.IsGrid(w.Slot)&&!Sector.IsCampus(w.Slot)&&sectors[FacilityId(w.Slot)].Owner==side)continue;
             var center=(w.High+w.Low)*.5;
-            if((unit.Eye-center).Length>390)continue;
+            if((unit.Eye-center).Length>Math.Min(390,Discharge.Engage(Kits[unit.WeaponId])))continue;
             var hit=w.Fraction(unit.Eye,center,out _);
             if(hit>FireTrace(unit.Eye,center)+.001)continue;
             unit.Heading=Math.Atan2(center.X-unit.Eye.X,center.Y-unit.Eye.Y);

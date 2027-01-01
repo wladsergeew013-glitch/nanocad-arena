@@ -33,14 +33,14 @@ public sealed partial class Combat
         LeaveRecovery(bot);
         if(Demolition)return;
         int index=Math.Max(0,bot.SquadSlot);
-        bot.Covering=bot.ApproachSite=-1;
+        bot.Escort=bot.Covering=bot.ApproachSite=-1;
         StopWork(bot,"смена роли");bot.WorkTime=0;bot.WorkAfter=Time+5;
         bot.Lane=(index+bot.Deaths+(bot.IsCt?2:0))%4;
         bot.Watch=-1;bot.StableSince=-1;bot.Claim=-1;bot.Stage=0;bot.DecideAt=0;bot.LastSeen=-100;bot.Goal=bot.Eye;
         bot.Path.Clear();bot.Waypoint=0;bot.RepathAt=0;bot.Avoid.Clear();
         Decide(bot);
     }
-    private bool Siege(Bot b)=>Progression&&!Assaulting(b)&&!b.FallingBack&&Time-freezeEnds>690&&b.Role!=1&&b.Project==null&&
+    private bool Siege(Bot b)=>Progression&&!Assaulting(b)&&!b.FallingBack&&Time-freezeEnds>690&&b.Role is not (1 or 2)&&b.Project==null&&
         (!LargeBattle||Column(b.SquadSlot) is 0 or 3 or 7)&&
         b.Id!=builder&&(b.Enemy||!b.Priority.HasValue&&RallyFor(b)==null);
     private void Decide(Bot b)
@@ -69,6 +69,7 @@ public sealed partial class Combat
         else if(trialGateRelief&&RelieveGuard(b))
             target=sectors[Strongholds.Gate(b.IsCt)].Center;
 #endif
+        else if(AutoSupport(b))target=EscortGoal(b);
         else if(Assaulting(b)||SplitFront&&!Siege(b))target=FrontGoal(b);
         // Resolve an open objective before taking a job at a distant factory.
         // Leave the guard on duty and keep engineers working on assigned sites.
@@ -119,7 +120,7 @@ public sealed partial class Combat
         if(Scout(b)&&Strongholds.Open(sectors,false)&&b.Priority==null&&(b.Enemy||RallyFor(b)==null)&&
             Across(target,opposite)<170)target=Strongholds.Core(false)+new V(111,0,64.03);
         target=FlagApproach(b,target);
-        if((target-b.Goal).Length<10)return;
+        if((target-b.Goal).Length<(AutoSupport(b)?42:10))return;
         b.Goal=target;b.RepathAt=0;b.Avoid.Clear();b.Path.Clear();b.Waypoint=0;
     }
     private V? RaidGoal(Bot b)

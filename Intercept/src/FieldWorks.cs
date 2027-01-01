@@ -73,7 +73,7 @@ public sealed partial class Combat
         foreach(var b in Bots)
         {
             if(!b.Alive||b==seat||StationAt(b.Eye,b.IsCt?-1:1)<0)continue;
-            if(b.Health<100&&Time>=b.HitUntil+2.82)HealFoot(b,StationRate,100,AidSource.Station);
+            if(b.Health<RatedHealth(b)&&Time>=b.HitUntil+2.82)HealFoot(b,StationRate,100,AidSource.Station);
             if(!Scout(b))b.ReserveAmmo=SupplyRound(b.ReserveAmmo,Kits[b.WeaponId]);
         }
     }

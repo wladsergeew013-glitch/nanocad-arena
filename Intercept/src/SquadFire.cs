@@ -44,6 +44,8 @@ public sealed partial class Combat
     private void BotBurst(Bot b,BotSkill skill,Player player,Base? occupied,double nearest,double speed)
     {
         var gun=Kits[b.WeaponId];
+        double limitDistance=Discharge.Engage(gun);
+        if(nearest>limitDistance||(b.AimPoint-b.Eye).Length>limitDistance)return;
         int limit=gun.Shape=="rotor"?skill.Burst*3:gun.Shape=="machinegun"?skill.Burst*2:skill.Burst;
         b.Burst++;
         bool pause=b.Burst>=limit;
@@ -76,7 +78,7 @@ public sealed partial class Combat
             var hit=FirstContact(b.Eye,b.Eye+direction*reach,side,b,b.Eye,player,1,1,true);
             double distance=reach*hit.Fraction;
             V shot=b.Eye+direction*distance;
-            GunLight(b,b.Eye,shot,gun,pellet);
+            GunLight(b,b.Eye,shot,gun,pellet,contact:hit.Fraction<1);
             if(hit.Fraction>=1||hit.Kind is MossTarget.Surface or MossTarget.Breach or MossTarget.Ally or MossTarget.Cruiser)continue;
             double amount=power*Discharge.Retained(gun,distance);
             if(groups==null){Resolve(hit,shot,amount);return;}
@@ -107,7 +109,7 @@ public sealed partial class Combat
             else
             {
                 if(Dead)return;
-                HurtPlayer(total,player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape));
+                HurtPlayer(total,player,b.Eye,Balance.Impact(gun),FinishEffect(gun.Shape),shooter:b);
                 if(!Dead)return;
                 Earn(b);Record(b.Id,0,b.IsCt,Armory.Name(gun,!Demolition&&b.IsCt));
             }

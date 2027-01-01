@@ -131,6 +131,7 @@ public sealed partial class Combat
         }
         foreach(var b in Bots)
         {
+            ConvertHealth(b,b.Enemy?HealthScale:100,b.IsCt!=east?HealthScale:100);
             b.Enemy=b.IsCt!=east;
             b.TargetId=b.Burst=0;b.LastSeen=0;
             if(!b.Pilot&&!EnRoute(b)&&b.Id!=builder)b.DecideAt=0;
@@ -155,7 +156,7 @@ public sealed partial class Combat
     private readonly List<DropView> drops=new();
     private readonly HashSet<int> ownDropsUnderfoot=new();
     public IReadOnlyList<DropView> Drops=>drops;
-    public void SetDifficulty(int level){Difficulty=Compat.Clamp(level,0,3);Show("Сложность: "+BotSkills[Difficulty].Name,"Difficulty: "+BotSkills[Difficulty].EnglishName);}
+    public void SetDifficulty(int level){Difficulty=Compat.Clamp(level,0,3);if(LocalChallenge)ControlsChanged?.Invoke();Show("Сложность: "+BotSkills[Difficulty].Name,"Difficulty: "+BotSkills[Difficulty].EnglishName);}
     public void ToggleScope()
     {
         if(Dead||MenuOpen||reloadEnds>Time||WeaponHidden||!CanAim)return;
@@ -256,7 +257,7 @@ public sealed partial class Combat
             if(Demolition&&!fresh&&bot.Vest<40&&bot.Wallet>=VestPrice&&Kits[choice].Category>1)
             {Credit(bot,-VestPrice,"броня");bot.Vest=100;}
             bot.JoinedUntil=0;bot.Streak=0;bot.Stock=default;bot.ScavengeAt=bot.SupplyAfter=bot.RequestAfter=bot.NextCallAt=bot.NextStrikeAt=0;bot.Rank=bot.Template=0;bot.Pilot=bot.CrewKit=false;
-            bot.DisruptedUntil=0;bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=100+BaseFor(bot.IsCt).Gear*10;bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
+            bot.DisruptedUntil=0;bot.VeilReady=bot.VeilEnd=0;bot.Loss=default;bot.LostInCabin=false;bot.Taken=false;bot.Fragment=false;bot.End=EndEffect.None;bot.Eye=bot.Home;bot.Health=MaxLife(bot);bot.DeadAt=-1;if(Progression)bot.Vest=SuitArmor((int)BotArmor(bot));bot.HitUntil=bot.NextCare=bot.BandageAt=0;bot.WalkPhase=0;bot.Speed=0;
             bot.Path.Clear();bot.Waypoint=0;bot.TargetId=0;bot.Burst=0;bot.LastSeen=0;bot.RepathAt=freezeEnds;bot.StuckTime=0;bot.Avoid.Clear();
             bot.NextShot=freezeEnds+.5;
             AssignTask(bot);
@@ -288,10 +289,11 @@ public sealed partial class Combat
         "rocket"=>EndEffect.Burst, "vapor"=>EndEffect.Mist, "acid"=>EndEffect.Acid, "flare"=>EndEffect.Heat, _=>EndEffect.None
     };
     public void HurtPlayer(double damage,Player player,V? from=null,DamageType kind=DamageType.Standard,
-        EndEffect ending=EndEffect.None)
+        EndEffect ending=EndEffect.None,Bot? shooter=null)
     {
         if(Dead)return;
         if(damage<=0)return;
+        damage=FirePower(damage,shooter);
         if(Driving)
         {
             damageSource=from;

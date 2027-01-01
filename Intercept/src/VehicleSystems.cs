@@ -8,8 +8,8 @@ public sealed partial class Combat
         unit==2&&n==1?lang.Pick("Осколочный","Fragmentation"):
         unit!=3?Attachment(n,lang):n switch
     {
-        1=>lang.Pick("Поддержка","Support"),2=>lang.Pick("Тяжёлый импульс","Heavy pulse"),
-        3=>lang.Pick("Перехватчик","Interceptor"),_=>lang.Pick("Патруль","Patrol")
+        1=>lang.Pick("Скорострельная","Rapid gun"),2=>lang.Pick("Тяжёлая пушка","Heavy gun"),
+        3=>lang.Pick("Ракеты ПВО","AA missiles"),_=>lang.Pick("Спарка","Twin gun")
     };
     private void FitVehicle(int type)
     {

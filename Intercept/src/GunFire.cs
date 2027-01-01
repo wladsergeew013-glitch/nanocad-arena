@@ -28,16 +28,17 @@ public sealed partial class Combat
         GunLight(bot,bot.Eye,contact,kit);
     }
 
-    private void GunLight(Bot? b,V origin,V target,WeaponSpec kit,int pellet=0)
+    private void GunLight(Bot? b,V origin,V target,WeaponSpec kit,int pellet=0,bool human=false,bool contact=true)
     {
         if(kit.Shape=="knife")return;
         bool machine=!Demolition&&(b?.IsCt??(Side<0));
         var profile=Discharge.For(kit,machine);
         var kind=kit.Shape switch{"shotgun"=>TrailKind.Scatter,"pulse"=>TrailKind.Plasma,
             "vapor"=>TrailKind.Laser,_=>TrailKind.Spark};
-        if(trails.Count>=32)trails.RemoveAt(0);
-        trails.Add(new(origin,target,Time,profile.Tone){Source=b?.Id??0,Gun=kit.Id,Machine=machine,Size=profile.Width,
-            Kind=kind,Life=profile.Life,Secondary=pellet>0,Bearing=b?.Heading??lastYaw});
+
+        KeepTrail(new(origin,target,Time,profile.Tone){Source=b?.Id??0,Gun=kit.Id,Machine=machine,Size=profile.Width,
+            Kind=kind,Life=human&&Discharge.Direct(kit)?Math.Max(profile.Life,.147+.066*Math.Min(1,(target-origin).Length/3960)):profile.Life,
+            Secondary=pellet>0,Human=human,Miss=!contact,Bearing=b?.Heading??lastYaw});
         if(b!=null&&pellet==0)NearbyShot(b,target,kit);
     }
 }
@@ -53,7 +54,8 @@ internal static partial class WorldArt
             var f=up.Cross(right);
             double distance=(t.End-eye).Dot(f);
             if(distance<6)return t.End;
-            var p=g.Scoped&&kit.Shape=="sniper"?new V(0,-5,0):ViewModels.Muzzle(g);
+            var p=g.Scoped&&kit.Shape=="sniper"?new V(0,-170,0):ViewModels.Muzzle(g);
+            if(g.Scoped&&Math.Abs(p.X)+Math.Abs(p.Y)<55)p=new V(p.X,-112,0);
             double focal=g.Scoped?720/Math.Tan(g.Fov*Math.PI/360):720;
             return eye+(f+(right*p.X+up*p.Y)*(1/focal))*Math.Min(32,distance*.68);
         }
@@ -68,7 +70,7 @@ internal static partial class WorldArt
         return t.Start+offset*Math.Min(1,(t.End-t.Start).Length/Math.Max(1,offset.Length+1));
     }
 
-    private static IEnumerable<Patch> GunTrail(Trail t,CombatSnapshot g,V eye,V right,V up,double u)
+    private static IEnumerable<Patch> GunTrail(Trail t,CombatSnapshot g,V eye,V right,V up,double focal,double u)
     {
         if(u>=1||!Combat.Kits.TryGetValue(t.Gun!,out var kit))return Array.Empty<Patch>();
         V p=GunTip(t,g,eye,right,up,kit),d=t.End-p;
@@ -77,6 +79,8 @@ internal static partial class WorldArt
         var shot=Discharge.For(kit,t.Machine);
         var shape=shot.Path;
         bool local=t.Source==g.Viewer&&!g.ShoulderView&&!g.Dead;
+        if(local&&shape is ShotShape.Round or ShotShape.Quiet or ShotShape.Chain or ShotShape.Needle or ShotShape.Buck)
+            return VisibleRound(t,p,eye,right,up,focal,u,true);
         bool near=local||(p-eye).Length<810;
         var mesh=new Mesh(eye,-6500-t.Source);
         V n=d.Cross(eye-p).Unit;
@@ -139,6 +143,7 @@ internal static partial class WorldArt
             case ShotShape.Lance:
             {
                 bool hot=shape==ShotShape.Lance;
+                if(local&&!t.Secondary)Ray(p,t.End,n,width*2.35,t.Machine?0x043661:0x43205B,190);
                 Ray(p,t.End,n,width*3.4,color,hot?93:54);
                 Ray(p,t.End,n,width*1.4,color,234);
                 Ray(p,t.End,n,width*.45,0xECFFFF,255);

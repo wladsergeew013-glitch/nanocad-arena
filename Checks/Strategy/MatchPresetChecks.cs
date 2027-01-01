@@ -28,6 +28,15 @@ public sealed partial class Combat
                 Expect(old.Preferences==prefs&&old.Levels==mix&&old.RoundLimit==15&&!old.SwitchSides,"settings applied");
                 old.home.Mask=old.rival.Mask=0xFFFF;
                 old.home.Science=1234;old.Money=999;old.home.HQ.Additions=7;old.stock.Grant(CallRules.StrikePass);old.home.HQ.Calls.Player[0]=1000;
+                var tune=new ModelMenu(loaded,old.MaxBots,true,loaded);
+                Expect(tune.Read(new(Actions:new int[]{'H'}))==MenuChoice.Edit,"open difficulty panel");
+                tune.Read(new(Actions:new[]{40,39,40,37,27}));
+                Expect(tune.Draft==loaded,"Escape discards combat modifiers");
+                tune.Read(new(Dx:137,Dy:-268,Fire:true));
+                tune.Read(new(Actions:new[]{40,39,40,37,13}));
+                Expect(tune.Draft.TeamSettings.EnemyHealth==110&&tune.Draft.TeamSettings.EnemyDamage==90,"apply combat modifiers");
+                Expect(MatchPreset.Save(tune.Draft,path)&&MatchPreset.Read(mix,path)==tune.Draft,"enemy settings persist");
+                Expect(MatchPreset.Save(loaded,path),"restore defaults");
                 var menu=new ModelMenu(loaded,old.MaxBots,true,loaded);
                 var change=new GameInput(Actions:new int[]{map.Demolition?'1':'3',side==Team.CT?'4':'5'});
                 Expect(menu.Read(change)==MenuChoice.Edit&&menu.Draft!=loaded,"stage edits");

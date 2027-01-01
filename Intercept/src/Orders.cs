@@ -63,7 +63,7 @@ public sealed partial class Combat
         westRoutes.Clear();eastRoutes.Clear();ResetGrid();
         fundOpen=false;buildMode=0;pingUntil=0;direct=holdRally=false;ClearGroup();
         foreach(var b in Bots)ClearTasks(b);
-        beforeFieldBuild=null;ResetSectors();ResetSupport();construction.Clear();toolSite=null;toolTick=-1;releaseTool=false;
+        beforeFieldBuild=null;ResetSectors();ResetSupport();construction.Clear();blockedProjects.Clear();toolSite=null;toolTick=-1;releaseTool=false;
         StartIndustry(manual||RoundNumber==0);
         RestoreVehiclePresets();
         TeamCredits=enemyCredits=2400;

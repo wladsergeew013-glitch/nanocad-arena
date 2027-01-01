@@ -71,7 +71,8 @@ internal static class GroupChecks
                     var snap=g.Snapshot();
                     var f=scene.Render(g.Time,g.RenderCamera(p),snap);
                     Check(f.Labels.Any(x=>x.Text.Contains("ГРУППА"))&&
-                        f.Labels.Any(x=>x.Text.Contains("Искра"))&&f.Labels.Any(x=>x.Text.Contains("Разлом")),
+                        f.Labels.Any(x=>x.Text.Contains("Пулемёт"))&&f.Labels.Any(x=>x.Text.Contains("Импульс"))&&
+                        f.Labels.Any(x=>x.Text.Contains("ИМПУЛЬС")||x.Text.Contains("ПУЛЕМЁТ")),
                         "cockpit and chase labels "+key);
                     save("groups-"+id+"-"+key,f);
                 }

@@ -164,7 +164,12 @@ public sealed partial class Combat
         var site=wide.Plot(sectors[6].Center);
         Click(site.X,site.Y);Require(focusSector==6&&wide.Expanded,"select G on expanded map");
         Select(Desk.Orders);Require(mapView.Expanded&&direct,"orders retain expanded view");
-        var member=Squad().First(b=>b.Alive&&!b.Pilot);Key('1');
+        // A pilot can now be first in the squad. Select the actual infantry
+        // row and verify the binding before testing the map order.
+        var member=Squad().First(b=>b.Alive&&!b.Pilot);
+        int row=Squad().TakeWhile(b=>b!=member).Count();
+        Key('1'+row);
+        Require(selection==member.Id,"expanded numeric selection");
         Point(site.X,site.Y,false,true);Step();
         Require(member.Tasks.Count==1&&member.Tasks[0].Flag==6,"expanded right-click order");
         Click(-572,337);Require(!mapView.Expanded&&direct&&member.Tasks.Count==1,"restore panel without changing order");

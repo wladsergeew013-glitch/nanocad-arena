@@ -286,7 +286,7 @@ public sealed partial class Combat
             int shield=victim?.Vest??Armor;
             if(victim!=null)
                 Damage(victim,power,personal,r.Center,r.Owner,source:r.Origin,fired:r.Model,shotModules:r.Mods,impact:type);
-            else HurtPlayer(power,player,r.Origin,type,FinishEffect(r.Model.Shape));
+            else HurtPlayer(power,player,r.Origin,type,FinishEffect(r.Model.Shape),shooter:r.Owner);
             double after=Math.Max(0,victim?.Health??Health);
             int loss=(int)Math.Ceiling(before-after),spent=Math.Max(0,shield-(victim?.Vest??Armor));
             if(direct){hp=loss;guard=spent;fatal=after==0;}

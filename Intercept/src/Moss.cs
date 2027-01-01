@@ -187,7 +187,7 @@ public sealed partial class Combat
                 else
                 {
                     before=Health;guard=Armor;
-                    HurtPlayer(damage,player,shot.Origin,Balance.Impact(model),FinishEffect(model.Shape));
+                    HurtPlayer(damage,player,shot.Origin,Balance.Impact(model),FinishEffect(model.Shape),shooter:shot.Owner);
                     after=Health;remaining=Armor;
                 }
                 if(shot.Owner is {} killer&&before>0&&after<=0)

@@ -86,6 +86,7 @@ public sealed partial class Combat
                 CheckSites(scene,east);
                 CheckGates(scene,east);
                 CheckRelief(scene,east);
+                CheckSupportDetail(scene,east);
                 CheckGunner(scene,east);
                 CheckCompound(scene,east);
                 CheckMapIcons(scene,east);
@@ -95,6 +96,7 @@ public sealed partial class Combat
                 CheckCampus(scene,east);
                 CheckSmallOpening(scene,east);
                 CheckCampaign(scene,east);
+                CheckEnemyTuning(scene,east);
                 CheckCommander(scene,east);
                 CheckOutpost(scene,east,true);
                 CheckOutpost(scene,east,false);

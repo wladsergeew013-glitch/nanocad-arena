@@ -330,7 +330,7 @@ public sealed partial class Combat
         if(vehicle!=null)target=null;
         int station=TraceStation(a,end,ref hit);
         V point=a+dir*(hit*2250);
-        if(trails.Count>=24)trails.RemoveAt(0);
+
         var muzzle=a+dir*26+new V(Math.Cos(camera.Yaw),-Math.Sin(camera.Yaw),0)*((chair!.Value.Charge&1)==0?6:-6)-new V(0,0,7);
         EmplacedTrace(muzzle,point,false,true);
         nextShot=Time+.115;Shots++;lastShot=Time;
@@ -433,7 +433,7 @@ public sealed partial class Combat
         SpendPulse(n,b.Heading);
         EmplacedTrace(b.Eye+(aim-b.Eye).Unit*26,aim,false);
         if(victim!=null)Damage(victim,17,false,aim,b,"STATION");
-        else HurtPlayer(17,player,b.Eye);
+        else HurtPlayer(17,player,b.Eye,shooter:b);
         if(victim==null?Dead:!victim.Alive)
         {
             if(victim==null){Earn(b);Record(b.Id,0,b.IsCt,"STATION");}

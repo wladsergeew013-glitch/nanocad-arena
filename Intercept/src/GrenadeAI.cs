@@ -49,7 +49,7 @@ public sealed partial class Combat
     private bool PlanLob(Bot b,Player player,bool memory)
     {
         if(b.Charges==0||b.Pilot||b.Preparing||b.RunningBlade||b.Project!=null||b.Helping>=0||
-           b.Health<36||b.Id==builder||Scout(b)||b.TargetSerial!=0||Time<b.ReactAt||Time<b.TossThink||
+           b.Health<RatedHealth(b,36)||b.Id==builder||Scout(b)||b.TargetSerial!=0||Time<b.ReactAt||Time<b.TossThink||
            Time-b.LastSeen>1.55||b.LastKnown==default||Time-lastToss[b.IsCt?1:0]<.25||!CanFight)return false;
         var seen=b.LastKnown;
         V delta=seen-b.Eye;

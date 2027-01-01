@@ -289,7 +289,7 @@ public sealed partial class Combat
                 // Orbit on a sphere. Looking almost straight up or down must
                 // keep the camera behind the craft, including at the ceiling.
                 var aim=SightAxis(yaw,drivePitch);
-                arm=aim*-308+side.Cross(aim)*86;
+                arm=aim*-338+side.Cross(aim)*132;
                 arm=arm with{Z=Math.Clamp(arm.Z,36-anchor.Z,Scene.SkyCeiling-32-anchor.Z)};
             }
             else

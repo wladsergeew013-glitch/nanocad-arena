@@ -130,7 +130,7 @@ public sealed partial class Combat
     {
         if(Time<b.NextShot||b.Magazine<=0||b.ReloadUntil>Time)return false;
         int index=-1;
-        double best=600;
+        double best=Math.Min(600,Discharge.Engage(Kits[b.WeaponId]));
         for(int i=0;i<postsInPlay.Count;i++)
         {
             var p=postsInPlay[i];

@@ -17,6 +17,18 @@ internal sealed partial class GameWindow
     private bool stagedSound=>plan.Sound;
     private bool stagedDetail=>plan.Detail;
     private bool stagedFps=>plan.Fps;
+    private DifficultyEditor? difficultyEditor;
+    private void EditChallenge(int code)
+    {
+        if(difficultyEditor==null)difficultyEditor=new(plan,UiLanguage.Russian);
+        else
+        {
+            int result=difficultyEditor.Input(code);
+            if(result>0)plan=plan with{TeamSettings=difficultyEditor.Settings};
+            if(result!=0)difficultyEditor=null;
+        }
+        hot=-1;Invalidate();
+    }
     private CombatPreferences draft=>plan.TeamSettings;
     private int hot=-1, focus;
     private readonly Bitmap portraits=Artwork("advisors"), maps=Artwork("maps"), harbor=Artwork("port-dry");
@@ -98,6 +110,13 @@ internal sealed partial class GameWindow
     private int LobbyButton(Point p,out int dir)
     {
         var q=canvas.Local(p);dir=1;
+        if(difficultyEditor!=null)
+        {
+            if(Buttons[11].Contains((int)q.X,(int)q.Y))return 11;
+            int code=difficultyEditor.Hit(q.X-971,q.Y-177);
+            return code<0?-1:100+code;
+        }
+        if(q.X<1225&&Buttons[4].Contains((int)q.X,(int)q.Y))return 100;
         for(int i=0;i<Buttons.Length;i++)
             if(Available(i)&&Buttons[i].Contains((int)Math.Floor(q.X),(int)Math.Floor(q.Y)))
             {
@@ -109,6 +128,7 @@ internal sealed partial class GameWindow
     }
     private void Adjust(int id,int dir)
     {
+        if(id>=100){EditChallenge(id-100);return;}
         if(!Available(id))return;
         focus=id;
         if(id==8&&!stagedSound&&stagedRadio==2)stagedRadio=1;
@@ -126,7 +146,9 @@ internal sealed partial class GameWindow
                     9=>MatchOption.Detail,_=>MatchOption.Fps};
                 plan=plan.Step(option,dir,game.MaxBots);break;
             case 17:case 18:plan=plan.Step(id==17?MatchOption.Rounds:MatchOption.Switch,dir,game.MaxBots);break;
-            case 11:BeginMatch(false);return;
+            case 11:
+                if(difficultyEditor!=null)EditChallenge(13);
+                BeginMatch(false);return;
             case 12:BeginMatch(true);return;
             case 13:ToggleFull();break;
             case 14:HelpWindow();break;
@@ -142,6 +164,7 @@ internal sealed partial class GameWindow
     }
     private void LobbyKey(Keys key,bool shift)
     {
+        if(difficultyEditor!=null||key==Keys.H){EditChallenge((int)key);return;}
         if(focus==7&&key==Keys.Space){OpenVolume();return;}
         if(focus==7&&key is Keys.Left or Keys.Right){plan=plan.Step(MatchOption.Sound,key==Keys.Left?-1:1,game.MaxBots);Invalidate();return;}
         switch(key)
@@ -294,10 +317,21 @@ internal sealed partial class GameWindow
         string[] names={"Сложность",plan.Map.Demolition||draft.BotCount<3?"Составы на старте":draft.BotCount>BattleSize.Network?"Старт · тест":"Старт / предел","Чувствительность","Звук","Адъютант","Графика","Счётчик FPS"};
         string[] values={Combat.BotSkills[draft.Difficulty].Name,Tech.RosterSize(draft.BotCount,plan.Map.Demolition),draft.MouseSensitivity.ToString(),
             Yes(stagedSound),stagedRadio==0?"Выкл":stagedRadio==1||!stagedSound?"Текст":"Голос + текст",stagedDetail?"Контуры":"Заливка",Yes(stagedFps)};
-        for(int i=0;i<names.Length;i++)
+        for(int i=0;difficultyEditor==null&&i<names.Length;i++)
         {
             var a=Buttons[4+i];
             R(a.X,a.Y,a.Width,a.Height,Over(4+i)?0x20384A:0x122332);
+            if(i==0)
+            {
+                int level=draft.Difficulty;
+                R(a.X,a.Y,4,a.Height,mint);
+                T(a.X+20,a.Y+17,"H   "+names[i]+"   ›",20,white);
+                T(a.X+20,a.Y+45,"Реакция   "+Challenge.Response(level,UiLanguage.Russian),16,0xACCDDE);
+                T(1251,a.Y+29,"‹",36,mint,true,false,true);T(1504,a.Y+29,"›",36,mint,true,false,true);
+                T(1378,a.Y+19,values[i],20,mint,true,false,true);
+                for(int j=0;j<4;j++)R(1304+j*39,a.Y+44,34,5,j<=level?mint:0x33536A);
+                continue;
+            }
             if(i==2)
             {
                 int k=a.Y+32,fill=MatchPlan.SensitivityFill(draft.MouseSensitivity,201);
@@ -319,6 +353,11 @@ internal sealed partial class GameWindow
             T(1251,a.Y+29,"‹",36,mint,true,false,true);
             T(1378,a.Y+30,values[i],23,white,true,false,true);
             T(1504,a.Y+29,"›",36,mint,true,false,true);
+        }
+        if(difficultyEditor!=null)
+        {
+            R(971,177,561,478,ink);
+            difficultyEditor.Draw(971,177,hot-100,R,(a,b,t,z,c)=>T(a,b,t,z,c));
         }
         R(971,684,561,116,Over(11)?0xA5FFE8:mint);
         T(1004,739,game.Time>0?"Начать заново":"Начать матч",35,ink,true);

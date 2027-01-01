@@ -8,7 +8,7 @@ public sealed partial class Combat
     private void HealFoot(Bot bot,int points,int limit,AidSource source)
     {
         double before=bot.Health;
-        bot.Health=Math.Min(limit,before+points);
+        bot.Health=Math.Max(before,Math.Min(RatedHealth(bot,limit),before+points));
         ObserveAid(bot.IsCt,source,bot.Id,bot.Health-before);
     }
 
@@ -47,7 +47,7 @@ public sealed partial class Combat
         }
         if(!Dead&&!Driving&&Health<100)Health=Math.Min(100,Health+Aid(lastEye,Side,out _));
         foreach(var b in Bots)
-            if(b.Alive&&!b.Pilot&&b.Health<100)
+            if(b.Alive&&!b.Pilot&&b.Health<RatedHealth(b))
             {
                 if(b.RefugeKind==Refuge.Depot&&AtDepot(b)&&Time>=b.HitUntil+2.82&&StationAt(b.Eye,b.IsCt?-1:1)<0)
                 {

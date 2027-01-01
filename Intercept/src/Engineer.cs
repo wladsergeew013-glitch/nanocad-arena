@@ -15,6 +15,18 @@ public sealed partial class Combat
     // The foundation belongs to a faction and site, not to the worker.
     // Machines and Dominion can never inherit each other's partially built structures.
     private readonly Dictionary<(bool East,Purchase Kind,int Id),(int Level,double Built)> construction=new();
+    // One cooldown per faction and fixed foundation, shared by every
+    // automatic crew. Player orders can still place a cleared pad at once.
+    private readonly Dictionary<(bool East,Purchase Kind,int Id),(double Until,int Delay)> blockedProjects=new();
+    private bool WaitingForSite(bool east,Work job)=>!job.Directed&&
+        blockedProjects.TryGetValue((east,job.Kind,job.Slot),out var lockout)&&lockout.Until>Time;
+    private void DelaySite(bool east,Work job)
+    {
+        if(job.Kind is not (Purchase.Cover or Purchase.Bunker or Purchase.Station or Purchase.Embrasure or Purchase.Flag or Purchase.Grid))return;
+        var key=(east,job.Kind,job.Slot);
+        int delay=blockedProjects.TryGetValue(key,out var last)&&Time-last.Until<65?Math.Min(last.Delay*2,60):12;
+        blockedProjects[key]=(Time+delay,delay);
+    }
     private double ProgressAt(bool east,Work job)=>construction.TryGetValue((east,job.Kind,job.Slot),out var saved)&&
         saved.Level==job.Level?saved.Built:0;
     private double AssembleSite(bool east,Work job,double dt)
@@ -153,7 +165,7 @@ public sealed partial class Combat
         if(!bot.Alive||bot.Id==builder||bot.Priority.HasValue&&!bot.Enemy||bot==seat||EnRoute(bot)||
            !work.Directed&&!bot.Enemy&&(!b.HQ.Engineers||RallyFor(bot)!=null)||!bot.Enemy&&!b.Funds.Permits(work.Kind))return false;
         int n=work.Slot;
-        if(!bot.Enemy&&!work.Directed&&SiteReserved(work.Kind,n))return false;
+        if(WaitingForSite(bot.IsCt,work)||!bot.Enemy&&!work.Directed&&SiteReserved(work.Kind,n))return false;
         if(work.Level>0&&ExpectedLevel(work.Kind,n,bot.IsCt)!=work.Level)return false;
         if(work.Kind==Purchase.Tower)
             return Time>=b.Rebuild&&b.TowerTier<1+Math.Min(2,Tech.Level(b.Mask,0));
@@ -276,7 +288,7 @@ public sealed partial class Combat
             bool need=false;
             foreach(var peer in Bots)
                 if(peer.IsCt==bot.IsCt&&peer.Alive&&Across(peer.Eye,s.Center)<730&&
-                   (peer.Health<=50||!Scout(peer)&&peer.ReserveAmmo<=0)){need=true;break;}
+                   (peer.Health<=RatedHealth(peer,50)||!Scout(peer)&&peer.ReserveAmmo<=0)){need=true;break;}
             void OfferAt(Purchase kind,int delay)
             {
                 var price=WorkSpecs.Price(kind,1);
@@ -422,11 +434,18 @@ public sealed partial class Combat
         if((local?TeamCredits:enemyCredits)==balance&&b.HQ.Metal==metalBefore)
         {
             var price=WorkSpecs.Price(work.Kind,work.Level);
-            if(bot!=null)StopWork(bot,blocked?"площадка занята":balance<price.Cash||b.Power<price.Energy||b.HQ.Metal<WorkSpecs.Metal(work.Kind)?"не хватает ресурсов":
-                !WithinLimits(b,work.Kind,price.Cash,price.Energy)?"резерв штаба":"нет места для постройки");
+            if(bot!=null)
+            {
+                bool shortfall=balance<price.Cash||b.Power<price.Energy||b.HQ.Metal<WorkSpecs.Metal(work.Kind);
+                bool reserved=!WithinLimits(b,work.Kind,price.Cash,price.Energy);
+                if(blocked||!shortfall&&!reserved)DelaySite(bot.IsCt,work);
+                StopWork(bot,blocked?"площадка занята":shortfall?"не хватает ресурсов":
+                    reserved?"резерв штаба":"нет места для постройки");
+            }
             return false;
         }
         bool east=bot?.IsCt??(Side<0);
+        blockedProjects.Remove((east,work.Kind,n));
         construction.Remove((east,work.Kind,n));
         StartFacility(StructureSite.Key(work.Kind,n,east),JobTarget(work.Kind,n,east),east,work.Kind);
         ObserveBuild(east,work.Kind,n);

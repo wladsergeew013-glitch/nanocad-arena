@@ -148,7 +148,8 @@ public static class GameDrawing
         }
         if((game.Menu==Combat.SettingsMenu||game.Menu>=Combat.DifficultyMenu)&&!game.Score)
         {
-            Table(-520,-145,1040,455);
+            bool tune=game.Menu==Combat.DifficultyMenu&&!game.NetworkMatch;
+            Table(-520,tune?-310:-145,1040,tune?620:455);
             string title=game.Menu switch{
                 Combat.VolumeMenu=>Pick("ГРОМКОСТЬ","VOLUME"),
                 Combat.DifficultyMenu=>Pick("СЛОЖНОСТЬ БОТОВ","BOT DIFFICULTY"),
@@ -159,7 +160,13 @@ public static class GameDrawing
             Text(-490,270,title,26);Line(-520,250,520,250);
             if(game.Menu==Combat.SettingsMenu)
             {
-                Text(-490,202,Pick("1  Сложность ботов","1  Bot difficulty"),24);
+                int hover=Challenge.Hit(game.Menu,game.ShopPointer);
+                var skill=Combat.BotSkills[game.Difficulty];
+                Rect(-500,190,1000,46,hover=='1'?0x26546A:0x17394B);
+                Rect(-500,190,4,46,0x63E4D4);
+                Text(-484,202,Pick("1  Сложность ботов","1  Bot difficulty"),24);
+                Text(-86,202,Pick(skill.Name,skill.EnglishName),24,0x63E4D4);
+                Text(200,204,Pick("Изменить  →","Change  →"),19,0xBED6E5);
                 Text(-490,158,Pick("2  Количество ботов","2  Bot count")+$": {game.BotCount}",24);
                 Text(-490,114,Pick("3  Цветные контуры: ","3  Team outlines: ")+
                     (game.TeamColorOutlines?Pick("ВКЛ.","ON"):Pick("ВЫКЛ.","OFF")),24);
@@ -189,8 +196,50 @@ public static class GameDrawing
             }
             else if(game.Menu==Combat.DifficultyMenu)
             {
+                int hover=Challenge.Hit(game.Menu,game.ShopPointer);
+                bool economy=game.Rounds&&!game.Bomb.Enabled&&game.MaxBots>BattleSize.Network&&game.BotCount>=3;
+                Text(-479,204,Pick("УРОВЕНЬ","LEVEL"),16,0xB4CFDF);
+                Text(-218,204,Pick("РЕАКЦИЯ","REACTION"),16,0xB4CFDF);
+                Text(50,204,Pick("ОЧЕРЕДЬ","BURST"),16,0xB4CFDF);
+                if(economy)Text(234,204,Pick("ДОХОД ПРИ АВТО","AUTO INCOME"),16,0xB4CFDF);
                 for(int i=0;i<Combat.BotSkills.Length;i++)
-                {var skill=Combat.BotSkills[i];Text(-490,190-i*60,$"{i+1}  {Pick(skill.Name,skill.EnglishName)}"+(i==game.Difficulty?selected:""),24);}
+                {
+                    var skill=Combat.BotSkills[i];
+                    int y=Challenge.Row(i),tone=i==game.Difficulty?0x63E4D4:ink;
+                    Rect(-500,y,1000,48,hover=='1'+i?0x26546A:i==game.Difficulty?0x143C48:0x182B3D);
+                    if(i==game.Difficulty)Rect(-500,y,4,48,tone);
+                    Text(-480,y+14,$"{i+1}   "+Pick(skill.Name,skill.EnglishName),22,tone);
+                    Text(-218,y+14,Challenge.Response(i,game.Language),20,tone);
+                    Text(68,y+14,skill.Burst.ToString(),20,tone);
+                    if(economy)Text(259,y+14,"+"+Challenge.Bonus(i,game.BotCount,true)+"%",20,i>0?0xFFCE79:tone);
+                }
+                Text(-490,-58,Pick("Реакция, точность и длина очереди меняются у ботов обеих команд.",
+                    "Reaction, accuracy and burst length change for bots on both teams."),18,0xBED6E5);
+                if(game.NetworkMatch)
+                    Text(-490,-84,Pick("В сети у обеих сторон одинаковые множители здоровья и урона.",
+                        "In multiplayer both sides use standard health and damage."),18,0xFFCE79);
+                else
+                {
+                    void Adjust(int index,string name,string value,string note)
+                    {
+                        int y=Challenge.Adjustment(index),less='5'+index*2,more=index==2?'X':less+1;
+                        Rect(-500,y,1000,46,0x142C3B);
+                        Text(-480,y+15,name,19,ink);
+                        Text(-200,y+15,note,16,0xA7C2D3);
+                        Rect(145,y,77,46,hover==less?0x366680:0x254557);
+                        Rect(410,y,85,46,hover==more?0x366680:0x254557);
+                        Text(158,y+14,((char)less)+"  −",18,0x74E6DB);
+                        Text(424,y+14,((char)more)+"  +",18,0x74E6DB);
+                        Text(316-value.Length*6,y+14,value,20,0xFFDC87);
+                    }
+                    Adjust(0,Pick("Здоровье врагов","Enemy health"),game.EnemyHealth+"%",Pick("Пехота   /   50–200%","Infantry   /   50–200%"));
+                    Adjust(1,Pick("Урон врагов","Enemy damage"),game.EnemyDamage+"%",Pick("Пехота   /   50–200%","Infantry   /   50–200%"));
+                    if(economy)Adjust(2,Pick("Доход врагов","Enemy income"),
+                        (game.EnemyIncome==null?Pick("Авто ","Auto "):"")+"+"+game.OpponentBonus+"%",
+                        Pick("Влияние и металл сверх базы","Influence and metal above base"));
+                    Rect(180,-292,320,44,hover=='R'?0x375667:0x233E53);
+                    Text(197,-279,Pick("R    Сбросить множители","R    Reset modifiers"),18,ink);
+                }
             }
             else if(game.Menu==Combat.BotCountMenu)
             {
@@ -219,9 +268,10 @@ public static class GameDrawing
                 for(int i=1;i<=Combat.MaximumInterfaceSize;i++)Text(-490,202-(i-1)*48,$"{i}  "+Pick($"Размер {i}",$"Size {i}")+
                     (i==Combat.MaximumInterfaceSize?Pick(" — максимальный, по умолчанию"," — maximum, default"):"")+(i==game.InterfaceSize?selected:""),23);
             }
-            Text(-490,-118,game.Menu==Combat.SettingsMenu?Pick("H / Esc — закрыть","H / Esc — close"):
+            Text(-490,tune?-279:-118,game.Menu==Combat.SettingsMenu?Pick("H / Esc — закрыть","H / Esc — close"):
                 game.Menu==Combat.SensitivityMenu?Pick("Esc — отменить. H — закрыть","Esc — cancel. H — close"):
                 Pick("0 / Esc — назад. H — закрыть","0 / Esc — back. H — close"),18);
+            if(game.Menu is Combat.SettingsMenu or Combat.DifficultyMenu)Shop.Pointer(shapes,game.ShopPointer);
         }
         if(game.Menu is >=0 and <6&&!game.Score){Shop.Draw(shapes,labels,game);return;}
         if(game.Dead&&game.Network.StartsWith("P2")){

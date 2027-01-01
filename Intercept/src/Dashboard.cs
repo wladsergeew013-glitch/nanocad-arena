@@ -184,6 +184,23 @@ internal static class Dashboard
         }
         if(b.Unit==3)
         {
+            var equipped=b.Fitted.At(selected);
+            bool seeker=selected==0&&equipped.Kind==3;
+            string payload=selected==0?equipped.Kind switch
+            {
+                1=>L("БЫСТРАЯ ОЧЕРЕДЬ","RAPID BURST"),
+                2=>L("БРОНЕБОЙНЫЙ ИМПУЛЬС","ARMOR-PIERCING PULSE"),
+                3=>L("РАКЕТА  /  ВОЗДУХ","AIR-TO-AIR MISSILE"),
+                _=>b.East?L("СПАРЕННАЯ  /  ИОНЫ","TWIN  /  ION"):L("СПАРЕННАЯ  /  ТРАССЕР","TWIN  /  TRACER")
+            }:equipped.Kind switch
+            {
+                1=>L("ПУЛЕМЁТ  /  ТРАССЕР","MG  /  TRACER"),
+                2=>L("ИМПУЛЬС  /  БРОНЯ","PULSE  /  ARMOR"),
+                _=>L("ЛУЧ  /  ВОЗДУХ","BEAM  /  AIR")
+            };
+            int ammoColor=seeker?Blue:equipped.Kind==2?b.East?0xC799FF:0xFF8650:b.East?Mint:Amber;
+            R(468,-184,285,34,recess);R(468,-184,4,34,ammoColor);
+            T(482,-174,payload,16,ammoColor);
             R(468,-226,285,38,recess);
             T(482,-214,d.Landing?L("ПОСАДКА","LANDING"):L("КОЛЕСО   ПРИЦЕЛ","WHEEL   SIGHT"),16,Mint);
             T(700,-214,d.Zoom+"×",18,Ink);

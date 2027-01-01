@@ -57,6 +57,7 @@ public sealed partial class Combat
         if(b.Project is {Directed:true} directJob)return directJob.Site;
         if(RallyFor(b) is {} mark)return mark;
         if(b.Project is {} job)return job.Site;
+        if(AutoSupport(b))return EscortGoal(b,false);
         if(Assaulting(b)||SplitFront&&!Siege(b))return sectors[FrontObjective(b)].Center;
         if(b.Role==1||HomeDuty(b))return sectors[Strongholds.Gate(b.IsCt)].Center;
         if(Strongholds.Open(sectors,!b.IsCt))return Strongholds.Approach(!b.IsCt);

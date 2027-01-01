@@ -19,6 +19,7 @@ public readonly record struct Trail(V Start,V End,double Time,int Color)
     public bool Miss {get;init;}=default;
     public bool MountedGun {get;init;}=default;
     public bool Aerial {get;init;}=default;
+    public bool Human {get;init;}=default;
     public int PortSlot {get;init;}=default;
     public double Bearing {get;init;}=default;
     public int Source {get;init;}=default;
@@ -69,7 +70,25 @@ public sealed partial class Combat
     private int paint=>finishes.GetValueOrDefault(Weapon.Id);
     public Module Purchased=>upgrades.GetValueOrDefault(Weapon.Id);
 
-    private readonly List<Trail> trails=new();
+    // Keep the 32-entry snapshot budget shared with the peer protocol.
+    // A volley of bot buckshot cannot erase the pilot's last shot before
+    // the next rendered frame. Preserve owner and guest shots equally.
+    private readonly List<Trail> trails=new(32);
+    private void KeepTrail(Trail shot)
+    {
+        if(trails.Count>=32)
+        {
+            int remove=trails.FindIndex(static t=>!t.Human&&t.Secondary);
+            if(remove<0)remove=trails.FindIndex(static t=>!t.Human);
+            if(remove<0)
+            {
+                if(!shot.Human)return;
+                remove=0;
+            }
+            trails.RemoveAt(remove);
+        }
+        trails.Add(shot);
+    }
     private readonly List<Dispatch> events=new();
     private double changeUntil,killUntil,orbAt;
     private V? damageSource;
@@ -191,30 +210,39 @@ public sealed partial class Combat
     private void VehicleTrail(Base b,V origin,V end,int color,bool contact=true)
     {
         bool heavy=b.Unit==2||b.Unit==4&&b.Module!=1||b.Module==2;
-        if(b.Unit==3)RapidTrace(origin,end,Machine(b),contact,true);
+        bool personal=b==home&&Driving;
+        if(b.Unit==3)AirTrace(origin,end,Machine(b),contact,personal,b.Module switch
+        {1=>TrailKind.Scatter,2=>TrailKind.Plasma,_=>TrailKind.Bullet});
         else if(heavy)
         {
-            if(trails.Count>=32)trails.RemoveAt(0);
-            trails.Add(new(origin,end,Time,color){Size=8,Kind=TrailKind.Shell,Life=.135,Machine=Machine(b)});
+
+            KeepTrail(new(origin,end,Time,color){Size=8,Kind=TrailKind.Shell,Life=.135,Machine=Machine(b),Human=personal});
         }
-        else RapidTrace(origin,end,Machine(b),contact);
-        bool personal=b==home&&Driving;
+        else RapidTrace(origin,end,Machine(b),contact,personal);
         VehicleVoice(heavy?Machine(b)?Sound.Reactor:Sound.Cannon:
             Machine(b)?Sound.Lattice:Sound.Coax,origin,personal,heavy);
         if(!heavy&&!personal)FlyBy(origin,end);
     }
-    private void RapidTrace(V origin,V end,bool machine,bool contact=true,bool aircraft=false)
+    private void AirTrace(V origin,V end,bool east,bool contact,bool personal,TrailKind kind)
     {
-        if(trails.Count>=32)trails.RemoveAt(0);
-        trails.Add(new(origin,end,Time,machine?0x52EDE3:0xFFBB55)
-            {Kind=TrailKind.Bullet,Miss=!contact,Aerial=aircraft,Life=aircraft?.214:machine?.105:.084,Machine=machine});
+        // Bright rims separate ion tracers from snow, hot rounds from the port sky.
+        int color=kind switch{TrailKind.Plasma=>east?0xB287FF:0xFF6531,TrailKind.Laser=>0x5DDBFF,
+            TrailKind.Scatter=>east?0x1DFAAB:0xFF9E23,_=>east?0x03E9FF:0xFFBC30};
+        KeepTrail(new(origin,end,Time,color){Aerial=true,Miss=!contact,Human=personal,Kind=kind,Machine=east,
+            Life=kind switch{TrailKind.Laser=>.155,TrailKind.Plasma=>.30,TrailKind.Scatter=>.206,_=>.254}});
+    }
+    private void RapidTrace(V origin,V end,bool machine,bool contact=true,bool personal=false)
+    {
+
+        KeepTrail(new(origin,end,Time,machine?0x52EDE3:0xFFBB55)
+            {Kind=TrailKind.Bullet,Miss=!contact,Human=personal,Life=machine?.105:.084,Machine=machine});
     }
     private void TraceLight(V origin,V end,int color,bool remote=false,string? style=null)
     {
-        if(trails.Count>=32)trails.RemoveAt(0);
+
         var kind=style switch{"shotgun"=>TrailKind.Scatter,"pulse"=>TrailKind.Plasma,"vapor"=>TrailKind.Laser,
             "service"=>TrailKind.Service,_=>TrailKind.Spark};
-        trails.Add(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,_=>1}});
+        KeepTrail(new(origin,end,Time,color){Kind=kind,Size=kind switch{TrailKind.Plasma=>4,_=>1}});
         if(remote)RemoteAudio(origin,end,false);
     }
 }

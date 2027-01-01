@@ -22,7 +22,7 @@ public sealed partial class Combat
     private void TryVeil(Bot b)
     {
         if(!Scout(b)||b.VeilReady>Time||b.SlashTarget!=0||
-            b.Health<15||b.Pilot)return;
+            b.Health<RatedHealth(b,15)||b.Pilot)return;
         if(b.HitUntil<=Time&&Time-b.LastSeen>1.3)return;
         b.VeilEnd=Time+6;b.VeilReady=Time+24;CloseSound(Sound.Cloak,b.Eye);
     }

@@ -57,6 +57,8 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
             0=>L("Силовая клешня","Power claw"),1=>L("Пулемёт","Heavy MG"),
             2=>L("Ударная пушка","Siege gun"),_=>L("Зенит","Zenith")};
         if(slot==0&&unit==4&&east&&kind==1)return L("Осколочный","Fragmentation");
+        if(unit==3&&slot is 1 or 2 or 3&&kind!=0)return kind switch
+        {1=>L("Пулемёт","Machine gun"),2=>L("Импульс","Pulse gun"),_=>L("Луч ПВО","AA beam")};
         if(slot==0)return Combat.Loadout(kind,unit,lang);
         if(slot==4)return kind switch{1=>L("Облегчённая","Light shell"),2=>L("Многослойная","Layered shell"),_=>L("Штатная","Standard")};
         return kind switch{1=>L("Искра","Spark"),2=>L("Разлом","Rift"),3=>L("Зенит","Zenith"),_=>L("Пусто","Empty")};

@@ -740,7 +740,14 @@ internal static partial class WorldArt
         foreach(var trace in g.Trails)
         {
             double u=Compat.Clamp((g.Time-trace.Time)/trace.Duration,0,1);
-            if(trace.Aerial||trace.PortSlot>0)
+            if(trace.Aerial)
+            {
+                bool pilot=trace.Human&&g.Viewer==0&&g.Drive.Active;
+                if(pilot||!Outside((trace.Start+trace.End)*.5,(trace.End-trace.Start).Length*.51+20))
+                    foreach(var patch in VisibleRound(trace,trace.Start,eye,right,up,focal,u,pilot))yield return patch;
+                continue;
+            }
+            if(trace.PortSlot>0)
             {
                 bool atSight=trace.PortSlot>0&&g.Calls.Gunport is {} port&&trace.PortSlot==port.Sector+1;
                 if(atSight||!Outside((trace.Start+trace.End)*.5,(trace.End-trace.Start).Length*.51+20))
@@ -751,7 +758,7 @@ internal static partial class WorldArt
             {
                 var middle=(trace.Start+trace.End)*.5;
                 if(!Outside(middle,(trace.End-trace.Start).Length*.51+16))
-                    foreach(var patch in GunTrail(trace,g,eye,right,up,u))yield return patch;
+                    foreach(var patch in GunTrail(trace,g,eye,right,up,focal,u))yield return patch;
                 continue;
             }
             var line=trace.End-trace.Start;

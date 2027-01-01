@@ -99,6 +99,13 @@ internal sealed partial class GameWindow
         Save("plan-piers",map.Render(16,soldier.Camera,overview with{Field=overview.Field with{View=port}}));
         DrawBriefing(g);
         bitmap.Save(Path.Combine(folder,"menu.png"),ImageFormat.Png);
+        var previousPlan=plan;
+        LobbyKey(Keys.H,false);LobbyKey(Keys.Down,false);LobbyKey(Keys.Right,false);
+        LobbyKey(Keys.Down,false);LobbyKey(Keys.Left,false);
+        DrawBriefing(g);
+        bitmap.Save(Path.Combine(folder,"difficulty-menu.png"),ImageFormat.Png);
+        LobbyKey(Keys.Escape,false);
+        if(difficultyEditor!=null||plan!=previousPlan)throw new InvalidOperationException("Difficulty cancel changed the match");
 
         // Project the same patrol at either side of the old detail transitions.
         // Each strip is the centre of a real 3200 x 1800 frame, at native scale.

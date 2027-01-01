@@ -101,7 +101,7 @@ public sealed partial class Combat
         if(!Strongholds.Open(sectors,east))return false;
         var target=Strongholds.Beacon(east);
         var delta=target-bot.Eye;
-        if(delta.Length>490+(Strongholds.Pressure(Remaining)-1)*75||FireTrace(bot.Eye,target)<.999)return false;
+        if(delta.Length>Math.Min(490+(Strongholds.Pressure(Remaining)-1)*75,Discharge.Engage(Kits[bot.WeaponId]))||FireTrace(bot.Eye,target)<.999)return false;
         bot.Heading=Math.Atan2(delta.X,delta.Y);
         if(Time>=bot.NextShot)
         {

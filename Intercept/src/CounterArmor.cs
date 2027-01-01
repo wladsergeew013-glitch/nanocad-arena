@@ -28,7 +28,7 @@ public sealed partial class Combat
     {
         if(Scout(b))return false;
         var gun=Kits[b.WeaponId];
-        return range<=gun.Range&&Balance.AgainstHull(gun,Balance.Chassis(hull.Unit))>0||
+        return range<=Discharge.Engage(gun)&&Balance.AgainstHull(gun,Balance.Chassis(hull.Unit))>0||
             Alternative(b,hull,range)!=Counter.Primary;
     }
 

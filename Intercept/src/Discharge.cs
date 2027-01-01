@@ -89,6 +89,17 @@ internal readonly record struct Discharge(ShotShape Path,int Tone,double Flash,d
     // projectiles, jets and melee on their own travel / lifetime rules.
     internal static bool Direct(WeaponSpec gun)=>gun.Shape is not ("rocket" or "pulse" or "acid" or "flare" or "knife");
     internal static double Reach(WeaponSpec gun)=>Direct(gun)?FlightRules.WeaponRange:gun.Range;
+    // Intentional fire is shorter than physical travel. Beyond the useful
+    // pattern a missed pellet can still hit a real target behind the first.
+    internal static double Engage(WeaponSpec gun)=>Math.Min(Reach(gun),gun.Shape switch
+    {
+        "shotgun"=>36*(gun.Id=="xm1014"?14:12),
+        "smg"=>36*(gun.Id=="ump45"?31:24),
+        "pistol"=>36*(gun.Id=="deagle"?45:27),
+        "rotor"=>36*41,
+        "rifle" or "machinegun"=>36*62,
+        _=>gun.Range
+    });
     internal static double Falloff(double distance,double near,double far,double minimum)=>
         1-(1-minimum)*Math.Clamp((distance-near)/(far-near),0,1);
     internal const int MountedFullMetres=40,MountedFloorMetres=160;

@@ -45,9 +45,9 @@ public sealed partial class Combat
     }
     private void EmplacedTrace(V a,V b,bool ion,bool personal=false,int portSlot=0,bool contact=true)
     {
-        if(trails.Count>=32)trails.RemoveAt(0);
-        trails.Add(new(a,b,Time,ion?0x68FFE0:0xFFCC6C)
-            {Kind=ion?TrailKind.Plasma:TrailKind.Bullet,MountedGun=true,Machine=ion,Size=ion?4:1.55,PortSlot=portSlot,Miss=!contact,Life=portSlot>0?.179:ion?.16:.106});
+
+        KeepTrail(new(a,b,Time,ion?0x68FFE0:0xFFCC6C)
+            {Kind=ion?TrailKind.Plasma:TrailKind.Bullet,MountedGun=true,Human=personal,Machine=ion,Size=ion?4:1.55,PortSlot=portSlot,Miss=!contact,Life=portSlot>0?.179:ion?.16:.106});
         if(personal)Cue(ion?Sound.Sentry:Sound.Rotary);
         else
         {

@@ -114,7 +114,7 @@ public sealed partial class Combat
     private void MineApproach(Bot b)
     {
         if(!Progression||b.MineStock<1||b.Role!=3||b.Pilot||b.Project!=null||b.Priority!=null||
-            b.Id==builder||b.Helping>=0||Time<b.CheckMine||Time-b.LastSeen<2||b.Health<52)return;
+            b.Id==builder||b.Helping>=0||Time<b.CheckMine||Time-b.LastSeen<2||b.Health<RatedHealth(b,52))return;
         b.CheckMine=Time+3.1+(b.Id%5)*.23;
         int team=b.IsCt?-1:1;
         if(MineIssue(team)!=""||!WithinLimits(BaseFor(team<0),Purchase.Mine))return;

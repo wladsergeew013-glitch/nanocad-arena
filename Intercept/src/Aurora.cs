@@ -180,7 +180,7 @@ public sealed partial class Combat
         if(player!=null&&side!=Side&&!Dead&&!Driving&&!landingPlayer&&HeatContact(origin,axis,reach,radius,ends,player.Eye,out var direct)&&!Shielded(0))
         {
             int before=Health;
-            HurtPlayer(power,player,origin,DamageType.Heat,EndEffect.Heat);
+            HurtPlayer(power,player,origin,DamageType.Heat,EndEffect.Heat,shooter:owner);
             Note(before,Health,direct);
             if(Dead)Reward(true);
         }

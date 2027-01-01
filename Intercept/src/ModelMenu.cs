@@ -40,6 +40,7 @@ internal sealed partial class ModelMenu
     internal MatchPlan Draft {get;private set;}
     internal int Focus=>focus;
     private ModelGallery? gallery;
+    private DifficultyEditor? difficultyEditor;
     private bool pending=true;
     private bool visible;
     internal bool Dirty {get=>pending||visible&&gallery?.Due==true;private set=>pending=value;}
@@ -88,6 +89,29 @@ internal sealed partial class ModelMenu
             x=Math.Clamp(x+input.Dx*scale,2,1597);
             y=Math.Clamp(y+input.Dy*scale,2,896);
             mouse=Dirty=true;
+        }
+        if(difficultyEditor!=null)
+        {
+            void Tune(int code)
+            {
+                if(difficultyEditor==null)return;
+                int result=difficultyEditor.Input(code);
+                if(result>0)Draft=Draft with{TeamSettings=difficultyEditor.Settings};
+                if(result!=0)difficultyEditor=null;
+                Dirty=true;
+            }
+            if(input.Actions!=null)foreach(int action in input.Actions)Tune(action);
+            if(click&&difficultyEditor!=null)
+            {
+                if(Cards[Start].Has(x,y)){Tune(13);return MenuChoice.Start;}
+                Tune(difficultyEditor.Hit(x-980,y-154));
+            }
+            return MenuChoice.Edit;
+        }
+        if(gallery==null&&(input.Actions?.Contains((int)'H')==true||click&&Cards[5].Has(x,y)&&x<1235))
+        {
+            difficultyEditor=new(Draft,Draft.TeamSettings.Language);Dirty=true;
+            return MenuChoice.Edit;
         }
         if(gallery!=null)
         {

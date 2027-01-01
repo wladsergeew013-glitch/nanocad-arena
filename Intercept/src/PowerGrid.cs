@@ -277,8 +277,8 @@ public sealed partial class Combat
                 var p=Pad(i)+new V(0,0,152);
                 var machines=BaseFor(true);
                 void Link(V spot)=>TraceLight(p-new V(0,0,6),spot,0x69F8D4,style:"service");
-                foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<100+10*machines.Gear
-                    &&(b.Health>=100||StationAt(b.Eye,-1)<0))
+                foreach(var b in Bots)if(b.IsCt&&b.Alive&&(b.Eye-p).Length<330&&b.Health<MaxLife(b)
+                    &&(b.Health>=RatedHealth(b)||StationAt(b.Eye,-1)<0))
                 {HealFoot(b,4,100+10*machines.Gear,AidSource.Relay);Link(b.Eye-new V(0,0,14));}
                 if(Side<0&&!Dead&&(player.Eye-p).Length<330&&Armor<SuitArmor(suit))
                 {Armor=Math.Min(SuitArmor(suit),Armor+5);Link(player.Eye-new V(0,0,18));}

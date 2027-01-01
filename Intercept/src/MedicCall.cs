@@ -97,7 +97,7 @@ public sealed partial class Combat
     {
         if(victim==null)return !Dead&&Health<100&&!Driving&&!landingPlayer&&!AtGun&&
             Time>=damageUntil&&Time>=bandageAt;
-        return victim.Alive&&victim!=seat&&!EnRoute(victim)&&victim.Health<100+10*BaseFor(victim.IsCt).Gear&&
+        return victim.Alive&&victim!=seat&&!EnRoute(victim)&&victim.Health<MaxLife(victim)&&
             (victim.HitUntil==0||Time>=victim.HitUntil+.66)&&Time>=victim.BandageAt;
     }
     private void DispatchLiving()
@@ -114,7 +114,7 @@ public sealed partial class Combat
                 var point=v?.Eye??lastEye;
                 double d=(point-b.Eye).Length;
                 if(d>365)return;
-                double cost=d-(v==null?95:0)+(v?.Health??Health)*1.25;
+                double cost=d-(v==null?95:0)+(v==null?Health:v.Health*100/RatedHealth(v))*1.25;
                 if(cost>=best||AssignedMedic(v?.Id??0)!=null||scene.Trace(b.Eye,point)<.999)return;
                 id=v?.Id??0;best=cost;target=point;
             }

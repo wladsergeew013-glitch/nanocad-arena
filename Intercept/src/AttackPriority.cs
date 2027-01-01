@@ -58,7 +58,7 @@ public sealed partial class Combat
         JournalEvent(note);
     }
     private bool CanReinforce(Bot b)=>!b.Enemy&&b.Alive&&b!=seat&&!b.FallingBack&&b.Project==null&&b.Id!=builder&&
-        b.Role!=1&&b.Priority==null&&b.Helping<0&&!EnRoute(b)&&!Posted(b);
+        b.Role==0&&b.Priority==null&&b.Helping<0&&!EnRoute(b)&&!Posted(b);
     private bool Assaulting(Bot b)=>attackSector>=0&&assaultGroup.Contains(b.Id)&&CanReinforce(b);
     private void DistributeAssault(bool changed=false)
     {

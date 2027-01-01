@@ -104,9 +104,9 @@ public sealed partial class Combat
         JournalEvent($"#{id}   /   {(box.Launcher?CallRules.Name(1,box.East,Language):(box.Health?"Лечение":"Пополнение"))}   /   {(box.Airlift?$"#{box.Source}":"Штаб")}   /   {box.Uses-1}");
     }
 
-    private static bool NeedsKit(Bot b,bool health)
+    private bool NeedsKit(Bot b,bool health)
     {
-        if(health)return b.Health<=65;
+        if(health)return b.Health<=RatedHealth(b,65);
         var gear=Kits[b.WeaponId];
         return gear.Shape!="knife"&&b.ReserveAmmo<=gear.Magazine&&b.ReserveAmmo<gear.Rule.Ammo.Limit;
     }

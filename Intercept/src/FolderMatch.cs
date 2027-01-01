@@ -213,13 +213,13 @@ public sealed partial class Combat
             throw new InvalidOperationException("Карта комнаты не совпадает с текущей картой.");
         Disconnect();
         if(careerOpen)CloseMenu();
-        localTime=Time;lastSent=-1;link=session;
+        localTime=Time;lastSent=-1;ConvertRoster(HealthScale,100);link=session;
     }
     public void Disconnect()
     {
         bool guest=IsGuest;
         ReleasePeerHand();
-        link?.Dispose();link=null;seat=null;peerBody=null;lastPeer=null;peerAim=false;
+        int previous=HealthScale;link?.Dispose();link=null;ConvertRoster(previous,HealthScale);seat=null;peerBody=null;lastPeer=null;peerAim=false;
         if(guest){Time=localTime;score=false;}
         guestShoulder=false;heardRoom=null;ResetSoundstage();serial=taps=aims=reloads=jumps=grenadePress=0;peerRelease=remoteThrow.Lifted=false;mouseX=mouseY=0;peerShot=-100;peerSequence=0;peerReportedAt=-100;peerReport=default;peerCases.Clear();peerAim=false;
     }

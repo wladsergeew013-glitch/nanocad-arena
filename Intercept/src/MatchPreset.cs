@@ -23,6 +23,7 @@ internal sealed record MatchPreset(int Version,string Map,CombatPreferences Team
                 "foundry"=>ArenaDefinition.Foundry,_=>null};
             var p=saved.TeamSettings;
             if(map==null||p.BotCount<1||p.BotCount>(map.Demolition?BattleSize.Network:BattleSize.Max)||
+               !Challenge.Valid(p.EnemyHealth)||!Challenge.Valid(p.EnemyDamage)||!Challenge.ValidBonus(p.EnemyIncome)||
                (uint)p.Difficulty>=Combat.BotSkills.Length||p.InterfaceSize is <1 or >Combat.MaximumInterfaceSize||
                p.MouseSensitivity is <1 or >Combat.MaximumSensitivity||p.Side is not (Team.T or Team.CT)||
                p.Language is not (UiLanguage.Russian or UiLanguage.English))return null;
@@ -42,6 +43,12 @@ internal sealed record MatchPreset(int Version,string Map,CombatPreferences Team
             var match=Read(game.Levels,path)??initial;
             var revised=match with{TeamSettings=match.TeamSettings with{
                 MouseSensitivity=game.MouseSensitivity,LeftHanded=game.LeftHanded,Impact=game.Preferences.Impact}};
+            if(game.LocalChallenge)
+            {
+                var prefs=game.Preferences;
+                revised=revised with{TeamSettings=revised.TeamSettings with{EnemyHealth=prefs.EnemyHealth,
+                    EnemyDamage=prefs.EnemyDamage,EnemyIncome=prefs.EnemyIncome,Difficulty=prefs.Difficulty}};
+            }
             Save(revised,path);
             remember?.Invoke(revised);
         };

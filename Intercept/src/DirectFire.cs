@@ -14,7 +14,7 @@ public sealed partial class Combat
         var kind=hit.Fraction>=1?MossTarget.Range:hit.Kind;
         double distance=reach*hit.Fraction;
         var point=origin+direction*distance;
-        GunLight(guest,origin,point,gun,pellet);
+        GunLight(guest,origin,point,gun,pellet,true,hit.Fraction<1);
         double damage=gun.Damage*Discharge.Retained(gun,distance);
         bool guard=false,dead=false,blocked=false;
         int loss=0,remaining=-1;

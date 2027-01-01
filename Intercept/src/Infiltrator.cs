@@ -150,7 +150,7 @@ public sealed partial class Combat
         }
         else
         {
-            HurtPlayer(rear?113:46,p,b.Eye,rear?DamageType.Ambush:DamageType.Blade);
+            HurtPlayer(rear?113:46,p,b.Eye,rear?DamageType.Ambush:DamageType.Blade,shooter:b);
             if(Dead){Earn(b);b.Kills++;PayBot(b,280);Record(b.Id,0,b.IsCt,"PRISM");}
         }
         CloseSound(Sound.EdgeHit,target);

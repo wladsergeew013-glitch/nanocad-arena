@@ -136,7 +136,7 @@ public sealed partial class Combat
         internal double RetryFieldAt,CareDeadline;
         internal bool Resting;
         internal double JoinedUntil;
-        internal int SquadSlot=-1;
+        internal int SquadSlot=-1,Escort=-1;
         internal bool ScoutFrame;
         public int Covering=-1,ApproachSite=-1;
         public double ApproachAt;
@@ -238,6 +238,9 @@ public sealed partial class Combat
         if(preferences is { } saved)
         {
             Difficulty=saved.Difficulty;InterfaceSize=saved.InterfaceSize;MouseSensitivity=saved.MouseSensitivity;LeftHanded=saved.LeftHanded;
+            if(Challenge.Valid(saved.EnemyHealth))enemyHealth=saved.EnemyHealth??100;
+            if(Challenge.Valid(saved.EnemyDamage))enemyDamage=saved.EnemyDamage??100;
+            if(Challenge.ValidBonus(saved.EnemyIncome))enemyIncome=saved.EnemyIncome;
             ShakePercent=saved.Impact is 0 or 35 or 70 or 100?saved.Impact.Value:StandardShake;
             PlayerTeam=saved.Side;Language=saved.Language;TeamColorOutlines=saved.TeamColorOutlines;
         }
@@ -351,6 +354,7 @@ public sealed partial class Combat
             }
             return;
         }
+        if(Menu==DifficultyMenu&&TuneEnemy(key))return;
         if(Menu==SettingsMenu&&key=='V'){CycleShake();return;}
         if(Menu==SettingsMenu&&key=='9'){SetHand(!LeftHanded);return;}
         if(Menu==SettingsMenu&&key=='8'){Menu=7;Scoped=false;return;}
@@ -529,6 +533,17 @@ public sealed partial class Combat
         refusedDrop=false;
         if(callsOpen)SupportPointer(input);
         else if(MapOpen&&!Demolition)NavigateMap(input,dt);
+        else if(Menu is SettingsMenu or DifficultyMenu)
+        {
+            double scale=Math.Max(.01,input.PointerScale);
+            shopPointer=new(Math.Clamp(shopPointer.X+input.Dx*scale,-790,790),Math.Clamp(shopPointer.Y-input.Dy*scale,-418,440),0);
+            if(input.Fire&&!mouseHeld)
+            {
+                latchFire=true;
+                int action=Challenge.Hit(Menu,shopPointer);
+                if(action!=0)Handle(action);
+            }
+        }
         else if(Menu is >=0 and <6)
         {
             double scale=Math.Max(.01,input.PointerScale);
@@ -727,6 +742,8 @@ public sealed partial class Combat
         WeaponSpec? fired=null,Module? shotModules=null,DamageType? impact=null,BreakPose? knock=null)
     {
         if(!bot.Alive)return;
+        if(!bot.Enemy&&!player&&impact!=DamageType.Collision&&item is not ("STRIKE" or "CRUISER"))
+            damage=FirePower(damage,attacker);
         if(!Demolition&&postsInPlay.Count!=0&&(source??attacker?.Eye??(player?lastEye:null)) is V origin&&
             Covered(bot.Id,origin,damage,player))return;
         var model=fired??(player?Weapon:attacker==null?null:Kits[attacker.WeaponId]);
@@ -853,7 +870,7 @@ public sealed partial class Combat
                 if(Rounds)continue;
                 var spawnGap=bot.Home-player.Eye;
                 if(!Dead&&Math.Abs(spawnGap.Z)<60&&new V(spawnGap.X,spawnGap.Y,0).Length<40)continue;
-                if(Time-bot.DeadAt>10){bot.Eye=bot.Home;bot.Health=100;bot.DeadAt=-1;bot.NextShot=Time+1;bot.Path.Clear();bot.TargetId=0;bot.Avoid.Clear();}
+                if(Time-bot.DeadAt>10){bot.Eye=bot.Home;bot.Health=RatedHealth(bot);bot.DeadAt=-1;bot.NextShot=Time+1;bot.Path.Clear();bot.TargetId=0;bot.Avoid.Clear();}
                 continue;
             }
             if(flying.Count!=0&&EvadeExplosive(bot,player,dt))continue;
@@ -885,15 +902,15 @@ public sealed partial class Combat
                 {
                     if(crates.Count>0&&AwaitTube(bot))continue;
                     if(think&&!bot.IsCt&&drops.Count>0&&Time>=bot.ScavengeAt&&Deployed(bot) is Troop.Line or Troop.Guard)Scavenge(bot);
-                    if(bot.Project==null&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards!=0||Time>=bot.NextCallAt))&&BotCall(bot,player))continue;
+                    if(bot.Project==null&&!AutoSupport(bot)&&!Scout(bot)&&(postsInPlay.Count!=0||think&&(bot.Rewards!=0||Time>=bot.NextCallAt))&&BotCall(bot,player))continue;
                 }
                 if(Time>=bot.DecideAt)Decide(bot);
                 if(bot.Id==builder&&building>0)continue;
                 bool defend=!bot.Enemy&&(bot.Priority.HasValue?bot.Defend:RallyFor(bot)!=null&&holdRally);
                 bool ordered=!bot.Enemy&&bot.Tasks.Count>0;
                 if(!Scout(bot)&&ordered&&bot.Tasks[0].Node>=0&&AttackFacility(bot,Sector.GridStart+bot.Tasks[0].Node))continue;
-                if(!Scout(bot)&&!defend&&Across(bot.Goal,Strongholds.Approach(!bot.IsCt))<180&&AttackBase(bot))continue;
-                if(bot.Project==null)
+                if(!Scout(bot)&&!AutoSupport(bot)&&bot.Project==null&&!defend&&Across(bot.Goal,Strongholds.Approach(!bot.IsCt))<180&&AttackBase(bot))continue;
+                if(bot.Project==null&&!AutoSupport(bot))
                 {
                     if(Siege(bot)&&!Scout(bot)){if(ContestTower(bot)||AttackBase(bot)||AttackFacility(bot))continue;}
                     else if(!Scout(bot)&&(!defend||(bot.Goal-bot.Eye).Length<180)&&(ContestTower(bot)||AttackFacility(bot)||AttackPost(bot)||AttackFactory(bot)||AttackBase(bot)))continue;
@@ -945,7 +962,7 @@ public sealed partial class Combat
                         var center=HullAim(vehicle);
                         if((center-bot.Eye).Length>range||!Sees(center,vehicle))continue;
                         // Never abandon a viable infantry target just to shoot at armour we cannot pierce.
-                        if(target!=null&&Kits[bot.WeaponId].Range>=nearest&&!CanEngage(bot,vehicle,(center-bot.Eye).Length))continue;
+                        if(target!=null&&Discharge.Engage(Kits[bot.WeaponId])>=nearest&&!CanEngage(bot,vehicle,(center-bot.Eye).Length))continue;
                         occupied=vehicle;target=center;other=null;nearest=(bot.Eye-center).Length;
                         targetId=-1-vehicle.VehicleId;
                     }
@@ -965,6 +982,13 @@ public sealed partial class Combat
                 if(target is {} remembered&&!Sees(remembered,occupied)){target=null;other=null;occupied=null;targetId=0;}
                 if(target is not null)nearest=(target.Value-bot.Eye).Length;
             }
+            // Do not turn to track an unreachable infantry target, abandon
+            // an engineering task or interrupt a revive just because it is visible.
+            if(occupied==null&&target!=null&&!Scout(bot)&&nearest>Discharge.Engage(Kits[bot.WeaponId]))
+            {target=null;other=null;targetId=0;}
+            bool support=AutoSupport(bot);
+            if(support&&nearest>(bot.Role==2?505:685))
+            {target=null;other=null;occupied=null;targetId=0;}
             if(!Demolition)SelectCounter(bot,occupied,nearest);
             // Resolve perception before committing to the tool. A worker
             // returns fire using the same senses and reaction time as infantry.
@@ -1000,7 +1024,7 @@ public sealed partial class Combat
                     bot.ReactAt=Time+skill.Reaction+random.NextDouble()*skill.Reaction*.65;bot.Burst=0;
                 }
                 bot.LastSeen=Time;bot.LastKnown=target.Value;
-                if(think&&!retreat&&occupied==null&&PlanLob(bot,player,false))continue;
+                if(think&&!support&&bot.Project==null&&!retreat&&occupied==null&&PlanLob(bot,player,false))continue;
                 // A moving target can leave the line of fire between observations.
                 if(Time>=bot.SampleAimAt)
                 {
@@ -1055,24 +1079,24 @@ public sealed partial class Combat
                     motion=BreakLine(bot,target.Value);
                     speed=172;
                 }
-                else if(!retreat&&!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
+                else if(!retreat&&!support&&!Siege(bot)&&!Scout(bot)&&nearest<480&&!SecureFlag(bot)&&reposition)
                 {
                     // Imperfect intermittent strafing, not a stationary turret.
                     double side=Math.Sin(Time*.9+bot.Id)>0?1:-1;
                     motion=new V(Math.Cos(bot.Heading)*side,-Math.Sin(bot.Heading)*side,0);
                     if(nearest<160)motion-=new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0)*.6;
-                    if(!Demolition&&bot.Health<32)motion-=new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0);
+                    if(!Demolition&&bot.Health<RatedHealth(bot,32))motion-=new V(Math.Sin(bot.Heading),Math.Cos(bot.Heading),0);
                     speed=Time<bot.ReactAt?55:110;
                 }
                 else if(!bot.Resting&&Time>=bot.RepathAt)RequestPath(bot);
             }
             else
             {
-                if(think&&!retreat&&PlanLob(bot,player,true))continue;
+                if(think&&!support&&bot.Project==null&&!retreat&&PlanLob(bot,player,true))continue;
                 bot.TargetId=0;
                 if(!retreat&&Scout(bot)&&StrikeSite(bot,dt))continue;
                 bot.SlashTarget=0;
-                if(!retreat&&postsInPlay.Count!=0&&!Scout(bot)&&AttackStation(bot))continue;
+                if(!retreat&&!support&&bot.Project==null&&postsInPlay.Count!=0&&!Scout(bot)&&AttackStation(bot))continue;
                 if(AtGoal(bot))
                 {
                     // Scan from the assigned position instead of stacking on a teammate.
@@ -1223,6 +1247,7 @@ public sealed partial class Combat
         MouseSensitivity=MouseSensitivity,LeftHanded=LeftHanded,ShakePercent=ShakePercent,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
         FactoryPass=FactoryTicket(),Badge=medal,Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
+        NetworkMatch=!LocalChallenge,EnemyHealth=HealthScale,EnemyDamage=DamageScale,EnemyIncome=LocalChallenge?enemyIncome:null,
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         Rescue=LinkView(),DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
