@@ -4,8 +4,8 @@ internal static partial class Suits
 {
     internal static int CareerHit(V p)
     {
-        if(p.Y>=-213&&p.Y<246)
-            for(int i=0;i<4;i++)if(p.X>=-740+i*374&&p.X<-386+i*374)return '1'+i;
+        if(p.Y>=-103&&p.Y<246)
+            for(int i=0;i<4;i++)if(p.X>=-740+i*374&&p.X<-386+i*374)return (p.Y<-47?'5':'1')+i;
         if(p.Y>=-419&&p.Y<-350)
         {
             if(p.X>=-740&&p.X<-500)return '0';
@@ -36,8 +36,8 @@ internal static partial class Suits
         T(270,275,L("ЗА БОЙ","EARNED"),15,soft);
         T(270,230,"+"+v.Gained.Total,26,mint);
         string[] names={L("Штурмовик","Assault"),L("Медик","Medic"),L("Инженер","Engineer"),L("Пилот","Pilot")};
-        string[] events={L("Бой и захват","Kills and captures"),L("Подъём бойцов","Revives"),
-            L("Стройка и мины","Builds and mines"),L("Бой на технике","Vehicle kills")};
+        string[] events={L("Бой и захват","Kills and captures"),L("Помощь бойцам","Revive and heal"),
+            L("Работа в поле","Field work"),L("Бой и эскорт","Kills and escort")};
         int[] art={4,15,16,8};
         T(-193,162,L("ДЕЙСТВИЯ","ACTIONS"),15,soft);
         T(58,162,L("ДО УРОВНЯ","NEXT TIER"),15,soft);
@@ -84,16 +84,27 @@ internal static partial class Suits
         string[] names={L("Штурмовик","Assault"),L("Медик","Medic"),L("Инженер","Engineer"),L("Пилот","Pilot")};
         string[] effects={L("Перезарядка","Reload speed"),L("Подъём бойца","Revive speed"),
             L("Строительство","Build speed"),L("Заряд форсажа","Boost recovery")};
-        string[] sources={L("Устранение +25   •   Захват +40","Elimination +25   •   Capture +40"),
-            L("Поднять союзника +50","Revive an ally +50"),
-            L("Стройка +35   •   Разминирование +40","Build +35   •   Disarm +40"),
-            L("Устранение из техники +35","Vehicle elimination +35")};
+        string[] alternatives={L("Радар гранат","Alert range"),L("Перевязка","Treatment speed"),
+            L("Ремонт техники","Repair speed"),L("Манёвренность","Turning speed")};
+        string[] sources={L("Устранение +25   •   Захват точки +40","Elimination +25   •   Capture +40"),
+            L("Подъём бойца +50   •   Лично восстановить 24 HP +15","Revive +50   •   Restore 24 HP by hand +15"),
+            L("Стройка +35   •   Разминирование +40   •   Починить 40 HP +15","Build +35   •   Disarm +40   •   Repair 40 HP +15"),
+            L("Устранение из техники +35   •   Эскорт до захвата +35","Vehicle elimination +35   •   Escort to capture +35")};
+        string[] details=v.FocusAlternative?new[]{
+            L("Раньше заметите гранату. Предупреждение не проходит сквозь стены.","Receive earlier warnings of grenades in sight."),
+            L("Выберите аптечку и удерживайте E у союзника. До 24 HP за раз.","Equip the medkit and hold E near an ally. Up to 24 HP per use."),
+            L("Выберите инструменты и удерживайте E у своей техники.","Equip tools and hold E near a friendly vehicle."),
+            L("Техника быстрее поворачивает при нажатии A и D.","Vehicles turn faster with A and D.")}:
+            new[]{L("Быстрее меняете магазин личного оружия.","Reload your personal weapon faster."),
+            L("Удерживайте E рядом с тяжелораненым союзником.","Hold E near a downed ally to revive them faster."),
+            L("Быстрее собираете укрепления, когда строите сами.","Complete field defences faster when building by hand."),
+            L("Запас форсажа восстанавливается быстрее.","Recover boost charge faster.")};
         int[] art={4,15,16,8};
         R(-800,-450,1600,900,bg);
         R(-740,338,6,56,east?mint:0xFF934D);
         T(-710,353,L("Специализации","Specializations"),39);
-        T(-737,284,L("Опыт всех четырёх веток сохраняется. Действует один выбранный бонус.",
-            "All four roles keep their XP. Only one selected bonus is active."),19,soft);
+        T(-737,284,L("Один активный навык. Усиление на 5 / 10 / 15% при 100 / 250 / 500 XP ветки.",
+            "One active skill. Gain 5 / 10 / 15% at 100 / 250 / 500 role XP."),19,soft);
         T(217,384,L("ЛИЧНЫЙ ОПЫТ","CAREER XP"),15,soft);
         T(217,337,score.Total+" XP",30,gold);
         T(503,384,L("ЗА ЭТОТ БОЙ","THIS MATCH"),15,soft);
@@ -106,7 +117,7 @@ internal static partial class Suits
             int accent=active?mint:focus?gold:soft;
             int xp=score.Get(role),rank=ServiceXP.Rank(xp);
             int next=ServiceXP.Target(rank);
-            R(x,-213,354,459,focus?0x1C3548:hover=='1'+i?0x1A3143:slate);
+            R(x,-213,354,459,focus?0x1C3548:hover=='1'+i||hover=='5'+i?0x1A3143:slate);
             R(x,240,354,focus?6:2,accent);
             CommandScreen.StudyBadge(list,art[i],new(x+40,200,0),accent,ink);
             T(x+77,188,names[i],25);
@@ -116,40 +127,60 @@ internal static partial class Suits
             for(int j=1;j<4;j++)R(x+12,32+31*j,330,1,0x142C3C);
             foreach(var face in WorldArt.Specimen(art[i],east))
                 list.Add(new(face.Points.Select(q=>new V(x+177+(q.X-523)*.82,94+(q.Y-134)*.82,0)).ToArray(),face.Color));
-            T(x+18,-8,effects[i],20);
-            T(x+267,-8,"+"+score.Bonus(role)+"%",21,rank==0?soft:mint);
-            T(x+18,-55,xp+" XP",18,accent);
-            T(x+209,-55,rank==3?"MAX":L("Ещё ","Next ")+(next-xp)+" XP",16,soft);
-            R(x+20,-86,310,6,line);
-            if(xp>0)R(x+20,-86,Math.Min(500,xp)*.62,6,accent);
+            for(int row=0;row<2;row++)
+            {
+                bool alt=row==1;
+                bool chosen=active&&v.Alternative==alt,preview=focus&&v.FocusAlternative==alt;
+                bool over=hover==(alt?'5':'1')+i;
+                int y=-42-row*56;
+                int tone=chosen?mint:preview?gold:soft;
+                R(x+12,y,330,49,chosen?0x184540:preview?0x3B3931:over?0x264256:0x10202E);
+                if(preview)R(x+12,y,4,49,gold);
+                if(over)R(x+16,y,326,2,ink);
+                int mx=x+39,my=y+24;
+                void Diamond(int size,int color)=>list.Add(new(new V[]{new(mx-size,my,0),new(mx,my+size,0),
+                    new(mx+size,my,0),new(mx,my-size,0)},color));
+                Diamond(10,tone);Diamond(7,slate);
+                if(chosen)Diamond(5,mint);
+                T(x+62,y+15,alt?alternatives[i]:effects[i],18,chosen||preview||over?ink:soft);
+                if(rank==0)
+                {
+                    R(x+294,y+16,16,12,soft);R(x+297,y+27,10,8,soft);R(x+300,y+27,4,5,slate);
+                    R(x+301,y+19,2,6,slate);
+                }
+                else T(x+272,y+15,"+"+score.Bonus(role)+"%",17,tone);
+            }
+            T(x+20,-136,xp+" XP",18,ink);
+            T(x+205,-135,rank==3?"MAX":L("Ещё ","Next ")+(next-xp)+" XP",16,soft);
+            R(x+23,-157,305,5,line);
+            if(xp>0)R(x+23,-157,Math.Min(500,xp)*.61,5,accent);
             for(int j=0;j<3;j++)
             {
                 int at=ServiceXP.Target(j),tone=xp>=at?mint:soft;
-                double left=x+20+at*.62;
-                R(left-5,-88,10,10,tone);T(left-20,-121,at.ToString(),15,tone);
+                double left=x+23+at*.61;
+                R(left-4,-159,9,9,tone);
             }
-            R(x+18,-145,317,1,line);
-            T(x+18,-186,active?L("ВЫБРАНО","SELECTED"):L("УРОВЕНЬ ","TIER ")+rank,15,accent);
-            T(x+218,-188,"+"+v.Gained.Get(role)+" XP",18,mint);
+            T(x+20,-193,rank==0?L("С 100 XP","AT 100 XP"):active?L("АКТИВНО","ACTIVE"):L("УРОВЕНЬ ","TIER ")+rank,15,accent);
+            T(x+216,-193,"+"+v.Gained.Get(role)+" XP",16,mint);
         }
         int f=(int)v.Focus-1;
         R(-740,-330,1476,95,0x0E202F);
-        T(-720,-273,sources[f],18);
-        T(-720,-308,L("Уровни ветки дают 5%, 10% и 15% к скорости.","Each tier adds 5% speed, up to 15%."),16,soft);
-        R(-60,-312,1,59,line);
-        T(-32,-273,L("Доступ к оружию","Weapon access"),18,gold);
-        T(-32,-308,score.Access==60?L("Открыты модели за 35 и 60 XP матча","35 and 60 match XP models unlocked"):
+        R(-740,-330,4,95,gold);
+        T(-716,-272,sources[f],18);
+        T(-716,-307,details[f],17,soft);
+        R(124,-312,1,59,line);
+        T(153,-272,L("Доступ к оружию","Weapon access"),18,gold);
+        T(153,-307,score.Access==60?L("Открыты модели за 35 и 60 XP матча","35 and 60 match XP models unlocked"):
             score.Access==35?L("До моделей за 60 XP","Until 60 XP models")+"   •   "+(300-score.Total)+" XP":
             L("До моделей за 35 XP","Until 35 XP models")+"   •   "+(100-score.Total)+" XP",16,soft);
-        T(445,-273,L("Мастерская    B → E","Workbench    B → E"),17,mint);
-        T(445,-308,L("+35 XP оружия за цель","+35 weapon XP per kill"),16,soft);
+        T(521,-272,L("Модули  B → E","Mods  B → E"),17,mint);
         R(-740,-419,240,69,hover=='0'?line:slate);
         T(-719,-394,L("0    К броне","0    Armour"),21);
         T(-462,-393,v.SaveFailed?L("Не удалось сохранить профиль","Cannot save profile"):
-            L("1–4   Выбор     •     B   В бой","1–4   Inspect     •     B   Close"),18,v.SaveFailed?gold:soft);
-        bool equip=v.Focus!=v.Active;
+            L("1–4   Ветка     ↑ ↓   Навык     B   В бой","1–4   Role     ↑ ↓   Skill     B   Close"),18,v.SaveFailed?gold:soft);
+        bool equip=v.Focus!=v.Active||v.FocusAlternative!=v.Alternative;
         R(310,-419,426,69,!equip?slate:hover==13?ink:mint);
-        T(333,-394,equip?L("Выбрать","Select"):L("Выбрано","Selected"),21,equip?bg:mint);
+        T(333,-394,equip?score.Get(v.Focus)<100?L("Выбрать заранее","Set for tier 1"):L("Применить","Apply"):L("Выбрано","Selected"),21,equip?bg:mint);
         T(600,-391,equip?"ENTER":"✓",18,equip?bg:mint);
     }
 }

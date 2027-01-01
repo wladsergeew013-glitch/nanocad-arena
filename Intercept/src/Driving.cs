@@ -158,7 +158,7 @@ public sealed partial class Combat
         V axis=Heading(home.Course);
         entrySide=(player.Eye-home.Position).Dot(new V(axis.Y,-axis.X,0))>=0?1:-1;
         sight=default;blockedButtons=0;CancelGroupInput();entryEnds=Time+EntryDuration;
-        landingPad=null;flightZoom=0;cabin=player;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
+        landingPad=null;flightZoom=0;cabin=player;convoyVehicle=null;driveSpeed=0;waitUntil=orbit=stuckUntil=0;drivePitch=-.225;braking=false;
         lastLanding=home.Position;Scoped=false;Sprinting=false;handling.Reset();reloadEnds=0;
         patient=rescuer=0;aid=0;hold=0;
         player.StopMotion();hint="";noticeUntil=0;Cue(Sound.Shift);
@@ -222,7 +222,7 @@ public sealed partial class Combat
         double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
         driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
         if(braking&&driveSpeed==0)braking=false;
-        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16);
+        double turn=-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16)*RoleRate(CareerRole.Pilot,true);
         double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
         if(turn!=0)
         {

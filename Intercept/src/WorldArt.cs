@@ -167,6 +167,7 @@ internal static partial class WorldArt
         double bend=actor.CareGoal!=null?Math.Min(1,actor.CareProgress*6):0;
         double bob=actor.CareGoal!=null?bend*13:actor.Working?7:Math.Abs(stride)*2;
         if(actor.CareGoal is {} target)AidDevice(mesh,actor,target,foot,f,r,detail);
+        else if(actor.DressingPoint is {} wound)DressAlly(mesh,actor,wound,foot,f,r,detail);
         else if(actor.Engineer)EngineerKit(mesh,actor,foot,f,r,detail);
         bool specialist=!demolition&&(actor.Medic||actor.Engineer);
         if(actor.Medic&&!demolition)MedicCase(mesh,actor,foot+Z*(35-bob),f,r,detail);

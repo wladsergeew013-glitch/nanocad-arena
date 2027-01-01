@@ -8,7 +8,8 @@ internal readonly record struct KitView(bool Available,bool Open,int Choice,V Po
     internal bool Placing=>Ground.HasValue;
     internal double? Construction {get;init;}=null;
     internal bool Assembling=>Construction.HasValue;
-    internal bool InHand=>Placing||Assembling;
+    internal CareWork? Care {get;init;}=null;
+    internal bool InHand=>Placing||Assembling||Care!=null;
 }
 
 public sealed partial record CombatSnapshot
@@ -69,6 +70,7 @@ public sealed partial class Combat
         return new(true,open,choice,toolPointer,wait,placingKit?kitGround:null,problem,
             toolHoldTime-ToolHold,Infiltrator||classId==3&&MineIssue(Side)!="")
         {
+            Care=fieldCare?.View(home.Gear),
             Construction=classId==2&&!ChoosingKit&&toolSite is {} job&&toolTick==Time?
                 ProgressAt(Side<0,job)/job.Duration:null
         };

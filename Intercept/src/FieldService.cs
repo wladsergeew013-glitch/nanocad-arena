@@ -99,7 +99,7 @@ internal static class InspectHud
     // Use the rendered eye (including camera smoothing) and the first visible surface.
     internal static void Draw(Scene scene,CombatSnapshot g,V eye,V ray,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
     {
-        if(g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
+        if(g.Tools.Care!=null||g.Bomb.Enabled||g.Score||g.Menu>=0||g.Paused||g.Dead||g.Drive.Active||!g.Rounds)return;
         V end=eye+ray*(36*110);
         double best=Math.Min(1,scene.TraceTerrain(eye,end,out _)+.0001);
         int hp=0,max=1;bool machine=false;string label="",info="";Specialty badge=Specialty.None;

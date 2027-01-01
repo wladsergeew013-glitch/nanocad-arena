@@ -43,8 +43,14 @@ internal static partial class WorldArt
         V tip=weld-f*2;
         double flash=2.2+1.3*Math.Abs(Math.Sin(actor.WorkPhase*5.7));
         if((tip-head).Length>3)m.Part(head,tip,r,.85,.85,0x8BECFF,.5);
-        m.Part(tip-Z*flash,tip+Z*flash,r,flash,flash,0xEAFCFF);
+        m.Round(tip-f*1.1,tip+f*1.1,r,flash*.65,flash*.65,0xEAFCFF,.52,fine);
         if(!fine)return;
+        for(int i=0;i<8;i++)
+        {
+            double angle=i*Math.PI/4+actor.WorkPhase*.75;
+            var ray=r*Math.Cos(angle)+Z*Math.Sin(angle);
+            m.Part(tip,tip+ray*(flash*(i%2==0?2.45:1.26)),f,.46,.68,i%2==0?0xB4F7FF:0xFFFFCF,.05);
+        }
         for(int i=0;i<6;i++)
         {
             double t=(actor.WorkPhase*.61+i*.38)%1;

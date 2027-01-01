@@ -94,7 +94,7 @@ public sealed partial class Combat
         // player's inventory when they take over the other side.
         if(builder==0){builder=-1;buildSite=null;building=0;}
         foreach(var engineer in Bots)if(engineer.Project?.Directed==true)StopWork(engineer,"смена команды");
-        ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
+        EndFieldCare();ClearOrder();ResetDelivery();CancelCare();ResetCommander();lostKits.Clear();
         EndRun();
         FlushInfantry();infantryDirty=infantrySaveFailed=false;
         veilEnd=0;if(suit==3)suit=1;PlayerTeam=team;
@@ -165,10 +165,11 @@ public sealed partial class Combat
     }
     public void RestartRound(Player player,bool manual=false)
     {
+        fieldCare=null;careView=0;escort.Clear();convoyVehicle=null;
         if(manual&&journal!=null)EndRecording();
         if(Progression&&(manual||RoundNumber==0))
         {
-            CareerBook?.Begin();
+            CareerBook?.Begin();restoredByHand=weldedByHand=0;escortAwards=0;
             FlushInfantry();infantryDirty=infantrySaveFailed=false;
             Array.Clear(infantryLoaded,0,2);ReadInfantryPages();
             finishes.Clear();edgeKit=0;

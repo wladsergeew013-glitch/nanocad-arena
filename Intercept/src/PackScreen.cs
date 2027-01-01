@@ -200,6 +200,8 @@ internal static partial class PackScreen
             },18);
             T(-349,-272,v.Tool switch
             {
+                1 when g.Career.Enabled=>L("Зажмите E рядом с раненым, чтобы перевязать.","Hold E near a wounded ally to treat them."),
+                2 when g.Career.Enabled=>L("Удерживайте E у своей техники для ремонта.","Hold E by a friendly vehicle to repair it."),
                 0 or 1=>L("Удерживайте 5, чтобы выбрать место установки.","Hold 5 to preview placement on the ground."),
                 2=>L("Удерживайте 5 для выбора чертежа. Строить — E.","Hold 5 for blueprints. Hold E to build."),
                 _=>L("ЛКМ   Установить     ПКМ   Отменить","LMB   Place     RMB   Cancel")

@@ -19,10 +19,14 @@ internal sealed partial class GameWindow
             var scene=Scene.Load(map);
             var game=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false),3493);
             var profile=Path.Combine(folder,"career-check",Guid.NewGuid().ToString("N"));
-            game.ReviewCareer(new Player(scene),profile,report,(name,frame)=>{
+            void Save(string name,Frame frame)
+            {
                 sample.Paint(graphics,frame,false,null);
                 bitmap.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
-            });
+            }
+            game.ReviewCareer(new Player(scene),profile,report,Save);
+            var practice=new Combat(scene,true,new CombatPreferences(9,1,4,10,side,language,false),3493);
+            practice.ReviewSpecialties(new Player(scene),Path.Combine(profile,"field"),report,Save);
         }
     }
 }
@@ -75,6 +79,23 @@ public sealed partial class Combat
         Handle('1');Handle(13);
         Require(state.Active==CareerRole.Assault&&RoleRate(CareerRole.Medic)==1&&Math.Abs(original-ReloadTime*1.1)<1e-8,"one active speed bonus");
         Snap("career");
+        Click(-620,-74);
+        Require(focusRole==CareerRole.Assault&&focusAlternative&&!state.Alternative,"preview alternate by mouse");
+        Click(535,-381);
+        Require(state.Active==CareerRole.Assault&&state.Alternative&&RoleRate(CareerRole.Assault,true)==1.1&&
+            Snapshot().Career.Rate(CareerRole.Assault)==1&&original==ReloadTime,"alternate replaces primary immediately");
+        var diskChoice=new ServiceBook(folder);
+        Require(diskChoice.Active==CareerRole.Assault&&diskChoice.Alternative,"choice persisted on same role");
+        Handle(27);Handle('9');
+        Require(focusAlternative&&focusRole==CareerRole.Assault,"open current skill");
+        Handle(39);Handle(39);
+        Require(focusAlternative&&focusRole==CareerRole.Engineer&&state.Active==CareerRole.Assault,"arrow role preview");
+        Snap("choice");
+        Handle(13);
+        Require(state.Active==CareerRole.Engineer&&state.Alternative&&RoleRate(CareerRole.Engineer,true)==1&&
+            RoleRate(CareerRole.Engineer)==1,"no early bonus");
+        Handle('1');Handle(40);Handle(38);Handle(13);
+        Require(!state.Alternative&&RoleRate(CareerRole.Assault)==1.1,"keyboard up and down");
         Handle(27);Require(!careerOpen&&suitOpen,"escape to armour");
         Handle('B');xp=0;
         Handle('B');Handle('E');Handle(40);Handle(40);
@@ -114,5 +135,22 @@ public sealed partial class Combat
         File.WriteAllText(profile,"{\"Version\":2}");
         var invalid=new ServiceBook(future);invalid.Grant(CareerRole.Engineer,35);
         Require(invalid.Failed&&File.ReadAllText(profile)=="{\"Version\":2}","preserve unknown format");
+        var prev=Path.Combine(folder,"previous");Directory.CreateDirectory(prev);
+        File.WriteAllText(Path.Combine(prev,"career-v1.json"),
+            "{\"Version\":1,\"Active\":3,\"Score\":{\"Engineer\":500},\"Weapons\":{\"galil\":105}}");
+        var legacy=new ServiceBook(prev);
+        Require(!legacy.Failed&&legacy.Active==CareerRole.Engineer&&!legacy.Alternative&&legacy.Score.Engineer==500&&
+            legacy.Mastery("galil")==105,"legacy skill and mastery");
+        var second=new ServiceBook(prev);
+        using(var lease=new FileStream(Path.Combine(prev,"career-v1.json.lock"),FileMode.OpenOrCreate,FileAccess.ReadWrite,FileShare.None))
+        {
+            legacy.Select(CareerRole.Engineer,true);
+            Require(legacy.Failed&&legacy.Alternative,"pending skill while locked");
+        }
+        second.Grant(CareerRole.Medic,50);
+        legacy.Grant(CareerRole.Assault,25);second.Grant(CareerRole.Engineer,15);
+        var merged=new ServiceBook(prev);
+        Require(!merged.Failed&&merged.Score.Total==590&&merged.Alternative&&merged.Active==CareerRole.Engineer&&
+            merged.Mastery("galil")==105,"concurrent skill and career credit preserved");
     }
 }

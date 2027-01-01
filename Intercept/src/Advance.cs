@@ -72,7 +72,7 @@ public sealed partial class Combat
             mouseHeld=raw.Fire;middleWasHeld=raw.Middle;
             latchFire|=raw.Fire;releaseTool|=raw.UseHeld;
         }
-        ShoulderTick(player);
+        ShoulderTick(player,dt);
         PublishPeer(player);
         return aimPort!=mannedPort||hadShoulder!=UseShoulder||inFlight!=landingPlayer || entered!=Driving || hadMap!=MapOpen || previousSide!=PlayerTeam || restart || round != RoundNumber || dead != Dead || deathCamera != ShowingFall;
     }

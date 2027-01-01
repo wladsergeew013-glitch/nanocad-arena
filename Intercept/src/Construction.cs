@@ -175,6 +175,7 @@ public sealed partial class Combat
         }
         if(Progression&&HelpCampus(input.UseHeld&&!input.Fire,dt))return;
         if(Progression&&UseTool(input.UseHeld&&!input.Fire,dt))return;
+        if(Progression&&OfferCare(player,input.UseHeld&&!input.Fire,dt))return;
         if(!Demolition&&ServiceHint(tap,input.UseHeld&&!input.Fire,dt))return;
         if(sector>=0)
         {

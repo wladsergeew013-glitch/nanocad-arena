@@ -134,7 +134,8 @@ internal static class ThrowHud
     internal static void Danger(Scene scene,List<ScreenPolygon> list,List<ScreenLabel> labels,CombatSnapshot game,V eye,V right,V forward)
     {
         if(game.Thrown.Length==0)return;
-        double best=1.38;
+        double limit=1.38*game.Career.Rate(CareerRole.Assault,true);
+        double best=limit;
         V offset=default;
         foreach(var c in game.Thrown)
         {
@@ -144,7 +145,7 @@ internal static class ThrowHud
             if(urgency>=best||c.Age<.15||scene.Trace(eye,c.Point)<.999)continue;
             best=urgency;offset=d;
         }
-        if(best>=1.38)return;
+        if(best>=limit)return;
         var dir=new V(offset.Dot(right),offset.Dot(forward),0).Unit;
         if(dir.Length<.9)dir=new(0,-1,0);
         V p=dir*159,side=new(-dir.Y,dir.X,0);

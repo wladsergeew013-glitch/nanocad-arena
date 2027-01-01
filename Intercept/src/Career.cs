@@ -24,6 +24,8 @@ internal readonly record struct ServiceXP(int Assault,int Medic,int Engineer,int
     internal static int Rank(int xp)=>xp>=500?3:xp>=250?2:xp>=100?1:0;
     internal static int Target(int rank)=>rank switch{0=>100,1=>250,_=>500};
     internal int Bonus(CareerRole role)=>5*Rank(Get(role));
+    internal double Rate(CareerRole active,bool selected,CareerRole role,bool alternative)=>
+        active==role&&selected==alternative?1+Bonus(role)*.01:1;
     internal int Access=>Total>=300?60:Total>=100?35:0;
     internal int WeaponNeed(string id)
     {
@@ -35,7 +37,10 @@ internal readonly record struct ServiceXP(int Assault,int Medic,int Engineer,int
 internal readonly record struct CareerView(bool Enabled,bool Open,bool SaveFailed,CareerRole Active,CareerRole Focus,
     ServiceXP Score,ServiceXP Gained,int Mastery,int GunGain,string? BestModel,int BestGain)
 {
-    internal double Rate(CareerRole role)=>1+(Active==role?Score.Bonus(role):0)*.01;
+    internal bool Alternative {get;init;}=false;
+    internal bool FocusAlternative {get;init;}=false;
+    internal double Rate(CareerRole role,bool alternative=false)=>
+        Enabled?Score.Rate(Active,Alternative,role,alternative):1;
 }
 
 public sealed partial record CombatSnapshot
@@ -43,7 +48,11 @@ public sealed partial record CombatSnapshot
     internal CareerView Career {get;init;}
 }
 
-internal sealed record ServiceFile(int Version,CareerRole Active,ServiceXP Score,Dictionary<string,int> Weapons);
+internal sealed record ServiceFile(int Version,CareerRole Active,ServiceXP Score,Dictionary<string,int> Weapons)
+{
+    // Existing v1 profiles without a selection use the original skill.
+    public bool Alternative {get;init;}
+}
 
 // Mutations are small deltas, applied to the latest file while holding a
 // short inter-process lock. The regular JSON writer replaces atomically.
@@ -53,11 +62,12 @@ internal sealed class ServiceBook
     private readonly string path;
     private readonly string gate;
     private ServiceFile data=new(1,CareerRole.None,default,new());
-    private readonly List<(CareerRole Role,int Amount,string? Gun)> pending=new();
+    private readonly List<(CareerRole Role,int Amount,string? Gun,bool Alternative)> pending=new();
     private ServiceXP earned;
     private readonly Dictionary<string,int> firearm=new();
     private string? best;
     internal CareerRole Active=>data.Active;
+    internal bool Alternative=>data.Alternative;
     internal ServiceXP Score=>data.Score;
     internal int Mastery(string id)=>data.Weapons.GetValueOrDefault(id);
     internal bool Failed {get;private set;}
@@ -72,8 +82,9 @@ internal sealed class ServiceBook
         earned=default;firearm.Clear();best=null;
         Sync();
     }
-    internal CareerView View(bool open,CareerRole focus,string id)=>new(true,open,Failed,Active,focus,
-        Score,earned,Mastery(id),firearm.GetValueOrDefault(id),best,best==null?0:firearm[best]);
+    internal CareerView View(bool open,CareerRole focus,string id,bool focusAlternative=false)=>new(true,open,Failed,Active,focus,
+        Score,earned,Mastery(id),firearm.GetValueOrDefault(id),best,best==null?0:firearm[best])
+        {Alternative=data.Alternative,FocusAlternative=focusAlternative};
     internal void Grant(CareerRole role,int value,string? gun=null)
     {
         earned=earned.Add(role,value);
@@ -84,16 +95,16 @@ internal sealed class ServiceBook
         }
         Push(role,value,gun);
     }
-    internal void Select(CareerRole role)=>Push(role,0,null);
-    private void Push(CareerRole role,int value,string? gun)
+    internal void Select(CareerRole role,bool alternative=false)=>Push(role,0,null,alternative);
+    private void Push(CareerRole role,int value,string? gun,bool alternative=false)
     {
-        pending.Add((role,value,gun));
-        Apply(role,value,gun);
+        pending.Add((role,value,gun,alternative));
+        Apply(role,value,gun,alternative);
         Sync();
     }
-    private void Apply(CareerRole role,int value,string? gun)
+    private void Apply(CareerRole role,int value,string? gun,bool alternative)
     {
-        if(value==0){data=data with{Active=role};return;}
+        if(value==0){data=data with{Active=role,Alternative=alternative};return;}
         data=data with{Score=data.Score.Add(role,value)};
         if(gun!=null)data.Weapons[gun]=Math.Min(ServiceXP.Limit,Mastery(gun)+35);
     }
@@ -114,7 +125,7 @@ internal sealed class ServiceBook
                     disk.Weapons.Any(p=>p.Value is <0 or >ServiceXP.Limit||!Combat.Kits.ContainsKey(p.Key)))return;
             }
             data=disk;
-            foreach(var p in pending)Apply(p.Role,p.Amount,p.Gun);
+            foreach(var p in pending)Apply(p.Role,p.Amount,p.Gun,p.Alternative);
             if(pending.Count>0&&!LocalSettings.WriteJson(path,data))return;
             pending.Clear();
             Failed=false;
@@ -128,9 +139,11 @@ public sealed partial class Combat
     private ServiceBook? book;
     private bool careerOpen;
     private CareerRole focusRole;
+    private bool focusAlternative;
     private ServiceBook? CareerBook=>Progression&&link==null?book:null;
     private void UseCareer(string folder)=>book=new ServiceBook(folder);
-    private double RoleRate(CareerRole role)=>CareerBook is {} c&&c.Active==role?1+c.Score.Bonus(role)*.01:1;
+    private double RoleRate(CareerRole role,bool alternative=false)=>CareerBook is {} c?
+        c.Score.Rate(c.Active,c.Alternative,role,alternative):1;
     private void CreditService(CareerRole role,int value,string? gun=null)
     {
         if(CanFight)CareerBook?.Grant(role,value,gun);
@@ -146,13 +159,17 @@ public sealed partial class Combat
     private void CareerRoleKey(int key)
     {
         if(key is '0' or 27 or '9'||CareerBook==null){careerOpen=false;return;}
-        if(key is >= '1' and <= '4')focusRole=(CareerRole)(key-'0');
-        else if(key is 37 or 39 or 38 or 40)
-            focusRole=(CareerRole)(1+((int)focusRole+(key is 37 or 38?2:0))%4);
+        if(key is >= '1' and <= '8')
+        {
+            focusRole=(CareerRole)(1+(key-'1')%4);
+            focusAlternative=key>='5';
+        }
+        else if(key is 37 or 39)focusRole=(CareerRole)(1+((int)focusRole+(key==37?2:0))%4);
+        else if(key is 38 or 40)focusAlternative=key==40;
         else if(key==13&&CheckBuy())
         {
-            if(CareerBook.Active==focusRole)return;
-            CareerBook.Select(focusRole);Cue(Sound.Order);
+            if(CareerBook.Active==focusRole&&CareerBook.Alternative==focusAlternative)return;
+            CareerBook.Select(focusRole,focusAlternative);Cue(Sound.Order);
         }
     }
 }

@@ -93,6 +93,18 @@ internal static class ToolHud
         if(wait>0)Center(labels,-382,-370,(int)Math.Ceiling(wait)+game.Language.Pick(" с"," s"),14,Gold);
         else for(int i=0;i<4;i++)PortHud.Box(list,-406+i*12,-372,10,4,i==id?color:Rail);
         string L(string a,string b)=>game.Language.Pick(a,b);
+        if(tools.Care is {} act)
+        {
+            int colorAction=id==1?Mint:Gold;
+            PortHud.Box(list,-228,211,456,79,Panel);
+            Icon(list,id,-194,253,17,colorAction,Panel,east);
+            Center(labels,-48,266,id==1?L("Перевязка","Treatment"):L("Ремонт техники","Hull repair"),19);
+            Center(labels,-48,239,L("Удерживайте E","Hold E"),16,Soft);
+            Center(labels,141,253,act.Current+" / "+act.Maximum,18,colorAction);
+            PortHud.Box(list,-228,211,456,5,Rail);
+            PortHud.Box(list,-228,211,456*act.Progress,5,colorAction);
+            return;
+        }
         if(tools.Construction is double progress)
         {
             string title=L("Монтаж","Assembly");

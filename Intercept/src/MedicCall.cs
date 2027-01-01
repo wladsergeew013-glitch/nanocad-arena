@@ -110,7 +110,7 @@ public sealed partial class Combat
             V target=default;
             void Consider(Bot? v)
             {
-                if(!CanDress(v))return;
+                if(v!=null&&v==fieldCare?.Ally||!CanDress(v))return;
                 var point=v?.Eye??lastEye;
                 double d=(point-b.Eye).Length;
                 if(d>365)return;

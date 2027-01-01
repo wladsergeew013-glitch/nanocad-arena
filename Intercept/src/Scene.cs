@@ -690,6 +690,7 @@ public sealed partial class Scene
         if(scenery.Length!=0)SceneryDetails(actors,eye,lens,focal);
         if(combat is not null)
         {
+            var weld=new RepairBeam(combat);
             fieldParts.Clear();
             foreach(var p in WorldArt.Field(this,combat,eye,right,up,focal,flames,renderScratch))
             {
@@ -698,6 +699,7 @@ public sealed partial class Scene
                     InsertModel(fieldParts,actors);
                     fieldParts.Clear();
                 }
+                if(weld.Tag!=0&&p.FaceId==weld.Tag)weld.Test(p);
                 fieldParts.Add(p);
             }
             InsertModel(fieldParts,actors);
@@ -711,7 +713,10 @@ public sealed partial class Scene
             {
                 var self=new ActorView(combat.Viewer,combat.PlayerEye,combat.PlayerTeam==Team.CT,combat.WalkPhase,0,false)
                 {
-                    Throw=combat.BeltGrenades.Hand,Engineer=combat.Tools.InHand,Working=combat.Tools.InHand,WorkPhase=combat.Time*5,
+                    Throw=combat.BeltGrenades.Hand,Working=combat.Tools.InHand,WorkPhase=combat.Time*5,
+                    Engineer=combat.Tools.InHand&&combat.Tools.Choice!=1,Medic=combat.Tools.InHand&&combat.Tools.Choice==1,
+                    RepairPoint=weld.Surface,
+                    DressingPoint=combat.Tools.Choice==1?combat.Tools.Care?.Contact:null,
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
                     GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),

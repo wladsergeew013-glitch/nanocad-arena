@@ -23,23 +23,26 @@ public sealed partial class Combat
         return null;
     }
 
-    private bool RepairContact(Bot worker,Base v,out V point)
+    private bool RepairContact(Bot worker,Base v,out V point)=>
+        RepairContact(worker.Eye,worker.IsCt,v,out point);
+
+    private bool RepairContact(V eye,bool east,Base v,out V point)
     {
         point=default;
         if(v.Unit==0||v.Hull<=0||v.Hull>=HullCapacity(v.Unit)||v.AirUntil>Time||
-           Time<v.RepairAfter||Time-v.Burst<.8||Across(worker.Eye,v.Position)>420||
-           Math.Abs(worker.Eye.Z-v.Position.Z)>58)return false;
+           Time<v.RepairAfter||Time-v.Burst<.8||Across(eye,v.Position)>420||
+           Math.Abs(eye.Z-v.Position.Z)>58)return false;
         if(v.Unit==3&&(InFlight(v)||Math.Abs(v.Position.Z-scene.RoadLevel(v.Position))>5))return false;
         // Intersect the actual oriented vehicle at tool height. Both the
         // engineer's eyes and the welding head must have a clear line. A
         // waist-high wall can hide the work even when the turret is visible.
-        var hand=worker.Eye-new V(0,0,worker.IsCt?44:35);
+        var hand=eye-new V(0,0,east?44:35);
         var aim=v.Position-new V(0,0,32);
         var hull=new Bounds3(v.Unit,v.Position,v.Course);
         double fraction=hull.Trace(hand,aim);
-        if(fraction<=0||fraction>=1||hull.Depth(worker.Eye)>0)return false;
+        if(fraction<=0||fraction>=1||hull.Depth(eye)>0)return false;
         point=hand+(aim-hand)*fraction;
-        return FireTrace(worker.Eye,point,target:v)>.999&&FireTrace(hand,point,target:v)>.999;
+        return FireTrace(eye,point,target:v)>.999&&FireTrace(hand,point,target:v)>.999;
     }
 
     private bool FieldRepair(Bot b,Player player,double dt,bool think)
@@ -65,7 +68,7 @@ public sealed partial class Combat
             double best=double.MaxValue;
             foreach(var v in fleet)
             {
-                if(v.Service!=null||!RepairContact(b,v,out var contact)||Threat(v.Position,b.IsCt,285))continue;
+                if(v.Service!=null||v==fieldCare?.Hull||!RepairContact(b,v,out var contact)||Threat(v.Position,b.IsCt,285))continue;
                 double rank=Across(b.Eye,contact)+80d*v.Hull/HullCapacity(v.Unit)-(v==home&&Driving?50:0);
                 if(rank>=best)continue;
                 target=v;best=rank;point=contact;

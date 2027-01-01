@@ -3,7 +3,7 @@ namespace CadDustLab;
 internal static partial class WorldArt
 {
     // Aim the same working end in the inspection view, in-hand and on engineers.
-    internal static ScreenPolygon[] KitModel(bool east,int slot,bool denied,out V tip)
+    internal static ScreenPolygon[] KitModel(bool east,int slot,bool denied,out V tip,bool treating=false)
     {
         const int recess=0x12212E,steel=0x96B3C4,ceramic=0xC2D7DE;
         int trim=east?0x218687:0xEF8939,shell=east?0x254858:0x344D68;
@@ -45,8 +45,8 @@ internal static partial class WorldArt
             m.Bevel(glove.At(2.59,-1.67,-3.19),glove.At(1.63,-1.14,-3.06),glove.K,.59,.22,0x7890A2,.85);
         }
         var tool=new Gear(m,east?P(6.7,2.38):P(1.64,3.42),f*(-1),up,east?.61:.66,2);
-        V contact=tool.Builder(east);
-        tool.Status(east,slot,light);
+        V contact=treating?tool.DressingHead(east):tool.Builder(east);
+        if(!treating)tool.Status(east,slot,light);
         V Screen(V p)=>new(p.X*690/p.Y,p.Z*690/p.Y,0);
         tip=Screen(contact);
         var result=new List<ScreenPolygon>();
@@ -58,22 +58,36 @@ internal static partial class WorldArt
 
 public static partial class ViewModels
 {
-    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(bool East,int Slot,bool Blocked),Model> Devices=new();
+    private static readonly System.Collections.Concurrent.ConcurrentDictionary<(bool East,int Slot,bool Blocked,bool Treating),Model> Devices=new();
 
     private static void DrawDevice(List<ScreenPolygon> list,CombatSnapshot game)
     {
         var tools=game.Tools;
-        var model=Devices.GetOrAdd((game.Economy.Home.East,tools.Assembling?2:tools.Choice,tools.Placing&&tools.Issue.Length>0),
-            key=>new Model(WorldArt.KitModel(key.East,key.Slot,key.Blocked,out var tip),tip));
+        var model=Devices.GetOrAdd((game.Economy.Home.East,tools.Assembling?2:tools.Choice,tools.Placing&&tools.Issue.Length>0,tools.Care!=null&&tools.Choice==1),
+            key=>new Model(WorldArt.KitModel(key.East,key.Slot,key.Blocked,out var tip,key.Treating),tip));
         int first=list.Count;
-        double sweep=tools.Assembling?Math.Sin(game.Time*9):0;
-        var delta=tools.Assembling?new V(-44+sweep*21,25+Math.Cos(game.Time*5)*17,0):default;
+        bool welding=tools.Assembling||tools.Care!=null&&tools.Choice==2;
+        double sweep=welding?Math.Sin(game.Time*9):0;
+        var delta=welding?new V(-44+sweep*21,25+Math.Cos(game.Time*5)*17,0):
+            tools.Care!=null?new V(-68,34+9*Math.Sin(game.Time*6),0):default;
         foreach(var panel in model.Panels)
         {
             if(delta==default)AddPanel(list,panel);
             else AddPanel(list,panel with{Points=Array.ConvertAll(panel.Points,p=>p+delta)});
         }
-        if(tools.Assembling)
+        if(tools.Care!=null&&!welding)
+        {
+            var tip=model.Tip+delta;
+            for(int i=0;i<4;i++)
+            {
+                double age=(game.Time*1.35+i*.25)%1;
+                V p=tip+new V(-12-74*age,-16+57*age+i*9,0);
+                double w=Math.Sin(Math.PI*age)*5.5;
+                PortHud.Box(list,p.X-w,p.Y-.31*w,2*w,.62*w,0x68F0D8);
+                PortHud.Box(list,p.X-.31*w,p.Y-w,.62*w,2*w,0x68F0D8);
+            }
+        }
+        if(welding)
         {
             var tip=model.Tip+delta;
             int heat=game.Economy.Home.East?0x72FFE7:0xFFBC55;

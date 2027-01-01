@@ -38,6 +38,7 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
  public V? CareGoal {get;init;}
  public double CareProgress {get;init;}
  public V? RepairPoint {get;init;}
+ internal V? DressingPoint {get;init;}
  public int Life {get;init;}
  public string Job {get;init;}="";
  public int Suit {get;init;}
@@ -576,7 +577,9 @@ public sealed partial class Combat
         if(requestedTeam is { } team){requestedTeam=null;ChangeTeam(team,player);return;}
         ReloadTick();
         if(watchId>0&&(!WatchingShot||input.Aim||!CanFight))LowerTube();
+        workingNow=false;
         if(!inMenu&&!AtGun&&!singleReady&&!WatchingShot&&!DroppingTube)Interact(player,input,dt);else {hold=0;hint="";}
+        if(!workingNow&&fieldCare!=null)EndFieldCare();
         if(Driving)
         {
             if(MenuOpen||inMenu||!wasDriving||choosingLanguage)
@@ -598,7 +601,7 @@ public sealed partial class Combat
         else if(!wasDriving&&!choosingLanguage&&!MenuOpen&&!inMenu)
         {
             if(singleReady)AimTube(player.Camera,dt,input.Aim);
-            else if(input.Aim&&!AtGun&&!WatchingShot&&!DroppingTube)ToggleScope();
+            else if(input.Aim&&!AtGun&&!WatchingShot&&!DroppingTube&&fieldCare==null)ToggleScope();
             if(input.Fire&&!latchFire&&CanFight&&!WeaponHidden)Fire(player.Camera);
         }
         ResolveCut(player.Camera);
@@ -837,6 +840,9 @@ public sealed partial class Combat
             if(Progression&&pods.Count>0&&EvadePod(bot,player,dt))continue;
             if(Progression&&(attacks.Count>0||cruiser?.Mark!=null)&&EvadeStrike(bot,player,dt))continue;
             if(Progression&&ClearExtractorSite(bot,player,dt))continue;
+            // Do not walk away mid-dressing. Evade immediate threats first.
+            if(bot==fieldCare?.Ally&&bot.Helping<0&&bot.Project==null&&Time-bot.LastSeen>1&&
+               !Threat(bot.Eye,bot.IsCt,480))continue;
             bool retreat=Progression&&SeekTreatment(bot);
             if(bot.Helping>=0&&FollowPatient(bot,player,dt))continue;
             if(Demolition&&think&&drops.Count>0&&Time>=bot.ScavengeAt)Scavenge(bot);
@@ -1162,7 +1168,7 @@ public sealed partial class Combat
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Math.Max(.001,reloadEnds-reloadStart):0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
-        Career=CareerBook?.View(careerOpen,focusRole,Weapon.Id)??default,
+        Career=CareerBook?.View(careerOpen,focusRole,Weapon.Id,focusAlternative)??default,
         BeltGrenades=ThrowSnapshot(localThrow,new(lastEye,lastYaw,lastPitch),Side,grenadeCount,selectedGrenade),
         Thrown=FlyingView(),Mines=MineSnapshot(),ShopGrenade=grenadeShop?browseGrenade:null,ShopUnits=grenadeUnits,
         Streams=streams.ToArray(),HeatResult=heatResult,FlameMetres=flameMetres,

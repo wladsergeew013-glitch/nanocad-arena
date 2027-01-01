@@ -91,7 +91,7 @@ public sealed partial class Combat
         if(careerOpen){CareerRoleKey(key);return;}
         if(key=='9'&&CareerBook is {} service)
         {
-            careerOpen=true;focusRole=service.Active==CareerRole.None?CareerRole.Assault:service.Active;
+            careerOpen=true;focusAlternative=service.Alternative;focusRole=service.Active==CareerRole.None?CareerRole.Assault:service.Active;
             Cue(Sound.Panel);return;
         }
         if(key is '0' or 27){suitOpen=false;return;}
