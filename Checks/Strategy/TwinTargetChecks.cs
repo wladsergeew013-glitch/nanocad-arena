@@ -175,22 +175,27 @@ public sealed partial class Combat
                 Check(plane.Hull<before&&decoy.Hull==before,"anti-air reacquisition and impact");
 
                 // Fill every persistent slot, including spent walker and tank
-                // slots. Nine paid and two reserve units are active per side.
+                // slots. Include the dedicated superheavy in each fleet.
                 foreach(var team in new[]{h.home,h.rival})
                 {
-                    while(team.Vehicles.Count<18)_=new Base(team.HQ);
+                    while(team.Vehicles.Count<19)_=new Base(team.HQ);
                     foreach(var v in team.Vehicles)
                     {
-                        v.Unit=v.VehicleId<=6?1:v.VehicleId>=14?3:0;
+                        v.Unit=v.VehicleId==19?Titan.Model(team==h.home?east:!east):
+                            v.VehicleId<=2?1:v.VehicleId is >=14 and <=16?3:0;
                         v.Hull=v.Unit==0?0:HullCapacity(v.Unit);
                     }
                 }
                 var fleet=h.Snapshot();
-                Check(fleet.OtherVehicles.Length==34&&FolderMatch.ValidFleet(fleet),"P2 maximal fleet snapshot");
+                Check(fleet.OtherVehicles.Length==36&&FolderMatch.ValidFleet(fleet),"P2 maximal fleet snapshot");
                 var invalid=fleet.OtherVehicles.ToArray();
                 invalid[0]=fleet.Economy.Home;
                 Check(!FolderMatch.ValidFleet(fleet with{OtherVehicles=invalid}),"P2 duplicate slot rejected");
-                invalid[0]=fleet.Economy.Home with{VehicleId=19};
+                invalid[0]=fleet.OtherVehicles[0] with{Unit=Titan.Model(!fleet.OtherVehicles[0].East)};
+                Check(!FolderMatch.ValidFleet(fleet with{OtherVehicles=invalid}),"P2 foreign superheavy rejected");
+                invalid[0]=fleet.OtherVehicles[0] with{Unit=Titan.Model(fleet.OtherVehicles[0].East)};
+                Check(!FolderMatch.ValidFleet(fleet with{OtherVehicles=invalid}),"P2 duplicate superheavy rejected");
+                invalid[0]=fleet.Economy.Home with{VehicleId=20};
                 Check(!FolderMatch.ValidFleet(fleet with{OtherVehicles=invalid}),"P2 invalid slot rejected");
             }
         }

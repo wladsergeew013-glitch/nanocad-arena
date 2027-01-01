@@ -7,7 +7,7 @@ internal static partial class WorldArt
     internal static V GroundFrame(Scene scene,int unit,double course,ref V center)
     {
         V forward=new(Math.Cos(course),Math.Sin(course),0),side=Z.Cross(forward);
-        double length=unit==1?42:73,width=unit==1?35:46;
+        double length=Titan.Is(unit)?Titan.Length(unit)*.78:unit==1?42:73,width=Titan.Is(unit)?Titan.Width(unit)*.78:unit==1?35:46;
         V a=forward*length,c=side*width;
         double fl=scene.RoadLevel(center+a+c),fr=scene.RoadLevel(center+a-c);
         double bl=scene.RoadLevel(center-a+c),br=scene.RoadLevel(center-a-c);
@@ -18,11 +18,11 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null,bool tagSockets=false,ArmyPaint.Rack? previewPaint=null,bool engineOn=false)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null,bool tagSockets=false,ArmyPaint.Rack? previewPaint=null,bool engineOn=false,PlumeView plume=default,double coarseness=0)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
-        var m=new Mesh(eye,machine?-5010:-5011,scale,v,scratch);
+        var m=new Mesh(eye,machine?-5010:-5011,scale,v,scratch){VapourView=plume,Coarseness=coarseness>1.16?coarseness:0};
         m.Uniform((previewPaint??ArmyPaint.Active).For(machine));
         m.Tilt(up);
         V x=new(Math.Cos(course),Math.Sin(course),0),y=Z.Cross(x);
@@ -30,6 +30,23 @@ internal static partial class WorldArt
         V P(double a,double b,double h)=>v+x*a+y*b+Z*h;
         void Slab(double a,double b,double h,double l,double w,double thick,int color,double tip=1)=>
             m.Part(P(a,b,h),P(a,b,h+thick),x,l,w,color,tip);
+        if(type==Titan.Colossus)
+        {
+            m.Gear=true;
+            Spire(m,v,x,y,travel,scale,time);
+            SpireHead(m,v,new Mount(type,machine,0,course,yaw??course,elevation),poses,flash,time);
+            m.Gear=false;
+            return m.Sorted();
+        }
+        if(type==Titan.Rampart)
+        {
+            m.Gear=true;
+            var turret=new Mount(type,machine,0,course,yaw??course,elevation);
+            RampartHull(m,v,x,y,travel,scale);
+            RampartTurret(m,v,x,y,turret,poses,flash,emitterSide);
+            m.Gear=false;
+            return m.Sorted();
+        }
         if(type==4&&!machine)
         {
             m.Gear=true;

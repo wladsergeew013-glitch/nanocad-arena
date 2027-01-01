@@ -79,7 +79,7 @@ internal static partial class WorldArt
         }
     }
 
-    private static void HiveHead(Mesh m,V v,Mount rig,int kind)
+    private static void HiveHead(Mesh m,V v,Mount rig,int kind,double pulse,int hand)
     {
         const int carbon=0x172333,steel=0x51677C,skin=0x197984,pearl=0xBEDCE4,
             pale=0x49BDB6,shadow=0x245664,power=0x5DFFDA;
@@ -109,7 +109,8 @@ internal static partial class WorldArt
             m.Round(At(0,13*s),At(0,20*s),f,10*w,10*w,carbon,.87,fine);
             m.Round(At(0,15*s),At(0,17*s),f,9.6*w,9.6*w,power,.98,fine);
             double off=s*Mount.HivePort;
-            V P(double a,double h=0,double b=0)=>v+rig.Local(a,off+b*s,h);
+            double drop=0;
+            V P(double a,double h=0,double b=0)=>v+rig.Local(a-drop,off+b*s,h);
             var up=rig.Up;
             int heat=kind switch{1=>0xFFCE55,2=>0xBA8AFF,3=>0x73CDFF,_=>power};
             m.Bevel(P(-21),P(16),y,10.6*w,12.7*w,carbon,.93);
@@ -129,6 +130,7 @@ internal static partial class WorldArt
             void Barrel(double a,double b,double r,int c,double tip=1)=>m.Round(P(a),P(b),y,r*w,r*w,c,tip,fine);
             Barrel(12,20,9,steel,.94);
             Barrel(19,22,8,carbon);
+            if(s==hand)drop=BarrelMotion.Slide(2,kind,pulse);
             Barrel(21,end-2.6,kind==3?7.2:kind==1?6.7:4.7,shadow,kind==2?.59:.88);
             if(kind==0)
             {

@@ -16,11 +16,13 @@ internal static partial class CommandScreen
         if(f.Tree)return ResearchHelp(g);
         if(f.Garage)
         {
-            if(g.Workshop!=null)return "";
-            int key=Hangar.Action(p,h.East);
+            if(g.Workshop!=null||g.FactoryPass.Active)return "";
+            int key=Hangar.Action(p,h.East,g.Plan?.Management==true);
             return key switch
             {
-                >= '6' and <= '9'=>((char)key)+L("    Открыть оснащение и заказы этой модели. Просмотр бесплатный.","    Inspect this chassis, its equipment and orders at no cost."),
+                'L'=>L("L    Сверхтяжёлая машина и заказы за личные очки. Enter тратит ОЗ, B — ресурсы штаба.","L    Superheavy and personal orders. Enter spends OP, B uses HQ supplies."),
+                >= '6' and <= '9'=>L("Открыть оснащение. Ресурсы списываются только при подтверждении заказа.","Inspect the vehicle. Payment is taken when you confirm your order."),
+                'K'=>L("Экипаж, резерв машины, автоматическое производство и способ доставки.","Crew, reservations, automatic production and delivery options."),
                 '5'=>L("5    Открыть дерево исследований.","5    Open the technology tree."),
                 'T'=>EconomyHelp(g),
                 'U' or 'O'=>((char)key)+L("    Проверить машину и заказ на линии завода.","    Inspect the vehicle and its production line."),

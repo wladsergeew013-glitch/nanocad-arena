@@ -77,7 +77,7 @@ public sealed partial class Combat
             {
                 if(unit.Unit==0||unit.AirUntil>Time||part.Kind==1&&unit.Unit!=1||
                     part.Kind==3&&!InFlight(unit)||part.Kind!=3&&InFlight(unit))continue;
-                Pick(unit,UnitCenter(unit),unit);
+                Pick(unit,HullAim(unit),unit);
             }
             if(part.Kind==3&&cruiser is {Hull:>0,Side:<0} ship)
                 Pick(cruiserContact,ship.Pose(Time).Center);

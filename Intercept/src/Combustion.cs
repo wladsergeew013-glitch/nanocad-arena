@@ -4,7 +4,7 @@ internal static partial class WorldArt
 {
     // Geometry lives in the same BSP leaves as the hull, so a nearby wall
     // occludes both the fire and its glow. Only the outer vapour is transparent.
-    private readonly record struct PlumeView(V Right,V Up,double Focal,List<HeatSpot>? Layers);
+    internal readonly record struct PlumeView(V Right,V Up,double Focal,List<HeatSpot>? Layers);
     private sealed partial class Mesh
     {
         public PlumeView VapourView;

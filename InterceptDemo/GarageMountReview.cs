@@ -54,7 +54,7 @@ public sealed partial class Combat
         void Open(int unit)
         {
             int column=unit switch{1=>0,2=>east?1:2,3=>3,_=>east?2:1};
-            Click(new(-562+375*column,74,0));
+            Click(new(Hangar.Column(column),74,0));
             Test(Window().Unit==unit,"open "+unit);
         }
 

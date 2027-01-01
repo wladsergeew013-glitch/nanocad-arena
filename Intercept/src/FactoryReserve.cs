@@ -19,6 +19,38 @@ public sealed partial class Combat
         }
     }
 
+    private bool manageFleet;
+    private void FactoryClick(int action)
+    {
+        int row=(action-Hangar.FirstLine)/5;
+        int choice=(action-Hangar.FirstLine)%5;
+        if(row is <0 or >1)return;
+        var line=home.HQ.Factories[row];
+        if(choice==4&&line.Active is {} current)
+        {
+            ViewVehicle(current.Unit,current);
+            // Free entry can only claim the sampled vehicle. Do not let a
+            // stale click on a destroyed chassis turn into a paid order.
+            if(current.FactoryWaiting&&EditedVehicle(bench)==current&&
+                WorkshopOffer().Action is WorkshopAction.Claim or WorkshopAction.Blocked)ConfirmChassis();
+            return;
+        }
+        if(row>=home.HQ.Works){OpenDesk(Desk.HQ);return;}
+        if(!Tech.Has(home.Mask,Tech.FactoryReserve))
+        {OpenDesk(Desk.Research);topic=Tech.FactoryReserve;return;}
+        if(choice==4)
+        {
+            if(line.Unit!=0)ViewVehicle(line.Unit,fresh:true);
+            return;
+        }
+        int unit=Hangar.Model(choice,Side<0);
+        if(unit==3&&home.HQ.Works<2){OpenDesk(Desk.HQ);return;}
+        if(home.Research<MinimumTech(unit))
+        {OpenDesk(Desk.Research);topic=Tech.Has(home.Mask,6)?Tech.Has(home.Mask,7)?8:7:6;return;}
+        if(line.Unit==unit){ViewVehicle(unit,fresh:true);return;}
+        SetFactory(index:row,unit,home.HQ.Equipment[unit].Spec.WithTech(unit,Side<0,home.Mask));
+    }
+
     private void SelectFactory(int index)
     {
         var line=home.HQ.Factories[index];
@@ -36,10 +68,15 @@ public sealed partial class Combat
         {Show("Для авиации нужен завод II","Aircraft require Factory II");return;}
         if(home.Research<MinimumTech(bench))
         {Show("Сначала откройте модель в M → 5","Unlock the model in M → 5 first");return;}
+        SetFactory(index,bench,WorkshopState()?.Shown??CurrentRig(bench));
+    }
+    private void SetFactory(int index,int unit,Rig spec)
+    {
+        var line=home.HQ.Factories[index];
         if(line.Unit==0)line.Start(Math.Max(Time,freezeEnds));
-        line.Unit=bench;line.Spec=WorkshopState()?.Shown??CurrentRig(bench);line.Manual=true;
+        line.Unit=unit;line.Spec=spec;line.Manual=true;
         line.RetryAt=0;
-        string name=ChassisName(bench,Side<0,Language);
+        string name=ChassisName(unit,Side<0,Language);
         int no=index+1;
         string status=line.Active!=null?Language.Pick("После потери","After loss"):FactoryView(index).State;
         JournalEvent("Завод "+no+" · Резерв · "+name);

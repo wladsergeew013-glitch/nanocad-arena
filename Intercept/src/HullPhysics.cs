@@ -11,10 +11,10 @@ public sealed partial class Combat
         public Bounds3(int type,V location,double yaw)
         {
             center=location;front=Heading(yaw);right=new(-front.Y,front.X,0);
-            length=type==1?69:type==3?91:87;
-            width=type==1?43:type==3?76:62;
+            length=Titan.Is(type)?Titan.Length(type):type==1?69:type==3?91:87;
+            width=Titan.Is(type)?Titan.Width(type):type==1?43:type==3?76:62;
             z0=location.Z+(type!=3||location.Z<=76?-64:Strongholds.HullOffset(type)-24);
-            z1=location.Z+Strongholds.HullOffset(type)+9+(type==1?38:type==3?33:56);
+            z1=location.Z+Strongholds.HullOffset(type)+(Titan.Is(type)?Titan.Height(type):9+(type==1?38:type==3?33:56));
         }
         public double Trace(V start,V end)=>Trace(start,end,out _);
         public double Trace(V start,V end,out V normal)
@@ -64,6 +64,7 @@ public sealed partial class Combat
     private static double VehicleHit(V from,V end,Base chassis)=>VehicleHit(from,end,chassis,out _);
     private static double VehicleHit(V from,V end,Base chassis,out V normal)
     {
+        if(Titan.Is(chassis.Unit))return HeavyContact(from,end,chassis,out normal);
         if(chassis.Unit==3&&chassis.Air!=default)
         {
             // Trace in the same tilted frame used for the visible wings and gun.
@@ -91,8 +92,9 @@ public sealed partial class Combat
         {
             if(v.Unit==0||v.AirUntil>Time||v==shooter||v==target)continue;
             var c=v.Position;
-            if(c.X<Math.Min(from.X,to.X)-120||c.X>Math.Max(from.X,to.X)+120||
-               c.Y<Math.Min(from.Y,to.Y)-120||c.Y>Math.Max(from.Y,to.Y)+120)continue;
+            double radius=Titan.Is(v.Unit)?212:120;
+            if(c.X<Math.Min(from.X,to.X)-radius||c.X>Math.Max(from.X,to.X)+radius||
+               c.Y<Math.Min(from.Y,to.Y)-radius||c.Y>Math.Max(from.Y,to.Y)+radius)continue;
             double f=VehicleHit(from,to,v);
             if(f<limit){limit=f;first=v;}
         }
@@ -110,7 +112,8 @@ public sealed partial class Combat
         if(!atStation&&(postsInPlay.Count!=0||posts.Count!=0)&&StationBody(from,to,duck))return true;
         for(int i=0;i<2;i++)foreach(var v in (i==0?home:rival).Vehicles)
         {
-            if(v.Unit==0||v.AirUntil>Time||Math.Abs(v.Position.X-to.X)>136||Math.Abs(v.Position.Y-to.Y)>136)continue;
+            double extent=Titan.Is(v.Unit)?213:136;
+            if(v.Unit==0||v.AirUntil>Time||Math.Abs(v.Position.X-to.X)>extent||Math.Abs(v.Position.Y-to.Y)>extent)continue;
             var box=new Bounds3(v.Unit,v.Position,v.Course);
             double depth=box.Depth(to,duck);
             if(depth<=0)continue;
@@ -123,7 +126,7 @@ public sealed partial class Combat
     }
     private static int CollisionPower(int unit,double normalSpeed,double gearing)
     {
-        if(unit is not(1 or 2 or 4))return 0;
+        if(unit is not(1 or 2 or 4 or Titan.Rampart or Titan.Colossus))return 0;
         double fraction=normalSpeed/Math.Max(1,MaxVelocity(unit)*gearing);
         if(fraction<=.42)return 0;
         return (int)Math.Round((unit==1?94:113)*Math.Clamp((fraction*fraction-.1764)/.8236,0,1.35));

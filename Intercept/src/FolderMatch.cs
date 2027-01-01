@@ -105,11 +105,18 @@ public sealed partial class FolderMatch : IDisposable
         // At full capacity each side may have reserved 6 scouts, 4 walkers,
         // 3 tracked vehicles, 3 aircraft and two factory reserves. Each
         // reserve always reuses its own slot, even after changing models.
-        const int slots=18;
-        int west=0,east=0;
+        // One dedicated superheavy can be produced and reused per faction.
+        const int slots=19;
+        int west=0,east=0,heavy=0;
         bool Include(BaseView unit)
         {
-            if(unit.VehicleId is <1 or >slots||unit.Unit is <0 or >4||!unit.Air.Valid)return false;
+            if(unit.VehicleId is <1 or >slots||(unit.Unit is <0 or >4&&unit.Unit!=Titan.Model(unit.East))||!unit.Air.Valid)return false;
+            if(Titan.Is(unit.Unit))
+            {
+                int side=unit.East?2:1;
+                if((heavy&side)!=0)return false;
+                heavy|=side;
+            }
             int bit=1<<(unit.VehicleId-1);
             if(((unit.East?east:west)&bit)!=0)return false;
             if(unit.East)east|=bit;else west|=bit;
@@ -369,7 +376,7 @@ public sealed partial class Combat
         int peerYard=b.Alive?YardNumberAt(b.Eye):0;
         var direct=Time-peerReportedAt<.81&&peerReport.Any?peerReport:default;
         bool marked=Time-peerReportedAt<.38&&direct.Loss>0;
-        var state=source with{RocketHit=default,
+        var state=source with{RocketHit=default,Badge=default,FactoryPass=default,
             ShotMeters=direct.Any?direct.Distance/36:0,Contact=direct.Kind,GuardHit=direct.Guard,
             OutOfReach=direct.Any&&direct.Kind==MossTarget.Range,Deflected=direct.Stopped,
             StructureLeft=direct.Any?direct.Remaining:-1,Dealt=marked?direct.Loss:0,Elimination=marked&&direct.Destroyed,

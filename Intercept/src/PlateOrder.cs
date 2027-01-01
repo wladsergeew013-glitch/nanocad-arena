@@ -50,7 +50,7 @@ internal static partial class WorldArt
         int n=surfaces.Count;
         // A cruiser has four turbines and a vector fallback for every
         // pocket of gas. Keep plate ordering active throughout its exhaust cycle.
-        if(n<2||n>2048)return;
+        if(n<2||n>3072)return;
         var pool=ArrayPool<Plate>.Shared;
         Plate[] data=pool.Rent(n);
         try

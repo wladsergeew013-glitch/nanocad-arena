@@ -668,7 +668,8 @@ public sealed partial class Scene
             (impact.Bursts.Length!=0||impact.Effects.Any(e=>e.Pulse)||impact.Slams.Length!=0||impact.Landing!=null||impact.Wrecks.Length!=0))
             CameraImpact.Sample(impact,eye,right).Apply(ref right,ref up,ref focal);
         var allowed=VisibleFaces(eye,out var pvs);
-        static bool Burning(BaseView vehicle)=>vehicle.Unit!=0&&vehicle.Hull*3<=Combat.HullCapacity(vehicle.Unit);
+        static bool Burning(BaseView vehicle)=>vehicle.Unit!=0&&(vehicle.Hull*3<=Combat.HullCapacity(vehicle.Unit)||
+            vehicle.BarrelPulse>0||vehicle.Pods.Left.Pulse>0||vehicle.Pods.Right.Pulse>0);
         List<HeatSpot>? flames=combat is {Cruiser:not null} or {Streams.Length:>0} or {Bursts.Length:>0} or {Slams.Length:>0}||
             combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat)||
             Burning(combat.Economy.Home)||Burning(combat.Economy.Rival)||combat.OtherVehicles.Any(Burning))?new(72):null;
@@ -759,7 +760,7 @@ public sealed partial class Scene
                 if(actor.Fall==0&&actor.CareGoal==null&&actor.Veil<=0&&HiddenByPanel(center-eye))continue;
                 visibleActors.Add(actor);
             }
-            BuildFormation(combat,eye);
+            BuildFormation(combat,eye,forward,focal);
             for(int i=0;i<visibleActors.Count;i++)
             {
                 var actor=visibleActors[i];
@@ -769,6 +770,9 @@ public sealed partial class Scene
                         Insert(root,patch,actors);
                     continue;
                 }
+                if(!combat.Bomb.Enabled&&actor.Veil<=0&&Math.Abs(actor.Eye.Z-RoadLevel(actor.Eye))<2.1&&
+                    (actor.Eye-eye).Length<945)
+                    WorldArt.Footprint(actor,eye,p=>Insert(root,p,actors));
                 var body=formation[i];
                 if(GroupModels&&actor.Veil<=0&&body is List<Patch> parts)InsertModel(parts,actors);
                 else foreach(var patch in Refraction.Draw(body,actor,combat.Time,eye))

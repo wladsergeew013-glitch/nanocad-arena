@@ -120,7 +120,7 @@ public sealed partial class Combat
         }
         foreach(var missile in deckRounds)views[count++]=missile.View;
         foreach(var s in shells)
-            views[count++]=new(s.Id,-1,s.Point,s.Axis,s.Distance,s.Side,false,false){Cannon=s.Spec.Main.Kind+1};
+            views[count++]=new(s.Id,-1,s.Point,s.Axis,s.Distance,s.Side,false,false){Cannon=Titan.Is(s.Unit)?s.Unit:s.Spec.Main.Kind+1};
         return views;
     }
     private void TickRounds(Player player,double dt)
@@ -144,7 +144,7 @@ public sealed partial class Combat
                     V towards=default;
                     if(r.Tracking is {} target)
                     {
-                        var c=UnitCenter(target);
+                        var c=HullAim(target);
                         var moved=c-mossCenters.GetValueOrDefault(target,c);
                         if(target.Unit>0&&r.Life.Matches(target)&&target.AirUntil<=Time&&moved.Length<=110&&InSight(target,a,r.Side))
                         {

@@ -92,10 +92,15 @@ internal sealed class ArmyStudio
         else if(key is >= '1' and <= '4')channel=key-'1';
         else switch(key)
         {
-            case 'T':case 0x2601:case 0x2602:east=key=='T'?!east:key==0x2602;break;
+            case 'T':case 0x2601:case 0x2602:east=key=='T'?!east:key==0x2602;if(Titan.Is(unit))unit=Titan.Model(east);break;
             case 'V':fleet=!fleet;zoom=1;break;
             case 'Q':case 'E':
-                if(fleet){unit=1+(unit+(key=='Q'?2:0))%4;break;}
+                if(fleet)
+                {
+                    int next=((Titan.Is(unit)?4:unit-1)+(key=='Q'?4:1))%5;
+                    unit=next==4?Titan.Model(east):next+1;
+                    break;
+                }
                 int count=east?4:6;
                 body[east?1:0]=(Body+(key=='Q'?count-1:1))%count;break;
             case 38:case 40:slider=(slider+(key==38?3:1))%4;break;
@@ -219,11 +224,11 @@ internal sealed class ArmyStudio
         V sight=new V(Math.Sin(angle)*Math.Cos(incline),Math.Cos(angle)*Math.Cos(incline),Math.Sin(incline));
         V across=up.Cross(sight).Unit;
         up=sight.Cross(across);
-        V target=fleet?new V(0,0,unit switch{1=>8,2=>8,3=>0,_=>11}):new V(0,1,37+Math.Max(0,zoom-1)*21);
-        double scale=(fleet?unit switch{1=>6.13,2=>5.34,3=>4.65,_=>east?5.06:5.77}:east?6.18:suit==2?6.44:7.09)*zoom;
+        V target=fleet?new V(0,0,unit switch{1=>8,2=>8,3=>0,Titan.Colossus=>78,Titan.Rampart=>14,_=>11}):new V(0,1,37+Math.Max(0,zoom-1)*21);
+        double scale=(fleet?unit switch{1=>6.13,2=>5.34,3=>4.65,Titan.Colossus=>2.27,Titan.Rampart=>3.79,_=>east?5.06:5.77}:east?6.18:suit==2?6.44:7.09)*zoom;
         V Project(V q)=>new V(-335+(q-target).Dot(across)*scale,-37+(q-target).Dot(up)*scale,0);
         var pieces=fleet?WorldArt.Vehicle(target+sight*369,east,unit,default,Math.PI*.5,0,0,
-            previewPaint:preview):WorldArt.Soldier(a,target+sight*184,null);
+            equipment:Titan.Is(unit)?Titan.Outfitting:default,previewPaint:preview):WorldArt.Soldier(a,target+sight*184,null);
         foreach(var part in pieces)
         {
             var p=Array.ConvertAll(part.Points,Project);

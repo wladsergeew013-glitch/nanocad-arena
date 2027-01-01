@@ -12,6 +12,7 @@ internal sealed partial class ModelGallery
     private static double Now=>Stopwatch.GetTimestamp()/(double)Stopwatch.Frequency;
     private readonly UiLanguage language;
     private Scene? scene;
+    private PortColumn? column;
     private readonly int[] selection={1,1,0,0,0};
     private readonly Rig[] rigs=Enumerable.Range(0,8).Select(i=>i==3?Rig.StandardArms:new Rig(new(0,1),new(1,1),
         i%4==0?default:new(2,1),i%4==3?new(3,1):default,default)).ToArray();
@@ -24,11 +25,12 @@ internal sealed partial class ModelGallery
     private bool changed=true;
     internal bool Due=>changed||!paused&&Now>=next;
     private string L(string a,string b)=>language.Pick(a,b);
-    private int Unit=>selection[1]+1;
+    private int Unit=>selection[1]==4?Titan.Model(east):selection[1]+1;
     private bool Blade=>east&&selection[0]==3&&root==Page.Infantry;
     private WeaponSpec Kit=>Blade?Combat.Kits["knife"]:Combat.Catalog[weapon];
     private string MainName(int kind)
     {
+        if(Titan.Is(Unit))return Titan.Primary(east,language);
         if(Rig.Bastion(Unit,east))return Rig.Name(1,Gear.Left.Kind,4,language)+"  /  "+Rig.Name(2,Gear.Right.Kind,4,language);
         int sample=GalleryMesh.Sample(Unit,east,kind);
         return (sample<0?"":GalleryMesh.Name(sample)+"   ")+Rig.Name(0,kind,Unit,language,east);
@@ -36,7 +38,7 @@ internal sealed partial class ModelGallery
     private int PreviousSample;
     private int SampleId=>selection[4]+(east?3:0);
     private int RigId=>(east?4:0)+selection[1];
-    private Rig Gear=>rigs[RigId];
+    private Rig Gear=>Titan.Is(Unit)?Titan.Outfitting:rigs[RigId];
     private string Side=>east?L("Коллектив","Collective"):L("Доминион","Dominion");
     private Specialty lightRole;
     private Specialty GalleryRole=>east||selection[0]!=0?Specialty.None:lightRole;
@@ -75,7 +77,7 @@ internal sealed partial class ModelGallery
         {
             case Page.Infantry:return new[]{Open(Page.Faction,Side),Open(Page.Armor,ArmorTitle(ArmorRow)),Blade?Open(Page.Edges,BladeName):Open(Page.Families,Armory.Name(Kit,east)),Open(Page.Animation,ClipName)};
             case Page.Fleet:return new[]{Open(Page.Faction,Side),Open(Page.Chassis,Combat.ChassisName(Unit,east,language)),
-                Open(Page.Slots,MainName(Gear.Main.Kind)),Open(Page.Samples,east?"K2   K4   K7   K8":"D12   C9   P8")};
+                Titan.Is(Unit)?new Row(L("Штатные орудия","Fixed weapons"),MainName(0),Id:-1):Open(Page.Slots,MainName(Gear.Main.Kind)),Open(Page.Samples,east?"K2   K4   K7   K8":"D12   C9   P8")};
             case Page.Faction:return new Row[]{new(L("Доминион","Dominion"),Chosen:!east),new(L("Коллектив","Collective"),Id:1,Chosen:east)};
             case Page.Armor:return Enumerable.Range(0,east?4:6).Select(i=>new Row(ArmorTitle(i),Id:i,Chosen:i==ArmorRow)).ToArray();
             case Page.Edges:return Enumerable.Range(0,3).Select(i=>new Row(Combat.EdgeName(i,language),
@@ -86,7 +88,7 @@ internal sealed partial class ModelGallery
                 return new Row[]{new(L("Стойка","Idle"),Id:0,Chosen:tab==0&&!walking),new(L("Ходьба","Walk"),Id:1,Chosen:tab==0&&walking),
                 new(L("Перезарядка","Reload"),L("От первого лица","First person"),Id:2,Chosen:tab==2),Open(Page.Falls,tab==3?Fall(selection[3]):"")};
             case Page.Falls:return Enumerable.Range(0,6).Select(i=>new Row(Fall(i),Id:i,Chosen:tab==3&&selection[3]==i)).ToArray();
-            case Page.Chassis:return Enumerable.Range(0,4).Select(i=>new Row(Combat.ChassisName(i+1,east,language),Id:i,Chosen:selection[1]==i)).ToArray();
+            case Page.Chassis:return Enumerable.Range(0,5).Select(i=>new Row(Combat.ChassisName(i==4?Titan.Model(east):i+1,east,language),Id:i,Chosen:selection[1]==i)).ToArray();
             case Page.Slots:return Rig.Sockets(Unit,east).Select(i=>new Row(Rig.Socket(i,Unit,east,language),Rig.Name(i,Gear.At(i).Kind,Unit,language,east),Page.Parts,i)).ToArray();
             case Page.Parts:return Enumerable.Range(0,Rig.Count(slot)).Select(i=>new Row(slot==0?MainName(i):Rig.Name(slot,i,Unit,language,east),Id:i,Chosen:Gear.At(slot).Kind==i)).ToArray();
             case Page.Samples:return Enumerable.Range(0,east?4:3).Select(i=>new Row(Sample(i+(east?3:0)),Id:i,Chosen:selection[4]==i)).ToArray();
@@ -109,7 +111,7 @@ internal sealed partial class ModelGallery
             mounted=mode==6;tab=4;return;
         }
         tab=mode;zoom=1;elapsed=0;
-        angle=tab==5?1.18:.62;tilt=tab==5?.16:tab==3?.36:.21;
+        angle=tab==5?1.18:tab==1?-.82:.62;tilt=tab==5?.16:tab==3?.36:tab==1?.26:.21;
     }
     private void Back()
     {
@@ -182,7 +184,9 @@ internal sealed partial class ModelGallery
     private const int SelectRow=0x2000,SelectView=0x2100;
     internal int Hit(double x,double y)
     {
+        if(column!=null)return column.Hit(x,y);
         if(studio!=null)return studio.Hit(x,y);
+        if(root==Page.Fleet&&page==root&&x>=50&&x<400&&y>=634&&y<694)return 'L';
         if(y>=26&&y<108)
         {
             if(x>=1169&&x<1334)return 'C';
@@ -221,6 +225,7 @@ internal sealed partial class ModelGallery
     private int[] ViewModes=>root switch{Page.Infantry=>SoldierViews,Page.Arms=>WeaponViews,Page.Fleet when tab==4=>ModuleViews,_=>Array.Empty<int>()};
     internal void Drag(double dx,double dy)
     {
+        if(column!=null){column.Drag(dx,dy);changed=true;return;}
         if(studio!=null){studio.Drag(dx,dy);changed=true;return;}
         if(tab==2||dx==0&&dy==0)return;
         angle=Math.IEEERemainder(angle+dx*.009,Math.Tau);tilt=Math.Clamp(tilt+dy*.006,-.08,1.26);changed=true;
@@ -237,6 +242,13 @@ internal sealed partial class ModelGallery
             }
             studio.Press(key);return true;
         }
+        if(column!=null)
+        {
+            changed=true;
+            if(key is 27 or 8 or 'G' or 'L'){column=null;last=Now;return true;}
+            column.Press(key);return true;
+        }
+        if(key=='L'){column=new PortColumn(language);changed=true;last=Now;return true;}
         if(key=='C'){Customize(east);return true;}
         if(key=='G')return false;
         int n=Options().Length;
@@ -272,6 +284,7 @@ internal sealed partial class ModelGallery
                 if(Blade){edge=(edge+1)%3;if(page==Page.Edges)focus=edge;elapsed=0;}
                 else if(tab==4)Choose((selection[4]+1)%n);
                 else if(page==Page.Parts)Choose((Gear.At(slot).Kind+1)%n);
+                else if(tab==1&&Titan.Is(Unit)){column=new PortColumn(language);last=Now;}
                 else if(tab==1&&Rig.Bastion(Unit,east))
                 {
                     int arm=page==Page.Slots&&focus==0?1:2;
@@ -296,6 +309,11 @@ internal sealed partial class ModelGallery
     internal Frame Draw(double? exact=null,V? pointer=null)
     {
         if(studio!=null){changed=false;next=Now+.04;return studio.Draw(pointer??Hover);}
+        if(column!=null)
+        {
+            changed=false;next=Now+.08;
+            return column.Draw(exact??(Now-last),pointer??Hover);
+        }
         double now=Now;
         if(!paused)elapsed+=Math.Clamp(now-last,0,.12)*(slow?.25:1);
         last=now;next=now+1.0/30;changed=false;
@@ -365,9 +383,18 @@ internal sealed partial class ModelGallery
         if(page==Page.Parts)T(58,680,L("X   Сменить модуль","X   Cycle module"),19,soft);
         if(page==root&&root!=Page.Arms)
         {
-            T(57,687,L("ЛКМ   Вращать","Drag   Rotate"),18,soft);
-            T(57,727,L("Колесо   Масштаб","Wheel   Zoom"),18,soft);
-            T(57,767,root==Page.Infantry?L("J   Сменить вид","J   Switch view"):L("X   Сменить орудие","X   Next gun"),18,soft);
+            if(root==Page.Fleet)
+            {
+                R(50,638,350,55,hover=='L'?0x255762:0x173142);
+                T(65,674,L("L   Сравнить в порту","L   Compare in port"),20,mint);
+                T(57,727,L("ЛКМ   Вращать   /   Зум колёсиком","Drag to rotate   /   Wheel to zoom"),16,soft);
+            }
+            else
+            {
+                T(57,687,L("ЛКМ   Вращать","Drag   Rotate"),18,soft);
+                T(57,727,L("Колесо   Масштаб","Wheel   Zoom"),18,soft);
+            }
+            T(57,767,root==Page.Infantry?L("J   Сменить вид","J   Switch view"):Titan.Is(Unit)?L("X   Сравнить в порту","X   Compare in port"):L("X   Сменить орудие","X   Next gun"),18,soft);
         }
         if(page==Page.Edges)
         {
@@ -464,7 +491,7 @@ internal sealed partial class ModelGallery
         R(426,139,1122,648,0x122334);
         for(int i=0;i<12;i++)R(430,153+i*49,1114,1,0x192F40);
         for(int i=0;i<22;i++)R(475+i*49,145,1,550,0x192F40);
-        int current=tab==5?weapon:tab==4?SampleId:selection[tab],unit=current+1;
+        int current=tab==5?weapon:tab==4?SampleId:selection[tab],unit=tab==1?Unit:current+1;
         double tick=t%2.5;
         var kit=Kit;
         double age=kit.Shape=="rotor"&&tick<.94?tick%kit.Interval:tick;
@@ -504,6 +531,11 @@ internal sealed partial class ModelGallery
             }
             double azimuth=tab==4?angle+Math.PI:angle;
             V axis=new(Math.Sin(azimuth),-Math.Cos(azimuth),0);
+            if(tab==1&&Titan.Is(unit))
+            {
+                target=new V(0,0,east?79:14);
+                distance=east?715:396;
+            }
             var toward=axis*Math.Cos(tilt)-new V(0,0,Math.Sin(tilt));
             V eye=target-toward*distance,right=new(Math.Cos(azimuth),Math.Sin(azimuth),0);
             V up=toward.Cross(right);
@@ -522,7 +554,7 @@ internal sealed partial class ModelGallery
                 double phase=t%2;
                 int hand=phase<.91?-1:1;
                 double fromShot=phase-(hand<0?.63:.91);
-                double pulse=fromShot>=0&&!(rig.Main.Kind is 1 or 2&&hand==1)?Math.Max(0,1-fromShot*8):0;
+                double pulse=fromShot>=0&&!(rig.Main.Kind is 1 or 2&&hand==1)?BarrelMotion.Pulse(fromShot,rig.Cannon(2,east)):0;
                 body=WorldArt.Vehicle(eye,east,2,default,0,0,t,yaw:.57596*Math.Sin(t*Math.PI*.5),
                     elevation:.10472+.08727*Math.Sin(t*Math.PI),equipment:rig,flash:pulse,emitterSide:hand);
             }
@@ -543,9 +575,11 @@ internal sealed partial class ModelGallery
                 }
                 if(socket!=0&&part.Kind==0)return 0;
                     double interval=socket==0?gear.Cycle(unit):Rig.Interval(part,unit);
-                    return Math.Max(0,1-((t+interval*socket*.23)%interval)*8);
+                    return BarrelMotion.Pulse((t+interval*socket*.23)%interval,socket==0&&gear.Cannon(unit,east));
                 }
-                var pods=new Pods(new(.35*Math.Sin(t),.1,Flash(1)),new(-.4*Math.Sin(t),.1,Flash(2)),new(0,0,Flash(3)));
+                ServoPose Pod(int i,double yaw)=>new(yaw,.1,Flash(i))
+                {Bore=unit==Titan.Rampart&&((int)(t/Rig.Interval(gear.At(i),unit)+i*.23)&1)!=0?-1:1};
+                var pods=new Pods(Pod(1,.35*Math.Sin(t)),Pod(2,-.4*Math.Sin(t)),new(0,0,Flash(3)));
                 body=WorldArt.Vehicle(eye,east,unit,default,0,t*65,t,yaw:.46*Math.Sin(t),elevation:.12+.1*Math.Sin(1.7*t),
                     equipment:gear,poses:pods,flash:Flash(0),emitterSide:(int)(t/gear.Cycle(unit))%2==0?-1:1);
             }

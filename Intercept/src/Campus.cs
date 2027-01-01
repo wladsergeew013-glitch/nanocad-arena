@@ -7,7 +7,7 @@ public readonly record struct CampusView(int Lab,int Works,Purchase? Constructio
 public readonly record struct Strength(int Men,int MenMax,int Ground,int GroundMax,int Air,int AirMax)
 {
     public bool East {get;init;}=default;
-    internal bool Fits(int model)=>model is >=1 and <=4&&(model==3?
+    internal bool Fits(int model)=>(model is >=1 and <=4||model==Titan.Model(East))&&(model==3?
         Air+Combat.Seats(model,East)<=AirMax:Ground+Combat.Seats(model,East)<=GroundMax);
 }
 public sealed partial record CombatSnapshot
@@ -100,8 +100,8 @@ public sealed partial class Combat
     }
     internal static ShelterWall AssemblyHull(V p)=>new(p-new V(28,34,64),p+new V(28,34,16),0);
 
-    // The Hive and the Bastion walk. The Monolith and the tank use tracks.
-    internal static int Seats(int model,bool east)=>model switch{1 or 3=>2,2=>east?3:4,4=>east?4:3,_=>0};
+    // Capacity is paid in ground or flight slots. A superheavy needs the whole advanced bay.
+    internal static int Seats(int model,bool east)=>model switch{Titan.Rampart or Titan.Colossus=>6,1 or 3=>2,2=>east?3:4,4=>east?4:3,_=>0};
     private int CountGround(Base group,bool air)
     {
         int count=0;
@@ -130,10 +130,12 @@ public sealed partial class Combat
     internal static string ProductionBlock(CampusView campus,Strength cap,int model,UiLanguage lang)
     {
         if(campus.Works==0)return lang.Pick("Нужен завод   /   M → J","Factory required   /   M → J");
-        if(model==3&&campus.Works<2)return lang.Pick("Нужен завод II   /   M → J","Factory II required   /   M → J");
+        if((model==3||Titan.Is(model))&&campus.Works<2)return lang.Pick("Нужен завод II   /   M → J","Factory II required   /   M → J");
         return cap.Fits(model)?"":model==3?lang.Pick("Лимит авиации","Air limit reached"):lang.Pick("Лимит техники","Ground limit reached");
     }
     private string FactoryBlock(Base group,int model,UiLanguage lang)=>
+        Titan.Is(model)&&(model!=Titan.Model(Allied(group)?Side<0:Side>0)||group.Vehicles.Any(v=>v.Unit==model))?
+            lang.Pick("Сверхтяжёлая машина уже в строю","Superheavy already deployed"):
         ProductionBlock(new(group.HQ.Lab,group.HQ.Works,null,0),LimitsFor(group),model,lang);
 
     private bool OrderCampus(Base team,Purchase kind,bool staff)

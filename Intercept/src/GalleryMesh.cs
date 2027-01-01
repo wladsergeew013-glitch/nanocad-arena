@@ -62,7 +62,7 @@ internal sealed class GalleryMesh
         double width,int kind,double span,double flash,int hand)
     {
         Span<V> points=stackalloc V[neutral.Length];
-        double recoil=stroke*Size*width*Math.Clamp(flash,0,1);
+        double recoil=width*(kind==3?stroke*Size*BarrelMotion.Stroke(flash):BarrelMotion.Slide(2,kind,flash));
         double tubeLength=(span-Size*.443)/(reach-.443);
         for(int i=0;i<points.Length;i++)
         {

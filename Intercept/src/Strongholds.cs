@@ -34,7 +34,7 @@ public static class Strongholds
     internal static bool InCompound(V point,bool east)=>
         (point-Position(east)).Length<460||(point-Forecourt(east)).Length<460;
     public static V Bay(bool east)=>Forecourt(east)+new V(east?-6:6,east?207:-207,64.03);
-    internal static double Scale(int unit)=>unit==1?1.68:unit is 2 or 4?1.96:1.9;
+    internal static double Scale(int unit)=>Titan.Is(unit)?2.22:unit==1?1.68:unit is 2 or 4?1.96:1.9;
     internal static double HullOffset(int unit)=>unit==3?62:26*Scale(unit)-64;
     // A separate apron keeps landings clear of the main vehicle exit.
     public static V FlightPad(bool east)=>Bay(east)+new V(east?-254:254,east?-652:652,0);

@@ -118,6 +118,32 @@ internal static partial class WorldArt
         }
         if(shot.Kind==TrailKind.Laser)
         {
+            if(shot.Machine&&shot.Size>3)
+            {
+                double pulse=Math.Min(1,2.4*(1-t));
+                yield return Beam(a,b,shot.Size*pulse*2.35,0x299DCE) with{Opacity=38};
+                yield return Beam(a,b,shot.Size*pulse*1.52,0x31C5C6) with{Opacity=70};
+                yield return Beam(a,b,3.2*pulse,0x168DB6);
+                yield return Beam(a,b,2.06*pulse,shot.Color);
+                yield return Beam(a,b,1.04*pulse,0xEDFFFD);
+                // The emitter is a lens, the impact throws a fan of hot fragments.
+                yield return Star(a,13*pulse,0x7DF9E3) with{Opacity=72};
+                yield return Star(a,7*pulse,0xE2FFFF);
+                yield return Star(b,14*pulse,0x52FFE1) with{Opacity=66};
+                yield return Star(b,5.5*pulse,0xF5FFFF);
+                double seed=shot.Time*77;
+                for(int i=0;i<7;i++)
+                {
+                    double phi=seed+i*2.39996;
+                    V axis=right*Math.Cos(phi)+up*Math.Sin(phi);
+                    V outward=axis*(10+3.1*i)-d.Unit*(6+i*1.65);
+                    V tip=b+outward*(.44+t)-Z*(t*t*10);
+                    V width=(right*Math.Sin(phi)-up*Math.Cos(phi))*pulse*(1+i%3*.37);
+                    V tail=tip-outward*.42;
+                    yield return new(new[]{tip,tail+width,tail-width},i%3==0?0x70D7FD:0xFFE9AC,FaceId:-5013);
+                }
+                yield break;
+            }
             yield return Beam(a,b,1.92*(1-t),0x1986EF);
             yield return Beam(a,b,.99*(1-t),0x74EFFF);
             yield return Beam(a,b,.42*(1-t),0xFFFFFF);

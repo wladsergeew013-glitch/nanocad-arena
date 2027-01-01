@@ -25,6 +25,12 @@ internal readonly struct Mount
         Side=z.Cross(flat);
         Along=flat*Math.Cos(pitch)+z*Math.Sin(pitch);
         Up=Along.Cross(Side);
+        if(Titan.Is(unit))
+        {
+            Pivot=Titan.Pivot(unit,forward);
+            Width=1;Span=Titan.Span(unit);Port=Titan.Port(unit);sample=-2;
+            return;
+        }
         Span=module switch{2=>74,3=>28,1=>40,_=>54};
         sample=GalleryMesh.Sample(unit,east,module);
         Port=!east?0:unit switch{2=>HivePort,1=>18,4=>20,_=>0};
@@ -33,7 +39,7 @@ internal readonly struct Mount
         else Pivot+=z*(unit==3?-8:11)*Width;
     }
     internal V Local(double a,double b=0,double h=0)=>Pivot+(Along*a+Side*b+Up*h)*Width;
-    internal V Tip(int module,int hand)=>Local(Span,Port!=0?hand*Port:sample>=0?hand*GalleryMesh.Offset(sample)*GalleryMesh.Size:
+    internal V Tip(int module,int hand)=>Local(Span,sample==-2?hand*Port:Port!=0?hand*Port:sample>=0?hand*GalleryMesh.Offset(sample)*GalleryMesh.Size:
         module switch{0=>hand*6,1=>0,3=>hand*13,_=>0});
 }
 // Same support plane, bob and scale as the vehicle mesh. Convert in both
@@ -63,11 +69,11 @@ public sealed partial class Combat
     private VehicleFrame FrameFor(Base b,bool east)=>new(scene,b.Unit,east,b.Position,b.Course,Time,b.Air,b.Glide!=null);
     private bool Machine(Base b)=>Allied(b)?Side<0:Side>0;
     private static Mount Model(Base b,bool east)=>new(b.Unit,east,b.Module,b.Course,b.Azimuth,b.Elevation);
-    private static double LowerLimit(int unit)=>unit==3?-Math.PI/2:-.56;
+    private static double LowerLimit(int unit)=>unit==3?-Math.PI/2:unit==Titan.Colossus?-1.17:unit==Titan.Rampart?-.193:-.56;
     private static double UpperLimit(int unit,int module)=>unit==3||module==3?Math.PI/2:1.13;
     private static void Slew(Base b,double yaw,double pitch,double dt)
     {
-        double step=dt*(b.Unit is 2 or 4?2.45:3.85);
+        double step=dt*(Titan.Is(b.Unit)?1.62:b.Unit is 2 or 4?2.45:3.85);
         b.Azimuth=Math.IEEERemainder(b.Azimuth+Math.Clamp(AngleTo(b.Azimuth,yaw),-step,step),Math.Tau);
         b.Elevation+=Math.Clamp(Math.Clamp(pitch,LowerLimit(b.Unit),UpperLimit(b.Unit,b.Module))-b.Elevation,-step,step);
     }

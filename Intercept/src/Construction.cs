@@ -85,7 +85,7 @@ public sealed partial class Combat
             foreach(var v in BaseFor(s.Owner>0).Vehicles)
             {
                 if(v.Unit==0||v.AirUntil>Time||v.Unit==3&&!Tech.Has(mask,10))continue;
-                var point=UnitCenter(v);var range=(point-origin).Length;
+                var point=HullAim(v);var range=(point-origin).Length;
                 if(range>=distance||v.Unit!=3&&range>=380||FireTrace(origin,point,target:v)<.999)continue;
                 targetVehicle=v;distance=range;
             }
@@ -93,7 +93,7 @@ public sealed partial class Combat
             {
                 bool air=vehicle.Unit==3;
                 // The tower, not its target, emits the report.
-                RapidTrace(origin,UnitCenter(vehicle),s.Owner<0);
+                RapidTrace(origin,HullAim(vehicle),s.Owner<0);
                 WorldSound(s.Owner<0?Sound.Lattice:Sound.Coax,origin);
                 HitUnit(vehicle,air?14:vehicle.Unit is 2 or 4?5:9,false);continue;
             }

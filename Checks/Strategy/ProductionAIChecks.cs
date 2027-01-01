@@ -168,6 +168,16 @@ public sealed partial class Combat
         team.Power=Energy[9];
         Check(ProductionChoice(team,east)==3,"launch when the hangar fully charges");
         Reset();
+        int flagship=Titan.Model(east);
+        var guard=Build(walker);
+        Check(guard.Unit==walker,"armoured escort before a superheavy");
+        if(local)TeamCredits=5000;else enemyCredits=5000;
+        var flagshipUnit=Build(flagship);
+        Check(flagshipUnit.GearSet==Titan.Outfitting&&LimitsFor(team).Ground==Seats(1,east)+Seats(walker,east)+6,
+            "factory equips one superheavy and accounts for its full weight");
+        if(local)TeamCredits=5000;else enemyCredits=5000;
+        Check(ProductionChoice(team,east)!=flagship,"no second superheavy");
+        Reset();
         team.AlertUntil=Time+5;
         Check(Build(walker).GearSet.Armed,"defend the factory");
         Reset();

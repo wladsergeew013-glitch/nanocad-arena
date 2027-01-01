@@ -165,9 +165,9 @@ public sealed partial class Combat
             int idx=postsInPlay.IndexOf(held);
             if(idx>=0)postsInPlay[idx]=held with{Driver=-1};
         }
-        ClearSight();strike=default;spentLauncher=-5;run=0;stock=default;projecting=singleReady=tubeCarried=callsOpen=false;chair=null;mannedPort=-1;
+        EndChain();ClearSight();strike=default;spentLauncher=-5;run=0;stock=default;projecting=singleReady=tubeCarried=callsOpen=false;chair=null;mannedPort=-1;
     }
-    private void ResetCalls(){EndRun();postsInPlay.Clear();attacks.Clear();departing.Clear();deckRounds.Clear();gunRounds=0;cruiser=null;cruiserCaller=null;}
+    private void ResetCalls(){EndRun();ResetMerit();postsInPlay.Clear();attacks.Clear();departing.Clear();deckRounds.Clear();gunRounds=0;cruiser=null;cruiserCaller=null;}
     private bool DroppingTube=>Time>=spentLauncher&&Time-spentLauncher<.38;
     private SupportCalls CallView()=>new(run,tickets,callsOpen,singleReady||WatchingShot||DroppingTube,AtGun,chair?.Charge??0,postsInPlay.ToArray())
     {Carried=tubeCarried,Strikes=stock.Strikes,Cruisers=stock.Cruisers,Budget=callsOpen||projecting||singleReady?BudgetView():default,Radar=Progression?Radar(Side<0):default,
@@ -374,7 +374,7 @@ public sealed partial class Combat
                 if(b.TargetId< -1&&b.WeaponId!="knife"&&Time>=b.NextShot&&(b.HasTube||StaffCanOrder(team,1))&&
                     TrackedVehicle(b) is {} enemy)
                 {
-                    var target=UnitCenter(enemy);
+                    var target=HullAim(enemy);
                     double range=(target-b.Eye).Length;
                     if(range is >145 and <920&&!CanEngage(b,enemy,range)&&InSight(enemy,b.Eye,b.IsCt?-1:1))
                     {

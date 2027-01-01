@@ -17,22 +17,24 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     internal double Guard=>Armor.Kind switch{1=>-.16+.02*(Armor.Grade-1),2=>.18+.04*(Armor.Grade-1),_=>0};
     internal double Impact(int unit)=>Main.Boost*((unit,Main.Kind) switch
     {
+        (Titan.Rampart,_)=>286,(Titan.Colossus,_)=>219,
         (_,3)=>37,(1,0)=>16,(1,1)=>14,(2 or 4,0)=>155,(2 or 4,1)=>118,(2 or 4,2)=>198,
         _=>(unit is 2 or 4?63:unit==3?45:33)*(Main.Kind==2?1.57:Main.Kind==1?.78:1)
     });
     internal double Cycle(int unit)=>(unit,Main.Kind) switch
     {
+        (Titan.Rampart,_)=>1.15,(Titan.Colossus,_)=>2.65,
         (_,3)=>2.7,(_,2)=>1.1,(1,0)=>.102,(1,1)=>.09,(2 or 4,1)=>1.28,(2 or 4,0)=>1.16,(_,1)=>.19,_=>unit is 2 or 4?.59:.31
     };
-    internal bool Cannon(int unit,bool east)=>(unit==2||unit==4&&east)&&Main.Kind!=3;
+    internal bool Cannon(int unit,bool east)=>(Titan.Is(unit)||unit==2||unit==4&&east)&&Main.Kind!=3;
     internal double Reach=>36*(Main.Kind switch{1=>96,2=>102,_=>90});
     internal double ShellHull(double direct)=>direct*(Main.Kind switch{1=>.56,2=>1.35,_=>1});
     internal static double FistHull(double direct)=>direct*.77;
     internal double Velocity=>Main.Kind switch{1=>1836,2=>2520,_=>2160};
-    internal double Radius(int unit)=>unit is 2 or 4?Main.Kind switch{0=>216,1=>288,2=>162,_=>0}:0;
-    internal double Splash(int unit)=>Radius(unit)>0?Main.Boost*(Main.Kind switch{1=>156,2=>97,_=>129}):0;
+    internal double Radius(int unit)=>unit==Titan.Colossus?396:unit==Titan.Rampart?234:unit is 2 or 4?Main.Kind switch{0=>216,1=>288,2=>162,_=>0}:0;
+    internal double Splash(int unit)=>unit==Titan.Colossus?225:unit==Titan.Rampart?157:Radius(unit)>0?Main.Boost*(Main.Kind switch{1=>156,2=>97,_=>129}):0;
     internal static double Pulse(Part p)=>(p.Kind switch{1=>9,2=>26,3=>18,_=>0})*p.Boost;
-    internal static double Interval(Part p,int unit)=>p.Kind switch{1=>unit==2?.136:.42,2=>1.45,3=>.82,_=>0};
+    internal static double Interval(Part p,int unit)=>unit==Titan.Colossus?.109:unit==Titan.Rampart?.141:p.Kind switch{1=>unit==2?.136:.42,2=>1.45,3=>.82,_=>0};
     internal static DamageType Effect(int kind)=>kind switch{1=>DamageType.Rapid,2=>DamageType.Siege,3=>DamageType.Air,_=>DamageType.Standard};
     // The main gun on the flyer has a separate anti-vehicle charge. Using
     // rifle ammunition here made both standard and rapid shots do zero
@@ -50,6 +52,7 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     internal static string Name(int slot,int kind,int unit,UiLanguage lang,bool east=false)
     {
         string L(string a,string b)=>lang.Pick(a,b);
+        if(Titan.Is(unit)&&slot!=4)return slot==0?Titan.Primary(east,lang):east?L("Термолуч","Heat ray"):L("Автопушка","Autocannon");
         if(Bastion(unit,east)&&slot is 1 or 2)return kind switch{
             0=>L("Силовая клешня","Power claw"),1=>L("Пулемёт","Heavy MG"),
             2=>L("Ударная пушка","Siege gun"),_=>L("Зенит","Zenith")};
@@ -68,7 +71,7 @@ public readonly record struct Rig(Part Main,Part Left,Part Right,Part Crown,Part
     }
     internal static readonly int[][] Slots={Array.Empty<int>(),new[]{0,1,4},new[]{0,1,2,4},new[]{0,1,2,4},new[]{0,1,2,3,4}};
     private static readonly int[] ArmSockets={1,2,4};
-    internal static int[] Sockets(int unit,bool east)=>Bastion(unit,east)?ArmSockets:Slots[unit];
+    internal static int[] Sockets(int unit,bool east)=>Titan.Is(unit)?Array.Empty<int>():Bastion(unit,east)?ArmSockets:Slots[unit];
     internal static int Count(int slot)=>slot==4?3:4;
     // The basic main weapon and the walker's fist are real weapons.
     // Unused turrets and an empty armor slot have nothing to improve.
@@ -91,6 +94,7 @@ public readonly record struct ServoPose(double Yaw,double Pitch,double Pulse)
 {
     public double Slam {get;init;}=default;
     public double Seize {get;init;}=default;
+    public int Bore {get;init;}=default;
 }
 public readonly record struct Pods(ServoPose Left,ServoPose Right,ServoPose Crown)
 {

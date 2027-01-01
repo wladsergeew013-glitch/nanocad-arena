@@ -9,7 +9,7 @@ public sealed partial class Scene
     private readonly GeometryScratch[] poses=Enumerable.Range(0,Math.Clamp(Environment.ProcessorCount-1,1,7))
         .Select(_=>new GeometryScratch()).ToArray();
 
-    private void BuildFormation(CombatSnapshot combat,V eye)
+    private void BuildFormation(CombatSnapshot combat,V eye,V forward,double focal)
     {
         int count=visibleActors.Count;
         if(count==0)return;
@@ -24,8 +24,11 @@ public sealed partial class Scene
                 var actor=visibleActors[i];
                 if(actor.Fall>0)continue;
                 int? outline=combat.TeamColorOutlines&&actor.Veil<=0?Banner.Color(actor.IsCt):null;
-                // Same hands, armour and weapon throughout the entire field.
-                formation[i]=WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,scratch:arena);
+                // Screen size depends on the lens, including optics and vehicle zoom.
+                double depth=(actor.Eye-eye).Dot(forward);
+                formation[i]=!combat.Bomb.Enabled&&depth>focal*1.04&&actor.Veil<=0&&!actor.Throw.Active&&!actor.Thrust&&actor.CareGoal==null&&actor.DressingPoint==null&&actor.Arm.Punch<=0
+                    ?WorldArt.DistantTroop(actor,eye,arena,depth>focal*2.38)
+                    :WorldArt.Soldier(actor,eye,outline,combat.Bomb.Enabled,combat.Bomb.Enabled||depth<focal*.60,arena);
             }
         }
         if(workers==1)Build(0);

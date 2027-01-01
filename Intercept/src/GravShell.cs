@@ -140,7 +140,7 @@ internal static partial class WorldArt
         m.Round(well-z*2,well,x,14.8*k,14.7*k,power,.98,fine);
     }
 
-    private static void GravHead(Mesh m,V v,Mount rig,int kind,bool tank)
+    private static void GravHead(Mesh m,V v,Mount rig,int kind,bool tank,double pulse,int hand)
     {
         const int carbon=0x172333,steel=0x51677C,skin=0x197984,pearl=0xBEDCE4,
             pale=0x49BDB6,shadow=0x245664,power=0x5DFFDA;
@@ -155,7 +155,8 @@ internal static partial class WorldArt
         for(int s=-1;s<=1;s+=2)
         {
             double port=s*rig.Port;
-            V P(double l,double h=0,double b=0)=>v+rig.Local(l,port+b*s,h);
+            double drop=0;
+            V P(double l,double h=0,double b=0)=>v+rig.Local(l-drop,port+b*s,h);
             var u=rig.Up;
             // Each outer cradle follows the elevation independently of the lid.
             m.Round(A(0,10*s),P(0,0,2),x,7.21*w,7.21*w,steel,.74,fine);
@@ -169,6 +170,7 @@ internal static partial class WorldArt
             m.Round(P(-.3,0,6.7),P(-.3,0,8.32),u,4.61*w,4.61*w,carbon,.94,fine);
             m.Round(P(-.3,0,8.32),P(-.3,0,8.64),u,3.27*w,3.27*w,hot,.76,fine);
             Tube(14,19,5.33,steel,.94);
+            if(s==hand)drop=BarrelMotion.Slide(tank?4:1,kind,pulse);
             Tube(19,22,4.61,hot);
             Tube(22,span-3.1,kind is 1 or 3?4.71:3.72,carbon,kind==2?.61:.82);
             if(kind==2)

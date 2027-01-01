@@ -82,7 +82,7 @@ public sealed partial class Combat
         if(!MapOpen)mapExpanded=false;
         if(!MapOpen&&(!Dead||awaitDeployment))mapView=default;
         mapPanning=false;
-        delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
+        manageFleet=false;delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=mapView.Plot(cursor);
         if(!mapView.Inside(pointer))pointer=mapView.Origin;
         awaitDeployment=false;
@@ -149,7 +149,14 @@ public sealed partial class Combat
                 else if(hit!=0)WorkshopKey(hit);
                 return;
             }
-            int action=Hangar.Action(pointer,Side<0);
+            if(SpecialPanel)
+            {
+                int choice=PassScreen.Action(pointer);
+                if(choice!=0)SpecialKey(choice);
+                return;
+            }
+            int action=Hangar.Action(pointer,Side<0,manageFleet);
+            if(action>=Hangar.FirstLine){FactoryClick(action);return;}
             if(action is >= '6' and <= '9')ViewVehicle(action=='6'?4:action-'6');
             else if(action!=0)Command(action);
             return;

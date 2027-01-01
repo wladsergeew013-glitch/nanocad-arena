@@ -55,7 +55,7 @@ public sealed partial class Combat
             Start();Supply();Keys('T','P');
             bool east=team==Team.CT;
             int tankColumn=team==Team.T?2:1,fortColumn=3-tankColumn;
-            void Open(int col)=>Click(-562+375*col,74);
+            void Open(int col)=>Click(Hangar.Column(col),74);
             void Select(int slot)=>Click(-749+(slot+.5)*847/Rig.Sockets(g.bench,east).Length,-185);
             void Option(int variant)=>Click(385,209-80*variant);
             void Buy()=>Click(474,-371);
@@ -188,7 +188,7 @@ public sealed partial class Combat
             Start();
             Keys('T');
             Test(!g.autoEconomy&&!g.home.HQ.Engineers&&g.home.HQ.AutoCrew,"manual HQ keeps pilot service");
-            Click(522,-362);
+            Click(525,282);Click(522,-362);
             Test(g.home.HQ.Engineers&&!g.autoEconomy,"engineers independent");
             Click(194,-369);
             Test(!g.home.HQ.AutoCrew&&g.home.HQ.Engineers,"crew independent");
@@ -333,7 +333,7 @@ public sealed partial class Combat
             Start();
             // Pause planning by withholding funds. Exercise the pointer and keys.
             g.TeamCredits=0;
-            Click(-260,-363);Keys('8');Click(-94,-362);Keys('9');
+            Keys('K');Click(-260,-363);Keys('8');Click(-94,-362);Keys('9');
             var hq=g.home.HQ;
             Test(hq.Queue.Select(t=>(t.Unit,t.Seat)).SequenceEqual(new[]{(2,Delivery.Player),(3,Delivery.Reserve)}),"stored recipients in FIFO");
             Keys('Q','6');

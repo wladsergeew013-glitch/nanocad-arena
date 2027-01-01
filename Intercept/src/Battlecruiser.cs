@@ -236,7 +236,7 @@ public sealed partial class Combat
             target=center;best=score;
         }
         foreach(var v in BaseFor(c.Side>0).Vehicles)
-            if(v.Unit is >0 and not 3&&v.AirUntil<=Time)Acquire(UnitCenter(v),v);
+            if(v.Unit is >0 and not 3&&v.AirUntil<=Time)Acquire(HullAim(v),v);
         foreach(var b in Bots)
             if(b.Alive&&b.IsCt==(c.Side>0)&&SpotBot(b,muzzle))Acquire(b.Eye-new V(0,0,24));
         if(c.Side!=Side&&!Dead&&!Driving&&!landingPlayer&&SpotPlayer(muzzle))Acquire(player.Eye-new V(0,0,24));

@@ -46,7 +46,7 @@ public sealed partial class Combat
     private V lastLanding;
     private CameraPose chase;
     public bool Driving=>cabin!=null;
-    internal static double MaxVelocity(int unit)=>unit==1?305:unit is 2 or 4?159:432;
+    internal static double MaxVelocity(int unit)=>unit==Titan.Rampart?106:unit==Titan.Colossus?117:unit==1?305:unit is 2 or 4?159:432;
     private static double ApproachSpeed(double current,double target,double amount)
         =>current+Math.Clamp(target-current,-amount,amount);
     private static V Heading(double angle)=>new(Math.Cos(angle),Math.Sin(angle),0);
@@ -182,7 +182,7 @@ public sealed partial class Combat
         {
             int k=i%2==0?1:-1;
             var d=Heading(course+k*(Math.PI/2+(i/2%2==0?1:-1)*((i/2+1)/2)*Math.PI/6));
-            if(!scene.TryWalk(origin,d*(unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
+            if(!scene.TryWalk(origin,d*(Titan.Is(unit)?unit==Titan.Rampart?202:166:unit is 2 or 4?122:84),out var p,35)||scene.Trace(origin,p)<.999||
                Bots.Any(b=>b.Alive&&(b.Eye-p).Length<38)||(!Dead&&!Driving&&(lastEye-p).Length<38)||
                NearestVehicle(rival,p,65,false)!=null||NearestVehicle(home,p,65,false)!=null)continue;
             return p;
@@ -232,7 +232,7 @@ public sealed partial class Combat
         double target=throttle*top*(boosting?1.38:throttle<0?.55:1);
         driveSpeed=ApproachSpeed(driveSpeed,target,dt*top*(brake?4.7:throttle==0?1.65:1.28));
         if(braking&&driveSpeed==0)braking=false;
-        double turn=braced?0:-Math.Clamp(input.Strafe,-1,1)*dt*(home.Unit is 2 or 4?1.57:2.16)*RoleRate(CareerRole.Pilot,true);
+        double turn=braced?0:-Math.Clamp(input.Strafe,-1,1)*dt*(Titan.Is(home.Unit)?1.05:home.Unit is 2 or 4?1.57:2.16)*RoleRate(CareerRole.Pilot,true);
         double course=Math.IEEERemainder(home.Course+turn,Math.Tau);
         if(turn!=0)
         {
@@ -275,7 +275,7 @@ public sealed partial class Combat
         if(cabin is not {} player)return;
         var center=UnitCenter(home);
         double yaw=Math.PI/2-home.Course+orbit;
-        var anchor=home.Unit==3?center+home.Air.Up(home.Course)*43:center+new V(0,0,home.Unit is 2 or 4?65:48);
+        var anchor=home.Unit==3?center+home.Air.Up(home.Course)*43:center+new V(0,0,Titan.Is(home.Unit)?Titan.Camera(home.Unit):home.Unit is 2 or 4?65:48);
         double linkPitch=home.Unit==3?drivePitch:drivePitch+GroundCabinRise;
         var side=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         V arm=default;
@@ -294,8 +294,22 @@ public sealed partial class Combat
             }
             else
             {
-                double elevation=Math.Clamp(290*Math.Tan(.29-drivePitch)-(home.Unit is 2 or 4?65:48),-12,190);
-                arm=new V(-Math.Sin(yaw)*290,-Math.Cos(yaw)*290,elevation);
+                bool big=Titan.Is(home.Unit);
+                double back=home.Unit==Titan.Colossus?543:big?459:290;
+                double height=big?Titan.Camera(home.Unit):home.Unit is 2 or 4?65:48;
+                if(big)
+                {
+                    // Orbit around the top of the armoured shell. Keep the crest
+                    // below the reticle even when looking down toward infantry.
+                    var ray=SightAxis(yaw,drivePitch);
+                    double roof=home.Unit==Titan.Colossus?138:34;
+                    arm=new V(0,0,roof)-ray*back+side.Cross(ray)*(.163*back);
+                }
+                else
+                {
+                    double elevation=Math.Clamp(back*Math.Tan(.29-drivePitch)-height,-12,190);
+                    arm=new V(-Math.Sin(yaw)*back,-Math.Cos(yaw)*back,elevation);
+                }
             }
             double clear=scene.Trace(anchor,anchor+arm);
             // A ray to the roof alone can leave a low roof in front of the wheels.

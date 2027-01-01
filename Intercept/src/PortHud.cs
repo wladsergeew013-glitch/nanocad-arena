@@ -181,6 +181,7 @@ internal static class PortHud
                 }
             }
             Dashboard.Draw(shapes,labels,game,view);
+            PassScreen.Medal(shapes,labels,game);
             if(!game.Drive.Active)
             {
             FieldMeters.Defense(shapes,labels,game);

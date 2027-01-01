@@ -5,6 +5,8 @@ internal sealed partial class GameWindow
     // sheet use identical lighting and paint, including the selectable sockets.
     private static void ArmorReview(Action<string,Frame> save,TextWriter report)
     {
+        ReviewColumn(save,report);
+        SuperheavyReview(save,report);
         void Pair(string key,string title,bool east,int unit,string[] captions,Rig[] fits,double[] angles,double rise,double movement=0,int other=0)
         {
             var frame=new Frame(new(),default,0,0){Flames=new()};
@@ -51,6 +53,10 @@ internal sealed partial class GameWindow
         Pair("gravity-back","МОНОЛИТ",true,4,["ПРОТИВ ПЕХОТЫ","ПРОТИВ БРОНИ"],[Main(1),Main(2)],[2.25,-.49],.38);
         Pair("carrier","МОДУЛЬНАЯ ПЛАТФОРМА",false,2,["D12   СПАРЕННАЯ","C9   ПРОТИВ БРОНИ"],[Main(0),Main(2)],[-.67,.79],.41);
         Pair("carrier-rear","МОДУЛЬНАЯ ПЛАТФОРМА",false,2,["ОСКОЛОЧНАЯ","P8   ПРОТИВ АВИАЦИИ"],[Main(1),Main(3)],[.85,-2.36],.45,22);
+        Pair("rampart","ИСПОЛИН   /   СВЕРХТЯЖЁЛЫЙ ТАНК",false,Titan.Rampart,["СПАРЕННАЯ «ГРОМ»","БОРТОВЫЕ АВТОПУШКИ"],[default,default],[-.81,2.38],.48,10);
+        Pair("rampart-low","ИСПОЛИН",false,Titan.Rampart,["ЛОБОВАЯ БРОНЯ","ХОДОВАЯ"],[default,default],[.26,-1.34],.24);
+        Pair("spire","КОЛОСС   /   ПЛАЗМЕННОЕ ЯДРО",true,Titan.Colossus,["ДВА ЛАЗЕРА","ОПОРНЫЙ УЗЕЛ"],[default,default],[-.56,2.38],.23,11);
+        Pair("spire-side","КОЛОСС",true,Titan.Colossus,["СПЕРЕДИ","ПРОФИЛЬ"],[default,default],[.03,-1.27],.11);
         var a=Rig.StandardArms;
         var b=a with{Left=new(2,2),Right=new(2,2)};
         Pair("bastion-quarter","БАСТИОН",false,4,["ПУЛЕМЁТ   /   СИЛОВАЯ КЛЕШНЯ","ДВЕ ПУШКИ"],[a,b],[-.65,.45],.24);

@@ -4,7 +4,7 @@ public sealed partial class Combat
     internal static string Attachment(int n,UiLanguage lang)=>n switch{
         1=>lang.Pick("Против пехоты","Crowd control"),2=>lang.Pick("Против брони","Anti-armor"),
         3=>lang.Pick("ПВО","Air only"),_=>lang.Pick("Спаренный","Twin")};
-    internal static string Loadout(int n,int unit,UiLanguage lang)=>unit==1&&n==0?lang.Pick("Пулемёт","Machine gun"):
+    internal static string Loadout(int n,int unit,UiLanguage lang)=>Titan.Is(unit)?Titan.Primary(unit==Titan.Colossus,lang):unit==1&&n==0?lang.Pick("Пулемёт","Machine gun"):
         unit==2&&n==1?lang.Pick("Осколочный","Fragmentation"):
         unit!=3?Attachment(n,lang):n switch
     {
@@ -13,7 +13,7 @@ public sealed partial class Combat
     };
     private void FitVehicle(int type)
     {
-        if(home.Unit==0)return;
+        if(home.Unit==0||Titan.Is(home.Unit))return;
         if(Rig.Bastion(home.Unit,Side<0)){ViewVehicle(4);return;}
         if(type<0||type>=Rig.Count(0)||home.Module==type)return;
         var gear=home.HQ.Equipment[home.Unit];
@@ -105,18 +105,17 @@ internal static partial class WorldArt
 {
     private static void FitVisual(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near,double flash,int hand)
     {
-        int band=east?0x42F5C4:0xF47E38;
         int sample=GalleryMesh.Sample(unit,east,type);
         if(east&&unit==2)
         {
             m.Gear=true;
-            HiveHead(m,center,rig,type);
+            HiveHead(m,center,rig,type,flash,hand);
             m.Gear=false;
         }
         else if(east&&unit is 1 or 4)
         {
             m.Gear=true;
-            GravHead(m,center,rig,type,unit==4);
+            GravHead(m,center,rig,type,unit==4,flash,hand);
             m.Gear=false;
         }
         else if(sample>=0)
@@ -126,16 +125,17 @@ internal static partial class WorldArt
             CarrierMantlet(m,center,rig,type,flash,hand);
             m.Gear=false;
         }
-        else StandardHead(m,type,unit,east,center,rig,near);
+        else StandardHead(m,type,unit,east,center,rig,near,flash,hand);
         if(flash>0)
         {
-            V tip=center+rig.Tip(type,hand);
-            double j=rig.Width*(.55+.45*flash);
-            m.Round(tip,tip+rig.Along*(22*j),rig.Side,10*j,10*j,type==2?0xD9B6FF:band,.06);
-            m.Part(tip-rig.Up*(3*j),tip+rig.Along*(15*j),rig.Side,4*j,14*j,0xFFF6CA,.06);
+            double slide=BarrelMotion.Slide(unit,type,flash)*rig.Width;
+            V tip=center+rig.Tip(type,hand)-rig.Along*slide;
+            bool cannon=unit is 2 or 4&&type!=3;
+            m.MuzzleBlast(tip,rig.Along,rig.Side,(cannon?type==2?7.2:5.9:3.74)*rig.Width,
+                flash,east,cannon,hand);
         }
     }
-    private static void StandardHead(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near)
+    private static void StandardHead(Mesh m,int type,int unit,bool east,V center,Mount rig,bool near,double flash,int hand)
     {
         const int carbon=0x101A2C,joint=0x344962,alloy=0x9AB1C4;
         int plate=east?0x2F858B:0x637E9B,top=east?0x78CCC0:0xCBD9DA;
@@ -143,9 +143,10 @@ internal static partial class WorldArt
         double s=rig.Width;
         var y=rig.Side;
         bool head=true;
+        double retract=BarrelMotion.Slide(unit,type,flash);
         V flat=y.Cross(Z);
         V P(double a,double b=0,double h=0)=>center+(head?
-            rig.Pivot+(flat*a+y*b+Z*h)*s:rig.Local(a,b,h));
+            rig.Pivot+(flat*a+y*b+Z*h)*s:rig.Local(a-(type!=0||b*hand>0?retract:0),b,h));
         void Tile(double a,double end,double offset,double z,double w,double h,int color,double taper=1)=>
             m.Part(P(a,offset,z),P(end,offset,z),y,w*s,h*s,color,taper);
         void Drum(double a,double end,double offset,double z,double r,int color,double taper=1)=>

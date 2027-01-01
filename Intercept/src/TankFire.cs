@@ -12,6 +12,7 @@ public sealed partial class Combat
         internal readonly V Start,Axis;
         internal readonly bool Personal;
         internal readonly Part? Arm;
+        internal double Velocity=>Unit==Titan.Colossus?1296:Unit==Titan.Rampart?2412:Spec.Velocity;
         internal double Reach=>Arm.HasValue?Rig.ArmRange(2):Spec.Reach;
         internal readonly double At;
         internal readonly VehicleGeneration Generation;
@@ -43,17 +44,17 @@ public sealed partial class Combat
             var s=shells[i];
             double t=Math.Max(Time-dt,s.At);
             if(t>=Time)continue;
-            double length=Math.Min(s.Reach-s.Distance,(Time-t)*s.Spec.Velocity);
+            double length=Math.Min(s.Reach-s.Distance,(Time-t)*s.Velocity);
             bool fuse=s.Distance+length>=s.Reach-1e-6;
             V from=s.Point,to=from+s.Axis*length;
-            double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Min(1,u+length/s.Spec.Velocity/dt);
+            double u=Math.Clamp(1-(Time-t)/dt,0,1),v=Math.Min(1,u+length/s.Velocity/dt);
             var hit=FirstContact(from,to,s.Side,null,s.Start,player,u,v,fuse,2.4,s.Generation.Matches(s.Gun)?s.Gun:null,fromVehicle:true);
             s.Point=from+(to-from)*hit.Fraction;
             s.Distance+=length*hit.Fraction;
             if(!s.Personal&&s.Distance>90)PassingRocket(from,s.Point,HearingEye,HearingYaw);
             if(hit.Fraction>=1&&!fuse)continue;
             shells.RemoveAt(i);
-            CannonImpact(s,hit,player,t+length*hit.Fraction/s.Spec.Velocity);
+            CannonImpact(s,hit,player,t+length*hit.Fraction/s.Velocity);
         }
     }
 
@@ -117,7 +118,9 @@ public sealed partial class Combat
         if(kind==MossTarget.Hull&&hit.Vehicle is {} target)
         {
             if(s.Personal&&!recorded)Hits++;
-            HitUnit(target,s.Spec.ShellHull(direct),s.Personal);
+            // The Hive is the Collective's dedicated anti-armour walker.
+            double bonus=s.Side<0&&s.Unit==2&&s.Spec.Main.Kind is 0 or 2?1.19:s.Unit==Titan.Rampart?1.18:1;
+            HitUnit(target,bonus*s.Spec.ShellHull(direct),s.Personal);
         }
         else if(kind is not (MossTarget.Actor or MossTarget.Ally or MossTarget.Surface or MossTarget.Range))
         {

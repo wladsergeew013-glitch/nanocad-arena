@@ -40,7 +40,7 @@ public sealed partial class Combat
             delegateWork=false;namedEngineer=0;
         }
         direct=desk==Desk.Orders;treeOpen=desk==Desk.Research;
-        garageOpen=desk==Desk.Garage;bench=0;
+        manageFleet=false;garageOpen=desk==Desk.Garage;specialOrder=bench=0;
     }
     private bool TabClick(V point)
     {
@@ -134,11 +134,11 @@ internal static partial class CommandScreen
             int x=StartX[i],width=StartX[i+1]-x-7;
             bool on=page==active&&g.Fund==null,hovered=over==page;
             int accent=go&&g.Dead?gold:cold;
-            int face=on||go&&ready&&hovered?accent:hovered?0x2F5167:go&&ready?0x214542:card;
-            int c=on||go&&ready&&hovered?bg:go?ready?accent:soft:hovered?cold:ink;
-            R(x,374,width,64,face);
-            if(!on&&(hovered||go&&ready))R(x,374,width,3,accent);
-            TabIcon(shapes,x+26,406,page,on?bg:go?c:over==page?cold:soft);
+            int face=go&&ready&&hovered?accent:hovered?0x2B475D:on?0x183F48:go&&ready?0x214542:0x102234;
+            int c=go&&ready&&hovered?bg:go?ready?accent:soft:on||hovered?cold:ink;
+            R(x,374,width,58,face);
+            if(on||hovered)R(x,374,width,on?5:3,accent);
+            TabIcon(shapes,x+24,403,page,go||on||hovered?c:soft);
             string label=page switch
             {
                 Desk.Map=>L("Карта","Map"),Desk.Orders=>L("Приказы","Orders"),Desk.Garage=>L("Техника","Vehicles"),
@@ -147,7 +147,7 @@ internal static partial class CommandScreen
                     g.Support.Respawn>0?L("Высадка  ","Deploy  ")+Math.Ceiling(g.Support.Respawn)+L(" с"," s"):
                     !available?L("Нет выхода","Blocked"):L("Высадиться","Deploy")
             };
-            T(x+50,396,label,Math.Min(21,(width-57)*1.5/label.Length),c);
+            T(x+47,393,label,Math.Min(20,(width-54)*1.52/label.Length),c);
             if(hovered)hint=page switch
             {
                 Desk.Map=>L("M     Обстановка и место высадки","M     Situation and deployment"),
@@ -179,10 +179,29 @@ internal static partial class CommandScreen
             else if(f.Garage&&g.Workshop==null)
             {
                 R(-772,318,279,44,card);
-                T(-752,331,L("ЗАВОД    /    ","FACTORY    /    ")+h.Campus.Works+" / 2",18,h.Campus.Works>0?cold:gold);
+                Glyph(shapes,DeskGlyph.Budget,-747,340,h.Campus.Works>0?cold:gold);
+                T(-719,331,L("Заводы   ","Factories   ")+h.Campus.Works+L(" из 2"," of 2"),18,h.Campus.Works>0?ink:gold);
             }
-            string stock=Resources.Draw(g,shapes,labels,p,-480,318,220);
-            if(stock.Length!=0)hint=stock;
+            if(f.Garage&&g.Workshop==null)
+            {
+                for(int id=0;id<4;id++)
+                {
+                    int x=-480+220*id,c=Resources.Color(id);
+                    bool hot=p.X>=x&&p.X<x+214&&p.Y>=318&&p.Y<362;
+                    R(x,318,214,44,hot?0x2F5167:card);
+                    Resources.Icon(shapes,id,x+21,340,11);
+                    var name=Resources.Name(id,g.Language);
+                    T(x+42,332,name,Math.Min(16,144d/name.Length),soft);
+                    var amount=Resources.Stock(g,id).ToString();
+                    T(x+198-12*amount.Length,330,amount,20,c);
+                    if(hot)hint=name+"    "+Resources.Growth(g,id)+"    "+Resources.Detail(g,id);
+                }
+            }
+            else
+            {
+                string stock=Resources.Draw(g,shapes,labels,p,-480,318,220);
+                if(stock.Length!=0)hint=stock;
+            }
             bool budget=p.X>=412&&p.X<=772&&p.Y>=318&&p.Y<362;
             R(412,318,360,44,budget?0x2F5167:card);
             Glyph(shapes,DeskGlyph.Budget,443,340,cold);

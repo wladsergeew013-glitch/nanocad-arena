@@ -60,6 +60,11 @@ public sealed partial class Combat
             if(plane)return Ready(3);
             if(scout)return Ready(1);
         }
+        // A late-game purchase only after the factory can already field a
+        // regular escort. Never hold up production to save for a superheavy.
+        int flagship=Titan.Model(east);
+        if(field.Walkers+field.Tracks>0&&field.Members>=9&&b.HQ.Works>=2&&b.Research>=3&&
+            !b.Vehicles.Any(v=>v.Unit==flagship)&&Ready(flagship)!=0&&CanPlan(flagship))return flagship;
         if(!field.Defend&&field.Walkers+field.Tracks>0&&field.Planes==0&&plane)return Ready(3);
         if(field.Escort)
         {
@@ -93,8 +98,8 @@ public sealed partial class Combat
         Cue(Sound.Order);
         if(!removed)Show(autoEconomy?"Штаб распределяет ресурсы":"Ресурсы под вашим управлением",autoEconomy?"Automatic spending enabled":"You control spending");
     }
-    internal static int HullCapacity(int type)=>type==4?485:type==2?430:type==3?225:200;
-    internal static int MinimumTech(int type)=>type==4?2:type;
+    internal static int HullCapacity(int type)=>type==Titan.Rampart?1260:type==Titan.Colossus?1070:type==4?485:type==2?430:type==3?225:200;
+    internal static int MinimumTech(int type)=>Titan.Is(type)?3:type==4?2:type;
     private void RequestVehicle(int key,Rig? draft=null)
     {
         int wanted=key-6;

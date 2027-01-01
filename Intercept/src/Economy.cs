@@ -36,6 +36,7 @@ public readonly record struct BaseView(bool East,int Research,int Generator,int 
     public double? Azimuth {get;init;}=null;
     public double Elevation {get;init;}=0;
     public double Flash {get;init;}=0;
+    public double BarrelPulse {get;init;}=0;
     public int Hand {get;init;}=1;
     public double Travel {get;init;}=default;
     public int Integrity {get;init;}=default;
@@ -156,6 +157,10 @@ public sealed partial class Combat
         public double NextAttack,ScanAt;
         public readonly Gunner Gunner=new();
         public V Position,Launch;
+        public Scene? Floor;
+        public V FloorLocation;
+        public double FloorCourse;
+        public VehicleFrame FloorFrame;
         public double Course,Travel,AirUntil;
         public FlightPose Air;
         public double Azimuth,Elevation,LookUntil,Burst=-100;
@@ -178,6 +183,7 @@ public sealed partial class Combat
             GivePass=null;LookForGap=0;YieldSince=-1;Retry=Adjusted=0;Stalled=false;
         }
         public BaseView View(bool east,double time)=>new(east,Research,Generator,Gear,(int)Power,Unit,Position,Hull){
+            BarrelPulse=BarrelMotion.Pulse(time-Burst,GearSet.Cannon(Unit,east)),
             Gliding=Glide!=null,GlideCooldown=Math.Max(0,GlideReady-time),
             SlamCooldown=Rig.Bastion(Unit,east)?Math.Max(0,SlamReady-time):0,
             RepairEngineer=Service is {Point:not null} s&&s.Tick==time&&s.Serial==Serial&&s.Worker.Alive?s.Worker.Id:0,
@@ -195,8 +201,8 @@ public sealed partial class Combat
     private Industry EconomyView()=>new(
         home.View(Side<0,Time) with{PilotId=Driving?-1:home.Driver?.Id??0,Progress=TravelStatus(home)},
         rival.View(Side>0,Time) with{Progress=TravelStatus(rival)},home.TowerTier);
-    public static readonly int[] Prices={0,0,0,1200,600,900,650,850,1350,1750,1550};
-    public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65,52};
+    public static readonly int[] Prices={0,0,0,1200,600,900,650,850,1350,1750,1550,0,3200,3200};
+    public static readonly int[] Energy={0,0,0,0,0,0,0,20,45,65,52,0,95,95};
     private void StartIndustry(bool reset)
     {
         ResetDelivery();ResetDrive();careAt=0;
@@ -243,7 +249,7 @@ public sealed partial class Combat
                 if(!arms.Configured){arms.Spec=Rig.StandardArms;arms.Configured=true;}
             }
             var spawn=Strongholds.Bay(east);
-            bool air=local&&!planning&&!east&&airdrop;
+            bool air=local&&!planning&&!east&&!Titan.Is(key-6)&&airdrop;
             if(air&&!LandingPoint(cursor,true,out spawn))
             {Note("Сброс закрыт. Нужна видимая свободная площадка","Pick visible, open ground");return;}
             if(air?!ParkingClear(key-6,spawn):!FindPad(key-6,east,out spawn))
@@ -281,14 +287,15 @@ public sealed partial class Combat
         b.Serial++;b.Gunner.Clear();b.ScanAt=0;
         if(focus){if(local)home=b;else rival=b;}
         if(model!=3)b.HQ.GroundOrders++;
-        var equipment=b.HQ.Equipment[model];
-        b.GearSet=(loadout??equipment.Spec).WithTech(model,east,b.Mask);
+        b.GearSet=Titan.Is(model)?Titan.Outfitting:(loadout??b.HQ.Equipment[model].Spec).WithTech(model,east,b.Mask);
         b.Selected=Rig.Bastion(model,east)?2:0;
         b.Manual=model==2||Rig.Bastion(model,east);
         b.DamageRemainder=0;b.LockedPlane=null;b.LockedSerial=b.LockedShip=0;b.Encounter=false;b.BumperUntil=b.RunUp=0;
         for(int i=0;i<3;i++)b.Servos[i].Reset(Time+.7+i*.15);
         b.ReservedUntil=0;b.FactoryWaiting=b.CallCrew=b.Autonomous=false;
         b.Glide=null;b.GlideReady=b.GlideRetry=0;
+        b.Floor=Titan.Is(model)?scene:null;
+        b.FloorCourse=double.NaN;
         b.Service=null;b.RepairAfter=b.SlamReady=0;
         b.SetTrip(Strongholds.Approach(!east));
         b.AirUntil=air?Math.Max(freezeEnds,Time)+3:0;
@@ -296,7 +303,7 @@ public sealed partial class Combat
         b.Returning=false;b.Air=default;b.Scar=0;b.Seeker=null;b.Lock=0;b.Course=b.Azimuth=east?Math.PI:0;b.Elevation=b.LookUntil=0;b.Burst=-100;b.Travel=0;b.Position=b.Launch=spawn;b.Waypoint=0;b.Unit=model;b.Hull=HullCapacity(b.Unit);
         // Commit a loadout at the factory. Changing pilots, altitude or
         // nearby targets must never refit a vehicle in the field.
-        if(configure)ConfigureProduction(b,east);
+        if(configure&&!Titan.Is(model))ConfigureProduction(b,east);
         b.NextAttack=Time+.5;
         return b;
     }
@@ -439,7 +446,7 @@ public sealed partial class Combat
         bool tank=b.Module==2;
         if((tank||target==null&&!you)&&NearestVehicle(opponent,origin,tank?reach+105:reach,source:b) is {} hull)
         {
-            TrackContact(b,hull,UnitCenter(hull),player);
+            TrackContact(b,hull,HullAim(hull),player);
             return;
         }
         if(you||target!=null)
@@ -460,6 +467,7 @@ public sealed partial class Combat
             return;
         }
     }
+    private static V HullAim(Base b)=>UnitCenter(b)+(b.Unit==Titan.Colossus?new V(0,0,35*Strongholds.Scale(b.Unit)):default);
     private static V UnitCenter(Base b)=>b.Position+new V(0,0,Strongholds.HullOffset(b.Unit));
     private void HitUnit(Base b,double damage,bool personal,WeaponSpec? fired=null)
     {
@@ -482,6 +490,7 @@ public sealed partial class Combat
         if(personal&&fired?.Shape!="flare")Confirm(before-b.Hull,b.Hull==0);
         if(b.Hull==0)
         {
+            if(personal&&!Allied(b))Decorate(b.Unit);
             FactoryLoss(b);
             b.HQ.GridAccount.Destroyed++;
             b.Autonomous=b.Returning=false;b.LostAt=Time;b.Wreck=UnitCenter(b);b.LostUnit=b.Unit;b.LostCourse=b.Course;

@@ -156,6 +156,7 @@ public sealed partial class Combat
         var right=new V(Math.Cos(yaw),-Math.Sin(yaw),0);
         void Motor(int unit,bool east,V point,double travel,bool personal)
         {
+            if(Titan.Is(unit))unit=unit==Titan.Rampart?2:4;
             if(unit is <1 or >4)return;
             int id=unit+(east?5:0);
             var (previous,odometer)=engines[id];

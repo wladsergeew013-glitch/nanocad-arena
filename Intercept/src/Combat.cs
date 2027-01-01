@@ -257,7 +257,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){transfer=null;comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){specialOrder=0;transfer=null;comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"?!Interceptor:id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -768,7 +768,7 @@ public sealed partial class Combat
         if(bot.End!=EndEffect.Mist)MarkGround(bot.Eye,bot.IsCt);
         else WorldSound(Sound.Evaporate,bot.Eye);
         if(attacker!=null&&attacker.IsCt!=bot.IsCt)Earn(attacker);
-        if(player&&bot.Enemy){Earn(null);CreditDefeat(item,model);}
+        if(player&&bot.Enemy){Earn(null);CreditDefeat(item,model);Decorate();}
         if(player)
         {
             var mods=shotModules??Installed;
@@ -942,7 +942,7 @@ public sealed partial class Combat
                     foreach(var vehicle in BaseFor(!bot.IsCt).Vehicles)
                     {
                         if(!Engaged(vehicle))continue;
-                        var center=UnitCenter(vehicle);
+                        var center=HullAim(vehicle);
                         if((center-bot.Eye).Length>range||!Sees(center,vehicle))continue;
                         // Never abandon a viable infantry target just to shoot at armour we cannot pierce.
                         if(target!=null&&Kits[bot.WeaponId].Range>=nearest&&!CanEngage(bot,vehicle,(center-bot.Eye).Length))continue;
@@ -956,7 +956,7 @@ public sealed partial class Combat
             {
                 if(bot.TargetId==-1&&bot.Enemy&&!Dead&&!Driving&&SpotPlayer(bot.Eye)){target=player.Eye;targetId=-1;}
                 else if(!Demolition&&TrackedVehicle(bot) is {} vehicle)
-                {occupied=vehicle;target=UnitCenter(vehicle);targetId=bot.TargetId;}
+                {occupied=vehicle;target=HullAim(vehicle);targetId=bot.TargetId;}
                 else if(bot.TargetId>0)
                 {
                     other=Bots.FirstOrDefault(b=>b.Id==bot.TargetId&&b.Alive&&b.Enemy!=bot.Enemy);
@@ -1221,7 +1221,7 @@ public sealed partial class Combat
         Tools=KitSnapshot(),Wheel=RingView,Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Departing=departing.Count==0?Array.Empty<AirPass>():departing.ToArray(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,LeftHanded=LeftHanded,ShakePercent=ShakePercent,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        FactoryPass=FactoryTicket(),Badge=medal,Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,

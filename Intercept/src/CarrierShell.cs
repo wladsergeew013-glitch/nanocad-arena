@@ -109,7 +109,7 @@ internal static partial class WorldArt
         {
             if(kind==2&&s>0)break;
             double offset=kind==2?0:s*.255*GalleryMesh.Size;
-            double stroke=kind==2||s==hand?3*Math.Clamp(flash,0,1):0;
+            double stroke=kind==2||s==hand?BarrelMotion.Slide(2,kind,flash):0;
             V Tube(double d)=>head+rig.Along*(d-stroke)+y*offset;
             double r=kind==2?5.84:3.98;
             m.Round(Tube(16),Tube(25),y,r+1.22,r+.65,dark,.97,true);

@@ -14,6 +14,15 @@ internal static partial class WorldArt
         public int SurfaceId;
         private readonly GeometryScratch? scratch;
         private V[] Vertices(int n)=>scratch?.Vertices(n)??new V[n];
+        // Effective world units per pixel. Zero for previews and close work.
+        internal double Coarseness;
+        private bool Tiny(V a,V b,double halfWidth,double halfDepth,double tip)
+        {
+            if(Coarseness<=0)return false;
+            double extent=Coarseness*.56;
+            return Math.Max(halfWidth,halfDepth)*Math.Max(1,tip)<extent&&
+                   (a-b).Dot(a-b)<extent*extent*9;
+        }
         internal bool Gear;
         internal ArmyPaint? Dye;
         private V halfLight;
@@ -104,7 +113,7 @@ internal static partial class WorldArt
         {
             foreach(var p in surfaces){var d=p.Center-eye;p.SortKey=d.Dot(d);}
             surfaces.Sort(static (a,b)=>b.SortKey.CompareTo(a.SortKey));
-            if(id is -5010 or -5011 or -5843||resolveOverlap&&(eye-pivot).Length<1000*scale)
+            if(Coarseness<2.1&&(id is -5010 or -5011 or -5843||resolveOverlap&&(eye-pivot).Length<1000*scale))
                 ResolvePlates(surfaces,eye,pivot);
             return surfaces;
         }
@@ -115,6 +124,7 @@ internal static partial class WorldArt
 
         public void Round(V a,V b,V across,double width,double depth,int color,double tip=1,bool fine=false)
         {
+            if(Tiny(a,b,width,depth,tip))return;
             Size(ref a,ref b,ref across,ref width,ref depth);
             var axis=(b-a).Unit;
             if(axis.Length<.1)return;
@@ -122,7 +132,7 @@ internal static partial class WorldArt
             if(y.Length<.01)y=axis.Cross(Math.Abs(axis.Z)<.9?Z:new V(1,0,0));
             y=y.Unit;
             var x=y.Cross(axis).Unit;
-            var ring=Rings[fine?1:0];
+            var ring=Rings[fine&&(Coarseness<=0||width>Coarseness*2.8)?1:0];
             Span<V> offsets=stackalloc V[10];
             for(int i=0;i<ring.Length;i++)offsets[i]=x*(ring[i].X*width)+y*(ring[i].Y*depth);
             int Lit(V normal)
@@ -147,6 +157,7 @@ internal static partial class WorldArt
 
         public void Part(V a,V b,V across,double width,double depth,int color,double tip=1)
         {
+            if(Tiny(a,b,width,depth,tip))return;
             Size(ref a,ref b,ref across,ref width,ref depth);
             V axis=(b-a).Unit;
             V y=axis.Cross(across).Unit;
@@ -172,7 +183,7 @@ internal static partial class WorldArt
     public static IEnumerable<Patch> Soldier(ActorView actor,V eye,int? outline,bool demolition=false,
         bool detail=true,GeometryScratch? scratch=null)
     {
-        var mesh=new Mesh(eye,-2000-actor.Id,pivot:actor.Eye-Z*17,scratch:scratch);
+        var mesh=new Mesh(eye,-2000-actor.Id,pivot:actor.Eye-Z*17,scratch:scratch){Coarseness=detail||demolition?0:.95};
         double h=actor.Heading;
         V f=new(Math.Sin(h),Math.Cos(h),0),r=new(f.Y,-f.X,0);
         V foot=actor.Eye-Z*64;
@@ -1217,7 +1228,8 @@ internal static partial class WorldArt
                 foreach(var part in Wreckage(scene,b,eye,debris,vapour,124*ScaleAt(debris)))yield return part;
             if(b.Unit==0)continue;
             var v=b.Position+Z*Strongholds.HullOffset(b.Unit);
-            if(b.AirTime==0&&Outside(v,195)&&b.Seeker==null)continue;
+            double radius=Titan.Is(b.Unit)?b.Unit==Titan.Colossus?477:256:195;
+            if(b.AirTime==0&&Outside(v,radius)&&b.Seeker==null)continue;
             if(b.AirTime>0)
             {
                 v+=Z*(205*b.AirTime/3);
@@ -1267,22 +1279,23 @@ internal static partial class WorldArt
                 }
                 foreach(var part in harm.Sorted())yield return part;
             }
-            if(!Outside(v,217))
+            if(!Outside(v,Math.Max(217,radius)))
             {
                 V roadNormal=b.Unit==3?b.Air.Up(b.Course):default;
                 if(b.Unit!=3&&!b.Gliding&&b.AirTime<=0&&!scene.Arena.Demolition)
                     roadNormal=GroundFrame(scene,b,ref v);
-                if(b.Unit!=3&&b.AirTime<=0&&(v-eye).Length<723)
+                if(b.Unit!=3&&b.AirTime<=0&&(v-eye).Length<(Titan.Is(b.Unit)?1220:955))
                 {
                     var shade=new Mesh(eye,-5219,1,v,scratch);
-                    shade.LandingShadow(v with{Z=scene.RoadLevel(v)-64},b.Unit==1?47:Rig.Bastion(b.Unit,b.East)?46:64,0);
+                    shade.LandingShadow(v with{Z=scene.RoadLevel(v)-64},Titan.Is(b.Unit)?117:b.Unit==1?47:Rig.Bastion(b.Unit,b.East)?46:64,0);
                     foreach(var part in shade.Sorted())yield return part;
                 }
                 // Keep the installed hardpoints, moving joints and faction armour
                 // for every visible chassis, including the far side of the harbour.
                 var model=Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),
-                    roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods,scratch,
-                    engineOn:b.Gliding||b.Unit==3&&b.AirTime<=0&&b.Position.Z>76);
+                    roadNormal,b.Azimuth,b.Elevation,Math.Max(b.BarrelPulse,b.Flash),b.Hand,b.Fitted,b.Pods,scratch,
+                    engineOn:b.Gliding||b.Unit==3&&b.AirTime<=0&&b.Position.Z>76,plume:new(right,up,focal,flames),
+                    coarseness:1/(ScaleAt(v)*Strongholds.Scale(b.Unit)));
                 foreach(var p in model)yield return p;
             }
         }

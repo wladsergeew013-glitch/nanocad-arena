@@ -18,7 +18,7 @@ internal static class Program
         bool harbor=args.Length==2&&args[0]=="--port-test";
         bool field=args.Length==2&&args[0]=="--field-test";
         bool crews=args.Length==2&&args[0]=="--crews-test";
-        bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take" or "--dominion-test";
+        bool infantry=args.Length==2&&args[0] is "--infantry-test" or "--infantry-take" or "--dominion-test" or "--armor-test";
         bool prism=args.Length==2&&args[0]=="--prism-test";
         bool probe=args.Length==2&&(args[0] is "--render-test" or "--wall-test" or "--map-render-test" or "--front-map-test");
         bool aurora=args.Length==2&&args[0]=="--aurora-test";
@@ -60,7 +60,7 @@ internal static class Program
             if(strategy){Combat.StrategyTest(args[1],args[0]=="--duel-test",args[0]=="--strategy-flat-test",seed);return 0;}
             using var window = new GameWindow(verify);
             if(structures)window.WorksReview(args[1],args[0]=="--structures-take");
-            else if(infantry&&args[0]=="--dominion-test")window.DominionReview(args[1]);
+            else if(infantry&&args[0] is "--dominion-test" or "--armor-test")window.DominionReview(args[1],args[0]=="--armor-test");
             else if(infantry)window.InfantryReview(args[1],args[0]=="--infantry-take");
             else if(arrivals)window.ArrivalReview(args[1],args[0]=="--arrival-take");
             else if(sightsTest)window.SightsReview(args[1],args[0]=="--compare-test");

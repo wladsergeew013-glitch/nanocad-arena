@@ -6,6 +6,7 @@ public sealed partial class Combat
         1=>east?lang.Pick("ПРИЗМА","PRISM"):lang.Pick("БАГГИ","BUGGY"),
         2=>east?lang.Pick("СОТА","HIVE"):lang.Pick("ТАНК","TANK"),
         4=>east?lang.Pick("МОНОЛИТ","MONOLITH"):lang.Pick("БАСТИОН","BASTION"),
+        Titan.Rampart or Titan.Colossus=>Titan.Name(east,lang),
         5=>east?lang.Pick("ВЕНЕЦ","CORONA"):lang.Pick("РУБЕЖ","RAMPART"),
         3=>east?lang.Pick("СВОД","VAULT"):lang.Pick("ЛЕТУН","FLYER"),
         _=>""
@@ -81,7 +82,7 @@ internal static class Dashboard
         var groups=d.Groups;
         int selected=groups.Selected;
         bool arms=Rig.Bastion(b.Unit,b.East);
-        bool paired=b.Unit==2||b.Unit==4&&b.East;
+        bool paired=Titan.Is(b.Unit)||b.Unit==2||b.Unit==4&&b.East;
         var locale=game.Language;
         var heading=view?.Yaw??game.PlayerYaw;
         var state=sight.State;

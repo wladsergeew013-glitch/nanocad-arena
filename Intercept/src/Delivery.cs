@@ -8,6 +8,7 @@ internal readonly record struct FactoryLineView(int Unit,int ActiveUnit,int Vehi
 internal sealed record GaragePlan(Ticket[] Queue,Delivery Next,bool Pilots,bool Engineers,int Seat,int Wait,string[] Status,Rig[] Models)
 {
     public FactoryLineView[] Factories {get;init;}=Array.Empty<FactoryLineView>();
+    public bool Management {get;init;}
     public int EditedId {get;init;}
     public int SeatId {get;init;}
 }
@@ -143,6 +144,6 @@ public sealed partial class Combat
         int wait=awaitingSeat==null?0:BoardingWait(awaitingSeat);
         return new(home.HQ.Queue.ToArray(),RecipientChoice,home.HQ.AutoCrew,home.HQ.Engineers,awaitingSeat?.Unit??0,wait,labels,home.HQ.Equipment.Select(e=>e.Spec).ToArray())
             {EditedId=EditedVehicle(bench)?.VehicleId??0,SeatId=awaitingSeat?.VehicleId??0,
-                Factories=new[]{FactoryView(0),FactoryView(1)}};
+                Management=manageFleet,Factories=new[]{FactoryView(0),FactoryView(1)}};
     }
 }

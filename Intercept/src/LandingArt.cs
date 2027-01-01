@@ -1,11 +1,28 @@
 namespace CadDustLab;
 internal static partial class WorldArt
 {
+    internal static void Footprint(ActorView actor,V eye,Action<Patch> add)
+    {
+        V ground=actor.Eye-Z*63.3;
+        if(eye.Z<=ground.Z)return;
+        double r=actor.Suit==2?23:actor.Suit==1?17:14.5;
+        V a=new V(Math.Sin(actor.Heading),Math.Cos(actor.Heading),0)*(r*.71);
+        V b=a.Cross(Z)*1.48;
+        for(int i=0;i<2;i++)
+        {
+            var c=ground+Z*(i*.08);
+            V ax=a*.73,bx=b*.73;
+            add(new(new[]{c+a,c+ax+bx,c+b,c+bx-ax,c-a,c-ax-bx,c-b,c-bx+ax},0x122238,
+                FaceId:-5219){Opacity=(byte)(i==0?56:76)});
+            a*=.68;b*=.69;
+        }
+    }
+
     private sealed partial class Mesh
     {
         public void LandingShadow(V p,double radius,double height)
         {
-            if(p.Z>eye.Z||(eye-p).Length>730)return;
+            if(p.Z>eye.Z||(eye-p).Length>(radius>90?1250:980))return;
             int opacity=(int)(78*Math.Clamp(1-height/310,.14,1));
             for(int ring=0;ring<2;ring++)
             {

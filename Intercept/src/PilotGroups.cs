@@ -88,7 +88,7 @@ public sealed partial class Combat
         int selected=ActiveGroup;
         // A tank's main trigger never moves to a side mount. RMB requests
         // every installed sponson independently. MMB can test a single mount.
-        if(home.Unit==2||home.Unit==4&&Side<0)
+        if(Titan.Is(home.Unit)||home.Unit==2||home.Unit==4&&Side<0)
         {
             pilotTriggers=pressed&1;
             if((pressed&4)!=0)pilotTriggers|=(HasGroup(1)?2:0)|(HasGroup(2)?4:0);
@@ -96,7 +96,7 @@ public sealed partial class Combat
             if((pressed&2)!=0&&HasGroup(focus))pilotTriggers|=1<<focus;
         }
         else pilotTriggers=((pressed&1)<<selected)|(pressed&6);
-        if(home.Module==3&&selected==0&&!(home.Unit==2&&PilotConfig.Manual)&&(pilotTriggers&6)==0&&
+        if(home.Module==3&&selected==0&&!((home.Unit==2||Titan.Is(home.Unit))&&PilotConfig.Manual)&&(pilotTriggers&6)==0&&
                 home.Servos[0].TapUntil<=Time&&home.Servos[1].TapUntil<=Time)
             {
                 home.Servos[0].State=home.Servos[1].State=default;
@@ -121,10 +121,10 @@ public sealed partial class Combat
             var servo=home.Servos[i-1];
             bool fire=(pilotTriggers&(1<<i))!=0;
             if(fire&&Time>=servo.Next)servo.TapUntil=Time+.32;
-            if(selected!=i&&!fire&&servo.TapUntil<=Time&&!(home.Unit==2&&PilotConfig.Manual))
+            if(selected!=i&&!fire&&servo.TapUntil<=Time&&!((home.Unit==2||Titan.Is(home.Unit))&&PilotConfig.Manual))
             {servo.State=default;continue;}
             TrackPod(i,servo,target,dt,fire||servo.TapUntil>Time);
-            if(selected==i&&(home.Unit!=2||(pilotTriggers&1)==0))sight=new(servo.State,target.Point,servo.Pitch,-Math.PI/2,Math.PI/2,servo.Yaw);
+            if(selected==i&&(!Titan.Is(home.Unit)&&home.Unit!=2||(pilotTriggers&1)==0))sight=new(servo.State,target.Point,servo.Pitch,-Math.PI/2,Math.PI/2,servo.Yaw);
         }
     }
 
@@ -133,13 +133,14 @@ public sealed partial class Combat
         Part part=home.GearSet.At(slot);
         bool east=Side<0;
         var frame=FrameFor(home,east);
-        var socket=Hardpoint.Turn(Hardpoint.Center(home.Unit,east,slot),home.Course);
+        double bearing=Hardpoint.Bearing(home.Unit,home.Course,home.Azimuth);
+        var socket=Hardpoint.Turn(Hardpoint.Center(home.Unit,east,slot),bearing);
         V pivot=frame.World(socket);
         var delta=frame.Local(target.Point-pivot);
         double length=delta.Length;
-        double yaw=AngleTo(home.Course,Math.Atan2(delta.Y,delta.X));
+        double yaw=AngleTo(bearing,Math.Atan2(delta.Y,delta.X));
         void Stop(DriveTracking state){servo.State=state;servo.TapUntil=0;}
-        if(!InArc(slot,yaw)){Stop(DriveTracking.Limit);return;}
+        if(!InArc(slot,yaw,home.Unit)){Stop(DriveTracking.Limit);return;}
         if(length<=Hardpoint.Span(part.Kind)*Strongholds.Scale(home.Unit)){Stop(DriveTracking.Cover);return;}
         servo.GoalYaw=yaw;servo.GoalPitch=Math.Asin(Math.Clamp(delta.Z/length,-1,1));
         servo.Turn(dt);
@@ -153,9 +154,9 @@ public sealed partial class Combat
         bool valid=part.Kind==1?actor is {Alive:true}||vehicle is {Unit:>0}:
             ship>0||vehicle is {Unit:>0}&&InFlight(vehicle)==(part.Kind==3);
         if(!valid&&(!world||part.Kind==3)){Stop(DriveTracking.WrongTarget);return;}
-        double reach=part.Kind==1?FlightRules.WeaponRange:PodReach(part.Kind,home.Unit);
+        double reach=part.Kind==1&&!Titan.Is(home.Unit)?FlightRules.WeaponRange:PodReach(part.Kind,home.Unit);
         if(!world&&length>reach){Stop(DriveTracking.Range);return;}
-        V tip=frame.World(socket+Hardpoint.Direction(home.Course+servo.Yaw,servo.Pitch)*Hardpoint.Span(part.Kind));
+        V tip=frame.World(Hardpoint.PodTip(socket,home.Unit,part.Kind,bearing+servo.Yaw,servo.Pitch,-servo.Bore));
         V end=length<=reach?target.Point:pivot+(target.Point-pivot)*(reach/length);
         if(FireTrace(pivot,tip,home,vehicle)<.999||FireTrace(tip,end,home,vehicle)<.998){Stop(DriveTracking.Cover);return;}
         servo.State=DriveTracking.Ready;

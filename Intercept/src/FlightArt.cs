@@ -51,12 +51,31 @@ internal static partial class WorldArt
         bool west=flight.Side>0,rocket=flight.Rocket;
         if(flight.Cannon!=0)
         {
-            V rear=c-axis*Math.Min(flight.Travel,flight.Cannon==3?138:103);
+            V rear=c-axis*Math.Min(flight.Travel,flight.Cannon==Titan.Rampart?208:flight.Cannon==3?169:141);
             var shot=new Mesh(eye,-6123);
             int glow=west?0xFF802B:0x5DD9FF;
-            var flareSize=Math.Clamp(range*.0037,2.4,8.5);
-            shot.Streak(c,rear,flareSize*.69,glow);
-            shot.Streak(c,c+(rear-c)*.52,flareSize*.46,west?0xFFEF92:0xBFFFFF);
+            var flareSize=Math.Clamp(range*.0067,3.8,10.6);
+            if(flight.Cannon==Titan.Colossus)
+            {
+                flareSize=Math.Max(15.6,flareSize*3.1);
+                V orbit=right*Math.Cos(flight.Travel*.027)+up*Math.Sin(flight.Travel*.027);
+                shot.Round(c-axis*23,c,orbit,12,12,0x138AE4,1.3,true);
+                shot.Round(c,c+axis*16,orbit,15.6,15.6,0x72F6FF,.38,true);
+                for(int s=-1;s<=1;s+=2)
+                {
+                    V knot=c+orbit*(s*26)-axis*34;
+                    shot.Streak(c,knot,3.54,0x99FEFF);
+                    shot.Streak(knot,rear,2.37,0x1DB796);
+                }
+            }
+            else
+            {
+                if(flight.Cannon==Titan.Rampart)flareSize*=1.83;
+                V tail=c-axis*Math.Min(flight.Travel,flareSize*3.54);
+                if((c-tail).Length>.17)shot.Round(tail,c,right,flareSize*.78,flareSize*.78,west?0xFFB338:0x5EF3CC,.62);
+            }
+            shot.Streak(rear,c,flareSize*.84,glow);
+            shot.Streak(c+(rear-c)*.64,c,flareSize*.49,west?0xFFEF92:0xBFFFFF);
             foreach(var face in shot.Sorted())yield return face;
             yield return Flare(c,right,up,flareSize*1.52,glow);
             yield return Flare(c+(eye-c).Unit*.62,right,up,flareSize,0xFFFEEC);

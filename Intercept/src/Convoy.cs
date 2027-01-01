@@ -11,7 +11,7 @@ public sealed partial class Combat
     {
         if(type==3)return center;
         V axis=Heading(course),side=new(-axis.Y,axis.X,0);
-        axis*=type is 2 or 4?78:48;side*=type is 2 or 4?49:38;
+        axis*=Titan.Is(type)?Titan.Length(type):type is 2 or 4?78:48;side*=Titan.Is(type)?Titan.Width(type):type is 2 or 4?49:38;
         // The hull is rigid. Lift the chassis only by the part of the ground
         // rise that cannot be absorbed by the available suspension travel.
         double z=scene.RoadLevel(center);
@@ -30,6 +30,27 @@ public sealed partial class Combat
         var axis=Heading(course);V side=new(-axis.Y,axis.X,0);
         V origin=CrewPosition(type,center);
         if(type==3&&!scene.CanOccupy(center+new V(0,0,Strongholds.HullOffset(type)+43)))return false;
+        if(Titan.Is(type))
+        {
+            // Sweep three horizontal sections over the footprint and continue
+            // up the mast. A low bridge must block the Colossus before its head clips.
+            V l=axis*(Titan.Length(type)-11),w=side*(Titan.Width(type)-11);
+            double high=Titan.Height(type);
+            for(int i=-2;i<=2;i++)for(int j=-2;j<=2;j++)
+            {
+                var low=origin+(l*i+w*j)*.5;
+                if(!scene.CanOccupy(low))return false;
+                var top=low+new V(0,0,Math.Max(0,Math.Min(135,high)-45));
+                if(scene.Trace(low,top)<.999||!scene.CanOccupy(top))return false;
+            }
+            if(type==Titan.Colossus)
+                for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
+                {
+                    var low=origin+new V(78*i,78*j,0);
+                    if(scene.Trace(low,low+new V(0,0,high-36))<.999)return false;
+                }
+            return true;
+        }
         axis*=type==3?61:type is 2 or 4?78:48;
         side*=type==3?70:type is 2 or 4?49:38;
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)
@@ -37,7 +58,7 @@ public sealed partial class Combat
         return true;
     }
 
-    private static double Clearance(int type)=>type==1?74:101;
+    private static double Clearance(int type)=>type==Titan.Rampart?177:type==Titan.Colossus?144:type==1?74:101;
     private static bool Closing(V source,V next,V actor,double radius)
     {
         double x=next.X-actor.X,y=next.Y-actor.Y,d=x*x+y*y;
@@ -67,7 +88,8 @@ public sealed partial class Combat
         var box=new Bounds3(b.Unit,next,yaw);
         bool Blocked(V eye,Bot? bot,bool duck)
         {
-            if(Math.Abs(eye.X-next.X)>136||Math.Abs(eye.Y-next.Y)>136)return false;
+            double extent=Titan.Is(b.Unit)?213:136;
+            if(Math.Abs(eye.X-next.X)>extent||Math.Abs(eye.Y-next.Y)>extent)return false;
             double overlap=box.Depth(eye,duck);
             if(overlap<=0)
                 return (b!=home||!Driving)&&b.Unit!=3&&Math.Abs(eye.Z-next.Z)<75&&Closing(b.Position,next,eye,Clearance(b.Unit));
@@ -102,7 +124,7 @@ public sealed partial class Combat
     }
     private bool GiveWay(Bot bot,Base b,double dt)
     {
-        if(b.Unit is not (1 or 2 or 4)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
+        if(b.Unit is not (1 or 2 or 4 or Titan.Rampart or Titan.Colossus)||b.AirUntil>Time||Math.Abs(b.Position.Z-bot.Eye.Z)>85)return false;
         bool driver=b==home&&Driving;
         if(!driver&&(b.Driver==null&&!b.Autonomous||!b.Stalled&&b.Waypoint>=b.Route.Count))return false;
         var delta=bot.Eye-b.Position;
@@ -224,7 +246,7 @@ public sealed partial class Combat
             }
         }
         double turn=Math.IEEERemainder(heading-b.Course,Math.Tau);
-        double rate=dt*(b.Unit is 2 or 4?2.45:3.85);
+        double rate=dt*(Titan.Is(b.Unit)?1.27:b.Unit is 2 or 4?2.45:3.85);
         double course=b.Course+Math.Clamp(turn,-rate,rate);
         var turned=Ride(b.Unit,b.Position,course);
         if(!VehicleSpace(b.Unit,turned,course)||MeetsInfantry(b,turned,course,null,default,out _,out _))
@@ -249,7 +271,7 @@ public sealed partial class Combat
         }
         b.Course=course;b.Position=turned;
         if(Math.Abs(turn)>(crab?.01:.85))return;
-        double speed=air?318:crab?54:b.Unit is 2 or 4?98.56:207.2;
+        double speed=air?318:crab?54:Titan.Is(b.Unit)?MaxVelocity(b.Unit)*.68:b.Unit is 2 or 4?98.56:207.2;
         double length=Math.Min(gap,dt*speed*b.GearSet.Speed*Math.Cos(turn));
         int pieces=Math.Max(1,(int)Math.Ceiling(length/6));
         var lane=flat.Unit;

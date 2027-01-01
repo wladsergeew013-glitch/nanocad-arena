@@ -162,7 +162,7 @@ public sealed partial class Combat
         return step switch
         {
             0=>new(Actions:new int[]{'V'}),
-            38=>Click(Side>0?187:-187,74),
+            38=>Click(Hangar.Column(Side>0?2:1),74),
             66=>Click(365,24),
             89=>Click(420,-380),
             110=>Click(-410,-380),

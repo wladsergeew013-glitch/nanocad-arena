@@ -40,7 +40,7 @@ internal static class Army
             Troop.Engineer=>L("Инженер","Engineer"),
             Troop.Guard=>L("Защитник","Guard"),
             Troop.Marksman=>L("Снайпер","Sniper"),
-            Troop.Heavy=>east?L("Колосс","Colossus"):L("Гвардеец","Vanguard"),
+            Troop.Heavy=>east?L("Перехватчик","Interceptor"):L("Гвардеец","Vanguard"),
             Troop.Prism=>L("Призма","Prism"),
             _=>east?L("Стрелок","Rifle unit"):L("Морпех","Marine")
         };

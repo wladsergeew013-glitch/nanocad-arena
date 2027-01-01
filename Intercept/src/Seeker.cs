@@ -26,7 +26,7 @@ public sealed partial class Combat
         new(Math.Sin(yaw)*Math.Cos(pitch),Math.Cos(yaw)*Math.Cos(pitch),Math.Sin(pitch));
     private bool InSight(Base target,V origin,int side)
     {
-        var c=FirstSolid(origin,UnitCenter(target),side);
+        var c=FirstSolid(origin,HullAim(target),side);
         return c.Kind==MossTarget.Hull&&c.Vehicle==target;
     }
     private bool SeeCruiser(CruiserView ship,V origin,int side)
@@ -53,7 +53,7 @@ public sealed partial class Combat
         foreach(var b in BaseFor(Side>0).Vehicles)
         {
             if(b.Unit==0||b.Hull<=0||b.AirUntil>Time)continue;
-            var delta=UnitCenter(b)-camera.Eye;
+            var delta=HullAim(b)-camera.Eye;
             double range=delta.Length;
             bool pinned=b==focus&&focusLife.Matches(b);
             if(range<45||range>WeaponMesh.Icebreaker.Range)continue;
@@ -94,7 +94,7 @@ public sealed partial class Combat
         if(focusCruiser>0&&cruiser is {} ship&&ship.Id==focusCruiser&&SeeCruiser(ship,lastEye,Side))
         {d=ship.Pose(Time).Center-lastEye;kind=5;}
         else if(unit!=null&&unit.Unit!=0&&focusLife.Matches(unit)&&InSight(unit,lastEye,Side))
-        {d=UnitCenter(unit)-lastEye;kind=unit.Unit;}
+        {d=HullAim(unit)-lastEye;kind=unit.Unit;}
         else return new(TubeZoom,0,0,default,0,watch,guided,watchResult);
         V axis=SightAxis(lastYaw,lastPitch),right=new(Math.Cos(lastYaw),-Math.Sin(lastYaw),0);
         double z=axis.Dot(d);
@@ -111,7 +111,7 @@ public sealed partial class Combat
     private void ShootTube(V origin,V axis)
     {
         Base? locked=CanLock&&sightUp&&focusTime>=FocusTime&&focus!=null&&focusLife.Matches(focus)&&
-            InSight(focus,origin,Side)&&axis.Dot((UnitCenter(focus)-origin).Unit)>=Math.Cos(.133)?focus:null;
+            InSight(focus,origin,Side)&&axis.Dot((HullAim(focus)-origin).Unit)>=Math.Cos(.133)?focus:null;
         int ship=CanLock&&sightUp&&focusTime>=FocusTime&&focusCruiser>0&&cruiser is {} c&&c.Id==focusCruiser&&
             SeeCruiser(c,origin,Side)&&axis.Dot((c.Pose(Time).Center-origin).Unit)>=Math.Cos(.178)?c.Id:0;
         int id=LaunchRound(null,origin,axis,locked,WeaponMesh.Icebreaker,WeaponMesh.Icebreaker.Damage,ship);

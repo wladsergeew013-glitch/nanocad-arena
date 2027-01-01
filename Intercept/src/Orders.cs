@@ -67,7 +67,7 @@ public sealed partial class Combat
         StartIndustry(manual||RoundNumber==0);
         RestoreVehiclePresets();
         TeamCredits=enemyCredits=2400;
-        bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
+        manageFleet=false;specialOrder=bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
         cursor=Strongholds.DropAim(Side<0);incomeAt=Time+WarmupDuration+5;
     }
     private void Command(int key)
@@ -126,6 +126,13 @@ public sealed partial class Combat
         if(garageOpen)
         {
             if(bench!=0){WorkshopKey(key);return;}
+            if(SpecialPanel){SpecialKey(key);return;}
+            if(key=='K'||manageFleet&&key is 27 or 8)
+            {manageFleet=!manageFleet;noticeUntil=0;Cue(Sound.Panel);return;}
+            if(key=='L'||key=='I'&&Titan.Is(home.Unit))
+            {
+                specialOrder=Titan.Model(Side<0);noticeUntil=0;Cue(Sound.Panel);return;
+            }
             if(key is 'U' or 'O')
             {
                 var line=home.HQ.Factories[key=='U'?0:1];

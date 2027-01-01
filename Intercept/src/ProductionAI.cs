@@ -35,7 +35,7 @@ public sealed partial class Combat
         {
             if(unit.Unit==0||unit.AirUntil>Time||!Seen(unit.Position))continue;
             if(InFlight(unit))field.AirThreats++;
-            else if(unit.Unit is 2 or 4)field.Armour++;
+            else if(Titan.Is(unit.Unit)||unit.Unit is 2 or 4)field.Armour++;
             if((unit.Position-Strongholds.FlightPad(east)).Length<510)field.PadThreat=true;
         }
         foreach(var post in sectors)
@@ -63,7 +63,7 @@ public sealed partial class Combat
             else if(unit.Unit==(east?4:2))field.Tracks++;
             else field.Walkers++;
             var gear=unit.GearSet;
-            if(unit.Module==2||Rig.Bastion(unit.Unit,east)&&(gear.Left.Kind==2||gear.Right.Kind==2))
+            if(unit.Unit==Titan.Rampart||unit.Module==2||Rig.Bastion(unit.Unit,east)&&(gear.Left.Kind==2||gear.Right.Kind==2))
                 field.TankGuns++;
             // If the operator fixes the aircraft's loadout, it can still
             // intercept with its standard gun. Do not keep ordering copies.

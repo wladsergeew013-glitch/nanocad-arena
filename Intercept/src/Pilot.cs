@@ -50,7 +50,7 @@ public static class Balance
         double hit=raw*Factor(kind,suit)*(1-intercept*spent/drain);
         return hit<=0?0:Math.Max(1,(int)Math.Round(hit,MidpointRounding.AwayFromZero));
     }
-    internal static Plating Chassis(int unit)=>unit is 2 or 4?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
+    internal static Plating Chassis(int unit)=>Titan.Is(unit)||unit is 2 or 4?Plating.Tank:unit==3?Plating.Flyer:Plating.Scout;
 }
 public sealed partial class Combat
 {
