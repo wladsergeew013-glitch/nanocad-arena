@@ -30,6 +30,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal Finish Finish {get;set;}
     // One-based index into this frame's projected particles. Negative means vector fallback.
     internal int FireLayer {get;set;}
+    internal ExhaustStroke? Exhaust {get;set;}
     public DraftMark[]? Marks {get;init;}
     private static V CenterOf(V[] points){var sum=new V();foreach(var p in points)sum+=p;return points.Length==0?sum:sum*(1.0/points.Length);}
 
@@ -38,7 +39,7 @@ public sealed record Patch(V[] Points,int Color,V? Normal=null,int FaceId=-1)
     internal void Reuse(V[] points,int color,int face)
     {
         System.Diagnostics.Debug.Assert(Normal==null&&Marks==null);
-        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Mirage=0;Finish=0;Center=CenterOf(points);SortKey=0;
+        vertices=points;tint=color;tag=face;Opacity=255;FireLayer=0;Exhaust=null;Mirage=0;Finish=0;Center=CenterOf(points);SortKey=0;
     }
 }
 // Thousands of faces per view. Store their immutable descriptors in the list
@@ -579,7 +580,7 @@ public sealed partial class Scene
         var points=ClipPlane(source.Points,plane,sign);
         Patch part=scratch!=null&&source.Normal==null?scratch.Facet(points,source.Color,source.FaceId)
             :new(points,source.Color,source.Normal,source.FaceId);
-        part.Opacity=source.Opacity;part.Mirage=source.Mirage;part.FireLayer=source.FireLayer;part.Finish=source.Finish;
+        part.Opacity=source.Opacity;part.Mirage=source.Mirage;part.FireLayer=source.FireLayer;part.Exhaust=source.Exhaust;part.Finish=source.Finish;
         return part;
     }
     private V[] ClipPlane(V[] input,int plane,int sign)
@@ -664,8 +665,10 @@ public sealed partial class Scene
         double focal=combat is {Drive.Active:true,Drive.Zoom:>1}?720*combat.Drive.Zoom:
             combat?.Scoped==true?720/Math.Tan(combat.Fov*Math.PI/360):720;
         var allowed=VisibleFaces(eye,out var pvs);
+        static bool Burning(BaseView vehicle)=>vehicle.Unit!=0&&vehicle.Hull*3<=Combat.HullCapacity(vehicle.Unit);
         List<HeatSpot>? flames=combat is {Cruiser:not null} or {Streams.Length:>0} or {Bursts.Length:>0}||
-            combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat))?new(72):null;
+            combat!=null&&(combat.Wrecks.Any(w=>w.Age<2.8)||AirborneCargo(combat)||
+            Burning(combat.Economy.Home)||Burning(combat.Economy.Rival)||combat.OtherVehicles.Any(Burning))?new(72):null;
         var lens=new RenderCone(eye,right,up,forward,focal);
         bool outdoor=!Arena.Demolition;
         int Tint(int color,double range)=>outdoor?Mist(color,range,Arena.Snow):color;
@@ -682,7 +685,20 @@ public sealed partial class Scene
             if(p.Length<3)return;
             double range=delta.Length;
             int tint=outdoor&&patch.FaceId<0?Mist(patch.Color,range,Arena.Snow,true):Tint(patch.Color,range);
-            polygons.Add(new(p,tint,patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=patch.FireLayer,Finish=patch.Finish});visiblePatches++;
+            int layer=patch.FireLayer;
+            if(patch.Exhaust is {} stroke)
+            {
+                V Point(V v)
+                {
+                    var q=v-eye;
+                    double k=focal/Math.Max(1,q.Dot(forward));
+                    return new(q.Dot(right)*k,q.Dot(up)*k,0);
+                }
+                if((stroke.Mouth-eye).Dot(forward)<2)return;
+                layer=stroke.Add(flames??=new(28),Point(stroke.Mouth),Point(stroke.Tail),Point(stroke.Width));
+                if(layer==0)return;
+            }
+            polygons.Add(new(p,tint,patch.FaceId){Opacity=patch.Opacity,Mirage=patch.Mirage,FireLayer=layer,Finish=patch.Finish});visiblePatches++;
             if(patch.Marks is not null)foreach(var mark in patch.Marks)
                 if(detailed||mark.Spacing==0)DraftGeometry.ProjectMark(display,polygons,mark,eye,right,up,forward,focal,patch.FaceId,range,Tint(mark.Color,range));
         }
@@ -721,7 +737,9 @@ public sealed partial class Scene
                     DressingPoint=combat.Tools.Choice==1?combat.Tools.Care?.Contact:null,
                     Kit=combat.Hidden?"knife":combat.Weapon.Id,Heading=combat.PlayerYaw,Speed=combat.MoveSpeed,
                     Paint=combat.Front.Paint,Attachments=combat.Modules,Launcher=combat.ArcMode,HandTransfer=combat.Shift,
-                    Arm=combat.Arm,GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
+                    Arm=combat.Arm,Carry=combat.Scoped?0:Math.Clamp(1-combat.Recoil*5,0,1),
+                    Thrust=combat.Turbines.Burning,PodMask=combat.Turbines.Modules,
+                    GunMotion=WeaponMotion.At(combat.Weapon,combat.Time,combat.Recoil),
                     Suit=combat.Bomb.Enabled?0:combat.Pilot.Suit,Veil=combat.Veil,EdgeKit=combat.EdgeKit,EdgeMotion=combat.EdgeMotion,LeftEdge=combat.LeftEdge,EdgeTime=combat.Time,Life=combat.Health
                 };
                 foreach(var part in Refraction.Draw(WorldArt.Soldier(self,eye,null,combat.Bomb.Enabled,scratch:renderScratch),self,combat.Time,eye))

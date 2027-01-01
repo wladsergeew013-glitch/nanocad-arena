@@ -128,10 +128,39 @@ internal static class FieldMeters
         string L(string a,string b)=>game.Language.Pick(a,b);
         bool blade=game.Weapon.Shape=="knife",prism=game.Pilot.Suit==3,machine=Armory.Machine(game);
         int side=machine?Banner.Machine:Banner.Human;
+        if(game.Disrupted>0)g.Say(-164,-197,L("ЗАМЕДЛЕНИЕ  ·  СБОЙ ПРИЦЕЛА   ","SLOWED  ·  AIM DISRUPTED   ")+game.Disrupted.ToString("0.0"),18,Gold);
+        if(game.Turbines is {Fitted:true} jet&&!game.Dead&&!game.Drive.Active)
+        {
+            int signal=jet.Charge<.08?Red:jet.Burning?Gold:Mint;
+            g.Shape(Night,-766,-297,-466,-297,-452,-283,-452,-247,-766,-247);
+            g.Box(-766,-297,4,50,signal);
+            string state=jet.Burning?L("ТЯГА","THRUST"):jet.Charge>=1?L("РАНЕЦ","JET PACK"):
+                jet.Grounded?L("ЗАРЯД","CHARGE"):L("СПУСК","DESCENT");
+            g.Say(-750,-270,state,16,signal);
+            if(jet.Release)g.Say(-659,-270,L("Отпусти пробел","Release Space"),14,Gold);
+            else g.Say(-604,-270,L("Пробел","Space"),15,Ink);
+            g.Say(-514,-270,(jet.Charge*JumpPack.Capacity(jet.Modules)).ToString("0.0")+L(" с"," s"),16,Ink);
+            g.Box(-750,-286,282,7,0x354D60);
+            int length=(int)Math.Round(282*jet.Charge);
+            if(length>0)g.Box(-750,-286,length,7,signal);
+            // The ring is on its own cooldown even if the fuel tank is full.
+            bool charging=jet.WaitForPulse>0;
+            int color=charging?Gold:jet.Armed?Mint:Blue;
+            g.Shape(Night,-448,-297,-331,-297,-317,-283,-317,-247,-448,-247);
+            g.Shape(color,-432,-257,-420,-257,-426,-266);
+            for(int i=0;i<2;i++)
+            {
+                double d=8+i*5,y=-268-i*6;
+                g.Shape(color,-426-d,y,-426,y-3,-426+d,y,-426+d,y-2,-426,y-5,-426-d,y-2);
+            }
+            g.Say(-403,-268,L("ВОЛНА","PULSE"),14,color);
+            g.Say(-403,-286,charging?jet.WaitForPulse.ToString("0.0")+L(" с"," s"):
+                jet.Armed?L("Спуск","Dive"):jet.Grounded?L("Готова","Ready"):L("От 3 м","3 m min"),14,Ink);
+        }
         if(game.Arm is { Active:true } arm)
         {
             string armLabel=arm.Precision?L("Прицел","Sight"):arm.Left==null?L("Силовой кулак","Power fist"):
-                Armory.Name(WeaponMesh.Resolve(arm.Left),false);
+                Armory.Name(WeaponMesh.Resolve(arm.Left),machine);
             int tone=arm.Load>0?Gold:arm.Ammo==0&&arm.Left!=null?Red:side;
             g.Shape(Night,110,-391,126,-406,412,-406,412,-315,126,-315,110,-331);
             g.Box(127,-347,47,22,tone);

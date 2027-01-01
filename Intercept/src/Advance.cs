@@ -50,10 +50,17 @@ public sealed partial class Combat
         V startEye=player.Eye;
         double distanceBefore=player.DistanceMoved;
         bool airborne=!player.Grounded;
+        double lift=JetControl(player,keys,dt,!language&&CanMove);
         if (!language && CanMove)
-            player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck,this);
-        else player.StopMotion();
+            player.Move(scene, keys.Forward, keys.Strafe, false, dt, Sprinting?MaxSpeed*1.52:MaxSpeed, keys.Jump, keys.Duck,this,lift);
+        else
+        {
+            player.StopMotion();
+            if(Progression&&!Dead&&!Driving&&!AtGun&&!landingPlayer&&!player.Grounded)
+                player.Move(scene,0,0,false,dt,MaxSpeed,false,player.Crouched,this);
+        }
 
+        CheckTouchdown(player,dt);
         if(player.Grounded&&CanMove)
             StepSound(startEye,player.Eye,0,PlayerTeam==Team.CT,distanceBefore,dt,player.Crouched,airborne,veiled:Veil>.5,suitIndex:suit);
         int round = RoundNumber;

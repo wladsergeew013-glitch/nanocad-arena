@@ -21,12 +21,13 @@ public sealed partial class Combat
     private string? loadingLeft;
     private readonly Dictionary<string,double> armDelays=new();
     private const double ImpactAt=.18,RecoverAt=.57,StrikeReach=92;
-    private bool ExoWeapon=>Progression&&Side>0&&suit==2&&Weapon.Category==5&&!Infiltrator;
+    private bool GunFrame=>Progression&&suit==2&&Weapon.Category==5&&!Infiltrator;
+    private bool ExoWeapon=>GunFrame&&(Side>0||PairedGun()!=null);
     private bool ExoReady=>ExoWeapon&&!WeaponHidden&&!Dead&&!Driving&&!InSupport&&!DroppingTube&&
         !WatchingShot&&!Throwing&&mannedPort<0&&!projecting&&fieldCare==null&&!placingKit;
     private WeaponSpec? PairedGun()
     {
-        if(!ExoWeapon||Capacity<2)return null;
+        if(!GunFrame||Capacity<2)return null;
         // Buying the second heavy weapon still requires the second rack.
         // No cloning of a weapon, ammo pool or modification state.
         var belt=BeltView();
@@ -65,14 +66,14 @@ public sealed partial class Combat
         if(!ExoReady||punchPending)return;
         exoHand=exoHand switch
         {
-            PortHand.Pair when PairedGun()!=null=>PortHand.Fist,
+            PortHand.Pair when !Interceptor&&PairedGun()!=null=>PortHand.Fist,
             PortHand.Precision=>PortHand.Pair,
             _=>PortHand.Precision
         };
         HideLeft();Scoped=false;Cue(Sound.Shift);
         armSafety=true;leftReady=Math.Max(leftReady,Time+.21);
         if(exoHand==PortHand.Precision)Show("ПКМ   Прицел   /   Z   Вернуть левую руку","RMB   Aim   /   Z   Use left arm");
-        else if(LeftGun is {} gun)Show("ПКМ   "+gun.Name,"RMB   "+gun.Name);
+        else if(LeftGun is {} gun)Show("ПКМ   "+Armory.Name(gun,Side<0),"RMB   "+Armory.Name(gun,Side<0));
         else Show("ПКМ   Силовой кулак","RMB   Power fist");
     }
     private void ReloadLeft()
@@ -126,6 +127,7 @@ public sealed partial class Combat
         if(!ExoReady||!CanFight||armSafety||leftReady>Time+1e-8||leftDone>Time||exoHand==PortHand.Precision)return;
         if(LeftGun is not {} gun)
         {
+            if(Interceptor)return;
             punchDirection=HeatDirection(camera);punchAt=Time;leftReady=Time+.84;punchPending=true;
             Cue(Sound.ServoStep);Shots++;return;
         }
@@ -138,11 +140,11 @@ public sealed partial class Combat
         var direction=HeatDirection(camera);
         LastShotDirection=direction;
         if(gun.Shape=="flare"){CastAurora(null,null,camera.Eye,direction,false,gun.Damage);return;}
-        Cue(Armory.Report(gun,false));
+        Cue(Armory.Report(gun,Side<0));
         if(gun.Id is "salvo" or "comet"){LaunchRound(null,camera.Eye,direction,null,gun,gun.Damage);return;}
         if(gun.Shape=="acid"){LaunchMoss(null,camera.Eye,direction,gun.Damage);return;}
         ShotReport report=default;
-        var spread=handling.Spread(gun,shotSpeed,shotGrounded,shotCrouched,false)*Mounts.Scatter(Fitted(gun.Id));
+        var spread=handling.Spread(gun,shotSpeed,shotGrounded||Stabilized,shotCrouched,false)*Mounts.Scatter(Fitted(gun.Id));
         direction=handling.Direction(camera,spread);
         LastShotDirection=direction;
         DirectRound(ref report,null,null,camera.Eye,direction,gun,0);

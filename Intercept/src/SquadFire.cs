@@ -56,6 +56,7 @@ public sealed partial class Combat
         var d=b.AimPoint-b.Eye;
         double chance=skill.Accuracy*Compat.Clamp(650/nearest,.3,1);
         double deviation=14/Math.Max(.12,chance)*(1+.11*b.Burst+.24*Math.Min(1,speed/220));
+        if(b.DisruptedUntil>Time)deviation*=1.8;
         double gap=Across(b.Eye,b.AimPoint);
         double delta=(random.NextDouble()*2-1)*deviation;
         V unit=new(Math.Sin(b.Heading),Math.Cos(b.Heading),0);

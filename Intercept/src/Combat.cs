@@ -20,6 +20,8 @@ public sealed record ActorView(int Id,V Eye,bool IsCt,double WalkPhase,double Fa
 {
     internal ArmyPaint.Rack? PreviewPaint {get;init;}public double Heading {get;init;}public double Speed {get;init;}public bool Fragment {get;init;}
  public string Kit {get;init;}="ak47";
+ public bool Thrust {get;init;}
+ public int PodMask {get;init;}
  public LobPose Throw {get;init;}
  public EndEffect End {get;init;}
  public double FallAge {get;init;}
@@ -116,6 +118,7 @@ public sealed partial class Combat
     public sealed class Bot
     {
         public int Id;internal int DroppedPackage,Streak;
+        internal double DisruptedUntil;
         internal RewardStock Stock;
         internal int Rewards=>Stock.Mask;
         internal double ScavengeAt,SupplyAfter,RequestAfter,NextStrikeAt,NextCallAt;
@@ -190,7 +193,7 @@ public sealed partial class Combat
     private readonly WeaponHandling handling=new();
     private double shotSpeed;
     private bool shotGrounded=true,shotCrouched;
-    public double BulletSpread=>handling.Spread(Weapon,shotSpeed,shotGrounded,shotCrouched,Scoped)*Mounts.Scatter(Installed);
+    public double BulletSpread=>handling.Spread(Weapon,shotSpeed,shotGrounded||Stabilized,shotCrouched,Scoped)*Mounts.Scatter(Installed);
     public V LastShotDirection {get;private set;}
     private readonly List<Impact> effects=new();
 
@@ -251,7 +254,7 @@ public sealed partial class Combat
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
     public void CloseMenu(){transfer=null;comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
-    public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
+    public bool Owns(string id)=>id=="knife"?!Interceptor:id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
     {
         if(!Progression)
@@ -434,6 +437,7 @@ public sealed partial class Combat
         {
             var belt=BeltView();
             var order=new[]{1,2,0,3,4}.Where(i=>belt.At(i).Length>0).ToArray();
+            if(order.Length==0)return;
             int pos=Array.IndexOf(order,belt.Index(Weapon.Id));
             SelectSlot(order[(pos+Math.Sign(direction)+order.Length)%order.Length]);return;
         }
@@ -660,7 +664,7 @@ public sealed partial class Combat
             LaunchArc(camera);arcReady=Time+ArcDelay;nextShot=Time+.5;lastShot=Time;Shots++;return true;
         }
         if(Ammo<=0){Reload();return false;}
-        if(Weapon.Shape=="knife")return BeginCut(camera);
+        if(Weapon.Shape=="knife")return !Interceptor&&BeginCut(camera);
         if(ExoWeapon&&armDelays.GetValueOrDefault(Weapon.Id)>Time+1e-8)return false;
         if(Weapon.Shape=="flare")
         {
@@ -1190,7 +1194,7 @@ public sealed partial class Combat
     }
     public CombatSnapshot Snapshot()=>new(Time,ActorViews().ToArray(),effects.ToArray(),Weapon,Ammo,reloadEnds>Time?(Time-reloadStart)/Math.Max(.001,reloadEnds-reloadStart):0,Math.Max(0,1-(Time-lastShot)/Discharge.RecoilTime(Weapon)),Discharge.Visible(Weapon,Time-lastShot),Time<hitUntil,Health,Armor,Kills,Menu,Dead,Scoped||TubeZoom>0,Time<noticeUntil?notice.In(Language):DeliveryStatus(),Array.Empty<string>())
     {
-        Arm=ArmView(),CanTransfer=CanTransfer,Transfer=CanTransfer&&careerOpen?transfer:null,
+        Arm=ArmView(),Turbines=Turbines,Landing=CurrentWave,CanTransfer=CanTransfer,Transfer=CanTransfer&&careerOpen?transfer:null,
         Career=CareerBook?.View(careerOpen,focusRole,Weapon.Id,focusAlternative)??default,
         BeltGrenades=ThrowSnapshot(localThrow,new(lastEye,lastYaw,lastPitch),Side,grenadeCount,selectedGrenade),
         Thrown=FlyingView(),Mines=MineSnapshot(),ShopGrenade=grenadeShop?browseGrenade:null,ShopUnits=grenadeUnits,
@@ -1215,7 +1219,7 @@ public sealed partial class Combat
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,
         SpectatorMode=(int)Observer.Mode,SpectatorName=Observer.NameIn(Language,Demolition),RestartProgress=Observer.TakeoverProgress,
         Rescue=LinkView(),DeathCamera=ShowingFall,DeathRemaining=DeathScene.Remaining,PlayerTeam=PlayerTeam,
-        Owned=new[]{primary,secondary,"knife"}.Concat(stored).ToArray(),
+        Owned=(Interceptor?new[]{primary,secondary}:new[]{primary,secondary,"knife"}).Concat(stored).ToArray(),
         Scores=ScoreRows()
     };
 }

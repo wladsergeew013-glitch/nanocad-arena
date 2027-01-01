@@ -46,7 +46,7 @@ public static partial class ViewModels
         int grip=(g.Modules&Module.Arc)==0?0:(int)Math.Round((g.ArcMode?u:1-u)*16);
         return Render(new(g.Weapon.Id,Math.Clamp(g.Front.Paint,0,3),!g.Bomb.Enabled&&g.PlayerTeam==Team.CT,g.Scoped,
             g.Modules&Mounts.Visible,g.ArcMode,WeaponMotion.At(g.Weapon,g.Time,g.Recoil),
-            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip,g.Arm.Active&&g.Weapon.Category==5,
+            g.Weapon.Id=="icebreaker"?(int)Math.Clamp(Math.Round(g.Calls.Optic.Raise*18/.78),0,18):0,grip,(g.Arm.Active||g.Turbines.Fitted)&&g.Weapon.Category==5,
             g.Bomb.Enabled?null:ArmyPaint.Active.For(g.PlayerTeam==Team.CT)));
     }
     public static void WarmUp()

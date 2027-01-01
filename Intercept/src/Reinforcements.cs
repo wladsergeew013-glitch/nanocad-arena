@@ -105,7 +105,7 @@ public sealed partial class Combat
         if(!help)ClearTasks(b);
         if(Progression)b.Vest=help?0:SuitArmor((int)BotArmor(b));
         b.SlashTarget=0;b.SlashAt=-100;
-        b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
+        b.DisruptedUntil=0;b.VeilEnd=0;b.LostInCabin=false;b.Health=help?50:100+BaseFor(b.IsCt).Gear*10;b.DeadAt=-1;b.Eye=spot;
         if(help)
         {
             // Recover only an unclaimed drop. A picked-up kit stays with its new owner.
@@ -131,7 +131,7 @@ public sealed partial class Combat
         player.Place(scene,spot,Side*Math.PI/2);lastEye=player.Eye;lastYaw=player.Yaw;
         dropPin=null;landingPlayer=awaitDeployment=deployRequested=false;
         ClearPatient(0);ResetFieldCall();casualtyCamera=null;playerLoss=default;
-        Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
+        ResetTurbines(!help);Health=help?50:100;Armor=help?0:SuitArmor(suit);DeathScene.Reset();Observer.Reset();CloseMenu();
         if(!help)grenadeCount=1;
         string kitNote=CompleteInventory(help);
         if(help)RecoverCarriedKit();
@@ -151,6 +151,7 @@ public sealed partial class Combat
         var equip=Infiltrator?"knife":help&&Owns(lastKit)?lastKit:
             !help&&nextWeapon.Length!=0&&Owns(nextWeapon)?nextWeapon:
             primary.Length>0?primary:secondary.Length>0?secondary:"knife";
+        if(Interceptor&&equip=="knife")equip=RangedKit();
         veilEnd=0;Equip(Kits[equip],false);
         damageUntil=hitUntil=killUntil=0;damageSource=null;deadAt=-1;
         patient=rescuer=0;aid=0;if(!help&&!inCabin)Materialize(player.Eye,Side<0,true);else if(help)Cue(Sound.Order);

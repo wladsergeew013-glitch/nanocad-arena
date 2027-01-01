@@ -33,6 +33,10 @@ internal sealed partial class ModelMenu
     private bool firing,mouse;
     private int focus;
     private double x=942,y=450;
+#if NANOCAD26
+    private static readonly Rect DisplayMode=new(692,29,229,58);
+    internal bool InWindow {get;set;}
+#endif
     internal MatchPlan Draft {get;private set;}
     internal int Focus=>focus;
     private ModelGallery? gallery;
@@ -97,6 +101,13 @@ internal sealed partial class ModelMenu
             if(click&&!gallery.Press(gallery.Hit(x,y))){gallery=null;Dirty=true;}
             return MenuChoice.Edit;
         }
+#if NANOCAD26
+        if(input.Actions?.Contains((int)'O')==true||click&&DisplayMode.Has(x,y))
+        {
+            InWindow=!InWindow;
+            Dirty=true;return MenuChoice.Edit;
+        }
+#endif
         if(input.Actions?.Contains((int)'C')==true||click&&x>=469&&x<685&&y>=29&&y<87)
         {
             gallery=new(Draft.TeamSettings.Language,null,Draft.TeamSettings.LeftHanded);

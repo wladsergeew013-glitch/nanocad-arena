@@ -291,6 +291,11 @@ internal static class AuroraChecks
             scene=Scene.Load(ArenaDefinition.Port);
             Reset();
             for(int i=1;i<=15;i++)Actor(i,110+i*34,(i%3-1)*35).Health=10000;
+            // Render the paired benchmark through the same reusable buffers as the live window.
+            // The DLL checker is a separate assembly. Bind once outside the timed loop.
+            var type=typeof(Scene).Assembly.GetType("CadDustLab.DisplayProjection",true)!;
+            var draw=type.GetMethod("Draw",Flags)!.CreateDelegate<Func<Scene,double,CameraPose?,CombatSnapshot?,Frame>>(
+                Activator.CreateInstance(type,nonPublic:true));
             var watch=new Stopwatch();
             using var timing=new StreamWriter(Path.Combine(folder,"aurora-perf.txt"));
             // Compare paired frames in alternating order after a common warm-up.
@@ -306,7 +311,7 @@ internal static class AuroraChecks
                     if(k==1&&i%5==0)g.Fire(camera);
                     var state=g.Snapshot();
                     if(k==0)state=state with{Streams=Array.Empty<AuroraJet>(),HeatResult=null,HitMarker=false};
-                    var frame=scene.Render(0,camera,state);
+                    var frame=draw(scene,0,camera,state);
                     paint(frame);
                     watch.Stop();
                     if(i>=30)timings[k].Add(watch.Elapsed.TotalMilliseconds);

@@ -137,12 +137,14 @@ public sealed partial class Combat
                 int need=SuitXP(i);
                 string block=xp<need?L("Нужно ","Requires ")+need+" XP":
                     i==3&&HeavyEquipped?L("Сначала сдайте тяжёлое оружие","Return heavy guns first"):"";
-                armor[i]=new(i,PackView.ArmorName(i,Language),L("Щит   ","Shield   ")+SuitArmor(i),set.Suit==i,0,block);
+                armor[i]=new(i,east&&i==2?L("Перехватчик","Interceptor"):PackView.ArmorName(i,Language),L("Щит   ","Shield   ")+SuitArmor(i),set.Suit==i,0,block);
             }
             return armor;
         }
         if(packRow==PackView.Blade)
         {
+            if(set.Jet)return Enumerable.Range(0,4).Select(i=>new PackChoice(i,JumpPack.Name(i,Language),
+                L("Тяга   ","Boost   ")+JumpPack.Capacity(i).ToString("0.##")+L(" с"," s"),i==set.Pods)).ToArray();
             if(!set.Prism)return new[]{new PackChoice(0,east?L("Парные клинки","Twin blades"):L("Боевой нож","Combat knife"),
                 L("Штатное оружие","Standard issue"),true)};
             return Enumerable.Range(0,3).Select(i=>new PackChoice(i,EdgeName(i,Language),L("Ближний бой","Melee"),i==set.Blade)).ToArray();
@@ -202,7 +204,7 @@ public sealed partial class Combat
             {
                 if(current.Prism)return;
                 packRanged=current;
-                packDraft=current with{Suit=3,Start=4,Blade=edgeKit,Items=Enumerable.Repeat(new Fitting("",0,0),4).ToArray()};
+                packDraft=current with{Suit=3,Pods=0,Start=4,Blade=edgeKit,Items=Enumerable.Repeat(new Fitting("",0,0),4).ToArray()};
                 if(packTool==3)packTool=1;
                 return;
             }
@@ -216,11 +218,12 @@ public sealed partial class Combat
             }
             if(!items.Any(t=>t.Id!=""))items[0]=FitForPack("galil");
             int start=items[basis.Start].Id!=""?basis.Start:Array.FindIndex(items,t=>t.Id!="");
-            packDraft=basis with{Suit=n,Start=start,Items=items};
+            packDraft=basis with{Suit=n,Pods=n==2&&basis.East?basis.Jet?basis.Pods:jetModules:0,Start=start,Items=items};
         }
         else if(packRow==PackView.Blade)
         {
-            if(current.Prism)packDraft=current with{Blade=n};
+            if(current.Jet)packDraft=current with{Pods=n};
+            else if(current.Prism)packDraft=current with{Blade=n};
         }
         else
         {

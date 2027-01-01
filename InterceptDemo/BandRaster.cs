@@ -4,8 +4,8 @@ namespace CadDustLab;
 // Each worker owns disjoint rows. The caller joins every band before presenting.
 internal sealed class BandRaster
 {
-    private const int Rows=48;
-    private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,7)};
+    private const int Rows=24;
+    private readonly ParallelOptions parallel=new(){MaxDegreeOfParallelism=Math.Clamp(Environment.ProcessorCount-1,1,10)};
     private PointF[] vertices=new PointF[16384];
     // A solid rectangle needs no vertex reads. Use its left edge and negated
     // span in the same two fields, keeping the 3D job array its original size.
@@ -19,7 +19,7 @@ internal sealed class BandRaster
             if(fine&&coverage.Length<width+2)coverage=new int[width+2];
             pixels.AsSpan(y0*width,(y1-y0)*width).Fill(Background);
             bool refracting=false;
-            foreach(var job in Jobs)
+            foreach(ref readonly var job in System.Runtime.InteropServices.CollectionsMarshal.AsSpan(Jobs))
             {
                 int first=Math.Max(y0,job.Start),end=Math.Min(y1,job.Stop);
                 if(job.Size<0)
@@ -154,6 +154,7 @@ internal sealed class BandRaster
             }
         }
 
+        [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.AggressiveInlining)]
         private int Crossings(ReadOnlySpan<PointF> pts,float sy)
         {
             int n=pts.Length;

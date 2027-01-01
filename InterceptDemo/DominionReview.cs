@@ -102,6 +102,12 @@ internal sealed partial class GameWindow
         var port=Scene.Load(ArenaDefinition.Port);
         new Combat(port,true,new CombatPreferences(9,1,4,10,Team.T,UiLanguage.Russian,false)).ReviewPower(new Player(port),Save,report);
         ColorReview(folder,Save,report);
+        ChassisReview(Save,report);
+        new Combat(port,true,new CombatPreferences(9,1,4,10,Team.CT,UiLanguage.Russian,false)).ReviewThrusters(new Player(port),Save,report);
+        byte[] Pixels(string key)=>File.ReadAllBytes(Path.Combine(folder,"dominion-wall-"+key+".png"));
+        if(!Pixels("on").AsSpan().SequenceEqual(Pixels("off")))
+            throw new InvalidOperationException("Hidden jet leaked through the harbour wall");
+        report.WriteLine("Flight / solid occluder hides rider and both exhausts");
         canvas.Resize(new Size(1280,720));
         report.WriteLine("DOMINION CHECKS PASSED");
     }

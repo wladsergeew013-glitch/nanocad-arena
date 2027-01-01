@@ -43,9 +43,12 @@ internal sealed record InfantryPreset(int Version,bool East,int Suit,int Blade,i
 {
     internal static int Key(int row)=>row switch{0=>1,1=>2,2=>0,3=>3,_=>4};
     internal bool Prism=>Suit==3;
+    internal bool Jet=>East&&Suit==2;
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public int Pods {get;init;}
     internal bool Valid(bool east)
     {
-        if(Version!=1||East!=east||Suit is <0 or >3||Blade is <0 or >2||KnifeFinish is <0 or >3||
+        if(Pods is <0 or >3||Pods!=0&&!Jet||Version!=1||East!=east||Suit is <0 or >3||Blade is <0 or >2||KnifeFinish is <0 or >3||
            Items is not {Length:4})return false;
         if(Prism)return east&&Start==4&&Items.All(t=>t==new Fitting("",0,0));
         if(Blade!=0||Start is <0 or >3||string.IsNullOrEmpty(Items[Start].Id))return false;
@@ -58,7 +61,7 @@ internal sealed record InfantryPreset(int Version,bool East,int Suit,int Blade,i
         }
         return true;
     }
-    internal bool Same(InfantryPreset other)=>Suit==other.Suit&&Blade==other.Blade&&Start==other.Start&&
+    internal bool Same(InfantryPreset other)=>Suit==other.Suit&&Pods==other.Pods&&Blade==other.Blade&&Start==other.Start&&
         KnifeFinish==other.KnifeFinish&&East==other.East&&Items.SequenceEqual(other.Items);
 
     internal static string FileName(string folder,bool east,int page)=>
@@ -119,7 +122,7 @@ public sealed partial class Combat
             if(id!=""&&(start<0||id==nextWeapon))start=i;
         }
         if(start<0)return null;
-        var recipe=new InfantryPreset(1,Side<0,suit,Infiltrator?edgeKit:0,finishes.GetValueOrDefault("knife"),start,items);
+        var recipe=new InfantryPreset(1,Side<0,suit,Infiltrator?edgeKit:0,finishes.GetValueOrDefault("knife"),start,items){Pods=Interceptor?jetModules:0};
         return recipe.Valid(Side<0)?recipe:null;
     }
 
@@ -138,7 +141,7 @@ public sealed partial class Combat
         infantrySaveFailed=!StoreInfantry(0,recipe);
         infantryDirty=infantrySaveFailed;
     }
-    private void FlushInfantry()
+    internal void FlushInfantry()
     {
         // Switching weapons in combat must never do file I/O.
         if(infantryDirty)RememberInfantry();

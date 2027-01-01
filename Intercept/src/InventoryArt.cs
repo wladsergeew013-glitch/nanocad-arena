@@ -4,7 +4,7 @@ internal static partial class PackScreen
 {
     // Geometry is immutable after projection. Keep one subject per renderer,
     // just like the armory, and never write back into the gameplay mesh.
-    private readonly record struct Pose(bool East,int Armor,int Blade,Fitting Item);
+    private readonly record struct Pose(bool East,int Armor,int Blade,Fitting Item,int Pods,ArmyPaint.Rack Palette);
     [ThreadStatic] private static (Pose Subject,ScreenPolygon[]? Shapes) profile;
 
     private static void Model(List<ScreenPolygon> list,PackView pack)
@@ -22,19 +22,20 @@ internal static partial class PackScreen
             return;
         }
         int shown=row<4?row:set.Start;
-        var item=shown==4||row==4?new Fitting("knife",0,set.KnifeFinish):set.Items[shown];
-        var key=new Pose(east,row>=PackView.Suit?set.Suit:-1,set.Prism?set.Blade:-1,item);
+        bool packView=row==PackView.Blade&&set.Jet;
+        var item=shown==4||row==4&&!packView?new Fitting("knife",0,set.KnifeFinish):set.Items[shown];
+        var key=new Pose(east,row>=PackView.Suit||packView?set.Suit:-1,set.Prism?set.Blade:-1,item,set.Pods,ArmyPaint.Active);
         if(profile.Shapes==null||profile.Subject!=key)
         {
             V sight=new V(-1,-.28,.22).Unit;
             ScreenPolygon[] art;
-            if(row>=PackView.Suit)
+            if(row>=PackView.Suit||packView)
             {
-                sight=new V(.52,-1,.16).Unit;
+                sight=packView?new V(.41,1,.26).Unit:new V(.52,-1,.16).Unit;
                 var actor=new ActorView(31,new V(0,0,64),east,0,0,false)
                 {
                     Heading=-2.89,Carry=1,Kit=item.Id,Suit=set.Suit,Life=100,EdgeKit=set.Blade,Attachments=item.Parts,
-                    Paint=item.Finish
+                    PodMask=set.Pods,Paint=item.Finish
                 };
                 art=KitArt.Profile(WorldArt.Soldier(actor,actor.Eye+sight*218,null),sight,464,268);
             }

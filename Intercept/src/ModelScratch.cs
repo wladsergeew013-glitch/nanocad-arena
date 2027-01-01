@@ -6,7 +6,7 @@ public sealed partial class Scene
     // insertion order, including optical distortion and falling bodies.
     private readonly List<ActorView> visibleActors=new(48);
     private IEnumerable<Patch>[] formation=Array.Empty<IEnumerable<Patch>>();
-    private readonly GeometryScratch[] poses=Enumerable.Range(0,Math.Clamp(Environment.ProcessorCount-1,1,4))
+    private readonly GeometryScratch[] poses=Enumerable.Range(0,Math.Clamp(Environment.ProcessorCount-1,1,7))
         .Select(_=>new GeometryScratch()).ToArray();
 
     private void BuildFormation(CombatSnapshot combat,V eye)
@@ -14,7 +14,7 @@ public sealed partial class Scene
         int count=visibleActors.Count;
         if(count==0)return;
         if(formation.Length<count)Array.Resize(ref formation,Math.Max(16,count*2));
-        int workers=Math.Min(poses.Length,Math.Max(1,count/5));
+        int workers=Math.Min(poses.Length,Math.Max(1,count/3));
         void Build(int worker)
         {
             var arena=poses[worker];

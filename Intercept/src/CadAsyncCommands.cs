@@ -28,6 +28,78 @@ namespace CadDustLab;
 public class Commands
 {
     private static Walk? walk;
+    private static CadMatchForm? window;
+    private static Document? owner;
+    private static void Closing(object sender,DocumentCollectionEventArgs e)
+    {
+        if(e.Document==owner)CloseWindow();
+    }
+    private static void Quit(object? sender,EventArgs e)=>CloseWindow();
+    private static void Detach(object? sender,EventArgs e)
+    {
+        if(sender!=window)return;
+        window=null;owner=null;
+        Acad.BeginQuit-=Quit;
+        Acad.DocumentManager.DocumentToBeDestroyed-=Closing;
+    }
+    private static void CloseWindow()
+    {
+        if(window is not {} existing)return;
+        Detach(existing,EventArgs.Empty);
+        existing.Dispose();
+    }
+    private static void Write(Document doc,string text)=>
+        BestEffort.Run(()=>doc.Editor.WriteMessage("\n"+text+"\n"));
+    private static bool ToModel(Document doc,MatchPlan plan)
+    {
+        try
+        {
+            if(Acad.DocumentManager.MdiActiveDocument!=doc||!Acad.IsQuiescent||
+                Convert.ToInt32(Acad.GetSystemVariable("TILEMODE"))!=1)
+            {
+                Write(doc,"Перехват / выберите исходный чертёж, завершите команду и откройте «Модель».");
+                return false;
+            }
+            var next=new Walk(doc,Scene.Load(plan.Map),plan.TeamSettings,interactive:true,posted:true,benchmark:false);
+            try{next.ApplySetup(plan);next.Start();}
+            catch{next.Dispose();throw;}
+            walk=next;
+            MatchPreset.Save(plan);
+            if(!CadDisplay.Set(false))Write(doc,"Не удалось сохранить режим запуска.");
+            next.Resume();
+            return true;
+        }
+        catch(System.Exception ex){Write(doc,"Перехват / "+ex.Message);return false;}
+    }
+    internal static bool ToWindow(Document doc,MatchPlan draft,bool setup=false,bool remember=true)
+    {
+        CadMatchForm? fresh=null;
+        try
+        {
+            walk?.SaveKit();
+            window?.SaveKit();
+            fresh=new CadMatchForm(draft,setup,p=>ToModel(doc,p),s=>Write(doc,s));
+            walk?.Dispose();walk=null;CloseWindow();
+            owner=doc;window=fresh;
+            fresh.Disposed+=Detach;
+            Acad.BeginQuit+=Quit;
+            Acad.DocumentManager.DocumentToBeDestroyed+=Closing;
+            fresh.Show();
+            if(remember)
+            {
+                MatchPreset.Save(draft);
+                if(!CadDisplay.Set(true))Write(doc,"Не удалось сохранить режим запуска.");
+            }
+            Write(doc,"Перехват / отдельное окно. F4 — меню, F6 — пауза, ICSTOP — закрыть.");
+            return true;
+        }
+        catch(System.Exception ex)
+        {
+            fresh?.Dispose();
+            Write(doc,"Перехват / "+ex.Message);
+            return false;
+        }
+    }
     private const string CommandGroup="INTERCEPT";
     [CommandMethod(CommandGroup,"ICPLAY",CommandFlags.Modal)]
     public void LaunchGame()
@@ -38,9 +110,9 @@ public class Commands
     [CommandMethod(CommandGroup,"ICBENCH",CommandFlags.Modal)]
     public void Benchmark()
     {
-        var doc=GetModelDocument();
+        var doc=GetModelDocument(true);
         if(doc is null)return;
-        if(walk is {Disposed:false})
+        if(window!=null||walk is {Disposed:false})
         {
             doc.Editor.WriteMessage("\nСначала завершите текущую игру командой ICSTOP.\n");
             return;
@@ -58,8 +130,9 @@ public class Commands
     public void Menu()
     {
         if(GetModelDocument() is not {} doc)return;
+        if(window!=null){window.Edit();return;}
         bool first=walk is not {Disposed:false};
-        if(first)Launch(doc,ArenaDefinition.Port);
+        if(first)Launch(doc,ArenaDefinition.Port,setup:true);
         walk?.OpenSetup(first);
     }
     [CommandMethod(CommandGroup,"ICBOMB",CommandFlags.Modal)]
@@ -71,16 +144,18 @@ public class Commands
     [CommandMethod(CommandGroup,"ICLAN",CommandFlags.Modal)] public void Room()
     {
         if(GetModelDocument() is not {} doc)return;
-        if(walk is not {Disposed:false})Launch(doc,ArenaDefinition.Port);
+        if(walk is not {Disposed:false}&&window==null)Launch(doc,ArenaDefinition.Port);
+        if(window!=null){window.Room();return;}
         walk?.Room();
     }
-    [CommandMethod(CommandGroup,"ICSTATS",CommandFlags.Modal)] public void Report()=>walk?.ReportToEditor();
-    [CommandMethod(CommandGroup,"ICDETAIL",CommandFlags.Modal)] public void Details()=>walk?.ToggleDetails();
-    private static Document? GetModelDocument()
+    [CommandMethod(CommandGroup,"ICSTATS",CommandFlags.Modal)] public void Report(){if(window!=null&&owner!=null)Write(owner,window.Status);else walk?.ReportToEditor();}
+    [CommandMethod(CommandGroup,"ICDETAIL",CommandFlags.Modal)] public void Details(){if(window!=null)window.Details();else walk?.ToggleDetails();}
+    private static Document? GetModelDocument(bool requireModel=false)
     {
         if(!HostCompatibility.Check())return null;
         var doc=Acad.DocumentManager.MdiActiveDocument;
         if(doc is null)return null;
+        if(!requireModel&&(window!=null||walk is not {Disposed:false}&&CadDisplay.Windowed()))return doc;
         if(Convert.ToInt32(Acad.GetSystemVariable("TILEMODE"))!=1)
         {
             doc.Editor.WriteMessage("\nПерехват: перейдите на вкладку Модель и введите ICPLAY.\n");
@@ -88,10 +163,17 @@ public class Commands
         }
         return doc;
     }
-    private static void Launch(Document doc,ArenaDefinition arena,bool benchmark=false)
+    private static void Launch(Document doc,ArenaDefinition arena,bool benchmark=false,bool setup=false)
     {
         try
         {
+            if(!benchmark&&(window!=null||walk is not {Disposed:false}&&CadDisplay.Windowed()))
+            {
+                var prefs=window?.Preferences??new CombatPreferences(9,1,Combat.MaximumInterfaceSize,Combat.DefaultSensitivity,Team.T,UiLanguage.Russian,true);
+                var draft=new MatchPlan(arena,prefs,MixLevels.Read(),window?.Detail??false,true).WithMap(arena);
+                ToWindow(doc,draft,setup,false);
+                return;
+            }
             var scene=Scene.Load(arena);
             scene.DetailedLinework=!benchmark&&(walk?.DetailedLinework??false);
             var preferences=benchmark?null:walk?.Preferences;
@@ -105,9 +187,10 @@ public class Commands
             doc.Editor.WriteMessage("\nПерехват: "+ex.Message+". Журналы: %LOCALAPPDATA%/Intercept/logs.\n");
         }
     }
-    [CommandMethod(CommandGroup,"ICSTOP",CommandFlags.Modal)] public void Stop(){walk?.Dispose();walk=null;}
+    [CommandMethod(CommandGroup,"ICSTOP",CommandFlags.Modal)] public void Stop(){CloseWindow();walk?.Dispose();walk=null;}
     [CommandMethod(CommandGroup,"ICGO",CommandFlags.Modal)] public void Start()
     {
+        if(window!=null){window.Resume();return;}
         if(walk is {Disposed:false}){walk.Resume();return;}
         Acad.DocumentManager.MdiActiveDocument?.Editor.WriteMessage("\nПерехват. Введите ICMENU, затем нажмите F6 или введите ICGO.\n");
     }
@@ -400,6 +483,7 @@ internal sealed class Walk:IDisposable
     private void OnLeaveModal(object? sender,EventArgs e){if(input is not null)input.Suspended=false;}
 #endif
     private void OnQuit(object? sender,EventArgs e)=>Dispose();
+    internal void SaveKit(){if(!disposed&&!benchmark)combat?.FlushInfantry();}
     internal void OpenSetup(bool first)
     {
         if(benchmark||disposed||input==null||combat==null)return;
@@ -408,9 +492,9 @@ internal sealed class Walk:IDisposable
         var draft=MatchPlan.From(scene,combat,showFps) with{RadioMode=saved?.RadioMode??2};
         setup=new ModelMenu(first?saved??draft:draft,combat.MaxBots,combat.Time>0,saved);
         input.MenuOpen=true;
-        doc.Editor.WriteMessage("\nICMENU   F6 — управление, 1–3 — карта, 4–5 — сторона, Enter — старт.\n");
+        doc.Editor.WriteMessage("\nICMENU   F6 — управление, 1–3 — карта, 4–5 — сторона, O — окно или модель, Enter — старт.\n");
     }
-    private void ApplySetup(MatchPlan draft)
+    internal void ApplySetup(MatchPlan draft)
     {
         var next=draft.Create();
         if(combat!=null){combat.MixChanged-=audio.UpdateLevels;combat.Played-=audio.Play;combat.Stepped-=audio.Enqueue;combat.EndRecording();combat.Disconnect();}
@@ -507,8 +591,20 @@ internal sealed class Walk:IDisposable
                     }
                     if(choice==MenuChoice.Start)
                     {
+                        if(setup.InWindow)
+                        {
+                            input.Release("separate window");
+                            SetGameCursor(false);
+                            if(!Commands.ToWindow(doc,setup.Draft)&&!disposed)
+                            {
+                                setup.Refresh();requestCapture=true;
+                            }
+                            return;
+                        }
                         ApplySetup(setup.Draft);
                         MatchPreset.Save(setup.Draft);
+                        if(CadDisplay.Windowed()&&!CadDisplay.Set(false))
+                            doc.Editor.WriteMessage("\nНе удалось сохранить режим запуска.\n");
                     }
                     setup=null;generation++;camera.Reset();menuLatch=keys.Fire;
                     input.MenuOpen=combat!.MenuOpen||combat.EscapeHandledBySupport;

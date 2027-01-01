@@ -14,7 +14,7 @@ internal static partial class Suits
         T(450,347,game.Pilot.XP+" XP",32,gold);
         T(-737,294,L("Выбранная броня и навыки сохраняются до конца матча","Armour and skills last for the match"),19,soft);
         string[] names={L("ЛЁГКИЙ","LIGHT"),L("СРЕДНИЙ","MEDIUM"),L("ТЯЖЁЛЫЙ","HEAVY")};
-        string[] notes={L("Скорость 100%","Speed 100%"),game.PlayerTeam==Team.T?L("90% • с тяжёлым 66%","90% • heavy gun 66%"):L("Скорость 90%","Speed 90%"),game.PlayerTeam==Team.T?L("82% • экзопривод","82% • powered"):L("45% • без рывка","45% • no sprint")};
+        string[] notes={L("Скорость 100%","Speed 100%"),game.PlayerTeam==Team.T?L("90% • с тяжёлым 66%","90% • heavy gun 66%"):L("Скорость 90%","Speed 90%"),game.PlayerTeam==Team.T?L("82% • экзопривод","82% • powered"):L("97% • реактивный ранец","97% • jet pack")};
         string[] skills={L("Приводы","Boost"),L("Регенерация","Recovery"),L("Батарея","Battery")};
         string[] effects={L("+9% к скорости","+9% speed"),L("+10 HP за устранение","+10 HP per elimination"),L("Способность на 30% чаще","Ability cooldown -30%")};
         for(int i=0;i<3;i++)
@@ -23,9 +23,9 @@ internal static partial class Suits
             bool selected=p.Suit==i,paid=(p.Licenses&(1<<i))!=0,bought=(p.Skills&(1<<i))!=0;
             int color=selected?mint:paid?soft:gold;
             R(x,0,476,258,card);R(x,252,476,6,color);
-            T(x+22,205,(i+1)+"   "+names[i],23);
+            T(x+22,205,(i+1)+"   "+(game.PlayerTeam==Team.CT&&i==2?L("ПЕРЕХВАТЧИК","INTERCEPTOR"):names[i]),23);
             T(x+290,207,selected?L("ВЫБРАН","WORN"):paid?L("ОТКРЫТ","OWNED"):i==1||p.XP>=100?L("ОТКРЫТ","READY"):"100 XP",19,color);
-            var torso=new ActorView(31,new V(0,0,64),game.PlayerTeam==Team.CT,0,0,false){Heading=-2.87,Kit="usp",Suit=i};
+            var torso=new ActorView(31,new V(0,0,64),game.PlayerTeam==Team.CT,0,0,false){Heading=-2.87,Carry=1,Kit="usp",Suit=i,PodMask=game.Turbines.Modules};
             double scale=2.15+i*.16;
             foreach(var part in WorldArt.Soldier(torso,new V(50,-180,58),null))
                 list.Add(new(part.Points.Select(t=>new V(x+97+scale*(t.X+t.Y*.24),13+t.Z*scale,0)).ToArray(),part.Color){Finish=part.Finish});
@@ -41,7 +41,7 @@ internal static partial class Suits
         T(-738,-59,L("НАВЫКИ    ","SKILLS    ")+p.Points,22,mint);
         T(-426,-58,p.XP>=300?"MAX":p.XP%100+" / 100 XP",19);
         R(-247,-55,183,7,card);R(-247,-55,(p.XP>=300?100:p.XP%100)*1.83,7,mint);
-        T(13,-57,game.PlayerTeam==Team.T?L("2   Обе руки    3   ПКМ  Кулак или пушка    Z  Смена","2  Two hands    3  RMB  Fist or gun    Z  Cycle"):L("Тяжёлое снаряжение требует костюм 3","Heavy gear requires suit 3"),18,gold);
+        T(13,-57,game.PlayerTeam==Team.T?L("2   Обе руки    3   ПКМ  Кулак или пушка    Z  Смена","2  Two hands    3  RMB  Fist or gun    Z  Cycle"):game.Turbines.Fitted?L("8   Ранец    ","8   Jet pack    ")+JumpPack.Name(game.Turbines.Modules,game.Language)+"    ·    "+JumpPack.Capacity(game.Turbines.Modules).ToString("0.##")+L(" с"," s"):L("3   Полёт на пробеле. Без ближнего боя.","3   Hold Space to fly. No melee."),18,gold);
         if(game.PlayerTeam==Team.CT)
         {
             R(-740,-304,1470,62,p.Suit==3?0x245E66:card);

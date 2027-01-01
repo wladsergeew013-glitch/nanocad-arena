@@ -78,9 +78,7 @@ internal static partial class WorldArt
         if(power<=.001||lift<=.2)return;
         double length=Math.Min(lift+3,size*power*(40+7*Math.Sin(39*age+n)));
         V edge=socket-Z*length+outward*(length*.24);
-        m.Round(socket,edge,Z.Cross(outward),size*4.3,size*4.3,cold?0x44C4FF:0xFB6921,.15);
-        m.Round(socket+outward*.8,socket+(edge-socket)*.59+outward*1.5,Z.Cross(outward),
-            size*3.1,size*3.1,cold?0xCCFFFF:0xFFF6B8,.33);
+        m.Exhaust(socket,edge-socket,(edge-socket).Length,4.4*size*Math.Sqrt(power),age+1.6+n*.17,cold);
         m.ColdPlasma=cold;
         m.Haze(socket+(edge-socket)*.32,air.Right,air.Up,15*size*power,cold?0x56DFFF:0xFF9423,141*power,n);
     }

@@ -80,9 +80,9 @@ public sealed partial class Combat
     internal static bool SupportsHeavy(bool east,int armor)=>armor==2||!east&&armor==1;
     private double Mobility=>Demolition?1:Infiltrator?1.32:Stride*((skills&1)!=0?1.09:1);
     // Powered armour has one rated speed, independent of either arm's mass.
-    private double Stride=>Progression&&Side>0&&suit==2?.82:
+    private double Stride=>Interceptor?.97:Progression&&Side>0&&suit==2?.82:
         Progression&&Side>0&&suit==1&&Weapon.Category==5?.66:suit==2?.45:suit==1?.9:1;
-    private double WalkSpeed=>Progression&&Side>0&&(suit==2||suit==1&&Weapon.Category==5)?240:
+    private double WalkSpeed=>Interceptor?240:Progression&&Side>0&&(suit==2||suit==1&&Weapon.Category==5)?240:
         Scoped&&Weapon.Rule.ZoomSpeed>0?Weapon.Rule.ZoomSpeed:Weapon.Rule.Speed;
     private void Train(int amount)
     {
@@ -101,6 +101,14 @@ public sealed partial class Combat
             Cue(Sound.Panel);return;
         }
         if(key is '0' or 27){suitOpen=false;return;}
+        if(key=='8'&&Interceptor)
+        {
+            if(!CanBuy||Dead){Show("Модули меняются на базе","Fit modules at base");return;}
+            jetModules=(jetModules+1)&3;boosterAt=Time+5;
+            RememberInfantry();Cue(Sound.Shift);
+            string line=JumpPack.Ability(jetModules,Language);
+            Show(line,line);return;
+        }
         if(key=='7'&&Progression&&PlayerTeam==Team.CT)
         {
             if(AtGun||singleReady||projecting||Driving){Show("Сначала выйдите из режима поддержки","Exit support first");return;}
@@ -122,7 +130,7 @@ public sealed partial class Combat
         if(!Attained(SuitXP(n)))return;
         bool restore=Infiltrator,changed=suit!=n;
         FitSuit(n);
-        if(restore)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
+        if(restore&&!Interceptor)Equip(Kits[primary!=""?primary:secondary!=""?secondary:"knife"],false);
         if(changed)RememberInfantry();
         Show("Костюм выбран. Заряд при выходе в бой","Suit selected. Recharges on deployment");
     }
@@ -133,11 +141,13 @@ public sealed partial class Combat
         else if(suit!=n)Armor=Math.Min(Armor,SuitArmor(n));
         licenses|=1<<n;
         if(suit!=n){HideLeft();exoHand=PortHand.Pair;Scoped=false;}
+        if(suit!=n){paidBurn=0;highWater=double.NegativeInfinity;holdLift=0;thrusting=false;boosterAt=Time+5;}
         veilEnd=0;suit=n;
+        if(!Dead&&Interceptor&&Weapon.Shape=="knife")Equip(Kits[RangedKit()],false);
     }
     private void ResetPilot()
     {
-        ResetArms();veilEnd=veilReady=0;suit=points=skills=xp=0;licenses=1;stored.Clear();
+        ResetArms();jetModules=0;waveReady=0;waveTime=-100;ResetTurbines(true);veilEnd=veilReady=0;suit=points=skills=xp=0;licenses=1;stored.Clear();
     }
     private void StowOrDrop(WeaponSpec next)
     {
@@ -149,7 +159,7 @@ public sealed partial class Combat
     private bool HeavyEquipped=>(primary!=""&&Kits[primary].Category==5)||stored.Any(id=>id!=""&&Kits[id].Category==5);
     private bool Fits(WeaponSpec model,bool warn)
     {
-        if(Infiltrator&&model.Shape!="knife")return false;
+        if(Infiltrator&&model.Shape!="knife"||Interceptor&&model.Shape=="knife")return false;
         if(model.Id=="salvo"&&!Progression)
         {
             if(warn)Show("Доступна в «Завоевании»","Conquest only");
@@ -165,11 +175,12 @@ public sealed partial class Combat
     }
     private double BotPace(Bot bot)
     {
-        if(Scout(bot))return 1.32;
+        double stun=bot.DisruptedUntil>Time?.55:1;
+        if(Scout(bot))return 1.32*stun;
         if(!Progression)return 1;
         var plate=BotArmor(bot);
-        if(plate==Plating.Heavy)return bot.IsCt?.45:.82;
-        return !bot.IsCt&&plate==Plating.Medium&&Kits.TryGetValue(bot.WeaponId,out var gun)&&gun.Category==5?.66:1;
+        if(plate==Plating.Heavy)return (bot.IsCt?.97:.82)*stun;
+        return (!bot.IsCt&&plate==Plating.Medium&&Kits.TryGetValue(bot.WeaponId,out var gun)&&gun.Category==5?.66:1)*stun;
     }
     private Plating BotArmor(Bot b)
     {

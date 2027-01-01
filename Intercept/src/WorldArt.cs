@@ -45,13 +45,14 @@ internal static partial class WorldArt
         private V basisX,basisY,basisZ;
         public void Prism(V cage,V up,V look,V across,bool fine,bool hit)
         {
-            V RotateLocal(V p)=>across*p.X+look*p.Y+up*p.Z;
+            // The original triangulated core is recessed inside the new service panels.
+            V RotateLocal(V p)=>across*(p.X*.54)+look*(p.Y*.47)+up*(p.Z*.45);
             Span<V> points=stackalloc V[PrismMesh.Points.Length];
             for(int i=0;i<points.Length;i++)points[i]=cage+RotateLocal(PrismMesh.Points[i]);
             foreach(var face in PrismMesh.Faces)
             {
                 if(face.Detail&&!fine)continue;
-                V normal=RotateLocal(face.Normal),a=points[face.A];
+                V normal=(across*(face.Normal.X/.54)+look*(face.Normal.Y/.47)+up*(face.Normal.Z/.45)).Unit,a=points[face.A];
                 if(normal.Dot(eye-a)<=0)continue;
                 var color=face.Tint;
                 if((color&0xff00)<0xf000)
@@ -580,6 +581,8 @@ internal static partial class WorldArt
         bool Outside(V center,double radius)=>lens.Outside(center,radius)||scene.Occluded(center,radius);
         double ScaleAt(V p)=>focal/Math.Max(1,(p-eye).Dot(forward));
         var vapour=new PlumeView(right,up,focal,flames);
+        if(g.Landing is {} ring&&!Outside(ring.Origin,LandingWave.Radius))
+            foreach(var part in LandingRing(scene,ring))yield return part;
         for(int i=0;i<g.Yards.Length;i++)
         {
             var yard=g.Yards[i];
@@ -1131,7 +1134,7 @@ internal static partial class WorldArt
                     var d=(i%2==0?x:y)*(i<2?1:-1);
                     var p=v+d*(55*Strongholds.Scale(b.Unit));
                     cradle.Part(p-Z*26,p+Z*24,Z.Cross(d),9,7,0xEB774A);
-                    cradle.Round(p-Z*26,p-Z*47,Z.Cross(d),6,6,0x8AE8F0,.16);
+                    cradle.Exhaust(p-Z*26,d*.18-Z,Math.Min(26,3+b.AirTime*63),4.8,g.Time+i*.12,true);
                 }
                 foreach(var p in cradle.Sorted())yield return p;
             }
@@ -1142,7 +1145,7 @@ internal static partial class WorldArt
                 V rim=axis.Cross(Math.Abs(axis.Z)>.91?x:Z).Unit;
                 bolt.Round(orbPos-axis*12,orbPos+axis*6,rim,5,5,0xA4C1D4,.76);
                 bolt.Round(orbPos+axis*6,orbPos+axis*13,rim,5,5,0xC4FFF4,.19);
-                bolt.Round(orbPos-axis*12,orbPos-axis*(31+5*Math.Sin(g.Time*40)),rim,4,4,0x54FAFF,.12);
+                bolt.Exhaust(orbPos-axis*12,axis*(-1),29+3*Math.Sin(g.Time*40),3.7,g.Time,true);
                 foreach(var part in bolt.Sorted())yield return part;
             }
             if(index==-2&&g.Drive.Active&&g.Drive.Cockpit)continue;
@@ -1150,7 +1153,7 @@ internal static partial class WorldArt
             int maximum=Combat.HullCapacity(b.Unit);
             if(b.Hull<maximum&&(v-eye).Length<1350)
             {
-                var harm=new Mesh(eye,-5376);
+                var harm=new Mesh(eye,-5376){VapourView=vapour,VapourAge=g.Time};
                 V front=new(Math.Cos(b.Course),Math.Sin(b.Course),0),side=Z.Cross(front);
                 for(int j=0;j<4*(maximum-b.Hull)/maximum+1;j++)
                 {
@@ -1165,8 +1168,8 @@ internal static partial class WorldArt
                     {
                         double u=(g.Time*(j%2==0?1.8:1.13)+j*.371)%1;
                         V q=fire+side*((j%3-1)*6)+Z*(u*46)-front*(u*u*14);
-                        if(j%2==0)harm.Round(q,q+Z*(10+u*12),front,5+u*4,6+u*6,0x49505A,.72);
-                        else harm.Round(q,q+Z*22,front,6,8,u<.55?0xFF642E:0xFFBC42,.08);
+                        if(j%2==0)harm.Haze(q+Z*14,right,up,11+u*10,0x3A3941,165*(1-u),.48*j);
+                        else harm.Fire(q-Z*(u*11),right,up*1.52,12-u*5,0xFF642E,u<.43?0xFFF9BD:u<.68?0xFFCF43:0xFF9423,j*.88,false);
                     }
                 }
                 foreach(var part in harm.Sorted())yield return part;
@@ -1179,7 +1182,8 @@ internal static partial class WorldArt
                 // Keep the installed hardpoints, moving joints and faction armour
                 // for every visible chassis, including the far side of the harbour.
                 var model=Vehicle(eye,b.East,b.Unit,v,b.Course,b.Travel,g.Time,Strongholds.Scale(b.Unit),
-                    roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods,scratch);
+                    roadNormal,b.Azimuth,b.Elevation,b.Flash,b.Hand,b.Fitted,b.Pods,scratch,
+                    engineOn:b.Unit==3&&b.AirTime<=0&&b.Position.Z>76);
                 foreach(var p in model)yield return p;
             }
         }

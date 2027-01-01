@@ -61,7 +61,7 @@ public sealed partial class Combat
             Test(g.Installed==fitted&&g.paint==3,"tuned main");
             Keys('B','8','3','0','B');
             Keys('B','5','3','B','4','8','B','1','3','1');
-            Test(g.BeltView()==new WeaponBelt("ak47","cyclone","orion","deagle","ak47")&&g.TeamCredits==2045,"four positions");
+            Test(g.BeltView()==new WeaponBelt("ak47","cyclone","orion","deagle","ak47"){NoBlade=east}&&g.TeamCredits==2045,"four positions");
             Keys('B','R');Click(-245,266);Click(-162,-372);
             Test(View().Selected is {Start:0,Suit:2} selected&&selected.Items[0].Parts==fitted&&selected.Items[0].Finish==3,"favorite A recorded");
             Point(0,-320);Shot("favorite");
@@ -111,14 +111,15 @@ public sealed partial class Combat
             g.Armor=17;g.Health=61;g.magazines["ak47"]=4;g.reserves[g.Weapon.Rule.Ammo.Id]=2;
             Keys('B','R','2',13);
             Test(!g.MenuOpen&&g.Health==61&&g.Armor==17&&g.Ammo==4&&g.Reserve==2&&g.TeamCredits==600&&g.drops.Count==count,"idempotent no resupply");
-            foreach(var (digit,id) in new[]{('0',"orion"),('2',"cyclone"),('3',"deagle"),('4',"knife"),('1',"ak47")})
+            foreach(var (digit,id) in new[]{('0',"orion"),('2',"cyclone"),('3',"deagle"),('4',east?"deagle":"knife"),('1',"ak47")})
             {
                 Keys(digit);Test(g.Weapon.Id==id&&g.HasOrb,"key "+digit);
+                if(digit=='4')Test(g.BeltView().At(4)==(east?"":"knife")&&g.Turbines.Fitted==east,"chassis utility or melee");
             }
             Keys('B','R');Click(560,265);
             Test(View() is {OnSoldier:true,Row:0}&&View().Live!.Start==0,"live page");
             Point(480,161,true);Point(452,67,true);Shot("move");Keys();
-            Test(g.BeltView()==new WeaponBelt("cyclone","ak47","orion","deagle","ak47")&&View().Row==1&&
+            Test(g.BeltView()==new WeaponBelt("cyclone","ak47","orion","deagle","ak47"){NoBlade=east}&&View().Row==1&&
                 g.paint==3&&g.Ammo==4&&g.TeamCredits==600,"swap keeps gun state");
             Point(422,60,true);Point(432,-125,true);Keys();
             Test(g.BeltView().Pistol=="deagle"&&g.BeltView().Two=="ak47","no sidearm swap");

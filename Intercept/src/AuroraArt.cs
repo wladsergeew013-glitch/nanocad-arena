@@ -47,7 +47,7 @@ internal static partial class WorldArt
             double r=Math.Min(detail?155:89,radius*scale);
             if(r<.55||Math.Abs(x)>800+r||Math.Abs(y)>450+r)return null;
             spots.Add(new((float)x,(float)y,(float)r,(float)(rises?0:dx),(float)(rises?1:dy),
-                (float)aspect,(float)temperature,(float)density,(float)(time*speed),(float)(seed+jet.Source*.09),jet.Ionic));
+                (float)aspect,temperature<0?95:(float)temperature,(float)density,(float)(time*speed),(float)(seed+jet.Source*.09),jet.Ionic,temperature<0?Vapour.Smoke:Vapour.Jet));
             var h=up*(r/scale);var w=right*(r/scale);
             return new(new[]{p-h-w,p-h+w,p+h+w,p+h-w},0,FaceId:id){Opacity=0,FireLayer=spots.Count};
         }
@@ -92,10 +92,10 @@ internal static partial class WorldArt
                 double fold=Math.Sin(phase-8*u)+.38*Math.Sin(2.42*phase-18*u);
                 double radius=near?z*(.039+.039*u*Math.Sqrt(widthScale)):6.5+travel*slope*(1.12+.084*fold);
                 var p=a+axis*f+normal*(radius*.099*fold)+Z*(radius*.095*u);
-                double spread=near?1.45:1.85;
-                double alpha=(near?1.62:1.74)*(1-u*u*.88);
+                double spread=near?1.27:1.63;
+                double alpha=(near?1.57:1.64)*(1-u*u*.84);
                 if(i%3==0&&Puff(p,radius*1.47,spread,48+56*(1-u),.42*alpha,i*.095,1.43) is {} halo)yield return halo;
-                if(Puff(p,radius,spread,186-u*80,alpha,i*.04,1.62) is {} root)yield return root;
+                if(Puff(p,radius,spread,181-u*104,alpha,i*.031,1.69) is {} root)yield return root;
             }
         }
 
@@ -131,7 +131,12 @@ internal static partial class WorldArt
                 if(i%2==0&&Puff(bridge,rad,1.22,118-79*u,fan*strength*.72,seed,.92) is {} tongue)
                     yield return tongue;
             }
-            if(Puff(p,rad*1.12,1.47,105-63*u,strength,seed,1.43) is {} puff)yield return puff;
+            if(Puff(p,rad*1.12,1.47,109-78*u,strength,seed,1.43) is {} puff)yield return puff;
+            if(detail&&i%3==0&&u>.15&&u<.92)
+            {
+                var swirl=p+Z*(rad*.65)+normal*(rad*.37*Math.Sin(8*seed+phase+u*5));
+                if(Puff(swirl,rad*.81,1.78,124-u*94,strength*.83,seed,.89,true) is {} tip)yield return tip;
+            }
             if(u>.39&&i%2==0&&Puff(p+Z*(rad*.53),rad*1.29,1.05,-75,fade*.21,seed,.55,true) is {} smoke)
                 yield return smoke;
             if(i%2!=0||!detail)continue;

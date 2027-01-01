@@ -41,6 +41,7 @@ internal static partial class Shop
         if(suit)
         {
             if(In(267,-420,472,67))return '9';
+            if(In(13,-73,703,56))return '8';
             if(In(-740,-304,1470,62))return '7';
             for(int i=0;i<3;i++)
             {

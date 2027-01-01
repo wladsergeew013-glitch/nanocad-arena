@@ -88,6 +88,7 @@ public sealed partial class Combat
     private void IssueAll(InfantryPreset saved)
     {
         FitSuit(saved.Suit);
+        if(saved.Jet)jetModules=saved.Pods;
         finishes["knife"]=saved.KnifeFinish;
         if(saved.Prism)
         {

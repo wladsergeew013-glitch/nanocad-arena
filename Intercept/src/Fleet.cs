@@ -18,7 +18,7 @@ internal static partial class WorldArt
         return normal;
     }
 
-    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null,bool tagSockets=false,ArmyPaint.Rack? previewPaint=null)
+    internal static IEnumerable<Patch> Vehicle(V eye,bool machine,int type,V v,double course,double travel,double time,double scale=1,V up=default,double? yaw=null,double elevation=0,double flash=0,int emitterSide=1,Rig equipment=default,Pods poses=default,GeometryScratch? scratch=null,bool tagSockets=false,ArmyPaint.Rack? previewPaint=null,bool engineOn=false)
     {
         const int carbon=0x172333,dark=0x253448,steel=0x51677C,bone=0xC2D3D7,glass=0x18536C,
             amber=0xFF763E,lamp=0xFFF0B4,sea=0x277D85,glow=0x5DFFDA;
@@ -172,7 +172,9 @@ internal static partial class WorldArt
                         m.Part(hub+Z*7-d*14,hub+Z*7+d*14,Z,.8,2.1,dark);
                     }
                     m.Round(hub+Z*7,hub+Z*9,x,5,5,amber);
-                    m.Round(hub-Z*8,hub-Z*16,x,9,9,lamp,.34);
+                    m.Round(hub-Z*8,hub-Z*11,x,11,11,dark,.78);
+                    m.Round(hub-Z*11,hub-Z*12,x,7,7,engineOn?lamp:carbon,.91);
+                    if(engineOn)m.EnginePlume(hub-Z*12,Z*(-1)-x*.59,52+Math.Sin(time*27+s)*3,6.6,time+s*.11,false);
                 }
             }
         }
@@ -198,7 +200,9 @@ internal static partial class WorldArt
                 m.Part(P(-13,19*k,6),P(-51,33*k,29),y,6,8,sea,.14);
                 m.Part(P(-24,23*k,18),P(-51,33*k,30),y,2,2,glow,.26);
                 m.Round(P(-5,k*27,1),P(-37,k*36,-4),y,8,8,carbon,.74);
-                m.Round(P(-37,k*36,-4),P(-46,k*39,-5),y,6,6,cyan,.22);
+                m.Round(P(-37,k*36,-4),P(-41,k*37,-4),y,6,6,alloy,.96);
+                m.Round(P(-41,k*37,-4),P(-42,k*37,-4),y,5,5,engineOn?cyan:obsidian,.96);
+                if(engineOn)m.EnginePlume(P(-42,k*37,-4),x*(-1)+y*(k*.12)-Z*.21,63+Math.Sin(time*21+k)*4,5.1,time+k*.13,true);
                 for(int j=0;j<3;j++)
                 {
                     var p=P(14-j*7,k*29,13);

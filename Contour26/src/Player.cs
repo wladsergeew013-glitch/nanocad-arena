@@ -38,7 +38,7 @@ public sealed class Player
     public void StopMotion(){velocity=new();Speed=0;wasJump=false;}
     public void Move(Scene scene,double forward,double strafe,bool walk,double dt,double maxSpeed=250,bool jump=false,bool duck=false
 #if INTERCEPT
-        ,Combat? traffic=null
+        ,Combat? traffic=null,double lift=0
 #endif
     )
     {
@@ -55,6 +55,16 @@ public sealed class Player
         double total=0;int ticks=Math.Max(1,(int)Math.Ceiling(dt/.008));double h=dt/ticks;
         for(int tick=0;tick<ticks;tick++)
         {
+#if INTERCEPT
+            bool powered=lift>0&&!Crouched;
+            if(powered)
+            {
+                Grounded=false;
+                VerticalSpeed+=Math.Clamp(lift-VerticalSpeed,-1400*h,1800*h);
+                velocity+=(wish*347-velocity)*Math.Min(1,6.8*h);
+            }
+            else
+#endif
             if(Grounded)
             {
                 double speed=velocity.Length;
@@ -100,7 +110,11 @@ public sealed class Player
             if(Grounded&&!floor)Grounded=false;
             if(!Grounded)
             {
-                double dz=VerticalSpeed*h-400*h*h;VerticalSpeed-=800*h;
+                double gravity=800;
+#if INTERCEPT
+                if(powered)gravity=0;
+#endif
+                double dz=VerticalSpeed*h-gravity*.5*h*h;VerticalSpeed-=gravity*h;
                 int zsteps=Math.Max(1,(int)Math.Ceiling(Math.Abs(dz)/2));double step=dz/zsteps;
                 for(int i=0;i<zsteps;i++)
                 {

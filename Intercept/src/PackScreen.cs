@@ -48,10 +48,10 @@ internal static partial class PackScreen
         var set=view.Loadout;
         return row switch
         {
-            PackView.Suit=>PackView.ArmorName(set.Suit,lang),
+            PackView.Suit=>set.Jet?lang.Pick("Перехватчик","Interceptor"):PackView.ArmorName(set.Suit,lang),
             PackView.Grenades=>set.Prism?lang.Pick("Недоступно","Unavailable"):Payloads.Name(view.Grenade,set.East,lang)+" × "+view.Units,
             PackView.Utility=>PackView.ToolName(view.Tool,set.East,lang),
-            PackView.Blade=>set.Prism?Combat.EdgeName(set.Blade,lang):set.East?lang.Pick("Парные клинки","Twin blades"):lang.Pick("Боевой нож","Combat knife"),
+            PackView.Blade=>set.Jet?JumpPack.Name(set.Pods,lang):set.Prism?Combat.EdgeName(set.Blade,lang):set.East?lang.Pick("Парные клинки","Twin blades"):lang.Pick("Боевой нож","Combat knife"),
             _ when set.Prism=>lang.Pick("Недоступно","Unavailable"),
             1 or 2 when row>=capacity=>lang.Pick("Нужно исследование","Research needed"),
             _=>set.Items[row].Id==""?lang.Pick("Свободно","Empty"):Armory.Name(set.Items[row].Gun,set.East)
@@ -84,13 +84,14 @@ internal static partial class PackScreen
             else if(k==PackView.Utility)ToolHud.Icon(list,v.Tool==3?4:v.Tool,-704,y+31,20,Accent,face,set.East);
             else if(locked)CommandScreen.Glyph(list,DeskGlyph.Locked,-704,y+31,Quiet,14);
             else if(k==PackView.Grenades)ToolHud.Icon(list,3,-704,y+31,19,Payloads.Color(v.Grenade,set.East),face,set.East);
+            else if(k==PackView.Blade&&set.Jet)CommandScreen.Glyph(list,DeskGlyph.Pilot,-704,y+31,Accent,20);
             else if(k==PackView.Blade)KitArt.Model(list,Combat.Kits["knife"],-704,y+31,.47,set.KnifeFinish,set.East);
             else if(set.Items[k].Id!="")
             {
                 var fit=set.Items[k];KitArt.Model(list,fit.Gun,-704,y+31,.47,fit.Finish,set.East,fit.Parts);
             }
             else R(-716,y+34,24,2,Quiet);
-            T(-645,y+37,SlotTitle(k,lang),15,on?Accent:Quiet);
+            T(-645,y+37,k==PackView.Blade&&set.Jet?L("Реактивный ранец","Jet pack"):SlotTitle(k,lang),15,on?Accent:Quiet);
             T(-645,y+10,Name(k),18,tone,201);
             if(k!=PackView.Suit)
             {
@@ -101,7 +102,7 @@ internal static partial class PackScreen
         }
 
         string title=ordnance?L("ТИП ГРАНАТЫ","GRENADE TYPE"):tools?L("ПОЛЕВОЙ КОМПЛЕКТ","FIELD KIT"):row==PackView.Suit?L("БРОНЯ","ARMOR"):
-            row==PackView.Blade?L("БЛИЖНИЙ БОЙ","MELEE"):L("ОРУЖИЕ","WEAPONS");
+            row==PackView.Blade&&set.Jet?L("МОДУЛИ РАНЦА","PACK MODULES"):row==PackView.Blade?L("БЛИЖНИЙ БОЙ","MELEE"):L("ОРУЖИЕ","WEAPONS");
         T(289,252,title,20);
         if(v.Pages>1)
         {
@@ -214,11 +215,19 @@ internal static partial class PackScreen
             {
                 0=>L("Максимальная скорость без щита","Maximum speed, no shield"),
                 1=>set.East?L("Подвижность и защита","Mobility and protection"):L("Тяжёлое оружие в обеих руках. Скорость 66%.","Two-handed heavy guns. Speed 66%."),
-                2=>!set.East?L("Кулак или второе тяжёлое оружие. Скорость 82%.","Fist or second heavy gun. Speed 82%."):L("Разрешает тяжёлое оружие. Снижает скорость.","Enables heavy guns and reduces speed."),
+                2=>!set.East?L("Кулак или второе тяжёлое оружие. Скорость 82%.","Fist or second heavy gun. Speed 82%."):L("Удерживайте пробел для полёта. 4   Модули ранца","Hold Space to fly. 4   Pack modules"),
                 _=>L("Маскировка и клинки. Без огнестрельного оружия.","Cloak and blades. No ranged weapons.")
             };
             T(-350,-166,mode,18,Quiet,564);
             T(-350,-249,L("Полный заряд при высадке","Full recharge on deployment"),17,Accent);
+        }
+        else if(row==PackView.Blade&&set.Jet)
+        {
+            T(-350,-104,JumpPack.Ability(set.Pods,lang),18,Ink,558);
+            T(-350,-145,L("Тяга    ","Boost    ")+JumpPack.Capacity(set.Pods).ToString("0.##")+L(" с    /    Заряд на земле за 4,2 с"," s    /    Recharges in 4.2 s on landing"),18,Accent,558);
+            T(-350,-201,L("Пробел   Полёт при удержании","Space   Hold for thrust"),18,Ink);
+            T(-350,-237,L("Посадка с высоты замедляет врагов рядом.","A high landing slows nearby enemies."),17,Quiet,558);
+            T(-350,-272,L("Две стрелковые руки. Клинков нет.","Two ranged arms. No blades."),16,Quiet,558);
         }
         else if(row==PackView.Blade)
         {

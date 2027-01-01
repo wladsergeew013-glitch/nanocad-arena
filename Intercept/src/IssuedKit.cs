@@ -4,8 +4,9 @@ namespace CadDustLab;
 // does not buy permanent access to a high-tier weapon for future deployments.
 public readonly record struct WeaponBelt(string One,string Two,string Spare,string Pistol,string Next)
 {
-    internal string At(int slot)=>slot switch{1=>One,2=>Two,3=>Pistol,4=>"knife",0=>Spare,_=>""};
-    internal int Index(string id)=>id.Length==0?-1:id==One?1:id==Two?2:id==Spare?0:id==Pistol?3:id=="knife"?4:-1;
+    public bool NoBlade {get;init;}=default;
+    internal string At(int slot)=>slot switch{1=>One,2=>Two,3=>Pistol,4 when !NoBlade=>"knife",0=>Spare,_=>""};
+    internal int Index(string id)=>id.Length==0?-1:id==One?1:id==Two?2:id==Spare?0:id==Pistol?3:id=="knife"&&!NoBlade?4:-1;
 }
 
 public sealed partial record CombatSnapshot
@@ -93,12 +94,13 @@ public sealed partial class Combat
             next="galil";
             foreach(var id in issue)if(EligibleIssue(id)){next=id;break;}
         }
-        return new(one,two,third,secondary,next);
+        return new(one,two,third,secondary,next){NoBlade=Interceptor};
     }
 
     private void DrawFromBelt(int slot)
     {
         if(Infiltrator)return;
+        if(slot==4&&Interceptor){DescribeJets();return;}
         string id=BeltView().At(slot);
         if(id.Length==0)
         {

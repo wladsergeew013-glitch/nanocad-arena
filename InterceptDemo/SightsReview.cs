@@ -315,7 +315,7 @@ public sealed partial class Combat
             TestWorkshop();
             Require(Buy(Kits["aug"])&&Buy(Kits["cyclone"]),"buy two rifles");
             int credits=TeamCredits;
-            foreach(var (id,number) in new[]{("galil",1),("cyclone",0),("knife",4),("aug",2)})
+            foreach(var (id,number) in new[]{("galil",1),("cyclone",0),(Side<0?"cyclone":"knife",4),("aug",2)})
             {
                 Key('0'+number);
                 Require(Weapon.Id==id&&HasOrb,"key "+number);

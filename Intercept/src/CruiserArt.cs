@@ -39,25 +39,8 @@ internal static partial class WorldArt
             var exhaust=tail-f*5;
             m.Round(exhaust,exhaust-f*2,r,size*.8,size*.8,light,.98,true);
             m.Round(exhaust-f*2,exhaust-f*3,r,size*.64,size*.64,core,.93,true);
-            // Moving pockets of hot gas and a cooler, translucent wake.
-            // Unlike the casing, flame billboards use world coordinates.
-            var air=m.VapourView;
-            if(air.Focal<=0)return;
-            for(int j=0;j<11;j++)
-            {
-                double t=(j+phase%1)/11,spread=t*t*size*.86;
-                var offset=(r*Math.Sin(8*t+phase)+u*Math.Cos(17*t-phase))*spread;
-                var bubble=exhaust-f*(length*1.68*t)+offset;
-                Glow(bubble,size*(1.21+.53*t),east?0x56DFFF:0xFF9423,
-                    156*(1-t)*(1-t),j+size*.16);
-                if(j>=6)continue;
-                double k=(j+phase%1)/6;
-                var jet=exhaust-f*(2+length*.72*k)+offset;
-                int inner=k<.31?0xFFFFFF:k<.62?east?0xE2FFFF:0xFFF9BD:east?0x81FFED:0xFFCF43;
-                double radius=size*(.80+.08*flicker-.51*k)*CruiserView.Scale;
-                m.Fire(frame.Center+(jet-frame.Center)*CruiserView.Scale,air.Right,air.Up,
-                    radius,east?0x53D7FF:0xFF9423,inner,phase+j*.81,false);
-            }
+            m.EnginePlume(exhaust-f*3,f*(-1),length*(1.55+.10*flicker),size*.75,time+size*.23+tail.Y*.001,east);
+            Glow(exhaust-f*6,size*1.34,east?0x56DFFF:0xFF9423,117,phase);
         }
         if(!east)
         {
@@ -234,8 +217,10 @@ internal static partial class WorldArt
         for(int j=0;j<5;j++)
         {
             V at=P(55-j*42,j%2==1?-18:18,16);
-            m.Round(at,at+Z*(47+27*Math.Sin(j+time*11))-f*69,r,12,14,0xFF7828,.08);
-            m.Round(at+Z*6,at+Z*(28+21*Math.Sin(j+time*8))-f*53,r,9,10,0xFFDD72,.08);
+            var plume=Z*(.97+.28*Math.Sin(j+time*11))-f*1.2;
+            m.EnginePlume(at,plume,77+15*Math.Cos(j+time*7),14,time+.24*j,false);
+            Glow(at+plume*14,22,0xFF9423,118,j*.28);
+            Glow(at+plume*35,29,0x3A3941,99,j*.37);
         }
     }
 

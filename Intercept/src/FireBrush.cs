@@ -2,14 +2,14 @@ namespace CadDustLab;
 
 // Camera-facing slices stay in BSP order. Split polygons sample the same
 // projected field, so neither the near plane nor a wall restarts the texture.
-internal enum Vapour { Jet, Combustion, Plasma, Smoke, Light, Dust, Powder }
+internal enum Vapour { Exhaust, Jet, Combustion, Plasma, Smoke, Light, Dust, Powder }
 internal readonly record struct HeatSpot(float X,float Y,float Radius,float DX,float DY,
     float Aspect,float Heat,float Strength,float Phase,float Seed,bool Ionic,Vapour Mode=Vapour.Jet);
 
 internal readonly struct FireBrush
 {
     private readonly float cx,cy,s,t,aspect,heat,alpha;
-    private readonly int u,v,stepX;
+    private readonly int u,v,stepX,phase;
     private readonly int[] gradient;
     private readonly Vapour mode;
     public FireBrush(HeatSpot spot,float left,float top,float scale)
@@ -24,8 +24,10 @@ internal readonly struct FireBrush
         v=(int)(spot.Seed*107+spot.Phase*17);
         heat=spot.Heat;alpha=spot.Strength;
         mode=spot.Mode;
+        phase=(int)Math.Abs(spot.Phase*36)%ExhaustAtlas.Phases;
         gradient=mode switch
         {
+            Vapour.Exhaust=>spot.Ionic?Colors.Nitro:Colors.Reheat,
             Vapour.Smoke=>Colors.Smoke,
             Vapour.Dust=>Colors.Dust,
             Vapour.Powder=>Colors.Powder,
@@ -41,6 +43,11 @@ internal readonly struct FireBrush
     {
         float a=(start-cx)*s+(y-cy)*t,b=((y-cy)*s-(start-cx)*t)*aspect;
         float step=t*aspect*stepX,advance=s*stepX;
+        if(mode==Vapour.Exhaust)
+        {
+            ExhaustAtlas.Span(pixels,y*width+start,y*width+stop,a,b,s,-t*aspect,phase,gradient);
+            return;
+        }
         var noise=Colors.Turbulence;
         int offset=y*width;
         for(int x=start;x<stop;x+=stepX,a+=advance,b-=step)
@@ -52,15 +59,30 @@ internal readonly struct FireBrush
             float turbulence=noise[(nu&255)|((nv&255)<<8)];
             float value=density*(1.16f+turbulence)-.10f;
             if(mode==Vapour.Light)value=density;
-            else if(mode!=Vapour.Jet)
+            else if(mode==Vapour.Jet)
             {
-                float eddy=noise[((nv*2+71)&255)|(((nu*2-53)&255)<<8)];
-                value=density*(1.38f+.85f*turbulence+.38f*eddy)-.115f;
+                // A longitudinal flow and finer curling edges, sampled in ray space.
+                int w=nv+(int)(turbulence*15);
+                float shear=noise[((nu*2-v-57)&255)|(((w*3+u)&255)<<8)];
+                value=density*(1.22f+.96f*turbulence+.41f*shear)-.12f;
+                turbulence+=shear*.55f;
+            }
+            else
+            {
+                int w=nv+(int)(turbulence*19);
+                float eddy=noise[((w*2+71)&255)|(((nu*2-53)&255)<<8)];
+                value=density*(1.35f+.95f*turbulence+.51f*eddy)-.138f;
+                if(mode is Vapour.Combustion or Vapour.Plasma)
+                {
+                    float rim=noise[((w*4+33)&255)|(((nu*3-u+17)&255)<<8)];
+                    value+=density*.26f*rim;
+                    turbulence+=.46f*eddy+.17f*rim;
+                }
             }
             if(value<=0)continue;
             int k=Math.Min(255,(int)(value*value*alpha*212));
             if(k<=0)continue;
-            int index=(int)(heat+value*98-a*15);
+            int index=(int)(heat+value*92-a*18+turbulence*47);
             if(mode is Vapour.Smoke or Vapour.Dust or Vapour.Powder)index=(int)(heat+110*turbulence+44*a-36*density);
             else if(mode is Vapour.Combustion or Vapour.Plasma)index=(int)(heat+value*76+69*turbulence-21*a);
             int color=gradient[Math.Clamp(index,0,255)];
@@ -75,9 +97,11 @@ internal readonly struct FireBrush
         }
     }
 
-    private static class Colors
+    internal static class Colors
     {
         internal static readonly float[] Turbulence=Bake();
+        internal static readonly int[] Nitro=Ramp(0x0C6AD9,0x148DEB,0x21B5FF,0x44ECFF,0x7DFBFF,0xBEFFFF,0xF5FFFF);
+        internal static readonly int[] Reheat=Ramp(0xAC3B18,0xF34910,0xFF7015,0xFFAE2A,0xFFDF76,0xFFFAAB,0xFFFFFF);
         internal static readonly int[] Gas=Ramp(0x282736,0x522725,0xA73112,0xE54C09,0xFF7F0F,0xFFBF33,0xFFE983,0xFFFFEC);
         internal static readonly int[] Plasma=Ramp(0x1D2237,0x273458,0x3444A6,0x265BDA,0x30AEFA,0x77FAFF,0xB6FFFD,0xFCFFFF);
         internal static readonly int[] Dust=Ramp(0x584D4A,0x897A6A,0xACA194,0xCDC2AC,0xEBDEBC);

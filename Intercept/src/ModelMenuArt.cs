@@ -60,6 +60,12 @@ internal sealed partial class ModelMenu
         g.Text(161,82,L("ПЕРЕХВАТ","INTERCEPT"),52);
         g.Box(469,29,216,58,0x1C3344);
         g.Text(482,67,L("C  Расцветка","C  Colors"),21,Sea);
+#if NANOCAD26
+        bool hotMode=mouse&&DisplayMode.Has(x,y);
+        g.Box(DisplayMode.X,DisplayMode.Y,DisplayMode.Width,DisplayMode.Height,hotMode?0x285069:0x1C3344);
+        g.Text(703,67,InWindow?L("O   В окне","O   Window"):L("O   В модели","O   Model"),21,InWindow?Heat:Sea);
+        if(hotMode)g.Rim(DisplayMode,Sea,2);
+#endif
         if(Draft.Map.Demolition)
         {
             for(int id=14;id<=15;id++)
