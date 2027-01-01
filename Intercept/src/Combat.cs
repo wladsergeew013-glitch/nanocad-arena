@@ -246,7 +246,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"||id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -328,7 +328,7 @@ public sealed partial class Combat
         if(Menu==SettingsMenu&&key=='7'){Menu=VolumeMenu;volumeRow=0;return;}
         if(Menu==VolumeMenu){VolumeKey(key);return;}
         if(Menu==SensitivityMenu){HandleSettings(key);return;}
-        if(key==KeyActions.LanguageKey){modulesOpen=lockerOpen=benchFromLocker=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
+        if(key==KeyActions.LanguageKey){comparison=null;modulesOpen=lockerOpen=benchFromLocker=false;if(Menu==LanguageMenu)FinishLanguageMenu();else OpenLanguageMenu(false);return;}
         if(Menu==LanguageMenu)
         {
             switch(key)
@@ -349,7 +349,7 @@ public sealed partial class Combat
             if(key is 0x31 or 0x32){requestedTeam=key==0x31?Team.T:Team.CT;CloseMenu();}
             return;
         }
-        if(key=='H')modulesOpen=lockerOpen=benchFromLocker=false;
+        if(key=='H'){comparison=null;modulesOpen=lockerOpen=benchFromLocker=false;}
         if(HandleSettings(key))return;
         if(Dead){if(key==27)CloseMenu();return;}
         if(lockerOpen&&Menu==0){LockerKey(key);return;}

@@ -3,6 +3,7 @@ namespace CadDustLab;
 internal sealed record LockerView(int Page,int Row,InfantryPreset?[] Saved,InfantryPreset? Live,
     InfantryOrder? Order,int Confirm,string Notice,double Angle,double Tilt,bool Dragging,int Moving,int Available)
 {
+    internal LoadoutComparison? Comparison {get;init;}
     internal bool OnSoldier=>Page==3;
     internal InfantryPreset? Selected=>OnSoldier?Live:Saved[Page];
     internal InfantryPreset? Preview=>Selected??Live;
@@ -27,10 +28,10 @@ public sealed partial class Combat
     {
         if(!lockerOpen||!CanRecall||Menu!=0)return null;
         var pages=new[]{infantryPages[FactionPage,0],infantryPages[FactionPage,1],infantryPages[FactionPage,2]};
-        var order=outfitPage<3&&pages[outfitPage] is {} saved?InspectOrder(saved,outfitRow):null;
+        var order=comparison==null&&outfitPage<3&&pages[outfitPage] is {} saved?InspectOrder(saved,outfitRow):null;
         string note=Time<outfitUntil&&outfitNotice!=""?outfitNotice:infantrySaveFailed?Language.Pick("Нет записи в папку комплектов","Cannot write to the loadout folder"):"";
         return new(outfitPage,outfitRow,pages,IssuedPreset(),order,PendingOutfit,note,outfitAngle,outfitTilt,outfitDrag,movingOutfit,
-            order?.Available??Math.Max(0,TeamCredits-MaterialsHeld().Cash));
+            order?.Available??Math.Max(0,TeamCredits-MaterialsHeld().Cash)){Comparison=comparison};
     }
 
     private void OutfitNotice(string message="",int action=0,int price=0)
@@ -44,7 +45,7 @@ public sealed partial class Combat
     }
     private void OpenLocker()
     {
-        lockerOpen=true;precisionMenu=false;Menu=0;
+        comparison=null;lockerOpen=true;precisionMenu=false;Menu=0;
         int first=infantryPages[FactionPage,0]!=null?0:infantryPages[FactionPage,1]!=null?1:infantryPages[FactionPage,2]!=null?2:1;
         ChoosePage(first);
     }
@@ -118,6 +119,8 @@ public sealed partial class Combat
     {
         movingOutfit=-1;
         if(key=='B'){CloseMenu();return;}
+        if(comparison is {} active){CompareKey(active,key);return;}
+        if(key=='C'){CompareOutfits();return;}
         if(key is '0' or 'R' or 27){lockerOpen=outfitDrag=false;return;}
         if(key is >= '1' and <= '4'){ChoosePage(key-'1');return;}
         if(key is 37 or 39){ChoosePage((outfitPage+(key==37?3:1))%4);return;}
@@ -139,6 +142,7 @@ public sealed partial class Combat
 
     private void LockerPointer(GameInput input,double scale)
     {
+        if(comparison is {} active){ComparePointer(active,input,scale);return;}
         if(!input.Fire)
         {
             if(movingOutfit>=0&&ReadLocker() is {} state)

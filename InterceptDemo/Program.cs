@@ -34,7 +34,7 @@ internal static class Program
         bool timing = flyer||snowHd||args.Length==2&&(args[0] is "--construction-test" or "--map-test" or "--fullhd-test" or "--fine-test" or "--window-test" or "--drive-test" or "--fall-test" or "--snow-test" or "--drop-test");
         bool strikeTest=args.Length==2&&args[0]=="--strike-test";
         bool arrivals=args.Length==2&&args[0] is "--arrival-test" or "--arrival-take";
-        bool sightsTest=args.Length==2&&args[0]=="--sights-test";
+        bool sightsTest=args.Length==2&&(args[0] is "--sights-test" or "--compare-test");
         bool grenadeTest=args.Length==2&&args[0] is "--grenade-test" or "--grenade-take" or "--grenade-side";
         bool commandTest=args.Length==2&&(args[0] is "--command-test" or "--career-test" or "--magazine-test" or "--grip-test");
         bool careTest=args.Length==2&&args[0]=="--care-test";
@@ -62,7 +62,7 @@ internal static class Program
             if(structures)window.WorksReview(args[1],args[0]=="--structures-take");
             else if(infantry)window.InfantryReview(args[1],args[0]=="--infantry-take");
             else if(arrivals)window.ArrivalReview(args[1],args[0]=="--arrival-take");
-            else if(sightsTest)window.SightsReview(args[1]);
+            else if(sightsTest)window.SightsReview(args[1],args[0]=="--compare-test");
             else if(strikeTest)window.StrikeReview(args[1]);
             else if(grenadeTest)window.GrenadeReview(args[1],args[0]!="--grenade-test",args[0]=="--grenade-side");
             else if(commandTest&&args[0]=="--grip-test")window.GripReview(args[1]);

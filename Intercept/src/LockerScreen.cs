@@ -5,6 +5,7 @@ internal static partial class Workbench
     private static int LockerRow(int i)=>113-96*i;
     internal static int LockerAt(V p,LockerView v)
     {
+        if(In(p,-120,332,222,62))return 'C';
         if(In(p,-750,-412,158,66))return '0';
         if(In(p,-581,-412,185,66))return 'B';
         if(v.Page is 0 or 3)
@@ -23,20 +24,21 @@ internal static partial class Workbench
         return 0;
     }
 
-    private readonly record struct ArmoryPose(Fitting Gun,bool East,int Blade,double Turn,double Tilt);
+    private readonly record struct ArmoryPose(Fitting Gun,bool East,int Blade,double Turn,double Tilt,bool Enlarged);
     [ThreadStatic] private static (ArmoryPose Pose,ScreenPolygon[]? Shapes)[]? lockerArt;
-    private static void DisplayFit(Surface s,InfantryPreset set,int row,double turn,double tilt,int x,int y,bool large)
+    private static void DisplayFit(Surface s,InfantryPreset set,int row,double turn,double tilt,int x,int y,bool large,int pane=-1,bool enlarged=false)
     {
         var item=set.Prism?new Fitting("knife",0,set.KnifeFinish):set.Items[row];
-        var key=new ArmoryPose(item,set.East,set.Prism?set.Blade:-1,turn,tilt);
-        lockerArt??=new (ArmoryPose,ScreenPolygon[]?)[5];
-        ref var cache=ref lockerArt[large?4:row];
+        var key=new ArmoryPose(item,set.East,set.Prism?set.Blade:-1,turn,tilt,enlarged);
+        lockerArt??=new (ArmoryPose,ScreenPolygon[]?)[7];
+        ref var cache=ref lockerArt[pane>=0?5+pane:large?4:row];
         if(cache.Shapes==null||cache.Pose!=key)
         {
             V sight=new V(-Math.Cos(turn)*Math.Cos(tilt),-Math.Sin(turn)*Math.Cos(tilt),Math.Sin(tilt));
             var mesh=set.Prism?WorldArt.DisplayEdge(set.Blade,sight):
                 WorldArt.DisplayWeapon(item.Gun,sight*218,0,set.East,item.Finish,item.Parts);
-            var art=KitArt.Profile(mesh,sight,large?(item.Gun.Category==1?527:784):116,large?211:54);
+            int width=enlarged?694:pane>=0?(item.Gun.Category==1?355:606):large?(item.Gun.Category==1?527:784):116;
+            var art=KitArt.Profile(mesh,sight,width,enlarged?430:pane>=0?174:large?211:54);
             V anchor=new(x,y,0);
             foreach(var shape in art)
                 for(int j=0;j<shape.Points.Length;j++)shape.Points[j]+=anchor;
@@ -62,6 +64,12 @@ internal static partial class Workbench
     internal static void DrawLocker(List<ScreenPolygon> shapes,List<ScreenLabel> labels,CombatSnapshot game,LockerView v)
     {
         var s=new Surface(shapes,labels);
+        if(v.Comparison is {} pair)
+        {
+            DrawComparison(s,pair,game);
+            Shop.Pointer(shapes,game.ShopPointer);
+            return;
+        }
         var lang=game.Language;
         string L(string a,string b)=>lang.Pick(a,b);
         string Price(int fee)=>fee==0?L("Без затрат","No cost"):fee+L(" ВЛ"," INF");
@@ -71,6 +79,9 @@ internal static partial class Workbench
         s.Box(-750,340,7,55,Mint);s.Box(-737,340,5,55,Hot);
         s.T(-706,343,L("КОМПЛЕКТЫ","LOADOUTS"),38);
         s.T(-392,353,"/    "+lang.Faction(east).ToUpperInvariant(),17,east?Mint:Hot);
+        s.Box(-120,332,222,62,hit=='C'?0x255369:0x183448);
+        s.T(-101,354,"C",18,Mint);
+        s.T(-64,354,L("Сравнить","Compare"),19);
         s.T(138,369,L("ОПЫТ","EXPERIENCE"),15,Muted);
         s.T(138,332,game.Pilot.XP+" XP",24);
         s.Box(376,332,2,63,Line);

@@ -4,9 +4,25 @@ using System.Drawing.Imaging;
 
 internal sealed partial class GameWindow
 {
-    internal void SightsReview(string folder)
+    internal void SightsReview(string folder,bool compareOnly=false)
     {
         Directory.CreateDirectory(folder);
+        using var comparisons=File.CreateText(Path.Combine(folder,"compare-check.txt"));
+        comparisons.AutoFlush=true;
+        foreach(var map in new[]{ArenaDefinition.Port,ArenaDefinition.Glacier})
+        {
+            var field=Scene.Load(map);
+            int w=map.Snow?1920:1280;
+            using var image=new Bitmap(w,w*9/16);
+            using var paint=Graphics.FromImage(image);
+            canvas.Resize(image.Size);
+            foreach(var team in new[]{Team.T,Team.CT})
+                Combat.CheckComparison(folder,field,team,comparisons,(name,frame)=>{
+                    canvas.Paint(paint,frame,false,null);
+                    image.Save(Path.Combine(folder,name+".png"),ImageFormat.Png);
+                });
+        }
+        if(compareOnly)return;
         using var report=File.CreateText(Path.Combine(folder,"sights-check.txt"));
         report.AutoFlush=true;
         using(var target=new Bitmap(1280,720))
