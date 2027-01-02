@@ -1187,7 +1187,9 @@ internal static partial class WorldArt
                     foreach(var piece in SitePad(b,slot,eye,g.Time))yield return piece;
             }
             var bay=Strongholds.Bay(b.East)-Z*64;
-            if(!Outside(bay+Z*82,210))
+            // The starter scout is parked in the open. The dispatch gate belongs
+            // to the engineer-built factory and disappears when it is destroyed.
+            if(b.Campus.Works>0&&!Outside(bay+Z*82,210))
             {
                 var hangar=new Mesh(eye,-5210-(b.East?1:0));
                 var f=b.East?x*(-1):x;

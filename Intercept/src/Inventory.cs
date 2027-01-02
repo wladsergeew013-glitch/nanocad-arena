@@ -58,12 +58,14 @@ public sealed partial class Combat
         return true;
     }
     private bool inventoryOpen=>packDraft!=null;
+    private bool perksFromInventory;
     private bool PackChanged=>packDraft!=null&&(packTool!=classId||
         !packDraft.Prism&&(packGrenade!=(pendingPack?.Charge??selectedGrenade)||packCount!=(pendingPack?.Count??CarriedAtIssue))||
         !packDraft.Same(pendingPack?.Set??packOriginal!));
     private void ClearInventory()
     {
         ResetToolCamera();
+        perksFromInventory=false;
         packDraft=packOriginal=packRanged=null;
         ResetPackApproval();
     }
@@ -244,6 +246,14 @@ public sealed partial class Combat
     {
         if(packDraft is not {} current||key==0)return;
         if(key is 'M' or 'I' or 27){OpenDesk(Desk.Map);return;}
+        if(key=='P'&&!Dead&&CareerBook!=null)
+        {
+            // Suspend the draft, including the selected item, while browsing perks.
+            rotatingTool=MapOpen=false;Menu=0;
+            perksFromInventory=suitOpen=true;
+            shopPointer=pointer;
+            SuitAction('9');return;
+        }
         if(key=='R')
         {
             BeginInventory();

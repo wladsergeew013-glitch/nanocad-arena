@@ -1,12 +1,14 @@
 namespace CadDustLab;
 
-internal enum Desk { Map,Orders,Garage,Research,Build,HQ,Inventory,Deploy }
+internal enum Desk { Map,Orders,Research,Build,HQ,Inventory,Deploy,Garage }
 
 public sealed partial class Combat
 {
     private int topic;
     private void OpenDesk(Desk desk)
     {
+        if(factoryVisit)return;
+        if(desk==Desk.Garage&&(!AtGarage||Dead||Driving))return;
         DropTarget();
         if(desk!=Desk.Build)LeaveFieldBuild();
         if(desk==Desk.Deploy)
@@ -44,6 +46,11 @@ public sealed partial class Combat
     }
     private bool TabClick(V point)
     {
+        if(garageOpen)
+        {
+            if(CommandScreen.LeaveFactory(point)){CloseMenu();return true;}
+            return point.Y>=369;
+        }
         if(CommandScreen.TabAt(point) is {} next){OpenDesk(next);return true;}
         if(point.Y<318)return false;
         if(fundOpen)return false;
@@ -57,15 +64,16 @@ public sealed partial class Combat
             DropTarget();
             fundOpen=true;fundPage=0;noticeUntil=0;
         }
-        else if(garageOpen&&bench>0&&point.X<=-597&&point.Y<364)WorkshopKey('V');
+
         return true;
     }
 }
 
 internal static partial class CommandScreen
 {
-    private static readonly int[] StartX={-772,-639,-477,-313,-90,143,267,472,779};
-    internal static int TabCenter(Desk desk)=>(StartX[(int)desk]+StartX[(int)desk+1]-7)/2;
+    private static readonly int[] StartX={-772,-614,-420,-162,97,246,472,779};
+    internal static int TabCenter(Desk desk)=>desk==Desk.Garage?throw new ArgumentOutOfRangeException(nameof(desk)):(StartX[(int)desk]+StartX[(int)desk+1]-7)/2;
+    internal static bool LeaveFactory(V p)=>p.X>=460&&p.X<742&&p.Y>=380&&p.Y<430;
     internal static bool PanelToggle(V p)=>p.X>=-772&&p.X< -493&&p.Y>=318&&p.Y<362;
     internal static Desk? TabAt(V p)
     {
@@ -121,6 +129,34 @@ internal static partial class CommandScreen
         string L(string a,string b)=>g.Language.Pick(a,b);
         void R(double x,double y,double w,double height,int c)=>PortHud.Box(shapes,x,y,w,height,c);
         void T(double x,double y,string value,double size,int c)=>labels.Add(new(new(x,y,90),value,size,c));
+        void Explain(string info)
+        {
+            if(info.Length==0)return;
+            labels.RemoveAll(t=>t.Position.Y< -411);
+            R(-772,-446,1544,30,bg);
+            T(-756,-437,info,Math.Min(17,2310d/info.Length),cold);
+        }
+        if(f.Garage)
+        {
+            // The factory is a world interaction. It has no map tabs or budget links.
+            bool exit=LeaveFactory(p);
+            R(-742,371,1484,1,0x345268);
+            TabIcon(shapes,-720,405,Desk.Garage,cold);
+            T(-686,395,L("ЗАВОД","FACTORY")+(h.Campus.Works>1?"  II":"  I"),25,ink);
+            for(int id=0;id<2;id++)
+            {
+                int x=-409+222*id;
+                Resources.Icon(shapes,id,x,405,12);
+                T(x+25,397,Resources.Name(id,g.Language),16,soft);
+                T(x+130,395,Resources.Stock(g,id).ToString(),21,Resources.Color(id));
+            }
+            T(65,397,L("Личные очки","Order points"),16,soft);
+            T(211,395,g.FactoryPass.Balance.ToString(),21,gold);
+            R(460,380,282,50,exit?cold:0x1C3547);
+            T(481,397,L("M    Выйти с завода","M    Leave factory"),18,exit?bg:ink);
+            Explain(labels.Find(t=>t.Tooltip!=null)?.Tooltip??"");
+            return;
+        }
         var active=CurrentDesk(g);
         var over=TabAt(p);
         bool inQueue=g.BoardingUnit>0;
@@ -141,7 +177,7 @@ internal static partial class CommandScreen
             TabIcon(shapes,x+24,403,page,go||on||hovered?c:soft);
             string label=page switch
             {
-                Desk.Map=>L("Карта","Map"),Desk.Orders=>L("Приказы","Orders"),Desk.Garage=>L("Техника","Vehicles"),
+                Desk.Map=>L("Карта","Map"),Desk.Orders=>L("Приказы","Orders"),
                 Desk.Research=>L("Исследования","Research"),Desk.Build=>L("Строительство","Construction"),
                 Desk.HQ=>L("Штаб","HQ"),Desk.Inventory=>L("Инвентарь","Inventory"),_=>!g.Dead?L("В бой","Resume"):inQueue?L("Бронь места","Reserved"):
                     g.Support.Respawn>0?L("Высадка  ","Deploy  ")+Math.Ceiling(g.Support.Respawn)+L(" с"," s"):
@@ -152,7 +188,6 @@ internal static partial class CommandScreen
             {
                 Desk.Map=>L("M     Обстановка и место высадки","M     Situation and deployment"),
                 Desk.Orders=>L("R     Выберите бойцов рамкой. ПКМ отправляет их к цели.","R     Drag to select. Right-click a destination."),
-                Desk.Garage=>L("V     Машины, модули и очередь производства","V     Vehicles, loadouts and production"),
                 Desk.Research=>L("Выберите технологию для просмотра. Enter подтверждает изучение.","Inspect any technology. Enter confirms research."),
                 Desk.Build=>L("N     Закажите постройку или назначьте инженера.","N     Order a building or assign an engineer."),
                 Desk.Inventory=>L("I    Выберите оружие, броню и полевой комплект. Примените набор перед высадкой.","I    Choose armor, weapons and field kit. Apply the loadout before deploying."),
@@ -176,32 +211,8 @@ internal static partial class CommandScreen
                 R(-772,310,279,52,card);
                 T(-752,327,L("Лаборатория   ","Laboratory   ")+h.Campus.Lab+" / 3",19,h.Campus.Lab>0?cold:gold);
             }
-            else if(f.Garage&&g.Workshop==null)
-            {
-                R(-772,318,279,44,card);
-                Glyph(shapes,DeskGlyph.Budget,-747,340,h.Campus.Works>0?cold:gold);
-                T(-719,331,L("Заводы   ","Factories   ")+h.Campus.Works+L(" из 2"," of 2"),18,h.Campus.Works>0?ink:gold);
-            }
-            if(f.Garage&&g.Workshop==null)
-            {
-                for(int id=0;id<4;id++)
-                {
-                    int x=-480+220*id,c=Resources.Color(id);
-                    bool hot=p.X>=x&&p.X<x+214&&p.Y>=318&&p.Y<362;
-                    R(x,318,214,44,hot?0x2F5167:card);
-                    Resources.Icon(shapes,id,x+21,340,11);
-                    var name=Resources.Name(id,g.Language);
-                    T(x+42,332,name,Math.Min(16,144d/name.Length),soft);
-                    var amount=Resources.Stock(g,id).ToString();
-                    T(x+198-12*amount.Length,330,amount,20,c);
-                    if(hot)hint=name+"    "+Resources.Growth(g,id)+"    "+Resources.Detail(g,id);
-                }
-            }
-            else
-            {
-                string stock=Resources.Draw(g,shapes,labels,p,-480,318,220);
-                if(stock.Length!=0)hint=stock;
-            }
+            string stock=Resources.Draw(g,shapes,labels,p,-480,318,220);
+            if(stock.Length!=0)hint=stock;
             bool budget=p.X>=412&&p.X<=772&&p.Y>=318&&p.Y<362;
             R(412,318,360,44,budget?0x2F5167:card);
             Glyph(shapes,DeskGlyph.Budget,443,340,cold);
@@ -227,11 +238,6 @@ internal static partial class CommandScreen
         }
         if(hint.Length==0)hint=labels.Find(t=>t.Tooltip!=null)?.Tooltip??"";
         if(hint.Length==0)hint=DeskHelp(g);
-        if(hint.Length>0)
-        {
-            labels.RemoveAll(t=>t.Position.Y< -411);
-            R(-772,-446,1544,30,bg);
-            T(-756,-437,hint,Math.Min(17,2310d/hint.Length),cold);
-        }
+        Explain(hint);
     }
 }

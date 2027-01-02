@@ -14,7 +14,34 @@ public sealed partial class Combat
     private bool autoEconomy {get=>home.Funds.Automatic;set=>home.Funds.Automatic=value;}
     private bool planning,autoPlant;
     private double planAt;
-    private bool AtGarage=>(lastEye-Strongholds.Bay(Side<0)).Length<142;
+    // Measure against the footprint instead of the center. The dispatch apron
+    // and the production terminal are intentionally separate locations.
+    private bool AtGarage
+    {
+        get
+        {
+            if(home.HQ.Works<=0||lastEye.Z is <20 or >116)return false;
+            V pad=CampusPad(CampusSlot(Side<0,false));
+            V delta=lastEye-pad;
+            if(Math.Abs(delta.X)>194||Math.Abs(delta.Y)>175)return false;
+            V point=pad+new V(Math.Clamp(delta.X,-98,98),Math.Clamp(delta.Y,-79,79),lastEye.Z);
+            var toward=point-lastEye;
+            return toward.Length<=96&&(toward.Length<3||scene.Trace(lastEye,point-toward.Unit*2)>.999);
+        }
+    }
+    private bool factoryVisit;
+    private void SelectChassisCard(int key)
+    {
+        int unit=key=='6'?4:key-'6';
+        if(!factoryVisit){ViewVehicle(unit);return;}
+        // Prefer a free, parked chassis. Never displace an assigned player or
+        // issue a paid replacement when a free seat was offered.
+        Base? parked=home.Vehicles.FirstOrDefault(v=>v.Unit==unit&&v.Driver==null&&
+            (v.Pickup==null||v.AutomaticCrew)&&v.AirUntil<=0&&Across(v.Launch,Strongholds.Bay(Side<0))<=730&&
+            Across(v.Position,v.Launch)<=85&&(unit!=3||v.Position.Z<=v.Launch.Z+22));
+        ViewVehicle(unit,parked,fresh:parked==null);
+        workshopSeat=manageFleet&&parked==null?nextSeat:Delivery.Player;
+    }
     private bool AtBase=>Demolition?(Side>0?lastEye.X<=scene.Arena.West.BuyEdge:lastEye.X>=scene.Arena.East.BuyEdge):
         Strongholds.InCompound(lastEye,Side<0);
     private bool CanExchange=>!Driving;
@@ -117,7 +144,7 @@ public sealed partial class Combat
         }
         if(RestrictedOrder(wanted))
         {
-            Show("Автозаказ ограничен. Y открывает бюджет","Queue restricted. Open the budget with Y");
+            Show("Автозаказ ограничен. Бюджет — M → Y","Queue restricted. Open the budget with M → Y");
             return;
         }
         if(draft is {} plan)SaveEquipment(wanted,plan);

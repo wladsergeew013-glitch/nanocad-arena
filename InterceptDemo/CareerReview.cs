@@ -72,6 +72,14 @@ public sealed partial class Combat
         Require(state.Score.WeaponNeed("scout")==0&&state.Score.WeaponNeed("awp")==100,"300 career XP with late gate intact");
         CreditService(CareerRole.Medic,50);CreditService(CareerRole.Engineer,35);CreditService(CareerRole.Pilot,175);
         Equip(Kits["galil"],false);
+        Handle('B');Handle('9');
+        Require(careerOpen&&suitOpen,"direct perks from armory");CloseMenu();
+        Handle('I');Handle('7');
+        Require(packTool==1&&inventoryOpen&&MapOpen,"medic draft for perk selection");
+        Snap("pack-perks");Handle('P');
+        Require(careerOpen&&suitOpen&&!MapOpen&&inventoryOpen,"perks suspend the draft");
+        Handle(27);Require(MapOpen&&!careerOpen&&inventoryOpen&&packTool==1&&Menu<0,"return to unchanged draft");
+        CloseMenu();
         var original=ReloadTime;
         Handle('B');Handle('8');Handle('9');
         Require(careerOpen&&state.Active==CareerRole.None,"inspect roles");

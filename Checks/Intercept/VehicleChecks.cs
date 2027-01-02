@@ -15,8 +15,8 @@ internal static class VehicleChecks
             void Keys(params int[] keys)=>g.Advance(p,new GameInput(Actions:keys),.025);
             void Wait(int n){for(int i=0;i<n;i++)Keys();}
             V bay=Strongholds.Bay(east);
-            Keys('C','V','F','C');
-            Check(g.Snapshot().Drive.Wait>24&&!g.Driving,"reserve from hangar");
+            Keys('M','J','P','C');
+            Check(!g.MapOpen&&!g.Driving&&g.Snapshot().Economy.Home.Campus.Works==0,"starter without a factory");
             Wait(330);
             Check((g.Snapshot().Economy.Home.Position-bay).Length<1,"vehicle parked after launch");
             for(int i=0;i<80&&(p.Eye-bay).Length>86;i++)
@@ -99,25 +99,16 @@ internal static class VehicleChecks
                 Keys('M','M');Wait(440);
                 Check(g.Snapshot().Economy.Home is {Autonomous:true,PilotId:0,BoardingId:0,Travel:>30},"autonomous deployment");
             }
-            // Public API only. Click the starting chassis on the factory screen
-            // and take the seat, on the very DLL loaded by this test harness.
+            // Try the previous map coordinates on the separate public assembly.
             g.RestartRound(p,true);
             if(g.Snapshot().Automatic)Keys('M','T','M');
-            Keys('M','V');
-            void Click(double x,double y)
-            {
-                var pt=g.Snapshot().Front.Pointer;
-                g.Advance(p,new GameInput(Dx:x-pt.X,Dy:pt.Y-y,Fire:true){PointerScale=1},.025);
-                Keys();
-            }
+            Keys('M','V','8');
             int balance=g.TeamCredits;
-            Click(-562,74);
-            Check(g.Snapshot().Field.Garage&&!g.Driving&&g.TeamCredits==balance,"opening card is free");
-            Click(-390,-377);
-            Check(!g.Driving&&g.Snapshot().Drive.Boarding==0,"wait for warmup");
-            Wait(330);
-            Check(g.Driving&&g.Snapshot().Economy.Home.PilotId==-1&&g.Snapshot().Drive.Cockpit&&
-                !g.Snapshot().Field.Open&&g.TeamCredits==balance,$"workshop boarding from reserved start. {g.Driving} pilot {g.Snapshot().Economy.Home.PilotId} open {g.Snapshot().Field.Open} credits {balance} to {g.TeamCredits} {g.Snapshot().Notice}");
+            var pt=g.Snapshot().Front.Pointer;
+            g.Advance(p,new GameInput(Dx:-562-pt.X,Dy:pt.Y-74,Fire:true){PointerScale=1},.025);
+            Keys();
+            Check(!g.Snapshot().Field.Garage&&!g.Driving&&g.TeamCredits==balance&&g.Snapshot().ProductionGoal==0,
+                "retired map card cannot create a vehicle");
             Console.WriteLine($"Drive {(east?"Glint":"Buggy")}: boarding, HUD, boost, controls, impacts, exits and squad pickup passed.");
         }
         VehicleTrips.Run(scene);

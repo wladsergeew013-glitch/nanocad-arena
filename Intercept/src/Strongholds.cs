@@ -5,7 +5,7 @@ public static class Strongholds
     public static int Gate(bool east)=>east?3:0;
     public static bool Open(Sector[] sectors,bool east)=>sectors.Length>Gate(east)&&sectors[Gate(east)].Owner==(east?1:-1);
     public static int Objective(Sector[] sectors,bool east)=>Gate(!east);
-    // Keep new arrivals behind their base. Initial deployment is still near the factory.
+    // Keep new arrivals behind their base. The initial scout is parked on the open apron.
     public static V Rear(bool east)=>Position(east)+new V(east?168:-168,0,64.03);
     public const int Integrity=3200;
     // Long matches still require a captured gate and a real hit on the base.

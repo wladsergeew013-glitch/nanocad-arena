@@ -4,6 +4,7 @@ public sealed partial class Combat
 {
     internal static void PlatoonCheck(string folder,Action<string,Frame> save)
     {
+        Directory.CreateDirectory(folder);
         using var log=new StreamWriter(Path.Combine(folder,"crews.txt")){AutoFlush=true};
         CheckAirHandover(log);
         foreach(bool east in new[]{false,true})
@@ -33,7 +34,10 @@ public sealed partial class Combat
                 game.HoldVehicle();
                 for(int i=0;i<50;i++)game.Advance(p,default,.025);
                 Check(flyer.Autonomous&&flyer.Position.Z>100&&game.home.Vehicles.All(v=>v.Driver==null&&v.Pickup==null),"three controllers without infantry");
-                game.OpenCommand();game.Command('V');
+                p.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+                game.Advance(p,default,.025);
+                game.Advance(p,new GameInput(Actions:new[]{(int)'E'}),.025);
+                Check(game.factoryVisit,"crew terminal");
                 save("crews-east",Hangar.Draw(game.Snapshot()));
                 game.CloseMenu();
                 int deaths=game.Bots.Sum(x=>x.Deaths);
@@ -154,7 +158,10 @@ public sealed partial class Combat
                 Across(pilot.Eye,air.Launch)<160&&pilot.Eye.Z<75,"safe transfer on pad");
             Step(90);
             Check(air.Position.Z>100&&air.Autonomous&&!ground.Autonomous,"relaunch respects ground hold");
-            game.OpenCommand();game.Command('V');game.Command('P');Step(1);
+            p.Place(scene,CampusPad(CampusSlot(false,false))+new V(185,0,64.03),-Math.PI/2);
+            Step(1);game.Advance(p,new GameInput(Actions:new[]{(int)'E'}),.025);
+            Check(game.factoryVisit,"air terminal");
+            game.Command('P');Step(1);
             Check(air.Returning&&!air.HQ.AutoCrew,"return instead of stopping in midair");
             for(int i=0;i<640&&(!AtStop(air)||air.Position.Z>65);i++)Step(1);
             Check(AtStop(air)&&air.Position.Z<=65&&Across(air.Position,air.Launch)<85,"aircraft parked at factory");

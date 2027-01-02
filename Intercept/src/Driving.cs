@@ -98,7 +98,7 @@ public sealed partial class Combat
         if(home.Unit==0||home.AirUntil>Time)
         {Show("Нет свободной техники на поле","No deployed vehicle");return;}
         if(home.Driver!=null||approaching!=null)
-        {Show("Сначала освободите пилота    M / V / R","Release the pilot first    M / V / R");return;}
+        {Show("Высадить пилота   /   E у завода → K → R","Release pilot   /   E at factory → K → R");return;}
         if(home.Autonomous&&home.Unit==3&&home.Position.Z>65)
         {
             if(!home.Returning)RecallMachine();
@@ -135,7 +135,7 @@ public sealed partial class Combat
             home.SetTrip(Strongholds.Approach(Side>0));
             nextShot=Time+.2;Cue(Sound.Order);
             if(Equipped(home)&&home.HQ.AutoCrew)Show("Автопилот принял управление","Autopilot engaged");
-            else Show("Машина оставлена   /   M • V   Ангар","Parked   /   M • V   Garage");
+            else Show("Машина оставлена   /   F рядом, чтобы сесть","Parked   /   Press F nearby to board");
             return;
         }
         if(NearbyChassis(player.Eye) is not {} target)

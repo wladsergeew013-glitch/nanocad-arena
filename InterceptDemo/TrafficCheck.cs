@@ -143,9 +143,9 @@ public sealed partial class Combat
         Check(Across(expected,Sector.Location(3))<128,"primary objective");
         save("autopilot");
         Key('M');Key('V');
-        Check(garageOpen&&home.Driver==pilot,"hangar status");
-        save("pilot-factory");
-        Key('V');Key('R');Key('1');Key('V');
+        Check(MapOpen&&!direct&&!garageOpen&&home.Driver==pilot,"driver visible without remote hangar");
+        save("pilot-map");
+        Key('R');Key('1');Key('V');
         Check(!pilot!.Pilot&&home.Driver==null&&Snapshot().Drive.CourseLine.Length==0,"dismissal clears preview");
         Key('M');Key('M');
         pos=home.Position;

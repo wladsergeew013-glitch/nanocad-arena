@@ -8,16 +8,17 @@ internal readonly record struct FactoryLineView(int Unit,int ActiveUnit,int Vehi
 internal sealed record GaragePlan(Ticket[] Queue,Delivery Next,bool Pilots,bool Engineers,int Seat,int Wait,string[] Status,Rig[] Models)
 {
     public FactoryLineView[] Factories {get;init;}=Array.Empty<FactoryLineView>();
+    public bool AtCounter {get;init;}
     public bool Management {get;init;}
     public int EditedId {get;init;}
     public int SeatId {get;init;}
 }
-public sealed partial record CombatSnapshot { internal GaragePlan? Plan {get;init;} internal int BoardingUnit {get;init;} internal int BoardingVehicle {get;init;} }
+public sealed partial record CombatSnapshot { internal bool DispatchEnabled {get;init;} internal GaragePlan? Plan {get;init;} internal int BoardingUnit {get;init;} internal int BoardingVehicle {get;init;} }
 
 public sealed partial class Combat
 {
     private Delivery nextSeat,workshopSeat;
-    // Number keys in the hangar keep their own recipient. Each workshop
+    // The dispatch panel keeps its own default recipient. The main screen
     // starts with an explicit personal order, independent of automatic crews.
     private Delivery RecipientChoice=>garageOpen&&bench>0?workshopSeat:nextSeat;
     private Base? awaitingSeat;
@@ -66,13 +67,13 @@ public sealed partial class Combat
         if(awaitingSeat is {} v)
         {
             string label=ChassisName(v.Unit,Side<0,Language);
-            return label+"   /   "+(BoardingBusy?Language.Pick("Место за вами   M • V","Seat reserved   M • V"):
+            return label+"   /   "+(BoardingBusy?Language.Pick("Место за вами","Seat reserved"):
                 Language.Pick("Посадка через ","Boarding in ")+BoardingWait(v)+Language.Pick(" с"," s"));
         }
         var queue=home.HQ.Queue;
         if(queue.Count==0)return "";
         int index=queue.FindIndex(t=>t.Seat==Delivery.Player);
-        return index<0?"":ChassisName(queue[index].Unit,Side<0,Language)+Language.Pick("   /   Ваш заказ №","   /   Your order #")+(index+1)+"   /   M • V";
+        return index<0?"":ChassisName(queue[index].Unit,Side<0,Language)+Language.Pick("   /   Ваш заказ №","   /   Your order #")+(index+1);
     }
     private void CompleteOrder(Base vehicle,Delivery mode)
     {
@@ -144,6 +145,6 @@ public sealed partial class Combat
         int wait=awaitingSeat==null?0:BoardingWait(awaitingSeat);
         return new(home.HQ.Queue.ToArray(),RecipientChoice,home.HQ.AutoCrew,home.HQ.Engineers,awaitingSeat?.Unit??0,wait,labels,home.HQ.Equipment.Select(e=>e.Spec).ToArray())
             {EditedId=EditedVehicle(bench)?.VehicleId??0,SeatId=awaitingSeat?.VehicleId??0,
-                Management=manageFleet,Factories=new[]{FactoryView(0),FactoryView(1)}};
+                AtCounter=factoryVisit,Management=manageFleet,Factories=new[]{FactoryView(0),FactoryView(1)}};
     }
 }

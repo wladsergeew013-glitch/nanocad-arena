@@ -42,7 +42,7 @@ public sealed partial class Combat
         foreach(var lang in new[]{UiLanguage.English,UiLanguage.Russian})
         {
             var frame=scene.Render(g.Time,g.RenderCamera(p),g.Snapshot() with{Language=lang});
-            Check(frame.Labels.Any(t=>t.Text==Tech.Topic(node,east,lang))&&frame.Labels.Any(t=>t.Text.Contains("U / O"))&&
+            Check(frame.Labels.Any(t=>t.Text==Tech.Topic(node,east,lang))&&frame.Labels.Any(t=>t.Text.Contains(lang.Pick("E у завода","E at factory")))&&
                 frame.Labels.Count(t=>t.Text.Contains("90 "))>=2,"instructions "+lang);
         }
         Keys(13);Check(!Known(),"Battery required");

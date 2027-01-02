@@ -39,10 +39,17 @@ public sealed partial class Combat
             MapClick();
         }
         Start();
-        OpenCommand();OpenDesk(Desk.Garage);
+        void Terminal()
+        {
+            p.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+            Advance(p,default,.025);
+            Advance(p,new GameInput(Actions:new[]{(int)'E'}),.025);
+            Check(MapOpen&&garageOpen&&factoryVisit,"on site terminal");
+        }
+        Terminal();
         LineClick(0,1);
-        Check(treeOpen&&topic==Tech.FactoryReserve,"locked line links to research");
-        OpenDesk(Desk.Garage);home.Mask|=1<<Tech.FactoryReserve;
+        Check(garageOpen&&!treeOpen&&Snapshot().Notice.Contains("M → 5"),"locked line explains research in place");
+        home.Mask|=1<<Tech.FactoryReserve;
         int balance=TeamCredits;
         double charge=home.Power;
         pointer=default;
@@ -69,11 +76,9 @@ public sealed partial class Combat
         bool firstVisit=true;
         void Visit()
         {
-            Advance(p,new GameInput(Actions:new[]{(int)'M'}),.025);
-            Advance(p,new GameInput(Actions:new[]{(int)'V'}),.025);
-            Check(MapOpen&&garageOpen,"factory hotkeys");
-            int k=Hangar.Action(new V(48,283,0),east);
-            Check(k=='L',"visible special orders tab");
+            Terminal();
+            int k=Hangar.Action(new V(215,297,0),east);
+            Check(k=='L',"visible special orders button");
             Check(Hangar.Action(new V(605,102,0),east)=='L',"fifth factory chassis opens the superheavy");
             if(firstVisit)
             {

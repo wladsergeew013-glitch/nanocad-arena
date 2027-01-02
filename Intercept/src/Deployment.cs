@@ -82,7 +82,7 @@ public sealed partial class Combat
         if(!MapOpen)mapExpanded=false;
         if(!MapOpen&&(!Dead||awaitDeployment))mapView=default;
         mapPanning=false;
-        manageFleet=false;delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
+        factoryVisit=false;manageFleet=false;delegateWork=false;namedEngineer=0;bench=0;MapOpen=true;fundOpen=false;buildMode=0;direct=garageOpen=treeOpen=false;ClearGroup();Scoped=false;
         pointer=mapView.Plot(cursor);
         if(!mapView.Inside(pointer))pointer=mapView.Origin;
         awaitDeployment=false;
@@ -140,7 +140,7 @@ public sealed partial class Combat
                 }
                 if(hit is 'U' or 'O'&&!Tech.Has(home.Mask,Tech.FactoryReserve))
                 {
-                    if(view.Locked){OpenDesk(Desk.Research);topic=Tech.FactoryReserve;}
+                    if(view.Locked)Show("Изучите «Заводской резерв» через M → 5 → R","Research Factory Reserve via M → 5 → R");
                     else Show("Сначала примените или отмените комплект","Apply or revert the loadout first");
                     return;
                 }
@@ -157,7 +157,7 @@ public sealed partial class Combat
             }
             int action=Hangar.Action(pointer,Side<0,manageFleet);
             if(action>=Hangar.FirstLine){FactoryClick(action);return;}
-            if(action is >= '6' and <= '9')ViewVehicle(action=='6'?4:action-'6');
+            if(action is >= '6' and <= '9')SelectChassisCard(action);
             else if(action!=0)Command(action);
             return;
         }
@@ -188,9 +188,13 @@ public sealed partial class Combat
                 if(mapView.Inside(icon)&&gap<=distance){closest=chassis;distance=gap;}
             }
             if(closest!=null)
-            {garageOpen=true;ViewVehicle(closest.Unit,closest);return;}
-            if((pointer-mapView.Plot(Strongholds.Bay(Side<0))).Length<=14)
-            {Command('V');return;}
+            {
+                var unit=ChassisName(closest.Unit,Side<0,Language);
+                Show(unit+"   /   "+closest.Hull+" HP   /   F у машины",unit+"   /   "+closest.Hull+" HP   /   F at vehicle");
+                return;
+            }
+            if(home.HQ.Works>0&&(pointer-mapView.Plot(CampusPad(CampusSlot(Side<0,false)))).Length<=14)
+            {Show("Для заказа подойдите к заводу и нажмите E","Walk to your factory and press E to order");return;}
             if(FocusAt(pointer))return;
             if(!Dead)
             {
@@ -230,11 +234,6 @@ public sealed partial class Combat
         {
             int hit=CommandScreen.PanelHit(pointer,Side<0);
             if(hit=='0')ChooseOrder(hit);
-            else if(hit>CommandScreen.Equipment)
-            {
-                garageOpen=true;
-                ViewVehicle(hit-CommandScreen.Equipment);
-            }
             else if(hit>=CommandScreen.Region)
             {
                 focusSector=hit-CommandScreen.Region;

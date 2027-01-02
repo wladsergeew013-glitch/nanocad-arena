@@ -337,7 +337,7 @@ foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
         continue;
     }
     Require(trial.Weapon==item && trial.Money==Combat.StartMoney-item.Price && !trial.MenuOpen,"Shop route for "+item.Id);
-    Require(trial.BuyAmmo(item.Category!=1) && trial.Reserve>0,"Ammo for "+item.Id);
+    Require(trial.Reserve==item.Rule.Ammo.Limit,"Full starting reserve for "+item.Id);
     foreach(var bot in trial.Bots)bot.NextShot=double.PositiveInfinity;
     for(int tick=0;tick<325;tick++)trial.Step(dt,player,default);
     Require(trial.Fire(player.Camera) && trial.Ammo==item.Magazine-1,"Fire "+item.Id);
@@ -354,11 +354,10 @@ foreach(var item in Combat.Catalog.Where(w=>w.CustomRule is not null))
     Require(trial.DropCurrent() && trial.Drops.Any(d=>d.Weapon==item.Id),"Drop "+item.Id);
 }
 Console.WriteLine("All custom items passed purchase, ammo, firing, reload and drop checks.");
-game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
-Require(game.Armor==100 && game.Reserve==70 && game.Weapon.Name=="STRUT R35" &&
-    game.Money==0 && !game.MenuOpen,"Quick kit");
-game.Step(dt,player,new GameInput(Actions:new int[]{'B','9'}));
-Require(game.Money==0,"Occupied primary slot prevents a second charge");
+Require(game.Armor==100 && game.Reserve==game.Weapon.Rule.Ammo.Limit && game.Weapon.Name=="STRUT R35" &&
+    game.Money==0 && !game.MenuOpen,"Full starter loadout");
+game.Step(dt,player,new GameInput(Actions:new int[]{'B','6'}));
+Require(game.Menu==4&&game.Snapshot().PrecisionMenu && game.Money==0,"Direct access to snipers");
 game.CloseMenu();
 game.SetBotCount(3,player);
 Require(game.Bots.Count(b=>b.Enemy)==2, "2v2 balance");

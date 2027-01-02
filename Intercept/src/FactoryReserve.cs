@@ -35,18 +35,18 @@ public sealed partial class Combat
                 WorkshopOffer().Action is WorkshopAction.Claim or WorkshopAction.Blocked)ConfirmChassis();
             return;
         }
-        if(row>=home.HQ.Works){OpenDesk(Desk.HQ);return;}
+        if(row>=home.HQ.Works){Show("Нужен завод II   /   M → J → 2","Factory II required   /   M → J → 2");return;}
         if(!Tech.Has(home.Mask,Tech.FactoryReserve))
-        {OpenDesk(Desk.Research);topic=Tech.FactoryReserve;return;}
+        {Show("Изучите «Заводской резерв» через M → 5 → R","Research Factory Reserve via M → 5 → R");return;}
         if(choice==4)
         {
             if(line.Unit!=0)ViewVehicle(line.Unit,fresh:true);
             return;
         }
         int unit=Hangar.Model(choice,Side<0);
-        if(unit==3&&home.HQ.Works<2){OpenDesk(Desk.HQ);return;}
+        if(unit==3&&home.HQ.Works<2){Show("Нужен завод II   /   M → J → 2","Factory II required   /   M → J → 2");return;}
         if(home.Research<MinimumTech(unit))
-        {OpenDesk(Desk.Research);topic=Tech.Has(home.Mask,6)?Tech.Has(home.Mask,7)?8:7:6;return;}
+        {Show("Нужно исследование шасси   /   M → 5","Research chassis via M → 5 → R");return;}
         if(line.Unit==unit){ViewVehicle(unit,fresh:true);return;}
         SetFactory(index:row,unit,home.HQ.Equipment[unit].Spec.WithTech(unit,Side<0,home.Mask));
     }
@@ -153,8 +153,8 @@ public sealed partial class Combat
             string name=ChassisName(vehicle.Unit,east,Language);
             string key=i==0?"U":"O";
             JournalEvent("Завод "+(i+1)+" · Бесплатная машина · "+name+" #"+vehicle.VehicleId);
-            Show($"{name} #{vehicle.VehicleId}   /   Готово   M → V → {key} → B",
-                $"{name} #{vehicle.VehicleId}   /   Ready   M → V → {key} → B");
+            Show($"{name} #{vehicle.VehicleId}   /   Готово   E у завода → {key} → B",
+                $"{name} #{vehicle.VehicleId}   /   Ready   E at factory → {key} → B");
             Cue(Sound.Order);
         }
     }

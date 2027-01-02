@@ -105,7 +105,14 @@ public sealed partial class Combat
         }
         Require(Found(),"open run");
         Step();
-        Key('B');Point(-677,259,true);Require(Menu==1,"pistols");
+        Require(Reserve==Weapon.Rule.Ammo.Limit&&Ammo==MagazineCapacity,"full supply on first deployment");
+        Key('B');Point(-249,-158);Picture("arsenal");Point(-249,-158,true);
+        Require(Menu==4&&precisionMenu,"precision has its own category");
+        Key('0');Point(-456,349,true);Require(suitOpen,"armor page");
+        Key('0');Point(-220,350,true);Require(inventoryOpen&&MapOpen,"inventory from arsenal");
+        CloseMenu();
+        Key('B');Key('6');Require(Menu==4&&precisionMenu,"B6 without buying ammunition");Key('0');
+        Point(-677,259,true);Require(Menu==1,"pistols");
         Point(-303,267,true);Point(-620,185);Require(Menu==3,"submachine guns");Picture("range");
         Point(-155,265,true);Point(-240,-30);
         Require(Menu==4&&!precisionMenu&&Shop.At(shopPointer,false,false,Menu,false)=='7',"assault slots");Picture("assault");
@@ -348,7 +355,12 @@ public sealed partial class Combat
             ReturnPlayer(body,street,false);
             Require(Ammo==Weapon.Magazine&&Weapon.Id=="cyclone"&&Owns("aug")&&Owns("galil")&&
                 drops.Count==discarded&&TeamCredits==credits,"full kit, no duplicate pickup or debit");
+            foreach(var id in new[]{"galil","aug","cyclone",sidearm})
+                Require(ReserveFor(Kits[id])==Stock(Kits[id])&&magazines[id]==CapacityFor(Kits[id]),"full issued weapon "+id);
             Key('B');Picture("issue");Key('B');
+            reserves[Kits["aug"].Rule.Ammo.Id]=3;
+            Key('B');Key('4');Key('4');
+            Require(Weapon.Id=="aug"&&Reserve==3&&!MenuOpen&&TeamCredits==credits,"select owned rifle without fees or refill");
             Key('3');HurtPlayer(10000,body);ReturnPlayer(body,street,false);
             Require(Weapon.Id==sidearm,"last sidearm");
             Key('0');Key(8);
@@ -401,6 +413,19 @@ public sealed partial class Combat
             OpenRing();Step(new(Dy:-155,Fire:true){WeaponHeld=true});Step(new(Fire:true));
             Require(!singleReady&&Shots==pre&&tubeCarried&&Weapon.Id=="galil","click suppressed until release");
             Step();
+            int money=TeamCredits;
+            TeamCredits=0;
+            OpenRing();Step(new(Dx:-201){WeaponHeld=true});Picture("wheel-medic");Step();
+            Require(toolEquipped&&classId==1&&Snapshot().Tools.InHand&&tubeCarried,"draw medkit without cash");Picture("medic-hand");
+            Step(new(Fire:true));Step();
+            Require(toolEquipped&&Shots==pre&&TeamCredits==0,"cannot fire a rifle through the medkit");
+            TeamCredits=money;
+            OpenRing();Key('8');Require(toolEquipped&&classId==2,"engineer on weapon ring");Picture("builder-hand");
+            Step(new(Fire:true));Step();
+            Require(MapOpen&&fieldBuild&&Shots==pre&&TeamCredits==money,"construction preview without payment");
+            CloseMenu();OpenRing();Key('7');Step(new(Aim:true));
+            Require(!toolEquipped&&!Scoped&&!MenuOpen&&tubeCarried,"RMB stows tool");
+            Key('1');Require(!toolEquipped&&Weapon.Id=="galil","back to rifle");
             home.HQ.Lab=1;home.Science=18;
             Key('M');Key('5');Key('U');Require(treeOpen&&topic==Tech.Guidance,"M 5 U guidance");
             Picture("guidance");

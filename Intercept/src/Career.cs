@@ -161,7 +161,16 @@ public sealed partial class Combat
     private void CareerRoleKey(int key)
     {
         if(transfer!=null||key=='P'){TransferKey(key);return;}
-        if(key is '0' or 27 or '9'||CareerBook==null){careerOpen=false;return;}
+        if(key is '0' or 27 or '9'||CareerBook==null)
+        {
+            careerOpen=false;
+            if(perksFromInventory&&inventoryOpen)
+            {
+                suitOpen=perksFromInventory=false;
+                pointer=shopPointer;Menu=-1;MapOpen=true;Cue(Sound.Panel);
+            }
+            return;
+        }
         if(key is >= '1' and <= '8')
         {
             focusRole=(CareerRole)(1+(key-'1')%4);

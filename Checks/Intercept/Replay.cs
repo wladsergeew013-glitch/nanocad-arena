@@ -30,7 +30,7 @@ internal static class Replay
         {
             var keys = new GameInput(Forward: i is > 320 and < 406 ? 1 : 0, Strafe: i is > 405 and < 440 ? 1 : 0,
                 Dx: i is >= 325 and < 385 ? -2 : 0, Jump: i == 350, Fire: i is > 400 and < 432,
-                Actions: i switch { 0 => new int[] { 'B','9' }, 445 => new int[] { 'R' }, _ => null });
+                Actions: i switch { 0 => new int[] { 'B','4','1' }, 445 => new int[] { 'R' }, _ => null });
             bool reset = match.Advance(player, keys, .025);
             writer.Write(reset);
             if (i % 20 != 0) continue;

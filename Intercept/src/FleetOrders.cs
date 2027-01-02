@@ -86,7 +86,7 @@ public sealed partial class Combat
             if(pilot!=null)pilot.Goal=intercept;
             return;
         }
-        if(hurt&&Tech.Has(b.Mask,16))goal=ServiceOrder;
+        if(hurt&&b.HQ.Works>0)goal=ServiceOrder;
         else if(open)goal=Sector.Count;
         else if(urgent||back.Attacked(side)&&Across(b.Position,back.Center)<820)goal=back.Id;
         else if(back.Owner==0&&Across(b.Position,back.Center)<1040&&!back.Attacked(side)&&

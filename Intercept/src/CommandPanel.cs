@@ -1,7 +1,7 @@
 namespace CadDustLab;
 internal static partial class CommandScreen
 {
-    internal const int Region=100,Equipment=110;
+    internal const int Region=100;
     internal static int PanelHit(V p,bool east)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
@@ -10,13 +10,11 @@ internal static partial class CommandScreen
         {
 
             if(In(82+i%2*338,63-i/2*80,329,72))return '3'+i;
-            if(In(82+i*169,-188,160,112))return Equipment+Hangar.Model(i,east);
         }
         for(int i=0;i<Sector.Count;i++)
             if(In(82+i*96,176,90,52))return Region+i;
         if(In(82,-263,667,57))return '0';
-        if(In(82,-322,318,46))return 'V';
-        if(!east&&In(412,-322,337,46))return 'X';
+        if(In(82,-184,667,112))return 'J';
         return 0;
     }
     private static void DrawCommandPanel(CombatSnapshot g,List<ScreenPolygon> shapes,List<ScreenLabel> labels)
@@ -77,32 +75,18 @@ internal static partial class CommandScreen
             L("Нужна лаборатория   J","Build a lab   J"):L("Открыть дерево","Browse tree"));
         Facility(6,18+Math.Clamp(h.Gear-1,0,2),L("Снабжение отряда","Squad gear")+"  "+h.Gear+"/3",cold,
             Combat.Prices[6],5,detail:h.Gear>=3?L("Уровень III","Level III"):"");
-        T(84,-54,L("ТЕХНИКА","VEHICLES"),18);
-        T(288,-54,h.Campus.Works==0?L("Постройте завод   /   J","Build a factory   /   J"):
-            L("Земля  ","Ground  ")+g.Limits.Ground+"/"+g.Limits.GroundMax+L("     Авиация  ","     Air  ")+g.Limits.Air+"/"+g.Limits.AirMax,16,soft);
-        for(int i=0;i<4;i++)
-        {
-            int x=82+i*169,model=Hangar.Model(i,east),id=Equipment+model;
-            var slot=h.Unit==model?h:g.OtherVehicles.FirstOrDefault(b=>b.Unit==model&&b.East==east);
-            int level=Combat.MinimumTech(model),price=Combat.Prices[model+6],energy=Combat.Energy[model+6];
-            string block=Combat.ProductionBlock(h.Campus,g.Limits,model,g.Language);
-            bool built=slot.Unit!=0,ready=block.Length==0&&h.Generator>0&&h.Research>=level&&
-                h.Power>=energy&&field.Budget>=price&&g.CanExchange;
-            int color=built?cold:ready?gold:soft;
-            R(x,-188,160,112,Face(id));R(x,-78,160,3,color);
-            MapIcons.Vehicle(shapes,new V(x+26,-102,0),16,model,color,built&&slot.Vacant);
-            T(x+49,-108,Combat.ChassisName(model,east,g.Language),16,color);
-            int copies=(h.Unit==model?1:0)+g.OtherVehicles.Count(b=>b.Unit==model&&b.East==east);
-            string state=copies>1?L("На поле   ","Deployed   ")+copies:built?slot.Hull+" HP":
-                h.Campus.Works==0?L("Нужен завод","Factory needed"):model==3&&h.Campus.Works<2?L("Завод II","Factory II"):
-                block.Length!=0?L("Лимит","At capacity"):h.Generator==0?L("Нужен узел","Generator"):
-                h.Research<level?L("Нужен ур. ","Needs LV ")+level:h.Power<energy?L("Мало энергии","Low power"):
-                field.Budget<price?L("Нужны ВЛ","Need INF"):!g.CanExchange?L("Выйдите","Exit first"):L("Готово","Ready");
-            T(x+13,-141,state,16,built||ready?ink:soft);
-            if(!built)Resources.Price(g,shapes,labels,x+13,-170,price,energy,size:15);
-            else T(x+13,-170,slot.Autonomous?slot.Recalled?L("Отозвана","Recalled"):L("Автопилот","Autopilot"):g.BoardingVehicle>0&&g.BoardingVehicle==slot.VehicleId?L("Ваше место","Your seat"):slot.PilotId<0?L("Вы","You"):slot.PilotId>0?L("Пилот #","Pilot #")+slot.PilotId:
-                slot.BoardingId!=0?L("Идёт #","On way #")+slot.BoardingId:Tech.Uncrewed(east,h.Mask)?L("Ожидание","On hold"):L("Без пилота","Idle"),15,color);
-        }
+        // A map can direct the player to a structure. It cannot deliver a tank.
+        T(84,-54,L("ПРОИЗВОДСТВО","PRODUCTION"),18);
+        R(82,-184,667,112,Face('J'));
+        R(82,-184,5,112,h.Campus.Works>0?cold:gold);
+        bool preparing=h.Campus.Construction==Purchase.Works;
+        TabIcon(shapes,113,-110,Desk.Garage,h.Campus.Works>0?cold:gold);
+        T(146,-114,preparing?L("Инженер строит завод","Factory under construction"):
+            h.Campus.Works>0?L("Завод   ","Factory   ")+h.Campus.Works:L("Поручить инженеру постройку завода","Ask an engineer to build the factory"),19);
+        T(145,-157,h.Campus.Works>0?L("Заказ машин на месте. Подойдите к воротам и нажмите E.","Order on site. Walk to the factory door and press E."):
+            preparing?L("Дождитесь окончания работ.","Wait for construction to finish."):
+            L("В штабе выберите «Завод». Стартовая машина уже на базе.","Select Factory in HQ. Your starter is already on base."),16,soft);
+        T(716,-111,"J",17,cold);
         bool marking=field.Targeting.Action=='0';
         int transitTone=field.Targeting.Issue?.Length>0?hot:marking?cold:ink;
         R(82,-263,667,57,marking?0x224448:Face('0'));
@@ -117,16 +101,6 @@ internal static partial class CommandScreen
             Resources.Price(g,shapes,labels,484,-241,east?fee.Cash:Combat.Fare,east?fee.Energy:0,size:18);
         }
         T(715,-240,"0",17,soft);
-        R(82,-322,318,46,Face('V'));
-        TabIcon(shapes,110,-299,Desk.Garage,cold);
-        T(140,-305,L("Ангар и экипажи","Fleet and crews"),17,cold);
-        T(368,-305,"V",16,soft);
-        if(!east)
-        {
-            R(412,-322,337,46,Face('X'));
-            Glyph(shapes,field.Airdrop?DeskGlyph.Pod:DeskGlyph.Plant,440,-299,gold);
-            T(468,-305,field.Airdrop?L("Сброс по метке","Airlift at marker"):L("Выезд с завода","Factory exit"),17,gold);
-            T(715,-305,"X",16,soft);
-        }
+        T(84,-304,L("ПКМ по карте    Отправить свободных бойцов","Right-click the map    Send available troops"),16,soft);
     }
 }

@@ -62,10 +62,18 @@ public sealed partial class Combat
         {
             if(Tech.Has(b.Mask,17)&&b.Integrity>0&&b.Integrity<b.MaxIntegrity/3&&b.AlertUntil<=Time&&!Strongholds.Open(sectors,side<0))
                 b.Integrity=Math.Min(b.MaxIntegrity,b.Integrity+8);
-            if(!Tech.Has(b.Mask,16))return;
-            bool Serviced(V p)=>BayInReach(p,side<0)||NearFlag(p,side);
+            bool trained=Tech.Has(b.Mask,16);
+            if(!trained&&b.HQ.Works==0)return;
+            V shop=CampusPad(CampusSlot(side<0,false));
             foreach(var v in b.Vehicles)
-                if(v.Unit>0&&Serviced(v.Position))RepairHull(v,side<0,5,AidSource.Service);
+            {
+                if(v.Unit<=0||v.Hull<=0||v.Hull>=HullCapacity(v.Unit)||v.AirUntil>0||v.Glide!=null||
+                   Time<v.RepairAfter||Time-v.Burst<.8)continue;
+                bool production=b.HQ.Works>0&&(BayInReach(v.Position,side<0)||Across(v.Position,shop)<282)&&
+                    (v.Unit!=3||v.Position.Z<=FlightRules.Service+18);
+                if(production)RepairHull(v,side<0,trained?8:5,AidSource.Service);
+                else if(trained&&NearFlag(v.Position,side))RepairHull(v,side<0,5,AidSource.Service);
+            }
         }
         Heal(home,Side);Heal(rival,-Side);
     }

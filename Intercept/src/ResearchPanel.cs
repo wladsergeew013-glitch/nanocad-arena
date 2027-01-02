@@ -190,7 +190,7 @@ internal static partial class CommandScreen
             13=>L("Бонус точек начисляется отдельно","Sector income is added separately"),
             14=>L("Работает и без генераторов","Works without generators"),
             15=>L("Рядом с союзной точкой","At allied control points"),
-            16=>L("На базе и у союзных точек","At the base and friendly flags"),
+            16=>L("Быстрее у завода и ремонт на точках","Faster factory and flag repairs"),
             17=>L("Вне боя при активном щите","Out of combat with shield online"),
             18=>L("+2 места на земле и +2 в воздухе","+2 ground and +2 air slots"),
             19 or 20=>L("Новые места пополняются за влияние","New units still cost influence"),
@@ -198,7 +198,7 @@ internal static partial class CommandScreen
                 L("Пилоты вернутся в отряд","Pilots return to the squad"),
             Tech.ContactFuse=>L("при попадании в бойца или технику врага","with enemy troops or vehicles"),
             Tech.Guidance=>L("ПКМ   Держите цель в прицеле 0,68 с","RMB   Keep target in sight for 0.68 s"),
-            Tech.FactoryReserve=>L("Повтор через 90 с   ·   M → V → U / O","Replacement in 90 s   ·   M → V → U / O"),
+            Tech.FactoryReserve=>L("Повтор через 90 с   ·   E у завода","Replacement in 90 s   ·   E at factory"),
             _=>L("Штаб  ","HQ  ")+amount+(done?"":" → "+(amount+Tech.IncomeStep))+L(" ВЛ / 5 с"," INF / 5 s")};
         T(311,35,effect,Math.Min(20,674d/effect.Length),ink);
         T(311,6,extra,Math.Min(16,665d/extra.Length),0xBBD5E4);

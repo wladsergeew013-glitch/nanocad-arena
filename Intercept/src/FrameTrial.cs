@@ -128,7 +128,7 @@ public sealed partial class Combat
     }
 }
 
-// The factory trial drives the regular map and workshop through GameInput.
+// The factory trial drives the on-site terminal and workshop through GameInput.
 // It never captures the desktop pointer. Record what the host actually presented.
 internal sealed class WorkshopTrial
 {
@@ -138,7 +138,7 @@ internal sealed class WorkshopTrial
         if(state==null)return;
         if(state.Field.Garage&&state.Workshop==null)Fleet++;
         if(state.Workshop is {Unit:2})Workshop++;
-        if(state.Dead&&state.BoardingUnit==2&&state.Economy.Home.PilotId==0&&state.Economy.Home.BoardingId==0)Reserved++;
+        if(!state.Dead&&state.Workshop is {Unit:2,Offer.Action:WorkshopAction.Pending}&&state.ProductionGoal==2)Reserved++;
         if(!state.Dead&&state.Drive is {Active:true,Cockpit:true}&&state.Economy.Home is {Unit:2,PilotId:-1,Module:2})Cockpit++;
     }
 }
@@ -149,24 +149,25 @@ public sealed partial class Combat
         Team side=scene.Arena.Snow?Team.CT:Team.T;
         if(PlayerTeam!=side)ChangeTeam(side,player);
         RestartRound(player,true);
-        Time=freezeEnds+1;autoEconomy=false;home.HQ.FieldWork=false;
+        Time=freezeEnds+1;autoEconomy=true;home.HQ.FieldWork=false;
         home.HQ.Works=1;home.Generator=1;home.Mask|=(1<<6)|(1<<7);home.Power=100;
-        // Exercise the full deployment menu. A nearby medic may end a normal injury during warmup.
-        HurtPlayer(10000,player,ending:EndEffect.Helmet);
-        int warmup=(int)Math.Max(0,(playerWave-5)/FrameTrial.Step);
-        for(int i=0;i<warmup;i++)Advance(player,default,FrameTrial.Step);
+        // Hold the real order in the queue until the next simulated payout.
+        TeamCredits=0;planAt=incomeAt=aiAt=Time+30;home.HQ.ReplaceLosses=false;
+        bool east=Side<0;
+        player.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+        lastEye=player.Eye;
     }
     internal GameInput WorkshopControls(int step)
     {
+        if(step==153){TeamCredits=5000;planAt=Time;}
         GameInput Click(double x,double y)=>new(Dx:x-pointer.X,Dy:pointer.Y-y,Fire:true){PointerScale=1};
         return step switch
         {
-            0=>new(Actions:new int[]{'M','V'}),
+            2=>new(Actions:new int[]{'E'}),
             38=>Click(Hangar.Column(Side>0?2:1),74),
             66=>Click(365,24),
             89=>Click(420,-380),
             110=>Click(-410,-380),
-            153=>new(Actions:new int[]{'M'}),
             _=>default
         };
     }

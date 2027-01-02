@@ -69,7 +69,7 @@ public sealed partial class Combat
         }
         CancelGroupInput();
         Cue(Sound.Order);
-        void MissingGroup()=>Show("Группа пуста. Мастерская   M  /  V","Empty group. Workshop   M  /  V");
+        void MissingGroup()=>Show("Группа пуста. У завода нажмите E","Empty group. Press E at the factory");
     }
 
     private void TrackView(GameInput input,double dt)

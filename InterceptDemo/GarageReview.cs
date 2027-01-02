@@ -39,11 +39,21 @@ public sealed partial class Combat
                 Keys();
             }
             void Wait(double seconds){for(int i=0;i<seconds*40;i++)Keys();}
-            void Start()
+            bool east=team==Team.CT;
+            var pad=CampusPad(CampusSlot(east,false));
+            var face=pad+new V((east?-1:1)*185,0,64.03);
+            double towardDoor=east?Math.PI/2:-Math.PI/2;
+            void Enter()
+            {
+                p.Place(scene,face,towardDoor);
+                Keys();Keys('E');
+                Test(g.garageOpen&&g.factoryVisit&&g.bench==0,"entered on foot");
+            }
+            void Start(bool terminal=true)
             {
                 g=new Combat(scene,true,prefs);g.RestartRound(p);
                 g.Time=g.freezeEnds+.5;g.planAt=g.aiAt=g.Time+40;
-                Keys('M','V');
+                if(terminal){g.home.HQ.Works=1;Enter();}
             }
             void Supply()
             {
@@ -52,8 +62,7 @@ public sealed partial class Combat
             }
             void Picture(string name)=>save(name+"-"+id,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
 
-            Start();Supply();Keys('T','P');
-            bool east=team==Team.CT;
+            Start();Supply();Keys('K','T','K','P');
             int tankColumn=team==Team.T?2:1,fortColumn=3-tankColumn;
             void Open(int col)=>Click(Hangar.Column(col),74);
             void Select(int slot)=>Click(-749+(slot+.5)*847/Rig.Sockets(g.bench,east).Length,-185);
@@ -129,7 +138,10 @@ public sealed partial class Combat
             Test(g.CurrentRig(3).Right.Kind==0&&g.TeamCredits==before,"free removal");
             Back();Open(0);Select(2);Option(1);Picture("fast");
             Back();Test(g.garageOpen&&g.bench==0,"back to garage");
-            Start();Supply();Keys('T','P','G','8');
+            // Fire-control fixture. Keep the player and any crew off the test lane.
+            Start(false);Keys();Supply();g.ToggleEconomy();g.home.HQ.AutoCrew=false;
+            g.ChooseSeat(Delivery.Reserve);g.RequestVehicle(8);Keys();
+            Test(g.home.Unit==2&&g.home.ReservedUntil>g.Time,"reserved test platform");
             var frame=g.home;
             var target=g.rival;
             var pilot=g.Bots.First(x=>!x.Enemy&&x.Alive&&x.Role!=3);
@@ -149,7 +161,7 @@ public sealed partial class Combat
             pilot.Pilot=true;frame.Driver=pilot;
             Spin(46);
             Test(target.Hull==196&&frame.Servos[0].Burst>0&&frame.Servos[1].Burst<0,
-                $"left-only hit {target.Hull} {frame.Servos[0].Burst} {frame.Servos[1].Burst}");
+                $"left-only hit {target.Hull} {frame.Servos[0].Burst} {frame.Servos[1].Burst} pilot={pilot.Health} flight={frame.AirUntil} yaw={frame.Azimuth} victim={frame.Servos[0].Victim}");
             var foe=g.Bots.First(x=>x.Enemy);foe.Health=100;foe.Eye=point;
             target.Unit=0;Spin(34);
             Test(foe.Health<100&&frame.Servos[1].Burst>0,$"right anti-infantry automatic HP={foe.Health} yaw={frame.Servos[1].Yaw:F3} fired={frame.Servos[1].Burst:F2}");
@@ -158,7 +170,7 @@ public sealed partial class Combat
             frame.GearSet=frame.GearSet with{Right=new(3,3)};
             frame.Servos[1].Reset(g.Time);Spin(45);
             Test(target.Hull<135&&frame.Servos[1].Pitch>0,"air-only pod tracks altitude");
-            Start();Supply();Keys('T','N');
+            Start();Supply();Keys('K','T','N','K');
             var engineer=g.Bots.First(x=>!x.Enemy&&x.Role==3);
             var teamBase=g.home;
             teamBase.Tower=150;teamBase.TowerTier=1;
@@ -186,7 +198,7 @@ public sealed partial class Combat
             Test(teamBase.TowerTier==2&&g.TeamCredits==4200&&teamBase.Funds.Entries[0].Worker==engineer.Id,
                 "paid engineer identified in ledger");
             Start();
-            Keys('T');
+            Keys('K','T','K');
             Test(!g.autoEconomy&&!g.home.HQ.Engineers&&g.home.HQ.AutoCrew,"manual HQ keeps pilot service");
             Click(525,282);Click(522,-362);
             Test(g.home.HQ.Engineers&&!g.autoEconomy,"engineers independent");
@@ -205,6 +217,72 @@ public sealed partial class Combat
             void Build()=>Click(-380,-376);
             void Cancel()=>Click(-82,-260);
             void Tap(V pos)=>Click(pos.X,pos.Y);
+            // Walk up to the structure on foot, on both maps and both teams.
+            Start(false);g.ToggleEconomy();g.home.HQ.AutoCrew=false;
+            p.Place(scene,face,towardDoor);
+            Keys();Keys('E');
+            Test(g.home.HQ.Works==0&&g.home.Unit==1&&!g.MenuOpen&&!g.AtGarage,"empty site has no terminal");
+            Picture("factory-site");
+            g.TeamCredits=6500;g.home.Power=300;g.home.HQ.Metal=600;
+            g.home.HQ.ReplaceLosses=false;
+            Test(g.OrderCampus(g.home,Purchase.Works,false)&&!g.AtGarage,"engineer requested before terminal opens");
+            Test(g.home.HQ.Builder!=0,"factory assigned to engineer");
+            var worker=g.Bots.First(x=>x.Id==g.home.HQ.Builder);
+            worker.Eye=worker.Project!.Site;worker.HitUntil=0;
+            g.BuildAsEngineer(worker,8);
+            Test(!g.AtGarage&&g.home.HQ.Works==0,"no terminal on a scaffold");
+            g.BuildAsEngineer(worker,8.1);
+            Test(g.home.HQ.Works==1&&g.AtGarage,"working terminal by the door");
+            worker.Eye=Strongholds.Rear(east);
+            p.Place(scene,face,east?0:Math.PI);Keys();
+            Test(g.AtGarage&&g.hint.Contains("СНАБЖЕНИЕ"),"supply remains accessible beside factory");
+            Keys('E');Test(!g.factoryVisit&&!g.MenuOpen,"supply does not open factory");
+            p.Place(scene,face,towardDoor);Keys();
+            Test(g.hint.Contains("ЗАВОД"),"terminal has a visible action");
+            Picture("factory-door");
+            g.home.Hull-=22;int damaged=g.home.Hull;
+            g.home.RepairAfter=g.Time+1.6;
+            g.careAt=g.Time;g.FacilitiesTick();
+            Test(g.home.Hull==damaged,"repair paused under fire");
+            g.home.RepairAfter=0;g.careAt=g.Time;g.FacilitiesTick();
+            Test(g.home.Hull==damaged+5,"basic repair at a working factory without research");
+            g.home.Burst=g.Time;g.careAt=g.Time;g.FacilitiesTick();
+            Test(g.home.Hull==damaged+5,"repair pauses while firing");
+            Keys('M','V','7','8','9','X');
+            Test(g.MapOpen&&!g.factoryVisit&&!g.garageOpen&&!g.airdrop&&g.home.Order==0,"no map orders even at the gate");
+            Picture("factory-map");
+            Keys('M');
+            Keys('B','V');
+            Test(!g.factoryVisit&&!g.MapOpen&&!g.garageOpen,"arsenal has no garage shortcut");
+            g.CloseMenu();Keys();
+            g.Advance(p,new GameInput(Actions:new[]{(int)'E'}){UseHeld=true},.025);
+            Test(g.garageOpen&&g.factoryVisit&&g.Snapshot().Plan?.AtCounter==true,"use opens factory");
+            Picture("factory-terminal");
+            Keys('J','Y','5');
+            Tap(new V(CommandScreen.TabCenter(Desk.Map),395,0));
+            Test(g.factoryVisit&&g.garageOpen&&!g.treeOpen&&!g.fundOpen&&g.buildMode==0,"terminal ignores remote navigation");
+            Keys('7');
+            Test(g.bench==1&&g.RecipientChoice==Delivery.Player&&g.EditedVehicle(1)==g.home,"local starter seat is free");
+            Keys(27);
+            g.home.Mask=511;g.home.Generator=2;g.TeamCredits=5000;
+            Keys('8','8');
+            Test(g.bench==2&&g.TeamCredits==5000&&g.RecipientChoice==Delivery.Player,"terminal selection without payment");
+            Picture("factory-order");
+            Keys('B');
+            Test(g.Driving&&g.home.Unit==2&&!g.MenuOpen&&!g.factoryVisit&&g.TeamCredits==5000-Prices[8],"confirm local order boards player once");
+            Picture("factory-driving");
+            Start();Supply();g.CloseMenu();p.Place(scene,face,towardDoor);Keys();Keys('E');
+            Test(g.factoryVisit,"second terminal open");
+            Click(562,405);
+            Test(!g.MenuOpen&&!g.factoryVisit,"door exit returns to play");
+            p.Place(scene,Strongholds.Rear(east),0);Keys();Keys('E');
+            Test(!g.AtGarage&&!g.garageOpen&&!g.factoryVisit,"no terminal away from factory");
+            g.CloseMenu();Enter();
+            g.DisableCampus(CampusSlot(!east,false));
+            Test(g.factoryVisit,"rival factory loss keeps panel");
+            g.DisableCampus(CampusSlot(east,false));
+            Test(!g.AtGarage&&!g.factoryVisit&&!g.MenuOpen,"factory loss closes local terminal");
+
             Start();Supply();Keys('Z');Open(tankColumn);
             Test(g.WorkshopState()!.Offer.Action==WorkshopAction.Build&&g.RecipientChoice==Delivery.Player&&
                 g.nextSeat==Delivery.Crew,"workshop starts personal with quick crew selected");
@@ -222,12 +300,12 @@ public sealed partial class Combat
             Picture("seat-queue");
             Cancel();
             Test(g.home.Order==0&&!g.SeatPending&&g.TeamCredits==0,"unpaid order cancellation is separate");
-            Build();Keys('M','M');Wait(3.1);
+            Build();Keys('M');Wait(3.1);
             Test(!g.MapOpen&&g.SeatPending&&g.Snapshot().Notice.Contains("№1"),"queued seat tracked in field");
             Supply();g.planAt=g.Time;Keys();
             Test(g.Driving&&g.home.Unit==2&&g.TeamCredits==5000-Prices[8],"queued player delivery is paid once");
 
-            Start();Keys('T','P');g.TeamCredits=30;g.home.Power=0;Open(tankColumn);
+            Start();Keys('K','T','K','P');g.TeamCredits=30;g.home.Power=0;Open(tankColumn);
             var missing=g.WorkshopState()!.Offer;
             Test(missing.Action==WorkshopAction.Blocked&&missing.Detail.Contains("генератор")&&
                 missing.Detail.Contains("ОИ")&&missing.Detail.Contains("ВЛ")&&missing.Detail.Contains(" Э"),"show missing resources and research");
@@ -241,10 +319,11 @@ public sealed partial class Combat
 
             Start();Supply();Open(tankColumn);Click(-82,-267);Build();
             Test(!g.Driving&&g.home.ReservedUntil>g.Time+29&&g.home.Unit==2,"workshop timed reserve");
-            int afterReserve=g.TeamCredits;Keys('M');
+            int afterReserve=g.TeamCredits;Keys('M','M');
             Tap(g.mapView.Vehicle(g.home.View(east,g.Time),g.sectors));
-            Test(g.garageOpen&&g.bench==2&&g.WorkshopState()!.Offer.Action==WorkshopAction.Claim&&
-                g.TeamCredits==afterReserve,"map selects parked chassis without debit");
+            Test(!g.garageOpen&&g.bench==0&&g.TeamCredits==afterReserve&&!g.SeatPending,"map marker cannot board");
+            g.CloseMenu();Enter();Open(tankColumn);
+            Test(g.WorkshopState()!.Offer.Action==WorkshopAction.Claim&&g.TeamCredits==afterReserve,"factory sees parked chassis");
             Picture("free-seat");Build();
             Test(g.Driving&&g.home.Unit==2&&g.TeamCredits==afterReserve,"board factory reserve at no cost");
 
@@ -270,30 +349,36 @@ public sealed partial class Combat
                      g.grid.All(c=>(icon-view.Plot(c.Point)).Length>=30)&&
                      g.sectors.All(s=>(icon-view.Plot(s.Center)).Length>=35),"starter clear of map controls");
                 Tap(icon);
-                Test(g.Dead&&g.garageOpen&&g.bench==1&&g.WorkshopState()!.Offer.Action==WorkshopAction.Claim,
-                    "deploy map selects starter at apron "+zoom+" / "+expanded);
+                Test(g.Dead&&!g.garageOpen&&g.bench==0&&!g.SeatPending,
+                    "no workshop from deployment map "+zoom+" / "+expanded);
             }
-            Build();var booked=g.awaitingSeat!;
-            Test(g.Dead&&booked==g.home&&booked.Unit==1&&!g.Driving,"starter waits for deployment");
-            Keys('M');Picture("seat-deploy");
-            Wait(g.playerWave);
-            Test(g.Driving&&g.home==booked&&!g.Dead,"starter enters on wave");
+            Keys('V','8','Q');
+            Test(g.Dead&&!g.garageOpen&&!g.SeatPending&&g.TeamCredits==5000,"no order after death");
+            Picture("seat-deploy");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
+            // A shot can arrive after payment but before BoardDelivery runs.
+            void BookBeforeFall(bool ending=false)
+            {
+                Start();Supply();Open(tankColumn);g.ConfirmChassis();
+                g.HurtPlayer(10000,p,ending:ending?EndEffect.Helmet:EndEffect.None);
+                Test(!g.MenuOpen&&!g.factoryVisit,"death closes terminal");
+                Wait(1.6);Keys('M');
+            }
+            BookBeforeFall();
             var pending=g.home;
-            Test(g.awaitingSeat==pending&&g.Dead&&g.WorkshopState()!.Offer.Action==WorkshopAction.Pending,"click during respawn reserves seat");
+            Test(g.awaitingSeat==pending&&g.Dead&&!g.garageOpen,"paid seat survives death");
             Picture("seat-wait");
             g.ToggleDriver(g.Bots.First(x=>!x.Enemy&&x.Alive&&x.Role!=3));
             Test(g.awaitingSeat==pending&&pending.Pickup==null,"no pilot reassignment while booked");
             g.playerWave=45;g.Time+=32;g.planAt=g.aiAt=g.incomeAt=g.Time+40;Keys();
             Test(g.Dead&&g.awaitingSeat==pending&&pending.Driver==null&&pending.Pickup==null,"personal booking outlives fleet hold");
-            Cancel();Test(g.Dead&&g.awaitingSeat==null&&pending.Unit==2&&g.TeamCredits==5000-Prices[8],"cancel only releases paid seat");
+            g.CancelSeat();Test(g.Dead&&g.awaitingSeat==null&&pending.Unit==2&&g.TeamCredits==5000-Prices[8],"cancel only releases paid seat");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
+            BookBeforeFall();
             g.ReturnPlayer(p,g.BaseSpawn,help:true);Keys();
             Test(g.Driving&&g.home.Unit==2&&g.Health==50&&g.Armor==0,"revival keeps paid seat and actual health");
 
-            Start();Supply();g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Keys('V');Open(tankColumn);Build();
+            BookBeforeFall();
             g.HitUnit(g.home,10000,false);
             Test(!g.SeatPending&&g.Dead&&g.Snapshot().Notice.Contains("потеряна"),"loss explains cancellation");
             Start();
@@ -319,12 +404,11 @@ public sealed partial class Combat
 
             if(!east)
             {
-                Start();Supply();Keys('M');
+                Start();Supply();
                 var dropSite=new V(-1144,973,64.03);
                 g.Bots.First(x=>!x.Enemy).Eye=dropSite+new V(63,-97,0);
-                var pos=g.mapView.Plot(dropSite);
-                g.Advance(p,new GameInput(Dx:pos.X-g.pointer.X,Dy:g.pointer.Y-pos.Y){PointerScale=1},.025);
-                Keys('V','X');Open(tankColumn);Build();
+                g.cursor=dropSite;
+                Keys('X');Open(tankColumn);Build();
                 Test(g.awaitingSeat is {AirUntil:>0}&&g.home.AirUntil>g.Time&&!g.Driving,"air delivery reserves before touchdown");
                 Wait(2.4);Test(!g.Driving&&g.home.Driver==null&&g.home.Pickup==null,"no boarding while airborne");
                 Wait(.75);Test(g.Driving&&g.home.Unit==2&&g.home.AirUntil==0,"board on touchdown");
@@ -333,22 +417,22 @@ public sealed partial class Combat
             Start();
             // Pause planning by withholding funds. Exercise the pointer and keys.
             g.TeamCredits=0;
-            Keys('K');Click(-260,-363);Keys('8');Click(-94,-362);Keys('9');
+            Keys('K');Click(-260,-363);g.RequestVehicle(8);Click(-94,-362);g.RequestVehicle(9);
             var hq=g.home.HQ;
             Test(hq.Queue.Select(t=>(t.Unit,t.Seat)).SequenceEqual(new[]{(2,Delivery.Player),(3,Delivery.Reserve)}),"stored recipients in FIFO");
-            Keys('Q','6');
+            Keys('Q');g.RequestVehicle(10);
             Test(hq.Queue.Count==2,"no duplicate player seat");
-            Keys('Z','6','7');
+            Keys('Z');g.RequestVehicle(10);g.RequestVehicle(7);
             Test(hq.Queue.Count==4&&g.home.Unit==1&&hq.Queue[3].Unit==1,"order another starter");
             Open(0);Keys('F');Back();
             Picture("queue");
             Open(3);Keys('F');Back();
             Test(hq.Queue.Count==2&&hq.Queue[1].Unit==4,"cancel only middle");
-            Keys('Y','3');
+            Keys('M','M','Y','3');
             Test(hq.Queue.Count==0&&g.TeamCredits==0,"treasury veto without charge");
 
             Start();
-            g.TeamCredits=0;Keys('G','8','Q','9');
+            g.TeamCredits=0;Keys('G');g.RequestVehicle(8);Keys('Q');g.RequestVehicle(9);
             Supply();g.Health=61;g.Armor=17;g.planAt=g.Time;
             Keys();
             var reserve=g.home;
@@ -365,9 +449,8 @@ public sealed partial class Combat
             Test(g.Snapshot().Drive.Cockpit&&g.home.Driver==null&&reserve.Pickup==null&&g.TeamCredits==5000-Prices[8]-Prices[9],"single payment and crew isolation");
             Picture("flight");
 
-            Start();
-            // The test above covers a recovered pilot. Here the pilot must wait the full wave.
-            g.HurtPlayer(10000,p,ending:EndEffect.Helmet);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');
+            // No revival. Only the next deployment wave can complete boarding.
+            BookBeforeFall(true);
             Test(g.Dead&&g.awaitingSeat!=null&&g.home.Unit==2&&!g.Driving,"dead player waits");
             Picture("await");
             Wait(g.playerWave-2);
@@ -376,20 +459,18 @@ public sealed partial class Combat
             Test(!g.Dead&&g.Driving&&g.home.Unit==2&&g.Health==100&&g.awaitingSeat==null,"deploy into reserved vehicle");
             Picture("cabin");
 
-            Start();
-            g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');Open(tankColumn);Keys('F');
+            BookBeforeFall();g.CancelSeat();
             Test(g.Dead&&g.awaitingSeat==null&&g.home.ReservedUntil==0&&g.home.Unit==2,"cancel boarding without deleting paid vehicle");
-            Start();
-            g.HurtPlayer(10000,p);Wait(1.6);Keys('M');Supply();Keys('V','Q','8');
+            BookBeforeFall();
             g.HitUnit(g.home,10000,false);
             Test(g.awaitingSeat==null&&g.home.Unit==0&&g.Dead,"lost frame releases seat");
             Start();
-            g.TeamCredits=0;Keys('Q','8','Z','9');
+            g.TeamCredits=0;Keys('Q');g.RequestVehicle(8);Keys('Z');g.RequestVehicle(9);
             var old=g.home;
             g.ChangeTeam(team==Team.T?Team.CT:Team.T,p);
             Test(g.PlayerTeam!=team&&old.Order==0&&g.awaitingSeat==null&&g.nextSeat==Delivery.Crew,"handover cancels queue");
 
-            Start();Supply();Keys('T','P','Z','6');
+            Start();Supply();Keys('K','T','K','P','6','Z','B');
             var called=g.home;
             Wait(5);
             Test(!called.HQ.AutoCrew&&called.Unit==4&&(east?called.Autonomous&&called.Driver==null:

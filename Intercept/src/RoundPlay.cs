@@ -43,11 +43,11 @@ public sealed partial class Combat
         b.Magazine=Math.Min(spec.Magazine,pack.Magazine);
         b.ReserveAmmo=Math.Min(spec.Rule.Ammo.Limit,pack.Reserve+pack.Magazine-b.Magazine);
     }
-    private static int Stock(WeaponSpec item)=>Math.Min(item.Rule.Ammo.Limit,item.Magazine*2);
+    private static int Stock(WeaponSpec item)=>item.Rule.Ammo.Limit;
     private void Supply(WeaponSpec item)
     {
         string pool=item.Rule.Ammo.Id;
-        reserves[pool]=Math.Max(reserves[pool],Stock(item));
+        reserves[pool]=Stock(item);
     }
     private static int Absorb(int damage,DamageType kind,ref int vest)
     {
@@ -204,7 +204,7 @@ public sealed partial class Combat
             primary="";secondary=PlayerTeam==Team.CT?"usp":"glock";Weapon=Catalog.First(w=>w.Id==secondary);Armor=0;
             foreach(var key in magazines.Keys.ToArray())magazines[key]=0;
             foreach(var key in reserves.Keys.ToArray())reserves[key]=0;
-            magazines[secondary]=MagazineCapacity;magazines["knife"]=1;reserves[Weapon.Rule.Ammo.Id]=PlayerTeam==Team.CT?24:40;
+            magazines[secondary]=MagazineCapacity;magazines["knife"]=1;Supply(Weapon);
         }
         if(fresh)
         {
@@ -214,7 +214,7 @@ public sealed partial class Combat
         if(Progression&&!survived)
         {
             primary="galil";Weapon=Kits[primary];StartKit();suit=1;licenses=3;Armor=SuitArmor(suit);
-            magazines[primary]=MagazineCapacity;reserves[Weapon.Rule.Ammo.Id]=70;
+            magazines[primary]=MagazineCapacity;Supply(Weapon);
         }
         squadPage=scorePage=0;ClearMarch();
         if(Bots.Count>BotCount)BalanceBots();
@@ -283,7 +283,7 @@ public sealed partial class Combat
         StartOrders();
         if(swap)Show("Смена сторон   /   "+(Side>0?"Атака":"Защита"),"Sides switched   /   "+(Side>0?"Attack":"Defense"));
         else if(Demolition)Show(Side>0?"Заложите бомбу на A или B":"Защитите A и B",Side>0?"Plant at A or B":"Defend A and B");
-        else Show("M   Карта    /    B • V   Техника    /    H   Настройки","M   Map   /   B • V   Vehicles   /   H   Settings");
+        else Show("M   Карта    /    E у завода   Техника    /    H   Настройки","M   Map   /   E at factory   Vehicles   /   H   Settings");
     }
     private EndEffect playerEnd;
     private static EndEffect FinishEffect(string? shape)=>shape switch

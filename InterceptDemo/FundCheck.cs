@@ -50,21 +50,30 @@ public sealed partial class Combat
         Check(home.Mask==1&&home.Gear==1&&home.Generator==1&&TeamCredits==1150,"player overrides reserve");
         Check(f.Entries.Count==3&&f.Entries.All(row=>!row.Staff)&&f.Entries.Sum(row=>row.Influence)==1250&&
             f.Entries.Sum(row=>row.Energy)==5&&f.Entries.Sum(row=>row.Research)==12,"exact debit log");
-        Key('8');Check(home.Order==0,"reject restricted queue");
-        Key('Y');Key('R');Key('9');Key('9');Key('9');Key('9');Key('9');
+        void Visit()
+        {
+            CloseMenu();
+            player.Place(scene,CampusPad(CampusSlot(false,false))+new V(185,0,64.03),-Math.PI/2);
+            Advance(player,default,.016);Key('E');
+            Check(factoryVisit&&garageOpen,"factory counter");
+        }
+        Key('8');Check(!garageOpen&&home.Order==0,"map has no production shortcut");
+        Visit();Key('8');Key('Z');Key('B');
+        Check(bench==2&&home.Order==0&&WorkshopOffer().Action==WorkshopAction.Blocked,"reject restricted queue");
+        Key('M');Key('M');Key('Y');Key('R');Key('9');Key('9');Key('9');Key('9');Key('9');
         Key('9',true);
         Check(f.Energy==20&&f.Cash==0&&f.Blocked==0&&f.Research==0,"reset and step down");
         Check(WithinLimits(home,Purchase.Gear,650,5)&&!WithinLimits(home,Purchase.Tower,800,10),"exact boundary");
-        Key('Y');Key('8');Check(home.Order==2,"permit queued order");
-        Key('Y');Key('3');Check(home.Order==0,"clear restricted order");
+        Visit();Key('8');Key('Z');Key('B');Check(home.Order==2,"permit queued order");
+        Key('M');Key('M');Key('Y');Key('3');Check(home.Order==0,"clear restricted order");
         Key('4');rival.Unit=2;
         var oldRig=home.GearSet;
         ConfigureProduction(home,Side<0);
         Check(!home.Funds.Permits(Purchase.Module)&&home.GearSet==oldRig&&f.Entries.Count==3,"automatic fitting restricted");
-        Key('Y');Key('V');Key('3');Key('3');
+        Visit();Key('7');Key('1');choice=2;Key((char)13);
         Check(home.Module==2&&TeamCredits==1150&&f.Entries.Count==3,"manual module fitting is always free");
-        Key('Y');Key('T');Key('Y');
-        Check(garageOpen&&!autoEconomy&&!fundOpen,"return to hangar");
+        Key('V');Key('K');Key('T');Key('Y');
+        Check(garageOpen&&!autoEconomy&&!fundOpen,"crew controls isolated from budget");
         ChangeTeam(Team.CT,player);
         Check(autoEconomy&&home.Funds!=f&&home.Funds.Blocked==0&&home.Mask!=0,"new side budget");
         var mechanic=Bots.First(x=>x.IsCt&&x.Alive&&x.Role==3);

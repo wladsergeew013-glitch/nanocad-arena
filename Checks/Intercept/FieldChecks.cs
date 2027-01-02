@@ -78,9 +78,22 @@ internal static class FieldChecks
             g.Snapshot().Drive.Boarding==unit.Id&&g.Snapshot().Actors.Any(a=>a.Id==unit.Id),"Pilot walks to pickup without receiving the next recruit’s kit");
         Keys('V');Assert(g.Snapshot().Drive.Boarding==0&&g.TeamCredits==2400,"Cancel pickup for free");
         int beforeProfile=g.TeamCredits;
-        Keys('R','V','4');
+        int originalModule=g.Snapshot().Economy.Home.Module;
+        Keys('R','V');
+        Assert(!g.Snapshot().Field.Garage&&g.Snapshot().Economy.Home.Module==originalModule&&g.TeamCredits==beforeProfile,
+            "no remote equipment changes");
+        g.CloseMenu();
+        var spawn=p.Eye;
+        for(int i=0;i<600&&!g.CanFight;i++)Keys();
+        beforeProfile=g.TeamCredits;
+        ReadyBuilding("Works",1);
+        p.Place(scene,Combat.CampusPad(Combat.CampusSlot(false,false))+new V(185,0,64.03),-Math.PI/2);
+        Keys();Keys('E');
+        Assert(g.Snapshot().Field.Garage,"open counter at factory");
+        Keys('7','1',38,13);
         Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==beforeProfile,"Install anti-air profile for free");
-        Keys('1','4','C');
+        Keys('1',40,13,38,13,'C');
+        p.Place(scene,spawn);ReadyBuilding("Works",0);
         Assert(g.Snapshot().Economy.Home.Module==3&&g.TeamCredits==beforeProfile,"Changing vehicle modules costs no influence");
         Keys('B','8','3');
         Assert(g.Snapshot().Pilot.Suit==1&&g.Armor==100,"Heavy suit gated by XP");
@@ -120,7 +133,7 @@ internal static class FieldChecks
         Keys(27,27);
         g.ToggleScope();Assert(g.Scoped&&g.Fov<90,"Default aim");
         Keys('V');Assert(g.WeaponHidden&&!g.Scoped&&!g.Fire(p.Camera),"Holster");
-        Keys('V','B','9');Assert(!g.WeaponHidden&&g.Installed==0,"Per-model upgrades");
+        Keys('V','B','4','1');Assert(!g.WeaponHidden&&g.Installed==0,"Per-model upgrades");
         int purse=g.Money;
         Keys('C','8');
         Assert(g.MapOpen&&g.TeamCredits==2400,"Vehicle locked");
@@ -239,7 +252,7 @@ internal static class FieldChecks
         g.ChangeTeam(Team.CT,p);g.RestartRound(p,true);
         // Keep this a lone infantry vs tower exercise. Restart restores HQ
         // automation and the starting vehicle's autonomous deployment.
-        Keys('M','T','V','P','0','M');
+        Keys('M','T','J','P','C');
         Assert(!g.Snapshot().Automatic,"No automatic reinforcements during the solo assault");
         rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;far=rival.Home;
         far=Strongholds.Rear(false);Keys('8');Park(far,324);
@@ -255,7 +268,7 @@ internal static class FieldChecks
         var captured=g.Snapshot().Sectors[0];
         Assert(captured.Hull==0&&captured.Owner==1,$"Human attacks tower then captures without assistance. Hull {captured.Hull}, owner {captured.Owner}, bot {rival.Eye}");
         Console.WriteLine($"Human reclaimed sector A at {g.Time:F1}s.");
-        g.RestartRound(p,true);Keys('M','T','V','P','0','M');rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
+        g.RestartRound(p,true);Keys('M','T','J','P','C');rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;
         far=rival.Home;Keys('8');Park(far,323);
         p.Place(scene,new V(-120,672,64.03),Math.PI/2);
         Keys('5');Park(far,202);
@@ -281,8 +294,14 @@ internal static class FieldChecks
         Keys('7');g.HurtPlayer(55,p);Keys('5');Keys('E');
         Assert(g.Health==100&&g.Snapshot().Front.Crates.Single().Uses==3,"Medkit");
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
+        int full=g.Reserve;
         Keys('6','5');Keys('E');
-        Assert(g.Snapshot().Front.Crates.Single().Uses==3,"Ammo crate");
+        Assert(g.Snapshot().Front.Crates.Single().Uses==4&&g.Reserve==full,"full spawn does not consume ammo crate");
+        Assert(g.Fire(p.Camera),"spend ammunition");
+        Park(far,25);Keys('R');Park(far,155);
+        Assert(g.Reserve==full-1,"reload drains one reserve round");
+        Keys('E');
+        Assert(g.Snapshot().Front.Crates.Single().Uses==3&&g.Reserve==full,"one refill after firing");
         // A paid medkit can be ordered at zero eliminations. Opening and aiming are free.
         g.RestartRound(p,true);rival=g.Bots.Single();rival.NextShot=double.PositiveInfinity;Park(far,324);
         p.Place(scene,new V(852,116,64.03));p.Look(0,164);
@@ -312,9 +331,17 @@ internal static class FieldChecks
         ReadyBuilding("Works",1);
         Park(rival.Home,1);
         p.Place(scene,g.Snapshot().Grid[0].Point+new V(106,0,0));Keys('C','4','C');Build(242);
-        p.Place(scene,bay+new V(15,0,0));Keys('C','X');Point(379);inf=g.TeamCredits;
-        Keys('7');Assert(g.TeamCredits==inf&&g.Snapshot().Economy.Home.Unit==0,"Airlift cannot enter fog");
-        Point(-379);Keys('7');
+        p.Place(scene,Combat.CampusPad(Combat.CampusSlot(false,false))+new V(185,0,64.03),-Math.PI/2);
+        Keys('M');Point(379);inf=g.TeamCredits;
+        Keys('7','X');Assert(g.TeamCredits==inf&&g.Snapshot().Economy.Home.Unit==0&&!g.Snapshot().Field.Airdrop,"map never orders an airlift");
+        void AirOrder()
+        {
+            g.CloseMenu();Keys();Keys('E');
+            Assert(g.Snapshot().Field.Garage,"on-site air order");
+            Keys('X','7','G','B');
+        }
+        AirOrder();Assert(g.TeamCredits==inf&&g.Snapshot().Economy.Home.Unit==0,"Airlift cannot enter fog");
+        g.CloseMenu();Keys('M');Point(-379);AirOrder();
         Assert(g.Snapshot().Economy.Home.AirTime>2.9&&g.TeamCredits==inf-850,$"Vehicle dispatched {g.Snapshot().Notice}");
         Park(rival.Home,122);
         Assert(g.Snapshot().Economy.Home.AirTime==0&&g.Snapshot().Economy.Home.Unit==1,"Air delivery completed");

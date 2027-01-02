@@ -44,23 +44,30 @@ internal static class AutopilotChecks
                 Keys();
             }
             void Picture(string part)=>save("auto-"+tag+"-"+part,scene.Render(g.Time,g.RenderCamera(p),g.Snapshot()));
-            Keys('M','T','5');Click(101,-50); // Autopilot, laboratory III / factory branch
+            void Terminal()
+            {
+                g.CloseMenu();
+                p.Place(scene,Combat.CampusPad(Combat.CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+                Keys();Keys('E');
+                Check(g.Snapshot().Field.Garage,"factory at gate");
+            }
+            Keys('M','T','5');Click(101,-50);
             Check(g.Snapshot().Field.Tree&&AutopilotSelected()&&Home().Science==100&&Home().Mask==0,"locked or built in is free");
             Picture("tree");
             if(east)
             {
-                Keys('0','V','P');Wait(480);
+                Keys('0','J','P');Wait(480);
                 Check(!Home().Autonomous&&Home().Vacant&&Home().Travel==0,"dispatch off");
                 Keys('P');Wait(80);
                 Check(Home().Autonomous&&Home().Travel>45&&Home().PilotId==0&&Home().BoardingId==0,"unmanned departure");
-                Picture("garage");
+                Terminal();Picture("garage");
             }
             else
             {
                 Keys('7',13,'8',13);
                 Check(Home().Science==64&&Home().Mask==192,"battery and tank");
                 Picture("ready");
-                Keys('0','V');Wait(500);
+                Keys('0');Wait(500);
                 var pilot=Home().PilotId;
                 Check(pilot>0&&!Home().Autonomous,"initial crew");
                 var man=g.Bots.Single(b=>b.Id==pilot);
@@ -76,7 +83,7 @@ internal static class AutopilotChecks
                 Wait(30);
                 Check(Home().Autonomous&&Home().PilotId==0&&man.Alive&&man.Deaths==losses,"pilot returned alive");
                 Picture("tree-active");
-                Keys('0','V');
+                Terminal();
             }
             int idCount=g.Bots.Count;
             Keys('R');
@@ -91,7 +98,7 @@ internal static class AutopilotChecks
             Check(g.Driving&&Home().PilotId==-1&&!Home().Autonomous&&!Home().Recalled,"player has exclusive control");
             Keys('F');Wait(15);
             Check(!g.Driving&&Home().Autonomous&&Home().PilotId==0&&g.Bots.Count==idCount,"unmanned handback");
-            Keys('M','V','R');Wait(5);Keys('R');
+            Terminal();Keys('R');Wait(5);Keys('R');
             Check(Home().Autonomous&&!Home().Recalled,"recall cancelled");
             g.ChangeTeam(east?Team.T:Team.CT,p);Wait(4);
             Check(g.Snapshot().Economy.Rival.Autonomous&&!g.Driving,"ownership follows faction");

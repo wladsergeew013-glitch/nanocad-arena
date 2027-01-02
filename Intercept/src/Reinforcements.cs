@@ -143,8 +143,7 @@ public sealed partial class Combat
             {
                 if(id.Length==0)continue;
                 var kit=Kits[id];magazines[id]=CapacityFor(kit);
-                var ammo=kit.Rule.Ammo;
-                reserves[ammo.Id]=Math.Max(reserves[ammo.Id],Math.Min(ammo.Limit,kit.Magazine*2));
+                Supply(kit);
             }
         }
         lostKits.Clear();

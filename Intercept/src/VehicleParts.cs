@@ -263,7 +263,7 @@ public sealed partial class Combat
         bool direct=!autoEconomy||airdrop;
         bool canBuy=FactoryBlock(home,bench,Language)==""&&home.Generator>0&&home.Research>=MinimumTech(bench)&&AffordableChassis(key);
         if(canBuy&&(direct||home.Order==0))return new(WorkshopAction.Build,"");
-        if(!direct&&RestrictedOrder(bench))return Block(L("Заказ ограничен штабом   /   Y   Бюджет","Restricted by HQ   /   Y   Budget"));
+        if(!direct&&RestrictedOrder(bench))return Block(L("Лимит штаба   /   В бою M → Y","HQ limit   /   In battle M → Y"));
         return new(direct?WorkshopAction.Blocked:WorkshopAction.Queue,QueueReason(bench,queue.Count));
     }
     private string QueueReason(int unit,int ahead)
@@ -286,7 +286,7 @@ public sealed partial class Combat
         if(needs.Count>0)return L("Нужно   ","Need   ")+string.Join(" • ",needs);
         if(ahead>0)return L("Заказов впереди   ","Orders ahead   ")+ahead;
         if(!CanExchange&&workshopSeat==Delivery.Player)return L("Для выпуска выйдите из кабины","Leave your current vehicle first");
-        if(!WithinLimits(home,Purchase.Vehicle,Prices[key],Energy[key]))return L("Штаб сохраняет резерв   /   Y   Бюджет","HQ reserve   /   Y   Budget");
+        if(!WithinLimits(home,Purchase.Vehicle,Prices[key],Energy[key]))return L("Штаб сохраняет резерв   /   M → Y   Бюджет","HQ reserve   /   M → Y   Budget");
         return L("Ожидание выпуска на свободную площадку","Waiting for factory and launch pad");
     }
     private void ConfirmChassis()
@@ -364,7 +364,6 @@ public sealed partial class Combat
         if(key=='B'){ConfirmChassis();return;}
         if(key=='F'&&(awaitingSeat?.Unit==bench||home.HQ.Queue.Exists(t=>t.Unit==bench)))
         {CancelVehicleOrder(bench);return;}
-        if(key=='0'+(bench==4?6:bench+6)){RequestVehicle(bench+6,WorkshopState()!.Shown);return;}
         if(EditedVehicle(bench)!=home)return;
         if(key=='F')HoldVehicle();
         if(key=='R')CrewRequest();

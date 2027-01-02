@@ -12,6 +12,7 @@ internal static partial class PackScreen
     internal static int Hit(V p,PackView view)
     {
         bool In(double x,double y,double w,double h)=>p.X>=x&&p.X<x+w&&p.Y>=y&&p.Y<y+h;
+        if(In(-584,238,172,49))return 'P';
         if(In(-772,-395,235,74))return 'R';
         if(In(279,-395,493,74))return 13;
         for(int i=0;i<Rows.Length;i++)if(In(-762,RowY(i),361,61))return Slot+Rows[i];
@@ -41,7 +42,7 @@ internal static partial class PackScreen
         2=>lang.Pick("Запасное","Reserve"),3=>lang.Pick("Пистолет","Sidearm"),
         PackView.Suit=>lang.Pick("Броня","Armor"),PackView.Blade=>lang.Pick("Ближний бой","Melee"),
         PackView.Grenades=>lang.Pick("Гранаты","Grenades"),
-        _=>lang.Pick("Полевой комплект","Field kit")
+        _=>lang.Pick("Снаряжение","Equipment")
     };
     private static string SlotItem(PackView view,int row,UiLanguage lang,int capacity)
     {
@@ -73,6 +74,11 @@ internal static partial class PackScreen
         R(-800,-450,1600,900,Bg);
         R(-772,-306,381,606,Panel);R(-378,-306,624,606,Panel);R(262,-306,510,606,Panel);
         T(-746,252,L("МОЙ НАБОР","MY LOADOUT"),20);
+        if(g.Career.Enabled&&!g.Dead)
+        {
+            R(-584,238,172,49,hit=='P'?Hover:Selected);
+            T(-555,254,L("P  ПЕРКИ","P  PERKS"),17,Accent);
+        }
         for(int i=0;i<Rows.Length;i++)
         {
             int k=Rows[i],y=RowY(i);

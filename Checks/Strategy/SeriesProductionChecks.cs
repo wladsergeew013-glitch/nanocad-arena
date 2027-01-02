@@ -1,6 +1,15 @@
 namespace CadDustLab;
 public sealed partial class Combat
 {
+    private void VisitFactoryForCheck(Player player)
+    {
+        bool east=Side<0;
+        CloseMenu();
+        player.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+        lastEye=player.Eye;lastYaw=player.Yaw;
+        if(!ServiceHint(true,false,.025)||!factoryVisit||!garageOpen)
+            throw new InvalidOperationException("on-site order terminal");
+    }
     // Use the live workshop, HQ queue and production code on both maps.
     private static int CheckSeriesProduction()
     {
@@ -18,7 +27,7 @@ public sealed partial class Combat
                     g.home.HQ.Works=2;g.home.HQ.Lab=3;g.home.Generator=2;
                     g.home.Mask=511;g.home.HQ.AutoCrew=false;g.home.Power=420;
                     g.TeamCredits=5000;g.autoEconomy=automatic;
-                    g.MapOpen=true;g.OpenDesk(Desk.Garage);
+                g.VisitFactoryForCheck(p);
                 }
                 void Check(bool test,string name)
                 {
@@ -37,7 +46,8 @@ public sealed partial class Combat
                 Fresh(false);
                 var starter=g.home;
                 var startRig=starter.GearSet;
-                Key('G');Key('7');Key('7');
+                Key('7');Key('N');Key('G');Key('B');
+                Key('N');Key('G');Key('B');
                 var scouts=All(1);
                 Check(scouts.Length==3&&g.TeamCredits==5000-2*Prices[7],"three identical light vehicles");
                 Check(scouts.All(v=>VehicleById(starter,v.VehicleId)==v)&&scouts.Select(v=>v.Position).Distinct().Count()==3,"separate slots and pads");
@@ -49,18 +59,20 @@ public sealed partial class Combat
                 Check(g.EditedVehicle(1)==null&&g.DeliveryView()!.EditedId==0,"new design, not an existing crew");
                 Style(2);
                 Check(scouts[1].Module==1&&scouts[2].Module!=2,"new design does not refit field copies");
-                g.OpenDesk(Desk.Map);
+                Key('M');g.OpenCommand();
                 var select=scouts[1].View(east,g.Time);
                 g.mapView=new TacticalView(TacticalView.MaxLevel,0,0).CenterAt(select.Position);
                 V icon=g.mapView.Vehicle(select,g.sectors);
                 Tap(icon.X,icon.Y);
-                Check(g.EditedVehicle(1)==scouts[1]&&g.home==scouts[1]&&g.DeliveryView()!.EditedId==scouts[1].VehicleId,"map selects exact sibling");
+                Check(!g.garageOpen&&g.bench==0&&!g.SeatPending,"map never claims a sibling");
+                g.VisitFactoryForCheck(p);Key('7');Key('I');
+                Check(g.EditedVehicle(1)==scouts[1]&&g.home==scouts[1]&&g.DeliveryView()!.EditedId==scouts[1].VehicleId,"counter selects exact sibling");
                 int spent=g.TeamCredits;Key('B');
                 Check(g.awaitingSeat==scouts[1]&&g.TeamCredits==spent,"reserve correct deployed copy");
                 g.BoardDelivery(p);
                 Check(g.Driving&&g.home==scouts[1],"board exact copy");
-                g.MapOpen=true;g.OpenDesk(Desk.Garage);Key('G');Key('7');
-                Check(g.Driving&&g.home==scouts[1]&&All(1).Length==4,"delivery while driving preserves cabin");
+                g.OpenCommand();Key('V');Key('7');
+                Check(g.Driving&&g.home==scouts[1]&&!g.garageOpen&&All(1).Length==3&&g.TeamCredits==spent,"map cannot order while driving");
                 Fresh(true);g.TeamCredits=0;
                 g.ViewVehicle(2);Key('G');Style(1);Key('B');
                 Style(2);Key('B');Style(3);Key('B');
@@ -85,16 +97,16 @@ public sealed partial class Combat
                 Check(All(2).Length==2&&VehicleById(g.home,oldId)?.Serial>oldSerial&&heavy[1].Module==2,"reuse only vacant slot");
                 Check(heavy[0].Manual&&heavy[0].Selected==0,"replacement resets fire mode");
                 Fresh(false);
-                Key('G');Key('9');Key('9');
+                Key('9');Key('G');Key('B');Key('N');Key('G');Key('B');
                 var planes=All(3);
                 Check(planes.Length==2&&planes[0].Position!=planes[1].Position,"two aircraft");
-                int funds=g.TeamCredits;Key('9');
+                int funds=g.TeamCredits;Key('N');Key('G');Key('B');
                 Check(All(3).Length==2&&g.TeamCredits==funds,"capacity blocks without charge");
-                g.home.Mask|=1<<18;g.TeamCredits=5000;Key('9');
+                g.home.Mask|=1<<18;g.TeamCredits=5000;Key('B');
                 Check(All(3).Length==3,"logistics slot");
-                Fresh(true);g.TeamCredits=0;Key('Q');Key('8');Key('8');
+                Fresh(true);g.TeamCredits=0;Key('8');Key('Q');Key('B');Key('B');
                 Check(g.home.HQ.Queue.Count==1&&g.SeatPending,"single personal seat");
-                Key('Z');Key('8');Key('8');
+                Key('Z');Key('B');Key('B');
                 Check(g.home.HQ.Queue.Count==3&&g.home.HQ.Queue.Count(t=>t.Seat==Delivery.Player)==1,"additional crew orders");
                 g.ViewVehicle(2);Key('F');
                 Check(g.home.HQ.Queue.Count==2&&!g.SeatPending,"release personal request without wiping other crews");

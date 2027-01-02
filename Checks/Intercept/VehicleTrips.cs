@@ -23,7 +23,7 @@ internal static class VehicleTrips
             void Step(GameInput input){bot.Eye=bot.Home;g.Advance(p,input,.025);}
             var bay=Strongholds.Bay(east);
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
-            Keys('M','T','V','P','C'); // Keep the entire test fleet parked until the pilot arrives.
+            Keys('M','T','J','P','C'); // Keep the entire test fleet parked until the pilot arrives.
             while(g.Time<12)Step(default);
             var node=g.Snapshot().Grid[east?5:0].Point;
             p.Place(scene,node+new V(106,0,0));
@@ -75,7 +75,11 @@ internal static class VehicleTrips
             Check(!g.Dead,"pilot survived research");
             p.Place(scene,bay+new V(east?28:-28,0,0),east?-Math.PI/2:Math.PI/2);
             Keys('C','5','8',13);if(tier==3)Keys('9',13);
-            Keys('0','V','6'+tier,'F','C');
+            g.CloseMenu();
+            p.Place(scene,Combat.CampusPad(Combat.CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+            Keys();Keys('E');
+            Check(g.Snapshot().Field.Garage,"factory desk after engineering");
+            Keys('6'+tier,'G','B','C');
             Check(g.Snapshot().Economy.Home.Unit==tier,"build from hangar");
             var built=g.Snapshot().Economy.Home;
             Check(g.Snapshot().OtherVehicles.Any(v=>v.Unit==1&&v.Position==bay&&v.Hull>0),"original buggy stays parked");

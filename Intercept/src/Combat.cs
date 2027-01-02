@@ -116,7 +116,7 @@ public sealed partial class Combat
     {
         var kit=Kits[bot.WeaponId];
         bot.Magazine=kit.Magazine;
-        bot.ReserveAmmo=Math.Min(kit.Magazine*3,kit.Rule.Ammo.Limit);
+        bot.ReserveAmmo=Stock(kit);
         bot.ReloadUntil=0;
     }
     public sealed class Bot
@@ -237,7 +237,7 @@ public sealed partial class Combat
     internal Combat(Scene scene,bool rounds,CombatPreferences? preferences,int seed=16044)
     {
         matchSeed=seed;random=new Random(seed);
-        this.scene=scene;Rounds=rounds;Difficulty=rounds?1:0;lastEye=scene.Position(0);foreach(var w in Catalog){magazines[w.Id]=0;reserves[w.Rule.Ammo.Id]=0;}magazines["glock"]=20;magazines["knife"]=1;reserves["9mm"]=40;
+        this.scene=scene;Rounds=rounds;Difficulty=rounds?1:0;lastEye=scene.Position(0);foreach(var w in Catalog){magazines[w.Id]=0;reserves[w.Rule.Ammo.Id]=0;}magazines["glock"]=20;magazines["knife"]=1;Supply(Kits["glock"]);
         if(preferences is { } saved)
         {
             Difficulty=saved.Difficulty;InterfaceSize=saved.InterfaceSize;MouseSensitivity=saved.MouseSensitivity;LeftHanded=saved.LeftHanded;
@@ -263,7 +263,7 @@ public sealed partial class Combat
         LeftHanded=left;ControlsChanged?.Invoke();
     }
     internal void NextHud(int dir)=>InterfaceSize=(InterfaceSize+dir-1+MaximumInterfaceSize)%MaximumInterfaceSize+1;
-    public void CloseMenu(){specialOrder=0;transfer=null;comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
+    public void CloseMenu(){factoryVisit=false;specialOrder=0;transfer=null;comparison=null;careerOpen=grenadeShop=false;ClearInventory();mapExpanded=false;LeaveFieldBuild();CancelFieldKit();mapPanning=false;bench=0;fundOpen=false;ClearGroup();strike=default;callsOpen=false;buildMode=0;direct=suitOpen=garageOpen=treeOpen=MapOpen=modulesOpen=precisionMenu=lockerOpen=outfitDrag=benchFromLocker=false;movingOutfit=-1;Menu=-1;LanguageFromSettings=false;SensitivityEntry="";SensitivityError=false;}
     public int ReserveFor(WeaponSpec weapon)=>reserves.GetValueOrDefault(weapon.Rule.Ammo.Id);
     public bool Owns(string id)=>id=="knife"?!Interceptor:id==primary||id==secondary||stored.Contains(id);
     private bool Spend(int amount,string reason)
@@ -282,30 +282,10 @@ public sealed partial class Combat
         Show("Магазин доступен живому бойцу","Only active players can shop");
         return false;
     }
-    public bool BuyAmmo(bool forPrimary)
-    {
-        if(!CheckBuy())return false;
-        string id=forPrimary?primary:secondary;if(id.Length==0){Show("Сначала купите оружие","Buy a weapon first");return false;}
-        var spec=Catalog.First(w=>w.Id==id).Rule.Ammo;int current=reserves[spec.Id];
-        if(current>=spec.Limit){Show("Запас патронов полный","Ammo reserve is full");return false;}
-        if(!Spend(spec.Price,"запас "+spec.Id))return false;
-        int amount=Math.Min(spec.Pack,spec.Limit-current);reserves[spec.Id]+=amount;if(Progression)Show("Запас пополнен","Reserve replenished");else Show($"Куплено {amount} патронов за {spec.Price} кр.",$"Bought {amount} rounds for {spec.Price} CR");return true;
-    }
     public const int KitPrice=2700;
     private void BuyKit()
     {
         if(!CheckBuy())return;
-        if(Progression)
-        {
-            if(primary!="galil")
-            {
-                if(stored.Remove("galil")){if(primary!="")stored.Add(primary);}
-                else StowOrDrop(Kits["galil"]);
-                Equip(Kits["galil"],true);
-            }
-            else Equip(Kits["galil"],false);
-            CloseMenu();return;
-        }
         if(primary.Length>0)
         {
             Show("Сначала освободите основной слот","Free your primary slot first");
@@ -314,7 +294,6 @@ public sealed partial class Combat
         if(!Spend(KitPrice,"набор"))return;
         var item=Catalog.First(w=>w.Id=="galil");
         Equip(item,true);
-        reserves[item.Rule.Ammo.Id]=Math.Max(70,reserves[item.Rule.Ammo.Id]);
         if(!Demolition){licenses|=2;suit=Math.Max(suit,1);}
         Armor=Demolition?100:SuitArmor(suit);
         CloseMenu();
@@ -334,14 +313,13 @@ public sealed partial class Combat
             }
             else if(key=='M'&&!MenuOpen){MapOpen=true;return;}
         }
-        if(MapOpen&&key=='H')CloseMenu();
+        if(MapOpen&&key=='H'&&!garageOpen)CloseMenu();
         if(MapOpen){Command(key);return;}
         if(!Demolition&&Rounds&&RoundResult.Length==0)
         {
             if((key=='M'||key=='C')&&!MenuOpen){OpenCommand();return;}
-            if(key=='I'&&!MenuOpen&&Progression&&!IsGuest){OpenCommand();OpenDesk(Desk.Inventory);return;}
-            if(key=='V'&&Menu==0&&!Dead&&!suitOpen&&!modulesOpen&&!lockerOpen){CloseMenu();OpenCommand();garageOpen=true;return;}
-            if(key=='E'&&!MenuOpen&&!Dead&&!Driving&&AtGarage&&NearbyBox()<0&&NearbyPatient()==null){OpenCommand();garageOpen=true;return;}
+            if(key=='I'&&Progression&&!IsGuest&&(!MenuOpen||Menu is >=0 and <6&&!suitOpen&&!modulesOpen&&!lockerOpen&&!grenadeShop))
+            {CloseMenu();OpenCommand();OpenDesk(Desk.Inventory);return;}
         }
         if(Menu==SettingsMenu&&key=='7'){Menu=VolumeMenu;volumeRow=0;return;}
         if(Menu==VolumeMenu){VolumeKey(key);return;}
@@ -389,16 +367,37 @@ public sealed partial class Combat
         }
         if(modulesOpen&&Menu==0){BenchKey(key);return;}
         if(key==27){CloseMenu();return;}
-        if(key==0xbc){BuyAmmo(true);return;}if(key==0xbe){BuyAmmo(false);return;}
         if(MenuOpen)
         {
             int digit=key-0x30;if(digit<0||digit>9)return;
             if(Menu==0&&digit==8&&!Demolition){suitOpen=true;return;}
-            if(Menu==0&&digit==9){BuyKit();return;}
+            if(Menu==0&&digit==9)
+            {
+                if(Demolition)BuyKit();
+                else if(CareerBook!=null){suitOpen=true;SuitAction('9');}
+                else Show("Перки доступны в одиночном матче","Perks are available in solo matches");
+                return;
+            }
             if(digit==0){precisionMenu=false;Menu=Menu==0?-1:0;return;}
             if(Menu==4&&digit==9){precisionMenu=!precisionMenu;Cue(Sound.Panel);return;}
-            if(Menu==0){if(digit<=5){Menu=digit;precisionMenu=false;}else if(digit is 6 or 7)BuyAmmo(digit==6);else if(digit==8){if(Armor==100)Show("Броня уже полная","Armor is already full");else if(CheckBuy()&&Spend(VestPrice,"броня")){Armor=100;Show("Куплен бронежилет за 650 кр.","Bought body armor for 650 CR");Menu=-1;}}return;}
+            if(Menu==0)
+            {
+                if(digit<=6){precisionMenu=digit==6;Menu=precisionMenu?4:digit;}
+                else if(digit==8)
+                {
+                    if(Armor==100)Show("Броня уже полная","Armor is already full");
+                    else if(CheckBuy()&&Spend(VestPrice,"броня")){Armor=100;Show("Куплен бронежилет за 650 кр.","Bought body armor for 650 CR");Menu=-1;}
+                }
+                return;
+            }
+            if(Menu==4&&precisionMenu&&digit<=3)digit=Shop.PrecisionSlot(digit);
             var choice=Catalog.FirstOrDefault(w=>w.Category==Menu&&w.MenuSlot==digit);
+            if(choice!=null&&Progression&&Owns(choice.Id))
+            {
+                int slot=BeltView().Index(choice.Id);
+                if(slot>=0){CloseMenu();DrawFromBelt(slot);}
+                return;
+            }
             if(choice is not null){if(Buy(choice))Menu=-1;}else Show("Такого пункта нет. 0 — назад, B — закрыть","Invalid choice. 0 — back, B — close");return;
         }
         if(Driving)
@@ -485,7 +484,7 @@ public sealed partial class Combat
     {
         HideLeft();bladeAt=null;distanceUntil=0;arcMode=false;shiftStart=-100;WeaponHidden=false;Weapon=weapon;lastShot=-100;spentCases.Clear();handling.Reset();reloadEnds=0;Scoped=false;nextShot=Time+(Demolition?SwitchDelay:.12);
         if(buy){Acquire(weapon);RecordIssue(weapon);magazines[weapon.Id]=CapacityFor(weapon);
-            if(Progression||Demolition&&Rounds)Supply(weapon);
+            Supply(weapon);
             var title=Infiltrator&&weapon.Id=="knife"?EdgeName(edgeKit,Language):Armory.Name(weapon,!Demolition&&Side<0);
             if(Progression){RememberInfantry();Show("Выбрано   "+title,"Equipped   "+title);}
             else Show($"Куплено   {title} за {weapon.Price} кр.",$"Bought {title} for {weapon.Price} CR");}
@@ -495,7 +494,7 @@ public sealed partial class Combat
     {
         ReloadLeft();
         if(Dead||arcMode||reloadEnds>Time||Ammo>=MagazineCapacity||Weapon.Shape=="knife")return;
-        if(Reserve==0){Show("Нет запасных патронов. B–6 / B–7 — купить","No spare ammo. B–6 / B–7 — buy");return;}
+        if(Reserve==0){Show("Нет патронов. Нужен ящик снабжения","Out of ammo. Find a supply crate");return;}
         Cue(!Demolition&&Side<0?Sound.ServoLoad:Sound.Reload);reloadStart=Time;reloadEnds=Time+ReloadTime;boltAt=Time+ReloadTime*.66;Scoped=false;handling.ClearAccuracy();
     }
     private bool precisionMenu;
@@ -568,7 +567,7 @@ public sealed partial class Combat
                 latchFire=true;
                 int hit=suitOpen&&careerOpen?
                     transfer!=null?Workbench.TransferAt(shopPointer,transfer):Suits.CareerHit(shopPointer):
-                    Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu,CanRecall);
+                    Shop.At(shopPointer,suitOpen,Menu==0&&!Demolition,Infiltrator?-1:Menu,precisionMenu,CanRecall,CareerBook!=null);
                 if(hit>=Shop.Tab&&hit<Shop.Tab+6)
                 {
                     int tab=hit-Shop.Tab;
@@ -633,7 +632,7 @@ public sealed partial class Combat
             if(Rounds){if(Demolition&&!choosingLanguage&&!MenuOpen&&!inMenu&&
                 (Observer.Step(scene,Bots,player,dt,input,!DeathScene.Active)||input.Actions?.Contains((int)'E')==true))
                 TakeOver(player);}
-            else if(Time-deadAt>3){Health=100;Armor=0;handling.Reset();DeathScene.Reset();player.Reset(scene);primary="";secondary="glock";Weapon=Catalog[0];foreach(var key in reserves.Keys.ToArray())reserves[key]=0;reserves["9mm"]=40;magazines["glock"]=20;reloadEnds=0;nextShot=Time+.5;Show("Вы вернулись. B / И — покупка","You respawned. B — buy");}
+            else if(Time-deadAt>3){Health=100;Armor=0;handling.Reset();DeathScene.Reset();player.Reset(scene);primary="";secondary="glock";Weapon=Catalog[0];foreach(var key in reserves.Keys.ToArray())reserves[key]=0;Supply(Kits["glock"]);magazines["glock"]=20;reloadEnds=0;nextShot=Time+.5;Show("Вы вернулись. B / И — покупка","You respawned. B — buy");}
         }
         else if(!wasDriving&&!choosingLanguage&&!MenuOpen&&!inMenu)
         {
@@ -1262,7 +1261,7 @@ public sealed partial class Combat
         Tools=KitSnapshot(),Wheel=RingView,Projection=projecting?projection:null,ClearPad=clearPad,Calls=CallView(),Incoming=AirView(),Departing=departing.Count==0?Array.Empty<AirPass>():departing.ToArray(),Cruiser=cruiser,Debris=DebrisView(),Snow=scene.Arena.Snow,Sectors=Demolition?Array.Empty<Sector>():sectors.ToArray(),Front=FrontView(),Field=Field,Economy=EconomyView(),OtherVehicles=MotorPool(),BoardingTarget=NearbyChassis(lastEye),Support=SupportView(),
         Language=Language,TeamColorOutlines=TeamColorOutlines,BotCount=BotCount,PendingBotCount=PendingBotCount,MaxBots=MaxBots,InterfaceSize=InterfaceSize,
         MouseSensitivity=MouseSensitivity,LeftHanded=LeftHanded,ShakePercent=ShakePercent,SensitivityEntry=SensitivityEntry,SensitivityError=SensitivityError,LanguageFromSettings=LanguageFromSettings,
-        FactoryPass=FactoryTicket(),Badge=medal,Workshop=WorkshopState(),Plan=DeliveryView(),BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
+        FactoryPass=FactoryTicket(),Badge=medal,Workshop=WorkshopState(),Plan=DeliveryView(),DispatchEnabled=home.HQ.AutoCrew,BoardingUnit=awaitingSeat?.Unit??0,BoardingVehicle=awaitingSeat?.VehicleId??0,Fund=Ledger(),Automatic=autoEconomy,EngineerOrders=home.HQ.Engineers,ProductionGoal=home.Order,Expense=home.Expense,CanExchange=CanExchange,AtBase=AtBase,
         Money=Money,Reserve=Reserve,Score=score&&Menu<0,ScorePage=scorePage,WalkPhase=walkPhase,MoveSpeed=moveSpeed,
         Watch=LossOverlay(),NetworkMatch=!LocalChallenge,EnemyHealth=HealthScale,EnemyDamage=DamageScale,EnemyIncome=LocalChallenge?enemyIncome:null,
         Drops=drops.ToArray(),OpponentBonus=OpponentBonus,Difficulty=Difficulty,ZoomLevel=ZoomLevel,Fov=Fov,Spread=BulletSpread,Rounds=Rounds,Round=RoundNumber,Remaining=Remaining,Freeze=FreezeRemaining,RoundResult=RoundResult,TWins=TWins,CtWins=CtWins,MatchComplete=MatchComplete,

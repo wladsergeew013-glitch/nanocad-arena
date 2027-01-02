@@ -76,7 +76,7 @@ public sealed partial class Combat
         g.Health=0;g.ResetSectors();v.Autonomous=true;
         foreach(int type in new[]{1,2,3,4})
         {
-            v.Unit=type;v.Hull=HullCapacity(type);v.Position=bay;v.Mask=0;v.SetTrip(control.Center);
+            v.Unit=type;v.Hull=HullCapacity(type);v.Position=bay;v.HQ.Works=0;v.Mask=0;v.SetTrip(control.Center);
             g.AssignVehicle(v,side,null);
             Require(v.Assignment==Sector.Control&&!control.Contains(v.Destination)&&Across(v.Destination,control.Center)<420,
                 $"support position {type} at {v.Destination}");
@@ -98,11 +98,16 @@ public sealed partial class Combat
             Require(v.Standoff&&!control.Contains(v.Destination)&&Across(v.Destination,control.Center)>332,
                 $"damaged vehicle should increase range {type} {v.Destination}");
             v.Mask=1<<16;g.Time+=2;g.AssignVehicle(v,side,null);
+            Require(v.Assignment!=ServiceOrder,"research alone cannot create a repair bay");
+            v.HQ.Works=1;v.Mask=0;g.Time+=2;g.AssignVehicle(v,side,null);
             Require(v.Assignment==ServiceOrder&&Across(v.Destination,bay)<300,
                 $"repair at the bay {type} goal {v.Assignment} at {v.Destination} from {bay}");
             v.Position=v.Destination;
             int damaged=v.Hull;g.careAt=0;g.FacilitiesTick();
             Require(v.Hull==damaged+5&&g.TravelStatus(v)==TravelState.Repair,"service radius and real repair tick");
+            v.Mask=1<<16;
+            int restored=v.Hull;g.Time+=1.01;g.FacilitiesTick();
+            Require(v.Hull==restored+8,"research accelerates factory repair");
             v.Hull=HullCapacity(type)/2;
             g.Time+=2;g.AssignVehicle(v,side,null);Require(v.Assignment==ServiceOrder,"wait for repair");
             v.Hull=HullCapacity(type)*3/4;

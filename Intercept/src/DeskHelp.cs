@@ -102,6 +102,7 @@ internal static partial class CommandScreen
         }
         return action switch
         {
+            'P'=>L("P    Отправлять пустые машины в бой автоматически. Вашу бронь штаб сохранит.","P    Automatically dispatch vacant vehicles. Your reservation is preserved."),
             '1'=>h.Campus.Lab>=3?L("1    Лаборатория максимального уровня.","1    Maximum laboratory tier."):L("1    Заказать лабораторию или повысить её уровень.","1    Build or upgrade a laboratory."),
             '2'=>h.Campus.Works>=2?L("2    Обе линии завода открыты.","2    Both factory lines are open."):L("2    Заказать линию завода для производства техники.","2    Order a production line for vehicles."),
             '3'=>L("3    Переключить автоматическое восполнение потерь.","3    Toggle automatic replacements."),

@@ -248,7 +248,7 @@ internal static class Dashboard
             yRow-=33;
         }
         R(-216,-446,432,27,recess);
-        T(-199,-438,arms?L("СКМ  Обе руки    V  Камера    R  Центр","MMB  Both arms    V  Camera    R  Center"):paired&&count>1?L("ПКМ  Борты    V  Камера    R  Центр","RMB  Sides    V  Camera    R  Center"):count==1?L("V  Камера    M / V  Мастерская","V  Camera    M / V  Workshop"):
+        T(-199,-438,arms?L("СКМ  Обе руки    V  Камера    R  Центр","MMB  Both arms    V  Camera    R  Center"):paired&&count>1?L("ПКМ  Борты    V  Камера    R  Центр","RMB  Sides    V  Camera    R  Center"):count==1?L("V  Камера    F  Выйти","V  Camera    F  Exit"):
             L("1–4  Выбор    ЛКМ  Огонь    V  Камера","1–4  Select    LMB  Fire   V  Camera"),15,Ink);
         Instruments(shapes,labels,b,sight,heading,locale,tone);
         if(game.Notice.Length!=0||d.Blocked||health<30||d.CameraObstructed)

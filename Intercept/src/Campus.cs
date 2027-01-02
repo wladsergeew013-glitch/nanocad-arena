@@ -247,6 +247,7 @@ public sealed partial class Combat
         }
         team.AlertUntil=Time+8;
         if(!Allied(team))return;
+        if(!lab&&factoryVisit)CloseMenu();
         if(lab)Show("Лаборатория разрушена   /   Наука остановлена","Laboratory lost   /   Research paused");
         else Show("Завод разрушен   /   Выпуск остановлен","Factory lost   /   Production stopped");
         Cue(Sound.Hurt);

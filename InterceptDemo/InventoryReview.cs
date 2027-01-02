@@ -84,7 +84,7 @@ public sealed partial class Combat
         Key('I');Require(MapOpen&&inventoryOpen,"direct inventory from gameplay");
         Key(27);Key('M');Require(!MapOpen&&!inventoryOpen,"return to combat without applying");
         Key('M');
-        foreach(var tab in Enum.GetValues<Desk>())
+        foreach(var tab in Enum.GetValues<Desk>().Where(tab=>tab!=Desk.Garage))
             Require(CommandScreen.TabAt(new(CommandScreen.TabCenter(tab),406,0))==tab,"tab centre "+tab);
         Key('I');Require(View().Row==PackView.Utility,"inventory shortcut");
         int tool=classId;

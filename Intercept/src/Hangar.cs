@@ -10,8 +10,8 @@ internal static class Hangar
     internal static int ChipX(int column)=>-432+column*222;
     internal static int Action(V p,bool east=false,bool management=false)
     {
-        if(p.Y>=270&&p.Y<315&&p.X>=-34&&p.X<425)return 'L';
-        if(p.Y>=270&&p.Y<315&&p.X>=430&&p.X<742)return 'K';
+        if(p.Y>=276&&p.Y<342&&p.X>=139&&p.X<425)return 'L';
+        if(p.Y>=276&&p.Y<342&&p.X>=440&&p.X<742)return 'K';
         if(p.Y>=-153&&p.Y<258)
             for(int i=0;i<5;i++)if(Math.Abs(p.X-Column(i))<=142)return i==4?'L':'0'+Shortcut(Model(i,east));
         if(!management)
@@ -26,7 +26,7 @@ internal static class Hangar
         }
         if(p.Y>=-317&&p.Y< -245&&p.X>=-738&&p.X<334)return 'I';
         if(p.Y>=-317&&p.Y< -245&&p.X>=340&&p.X<738&&!east)return 'X';
-        if(p.Y>=-226&&p.Y<=-173&&p.X>=-738&&p.X<738)return p.X< -382?'R':p.X< -28?'F':p.X<340?'5':'T';
+        if(p.Y>=-226&&p.Y<=-173&&p.X>=-738&&p.X<738)return p.X< -382?'R':p.X< -28?'F':p.X<340?'I':'T';
         if(p.Y>=-391&&p.Y<=-339)
         {
             if(p.X>=-580&&p.X< -395)return 'Z';
@@ -114,13 +114,12 @@ internal static class Hangar
         string pilot=Crew(b);
         string activeLabel=b.Unit==0?L("ПЛОЩАДКА СВОБОДНА","BAY AVAILABLE"):Combat.ChassisName(b.Unit,east,g.Language)+"   /   "+b.Hull+" HP   /   "+pilot;
 
-        T(-741,282,L("ТЕХНИКА","VEHICLES"),22,ink);
-        T(-550,283,L("Оснащение и заказ в штабе","Equipment and HQ orders"),17,soft);
-        R(-34,270,459,44,hover=='L'?0x335365:0x193849);
-        T(-15,284,L("L    Личный заказ","L    Personal order"),18,mint);
-        T(245,284,g.FactoryPass.Balance+L(" очк."," pts"),18,gold);
-        R(430,270,312,44,management?mint:hover=='K'?0x335365:card);
-        T(446,284,management?L("K    К выпуску машин","K    Free production"):L("K    Экипаж и автоматика","K    Crew and automation"),17,management?bg:ink);
+        T(-742,313,L("Выберите машину","Choose a vehicle"),28,ink);
+        T(-742,278,L("Оснащение и оплата откроются после выбора.","Select a vehicle to configure and confirm."),17,soft);
+        R(139,276,286,66,hover=='L'?0x335365:0x193849);
+        T(158,302,L("L    За личные очки","L    Use order points"),18,gold);
+        R(440,276,302,66,management?mint:hover=='K'?0x335365:card);
+        T(459,302,management?L("K    К выпуску машин","K    Free production"):L("K    Выдача и экипаж","K    Pickup and crew"),18,management?bg:ink);
         for(int k=0;k<5;k++)
         {
             bool heavy=k==4;
@@ -174,15 +173,30 @@ internal static class Hangar
             }
             string action=booked?L("ВАШЕ МЕСТО   /   ","YOUR SEAT   /   ")+plan!.Wait+L(" С"," S"):
                 queued?"#"+(index+1)+"  "+Combat.Recipient(plan!.Queue[index].Seat,g.Language,auto).ToUpperInvariant()+L("   •   ЗАКАЗ","   •   ORDER"):
-                built?L("ОТКРЫТЬ МАШИНУ","VIEW VEHICLE"):L("ОСНАЩЕНИЕ И ЗАКАЗ","EQUIPMENT AND ORDER");
+                ((char)key)+"    "+(ready?L("ВЫБРАТЬ","SELECT"):L("ОСМОТРЕТЬ","INSPECT"));
             if(heavy)action=built?L("L    В СТРОЮ","L    DEPLOYED"):L("ВЫБРАТЬ ОПЛАТУ","CHOOSE PAYMENT");
             T(x-116,-112,action,Math.Min(16,368d/Math.Max(1,action.Length)),!heavy&&!booked&&!queued&&hover!=key&&!ready?ink:bg);
         }
-        if(!management)
+        bool unlocked=Tech.Has(b.Mask,Tech.FactoryReserve);
+        if(!management&&!unlocked)
         {
-            bool unlocked=Tech.Has(b.Mask,Tech.FactoryReserve);
+            // Before the technology is researched there is no second set of
+            // model controls to operate. Keep a single explanation in its place.
+            R(-742,-364,1484,162,0x102536);
+            R(-742,-364,5,162,0x335365);
+            T(-710,-250,L("Заводской резерв","Factory reserve"),24,ink);
+            T(-709,-293,L("После исследования здесь можно собрать бесплатную машину за 90 с.",
+                           "Research this technology to assemble a free vehicle here in 90 s."),18,soft);
+            T(-709,-335,L("Лаборатория II   /   Батарея   /   36 очков исследований",
+                           "Laboratory II   /   Battery   /   36 research points"),17,soft);
+            T(453,-289,L("После выхода","After leaving"),17,soft);
+            T(451,-329,"M  →  5  →  R",22,gold);
+            if(g.Notice.Length>0)T(-741,-427,g.Notice,Math.Min(18,2250d/g.Notice.Length),gold);
+        }
+        else if(!management)
+        {
             T(-742,-198,L("БЕСПЛАТНЫЙ ВЫПУСК","FREE PRODUCTION"),21,mint);
-            T(-428,-197,L("По одной машине на завод. Меняйте модель без сброса таймера.","One vehicle per factory. Changing models keeps the timer."),17,soft);
+            T(-428,-197,L("По одной машине на линию. Смена модели сохраняет таймер.","One vehicle per line. Changing models keeps the timer."),17,soft);
             T(548,-197,L("Сборка   90 с","Build   90 s"),17,ink);
             for(int i=0;i<2;i++)
             {
@@ -241,14 +255,14 @@ internal static class Hangar
                     int key=FirstLine+i*5+4;
                     bool highlight=hover==key||!open&&hover>=FirstLine+i*5&&hover<key;
                     string button=ready?L("Сесть в машину","Board vehicle"):active?L("К машине","View vehicle"):
-                        !present?L("Построить завод","Build factory"):!unlocked?L("К технологии","Research"):L("Оснащение","Equipment");
+                        !present?L("Нужен завод II","Factory II needed"):!unlocked?L("Нужна технология","Research needed"):L("Оснащение","Equipment");
                     R(473,y+10,253,60,ready?mint:highlight?0x355D76:0x263F54);
                     T(493,y+32,button,18,ready?bg:highlight?ink:open?ink:gold);
                 }
                 else T(495,y+31,L("←   Выбор модели","←   Choose model"),17,soft);
             }
             string help=g.Notice.Length>0?g.Notice:
-                L("Внизу — бесплатные машины. Карточка сверху открывает оснащение и заказ за ресурсы штаба.","Choose a free vehicle below. Select a card above for loadouts and HQ orders.");
+                L("Выберите машину вверху, чтобы настроить её и сесть. Внизу — заводской резерв.","Choose a vehicle above to configure and board. Factory reserves are below.");
             if(hover>=FirstLine&&g.Notice.Length==0)
             {
                 int row=(hover-FirstLine)/5;
@@ -267,7 +281,7 @@ internal static class Hangar
             }
             Button(-738,344,'R',auto?b.Recalled||waiting?L("В бой","Resume"):L("На завод","Recall"):b.PilotId>0||g.Drive.Boarding>0?L("Высадить пилота","Release pilot"):L("Назначить бота","Assign bot"));
             Button(-381,342,'F',plan?.SeatId>0&&plan.SeatId==b.VehicleId?L("Отменить посадку","Cancel boarding"):g.Drive.Wait>0?L("Снять резерв","Release hold"):L("Занять место на 25 с","Reserve for me"));
-            Button(-27,354,'5',L("Исследования","Research"));
+            Button(-27,354,'I',L("Оснащение","Equipment"));
             Button(340,398,'T',g.Automatic?L("Автозаказ включён","HQ   /   Auto"):L("Автозаказ выключен","HQ   /   Manual"));
             R(-738,-317,1072,72,hover=='I'?0x27445A:0x102536);
             T(-716,-275,activeLabel,18,accent);
@@ -294,7 +308,7 @@ internal static class Hangar
                         R(x+w-(selected?36:54),-372,15,15,selected?bg:soft);
                     }
                 }
-                T(-738,-371,L("БЫСТРО 6–9","QUICK 6–9"),15,soft);
+                T(-738,-371,L("ПОЛУЧАТЕЛЬ","RECIPIENT"),15,soft);
                 Policy(-580,185,'Z',auto?L("Автопилот","Autopilot"):L("Пилот-бот","Bot pilot"),plan.Next==Delivery.Crew);
                 Policy(-386,206,'Q',L("Сесть самому","Board myself"),plan.Next==Delivery.Player);
                 Policy(-171,194,'G',L("Резерв 30 с","Hold 30 s"),plan.Next==Delivery.Reserve);
@@ -310,10 +324,10 @@ internal static class Hangar
                 'Q'=>L("Новый заказ перенесёт вас в кабину. После гибели придётся дождаться своей волны.","Board on delivery. Fallen players must wait for their next deployment wave."),
                 'G'=>L("Место свободно 30 секунд. Подойдите к машине и нажмите F.","The seat is held for 30 seconds. Approach the vehicle and press F."),
                 'P'=>L("Штаб ищет пилотов для свободной техники. R назначает бойца на выбранную машину.","HQ finds pilots for vacant vehicles. Press R to assign a pilot to the selection."),
-                'N'=>L("Инженеры строят за счёт команды. Лимиты и расходы видны в бюджете Y.","Engineers use team funds. Open Y to review limits and spending."),
+                'N'=>L("Инженеры строят за счёт команды. M → Y открывает бюджет.","Engineers use team funds. Open M → Y to review limits."),
                 _=>g.Notice.Length>0?g.Notice:g.ProductionGoal>0&&!g.CanExchange?
                     L("Очередь ждёт выхода из кабины    F","Leave your vehicle for the queue to continue    F"):
-                    L("Быстрый заказ за счёт штаба    6–9     •     Слева выберите экипаж","Keys 6–9 add one vehicle each. Choose quick delivery on the left.")};
+                    L("6–9    Выбор машины     •     Подтвердите заказ на экране оснащения","6–9    Select a vehicle. Confirm your order on the equipment screen.")};
             T(-739,-425,note,Math.Min(16,2170d/Math.Max(1,note.Length)),hover!=0||g.Notice.Length>0?gold:soft);
         }
         CommandScreen.Header(g,shapes,text);

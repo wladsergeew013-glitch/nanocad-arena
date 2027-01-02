@@ -121,6 +121,16 @@ internal static class ToolHud
             PortHud.Box(list,-214,211,428*progress,5,neon);
             return;
         }
+        if(tools.Equipped)
+        {
+            int paint=id==1?Mint:Gold;
+            PortHud.Box(list,-257,207,514,70,Panel);
+            PortHud.Box(list,-257,207,4,70,paint);
+            Icon(list,id,-222,242,19,paint,Panel,east);
+            Center(labels,22,255,id==1?L("Удерживайте E   Лечить или поднять","Hold E   Heal or revive"):L("Удерживайте E   Строить или чинить","Hold E   Build or repair"),17,Ink);
+            Center(labels,22,228,id==1?L("ЛКМ   Разместить аптечку     ПКМ   Убрать","LMB   Deploy medkit     RMB   Holster"):L("ЛКМ   Выбрать постройку     ПКМ   Убрать","LMB   Building plans     RMB   Holster"),16,paint);
+            return;
+        }
         if(!tools.Placing)return;
         bool valid=tools.Issue.Length==0;
         int c=valid?Mint:Red;
@@ -192,12 +202,13 @@ internal static class ToolHud
         {
             int key=WeaponRing.Key(i);
             bool tube=key==WeaponRing.Tube;
-            var id=tube?WeaponMesh.Icebreaker.Id:game.Belt.At(key-'0');
-            bool available=tube?game.Calls.Carried:id.Length>0;
-            bool active=tube?game.Calls.Single:!game.Calls.Single&&game.Weapon.Id==id;
+            bool tool=key is '7' or '8';
+            var id=tube?WeaponMesh.Icebreaker.Id:tool?"":game.Belt.At(key-'0');
+            bool available=tool||(tube?game.Calls.Carried:id.Length>0);
+            bool active=tool?game.Tools.Equipped&&key=='6'+game.Tools.Choice:tube?game.Calls.Single:!game.Tools.Equipped&&!game.Calls.Single&&game.Weapon.Id==id;
             bool selected=i==wheel.Hover;
             int edge=selected?(available?accent:Gold):active?accent:available?Soft:0x829CAA;
-            double angle=WeaponRing.Angle(i),a=angle-.509,b=angle+.509;
+            double angle=WeaponRing.Angle(i),half=Math.PI/WeaponRing.Count-.013,a=angle-half,b=angle+half;
             rim.Arc(a,b,116,290,selected?(available?east?0x154A48:0x51332E:0x303A3C):available?0x152B3D:0x101F2C);
             rim.Arc(a,b,290,selected?294+5*bloom:294,selected?edge:Rail);
             if(active)rim.Arc(angle-.16,angle+.16,283,288,accent);
@@ -206,14 +217,20 @@ internal static class ToolHud
             string slot=key switch{
                 '1'=>L("Основное","Primary"),'2'=>L("Второе","Second"),
                 '0'=>L("Запасное","Reserve"),'3'=>L("Пистолет","Sidearm"),
+                '7'=>L("Медицина","Medical"),'8'=>L("Инженерия","Engineering"),
                 '4'=>L("Ближний бой","Melee"),_=>L("Поддержка","Support")};
             string name=slot;
-            if(available)
+            if(tool)
+            {
+                name=key=='7'?L("Аптечка","Medkit"):L("Инструмент","Tools");
+                Icon(list,key-'6',x,y+13,26,key=='7'?Mint:Gold,Panel,east);
+            }
+            else if(available)
             {
                 var fit=game.DisplayGun(id);
                 var w=WeaponMesh.Resolve(id);
                 name=tube?(east?"RIFT":L("Ледокол","Icebreaker")):Armory.Name(w,east);
-                KitArt.Model(list,w,x,y+11,selected?.76:.68,fit.Finish,east,fit.Parts);
+                KitArt.Model(list,w,x,y+11,selected?.66:.61,fit.Finish,east,fit.Parts);
             }
             else
             {
@@ -228,6 +245,7 @@ internal static class ToolHud
             list.Add(new(new[]{d*(123+6*bloom),d*103+n*9,d*103-n*9},edge));
             T(0,47,slot,17,Soft);
             T(0,8,available?name:L("Слот пуст","Empty slot"),Math.Min(22,270d/name.Length),Ink);
+            if(tool){T(0,-38,key=='7'?L("E  Лечить","E  Heal"):L("E  Строить","E  Build"),16,edge);continue;}
             T(0,-38,available?(active?L("В руках","In hand"):L("Взять","Equip")):
                 tube?L("Q 1  Капсула","Q 1  Drop"):key=='4'&&game.Belt.NoBlade?L("Без клинка","No blade"):L("B  Арсенал","B  Arsenal"),17,edge);
         }

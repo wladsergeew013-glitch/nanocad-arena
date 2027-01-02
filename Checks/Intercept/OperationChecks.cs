@@ -17,7 +17,7 @@ internal static class OperationChecks
         Keys('M');
         Check(State().Field.Open,"M opens command");
         save?.Invoke("command",Current());
-        // The apron icon is displaced from the V door. Both are tappable.
+        // The apron still has its own marker, but it no longer opens a store.
         var apron=State();
         var apronView=apron.Field.View;
         V marker=apronView.Vehicle(apron.Economy.Home,apron.Sectors);
@@ -28,10 +28,8 @@ internal static class OperationChecks
         g.Advance(p,new GameInput(Dx:delta.X,Dy:-delta.Y,Fire:true){PointerScale=1},.025);
         Check(!State().Field.Garage,"mouse down may still begin a selection rectangle");
         Keys(); // A click ends on release.
-        Check(State().Field.Garage,"open from parked icon");
-        Keys('M');
-        Check(State().Field.Open&&!State().Field.Garage,"back to map");
-        Keys('T','V','P','M','M');
+        Check(State().Field.Open&&!State().Field.Garage,"parked icon stays on map");
+        Keys('T','J','P','C');
         Wait(530);
         var state=State();
         Check(!state.Automatic&&!state.Field.Open&&state.Economy.Home.Generator==0&&state.Pilot.XP>0,"manual budget, passive XP");
@@ -52,11 +50,14 @@ internal static class OperationChecks
         Keys('E');
         Check(g.Health==100&&g.Armor==state.Armor,"depot replenishes suit");
         p.Place(scene,Strongholds.Bay(false)+new V(72,0,0),-Math.PI/2);Keys();Keys('E');
-        Check(State().Field.Garage,"open garage from apron");
+        Check(!State().Field.Garage,"no invisible factory on the starter apron");
+        int saved=g.TeamCredits;
+        Keys('M','V','7','8','9');
+        Check(State().Field.Open&&!State().Field.Garage&&g.TeamCredits==saved&&State().ProductionGoal==0,"no order from map");
         save?.Invoke("garage",Current());
         Keys('C','B','V');
-        Check(State().Field.Garage,"garage from store");
-        Keys('C');
+        Check(!State().Field.Garage&&g.TeamCredits==saved,"no order from store");
+        g.CloseMenu();
         state=State();
         Keys('H','8','2');
         var swapped=State();
@@ -70,6 +71,19 @@ internal static class OperationChecks
         Keys('H','8','1');
         Check(g.PlayerTeam==Team.T&&g.Dead&&g.MapOpen&&State().Freeze==0,"switch from deployment without free respawn");
         Console.WriteLine("Map, supply, budget, XP, garage and faction handover passed.");
+        void Enter(bool east)
+        {
+            g.CloseMenu();
+            for(int i=0;i<5000&&State().Economy.Home.Campus.Works==0;i++)
+            {
+                foreach(var unit in g.Bots)if(unit.Enemy&&unit.Alive)unit.Eye=unit.Home;
+                Keys();
+            }
+            Check(State().Economy.Home.Campus.Works>0,"engineer has built a factory");
+            p.Place(scene,Combat.CampusPad(Combat.CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+            Keys();Keys('E');
+            Check(State().Field.Garage&&g.MapOpen&&!g.Dead,"use on-site factory "+State().Notice);
+        }
         foreach(bool east in new[]{true,false})
         {
             g=new Combat(scene,true);g.RestartRound(p);
@@ -88,12 +102,13 @@ internal static class OperationChecks
                 save?.Invoke("pilot-order",Current());
                 Keys('M','M');
             }
-            Keys('M','V','8');
+            Enter(east);
+            Keys('8','Z','B');
             var order=State();
-            Check(order.Field.Garage&&order.ProductionGoal==2,"heavy order "+order.Notice);
+            Check(order.Field.Garage&&(order.ProductionGoal==2||order.Economy.Home.Unit==2),"ground order "+order.Notice);
             if(east)save?.Invoke("walker-order",Current());
             Keys('C');
-            bool activeCrew=false;
+            bool activeCrew=order.Economy.Home is {Unit:1,Travel:>40};
             for(int i=0;i<6400;i++)
             {
                 // Isolate the production order as in the flight drill below.
@@ -110,7 +125,7 @@ internal static class OperationChecks
             Check(h.VehicleId>0&&!State().OtherVehicles.Any(v=>v.VehicleId==h.VehicleId&&v.East==east),"one snapshot per delivered vehicle");
             Console.WriteLine($"Factory east={east}: heavy online at {g.Time:F1}s.");
         }
-        // Order through the same command screen used by the desktop and CAD clients.
+        // Order through the same terminal used by the desktop and CAD clients.
         foreach(bool east in new[]{false,true})
         {
             g=new Combat(scene,true);g.RestartRound(p);
@@ -123,7 +138,7 @@ internal static class OperationChecks
                 foreach(var b in g.Bots)if(b.Enemy&&b.Alive)b.Eye=b.Home;
                 Keys();
             }
-            Keys('M','V','9','C');
+            Enter(east);Keys('9','Z','B','C');
             // Allow the engineer to assemble both buildings, their upgrades and the generator.
             for(int i=0;i<9600;i++)
             {
@@ -131,7 +146,7 @@ internal static class OperationChecks
                 FlightTick();
             }
             Check(State().Economy.Home.Unit==3,"air production "+State().Economy.Home);
-            Keys('M','V','2');
+            Enter(east);Keys('I','1',40,13);
             if(!east)save?.Invoke("flight-options",Current());
             Keys('C');
             double low=0,high=0;
@@ -145,7 +160,7 @@ internal static class OperationChecks
                 if(low==0&&b.Module==1&&b.Position.Z>=510)
                 {
                     low=b.Position.Z;
-                    Keys('M','V','4','C');
+                    Enter(east);Keys('I','1',40,40,13,'C');
                 }
                 else if(low>0&&b.Module==3&&b.Position.Z>1350)
                 {

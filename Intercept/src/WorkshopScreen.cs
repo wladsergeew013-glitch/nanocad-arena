@@ -176,10 +176,10 @@ internal static partial class WorkshopScreen
                 T(-686,-88,L("ЗАВОДСКОЙ РЕЗЕРВ","FACTORY RESERVE"),16,ink);
                 T(-490,-88,L("По одной машине на завод","One vehicle per factory"),16,soft);
                 T(-217,-88,hasDraft?L("Исследования   /   узел 25","Research   /   node 25"):
-                    L("Открыть узел 25","View node 25")+"     "+Tech.Price(Tech.FactoryReserve)+L(" ОИ   →"," RP   →"),16,hasDraft?soft:mint);
+                    L("Узел 25   /   M → 5","Node 25   /   M → 5")+"     "+Tech.Price(Tech.FactoryReserve)+L(" ОИ   →"," RP   →"),16,hasDraft?soft:mint);
                 if(over)text[^1]=text[^1] with{Tooltip=hasDraft?
                     L("Примените или отмените примерку перед переходом к исследованиям.","Apply or revert your loadout before opening research."):
-                    L("Показать технологию. Каждый завод даёт одну бесплатную машину сверх лимита.","View research. Each factory supplies one free vehicle beyond the fleet limit.")};
+                    L("Каждая линия даёт одну бесплатную машину сверх лимита.","Each line supplies one free vehicle beyond the fleet limit.")};
             }
             double step=847d/slots.Length;
             for(int i=0;i<slots.Length;i++)
@@ -242,7 +242,7 @@ internal static partial class WorkshopScreen
             blocked?built?L("Посадка недоступна","Cannot board"):L("Выпуск недоступен","Cannot build"):
             built?offer.Detail:queued?plan.Next==Delivery.Player?L("В очередь с посадкой","Queue and board"):
                 plan.Next==Delivery.Crew?auto?L("В очередь с автопилотом","Queue with autopilot"):L("В очередь для бота","Queue for bot"):L("В очередь в резерв","Queue for reserve"):
-            plan.Next==Delivery.Player?L("Создать и сесть","Build and board"):
+            plan.Next==Delivery.Player?L("Заказать и сесть","Build and board"):
                 plan.Next==Delivery.Crew?auto?L("Создать с автопилотом","Build with autopilot"):L("Создать для бота","Build for bot"):L("Создать в резерв","Build for reserve");
         if(fitsOnOrder&&built)bottom=L("Применить и сесть","Fit and board");
         int paint=pending?gold:blocked?soft:bg;

@@ -74,9 +74,10 @@ internal static class DeskChecks
             Check(State().Score,"hold scoreboard");
             Step();
             Check(!State().Score&&State().Field.Tree,"return without a click");
-            Click(-388,400);Click(-543,91);
-            var hangar=scene.Render(game.Time,game.RenderCamera(p),State());
-            Check(State().Field.Garage&&hangar.Labels.Any(t=>t.Position.Y==331&&t.Text.StartsWith("<")),"inspect vehicle");
+            Click(-388,400);Step(new GameInput(Actions:new int[]{'V'}));
+            var tabs=scene.Render(game.Time,game.RenderCamera(p),State());
+            Check(State().Field.Tree&&!State().Field.Garage&&!tabs.Labels.Any(t=>t.Position.Y>=374&&
+                t.Text is "Техника" or "Vehicles"),"no vehicle tab or shortcut");
             Click(-501,400);
             Check(game.TeamCredits==balance&&State().Field.Chosen(id)&&Route().SequenceEqual(queued),"no extra orders or spending");
             Click(481,-303);Mark(4,true);Step();

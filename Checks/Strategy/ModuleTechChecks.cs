@@ -24,7 +24,7 @@ public sealed partial class Combat
                 Check(hq.Funds.Permits(Purchase.Module),"automatic fitting starts enabled");
                 hq.Funds.Blocked|=1<<(int)Purchase.Module;
                 hq.Lab=3;hq.Science=500;hq.Power=0;hq.Metal=0;
-                g.OpenCommand();g.Command('V');
+                hq.Works=2;g.VisitFactoryForCheck(player);
                 void FitAll(int weapon,int plate)
                 {
                     int payments=hq.Funds.Entries.Count;

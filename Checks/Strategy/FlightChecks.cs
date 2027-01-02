@@ -188,7 +188,7 @@ public sealed partial class Combat
         rival.Unit=0;home.Unit=3;home.Autonomous=true;
         home.AirUntil=home.NextAttack=home.ScanAt=0;home.GearSet=default;
         int maximum=HullCapacity(3);
-        home.Hull=maximum/4;home.Mask=1<<16;
+        home.Hull=maximum/4;home.HQ.Works=1;home.Mask=0;
         var bay=Strongholds.Bay(Side<0);
         int gate=Strongholds.Gate(Side<0);
         sectors[gate]=new(gate,Side,Side,false);

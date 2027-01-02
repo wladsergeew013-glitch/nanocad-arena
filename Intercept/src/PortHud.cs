@@ -45,7 +45,7 @@ internal static class PortHud
         Text(-599,216,game.Snow?L("БЕЛЫЙ КВАРТАЛ   /   ЗАВОЕВАНИЕ","WHITE QUARTER   /   CONQUEST"):L("ПОРТ 17    /    ЗАВОЕВАНИЕ","PORT 17    /    CONQUEST"),20,Mint);
         Text(-708,110,L("ПЕРЕХВАТ","INTERCEPT"),72);
         Text(-702,54,L("Разрушь базу врага. Точки дают влияние.","Destroy their base. Flags earn influence."),24);
-        Text(-702,14,L("M  Карта    V на карте  Техника    Держите 5  Наборы","M  Map    V on map  Factory    Hold 5  Field kits"),21,Muted);
+        Text(-702,14,L("M  Карта    E у завода  Техника    Держите 1  Колесо","M  Map    E at factory  Vehicles    Hold 1  Wheel"),21,Muted);
         Text(-702,-27,L("I  Инвентарь     E  Строить или лечить","I  Inventory     E  Build or heal"),21,Muted);
         }
         if(game.Bomb.Enabled)

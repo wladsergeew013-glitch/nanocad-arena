@@ -4,8 +4,8 @@ namespace CadDustLab;
 // the active item, never the belt or the next deployment preset.
 internal readonly record struct WeaponRing(bool Open,V Pointer,int Hover,double Age)
 {
-    internal const int Count=6,Tube='X';
-    internal static int Key(int index)=>index switch {0=>'1',1=>'2',2=>Tube,3=>'3',4=>'4',5=>'0',_=>-1};
+    internal const int Count=8,Tube='X';
+    internal static int Key(int index)=>index switch {0=>'1',1=>'2',2=>'8',3=>Tube,4=>'3',5=>'4',6=>'7',7=>'0',_=>-1};
     internal static double Angle(int i)=>Math.PI*.5-Math.Tau*i/Count;
     internal static V Direction(int i)=>new(Math.Cos(Angle(i)),Math.Sin(Angle(i)),0);
     internal static int Sector(V v)=>v.Length<34?-1:
@@ -29,16 +29,28 @@ public sealed partial class Combat
         !Throwing&&!MapOpen&&!callsOpen&&Menu<0&&!ChoosingKit&&!placingKit;
     private void SwitchHand(int key)
     {
+        if(key is '7' or '8')
+        {
+            if(singleReady){singleReady=false;ClearSight();}
+            if(!FieldKitAvailable)return;
+            SelectClass(key-'6');toolEquipped=true;WeaponHidden=Scoped=false;
+            HideLeft();noticeUntil=reloadEnds=0;Cue(Sound.Order);
+            return;
+        }
         if(key==WeaponRing.Tube)
         {
             if(!tubeCarried)
                 Show(Side>0?"Ледокол   ·   Вызвать капсулу Q 1":"RIFT   ·   Вызвать капсулу Q 1",
                     Side>0?"Icebreaker   ·   Request drop Q 1":"RIFT   ·   Request drop Q 1");
-            else if(!singleReady)EquipTube();
+            else if(!singleReady){toolEquipped=false;EquipTube();}
             return;
         }
         // A locked or empty slot must leave the held launcher in place.
-        if(singleReady&&BeltView().At(key-'0').Length>0){singleReady=false;ClearSight();}
+        if(BeltView().At(key-'0').Length>0)
+        {
+            toolEquipped=false;
+            if(singleReady){singleReady=false;ClearSight();}
+        }
         SelectSlot(key-'0');
     }
     private int MoveRing(int delta)
@@ -48,13 +60,13 @@ public sealed partial class Combat
         if(i<0)for(int j=0;j<WeaponRing.Count;j++)
         {
             int k=WeaponRing.Key(j);
-            if(singleReady?k==WeaponRing.Tube:k!='X'&&belt.At(k-'0')==Weapon.Id){i=j;break;}
+            if(toolEquipped?k=='6'+classId:singleReady?k==WeaponRing.Tube:k!='X'&&belt.At(k-'0')==Weapon.Id){i=j;break;}
         }
         for(int j=0;j<WeaponRing.Count;j++)
         {
             i=(i+delta+WeaponRing.Count)%WeaponRing.Count;
             int k=WeaponRing.Key(i);
-            if(k==WeaponRing.Tube?tubeCarried:belt.At(k-'0').Length>0)return i;
+            if(k is '7' or '8'?RingOpen:k==WeaponRing.Tube?tubeCarried:belt.At(k-'0').Length>0)return i;
         }
         return -1;
     }
@@ -85,7 +97,7 @@ public sealed partial class Combat
         if(cancel){CloseRing();return true;}
         bool opening=!RingOpen;
         if(raw.WeaponHeld)beltDelay+=dt;
-        if(opening&&keys.Any(k=>k is '0' or '2' or '3' or '4' or 'X' or KeyActions.NextWeapon or KeyActions.PreviousWeapon))
+        if(opening&&keys.Any(k=>k is '0' or '2' or '3' or '4' or '7' or '8' or 'X' or KeyActions.NextWeapon or KeyActions.PreviousWeapon))
             beltDelay=ToolHold;
         if(!RingOpen)
         {
@@ -105,7 +117,7 @@ public sealed partial class Combat
                 int next=MoveRing(k==KeyActions.NextWeapon?1:-1);
                 if(next>=0)beltPointer=WeaponRing.Direction(next)*208;
             }
-            else if(k is '0' or '2' or '3' or '4' or 'X')
+            else if(k is '0' or '2' or '3' or '4' or '7' or '8' or 'X')
             {
                 CloseRing();SwitchHand(k);return true;
             }

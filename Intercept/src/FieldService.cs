@@ -32,12 +32,33 @@ public sealed partial class Combat
         {
             hint=Language.Pick("МЕДПУНКТ   +10 HP/с","INFIRMARY   +10 HP/s");return true;
         }
-        if(AtGarage&&NearbyBox()<0)
-        {
-            hint=Language.Pick("E   ОТКРЫТЬ ЗАВОД ТЕХНИКИ","E   OPEN VEHICLE FACTORY");return true;
-        }
         V station=Depot(Side<0)+new V(0,0,44);
-        if((lastEye-station).Length<103&&scene.Trace(lastEye,station)>.999)
+        bool inDepot=(lastEye-station).Length<103&&scene.Trace(lastEye,station)>.999;
+        bool depotFirst=false;
+        if(inDepot&&AtGarage)
+        {
+            // The supply console sits at one corner of the assembly hall.
+            // Compare horizontal aim, so the two prompts never fight over E.
+            V forward=new(Math.Sin(lastYaw),Math.Cos(lastYaw),0);
+            V pad=CampusPad(CampusSlot(Side<0,false));
+            V delta=lastEye-pad;
+            V edge=pad+new V(Math.Clamp(delta.X,-98,98),Math.Clamp(delta.Y,-79,79),lastEye.Z);
+            var toward=station with{Z=lastEye.Z};
+            depotFirst=(toward-lastEye).Unit.Dot(forward)>(edge-lastEye).Unit.Dot(forward);
+        }
+        if(!depotFirst&&AtGarage&&NearbyPatient()==null)
+        {
+            hint=Language.Pick("E   ЗАВОД   /   ВЫБРАТЬ ТЕХНИКУ И СЕСТЬ","E   FACTORY   /   CHOOSE AND BOARD");
+            if(tap)
+            {
+                CancelFieldKit();
+                OpenCommand();OpenDesk(Desk.Garage);
+                factoryVisit=true;airdrop=false;
+                pointer=default;
+            }
+            return true;
+        }
+        if(inDepot)
         {
             hint=Time<stockedAt?Language.Pick("СНАБЖЕНИЕ   /   ","SUPPLY   /   ")+Math.Ceiling(stockedAt-Time)+" s":
                 Language.Pick("E   ЗДОРОВЬЕ   +   ЩИТ   +   БОЕЗАПАС","E   HEALTH   +   SHIELD   +   AMMO");

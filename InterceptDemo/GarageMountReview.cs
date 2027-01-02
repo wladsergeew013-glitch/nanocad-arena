@@ -48,8 +48,10 @@ public sealed partial class Combat
             g.home.HQ.Works=2;g.home.Mask=511;g.home.HQ.ReplaceLosses=false;
             g.home.Power=300;g.home.Generator=2;g.TeamCredits=5000;
             g.enemyCredits=0;g.Bots.Clear();
-            Keys('M','V');
-            if(g.autoEconomy==manual)Keys('T');
+            p.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+            Keys();Keys('E');
+            Test(g.factoryVisit&&g.garageOpen,"physical workstation");
+            if(g.autoEconomy==manual)Keys('K','T','K');
         }
         void Open(int unit)
         {
@@ -159,7 +161,8 @@ public sealed partial class Combat
             if(unit==2)
             {
                 Click(new(-120,-90,0));
-                Test(g.treeOpen&&g.topic==Tech.FactoryReserve,"reserve opens matching research");
+                Test(g.garageOpen&&!g.treeOpen&&g.bench==unit&&g.Snapshot().Notice.Contains("M → 5"),"research hint keeps current chassis");
+                Keys('V');
             }
             else Keys('V');
         }

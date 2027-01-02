@@ -9,7 +9,8 @@ internal readonly record struct KitView(bool Available,bool Open,int Choice,V Po
     internal double? Construction {get;init;}=null;
     internal bool Assembling=>Construction.HasValue;
     internal CareWork? Care {get;init;}=null;
-    internal bool InHand=>Placing||Assembling||Care!=null;
+    internal bool Equipped {get;init;}=false;
+    internal bool InHand=>Equipped||Placing||Assembling||Care!=null;
 }
 
 public sealed partial record CombatSnapshot
@@ -21,7 +22,7 @@ public sealed partial class Combat
 {
     internal const int CachePrice=150,CacheEnergy=5;
     private const double ToolHold=.19;
-    private bool ChoosingKit,placingKit;
+    private bool ChoosingKit,placingKit,toolEquipped;
     private (V Cursor,V Pointer,TacticalView View)? beforeFieldBuild;
     private bool fieldBuild=>beforeFieldBuild.HasValue;
     private double toolHoldTime;
@@ -37,7 +38,7 @@ public sealed partial class Combat
 
     internal void CancelFieldKit()
     {
-        CloseRing();ChoosingKit=placingKit=false;toolHoldTime=0;toolPointer=default;kitIssue="";
+        CloseRing();toolEquipped=ChoosingKit=placingKit=false;toolHoldTime=0;toolPointer=default;kitIssue="";
     }
 
     private string KitProblem(int slot)
@@ -70,6 +71,7 @@ public sealed partial class Combat
         return new(true,open,choice,toolPointer,wait,placingKit?kitGround:null,problem,
             toolHoldTime-ToolHold,Infiltrator||classId==3&&MineIssue(Side)!="")
         {
+            Equipped=toolEquipped,
             Care=fieldCare?.View(this),
             Construction=classId==2&&!ChoosingKit&&toolSite is {} job&&toolTick==Time?
                 ProgressAt(Side<0,job)/job.Duration:null
@@ -82,10 +84,43 @@ public sealed partial class Combat
     {
         if(!FieldKitAvailable)
         {
-            if(ChoosingKit||placingKit)CancelFieldKit();
+            if(ChoosingKit||placingKit||toolEquipped)CancelFieldKit();
             return false;
         }
         var keys=input.Actions??Array.Empty<int>();
+        if(toolEquipped)
+        {
+            if(input.Aim||keys.Contains(27))
+            {
+                CancelFieldKit();
+                input=input with{Actions=null,Aim=false,RightHeld=false,Fire=false,UseHeld=false};
+                return true;
+            }
+            if(keys.Any(k=>k!='E'&&k!='J'))
+            {
+                toolEquipped=false;
+                input=input with{Fire=false,Middle=false,RightHeld=false};
+            }
+            else
+            {
+                // Keep E and movement live while holding a tool. Choosing or using it
+                // must never discharge the gun under it, including a dual mount.
+                bool deploy=input.Fire&&!input.UseHeld&&!mouseHeld&&!latchFire;
+                input=input with{Fire=false,Middle=false,RightHeld=false};
+                if(deploy)
+                {
+                    if(classId==2){toolEquipped=false;OpenFieldBuild();}
+                    else
+                    {
+                        string error=KitProblem(1);
+                        if(error.Length>0)Show(error,error);
+                        else {toolEquipped=false;placingKit=true;noticeUntil=0;Cue(Sound.Order);}
+                    }
+                    return true;
+                }
+                return false;
+            }
+        }
         if(!ChoosingKit&&!placingKit)
         {
             if(!keys.Contains((int)'5'))return false;

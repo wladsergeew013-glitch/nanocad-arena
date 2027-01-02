@@ -63,7 +63,7 @@ public static partial class ViewModels
     private static void DrawDevice(List<ScreenPolygon> list,CombatSnapshot game)
     {
         var tools=game.Tools;
-        var model=Devices.GetOrAdd((game.Economy.Home.East,tools.Assembling?2:tools.Choice,tools.Placing&&tools.Issue.Length>0,tools.Care!=null&&tools.Choice==1),
+        var model=Devices.GetOrAdd((game.Economy.Home.East,tools.Assembling?2:tools.Choice,tools.Placing&&tools.Issue.Length>0,(tools.Equipped||tools.Care!=null)&&tools.Choice==1),
             key=>new Model(WorldArt.KitModel(key.East,key.Slot,key.Blocked,out var tip,key.Treating),tip));
         int first=list.Count;
         bool welding=tools.Assembling||tools.Care!=null&&tools.Choice==2;

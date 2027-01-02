@@ -56,7 +56,8 @@ internal static partial class CommandScreen
         if(f.Build==Combat.OfficePage)
         {
             Button(-244,-290,240,OfficeHit(p)=='J',DeskGlyph.Back,L("К карте","Back to map"),"J",cold);
-            Button(-746,-334,742,OfficeHit(p)=='N',DeskGlyph.Gear,L("Укрепления и сбор металла","Fieldworks and salvage"),"N",ink);
+            Button(-329,-334,325,OfficeHit(p)=='P',DeskGlyph.Auto,g.DispatchEnabled?L("Пилоты   Авто","Crews   Auto"):L("Пилоты   Вручную","Crews   Manual"),"P",g.DispatchEnabled?cold:gold,g.DispatchEnabled);
+            Button(-746,-334,409,OfficeHit(p)=='N',DeskGlyph.Gear,L("Укрепления и сбор металла","Fieldworks and salvage"),"N",ink);
         }
         else if(f.Build!=0)
         {
@@ -78,15 +79,6 @@ internal static partial class CommandScreen
         string L(string a,string b)=>g.Language.Pick(a,b);
         var h=g.Economy.Home;var f=g.Field;
         int key=PanelHit(g.Front.Pointer,h.East);
-        if(key>Equipment)
-        {
-            int type=key-Equipment;
-            string name=Combat.ChassisName(type,h.East,g.Language);
-            if(h.Unit==type||g.OtherVehicles.Any(v=>v.East==h.East&&v.Unit==type))
-                return name+L("    /    Посмотреть оснащение и экипажи на поле.","    /    Inspect the deployed vehicle and crew.");
-            var issue=Hangar.Requirement(g,type);
-            return name+"    /    "+(issue.Length>0?issue:L("Открыть ангар и выбрать модули.","Open hangar and select equipment."));
-        }
         if(key>=Region)
         {
             var site=g.Sectors[key-Region];
@@ -107,9 +99,8 @@ internal static partial class CommandScreen
             '6'=>h.Gear>=3?L("6    Снаряжение максимального уровня.","6    Maximum gear level."):
                 h.Gear>0&&h.Gear>=Tech.Level(h.Mask,1)?L("6    Изучите следующий уровень снабжения.","6    Research the next supply tier first."):
                 L("6    Улучшить снаряжение отряда на один уровень.","6    Upgrade squad gear by one tier."),
-            'J'=>L("J    Постройки базы, состав подкреплений и очередь штаба.","J    Base facilities, reinforcements and HQ queue."),
-            'V'=>L("V    Проверить заказы техники и подобрать модули.","V    Review vehicle orders and configure equipment."),
-            'X'=>L("X    Переключить доставку новой машины между заводом и сбросом.","X    Switch vehicle delivery between the factory and an airdrop."),
+            'J'=>g.Front.Pointer.Y<0?L("J    Построить или улучшить завод. Заказ техники — у ворот по E.","J    Factory construction and upgrades. Press E at the gate to order vehicles."):
+                L("J    Постройки базы, состав подкреплений и очередь штаба.","J    Base facilities, reinforcements and HQ queue."),
             _=>""
         };
     }

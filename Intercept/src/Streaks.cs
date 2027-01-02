@@ -49,7 +49,7 @@ public sealed partial class Combat
     private int tickets=>stock.Mask;
     // Escape lowers an active optic. At the hip it pauses the game,
     // leaving the unspent one-shot weapon in the operator's hands.
-    internal bool EscapeHandledBySupport=>holdingBelt||Throwing||IsGuest&&link!.Latest?.Frame.BeltGrenades.Active==true||placingKit||projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
+    internal bool EscapeHandledBySupport=>holdingBelt||Throwing||IsGuest&&link!.Latest?.Frame.BeltGrenades.Active==true||toolEquipped||placingKit||projecting||(singleReady&&sightUp)||WatchingShot||AtGun;
     internal bool InSupport=>projecting||singleReady||WatchingShot||AtGun;
     private V callPointer;
     private int callSlot;

@@ -92,7 +92,7 @@ public sealed partial class Combat
             Cue(Sound.Buy);
             if(index==Tech.ContactFuse)Note("Осколочные гранаты взрываются при попадании во врага","Frag grenades explode on enemy contact");
             else if(index==Tech.Guidance)Note("Захват цели   /   Удерживайте технику в прицеле 0,68 с","Target lock   /   Keep a vehicle in the sight for 0.68 s");
-            else if(index==Tech.FactoryReserve)Note("Заводской резерв   /   Выбор модели   M → V → U / O","Factory reserve   /   Select model   M → V → U / O");
+            else if(index==Tech.FactoryReserve)Note("Заводской резерв   /   Выбор модели   E у завода","Factory reserve   /   Select model   E at factory");
             else if(index==Tech.Autopilot)Note("Автопилот готов   /   Пилоты возвращаются в отряд","Autopilot ready   /   Pilots return to the squad");
             else if(joined>0)Note($"В отряде новый боец  #{joined:00}",$"New squad member  #{joined:00}");
             else Note("Исследование завершено","Research complete");

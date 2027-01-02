@@ -24,7 +24,7 @@ public sealed partial class Combat
     private bool GunFrame=>Progression&&suit==2&&Weapon.Category==5&&!Infiltrator;
     private bool ExoWeapon=>GunFrame&&(Side>0||PairedGun()!=null);
     private bool ExoReady=>ExoWeapon&&!WeaponHidden&&!Dead&&!Driving&&!InSupport&&!DroppingTube&&
-        !WatchingShot&&!Throwing&&mannedPort<0&&!projecting&&fieldCare==null&&!placingKit;
+        !WatchingShot&&!Throwing&&mannedPort<0&&!projecting&&fieldCare==null&&!placingKit&&!toolEquipped;
     private WeaponSpec? PairedGun()
     {
         if(!GunFrame||Capacity<2)return null;

@@ -20,7 +20,7 @@ public sealed partial class Combat
                     g.autoEconomy=false;g.home.HQ.Lab=2;g.home.Generator=1;
                     g.home.Mask=511|(1<<18);g.home.Science=36;g.home.Power=0;
                     g.TeamCredits=0;g.home.HQ.Metal=0;g.home.HQ.Works=1;
-                    g.MapOpen=true;g.OpenDesk(Desk.Garage);
+                g.VisitFactoryForCheck(p);
                 }
                 void Check(bool ok,string part)
                 {
@@ -40,11 +40,10 @@ public sealed partial class Combat
                 var hq=g.home.HQ;
                 var first=hq.Factories[0];var second=hq.Factories[1];
                 g.ViewVehicle(2);Select(0);
-                Check(first.Unit==0&&g.treeOpen&&g.topic==Tech.FactoryReserve&&g.home.Science==36,
-                    "locked line opens reserve research without charging");
-                g.Command(13);
+                Check(first.Unit==0&&g.garageOpen&&!g.treeOpen&&g.home.Science==36,"locked workshop stays in place");
+                g.CloseMenu();g.OpenCommand();g.Command('5');g.Command('R');g.Command(13);
                 Check(g.home.Science==0&&Tech.Has(g.home.Mask,Tech.FactoryReserve),"one research payment");
-                g.Command('M');g.Command('V');g.ViewVehicle(2);
+                g.VisitFactoryForCheck(p);g.ViewVehicle(2);
                 Check(g.garageOpen&&!g.treeOpen&&g.WorkshopState()?.Unit==2,"return to workshop after research");
                 Select(1);Check(second.Unit==0,"second factory absent");
                 g.ViewVehicle(3);Select(0);Check(first.Unit==0,"air production needs second factory");
@@ -72,12 +71,16 @@ public sealed partial class Combat
                 Check(g.EditedVehicle(2)==tank&&g.WorkshopOffer().Action==WorkshopAction.Claim,"access from hangar");
                 g.Command('B');g.BoardDelivery(p);
                 Check(g.Driving&&g.home==tank&&!tank!.FactoryWaiting&&g.TeamCredits==0,"player boards for free");
-                g.MapOpen=true;g.OpenDesk(Desk.Garage);g.Command('G');
+                g.OpenCommand();g.Command('V');g.Command('8');
+                Check(!g.garageOpen&&g.Driving&&g.TeamCredits==0,"no additional order from cabin");
+                g.CloseMenu();g.BoardOrExit(p);
+                Check(!g.Driving,"leave cabin for personal order");
+                g.VisitFactoryForCheck(p);
                 g.TeamCredits=5000;g.home.Power=300;
-                g.Command('8');
+                g.Command('8');g.Command('N');g.Command('G');g.Command('B');
                 var paid=hq.Vehicles.Single(v=>v.Unit==2&&v!=tank);
                 Check(paid.Driver==null&&g.TeamCredits==5000-Prices[8]&&g.home.Power==300-Energy[8]&&
-                    g.home==tank&&g.Driving,"paid sibling while driving");
+                     g.home==paid&&!g.Driving&&first.Active==tank,"paid sibling at factory");
                 g.HitUnit(paid,10000,false);Wait(180);
                 Check(first.Active==tank&&g.FactoryView(0).Seconds==0&&second.Active==plane,"loss of paid sibling never starts countdown");
                 g.ViewVehicle(1);g.Command('U');Wait(180);
@@ -108,7 +111,7 @@ public sealed partial class Combat
                 Check(a!=null&&b!=null&&a!=b&&a.Position!=b.Position,"same model independent factories");
                 int serial=a!.Serial;
                 g.HitUnit(a,10000,false);
-                g.TeamCredits=5000;g.home.Power=500;g.Command('V');g.Command('G');g.Command('7');
+                g.TeamCredits=5000;g.home.Power=500;g.Command('V');g.Command('7');g.Command('N');g.Command('G');g.Command('B');
                 var sibling=hq.Vehicles.Single(v=>v.Unit==1&&v.FactorySlot==0&&v.VehicleId!=1);
                 Check(a.Unit==0&&sibling!=a&&first.Active==null&&second.Active==b,"paid hull cannot inherit factory slot");
                 Wait(90);

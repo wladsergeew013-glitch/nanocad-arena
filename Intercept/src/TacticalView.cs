@@ -152,6 +152,7 @@ public sealed partial class Combat
     {
         double scale=input.PointerScale>0?input.PointerScale:1;
         V move=new(input.Dx*scale,-input.Dy*scale,0);
+        if(garageOpen&&(!factoryVisit||!AtGarage||Dead||Driving)){CloseMenu();return;}
         if(DragTool(input,move))return;
         if(garageOpen&&bench!=0&&!fundOpen)
         {
@@ -196,7 +197,7 @@ public sealed partial class Combat
     private bool MapNavigation(int key)
     {
         if(!MapCanvas)return false;
-        if(key=='P')
+        if(key=='P'&&buildMode!=OfficePage)
         {
             if(dragTask==null&&dragOrigin==null&&!mapPanning)Ping();
             return true;

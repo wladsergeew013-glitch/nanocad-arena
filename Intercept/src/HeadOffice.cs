@@ -12,6 +12,7 @@ public sealed partial class Combat
         {
             case 'C':CloseMenu();return;
             case 27:case '0':OpenCommand();return;
+            case 'P':ToggleDispatch();return;
             case 'N':OpenBuild(false);return;
             case '1':OrderCampus(home,Purchase.Lab,false);return;
             case '2':OrderCampus(home,Purchase.Works,false);return;
@@ -49,7 +50,8 @@ internal static partial class CommandScreen
     {
         bool Inside(int x,int y,int w,int h)=>p.X>=x&&p.Y>=y&&p.X<x+w&&p.Y<y+h;
         if(Inside(-244,-290,240,39))return 'J';
-        if(Inside(-746,-334,742,39))return 'N';
+        if(Inside(-329,-334,325,39))return 'P';
+        if(Inside(-746,-334,409,39))return 'N';
         if(Inside(82,94,328,113))return '1';
         if(Inside(420,94,328,113))return '2';
         if(Inside(498,38,250,42))return '3';
@@ -77,6 +79,12 @@ internal static partial class CommandScreen
                 PortHud.Box(list,p.X-1,Math.Min(y,p.Y),2,Math.Abs(y-p.Y),tint);
                 PortHud.Box(list,p.X-3,p.Y-3,6,6,tint);
                 p=p with{Y=y};
+            }
+            if(!focus&&own&&!lab&&tier>0)
+            {
+                PortHud.Box(list,p.X-11,p.Y-10,22,20,gold);
+                labels.Add(new(new V(p.X-5,p.Y-6,90),"E",15,bg));
+                continue;
             }
             PortHud.Box(list,p.X-10,p.Y-10,20,20,bg);
             PortHud.Box(list,p.X-10,p.Y-10,20,3,tint);
@@ -116,8 +124,8 @@ internal static partial class CommandScreen
             if(lab)Resources.Icon(shapes,Resources.Science,x+38,169,18,tone);
             else Glyph(shapes,DeskGlyph.Plant,x+38,169,tone,17);
             for(int j=0;j<cap;j++)R(x+13+j*18,139,14,3,j<tier?tone:low);
-            T(x+76,176,lab?L("Лаборатория","Laboratory"):tier==0?L("Завод I","Factory I"):tier==1?L("Завод II","Factory II"):L("Заводы I + II","Factories I + II"),19);
-            T(x+76,152,tier==0?L("Нет здания","No building"):(lab?L("Уровень ","Level "):L("Заводы ","Factories "))+tier+" / "+cap,15,tone);
+            T(x+76,176,lab?L("Лаборатория","Laboratory"):tier==0?L("Завод I","Factory I"):tier==1?L("Завод II","Factory II"):L("Завод II","Factory II"),19);
+            T(x+76,152,tier==0?L("Нет здания","No building"):(lab?L("Уровень ","Level "):L("Уровень ","Level "))+tier+" / "+cap,15,tone);
             T(x+302,178,(i+1).ToString(),15,soft);
             int slot=Combat.CampusSlot(h.East,lab);
             if(tier>0&&g.FacilityHealth.Length>slot)T(x+225,152,g.FacilityHealth[slot]+" HP",14,soft);
@@ -127,7 +135,7 @@ internal static partial class CommandScreen
                 R(x+6,95,320*c.Progress,5,gold);
             }
             else if(tier>=cap)T(x+19,114,lab?L("Полностью улучшено","Fully upgraded"):
-                Tech.Has(h.Mask,Tech.FactoryReserve)?L("Резерв   M → V   U / O","Reserve   M → V   U / O"):L("Резерв   M → 5 → R","Reserve   M → 5 → R"),16,cold);
+                Tech.Has(h.Mask,Tech.FactoryReserve)?L("Резерв   у завода   E","Reserve   at factory   E"):L("Резерв   M → 5 → R","Reserve   M → 5 → R"),16,cold);
             else
             {
                 T(x+17,114,tier==0||!lab?L("Строить","Build"):L("Улучшить","Upgrade"),15,soft);

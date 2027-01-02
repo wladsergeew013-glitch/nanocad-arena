@@ -102,7 +102,7 @@ public sealed partial class Combat
         for(int i=0;i<4;i++)
         {
             Tap(new(130+169*i,-131,0));
-            Require(garageOpen&&bench==Hangar.Model(i,Side<0)&&TeamCredits==budget,"chassis "+i);
+            Require(buildMode==OfficePage&&!garageOpen&&bench==0&&TeamCredits==budget,"HQ construction only "+i);
             Key('M');
         }
         Key(8);Key('F');

@@ -109,9 +109,7 @@ public sealed partial class Combat
         Require(Snap("build").Labels.Any(t=>t.Text==Resources.CostDetail(Snapshot(),Resources.Metal,WorkSpecs.Metal(Purchase.Bunker))),"cost icon shows scrap after build");
         Point(173,-5);
         Require(Snap("post").Labels.Any(t=>t.Text==Resources.CostDetail(Snapshot(),Resources.Cash,WorkSpecs.Price(Purchase.Flag,1).Cash)),"flag cost on hover");
-        Select(Desk.Garage);Require(garageOpen&&buildMode==0&&bench==0,"vehicles");Snap("garage");
-        Click(-553,85);Require(bench==1,"open first chassis");Snap("workshop");
-        Click(-714,333);Require(garageOpen&&bench==0,"back to garage");
+        Require(Enumerable.Range(-772,1545).All(x=>CommandScreen.TabAt(new V(x,400,0))!=Desk.Garage),"map has no factory tab");
         Select(Desk.Research);Require(!garageOpen&&treeOpen,"research");
         double points=home.Science;
         Click(-311,253);Point(450,-294);Hint("blocked","Enter");Click(450,-294);
@@ -207,7 +205,7 @@ public sealed partial class Combat
         Click(190,-238);Select(Desk.Research);Click(-602,144);
         Require(!ChoosingOrder&&topic==3&&Tech.Has(home.Mask,3),"inspect studied technology instead of ordering");
         Point(586,-388,true);Require(Snapshot().Score,"research roster button");Step();
-        Select(Desk.Garage);Click(-182,81);Require(bench>0,"inspect chassis while alive");
+        Select(Desk.Map);Command('V');Require(!garageOpen&&bench==0,"no remote workshop while alive");
         Select(Desk.Orders);Point(660,-235);Snap("route");
         Require(TeamCredits==cash&&Picked(marine)&&marine.Tasks.SequenceEqual(plan),"live tab trip preserved troops and funds");
         foreach(var destination in new[]{target,flag,target})
@@ -257,13 +255,13 @@ public sealed partial class Combat
         var queue=chosen.Tasks.ToList();
         Select(Desk.Research);Click(-602,144);
         Require(topic==3&&Tech.Has(home.Mask,3),"inspect studied node while down");
-        Select(Desk.Garage);Click(-182,81);Require(bench>0,"inspect chassis while down");
+        Command('V');Require(!garageOpen&&bench==0,"no remote workshop while down");
         Select(Desk.Orders);
         Require(Picked(chosen)&&queue.SequenceEqual(chosen.Tasks)&&deployIndex==5&&dropPin==pin&&classId==selectedKit&&TeamCredits==cash,
             "tabs preserve squad, orders and deployment without spending");
         Select(Desk.Map);Click(132,104);
         Require(deployIndex==0,"explicitly reselect HQ");
-        Select(Desk.Garage);
+        Select(Desk.HQ);
         deadAt=Time-20;
         Select(Desk.Deploy);
         for(int i=0;i<40&&Dead;i++)Step();

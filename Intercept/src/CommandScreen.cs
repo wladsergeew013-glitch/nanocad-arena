@@ -86,9 +86,7 @@ internal static partial class CommandScreen
                 if(b.East==h.East&&b.Alert)MapIcons.Signal(shapes,Project(Strongholds.Core(b.East)),14,0xFF694C,g.Time);
                 if(b.East==h.East)
                 {
-                    var port=Project(Strongholds.Bay(b.East));
                     var station=Project(Combat.Depot(b.East));
-                    Box(port.X-11,port.Y-10,22,20,gold);T(port.X-5,port.Y-6,"V",15,bg);
                     Box(station.X-10,station.Y-3,20,6,0x76FFBD);Box(station.X-3,station.Y-10,6,20,0x76FFBD);
                 }
             }

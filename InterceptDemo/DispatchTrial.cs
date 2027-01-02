@@ -17,19 +17,23 @@ public sealed partial class Combat
             var p=new Player(scene);
             var g=new Combat(scene,true,new CombatPreferences(count,1,4,10,own,UiLanguage.English,false));
             g.RestartRound(p);
-            if(hangar){g.Handle('M');g.Handle('V');}
             var results=new[]{new DispatchSample(),new DispatchSample()};
             for(int step=0;step<3850&&!g.MatchComplete;step++)
             {
                 g.Advance(p,default,.08);
                 if(!g.CanFight)continue;
-                if(hangar&&!g.Dead&&!g.garageOpen){g.OpenCommand();g.Command('V');}
+                if(hangar&&!g.Dead&&!g.garageOpen&&g.home.HQ.Works>0)
+                {
+                    bool east=own==Team.CT;
+                    p.Place(scene,CampusPad(CampusSlot(east,false))+new V(east?-185:185,0,64.03),east?Math.PI/2:-Math.PI/2);
+                    g.Advance(p,new GameInput(Actions:new[]{(int)'E'}),.025);
+                }
                 for(int team=0;team<2;team++)results[team].Read(g,team!=0,.08);
             }
             for(int team=0;team<2;team++)
             {
                 var faction=g.BaseFor(team!=0);
-                report.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{own}\t{(hangar?"open":"closed")}\t{(team==0?"T":"CT")}\t"+results[team].Row(faction));
+                report.WriteLine($"{(map.Snow?"Winter":"Port")}\t{count}\t{own}\t{(hangar?"visit-after-build":"closed")}\t{(team==0?"T":"CT")}\t"+results[team].Row(faction));
             }
         }
     }

@@ -70,8 +70,70 @@ public sealed partial class Combat
         manageFleet=false;specialOrder=bench=0;garageOpen=airdrop=armored=MapOpen=treeOpen=false;rally=null;
         cursor=Strongholds.DropAim(Side<0);incomeAt=Time+WarmupDuration+5;
     }
+    private void ToggleDispatch()
+    {
+        home.HQ.AutoCrew=!home.HQ.AutoCrew;
+        if(nextSeat!=Delivery.Player)nextSeat=home.HQ.AutoCrew?Delivery.Crew:Delivery.Reserve;
+        foreach(var v in home.Vehicles)
+        {
+            if(!home.HQ.AutoCrew)
+            {
+                v.CallCrew=false;
+                if(v.AutomaticCrew)CancelPickup(v);
+                if(v.Autonomous&&v.Unit==3&&v.Position.Z>65&&!v.Returning)ReturnToFactory(v);
+            }
+            if(home.HQ.AutoCrew)v.ReassignAt=Time;
+        }
+        JournalEvent(Equipped(home)?home.HQ.AutoCrew?"Автовыезд включён":"Автовыезд отключён":home.HQ.AutoCrew?"Набор пилотов включён":"Набор пилотов отключён");
+        Cue(Sound.Order);
+    }
+    private void FactoryKey(int key)
+    {
+        if(bench!=0){WorkshopKey(key);return;}
+        if(SpecialPanel){SpecialKey(key);return;}
+        if(key=='K'||manageFleet&&key is 27 or 8)
+        {manageFleet=!manageFleet;noticeUntil=0;Cue(Sound.Panel);return;}
+        if(key=='L'||key=='I'&&Titan.Is(home.Unit))
+        {
+            specialOrder=Titan.Model(Side<0);noticeUntil=0;Cue(Sound.Panel);return;
+        }
+        if(key is 'U' or 'O')
+        {
+            var line=home.HQ.Factories[key=='U'?0:1];
+            if(line.Active is {} vehicle)ViewVehicle(vehicle.Unit,vehicle);
+            else if(line.Unit!=0)ViewVehicle(line.Unit,fresh:true);
+            else Show("Сначала выберите карточку машины","Select a vehicle card first");
+            return;
+        }
+        if(key=='C'){CloseMenu();return;}
+        if(key=='I'){ViewVehicle(home.Unit>0?home.Unit:1);return;}
+        if(key=='E'){ChooseSeat((Delivery)(((int)nextSeat+1)%3));return;}
+        if(key=='Z'){ChooseSeat(Delivery.Crew);return;}
+        if(key=='Q'){ChooseSeat(Delivery.Player);return;}
+        if(key=='G'){ChooseSeat(Delivery.Reserve);return;}
+        if(key=='F'){HoldVehicle();return;}
+        if(key=='R'){CrewRequest();return;}
+        if(key=='P'){ToggleDispatch();return;}
+        if(key=='N')
+        {
+            home.HQ.FieldWork=!home.HQ.Engineers;
+            JournalEvent(home.HQ.Engineers?"Инженеры · Авто":"Инженеры · Стройка отключена");
+            Cue(Sound.Order);return;
+        }
+        if(key is >= '6' and <= '9'){SelectChassisCard(key);return;}
+        if(key is 'V' or '0' or 27){CloseMenu();return;}
+        if(key=='X'&&Side>0)airdrop=!airdrop;
+    }
     private void Command(int key)
     {
+        // The terminal consumes its own input. Never fall through to map
+        // navigation, remote budgeting, construction or research shortcuts.
+        if(garageOpen)
+        {
+            if(key is 'M' or 'C'||!AtGarage||Dead||Driving){CloseMenu();return;}
+            if(key=='T'&&manageFleet){ToggleEconomy();return;}
+            FactoryKey(key);return;
+        }
         if(!direct&&targetOrder=='0'&&key is not ('F' or 8 or KeyActions.NextWeapon or KeyActions.PreviousWeapon))
         {
             DropTarget();
@@ -122,64 +184,7 @@ public sealed partial class Combat
         if(!treeOpen&&!garageOpen&&key=='N'){OpenBuild(direct||Dead);return;}
         if(!treeOpen&&!garageOpen&&key=='R'){OpenDesk(direct?Desk.Map:Desk.Orders);return;}
         if(direct){DispatchKey(key);return;}
-        if(Dead&&!treeOpen&&key!='V'&&!garageOpen){DeployKey(key);return;}
-        if(garageOpen)
-        {
-            if(bench!=0){WorkshopKey(key);return;}
-            if(SpecialPanel){SpecialKey(key);return;}
-            if(key=='K'||manageFleet&&key is 27 or 8)
-            {manageFleet=!manageFleet;noticeUntil=0;Cue(Sound.Panel);return;}
-            if(key=='L'||key=='I'&&Titan.Is(home.Unit))
-            {
-                specialOrder=Titan.Model(Side<0);noticeUntil=0;Cue(Sound.Panel);return;
-            }
-            if(key is 'U' or 'O')
-            {
-                var line=home.HQ.Factories[key=='U'?0:1];
-                if(line.Active is {} vehicle)ViewVehicle(vehicle.Unit,vehicle);
-                else if(line.Unit!=0)ViewVehicle(line.Unit,fresh:true);
-                else Show("Сначала выберите карточку машины","Select a vehicle card first");
-                return;
-            }
-            if(key=='C'){CloseMenu();return;}
-            if(key=='I'){ViewVehicle(home.Unit>0?home.Unit:1);return;}
-            if(key=='E'){ChooseSeat((Delivery)(((int)nextSeat+1)%3));return;}
-            if(key=='Z'){ChooseSeat(Delivery.Crew);return;}
-            if(key=='Q'){ChooseSeat(Delivery.Player);return;}
-            if(key=='G'){ChooseSeat(Delivery.Reserve);return;}
-            if(key=='F'){HoldVehicle();return;}
-            if(key=='R'){CrewRequest();return;}
-            if(key=='P')
-            {
-                home.HQ.AutoCrew=!home.HQ.AutoCrew;
-                if(nextSeat!=Delivery.Player)nextSeat=home.HQ.AutoCrew?Delivery.Crew:Delivery.Reserve;
-                foreach(var v in home.Vehicles)
-                {
-                    if(!home.HQ.AutoCrew)
-                    {
-                        v.CallCrew=false;
-                        if(v.AutomaticCrew)CancelPickup(v);
-                        if(v.Autonomous&&v.Unit==3&&v.Position.Z>65&&!v.Returning)ReturnToFactory(v);
-                    }
-                    if(home.HQ.AutoCrew)v.ReassignAt=Time;
-                }
-                JournalEvent(Equipped(home)?home.HQ.AutoCrew?"Автовыезд включён":"Автовыезд отключён":home.HQ.AutoCrew?"Набор пилотов включён":"Набор пилотов отключён");
-                Cue(Sound.Order);return;
-            }
-            if(key=='N')
-            {
-                home.HQ.FieldWork=!home.HQ.Engineers;
-                JournalEvent(home.HQ.Engineers?"Инженеры · Авто":"Инженеры · Стройка отключена");
-                Cue(Sound.Order);return;
-            }
-            if(key=='6'){RequestVehicle(10);return;}
-            if(key=='5'){garageOpen=false;treeOpen=true;return;}
-            if(key is 'V' or '0' or 27){garageOpen=false;return;}
-            if(key is >= '1' and <= '4'){FitVehicle(key-'1');return;}
-            if(key is >= '7' and <= '9')RequestVehicle(key-'0');
-            if(key=='X'&&Side>0)airdrop=!airdrop;
-            return;
-        }
+        if(Dead&&!treeOpen){DeployKey(key);return;}
         if(treeOpen)
         {
             if(key=='C'){MapOpen=treeOpen=false;return;}
@@ -195,11 +200,8 @@ public sealed partial class Combat
         if(key=='B'){QuickSite(1);return;}
         if(key=='E'){QuickSite(2);return;}
         if(key=='G'){QuickSite(3);return;}
-        if(key=='V'){garageOpen=true;noticeUntil=0;return;}
-        if(key=='X'&&Side>0){airdrop=!airdrop;return;}
         if(key=='5'){treeOpen=true;return;}
         if(key=='0'){PointCommand(key);return;}
-        if(key>='7'&&key<='9'){RequestVehicle(key-'0');return;}
         if(key=='4'){QuickSite(3,true);return;}
         if(key=='6'){Invest(6,true);return;}
         if(key=='3'){QuickSite(6);return;}
